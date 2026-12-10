@@ -1,0 +1,14 @@
+# Fate Anime Renderer — Unity adapter 0.1.0
+
+First production-path implementation under the original `adapters/unity/rendering/anime` boundary; no dependency on the archived Three.js experiments. Development target is Unity 2022.3 / URP 14.0.11 (initial explicit baseline, not an already verified engine requirement). The package provides the independent `Fate/Anime/ProgrammableCel` shader, JSON profile loader, semantic selector, and per-material-slot binder.
+
+## Setup (requires Unity verification)
+
+1. Create/open a Unity 2022.3 URP project, add this package using Package Manager > Add package from disk > `package.json`. Use Linear color space. Create a material using `Fate/Anime/ProgrammableCel` and assign it to a mesh.
+2. Import `style/profiles/anime/programmable-cel-v1.json` into the project as a TextAsset. Validate the source against the schema and semantic rules before import.
+3. From a Unity script, call `AnimeRampProfile.Parse(profileAsset.text)` and `AnimeRampBinder.Apply(renderer, 0, profile, "Cloth", "", new Vector3(-0.55f,0.6f,1f))`. For the face choose `"Skin", "Face"`. Renderer slot must use the shader; unbound slots are magenta. Explicitly bind all slots and reapply on style/light change.
+Alternatively, add `AnimeRampBinding` to a GameObject and assign Renderer, material slot, profile TextAsset, semantic, region and key direction in the Inspector. Use its context menu to reapply. In a test-enabled Unity project, add `com.fate.render.anime` to the manifest `testables` array and run its Edit Mode tests. They have not been executed here.
+
+4. Compare sphere fixture, then independent material slots, and then real assets. This slice is opaque with optional alpha cutout. It has no shadow caster/depth-only pass, no face SDF, outline, eye specular, transparent sorting, skin correction, or render graph executor. Do not represent it as a complete renderer. Property blocks may prevent SRP batching; measure later. Unity/URP import, C# compile, HLSL compile, rendering and performance remain unverified here.
+
+The C++17 cross-check compiles the exact ramp include under a small vector/intrinsic shim and compares its arithmetic to experiment v0.2 fixtures. It is not a GPU or Unity compilation test.

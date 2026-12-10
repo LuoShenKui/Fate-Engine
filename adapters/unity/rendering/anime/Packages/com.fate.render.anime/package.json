@@ -1,0 +1,10 @@
+{
+  "name": "com.fate.render.anime",
+  "version": "0.1.0",
+  "displayName": "Fate Anime Renderer",
+  "description": "Independent NPR Artistic track: programmable cel ramp foundation.",
+  "unity": "2022.3",
+  "dependencies": {
+    "com.unity.render-pipelines.universal": "14.0.11"
+  }
+}

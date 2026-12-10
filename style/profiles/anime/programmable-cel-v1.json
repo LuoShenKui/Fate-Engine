@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "id": "fate.anime.programmable-cel",
+  "version": "0.1.0",
+  "track": "NPR_ARTISTIC",
+  "style": "ANIME",
+  "defaultRamp": {
+    "colors": [
+      {
+        "r": 0.2,
+        "g": 0.24,
+        "b": 0.4
+      },
+      {
+        "r": 0.42,
+        "g": 0.4,
+        "b": 0.57
+      },
+      {
+        "r": 0.65,
+        "g": 0.58,
+        "b": 0.68
+      },
+      {
+        "r": 0.86,
+        "g": 0.78,
+        "b": 0.82
+      },
+      {
+        "r": 1.04,
+        "g": 1.02,
+        "b": 1
+      }
+    ],
+    "thresholds": [
+      0.25,
+      0.43,
+      0.62,
+      0.82
+    ],
+    "softness": [
+      0.008,
+      0.012,
+      0.02,
+      0.015
+    ],
+    "antialias": true
+  },
+  "materialOverrides": [
+    {
+      "semantic": "Skin",
+      "region": "Face",
+      "ramp": {
+        "colors": [
+          {
+            "r": 0.65,
+            "g": 0.47,
+            "b": 0.52
+          },
+          {
+            "r": 0.92,
+            "g": 0.78,
+            "b": 0.79
+          },
+          {
+            "r": 1.04,
+            "g": 1.01,
+            "b": 1
+          }
+        ],
+        "thresholds": [
+          0.39,
+          0.72
+        ],
+        "softness": [
+          0.025,
+          0.035
+        ],
+        "antialias": true
+      }
+    },
+    {
+      "semantic": "Hair",
+      "region": "",
+      "ramp": {
+        "colors": [
+          {
+            "r": 0.22,
+            "g": 0.24,
+            "b": 0.4
+          },
+          {
+            "r": 0.5,
+            "g": 0.48,
+            "b": 0.65
+          },
+          {
+            "r": 0.82,
+            "g": 0.78,
+            "b": 0.92
+          },
+          {
+            "r": 1.15,
+            "g": 1.08,
+            "b": 1.05
+          }
+        ],
+        "thresholds": [
+          0.28,
+          0.57,
+          0.81
+        ],
+        "softness": [
+          0.015,
+          0.02,
+          0.012
+        ],
+        "antialias": true
+      }
+    }
+  ]
+}
