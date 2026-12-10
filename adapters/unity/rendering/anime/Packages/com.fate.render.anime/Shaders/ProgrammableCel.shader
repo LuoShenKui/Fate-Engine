@@ -21,6 +21,9 @@ Shader "Fate/Anime/ProgrammableCel"
         [HideInInspector] _FateHairBandB ("Hair B center / width / softness / strength", Vector) = (0.35,0.055,0.02,0.25)
         [HideInInspector] _FateHairColorA ("Hair primary linear RGB", Vector) = (1,1,1,0)
         [HideInInspector] _FateHairColorB ("Hair secondary linear RGB", Vector) = (1,1,1,0)
+        [HideInInspector] _FateOutlineParams ("Shadow px / lit px / vertex alpha / enabled", Vector) = (0,0,0,0)
+        [HideInInspector] _FateOutlineShadowColor ("Shadow ink linear RGB", Vector) = (0.035,0.018,0.055,0)
+        [HideInInspector] _FateOutlineLitColor ("Lit ink linear RGB", Vector) = (0.12,0.06,0.15,0)
         _FateRampCount ("Ramp count", Float) = 0
         _FateRampAA ("Ramp AA", Float) = 1
         _FateKeyDirectionWS ("Artistic light direction", Vector) = (0,0,1,0)
@@ -48,24 +51,7 @@ Shader "Fate/Anime/ProgrammableCel"
             SAMPLER(sampler_FateFaceMap);
             TEXTURE2D(_FateEyeMap); SAMPLER(sampler_FateEyeMap);
             TEXTURE2D(_FateHairMap); SAMPLER(sampler_FateHairMap);
-            CBUFFER_START(UnityPerMaterial)
-                float4 _BaseMap_ST;
-                float4 _BaseColor;
-                float _Cutoff;
-                float _FateRampCount;
-                float _FateRampAA;
-                float4 _FateKeyDirectionWS;
-                float _FateFaceEnabled;
-                float4 _FateFaceForwardWS;
-                float4 _FateFaceRightWS;
-                float4 _FateFaceParams;
-                float _FateDetailMode;
-                float4 _FateEyeParams, _FateEyeFillColor, _FateEyeCatchColor;
-                float4 _FateHairBandA, _FateHairBandB, _FateHairColorA, _FateHairColorB;
-                float4 _FateRampColors[8];
-                float _FateRampEdges[7];
-                float _FateRampSoft[7];
-            CBUFFER_END
+            #include "FateAnimeMaterial.hlsl"
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float4 tangentOS : TANGENT; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float2 uv : TEXCOORD1; float2 faceUV : TEXCOORD2; float3 positionWS : TEXCOORD3; float4 tangentWS : TEXCOORD4; };
             Varyings Vert(Attributes v)
@@ -136,6 +122,53 @@ Shader "Fate/Anime/ProgrammableCel"
                     }
                 }
                 return half4(surface, 1);
+            }
+            ENDHLSL
+        }
+        // Back-facing expanded hull, explicitly scheduled by AnimeOutlineFeature.
+        // Width is measured at vertex projection in render-target pixels, not a
+        // promise of exact silhouette thickness for arbitrary mesh topology.
+        Pass
+        {
+            Name "AnimeOutline"
+            Tags { "LightMode"="FateAnimeOutline" }
+            Cull Front
+            ZTest LEqual
+            ZWrite Off
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex OutlineVert
+            #pragma fragment OutlineFrag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "FateAnimeMaterial.hlsl"
+            #include "FateOutline.hlsl"
+            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+            struct OutlineAttributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; float2 uv:TEXCOORD0; float4 color:COLOR; };
+            struct OutlineVaryings { float4 positionCS:SV_POSITION; float2 uv:TEXCOORD0; float4 ink:TEXCOORD1; };
+            OutlineVaryings OutlineVert(OutlineAttributes v)
+            {
+                OutlineVaryings o;
+                float3 n=TransformObjectToWorldNormal(v.normalOS);
+                float4 p=TransformObjectToHClip(v.positionOS.xyz);
+                float4 d=mul(UNITY_MATRIX_VP,float4(n,0));
+                float key2=dot(_FateKeyDirectionWS.xyz,_FateKeyDirectionWS.xyz);
+                float ndl=key2>1e-8 ? dot(n,_FateKeyDirectionWS.xyz*rsqrt(max(key2,1e-8))) : 0;
+                float pixels=FateOutlineWidth(_FateOutlineParams.x,_FateOutlineParams.y,ndl,v.color.a,_FateOutlineParams.z);
+                float2 size=GetScaledScreenParams().xy;
+                float2 offset=FateOutlineOffset(p.x,p.y,p.w,d.x,d.y,d.w,size.x,size.y,pixels);
+                // The pass is disabled unless a valid Ramp and outline have been bound.
+                float active=(_FateOutlineParams.w>0.5 && _FateRampCount>=1 && _FateRampCount<=8 && dot(offset,offset)>0) ? pixels : 0;
+                if(active>0)p.xy+=offset;
+                o.positionCS=p; o.uv=TRANSFORM_TEX(v.uv,_BaseMap);
+                o.ink=float4(lerp(_FateOutlineShadowColor.rgb,_FateOutlineLitColor.rgb,saturate(ndl*0.5+0.5)),active);
+                return o;
+            }
+            half4 OutlineFrag(OutlineVaryings i):SV_Target
+            {
+                clip(i.ink.a-0.0001);
+                // Match the original cutout rule; texture holes themselves do not gain contours.
+                clip(SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv).a*_BaseColor.a-_Cutoff);
+                return half4(i.ink.rgb,1);
             }
             ENDHLSL
         }

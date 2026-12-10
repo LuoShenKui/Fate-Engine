@@ -1,4 +1,4 @@
-# Fate Anime Renderer — Unity adapter 0.3.0
+# Fate Anime Renderer — Unity adapter 0.4.0
 
 First production-path implementation under the original `adapters/unity/rendering/anime` boundary; no dependency on the archived Three.js experiments. Development target is Unity 2022.3 / URP 14.0.11 (initial explicit baseline, not an already verified engine requirement). The package provides the independent `Fate/Anime/ProgrammableCel` shader, JSON profile loader, semantic selector, and per-material-slot binder.
 
@@ -9,7 +9,7 @@ First production-path implementation under the original `adapters/unity/renderin
 3. From a Unity script, call `AnimeRampProfile.Parse(profileAsset.text)` and `AnimeRampBinder.Apply(renderer, 0, profile, "Cloth", "", new Vector3(-0.55f,0.6f,1f))`. For the face choose `"Skin", "Face"`. Renderer slot must use the shader; unbound slots are magenta. Explicitly bind all slots and reapply on style/light change.
 Alternatively, add `AnimeRampBinding` to a GameObject and assign Renderer, material slot, profile TextAsset, semantic, region and key direction in the Inspector. Use its context menu to reapply. In a test-enabled Unity project, add `com.fate.render.anime` to the manifest `testables` array and run its Edit Mode tests. They have not been executed here.
 
-4. Compare sphere fixture, then independent material slots, and then real assets. This slice is opaque with optional alpha cutout. It has no shadow caster/depth-only pass, outline, physical eye reflections, transparent sorting, skin correction, or render graph executor. Do not represent it as a complete renderer. Property blocks may prevent SRP batching; measure later. Unity/URP import, C# compile, HLSL compile, rendering and performance remain unverified here.
+4. Compare sphere fixture, then independent material slots, and then real assets. This slice is opaque with optional alpha cutout. It has no shadow caster/depth-only pass, internal structure lines, physical eye reflections, transparent sorting, skin correction, or render graph executor. Do not represent it as a complete renderer. Property blocks may prevent SRP batching; measure later. Unity/URP import, C# compile, HLSL compile, rendering and performance remain unverified here.
 
 The C++17 cross-check compiles the exact ramp include under a small vector/intrinsic shim and compares its arithmetic to experiment v0.2 fixtures. It is not a GPU or Unity compilation test.
 
@@ -20,3 +20,7 @@ The opt-in Skin/Face threshold branch reuses the programmable ramp; see the repo
 ## Eye and hair detail (0.3.0)
 
 On `AnimeRampBinding`, explicitly select `Eye` + `useEyeDetail` or `Hair` + `useHairDetail` (one specialization per slot). Assign linear data maps and colors; see `style/rendering/plugins/anime/character/CharacterDetailContract.md`. Direct hosts can apply the ramp then call `AnimeDetailBinder.ApplyEye` or `ApplyHair`. Hair requires valid mesh tangents, and has two independently masked highlight bands. Missing tangents fall back to the unmodified ramp. Import **Character Detail Lab** from Package Manager Samples to compare both branches against plain Ramp on procedural meshes. This package retains Face Lab. Test actual shader import and visual output in Unity before merge.
+
+## Pixel-width outlines (0.4.0)
+
+Add `AnimeOutlineFeature` to the active URP Renderer Data (Renderer Features). After binding the Ramp, use `AnimeOutlineBinding` or `AnimeOutlineBinder.Apply` per material slot. Width and linear ink color interpolate with artistic lighting, optionally weighted by vertex alpha. Import Outline Lab for near/far and orthographic/perspective comparisons. See `style/rendering/plugins/anime/outlines/OutlineContract.md`. This is an expanded hull pass; no guarantee of exact rasterized line thickness, internal lines or temporal/VR stability. Unity render validation pending.

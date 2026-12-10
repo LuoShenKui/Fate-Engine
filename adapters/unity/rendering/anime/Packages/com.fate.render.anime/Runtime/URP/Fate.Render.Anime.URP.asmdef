@@ -1,0 +1,6 @@
+{
+  "name": "Fate.Render.Anime.URP",
+  "rootNamespace": "Fate.Rendering.Anime",
+  "references": ["Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+  "autoReferenced": true
+}

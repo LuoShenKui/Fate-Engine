@@ -1,8 +1,8 @@
 {
   "name": "com.fate.render.anime",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "displayName": "Fate Anime Renderer",
-  "description": "Independent NPR Artistic track: programmable cel ramp, face field, eye detail and directional hair highlights.",
+  "description": "Independent NPR Artistic track: programmable cel ramp, face field, eye detail and directional hair highlights. Includes opt-in pixel-width hull outlines.",
   "unity": "2022.3",
   "dependencies": {
     "com.unity.render-pipelines.universal": "14.0.11"
@@ -17,6 +17,11 @@
       "displayName": "Character Detail Lab",
       "description": "Procedural eye and two-band hair highlight A/B fixtures with light and view controls.",
       "path": "Samples~/CharacterDetailLab"
+    },
+    {
+      "displayName": "Outline Lab",
+      "description": "Procedural near/far outline, color and projection comparison. Requires Anime Outline Feature.",
+      "path": "Samples~/OutlineLab"
     }
   ]
 }
