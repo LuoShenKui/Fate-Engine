@@ -16,6 +16,9 @@ CBUFFER_START(UnityPerMaterial)
     float4 _FateEyeParams, _FateEyeFillColor, _FateEyeCatchColor;
     float4 _FateHairBandA, _FateHairBandB, _FateHairColorA, _FateHairColorB;
     float4 _FateOutlineParams, _FateOutlineShadowColor, _FateOutlineLitColor;
+    float _FateArtEnabled;
+    float4 _FateArtKeyDir, _FateArtKeyColor, _FateArtFillDir, _FateArtFillColor;
+    float4 _FateArtRimDir, _FateArtRimColor, _FateArtBands, _FateArtEnvironment, _FateArtResponse;
     float4 _FateRampColors[8];
     float _FateRampEdges[7];
     float _FateRampSoft[7];

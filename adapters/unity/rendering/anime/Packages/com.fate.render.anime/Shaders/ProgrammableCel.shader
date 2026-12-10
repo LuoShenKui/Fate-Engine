@@ -24,6 +24,16 @@ Shader "Fate/Anime/ProgrammableCel"
         [HideInInspector] _FateOutlineParams ("Shadow px / lit px / vertex alpha / enabled", Vector) = (0,0,0,0)
         [HideInInspector] _FateOutlineShadowColor ("Shadow ink linear RGB", Vector) = (0.035,0.018,0.055,0)
         [HideInInspector] _FateOutlineLitColor ("Lit ink linear RGB", Vector) = (0.12,0.06,0.15,0)
+        [HideInInspector] _FateArtEnabled ("Art lighting enabled", Float) = 0
+        [HideInInspector] _FateArtKeyDir ("Art key direction", Vector) = (0,0,1,0)
+        [HideInInspector] _FateArtKeyColor ("Art key RGB / strength", Vector) = (1,1,1,1)
+        [HideInInspector] _FateArtFillDir ("Art fill direction", Vector) = (0,0,1,0)
+        [HideInInspector] _FateArtFillColor ("Art fill RGB / strength", Vector) = (1,1,1,0)
+        [HideInInspector] _FateArtRimDir ("Art rim direction", Vector) = (0,0,1,0)
+        [HideInInspector] _FateArtRimColor ("Art rim RGB / strength", Vector) = (1,1,1,0)
+        [HideInInspector] _FateArtBands ("Fill edge / soft / rim edge / soft", Vector) = (0.5,0.05,0.7,0.05)
+        [HideInInspector] _FateArtEnvironment ("Environment RGB / weight", Vector) = (1,1,1,0)
+        [HideInInspector] _FateArtResponse ("Key / fill / rim / environment", Vector) = (1,1,1,1)
         _FateRampCount ("Ramp count", Float) = 0
         _FateRampAA ("Ramp AA", Float) = 1
         _FateKeyDirectionWS ("Artistic light direction", Vector) = (0,0,1,0)
@@ -45,6 +55,7 @@ Shader "Fate/Anime/ProgrammableCel"
             #include "FateRamp.hlsl"
             #include "FateFaceSdf.hlsl"
             #include "FateCharacterDetail.hlsl"
+            #include "FateArtLighting.hlsl"
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
             TEXTURE2D(_FateFaceMap);
@@ -71,7 +82,7 @@ Shader "Fate/Anime/ProgrammableCel"
                 float4 baseColor = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv) * _BaseColor;
                 clip(baseColor.a - _Cutoff);
                 // NPR 直接解释光方向；不调用 BRDF 或以 PBR 光照结果为输入。
-                float3 key = normalize(_FateKeyDirectionWS.xyz);
+                float3 key = normalize(_FateArtEnabled > 0.5 ? _FateArtKeyDir.xyz : _FateKeyDirectionWS.xyz);
                 float d = saturate(dot(normalize(i.normalWS), key) * 0.5 + 0.5);
                 // Only an explicitly bound Skin/Face slot opts into the threshold field.
                 if (_FateFaceEnabled > 0.5)
@@ -87,6 +98,7 @@ Shader "Fate/Anime/ProgrammableCel"
                 float3 rgb = FateSampleRamp(d, derivative, (int)_FateRampCount, _FateRampColors,
                                             _FateRampEdges, _FateRampSoft, _FateRampAA);
                 float3 surface = baseColor.rgb * rgb;
+                float catchlight = 0.0;
                 // Eye masks are artistic features, not a physically based reflection model.
                 if (_FateDetailMode > 0.5 && _FateDetailMode < 1.5)
                 {
@@ -94,7 +106,7 @@ Shader "Fate/Anime/ProgrammableCel"
                     float3 floorRGB = float3(FateEyeFloor(rgb.r,m.r,_FateEyeParams.x),
                         FateEyeFloor(rgb.g,m.r,_FateEyeParams.x), FateEyeFloor(rgb.b,m.r,_FateEyeParams.x));
                     surface = baseColor.rgb * floorRGB + _FateEyeFillColor.rgb * FateEyeFill(m.r,m.b,_FateEyeParams.y);
-                    surface = lerp(surface,_FateEyeCatchColor.rgb,FateEyeCatchlight(m.g,_FateEyeParams.z));
+                    catchlight = FateEyeCatchlight(m.g,_FateEyeParams.z);
                 }
                 else if (_FateDetailMode >= 1.5)
                 {
@@ -121,6 +133,23 @@ Shader "Fate/Anime/ProgrammableCel"
                         surface += _FateHairColorA.rgb*a + _FateHairColorB.rgb*b;
                     }
                 }
+                // Apply independent artistic lights after the Ramp/detail shading, before fixed eye catchlights.
+                // The disabled path skips every operation; outline and face use the same effective key.
+                if (_FateArtEnabled > 0.5)
+                {
+                    float3 n = normalize(i.normalWS);
+                    float3 view = GetWorldSpaceNormalizeViewDir(i.positionWS);
+                    float3 kc = _FateArtKeyColor.rgb, ec = _FateArtEnvironment.rgb;
+                    surface = float3(
+                        FateArtTint(surface.r,kc.r,_FateArtKeyColor.w,_FateArtResponse.x,ec.r,_FateArtEnvironment.w,_FateArtResponse.w),
+                        FateArtTint(surface.g,kc.g,_FateArtKeyColor.w,_FateArtResponse.x,ec.g,_FateArtEnvironment.w,_FateArtResponse.w),
+                        FateArtTint(surface.b,kc.b,_FateArtKeyColor.w,_FateArtResponse.x,ec.b,_FateArtEnvironment.w,_FateArtResponse.w));
+                    float fill = FateArtFillWeight(dot(n,_FateArtFillDir.xyz),_FateArtBands.x,_FateArtBands.y,_FateArtFillColor.w,_FateArtResponse.y);
+                    float rim = FateArtRimWeight(dot(n,view),dot(n,_FateArtRimDir.xyz),_FateArtBands.z,_FateArtBands.w,_FateArtRimColor.w,_FateArtResponse.z);
+                    surface += baseColor.rgb*_FateArtFillColor.rgb*fill + _FateArtRimColor.rgb*rim;
+                }
+                if (_FateDetailMode > 0.5 && _FateDetailMode < 1.5)
+                    surface = lerp(surface,_FateEyeCatchColor.rgb,catchlight);
                 return half4(surface, 1);
             }
             ENDHLSL
@@ -151,8 +180,9 @@ Shader "Fate/Anime/ProgrammableCel"
                 float3 n=TransformObjectToWorldNormal(v.normalOS);
                 float4 p=TransformObjectToHClip(v.positionOS.xyz);
                 float4 d=mul(UNITY_MATRIX_VP,float4(n,0));
-                float key2=dot(_FateKeyDirectionWS.xyz,_FateKeyDirectionWS.xyz);
-                float ndl=key2>1e-8 ? dot(n,_FateKeyDirectionWS.xyz*rsqrt(max(key2,1e-8))) : 0;
+                float3 keyDir=_FateArtEnabled>0.5 ? _FateArtKeyDir.xyz : _FateKeyDirectionWS.xyz;
+                float key2=dot(keyDir,keyDir);
+                float ndl=key2>1e-8 ? dot(n,keyDir*rsqrt(max(key2,1e-8))) : 0;
                 float pixels=FateOutlineWidth(_FateOutlineParams.x,_FateOutlineParams.y,ndl,v.color.a,_FateOutlineParams.z);
                 float2 size=GetScaledScreenParams().xy;
                 float2 offset=FateOutlineOffset(p.x,p.y,p.w,d.x,d.y,d.w,size.x,size.y,pixels);

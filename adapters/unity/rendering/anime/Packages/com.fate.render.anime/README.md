@@ -1,4 +1,4 @@
-# Fate Anime Renderer — Unity adapter 0.4.0
+# Fate Anime Renderer — Unity adapter 0.5.0
 
 First production-path implementation under the original `adapters/unity/rendering/anime` boundary; no dependency on the archived Three.js experiments. Development target is Unity 2022.3 / URP 14.0.11 (initial explicit baseline, not an already verified engine requirement). The package provides the independent `Fate/Anime/ProgrammableCel` shader, JSON profile loader, semantic selector, and per-material-slot binder.
 
@@ -24,3 +24,7 @@ On `AnimeRampBinding`, explicitly select `Eye` + `useEyeDetail` or `Hair` + `use
 ## Pixel-width outlines (0.4.0)
 
 Add `AnimeOutlineFeature` to the active URP Renderer Data (Renderer Features). After binding the Ramp, use `AnimeOutlineBinding` or `AnimeOutlineBinder.Apply` per material slot. Width and linear ink color interpolate with artistic lighting, optionally weighted by vertex alpha. Import Outline Lab for near/far and orthographic/perspective comparisons. See `style/rendering/plugins/anime/outlines/OutlineContract.md`. This is an expanded hull pass; no guarantee of exact rasterized line thickness, internal lines or temporal/VR stability. Unity render validation pending.
+
+## Artistic lighting (0.5.0)
+
+Import a canonical JSON from `style/profiles/anime/lighting/` (or use the Lighting Lab sample presets). Apply Ramp first, then use `AnimeLightingBinding` with the same material slot and semantic/region; select scene or character rig explicitly. Direct hosts can call `AnimeLightingBinder.Apply` and `Disable` on changes. Separate key/fill/rim roles, environment tint and material response weights preserve the independent NPR track. The selected key is shared by forward/face/hair and outline; fixed eye catchlight is composited last. There is no automatic Unity Light discovery or physical shadow integration. See `style/rendering/plugins/anime/lighting/ArtLightingContract.md` and Lighting Lab. Unity GPU and Edit Mode validation are pending.
