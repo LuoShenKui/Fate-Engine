@@ -18,6 +18,12 @@ namespace Fate.Rendering.Anime
         [SerializeField] private bool useFaceThreshold;
         [SerializeField] private Transform head;
         [SerializeField] private AnimeFaceSettings faceSettings = new AnimeFaceSettings();
+        [SerializeField] private bool useEyeDetail;
+        [SerializeField] private AnimeEyeSettings eyeSettings = new AnimeEyeSettings();
+        [SerializeField] private bool useHairDetail;
+        [SerializeField] private AnimeHairSettings hairSettings = new AnimeHairSettings();
+        private Renderer detailOwner;
+        private int detailSlot;
         private Renderer faceOwner;
         private int faceSlot;
         private MaterialPropertyBlock scratch;
@@ -37,7 +43,17 @@ namespace Fate.Rendering.Anime
                 lastHeadRotation=boundHead.rotation;
             }
         }
-        private void OnDisable() { ClearFace(); }
+        private void OnDisable() { ClearFace(); ClearDetail(); }
+        private void ClearDetail()
+        {
+            if(detailOwner!=null)
+            {
+                var slots=detailOwner.sharedMaterials;
+                if(detailSlot>=0 && detailSlot<slots.Length && slots[detailSlot]!=null && slots[detailSlot].shader!=null &&
+                    slots[detailSlot].shader.name=="Fate/Anime/ProgrammableCel") AnimeDetailBinder.Disable(detailOwner,detailSlot,scratch);
+            }
+            detailOwner=null;
+        }
         private void ClearFace()
         {
             if (faceOwner != null)
@@ -56,6 +72,19 @@ namespace Fate.Rendering.Anime
         {
             if (targetRenderer == null) throw new System.InvalidOperationException("Assign target Renderer");
             if (profileJson == null) throw new System.InvalidOperationException("Assign Anime profile TextAsset");
+            // One visual specialization per slot. All settings are validated before any write.
+            if ((useFaceThreshold?1:0)+(useEyeDetail?1:0)+(useHairDetail?1:0)>1)
+                throw new System.ArgumentException("Choose only one Face, Eye or Hair specialization");
+            if(useEyeDetail)
+            {
+                if(semantic!="Eye" || eyeSettings==null) throw new System.ArgumentException("Eye detail requires Eye semantic");
+                eyeSettings.Validate();
+            }
+            if(useHairDetail)
+            {
+                if(semantic!="Hair" || hairSettings==null) throw new System.ArgumentException("Hair detail requires Hair semantic");
+                hairSettings.Validate();
+            }
             // Validate face settings before changing any existing rendering state.
             if (useFaceThreshold)
             {
@@ -64,8 +93,18 @@ namespace Fate.Rendering.Anime
                 faceSettings.Validate();
             }
             AnimeRampBinder.Apply(targetRenderer,materialIndex,AnimeRampProfile.Parse(profileJson.text),semantic,region,keyDirectionWS);
-            ClearFace();
+            ClearFace(); ClearDetail();
             if (scratch==null) scratch=new MaterialPropertyBlock();
+            // Apply the selected branch after removing this component's previous specialization.
+            // An exclusive controller owns each renderer/material slot.
+            AnimeFaceBinder.Disable(targetRenderer,materialIndex,scratch);
+            AnimeDetailBinder.Disable(targetRenderer,materialIndex,scratch);
+            if (useEyeDetail || useHairDetail)
+            {
+                if(useEyeDetail) AnimeDetailBinder.ApplyEye(targetRenderer,materialIndex,eyeSettings,scratch);
+                else AnimeDetailBinder.ApplyHair(targetRenderer,materialIndex,hairSettings,scratch);
+                detailOwner=targetRenderer; detailSlot=materialIndex;
+            }
             if (useFaceThreshold)
             {
                 AnimeFaceBinder.Apply(targetRenderer,materialIndex,head,faceSettings,scratch);

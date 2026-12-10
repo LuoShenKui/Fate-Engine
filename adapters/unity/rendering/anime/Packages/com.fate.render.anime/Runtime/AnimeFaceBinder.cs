@@ -50,6 +50,7 @@ namespace Fate.Rendering.Anime
             b.SetVector(Forward,new Vector4(forward.x,forward.y,forward.z,0));
             b.SetVector(Right,new Vector4(right.x,right.y,right.z,0));
             b.SetVector(Params,new Vector4(settings.softness,settings.seamWidth,settings.shadowCoordinate,settings.litCoordinate));
+            b.SetFloat("_FateDetailMode",0);
             b.SetFloat(Enabled,1);
             renderer.SetPropertyBlock(b,slot);
         }

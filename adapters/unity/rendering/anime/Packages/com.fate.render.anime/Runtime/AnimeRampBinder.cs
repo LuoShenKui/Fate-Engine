@@ -39,6 +39,10 @@ namespace Fate.Rendering.Anime
             // 保留调用方的同槽位 property block；不承诺 SRP Batcher 优化。
             var block = new MaterialPropertyBlock();
             renderer.GetPropertyBlock(block,materialIndex);
+            // Switching semantic must never carry a stale feature into a different material role.
+            if (semantic!="Skin" || region!="Face") block.SetFloat("_FateFaceEnabled",0);
+            float detail=block.GetFloat("_FateDetailMode");
+            if ((detail==1 && semantic!="Eye") || (detail==2 && semantic!="Hair")) block.SetFloat("_FateDetailMode",0);
             block.SetFloat(Count,ramp.colors.Length);
             block.SetVectorArray(Colors,colors);
             block.SetFloatArray(Edges,edges);

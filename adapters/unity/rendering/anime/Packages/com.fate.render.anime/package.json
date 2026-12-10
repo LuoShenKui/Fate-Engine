@@ -1,8 +1,8 @@
 {
   "name": "com.fate.render.anime",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Fate Anime Renderer",
-  "description": "Independent NPR Artistic track: programmable cel ramp and face threshold field.",
+  "description": "Independent NPR Artistic track: programmable cel ramp, face field, eye detail and directional hair highlights.",
   "unity": "2022.3",
   "dependencies": {
     "com.unity.render-pipelines.universal": "14.0.11"
@@ -12,6 +12,11 @@
       "displayName": "Face Lab",
       "description": "Procedural face threshold and normal ramp comparison, no third-party models.",
       "path": "Samples~/FaceLab"
+    },
+    {
+      "displayName": "Character Detail Lab",
+      "description": "Procedural eye and two-band hair highlight A/B fixtures with light and view controls.",
+      "path": "Samples~/CharacterDetailLab"
     }
   ]
 }
