@@ -1,10 +1,10 @@
 name: Anime NPR ramp foundation
 on:
   pull_request:
-    paths: ['style/**', 'adapters/unity/rendering/anime/**', 'experiments/npr/**', 'tests/verify_anime_ramp_*.py', 'tests/cpp/anime_ramp_smoke.cpp', '.github/workflows/anime-ramp.yml']
+    paths: ['style/**', 'adapters/unity/rendering/anime/**', 'experiments/npr/**', 'tests/verify_anime_ramp_*.py', 'tests/cpp/anime_ramp_smoke.cpp', 'tests/cpp/anime_face_smoke.cpp', '.github/workflows/anime-ramp.yml']
   push:
     branches: ['master', 'feat/anime-npr-ramp']
-    paths: ['style/**', 'adapters/unity/rendering/anime/**', 'experiments/npr/**', 'tests/verify_anime_ramp_*.py', 'tests/cpp/anime_ramp_smoke.cpp', '.github/workflows/anime-ramp.yml']
+    paths: ['style/**', 'adapters/unity/rendering/anime/**', 'experiments/npr/**', 'tests/verify_anime_ramp_*.py', 'tests/cpp/anime_ramp_smoke.cpp', 'tests/cpp/anime_face_smoke.cpp', '.github/workflows/anime-ramp.yml']
 permissions:
   contents: read
 jobs:
@@ -19,3 +19,4 @@ jobs:
       - run: python tests/verify_anime_ramp_profile.py
       - run: c++ -std=c++17 -Wall -Wextra -Werror tests/cpp/anime_ramp_smoke.cpp -o /tmp/anime-ramp-smoke && /tmp/anime-ramp-smoke
       - run: python tests/verify_anime_ramp_port.py
+      - run: c++ -std=c++17 -Wall -Wextra -Werror tests/cpp/anime_face_smoke.cpp -o /tmp/anime-face-smoke && /tmp/anime-face-smoke
