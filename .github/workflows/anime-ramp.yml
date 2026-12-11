@@ -1,10 +1,10 @@
 name: Anime NPR ramp foundation
 on:
   pull_request:
-    paths: ['style/**', 'adapters/unity/rendering/anime/**', 'experiments/npr/**', 'tests/verify_anime_ramp_*.py', 'tests/cpp/anime_ramp_smoke.cpp', 'tests/cpp/anime_face_smoke.cpp', 'tests/cpp/anime_detail_smoke.cpp', 'tests/cpp/anime_outline_smoke.cpp', 'tests/cpp/anime_lighting_smoke.cpp', 'tests/verify_anime_lighting_profile.py', '.github/workflows/anime-ramp.yml']
+    paths: ['tools/npr_unity/**', 'tools/npr_character_fixture/**', 'tests/test_npr_unity_harness.py', 'docs/npr/**', 'style/**', 'adapters/unity/rendering/anime/**', 'experiments/npr/**', 'tests/verify_anime_ramp_*.py', 'tests/cpp/anime_ramp_smoke.cpp', 'tests/cpp/anime_face_smoke.cpp', 'tests/cpp/anime_detail_smoke.cpp', 'tests/cpp/anime_outline_smoke.cpp', 'tests/cpp/anime_lighting_smoke.cpp', 'tests/verify_anime_lighting_profile.py', '.github/workflows/anime-ramp.yml']
   push:
     branches: ['master', 'feat/anime-npr-ramp']
-    paths: ['style/**', 'adapters/unity/rendering/anime/**', 'experiments/npr/**', 'tests/verify_anime_ramp_*.py', 'tests/cpp/anime_ramp_smoke.cpp', 'tests/cpp/anime_face_smoke.cpp', 'tests/cpp/anime_detail_smoke.cpp', 'tests/cpp/anime_outline_smoke.cpp', 'tests/cpp/anime_lighting_smoke.cpp', 'tests/verify_anime_lighting_profile.py', '.github/workflows/anime-ramp.yml']
+    paths: ['tools/npr_unity/**', 'tools/npr_character_fixture/**', 'tests/test_npr_unity_harness.py', 'docs/npr/**', 'style/**', 'adapters/unity/rendering/anime/**', 'experiments/npr/**', 'tests/verify_anime_ramp_*.py', 'tests/cpp/anime_ramp_smoke.cpp', 'tests/cpp/anime_face_smoke.cpp', 'tests/cpp/anime_detail_smoke.cpp', 'tests/cpp/anime_outline_smoke.cpp', 'tests/cpp/anime_lighting_smoke.cpp', 'tests/verify_anime_lighting_profile.py', '.github/workflows/anime-ramp.yml']
 permissions:
   contents: read
 jobs:
@@ -16,6 +16,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install jsonschema==4.23.0
+      - run: python -m unittest discover -s tests -p test_npr_unity_harness.py -v
       - run: python tests/verify_anime_ramp_profile.py
       - run: c++ -std=c++17 -Wall -Wextra -Werror tests/cpp/anime_ramp_smoke.cpp -o /tmp/anime-ramp-smoke && /tmp/anime-ramp-smoke
       - run: python tests/verify_anime_ramp_port.py
