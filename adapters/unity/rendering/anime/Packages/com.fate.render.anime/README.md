@@ -28,3 +28,7 @@ Add `AnimeOutlineFeature` to the active URP Renderer Data (Renderer Features). A
 ## Artistic lighting (0.5.0)
 
 Import a canonical JSON from `style/profiles/anime/lighting/` (or use the Lighting Lab sample presets). Apply Ramp first, then use `AnimeLightingBinding` with the same material slot and semantic/region; select scene or character rig explicitly. Direct hosts can call `AnimeLightingBinder.Apply` and `Disable` on changes. Separate key/fill/rim roles, environment tint and material response weights preserve the independent NPR track. The selected key is shared by forward/face/hair and outline; fixed eye catchlight is composited last. There is no automatic Unity Light discovery or physical shadow integration. See `style/rendering/plugins/anime/lighting/ArtLightingContract.md` and Lighting Lab. Unity GPU and Edit Mode validation are pending.
+
+### Unity 6 host validation target (development branch)
+
+The checked-in Fate host pins Unity 6000.0.0f1; its manifest does not yet activate URP. The repository's isolated host gate targets URP 17.0.3 without replacing the production project's active renderer. Build-time URP 17 detection enables the native Render Graph implementation of `AnimeOutlineFeature`; URP 14 and URP 17 Compatibility Mode retain the existing execution path. Both schedule the same opaque material pass after opaque draws. The native pass preserves existing color and uses depth read-only. The source change is not a Unity 6 support certification or proof of outline rasterization. See `docs/npr/Acceptance.md`.
