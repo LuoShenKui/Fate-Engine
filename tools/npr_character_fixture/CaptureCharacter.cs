@@ -27,6 +27,94 @@ public static class FateNprCharacterCapture
         public int slots, skinnedParts;
         public int[] changedPixels = new int[3];
         public bool captured;
+        public OutlineEvidence outlineProbe;
+    }
+    [Serializable] private sealed class OutlineEvidence
+    {
+        public int exposedSilhouettePixels, coveredControlPixels, leakedPixels;
+    }
+    private static bool Changed(Color32 a, Color32 b) =>
+        Math.Abs(a.r-b.r)>1 || Math.Abs(a.g-b.g)>1 || Math.Abs(a.b-b.b)>1;
+
+    private static OutlineEvidence CaptureOutline(string folder, Camera camera, Transform basis, float unit,
+        Vector3 focus, GameObject actor, Renderer table, Renderer prop, List<Binding> bindings, AnimeOutlineSettings outline)
+    {
+        const int w=1280, h=720;
+        Vector3 front=basis.forward;
+        camera.transform.position=focus+front*unit*4f+Vector3.up*unit*.12f;
+        camera.transform.LookAt(focus);
+        // The dedicated opaque occluder crosses both sides of the torso silhouette.
+        // Leave clothing, face, hair, lighting, camera and rendered pose identical within each pair.
+        table.transform.SetPositionAndRotation(focus+front*unit*.88f-Vector3.up*unit*.42f,basis.rotation);
+        table.transform.localScale=new Vector3(unit*2.9f,unit*.28f,unit*.18f);
+        prop.enabled=false;
+
+        void Toggle(bool on)
+        {
+            foreach(var b in bindings)
+            {
+                if(!b.data.outline) continue;
+                if(on) AnimeOutlineBinder.Apply(b.renderer,b.slot,outline);
+                else AnimeOutlineBinder.Disable(b.renderer,b.slot);
+            }
+        }
+        Color32[] Frame(string name) => FateNprHostCapture.Capture(camera,w,h,Path.Combine(folder,name+".png"));
+
+        Toggle(false);
+        var off=Frame("outline-character-off");
+        Toggle(true);
+        var on=Frame("outline-character-on");
+        table.enabled=false;
+        Toggle(false);
+        var openOff=Frame("outline-control-off");
+        Toggle(true);
+        var openOn=Frame("outline-control-on");
+
+        actor.SetActive(false);
+        camera.backgroundColor=Color.black;
+        table.enabled=true;
+        var coverage=Frame("outline-table-mask");
+        bool Covered(int p) => Changed(coverage[p],new Color32(0,0,0,255));
+
+        var result=new OutlineEvidence();
+        var mask=new Color32[w*h];
+        var bg=openOff[0];
+        if(!Changed(bg,off[0]) && !Changed(bg,on[0]))
+        {
+            for(int y=1;y<h-1;y++) for(int x=1;x<w-1;x++)
+            {
+                int p=y*w+x;
+                bool changed=Changed(off[p],on[p]), controlChanged=Changed(openOff[p],openOn[p]);
+                bool covered=Covered(p);
+                bool interior=covered && Covered(p-1) && Covered(p+1) && Covered(p-w) && Covered(p+w)
+                    && Covered(p-w-1) && Covered(p-w+1) && Covered(p+w-1) && Covered(p+w+1);
+                bool exterior=!covered && !Covered(p-1) && !Covered(p+1) && !Covered(p-w) && !Covered(p+w);
+                if(interior && controlChanged)
+                {
+                    result.coveredControlPixels++;
+                    mask[p]=new Color32(245,200,60,255);
+                }
+                if(interior && changed)
+                {
+                    result.leakedPixels++;
+                    mask[p]=new Color32(255,35,68,255);
+                }
+                if(exterior && changed && controlChanged && !Changed(off[p],bg) && !Changed(openOff[p],bg))
+                {
+                    result.exposedSilhouettePixels++;
+                    mask[p]=new Color32(65,235,160,255);
+                }
+            }
+        }
+        var diff=new Texture2D(w,h,TextureFormat.RGBA32,false,false);
+        try
+        {
+            diff.SetPixels32(mask);
+            diff.Apply(false);
+            File.WriteAllBytes(Path.Combine(folder,"outline-difference-mask.png"),diff.EncodeToPNG());
+        }
+        finally { UnityEngine.Object.DestroyImmediate(diff); }
+        return result;
     }
     private class Binding { public Renderer renderer; public int slot; public Slot data; }
 
@@ -180,10 +268,14 @@ public static class FateNprCharacterCapture
                     AnimeLightingBinder.Apply(b.renderer,b.slot,art,true,d.semantic,d.region);
                 }
                 var on=FateNprHostCapture.Capture(camera,1280,720,Path.Combine(output,$"character{k}-on.png"));
-                report.changedPixels[k]=off.Zip(on,(a,b)=>Math.Abs(a.r-b.r)>1 || Math.Abs(a.g-b.g)>1 || Math.Abs(a.b-b.b)>1).Count(x=>x);
+                report.changedPixels[k]=off.Zip(on,Changed).Count(x=>x);
                 if(report.changedPixels[k]<64 || report.changedPixels[k]>off.Length*.65)
                     throw new InvalidOperationException("Missing or implausible localized combined A/B evidence.");
             }
+            report.outlineProbe=CaptureOutline(output,camera,faceBasis,y,focus,fixture,table,prop,bindings,outline);
+            if(report.outlineProbe.exposedSilhouettePixels<16 || report.outlineProbe.coveredControlPixels<16
+                || report.outlineProbe.leakedPixels!=0)
+                throw new InvalidOperationException("Isolated character outline/foreground occlusion probe failed. See masks and controls.");
             if(ShaderUtil.ShaderHasError(shader)) throw new InvalidOperationException("Fate shader failed to compile.");
             report.captured=true; exit=0;
         }

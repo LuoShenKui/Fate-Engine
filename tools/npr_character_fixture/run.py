@@ -42,6 +42,22 @@ def prepare(blender, vrm, repo, ref, out):
     print("Character fixture is staged in the isolated host only.")
 
 
+OUTLINE_FILES = ("outline-character-off", "outline-character-on", "outline-control-off",
+                 "outline-control-on", "outline-table-mask", "outline-difference-mask")
+
+
+def require_outline_probe(data):
+    probe = data.get("outlineProbe")
+    if not isinstance(probe, dict):
+        raise ValueError("No isolated character outline and depth evidence.")
+    exposed, covered, leak = (probe.get(k) for k in
+                              ("exposedSilhouettePixels", "coveredControlPixels", "leakedPixels"))
+    if any(type(n) is not int for n in (exposed, covered, leak)) or not (
+            16 <= exposed <= 1280 * 720 and 16 <= covered <= 1280 * 720 and leak == 0):
+        raise ValueError("Missing silhouette, no proven foreground overlap, or outline leaked over the table.")
+    return probe
+
+
 def capture(editor, out):
     evidence = out / "evidence"
     stage = host._stage_evidence(out)
@@ -62,19 +78,26 @@ def capture(editor, out):
             or len(data["changedPixels"]) != 3
             or not all(64 <= count <= 1280 * 720 * .65 for count in data["changedPixels"])):
         raise ValueError("Missing combined renderer, asset or localized A/B evidence.")
+    outline_probe = require_outline_probe(data)
     images = []
     for i in range(3):
         names = [frames / f"character{i}-{s}.png" for s in ("off", "on")]
         if any(host._png_dimensions(n) != (1280, 720) for n in names) or host._hash(names[0]) == host._hash(names[1]):
             raise ValueError("Invalid A/B character images.")
         images.extend(names)
+    extra = [frames / f"{name}.png" for name in OUTLINE_FILES]
+    if any(host._png_dimensions(p) != (1280, 720) for p in extra):
+        raise ValueError("Wrong isolated outline capture dimensions.")
+    if host._hash(extra[0]) == host._hash(extra[1]) or host._hash(extra[2]) == host._hash(extra[3]):
+        raise ValueError("Identical isolated outline captures cannot establish the probe.")
+    images.extend(extra)
     log_text = log.read_text(encoding="utf-8", errors="replace")
     if "Shader error" in log_text or "error CS" in log_text:
         raise ValueError("Compiler errors in character graphics log.")
     host._resolved(out)
     host._write(evidence / "character.summary.json", {
         "commit": stage["commit"], "framesSha256": host._files_hashes(frames, images + [report]),
-        "editorLogSha256": host._hash(log), "functionalCapture": "passed",
+        "editorLogSha256": host._hash(log), "functionalCapture": "passed", "outlineProbe": outline_probe,
         "visualReview": "blocked; requires review of masks, pose, clipping and material ordering"
     })
 

@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 import zlib
 
 from tools.npr_unity import accept
+from tools.npr_character_fixture import run as character
 
 ROOT = Path(__file__).resolve().parents[1]
 # CI may use a shallow checkout. Always test the committed host in that checkout.
@@ -78,6 +79,17 @@ class UnityHarnessTests(unittest.TestCase):
             ET.ElementTree(root).write(path)
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 accept.enforce_edit_mode(path)
+
+    def test_character_outline_needs_isolated_coverage_without_foreground_leak(self):
+        good = {"exposedSilhouettePixels": 37, "coveredControlPixels": 22, "leakedPixels": 0}
+        self.assertEqual(good, character.require_outline_probe({"outlineProbe": good}))
+        for invalid in ({}, {"outlineProbe": True},
+                        {"outlineProbe": dict(good, exposedSilhouettePixels=0)},
+                        {"outlineProbe": dict(good, coveredControlPixels=0)},
+                        {"outlineProbe": dict(good, leakedPixels=1)},
+                        {"outlineProbe": dict(good, leakedPixels=False)}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                character.require_outline_probe(dict(invalid, changedPixels=[20_000]*3))
 
     def test_graphics_requires_unique_coverage_active_gpu_and_deltas(self):
         with tempfile.TemporaryDirectory() as temp:
