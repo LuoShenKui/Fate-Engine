@@ -1,0 +1,12 @@
+# Combined character fixture (Unity 6)
+This optional check feeds a real skinned asset, a wooden foreground occluder and a ceramic prop through the **existing** Fate shader/adapter. Use it after the procedural [host gate](../npr_unity/README.md), not as evidence that the full game works. It runs three camera angles (−35°, 0°, +35°), compares current Ramp-only to the combined Face/Eye/Hair/Outline/Artist Lighting settings, and leaves the props bound to their own non-character semantics. No Unity-native importer or external asset is added to production.
+
+- [Pixiv official CC0 notice for Sendagaya Shino](https://vroid.pixiv.help/hc/en-us/articles/360013482714-Sendagaya-Shino). A copy can be retrieved from the [pinned sample mirror](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shino.vrm). Only the two explicitly pinned VRM hashes in the tool are allowed. The source/converted model and textures are not checked into GitHub or needed for tests on public CI.
+- The Blender 4.3.2 export and import ensure the FBX retains one rig, 148 bones, three skinned mesh parts, 31,211 faces, 41 morphs and 17 exact materials. The driver retains per-slot texture, base color, alpha cutoff and authored semantic/region.
+- The fixture converts transparent VRM slots to alpha cutout for diagnosis. That is not transparent-material compatibility. Synthetic data masks demonstrate composition only, not visually accepted authoring. No claim about this asset's face aesthetics, Unity FBX import, or animation preservation until the corresponding Unity evidence exists. One VRoid model is not V10.
+
+With Blender 4.3+ and a licensed Unity 6000.0.0f1 editor, run from repository root:
+
+    python tools/npr_character_fixture/run.py run --blender /path/to/blender --editor /path/to/Unity       --vrm /path/to/Sendagaya_Shino.vrm --repo . --ref COMMIT_SHA --output /new/path/npr-acceptance
+
+This stages the existing Fate host at the exact revision, runs Edit Mode and the four procedural labs, then adds the combined fixture to the disposable copy only and runs the combined check. Use a fresh output path. To stage into an already prepared host without any Unity execution, replace `run` with `stage` and omit `--editor`. A successful conversion does not imply successful GPU output. Keep the whole `evidence` directory (including XML, logs, frames and hashes) for visual review.

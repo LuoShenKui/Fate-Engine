@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: MPL-2.0
+"""Extend staged NPR host acceptance with a source-pinned CC0 character."""
+import argparse
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("accept", ROOT.parent / "npr_unity/accept.py")
+host = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(host)
+
+
+def prepare(blender, vrm, repo, ref, out):
+    staged = host._stage_evidence(out)
+    if host._git(repo, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}").decode().strip() != staged["commit"]:
+        raise ValueError("Character fixture and host must use the same commit.")
+    patch = out / "project/Assets/FateNprCharacter"
+    editor = out / "project/Assets/FateNprHostLabs/Editor/CaptureCharacter.cs"
+    if patch.exists() or editor.exists():
+        raise ValueError("Character stage already exists. Use a clean acceptance directory.")
+    evidence = out / "evidence"
+    log = evidence / "character.Blender.log"
+    cmd = [str(blender), "-b", "-t", "2", "--python-exit-code", "1", "--python",
+           str(ROOT / "convert_shino.py"), "--", str(vrm), str(patch)]
+    with log.open("wb") as f:
+        subprocess.run(cmd, check=True, stdout=f, stderr=subprocess.STDOUT, timeout=180)
+    manifest = host._read(patch / "Slots.json")
+    if manifest["fbxSha256"] != host._hash(patch / "ShinoFixture.fbx"):
+        raise ValueError("Converted FBX digest differs from the verified export.")
+    (patch / "indoor.json").write_bytes(host._git(repo, "show", f"{staged['commit']}:style/profiles/anime/lighting/indoor.json"))
+    shutil.copy2(ROOT / "CaptureCharacter.cs", editor)
+    receipt = {"commit": staged["commit"], "sourceSha256": manifest["sourceSha256"],
+               "roundTrip": manifest["roundTrip"],
+               "filesSha256": host._files_hashes(out / "project", list(patch.iterdir()) + [editor]),
+               "status": "Blender round-trip verified; Unity capture not yet run"}
+    host._write(evidence / "character.stage.json", receipt)
+    print("Character fixture is staged in the isolated host only.")
+
+
+def capture(editor, out):
+    evidence = out / "evidence"
+    stage = host._stage_evidence(out)
+    fixture = host._read(evidence / "character.stage.json")
+    if fixture["commit"] != stage["commit"]:
+        raise ValueError("Character stage does not match the tested host commit.")
+    for local, expected in fixture["filesSha256"].items():
+        if host._hash(out / "project" / local) != expected:
+            raise ValueError(f"Character fixture changed: {local}")
+    frames = evidence / "character"
+    frames.mkdir()
+    log = host._run(editor, out, "character", "-executeMethod", "FateNprCharacterCapture.Run",
+                    "-fateNprCharacterOut", str(frames))
+    report = frames / "character.json"
+    data = host._read(report)
+    if (data["unity"] != host.EDITOR or not data["api"] or data["api"] == "Null"
+            or data["captured"] is not True or data["slots"] != 17 or data["skinnedParts"] != 3
+            or len(data["changedPixels"]) != 3
+            or not all(64 <= count <= 1280 * 720 * .65 for count in data["changedPixels"])):
+        raise ValueError("Missing combined renderer, asset or localized A/B evidence.")
+    images = []
+    for i in range(3):
+        names = [frames / f"character{i}-{s}.png" for s in ("off", "on")]
+        if any(host._png_dimensions(n) != (1280, 720) for n in names) or host._hash(names[0]) == host._hash(names[1]):
+            raise ValueError("Invalid A/B character images.")
+        images.extend(names)
+    log_text = log.read_text(encoding="utf-8", errors="replace")
+    if "Shader error" in log_text or "error CS" in log_text:
+        raise ValueError("Compiler errors in character graphics log.")
+    host._resolved(out)
+    host._write(evidence / "character.summary.json", {
+        "commit": stage["commit"], "framesSha256": host._files_hashes(frames, images + [report]),
+        "editorLogSha256": host._hash(log), "functionalCapture": "passed",
+        "visualReview": "blocked; requires review of masks, pose, clipping and material ordering"
+    })
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["stage", "capture", "run"])
+    parser.add_argument("--editor", type=Path)
+    parser.add_argument("--blender", type=Path)
+    parser.add_argument("--vrm", type=Path)
+    parser.add_argument("--repo", type=Path, default=Path("."))
+    parser.add_argument("--ref")
+    parser.add_argument("--output", type=Path, required=True)
+    ns = parser.parse_args()
+    out = ns.output.resolve()
+    try:
+        if ns.action in ("capture", "run") and (ns.editor is None or not ns.editor.resolve().is_file()):
+            raise ValueError("An actual Unity executable is required.")
+        if ns.action in ("stage", "run") and not (ns.vrm and ns.blender and ns.ref):
+            raise ValueError("--vrm, --blender and --ref are required to stage the character.")
+        if ns.action == "run":
+            host.stage(ns.repo.resolve(), ns.ref, out)
+            host.edit_mode(ns.editor.resolve(), out)
+            host.graphics(ns.editor.resolve(), out, "rendergraph")
+        if ns.action in ("stage", "run"):
+            prepare(ns.blender.resolve(), ns.vrm.resolve(), ns.repo.resolve(), ns.ref, out)
+        if ns.action in ("capture", "run"):
+            capture(ns.editor.resolve(), out)
+    except (ValueError, OSError, KeyError, ET.ParseError, subprocess.SubprocessError) as error:
+        parser.exit(1, f"Character fixture: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: MPL-2.0
+// Staged test project only. Never loaded by the Fate world runtime.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Fate.Rendering.Anime;
+
+public static class FateNprCharacterCapture
+{
+    private const string Root = "Assets/FateNprCharacter";
+    [Serializable] private class Slot
+    {
+        public string id, source, semantic, region, texture;
+        public float cutoff;
+        public float[] baseColor;
+        public bool outline;
+    }
+    [Serializable] private class Slots { public int schemaVersion; public Slot[] slots; }
+    [Serializable] private class Report
+    {
+        public string unity, device, api;
+        public int slots, skinnedParts;
+        public int[] changedPixels = new int[3];
+        public bool captured;
+    }
+    private class Binding { public Renderer renderer; public int slot; public Slot data; }
+
+    private static T Load<T>(string path) where T : UnityEngine.Object
+    {
+        var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+        if (asset == null) throw new IOException("Missing character fixture asset: " + path);
+        return asset;
+    }
+    private static RampColor C(float r,float g,float b) => new RampColor { r=r,g=g,b=b };
+    private static Transform Bone(GameObject obj,string name)
+    {
+        return obj.GetComponentsInChildren<Transform>(true).Single(t=>t.name==name);
+    }
+    private static Texture2D DataMap(Func<float,float,Color> f)
+    {
+        const int n=64;
+        var t=new Texture2D(n,n,TextureFormat.RGBA32,false,true) { wrapMode=TextureWrapMode.Clamp };
+        var pixels=new Color[n*n];
+        for(int j=0;j<n;j++) for(int i=0;i<n;i++) pixels[j*n+i]=f((i+.5f)/n,(j+.5f)/n);
+        t.SetPixels(pixels);
+        t.Apply(false,true);
+        return t;
+    }
+    private static Renderer FixtureMesh(string name,PrimitiveType type,Vector3 pos,Vector3 scale,Shader shader,Color tint)
+    {
+        var o=GameObject.CreatePrimitive(type);
+        o.name=name; o.transform.position=pos; o.transform.localScale=scale;
+        var r=o.GetComponent<Renderer>();
+        r.sharedMaterial=new Material(shader);
+        r.sharedMaterial.SetColor("_BaseColor",tint);
+        return r;
+    }
+    private static string Output()
+    {
+        var args=Environment.GetCommandLineArgs();
+        int n=Array.IndexOf(args,"-fateNprCharacterOut");
+        if(n<0 || n+1>=args.Length || !Directory.Exists(args[n+1]))
+            throw new IOException("Missing -fateNprCharacterOut directory.");
+        return args[n+1];
+    }
+    public static void Run()
+    {
+        string output=null;
+        int exit=1;
+        var report=new Report {unity=Application.unityVersion,device=SystemInfo.graphicsDeviceName,api=SystemInfo.graphicsDeviceType.ToString()};
+        try
+        {
+            output=Output();
+            if(report.unity!="6000.0.0f1" || SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
+                throw new InvalidOperationException("This fixture requires pinned Unity with a real graphics device.");
+            FateNprHostCapture.Configure("rendergraph");
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            var shader=Shader.Find("Fate/Anime/ProgrammableCel");
+            if(shader==null || !shader.isSupported) throw new InvalidOperationException("Fate shader missing.");
+            var slots=JsonUtility.FromJson<Slots>(Load<TextAsset>(Root+"/Slots.json").text);
+            if(slots.schemaVersion!=1 || slots.slots.Length!=17) throw new ArgumentException("Unrecognized explicit slot manifest.");
+            var known=slots.slots.ToDictionary(s=>s.id,StringComparer.Ordinal);
+            var fixture=(GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(Root+"/ShinoFixture.fbx"));
+            var all=fixture.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if(all.Length!=3) throw new InvalidOperationException("FBX import did not preserve all skinned meshes.");
+            report.skinnedParts=all.Length;
+            var bindings=new List<Binding>();
+            var seen=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var r in all)
+            {
+                var mats=r.sharedMaterials;
+                var mesh=r.sharedMesh;
+                if(mesh==null || mesh.subMeshCount!=mats.Length)
+                    throw new InvalidOperationException("Unexpected FBX submesh layout.");
+                for(int i=0;i<mats.Length;i++)
+                {
+                    if(mats[i]==null || !known.TryGetValue(mats[i].name,out var row))
+                        throw new InvalidOperationException("Unmapped imported material: "+mats[i]?.name);
+                    AnimeRampProfile.ValidateKey(row.semantic,row.region);
+                    seen.Add(row.id);
+                    var m=new Material(shader) {name=row.id};
+                    m.SetTexture("_BaseMap",Load<Texture2D>(Root+"/"+row.texture));
+                    m.SetFloat("_Cutoff",row.cutoff);
+                    m.SetColor("_BaseColor",new Color(row.baseColor[0],row.baseColor[1],row.baseColor[2],row.baseColor[3]));
+                    mats[i]=m;
+                    bindings.Add(new Binding {renderer=r,slot=i,data=row});
+                }
+                r.sharedMaterials=mats;
+                r.updateWhenOffscreen=true;
+            }
+            if(seen.Count!=known.Count || bindings.Count!=known.Count)
+                throw new InvalidOperationException("Not all authored slots bound exactly once.");
+            report.slots=seen.Count;
+            var head=Bone(fixture,"J_Bip_C_Head");
+            var l=Bone(fixture,"J_Adj_L_FaceEye").position;
+            var rEye=Bone(fixture,"J_Adj_R_FaceEye").position;
+            Vector3 front=Vector3.ProjectOnPlane((l+rEye)*.5f-head.position,Vector3.up).normalized;
+            if(front.sqrMagnitude<.5f) throw new InvalidOperationException("No stable character front direction.");
+            Vector3 side=Vector3.Cross(Vector3.up,front);
+            var faceBasis=new GameObject("Character face frame").transform;
+            faceBasis.SetPositionAndRotation(head.position,Quaternion.LookRotation(front));
+            var hips=Bone(fixture,"J_Bip_C_Hips").position;
+            float y=Math.Abs(head.position.y-hips.y);
+            if(y<.05f) throw new InvalidOperationException("Unrecognized FBX model scale.");
+            var ramp=new AnimeRampProfile {schemaVersion=1,id="fate.fixture.shino",version="0.1.0",
+                track="NPR_ARTISTIC",style="ANIME",materialOverrides=Array.Empty<RampOverride>(),
+                defaultRamp=new RampDefinition {colors=new[]{C(.33f,.31f,.45f),C(.67f,.65f,.8f),C(1,1,1)},
+                    thresholds=new[]{.38f,.66f},softness=new[]{.015f,.02f},antialias=true}};
+            var art=AnimeLightingProfile.Parse(Load<TextAsset>(Root+"/indoor.json").text);
+            var outline=new AnimeOutlineSettings {shadowPixels=3,litPixels=2};
+            // Diagnostic masks, not approved production maps. No reflections or cast shadows claimed.
+            var faceMap=DataMap((u,v)=>new Color(.25f+u*.5f,
+                Mathf.Clamp01(1-Mathf.Abs(v-.59f)*12f),0,1));
+            var eyeMap=DataMap((u,v)=> new Color(Mathf.Clamp01(1-Vector2.Distance(new Vector2(u,v),new Vector2(.5f,.5f))*2),
+                0,Mathf.Clamp01(.5f-v),1));
+            var hairMap=DataMap((u,v)=>new Color(1,.5f,.45f+.5f*v,.6f));
+            var eyeSettings=new AnimeEyeSettings {mask=eyeMap};
+            var hairSettings=new AnimeHairSettings {flowMask=hairMap};
+            var faceSettings=new AnimeFaceSettings {thresholdMap=faceMap};
+            var key=(front-side*.45f+Vector3.up*.65f).normalized;
+            var table=FixtureMesh("Foreground occluder – wood",PrimitiveType.Cube,
+                hips+front*y*.72f+side*y*.85f-Vector3.up*y*.52f,
+                new Vector3(y*1.9f,y*.10f,y*.82f),shader,new Color(.54f,.30f,.24f));
+            var prop=FixtureMesh("Independent prop – ceramic",PrimitiveType.Sphere,
+                table.transform.position+Vector3.up*y*.20f,
+                new Vector3(y*.30f,y*.35f,y*.30f),shader,new Color(.32f,.68f,.64f));
+            AnimeRampBinder.Apply(table,0,ramp,"Wood","",key);
+            AnimeRampBinder.Apply(prop,0,ramp,"Stone","",key);
+            var camera=new GameObject("Combined NPR acceptance camera").AddComponent<Camera>();
+            camera.clearFlags=CameraClearFlags.SolidColor; camera.backgroundColor=new Color(.15f,.22f,.25f);
+            camera.fieldOfView=37; camera.nearClipPlane=.01f;
+            var focus=(head.position+hips)*.5f;
+            for(int k=0;k<3;k++)
+            {
+                float angle=(k-1)*35f;
+                camera.transform.position=focus+Quaternion.AngleAxis(angle,Vector3.up)*front*y*4.0f+Vector3.up*y*.12f;
+                camera.transform.LookAt(focus);
+                foreach(var b in bindings)
+                {
+                    var d=b.data;
+                    AnimeRampBinder.Apply(b.renderer,b.slot,ramp,d.semantic,d.region,key);
+                    AnimeFaceBinder.Disable(b.renderer,b.slot);
+                    AnimeDetailBinder.Disable(b.renderer,b.slot);
+                    AnimeOutlineBinder.Disable(b.renderer,b.slot);
+                    AnimeLightingBinder.Disable(b.renderer,b.slot);
+                }
+                var off=FateNprHostCapture.Capture(camera,1280,720,Path.Combine(output,$"character{k}-off.png"));
+                foreach(var b in bindings)
+                {
+                    var d=b.data;
+                    if(d.source=="F00_000_00_Face_00_SKIN") AnimeFaceBinder.Apply(b.renderer,b.slot,faceBasis,faceSettings);
+                    else if(d.source=="F00_000_00_EyeIris_00_EYE") AnimeDetailBinder.ApplyEye(b.renderer,b.slot,eyeSettings);
+                    else if(d.semantic=="Hair") AnimeDetailBinder.ApplyHair(b.renderer,b.slot,hairSettings);
+                    if(d.outline) AnimeOutlineBinder.Apply(b.renderer,b.slot,outline);
+                    AnimeLightingBinder.Apply(b.renderer,b.slot,art,true,d.semantic,d.region);
+                }
+                var on=FateNprHostCapture.Capture(camera,1280,720,Path.Combine(output,$"character{k}-on.png"));
+                report.changedPixels[k]=off.Zip(on,(a,b)=>Math.Abs(a.r-b.r)>1 || Math.Abs(a.g-b.g)>1 || Math.Abs(a.b-b.b)>1).Count(x=>x);
+                if(report.changedPixels[k]<64 || report.changedPixels[k]>off.Length*.65)
+                    throw new InvalidOperationException("Missing or implausible localized combined A/B evidence.");
+            }
+            if(ShaderUtil.ShaderHasError(shader)) throw new InvalidOperationException("Fate shader failed to compile.");
+            report.captured=true; exit=0;
+        }
+        catch(Exception e) { Debug.LogException(e); }
+        finally
+        {
+            if(output!=null) File.WriteAllText(Path.Combine(output,"character.json"),JsonUtility.ToJson(report,true)+"\n");
+            EditorApplication.Exit(exit);
+        }
+    }
+}
