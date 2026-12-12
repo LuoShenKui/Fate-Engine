@@ -11,7 +11,9 @@ sys.path.insert(0, str(root / "tools/npr_unity"))
 import accept as host
 
 
-def run(editor, out, shino_stage=None):
+def run(editor, out, shino_stage=None, playable=False):
+    if playable and not shino_stage:
+        raise ValueError('--playable requires --shino-stage')
     host.stage(root, "HEAD", out)
     assets = out / "project/Assets"
     shutil.copy(Path(__file__).with_name("RoomActorVisual.cs"), assets)
@@ -32,7 +34,12 @@ def run(editor, out, shino_stage=None):
     profiles.mkdir(parents=True, exist_ok=True)
     shutil.copy(root / "style/profiles/anime/programmable-cel-v1.json", profiles)
     shutil.copy(Path(__file__).with_name("RoomFidelity.cs"), assets)
-    shutil.copy(Path(__file__).with_name("RoomProbe.cs"), assets / "FateNprHostLabs/Editor")
+    if not playable:
+        shutil.copy(Path(__file__).with_name("RoomProbe.cs"), assets / "FateNprHostLabs/Editor")
+    else:
+        shutil.copy(Path(__file__).with_name("RoomControls.cs"), assets)
+        shutil.copy(Path(__file__).with_name("PrepareRoom.cs"), assets / "FateNprHostLabs/Editor")
+        shutil.copy(Path(__file__).with_name("PLAY.md"), out / "project")
     evidence = out / "evidence"
     host._write(evidence / "room-inputs.json", host._files_hashes(assets, assets.rglob("*")))
     host.edit_mode(editor, out)
@@ -47,6 +54,11 @@ def run(editor, out, shino_stage=None):
     shutil.copy(demo, evidence)
     settings = out / "project/ProjectSettings/ProjectSettings.asset"
     settings.write_text(settings.read_text().replace("m_ActiveColorSpace: 0", "m_ActiveColorSpace: 1"))
+    if playable:
+        host._write(evidence / "play-inputs.json", host._files_hashes(assets, assets.rglob("*")))
+        host._run(editor, out, "prepare", "-executeMethod", "PrepareRoom.Setup", "-quit")
+        print("Open project, then Fate > Play Shino Room")
+        return
     old_out = os.environ.get("FATE_ROOM_OUT")
     os.environ["FATE_ROOM_OUT"] = str(evidence)
     try:
@@ -77,5 +89,6 @@ if __name__ == "__main__":
     parser.add_argument("editor", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--shino-stage", type=Path, help="Prior verified CC0 character stage")
+    parser.add_argument("--playable", action="store_true", help="Prepare an interactive Shino room instead of a capture run")
     args = parser.parse_args()
-    run(args.editor.resolve(), args.output.resolve(), args.shino_stage)
+    run(args.editor.resolve(), args.output.resolve(), args.shino_stage, args.playable)
