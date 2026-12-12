@@ -11,9 +11,23 @@ sys.path.insert(0, str(root / "tools/npr_unity"))
 import accept as host
 
 
-def run(editor, out):
+def run(editor, out, shino_stage=None):
     host.stage(root, "HEAD", out)
     assets = out / "project/Assets"
+    shutil.copy(Path(__file__).with_name("RoomActorVisual.cs"), assets)
+    if shino_stage:
+        receipt = host._read(shino_stage / "evidence/character.stage.json")
+        source = shino_stage / "project/Assets/FateNprCharacter"
+        dest = assets / "Resources/FateShino"
+        dest.mkdir(parents=True)
+        manifest = host._read(source / "Slots.json")
+        if manifest["license"] != "CC0-1.0" or manifest["sourceSha256"] != "7768b02572aa596de48382c86f8bff0cd1320ab07a2c0df20d254eceff0f39b3":
+            raise ValueError("Unexpected character source")
+        for name in ["Slots.json", "ShinoFixture.fbx", *(s["texture"] for s in manifest["slots"])]:
+            if Path(name).name != name or host._hash(source / name) != receipt["filesSha256"]["Assets/FateNprCharacter/" + name]:
+                raise ValueError("Invalid staged asset " + name)
+            shutil.copyfile(source / name, dest / name)
+        shutil.copy(source / "Slots.json", out / "evidence")
     profiles = assets / "Resources/FateProfiles"
     profiles.mkdir(parents=True, exist_ok=True)
     shutil.copy(root / "style/profiles/anime/programmable-cel-v1.json", profiles)
@@ -27,6 +41,8 @@ def run(editor, out):
     recipe["recipe"].setdefault("params", {})["fidelity_profile"] = {
         "schema_version": 1, "profile_id": "fate.anime.programmable-cel",
     }
+    if shino_stage:
+        recipe["recipe"]["params"]["actor_visual_id"] = "fate.cc0.shino.v1"
     host._write(demo, recipe)
     shutil.copy(demo, evidence)
     settings = out / "project/ProjectSettings/ProjectSettings.asset"
@@ -40,11 +56,12 @@ def run(editor, out):
             os.environ.pop("FATE_ROOM_OUT", None)
         else:
             os.environ["FATE_ROOM_OUT"] = old_out
+    views = ("", "-side", "-actor") if shino_stage else ("", "-side")
     for name in ("recipe", "A", "B", "A2"):
-        for suffix in ("", "-side"):
+        for suffix in views:
             if host._png_dimensions(evidence / f"{name}{suffix}.png") != (1280, 720):
                 raise ValueError("Invalid capture dimensions")
-    for suffix in ("", "-side"):
+    for suffix in views:
         def read(name):
             return (evidence / f"{name}{suffix}.png").read_bytes()
         if read("A") == read("B") or read("A") != read("A2") or read("recipe") != read("B"):
@@ -59,5 +76,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("editor", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--shino-stage", type=Path, help="Prior verified CC0 character stage")
     args = parser.parse_args()
-    run(args.editor.resolve(), args.output.resolve())
+    run(args.editor.resolve(), args.output.resolve(), args.shino_stage)

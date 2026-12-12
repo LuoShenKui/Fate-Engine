@@ -48,7 +48,9 @@ namespace FateUnityImporter.Editor
                 ReadPersonas(root),
                 nodes,
                 bindings,
-                ReadFidelityProfileId(recipeElement));
+                ReadFidelityProfileId(recipeElement),
+                TryProperty(recipeElement, "params", out var parameters)
+                    ? ReadString(parameters, "actor_visual_id", string.Empty) : string.Empty);
 
             return asset;
         }

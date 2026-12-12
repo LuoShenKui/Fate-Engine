@@ -9,6 +9,7 @@ public sealed class RoomFidelity : MonoBehaviour
     public const string Standard = "standard";
     public string ActiveId { get; private set; } = Standard;
     public string Source { get; private set; } = "default";
+    private RoomActorVisual visual;
     private Renderer pickup;
     private Material original;
     private Material cel;
@@ -29,6 +30,11 @@ public sealed class RoomFidelity : MonoBehaviour
         var room = FindAnyObjectByType<CharacterFoundationDemoBootstrap>();
         if (!room || !room.PickupRenderer) yield break;
         pickup = room.PickupRenderer;
+        if (room.Recipe && room.Recipe.ActorVisualId == RoomActorVisual.Id)
+        {
+            visual = room.ActorRenderer.gameObject.AddComponent<RoomActorVisual>();
+            visual.Load(room.ActorRenderer);
+        }
         var requested = room.Recipe ? room.Recipe.FidelityProfileId : "";
         if (!string.IsNullOrEmpty(requested) && !Select(requested, "recipe.params.fidelity_profile"))
             Debug.LogWarning("Unsupported fidelity profile: " + requested);
@@ -69,6 +75,7 @@ public sealed class RoomFidelity : MonoBehaviour
                 pickup.sharedMaterial = cel;
                 try
                 {
+                    if (visual) visual.Apply(ramp);
                     AnimeRampBinder.Apply(pickup, 0, ramp, "Generic", "", new Vector3(-.35f, .55f, -1));
                 }
                 catch
@@ -85,6 +92,7 @@ public sealed class RoomFidelity : MonoBehaviour
 
     private void Restore()
     {
+        if (visual) visual.Apply(null);
         if (pickup && original && pickup.sharedMaterial == cel)
         {
             pickup.sharedMaterial = original;
@@ -97,6 +105,7 @@ public sealed class RoomFidelity : MonoBehaviour
     private void OnDestroy()
     {
         Restore();
+        if (visual) Destroy(visual);
         if (cel) Destroy(cel);
     }
 }

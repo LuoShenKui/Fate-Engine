@@ -16,6 +16,7 @@ namespace FateDemo.DOTS
         private FateRuntimeHostPrototype runtimeHost;
         private int snapshotTick;
         public FateRecipeAsset Recipe => loadedRecipe;
+        public Renderer ActorRenderer { get; private set; }
         public Renderer PickupRenderer { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -116,7 +117,9 @@ namespace FateDemo.DOTS
                 FacingRadians = 0f,
                 HeldProp = Entity.Null,
             });
-            RegisterVisual(actorEntity, GameObject.CreatePrimitive(PrimitiveType.Capsule), new Vector3(0f, profile.ActorHeightMeters * 0.5f, 0f), "Actor");
+            var actorObject = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            ActorRenderer = actorObject.GetComponent<Renderer>();
+            RegisterVisual(actorEntity, actorObject, new Vector3(0f, profile.ActorHeightMeters * 0.5f, 0f), "Actor");
 
             var propEntity = entityManager.CreateEntity(typeof(CharacterFoundationProp));
             entityManager.SetComponentData(propEntity, new CharacterFoundationProp

@@ -21,6 +21,8 @@ public static class RoomProbe
     static Entity actor, prop, target;
     static RoomFidelity fidelity;
     static Renderer pickup;
+    static bool checkActor;
+    static string originalMaterials;
     static Material standard;
     static Color32[] standardPixels, fidelityPixels;
     static string hitResult;
@@ -61,7 +63,21 @@ public static class RoomProbe
         var p = manager.GetComponentData<CharacterFoundationProp>(prop);
         var player = GameObject.Find("Actor");
         var collider = pickup.GetComponent<Collider>();
-        return $"{actor} held={a.HeldProp} {JsonUtility.ToJson(a)} {prop} {JsonUtility.ToJson(p)} " +
+        var capsule = player.GetComponent<CapsuleCollider>();
+        var identity = $"capsule={capsule.GetEntityId()} enabled={capsule.enabled} bounds={capsule.bounds}";
+        if (checkActor)
+        {
+            var skins = player.GetComponentsInChildren<SkinnedMeshRenderer>();
+            Check(skins.Length == 3 && capsule.enabled && player.GetComponentsInChildren<Collider>().Length == 1 &&
+                !player.GetComponent<Renderer>().enabled, "Actor visual or collider mismatch");
+            foreach (var skin in skins)
+            {
+                identity += $" skin={skin.GetEntityId()} mesh={skin.sharedMesh.GetEntityId()} root={skin.rootBone.GetEntityId()}";
+                foreach (var m in skin.sharedMaterials)
+                    identity += $" texture={m.GetTexture("_BaseMap").GetEntityId()}";
+            }
+        }
+        return identity + $" {actor} held={a.HeldProp} {JsonUtility.ToJson(a)} {prop} {JsonUtility.ToJson(p)} " +
             $"{player.GetEntityId()} {player.transform.position} {player.GetComponent<Collider>().GetEntityId()} " +
             $"{pickup.GetEntityId()} {pickup.GetComponent<MeshFilter>().sharedMesh.GetEntityId()} " +
             $"{collider.GetEntityId()} {collider.enabled} {collider.bounds} {pickup.transform.position}";
@@ -72,6 +88,23 @@ public static class RoomProbe
         var state = State();
         if (baseline == null) baseline = state;
         Check(state == baseline, "State drift at " + name);
+        if (checkActor)
+        {
+            int count = 0;
+            string materials = "";
+            string expected = fidelity.ActiveId == RoomFidelity.Standard ? "Universal Render Pipeline/Lit" : "Fate/Anime/ProgrammableCel";
+            foreach (var skin in GameObject.Find("Actor").GetComponentsInChildren<SkinnedMeshRenderer>())
+            foreach (var material in skin.sharedMaterials)
+            {
+                Check(material.shader.name == expected && !ShaderUtil.ShaderHasError(material.shader), "Unexpected actor shader");
+                materials += $" {material.name}={material.GetEntityId()}";
+                count++;
+            }
+            Check(count == 17, "Incomplete actor");
+            if (name == "A") originalMaterials = materials;
+            if (name == "A2") Check(materials == originalMaterials, "Actor materials not restored");
+            File.AppendAllText(Path.Combine(Folder,"actor.txt"), $"{name} {expected} {materials}\n");
+        }
         var mat = pickup.sharedMaterial;
         var block = new MaterialPropertyBlock();
         pickup.GetPropertyBlock(block, 0);
@@ -84,6 +117,12 @@ public static class RoomProbe
         var pixels = FateNprHostCapture.Capture(camera, 1280, 720, Path.Combine(Folder, name+".png"));
         try
         {
+            if (checkActor)
+            {
+                camera.transform.position = new Vector3(.32f, 1.38f, -1.54f);
+                camera.transform.LookAt(new Vector3(0, .91f, 0));
+                FateNprHostCapture.Capture(camera, 1280, 720, Path.Combine(Folder, name+"-actor.png"));
+            }
             camera.transform.position = new Vector3(-2, 3, 5);
             camera.transform.LookAt(new Vector3(1, .65f, 1));
             FateNprHostCapture.Capture(camera, 1280, 720, Path.Combine(Folder, name+"-side.png"));
@@ -123,6 +162,11 @@ public static class RoomProbe
                 Check(Application.isPlaying && SceneManager.GetActiveScene().path == Scene, "Wrong scene");
                 var room = Object.FindAnyObjectByType<CharacterFoundationDemoBootstrap>();
                 Time.captureDeltaTime = 1f / 60f;
+                checkActor = File.Exists(Path.Combine(Folder, "Slots.json"));
+                Check(room.Recipe.ActorVisualId == (checkActor ? RoomActorVisual.Id : ""), "Actor recipe mismatch");
+                if (!checkActor)
+                    Check(room.ActorRenderer.enabled && !room.ActorRenderer.GetComponentInChildren<SkinnedMeshRenderer>(),
+                        "Old recipe must retain the capsule visual");
                 pickup = room.PickupRenderer;
                 fidelity = Object.FindAnyObjectByType<RoomFidelity>();
                 manager = World.DefaultGameObjectInjectionWorld.EntityManager;

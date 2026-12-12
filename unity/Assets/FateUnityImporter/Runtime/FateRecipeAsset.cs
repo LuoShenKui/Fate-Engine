@@ -80,6 +80,8 @@ namespace FateUnityImporter.Runtime
         [SerializeField] private string displayName = "Character Foundation";
         [SerializeField] private string host = "unity";
         [SerializeField] private string runtimeStack = "dots-ecs";
+        [SerializeField] private string actorVisualId = string.Empty;
+        public string ActorVisualId => actorVisualId ?? string.Empty;
         [SerializeField] private string fidelityProfileId = string.Empty;
         [SerializeField] private string[] semanticTags = Array.Empty<string>();
         [SerializeField] private FateRuntimeFeatureFlagsRecord runtimeFeatureFlags = new FateRuntimeFeatureFlagsRecord();
@@ -119,7 +121,8 @@ namespace FateUnityImporter.Runtime
             FateNpcPersonaProfileRecord[] nextPersonas,
             FateRecipeNodeRecord[] nextNodes,
             FateAssetBinding[] nextAssetBindings,
-            string nextFidelityProfileId = null)
+            string nextFidelityProfileId = null,
+            string nextActorVisualId = null)
         {
             sourceJson = rawJson;
             importedAtUtc = nextImportedAtUtc;
@@ -127,6 +130,7 @@ namespace FateUnityImporter.Runtime
             displayName = nextDisplayName;
             host = nextHost;
             runtimeStack = nextRuntimeStack;
+            actorVisualId = nextActorVisualId ?? string.Empty;
             fidelityProfileId = nextFidelityProfileId ?? string.Empty;
             semanticTags = nextSemanticTags ?? Array.Empty<string>();
             runtimeFeatureFlags = nextRuntimeFeatureFlags ?? new FateRuntimeFeatureFlagsRecord();
