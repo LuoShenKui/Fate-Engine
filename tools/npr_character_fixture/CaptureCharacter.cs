@@ -36,6 +36,14 @@ public static class FateNprCharacterCapture
     private static bool Changed(Color32 a, Color32 b) =>
         Math.Abs(a.r-b.r)>1 || Math.Abs(a.g-b.g)>1 || Math.Abs(a.b-b.b)>1;
 
+    private static readonly AnimeOutlineSettings FineOutline =
+        new AnimeOutlineSettings { shadowPixels=1.25f, litPixels=.75f };
+
+    private static AnimeOutlineSettings OutlineFor(Slot slot, AnimeOutlineSettings fallback)
+    {
+        return slot.semantic=="Hair" || slot.source=="F00_001_01_Bottoms_01_CLOTH" ? FineOutline : fallback;
+    }
+
     private static OutlineEvidence CaptureOutline(string folder, Camera camera, Transform basis, float unit,
         Vector3 focus, GameObject actor, Renderer table, Renderer prop, List<Binding> bindings, AnimeOutlineSettings outline)
     {
@@ -54,7 +62,7 @@ public static class FateNprCharacterCapture
             foreach(var b in bindings)
             {
                 if(!b.data.outline) continue;
-                if(on) AnimeOutlineBinder.Apply(b.renderer,b.slot,outline);
+                if(on) AnimeOutlineBinder.Apply(b.renderer,b.slot,OutlineFor(b.data,outline));
                 else AnimeOutlineBinder.Disable(b.renderer,b.slot);
             }
         }
@@ -231,6 +239,8 @@ public static class FateNprCharacterCapture
             var hairSettings=new AnimeHairSettings {flowMask=hairMap};
             var faceSettings=new AnimeFaceSettings {thresholdMap=faceMap};
             var key=(front-side*.45f+Vector3.up*.65f).normalized;
+            // Compare color and face shading under the same world-space key direction.
+            art.character.key.direction=key;
             var table=FixtureMesh("Foreground occluder – wood",PrimitiveType.Cube,
                 hips+front*y*.72f+side*y*.85f-Vector3.up*y*.52f,
                 new Vector3(y*1.9f,y*.10f,y*.82f),shader,new Color(.54f,.30f,.24f));
@@ -264,7 +274,7 @@ public static class FateNprCharacterCapture
                     if(d.source=="F00_000_00_Face_00_SKIN") AnimeFaceBinder.Apply(b.renderer,b.slot,faceBasis,faceSettings);
                     else if(d.source=="F00_000_00_EyeIris_00_EYE") AnimeDetailBinder.ApplyEye(b.renderer,b.slot,eyeSettings);
                     else if(d.semantic=="Hair") AnimeDetailBinder.ApplyHair(b.renderer,b.slot,hairSettings);
-                    if(d.outline) AnimeOutlineBinder.Apply(b.renderer,b.slot,outline);
+                    if(d.outline) AnimeOutlineBinder.Apply(b.renderer,b.slot,OutlineFor(b.data,outline));
                     AnimeLightingBinder.Apply(b.renderer,b.slot,art,true,d.semantic,d.region);
                 }
                 var on=FateNprHostCapture.Capture(camera,1280,720,Path.Combine(output,$"character{k}-on.png"));
