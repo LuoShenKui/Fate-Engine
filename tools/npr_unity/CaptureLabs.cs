@@ -50,7 +50,7 @@ public static class FateNprHostCapture
         {
             folder = Argument("-fateNprOut");
             report.mode = Argument("-fateNprPipeline");
-            if (report.unityVersion != "6000.0.0f1" ||
+            if (report.unityVersion != "6000.4.2f1" ||
                 (report.mode != "rendergraph" && report.mode != "compatibility"))
                 throw new InvalidOperationException("Unsupported Editor version or pipeline mode.");
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
@@ -154,12 +154,8 @@ public static class FateNprHostCapture
         PlayerSettings.colorSpace = ColorSpace.Linear;
         GraphicsSettings.defaultRenderPipeline = pipeline;
         QualitySettings.renderPipeline = pipeline;
-        if (!GraphicsSettings.TryGetRenderPipelineSettings<RenderGraphSettings>(out var settings))
-            throw new InvalidOperationException("Unity did not initialize URP RenderGraph settings.");
-        bool compatibility = mode == "compatibility";
-        settings.enableRenderCompatibilityMode = compatibility;
-        if (settings.enableRenderCompatibilityMode != compatibility)
-            throw new InvalidOperationException("Requested URP execution mode was not active.");
+        if (mode != "rendergraph")
+            throw new InvalidOperationException("Only Render Graph is available on this editor.");
         if (QualitySettings.activeColorSpace != ColorSpace.Linear)
             throw new InvalidOperationException("Capture must use Linear color space.");
     }

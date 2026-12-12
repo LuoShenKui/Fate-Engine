@@ -10,6 +10,7 @@ namespace FateDemo.DOTS
     public sealed class CharacterFoundationDemoBootstrap : MonoBehaviour
     {
         private readonly List<(Entity entity, Transform transform, Renderer renderer)> visualLinks = new();
+        private World world;
         private EntityManager entityManager;
         private FateRecipeAsset loadedRecipe;
         private FateRuntimeHostPrototype runtimeHost;
@@ -36,14 +37,15 @@ namespace FateDemo.DOTS
             {
                 runtimeHost = gameObject.AddComponent<FateRuntimeHostPrototype>();
             }
-            entityManager = World.DefaultGameObjectInjectionWorld.EntityManager;
+            world = World.DefaultGameObjectInjectionWorld;
+            entityManager = world.EntityManager;
             loadedRecipe = LoadRecipe();
             BuildValidationRoom();
         }
 
         private void LateUpdate()
         {
-            if (!entityManager.IsCreated)
+            if (world == null || !world.IsCreated)
             {
                 return;
             }
@@ -148,7 +150,7 @@ namespace FateDemo.DOTS
 
         private void PublishRuntimeSnapshot()
         {
-            if (runtimeHost == null || !entityManager.IsCreated)
+            if (runtimeHost == null || world == null || !world.IsCreated)
             {
                 return;
             }

@@ -27,20 +27,26 @@ namespace Fate.Rendering.Anime
             if(pass==null || !Supports(renderingData))return;
             pass.SetLayers(layers); renderer.EnqueuePass(pass);
         }
+#if !UNITY_6000_3_OR_NEWER
         // URP 14 exposes target handles only after allocation, not in AddRenderPasses.
         public override void SetupRenderPasses(ScriptableRenderer renderer,in RenderingData renderingData)
         {
             if(pass!=null && Supports(renderingData))pass.SetTargets(renderer.cameraColorTargetHandle,renderer.cameraDepthTargetHandle);
         }
+#endif
         private sealed class OutlinePass : ScriptableRenderPass
         {
             private static readonly ShaderTagId Tag=new ShaderTagId("FateAnimeOutline");
             private FilteringSettings filter;
+#if !UNITY_6000_3_OR_NEWER
             private RTHandle color,depth;
+#endif
             public OutlinePass(){renderPassEvent=RenderPassEvent.AfterRenderingOpaques;}
             public void SetLayers(LayerMask mask){filter=new FilteringSettings(RenderQueueRange.opaque,mask.value);}
+#if !UNITY_6000_3_OR_NEWER
             public void SetTargets(RTHandle c,RTHandle d){color=c;depth=d;}
             public override void OnCameraSetup(CommandBuffer cmd,ref RenderingData renderingData){ConfigureTarget(color,depth);ConfigureClear(ClearFlag.None,Color.clear);}
+#endif
 #if FATE_URP17_RENDER_GRAPH
             private sealed class GraphPassData
             {
@@ -73,6 +79,7 @@ namespace Fate.Rendering.Anime
                 }
             }
 #endif
+#if !UNITY_6000_3_OR_NEWER
             public override void Execute(ScriptableRenderContext context,ref RenderingData renderingData)
             {
                 // Use existing culling and original material/MPB. Never override the material
@@ -80,6 +87,7 @@ namespace Fate.Rendering.Anime
                 var drawing=CreateDrawingSettings(Tag,ref renderingData,SortingCriteria.CommonOpaque);
                 context.DrawRenderers(renderingData.cullResults,ref drawing,ref filter);
             }
+#endif
         }
     }
 }

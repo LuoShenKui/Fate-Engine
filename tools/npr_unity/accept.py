@@ -18,9 +18,9 @@ ADAPTER = "adapters/unity/rendering/anime/Packages/com.fate.render.anime"
 ID = "com.fate.render.anime"
 URP = "com.unity.render-pipelines.universal"
 TESTS = "com.unity.test-framework"
-EDITOR = "6000.0.0f1"
-CHANGESET = "4ff56b3ea44c"
-PACKAGES = {URP: "17.0.3", TESTS: "1.4.3"}
+EDITOR = "6000.4.2f1"
+CHANGESET = "7a4c1aeef971"
+PACKAGES = {URP: "17.4.0", TESTS: "1.6.0"}
 LABS = ("FaceLab", "CharacterDetailLab", "LightingLab", "OutlineLab")
 PAIRS = {"face": (640, 360), "eye": (640, 360), "hair": (640, 360),
          "lighting": (640, 360), "outline720": (1280, 720), "outline1080": (1920, 1080)}
@@ -71,7 +71,7 @@ def stage(repo, ref, output):
         if conf.get("name") != ID or URP not in conf.get("dependencies", {}):
             raise ValueError("Unexpected adapter package contract.")
         original = deepcopy({k: conf.get(k) for k in ("version", "unity", "dependencies")})
-        conf["unity"] = "6000.0"
+        conf["unity"] = "6000.4"
         conf["dependencies"][URP] = PACKAGES[URP]
         _write(package, conf)
         manifest = base / "Packages/manifest.json"
@@ -123,7 +123,7 @@ def _run(editor, out, mode, *args):
     log = evidence / f"{mode}.Editor.log"
     if record.exists() or log.exists():
         raise ValueError(f"{mode} was already attempted; use a fresh stage to avoid stale evidence.")
-    command = [str(editor), "-batchmode", "-projectPath", str(out / "project"), "-logFile", str(log), *args]
+    command = [str(editor), "-batchmode", "-accept-apiupdate", "-projectPath", str(out / "project"), "-logFile", str(log), *args]
     _write(record, {"argv": command, "exit": None})
     try:
         result = subprocess.run(command, timeout=900, check=False)
@@ -261,7 +261,7 @@ def main():
         p.add_argument("editor", type=Path)
         p.add_argument("output", type=Path)
         if name != "edit-mode":
-            p.add_argument("--mode", choices=["rendergraph", "compatibility"], default="rendergraph")
+            p.add_argument("--mode", choices=["rendergraph"], default="rendergraph")
         if name == "run":
             p.add_argument("--repo", type=Path, required=True)
             p.add_argument("--ref", required=True)

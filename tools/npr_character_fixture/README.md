@@ -6,7 +6,7 @@ This optional check feeds a real skinned asset, a wooden foreground occluder and
 - The same graphics invocation also isolates outline at a fixed front camera with face, eyes, hair and artistic lighting left enabled. It checks visible contour against a table-free positive control and a table-only coverage mask; it requires at least 16 exposed and 16 covered-control pixels, and no RGB change above one code value inside the eroded table mask. The overlay marks green exposed contour, yellow covered control, and red unexpected change on the table. The controls and all raw captures are retained. This is an occlusion probe, not V02 line-width, continuity or art approval.
 - The fixture converts transparent VRM slots to alpha cutout for diagnosis. That is not transparent-material compatibility. Synthetic data masks demonstrate composition only, not visually accepted authoring. No claim about this asset's face aesthetics, Unity FBX import, or animation preservation until the corresponding Unity evidence exists. One VRoid model is not V10.
 
-With Blender 4.3+ and a licensed Unity 6000.0.0f1 editor, run from repository root:
+With Blender 4.3+ and a licensed Unity 6000.4.2f1 editor, run from repository root:
 
     python tools/npr_character_fixture/run.py run --blender /path/to/blender --editor /path/to/Unity       --vrm /path/to/Sendagaya_Shino.vrm --repo . --ref COMMIT_SHA --output /new/path/npr-acceptance
 

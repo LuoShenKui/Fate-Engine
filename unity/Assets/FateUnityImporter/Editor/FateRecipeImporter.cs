@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 using FateUnityImporter.Runtime;
 using UnityEditor;
 using UnityEngine;
@@ -23,10 +23,10 @@ namespace FateUnityImporter.Editor
             }
 
             var json = File.ReadAllText(jsonPath);
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
+            using var jsonReader = new Newtonsoft.Json.JsonTextReader(new StringReader(json)) { DateParseHandling = Newtonsoft.Json.DateParseHandling.None };
+            var root = JObject.Load(jsonReader);
 
-            var recipeElement = root.TryGetProperty("recipe", out var parsedRecipe) ? parsedRecipe : default;
+            var recipeElement = TryProperty(root, "recipe", out var parsedRecipe) ? parsedRecipe : default;
             var recipeId = ReadString(recipeElement, "id", "fate.whitebox.character.foundation");
             var runtimeStack = ReadString(root, "runtime_stack", "dots-ecs");
             var nodes = ReadNodes(recipeElement);
@@ -192,10 +192,10 @@ namespace FateUnityImporter.Editor
             return assetPath;
         }
 
-        private static FateCharacterFoundationProfile ReadCharacterFoundationProfile(JsonElement recipeElement)
+        private static FateCharacterFoundationProfile ReadCharacterFoundationProfile(JToken recipeElement)
         {
-            var fields = recipeElement.TryGetProperty("params", out var paramsElement) &&
-                         paramsElement.TryGetProperty("brick_fields", out var brickFields)
+            var fields = TryProperty(recipeElement, "params", out var paramsElement) &&
+                         TryProperty(paramsElement, "brick_fields", out var brickFields)
                 ? brickFields
                 : default;
 
@@ -214,30 +214,30 @@ namespace FateUnityImporter.Editor
             };
         }
 
-        private static FateRuntimeFeatureFlagsRecord ReadRuntimeFeatureFlags(JsonElement recipeElement)
+        private static FateRuntimeFeatureFlagsRecord ReadRuntimeFeatureFlags(JToken recipeElement)
         {
             var flags = new FateRuntimeFeatureFlagsRecord();
-            if (recipeElement.ValueKind == JsonValueKind.Undefined ||
-                !recipeElement.TryGetProperty("params", out var paramsElement))
+            if (recipeElement == null ||
+                !TryProperty(recipeElement, "params", out var paramsElement))
             {
                 return flags;
             }
 
-            if (paramsElement.TryGetProperty("runtime_feature_flags", out var featureFlagsElement) &&
-                featureFlagsElement.ValueKind == JsonValueKind.Object &&
-                featureFlagsElement.TryGetProperty("npc_ai_enabled", out var npcAiEnabledElement) &&
-                (npcAiEnabledElement.ValueKind == JsonValueKind.True || npcAiEnabledElement.ValueKind == JsonValueKind.False))
+            if (TryProperty(paramsElement, "runtime_feature_flags", out var featureFlagsElement) &&
+                featureFlagsElement.Type == JTokenType.Object &&
+                TryProperty(featureFlagsElement, "npc_ai_enabled", out var npcAiEnabledElement) &&
+                npcAiEnabledElement.Type == JTokenType.Boolean)
             {
-                flags.NpcAiEnabled = npcAiEnabledElement.GetBoolean();
+                flags.NpcAiEnabled = (bool)npcAiEnabledElement;
                 flags.RuntimeAiMode = flags.NpcAiEnabled ? FateRuntimeAiMode.Enabled : FateRuntimeAiMode.Disabled;
             }
 
             return flags;
         }
 
-        private static FateWorldBibleRecord ReadWorldBible(JsonElement root)
+        private static FateWorldBibleRecord ReadWorldBible(JToken root)
         {
-            if (!root.TryGetProperty("world_bible", out var worldBibleElement) || worldBibleElement.ValueKind != JsonValueKind.Object)
+            if (!TryProperty(root, "world_bible", out var worldBibleElement) || worldBibleElement.Type != JTokenType.Object)
             {
                 return new FateWorldBibleRecord
                 {
@@ -257,14 +257,14 @@ namespace FateUnityImporter.Editor
             };
         }
 
-        private static FateNpcPersonaProfileRecord[] ReadPersonas(JsonElement root)
+        private static FateNpcPersonaProfileRecord[] ReadPersonas(JToken root)
         {
-            if (!root.TryGetProperty("personas", out var personasElement) || personasElement.ValueKind != JsonValueKind.Array)
+            if (!TryProperty(root, "personas", out var personasElement) || personasElement.Type != JTokenType.Array)
             {
                 return Array.Empty<FateNpcPersonaProfileRecord>();
             }
 
-            return personasElement.EnumerateArray().Select((persona) => new FateNpcPersonaProfileRecord
+            return personasElement.Children().Select((persona) => new FateNpcPersonaProfileRecord
             {
                 PersonaId = ReadString(persona, "id", string.Empty),
                 DisplayName = ReadString(persona, "display_name", string.Empty),
@@ -278,14 +278,14 @@ namespace FateUnityImporter.Editor
             }).ToArray();
         }
 
-        private static FateRecipeNodeRecord[] ReadNodes(JsonElement recipeElement)
+        private static FateRecipeNodeRecord[] ReadNodes(JToken recipeElement)
         {
-            if (!recipeElement.TryGetProperty("nodes", out var nodesElement) || nodesElement.ValueKind != JsonValueKind.Array)
+            if (!TryProperty(recipeElement, "nodes", out var nodesElement) || nodesElement.Type != JTokenType.Array)
             {
                 return Array.Empty<FateRecipeNodeRecord>();
             }
 
-            return nodesElement.EnumerateArray().Select((node) => new FateRecipeNodeRecord
+            return nodesElement.Children().Select((node) => new FateRecipeNodeRecord
             {
                 NodeId = ReadString(node, "id", string.Empty),
                 NodeType = ReadString(node, "type", string.Empty),
@@ -293,14 +293,14 @@ namespace FateUnityImporter.Editor
             }).ToArray();
         }
 
-        private static FateAssetBinding[] ReadBindings(JsonElement root)
+        private static FateAssetBinding[] ReadBindings(JToken root)
         {
-            if (!root.TryGetProperty("asset_bindings", out var bindingsElement) || bindingsElement.ValueKind != JsonValueKind.Array)
+            if (!TryProperty(root, "asset_bindings", out var bindingsElement) || bindingsElement.Type != JTokenType.Array)
             {
                 return Array.Empty<FateAssetBinding>();
             }
 
-            return bindingsElement.EnumerateArray().Select((binding) => new FateAssetBinding
+            return bindingsElement.Children().Select((binding) => new FateAssetBinding
             {
                 BindingId = ReadString(binding, "binding_id", string.Empty),
                 NodeId = ReadString(binding, "node_id", string.Empty),
@@ -313,57 +313,63 @@ namespace FateUnityImporter.Editor
                 SourceResourceId = ReadString(binding, "source_resource_id", string.Empty),
                 BindingKind = ReadString(binding, "binding_kind", string.Empty),
                 UnityTargetPath = ReadString(binding, "unity_target_path", string.Empty),
-                Required = binding.TryGetProperty("required", out var requiredElement) && requiredElement.ValueKind == JsonValueKind.True,
+                Required = TryProperty(binding, "required", out var requiredElement) && requiredElement.Type == JTokenType.Boolean && (bool)requiredElement,
                 Notes = ReadString(binding, "notes", string.Empty),
-                Issues = binding.TryGetProperty("issues", out var issuesElement) && issuesElement.ValueKind == JsonValueKind.Array
-                    ? issuesElement.EnumerateArray().Where((item) => item.ValueKind == JsonValueKind.String).Select((item) => item.GetString() ?? string.Empty).ToArray()
+                Issues = TryProperty(binding, "issues", out var issuesElement) && issuesElement.Type == JTokenType.Array
+                    ? issuesElement.Children().Where((item) => item.Type == JTokenType.String).Select((item) => (string)item ?? string.Empty).ToArray()
                     : Array.Empty<string>(),
             }).ToArray();
         }
 
-        private static float ReadFieldNumber(JsonElement brickFields, string brickId, string key, float fallback)
+        private static float ReadFieldNumber(JToken brickFields, string brickId, string key, float fallback)
         {
-            if (brickFields.ValueKind != JsonValueKind.Object || !brickFields.TryGetProperty(brickId, out var fieldList) || fieldList.ValueKind != JsonValueKind.Array)
+            if (brickFields?.Type != JTokenType.Object || !TryProperty(brickFields, brickId, out var fieldList) || fieldList.Type != JTokenType.Array)
             {
                 return fallback;
             }
 
-            foreach (var field in fieldList.EnumerateArray())
+            foreach (var field in fieldList.Children())
             {
                 if (ReadString(field, "key", string.Empty) != key)
                 {
                     continue;
                 }
 
-                if (field.TryGetProperty("value", out var valueElement) && valueElement.TryGetSingle(out var value))
+                if (TryProperty(field, "value", out var valueElement) && (valueElement.Type == JTokenType.Float || valueElement.Type == JTokenType.Integer))
                 {
-                    return value;
+                    return (float)valueElement;
                 }
             }
 
             return fallback;
         }
 
-        private static string ReadString(JsonElement element, string propertyName, string fallback)
+        private static bool TryProperty(JToken token, string key, out JToken value)
         {
-            if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.String)
+            value = (token as JObject)?[key];
+            return value != null;
+        }
+
+        private static string ReadString(JToken element, string propertyName, string fallback)
+        {
+            if (element?.Type == JTokenType.Object && TryProperty(element, propertyName, out var property) && property.Type == JTokenType.String)
             {
-                return property.GetString() ?? fallback;
+                return (string)property ?? fallback;
             }
             return fallback;
         }
 
-        private static string[] ReadStringArray(JsonElement element, string propertyName)
+        private static string[] ReadStringArray(JToken element, string propertyName)
         {
-            if (!element.TryGetProperty(propertyName, out var arrayElement) || arrayElement.ValueKind != JsonValueKind.Array)
+            if (!TryProperty(element, propertyName, out var arrayElement) || arrayElement.Type != JTokenType.Array)
             {
                 return Array.Empty<string>();
             }
 
             return arrayElement
-                .EnumerateArray()
-                .Where((item) => item.ValueKind == JsonValueKind.String)
-                .Select((item) => item.GetString() ?? string.Empty)
+                .Children()
+                .Where((item) => item.Type == JTokenType.String)
+                .Select((item) => (string)item ?? string.Empty)
                 .ToArray();
         }
 

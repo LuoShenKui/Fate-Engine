@@ -164,7 +164,7 @@ public static class FateNprCharacterCapture
         try
         {
             output=Output();
-            if(report.unity!="6000.0.0f1" || SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
+            if(report.unity!="6000.4.2f1" || SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
                 throw new InvalidOperationException("This fixture requires pinned Unity with a real graphics device.");
             FateNprHostCapture.Configure("rendergraph");
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);

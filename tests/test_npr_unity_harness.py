@@ -42,7 +42,7 @@ class UnityHarnessTests(unittest.TestCase):
             p = out / "project"
             manifest = accept._read(p / "Packages/manifest.json")
             self.assertIn(accept.ID, manifest["testables"])
-            self.assertEqual("17.0.3", manifest["dependencies"][accept.URP])
+            self.assertEqual("17.4.0", manifest["dependencies"][accept.URP])
             self.assertIn("com.unity.entities", manifest["dependencies"])
             self.assertEqual(set(accept.LABS),
                              {name.parent.name for name in (p / "Assets/FateNprHostLabs").glob("*/*Lab.cs")})

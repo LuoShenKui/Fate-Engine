@@ -32,6 +32,6 @@
 
 ## 本轮的技术决策
 
-- 宿主验收目标锁定现有 `unity/` 的 Unity 6000.0.0f1。按[官方发行记录](https://unity.com/releases/editor/whats-new/6000.0.0f1)，隔离验收副本选择 URP 17.0.3；不更改原宿主项目的清单，不撤掉包声明的 URP 14 兼容路径。这是测试目标，不是兼容认证。
+- 2026-12-12 起，正式宿主验收以 Unity 6000.4.2f1（7a4c1aeef971）/ URP 17.4.0 / Test Framework 1.6.0 为目标。原 Unity 6000.0.0f1 仅为历史基线。原 `unity/` 宿主保持；URP 与日漫适配器在隔离副本接入，6000.4 走原生 Render Graph，旧版适配器兼容路径不计入本轮结果。
 - URP 17 描边使用现有 Shader pass 的渲染器列表、活跃颜色和只读深度。保留 URP 14/Compatibility Mode 的执行路径；两条路径分别验收。Unity 宿主 Render Graph 不代表已实现 Fate 跨宿主 Render Graph。
 - 房间配置沿用 Fidelity Profile；暂不把跨厂商同场混用作为基础验收前提，也不架构性禁止未来做合成桥。

@@ -64,7 +64,7 @@ public sealed class CharacterDetailLab : MonoBehaviour
                 tangents[k]=curved?new Vector4(Mathf.Cos(a),0,-Mathf.Sin(a),1):new Vector4(1,0,0,1);
                 uv[k]=new Vector2(u,j);
             }
-            if(i<n){int k=i*2,t=i*6;triangles[t]=k;triangles[t+1]=k+1;triangles[t+2]=k+3;triangles[t+3]=k;triangles[t+4]=k+3;triangles[t+5]=k+2;}
+            if(i<n){int k=i*2,t=i*6;triangles[t]=k;triangles[t+1]=k+3;triangles[t+2]=k+1;triangles[t+3]=k;triangles[t+4]=k+2;triangles[t+5]=k+3;}
         }
         var mesh=new Mesh {name=curved?"Fate hair strip":"Fate eye card"};
         mesh.vertices=v;mesh.normals=normals;mesh.tangents=tangents;mesh.uv=uv;mesh.triangles=triangles;mesh.RecalculateBounds();return mesh;
