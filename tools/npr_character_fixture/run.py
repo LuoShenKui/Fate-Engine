@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Extend staged NPR host acceptance with a source-pinned CC0 character."""
 import argparse
+import csv
 import importlib.util
 import json
 from pathlib import Path
@@ -58,7 +59,7 @@ def require_outline_probe(data):
     return probe
 
 
-def capture(editor, out):
+def capture(editor, out, motion=False):
     evidence = out / "evidence"
     stage = host._stage_evidence(out)
     fixture = host._read(evidence / "character.stage.json")
@@ -69,8 +70,9 @@ def capture(editor, out):
             raise ValueError(f"Character fixture changed: {local}")
     frames = evidence / "character"
     frames.mkdir()
+    extra_args = ["-fateNprMotion"] if motion else []
     log = host._run(editor, out, "character", "-executeMethod", "FateNprCharacterCapture.Run",
-                    "-fateNprCharacterOut", str(frames))
+                    "-fateNprCharacterOut", str(frames), *extra_args)
     report = frames / "character.json"
     data = host._read(report)
     if (data["unity"] != host.EDITOR or not data["api"] or data["api"] == "Null"
@@ -91,6 +93,24 @@ def capture(editor, out):
     if host._hash(extra[0]) == host._hash(extra[1]) or host._hash(extra[2]) == host._hash(extra[3]):
         raise ValueError("Identical isolated outline captures cannot establish the probe.")
     images.extend(extra)
+    if motion:
+        sequence = frames / "motion"
+        trace = sequence / "frames.csv"
+        with trace.open(encoding="utf-8") as stream:
+            rows = list(csv.DictReader(stream))
+        if [int(row["frame"]) for row in rows] != list(range(48)):
+            raise ValueError("Incomplete motion trace.")
+        if len({(r["keyX"], r["keyY"], r["keyZ"]) for r in rows}) != 1:
+            raise ValueError("Motion capture changed the world key.")
+        if len({(r["cameraYaw"], r["distance"]) for r in rows[:22]}) != 1 or len({r["headYaw"] for r in rows[18:]}) != 1:
+            raise ValueError("Head turn and camera travel overlapped.")
+        sequence_files = [sequence / f"frame-{i:03d}.png" for i in range(48)]
+        if any(host._png_dimensions(p) != (1280, 720) for p in sequence_files):
+            raise ValueError("Unexpected motion frame dimensions.")
+        if len({host._hash(sequence_files[i]) for i in (0, 9, 18, 33, 47)}) != 5:
+            raise ValueError("Missing visible motion at sampled frames.")
+        images.extend(sequence_files)
+        images.append(trace)
     log_text = log.read_text(encoding="utf-8", errors="replace")
     if "Shader error" in log_text or "error CS" in log_text:
         raise ValueError("Compiler errors in character graphics log.")
@@ -105,6 +125,7 @@ def capture(editor, out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["stage", "capture", "run"])
+    parser.add_argument("--motion", action="store_true", help="Capture a 48-frame head turn and camera pullback")
     parser.add_argument("--editor", type=Path)
     parser.add_argument("--blender", type=Path)
     parser.add_argument("--vrm", type=Path)
@@ -125,7 +146,7 @@ def main():
         if ns.action in ("stage", "run"):
             prepare(ns.blender.resolve(), ns.vrm.resolve(), ns.repo.resolve(), ns.ref, out)
         if ns.action in ("capture", "run"):
-            capture(ns.editor.resolve(), out)
+            capture(ns.editor.resolve(), out, motion=ns.motion)
     except (ValueError, OSError, KeyError, ET.ParseError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Character fixture: {error}\n")
 

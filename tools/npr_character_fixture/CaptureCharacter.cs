@@ -164,6 +164,142 @@ public static class FateNprCharacterCapture
             throw new IOException("Missing -fateNprCharacterOut directory.");
         return args[n+1];
     }
+    private static void CaptureMotion(string output, GameObject actor, Camera camera, Transform basis,
+        Vector3 forward, Vector3 key, float unit, List<Binding> bindings, AnimeFaceSettings face, Renderer table)
+    {
+        var folder = Path.Combine(output, "motion");
+        Directory.CreateDirectory(folder);
+        var bones = actor.GetComponentsInChildren<Transform>(true);
+        var rotations = bones.Select(t => t.localRotation).ToArray();
+        // Synchronous Editor captures have no animation update between render requests.
+        var skins = actor.GetComponentsInChildren<SkinnedMeshRenderer>();
+        var previews = new List<(SkinnedMeshRenderer skin, MeshRenderer renderer, Mesh mesh)>();
+        var block = new MaterialPropertyBlock();
+        var supports = new GameObject("Motion table legs");
+        var basisPosition = basis.position;
+        var basisRotation = basis.rotation;
+        var cameraPosition = camera.transform.position;
+        var cameraRotation = camera.transform.rotation;
+
+        Transform Joint(string name) => Bone(actor, "J_Bip_" + name);
+        void Aim(Transform joint, Transform child, Vector3 direction)
+        {
+            joint.rotation = Quaternion.FromToRotation(child.position - joint.position, direction) * joint.rotation;
+        }
+        try
+        {
+            foreach (var skin in skins)
+            {
+                var child = new GameObject("Pose preview", typeof(MeshFilter), typeof(MeshRenderer));
+                child.transform.SetParent(skin.transform, false);
+                var preview = child.GetComponent<MeshRenderer>();
+                preview.sharedMaterials = skin.sharedMaterials;
+                var mesh = new Mesh();
+                child.GetComponent<MeshFilter>().sharedMesh = mesh;
+                previews.Add((skin, preview, mesh));
+                skin.enabled = false;
+            }
+            var hips = Joint("C_Hips");
+            var head = Joint("C_Head");
+            hips.rotation = Quaternion.AngleAxis(3, forward) * hips.rotation;
+            var spine = Joint("C_Spine");
+            spine.rotation = Quaternion.AngleAxis(-4, forward) * spine.rotation;
+            foreach (var limb in new[] {"L", "R"})
+            {
+                bool left = limb == "L";
+                var shoulder = Joint(limb + "_Shoulder");
+                var upper = Joint(limb + "_UpperArm");
+                var elbow = Joint(limb + "_LowerArm");
+                var hand = Joint(limb + "_Hand");
+                var outward = Vector3.ProjectOnPlane(upper.position - spine.position, forward);
+                outward = Vector3.ProjectOnPlane(outward, Vector3.up).normalized;
+                Aim(shoulder, upper, outward - Vector3.up * .18f);
+                Aim(upper, elbow, outward * (left ? .34f : .22f) - Vector3.up + forward * (left ? .09f : .03f));
+                Aim(elbow, hand, outward * (left ? -.18f : .12f) - Vector3.up + forward * (left ? .94f : .35f));
+                Aim(hand, Joint(limb + "_Middle1"), -Vector3.up + forward * (left ? .32f : .13f));
+                foreach (var finger in new[] {"Index", "Middle", "Ring", "Little"})
+                {
+                    var first = Joint(limb + "_" + finger + "1");
+                    var second = Joint(limb + "_" + finger + "2");
+                    var third = Joint(limb + "_" + finger + "3");
+                    Aim(first, second, (second.position - first.position).normalized - outward * .24f);
+                    Aim(second, third, (third.position - second.position).normalized - outward * .30f);
+                }
+            }
+            var neck = Joint("C_Neck");
+            var neckRest = neck.localRotation;
+            var headRest = head.localRotation;
+            var headWorldRest = head.rotation;
+            var feet = (Joint("L_Foot").position + Joint("R_Foot").position) * .5f;
+            var height = head.position.y - feet.y;
+            float bottom = feet.y - unit * .16f;
+            float legHeight = table.bounds.min.y - bottom;
+            table.GetPropertyBlock(block, 0);
+            foreach (int x in new[] {-1, 1})
+            foreach (int z in new[] {-1, 1})
+            {
+                var leg = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                leg.transform.SetParent(supports.transform, false);
+                leg.transform.position = new Vector3(table.bounds.center.x + x * unit * .84f,
+                    bottom + legHeight * .5f, table.bounds.center.z + z * unit * .32f);
+                leg.transform.localScale = new Vector3(unit * .085f, legHeight, unit * .085f);
+                var legRenderer = leg.GetComponent<Renderer>();
+                legRenderer.sharedMaterial = table.sharedMaterial;
+                legRenderer.SetPropertyBlock(block, 0);
+            }
+            var trace = new System.Text.StringBuilder("frame,headYaw,cameraYaw,distance,faceX,faceY,keyX,keyY,keyZ\n");
+            for (int frame = 0; frame < 48; frame++)
+            {
+                float turn = Mathf.SmoothStep(0, 1, Mathf.Clamp01(frame / 18f));
+                float travel = Mathf.SmoothStep(0, 1, Mathf.Clamp01((frame - 21) / 26f));
+                float yaw = Mathf.Lerp(-14, 18, turn);
+                neck.localRotation = neckRest;
+                head.localRotation = headRest;
+                neck.rotation = Quaternion.AngleAxis(yaw * .35f, Vector3.up) * neck.rotation;
+                head.rotation = Quaternion.AngleAxis(yaw * .65f, Vector3.up) * head.rotation;
+                basis.SetPositionAndRotation(head.position, head.rotation * Quaternion.Inverse(headWorldRest) * basisRotation);
+                foreach (var b in bindings)
+                    if (b.data.source == "F00_000_00_Face_00_SKIN")
+                        AnimeFaceBinder.Apply(b.renderer, b.slot, basis, face);
+                foreach (var item in previews)
+                {
+                    item.skin.BakeMesh(item.mesh, true);
+                    item.mesh.RecalculateBounds();
+                    for (int slot = 0; slot < item.mesh.subMeshCount; slot++)
+                    {
+                        item.skin.GetPropertyBlock(block, slot);
+                        item.renderer.SetPropertyBlock(block, slot);
+                    }
+                }
+                float orbit = Mathf.Lerp(-8, 20, travel);
+                float distance = Mathf.Lerp(1.95f * unit, 2.32f * height, travel);
+                Vector3 focus = Vector3.Lerp(head.position - Vector3.up * (.04f * unit),
+                    feet + Vector3.up * (.49f * height), travel);
+                camera.transform.position = focus + Quaternion.AngleAxis(orbit, Vector3.up) * forward * distance + Vector3.up * unit * .1f;
+                camera.transform.LookAt(focus);
+                FateNprHostCapture.Capture(camera,1280,720,Path.Combine(folder,$"frame-{frame:D3}.png"));
+                var uv = camera.WorldToViewportPoint(head.position);
+                trace.AppendLine(FormattableString.Invariant($"{frame},{yaw:R},{orbit:R},{distance:R},{uv.x:R},{uv.y:R},{key.x:R},{key.y:R},{key.z:R}"));
+            }
+            File.WriteAllText(Path.Combine(folder,"frames.csv"), trace.ToString());
+        }
+        finally
+        {
+            foreach (var item in previews)
+            {
+                item.skin.enabled = true;
+                UnityEngine.Object.DestroyImmediate(item.renderer.gameObject);
+                UnityEngine.Object.DestroyImmediate(item.mesh);
+            }
+            UnityEngine.Object.DestroyImmediate(supports);
+            for (int i=0;i<bones.Length;i++) bones[i].localRotation = rotations[i];
+            camera.transform.SetPositionAndRotation(cameraPosition,cameraRotation);
+            basis.SetPositionAndRotation(basisPosition,basisRotation);
+            foreach (var b in bindings)
+                if (b.data.source=="F00_000_00_Face_00_SKIN") AnimeFaceBinder.Apply(b.renderer,b.slot,basis,face);
+        }
+    }
+
     public static void Run()
     {
         string output=null;
@@ -282,6 +418,8 @@ public static class FateNprCharacterCapture
                 if(report.changedPixels[k]<64 || report.changedPixels[k]>off.Length*.65)
                     throw new InvalidOperationException("Missing or implausible localized combined A/B evidence.");
             }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-fateNprMotion") >= 0)
+                CaptureMotion(output, fixture, camera, faceBasis, front, key, y, bindings, faceSettings, table);
             report.outlineProbe=CaptureOutline(output,camera,faceBasis,y,focus,fixture,table,prop,bindings,outline);
             if(report.outlineProbe.exposedSilhouettePixels<16 || report.outlineProbe.coveredControlPixels<16
                 || report.outlineProbe.leakedPixels!=0)
