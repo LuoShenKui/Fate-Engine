@@ -1,0 +1,453 @@
+{
+  "vendor": "Mesa",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "4.5 (Compatibility Profile) Mesa 25.0.7-2",
+  "compiled_variants": [
+    "look",
+    "shot",
+    "observatory"
+  ],
+  "pixel_cases": [
+    {
+      "case": 1,
+      "bands": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "case": 2,
+      "bands": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "case": 3,
+      "bands": 3,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "case": 4,
+      "bands": 4,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "case": 5,
+      "bands": 5,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "case": 6,
+      "bands": 6,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "case": 7,
+      "bands": 7,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "case": 8,
+      "bands": 8,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "case": 9,
+      "bands": 3,
+      "max_channel_error_8bit": 1,
+      "pass": true
+    },
+    {
+      "case": 10,
+      "bands": 4,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    }
+  ],
+  "scope": "OpenGL 离屏，非 WebGL/Three.js 集成测试",
+  "legacy_surface_cases": [
+    {
+      "variant": "look",
+      "role": 0,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 0,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 0,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 1,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 1,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 1,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 2,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 2,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 2,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 3,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 3,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 3,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 4,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 4,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 4,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 5,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 5,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "look",
+      "role": 5,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 0,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 0,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 0,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 1,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 1,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 1,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 2,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 2,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 2,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 3,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 3,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 3,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 4,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 4,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 4,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 5,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 5,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "shot",
+      "role": 5,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 0,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 0,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 0,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 1,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 1,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 1,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 2,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 2,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 2,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 3,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 3,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 3,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 4,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 4,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 4,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 5,
+      "mode": 0,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 5,
+      "mode": 1,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    },
+    {
+      "variant": "observatory",
+      "role": 5,
+      "mode": 2,
+      "max_channel_error_8bit": 0,
+      "pass": true
+    }
+  ]
+}

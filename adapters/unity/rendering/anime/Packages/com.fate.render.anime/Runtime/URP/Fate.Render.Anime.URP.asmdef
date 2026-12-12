@@ -1,0 +1,16 @@
+{
+  "name": "Fate.Render.Anime.URP",
+  "rootNamespace": "Fate.Rendering.Anime",
+  "references": [
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "autoReferenced": true,
+  "versionDefines": [
+    {
+      "name": "com.unity.render-pipelines.universal",
+      "expression": "[17.0.0,18.0.0)",
+      "define": "FATE_URP17_RENDER_GRAPH"
+    }
+  ]
+}

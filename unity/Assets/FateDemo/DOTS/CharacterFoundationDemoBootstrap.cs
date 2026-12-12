@@ -10,10 +10,14 @@ namespace FateDemo.DOTS
     public sealed class CharacterFoundationDemoBootstrap : MonoBehaviour
     {
         private readonly List<(Entity entity, Transform transform, Renderer renderer)> visualLinks = new();
+        private World world;
         private EntityManager entityManager;
         private FateRecipeAsset loadedRecipe;
         private FateRuntimeHostPrototype runtimeHost;
         private int snapshotTick;
+        public FateRecipeAsset Recipe => loadedRecipe;
+        public Renderer ActorRenderer { get; private set; }
+        public Renderer PickupRenderer { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureBootstrap()
@@ -36,14 +40,15 @@ namespace FateDemo.DOTS
             {
                 runtimeHost = gameObject.AddComponent<FateRuntimeHostPrototype>();
             }
-            entityManager = World.DefaultGameObjectInjectionWorld.EntityManager;
+            world = World.DefaultGameObjectInjectionWorld;
+            entityManager = world.EntityManager;
             loadedRecipe = LoadRecipe();
             BuildValidationRoom();
         }
 
         private void LateUpdate()
         {
-            if (!entityManager.IsCreated)
+            if (world == null || !world.IsCreated)
             {
                 return;
             }
@@ -112,7 +117,9 @@ namespace FateDemo.DOTS
                 FacingRadians = 0f,
                 HeldProp = Entity.Null,
             });
-            RegisterVisual(actorEntity, GameObject.CreatePrimitive(PrimitiveType.Capsule), new Vector3(0f, profile.ActorHeightMeters * 0.5f, 0f), "Actor");
+            var actorObject = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            ActorRenderer = actorObject.GetComponent<Renderer>();
+            RegisterVisual(actorEntity, actorObject, new Vector3(0f, profile.ActorHeightMeters * 0.5f, 0f), "Actor");
 
             var propEntity = entityManager.CreateEntity(typeof(CharacterFoundationProp));
             entityManager.SetComponentData(propEntity, new CharacterFoundationProp
@@ -122,7 +129,9 @@ namespace FateDemo.DOTS
                 IsHeld = 0,
                 WasThrown = 0,
             });
-            RegisterVisual(propEntity, GameObject.CreatePrimitive(PrimitiveType.Cube), new Vector3(2f, 0.5f, 2f), "PickupProp");
+            var pickup = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            PickupRenderer = pickup.GetComponent<Renderer>();
+            RegisterVisual(propEntity, pickup, new Vector3(2f, 0.5f, 2f), "PickupProp");
 
             var ladderEntity = entityManager.CreateEntity(typeof(CharacterFoundationLadder));
             entityManager.SetComponentData(ladderEntity, new CharacterFoundationLadder
@@ -148,7 +157,7 @@ namespace FateDemo.DOTS
 
         private void PublishRuntimeSnapshot()
         {
-            if (runtimeHost == null || !entityManager.IsCreated)
+            if (runtimeHost == null || world == null || !world.IsCreated)
             {
                 return;
             }

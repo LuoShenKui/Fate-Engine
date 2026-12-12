@@ -2,6 +2,7 @@
   "name": "FateDemo",
   "references": [
     "Unity.Entities",
+    "Unity.Collections",
     "Unity.Mathematics",
     "FateUnityImporter.Runtime"
   ],

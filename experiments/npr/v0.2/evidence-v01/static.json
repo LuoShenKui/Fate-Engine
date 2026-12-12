@@ -1,0 +1,82 @@
+[
+  {
+    "name": "Fate-NPR-3-Styles.html 三套风格原始参数一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-NPR-3-Styles.html GLSL 原文一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-NPR-3-Styles.html 共享模型数据一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-NPR-3-Styles.html 共享接入与配置策略",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-NPR-Shot-Lab.html 三套风格原始参数一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-NPR-Shot-Lab.html GLSL 原文一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-NPR-Shot-Lab.html 共享模型数据一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-NPR-Shot-Lab.html 共享接入与配置策略",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-Shot-Track-Editor.html 三套风格原始参数一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-Shot-Track-Editor.html GLSL 原文一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-Shot-Track-Editor.html 共享模型数据一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-Shot-Track-Editor.html 共享接入与配置策略",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-Observatory-Scene.html 三套风格原始参数一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-Observatory-Scene.html GLSL 原文一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-Observatory-Scene.html 共享模型数据一致",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-Observatory-Scene.html 共享接入与配置策略",
+    "status": "pass"
+  },
+  {
+    "name": "配置隔离",
+    "status": "pass"
+  },
+  {
+    "name": "原有反壳规则",
+    "status": "pass"
+  },
+  {
+    "name": "第四风格只扩展配置",
+    "status": "pass"
+  },
+  {
+    "name": "VRoid 命名回退分类",
+    "status": "pass"
+  }
+]
