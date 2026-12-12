@@ -75,7 +75,7 @@ namespace FateUnityImporter.Editor
                 return;
             }
 
-            SaveRecipeAsset(asset, targetPath);
+            asset = SaveRecipeAsset(asset, targetPath);
             CreateOrUpdateGeneratedBindingAssets(asset, Path.GetDirectoryName(targetPath)?.Replace("\\", "/") ?? "Assets/FateDemo/Generated/Bindings");
             Selection.activeObject = AssetDatabase.LoadAssetAtPath<FateRecipeAsset>(targetPath);
         }
@@ -90,12 +90,12 @@ namespace FateUnityImporter.Editor
             }
 
             var asset = ImportFromJsonFile(DemoImportPath);
-            SaveRecipeAsset(asset, DemoAssetPath);
+            asset = SaveRecipeAsset(asset, DemoAssetPath);
             CreateOrUpdateGeneratedBindingAssets(asset, DemoBindingsRoot);
             Selection.activeObject = AssetDatabase.LoadAssetAtPath<FateRecipeAsset>(DemoAssetPath);
         }
 
-        private static void SaveRecipeAsset(FateRecipeAsset asset, string targetPath)
+        private static FateRecipeAsset SaveRecipeAsset(FateRecipeAsset asset, string targetPath)
         {
             EnsureFolderHierarchy(Path.GetDirectoryName(targetPath)?.Replace("\\", "/") ?? "Assets");
             var existing = AssetDatabase.LoadAssetAtPath<FateRecipeAsset>(targetPath);
@@ -103,6 +103,7 @@ namespace FateUnityImporter.Editor
             {
                 EditorUtility.CopySerialized(asset, existing);
                 UnityEngine.Object.DestroyImmediate(asset);
+                asset = existing;
                 EditorUtility.SetDirty(existing);
             }
             else
@@ -112,6 +113,7 @@ namespace FateUnityImporter.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            return asset;
         }
 
         private static void CreateOrUpdateGeneratedBindingAssets(FateRecipeAsset recipeAsset, string generatedRoot)

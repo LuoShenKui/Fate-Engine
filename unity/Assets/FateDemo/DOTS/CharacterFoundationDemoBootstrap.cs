@@ -15,6 +15,8 @@ namespace FateDemo.DOTS
         private FateRecipeAsset loadedRecipe;
         private FateRuntimeHostPrototype runtimeHost;
         private int snapshotTick;
+        public FateRecipeAsset Recipe => loadedRecipe;
+        public Renderer PickupRenderer { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureBootstrap()
@@ -124,7 +126,9 @@ namespace FateDemo.DOTS
                 IsHeld = 0,
                 WasThrown = 0,
             });
-            RegisterVisual(propEntity, GameObject.CreatePrimitive(PrimitiveType.Cube), new Vector3(2f, 0.5f, 2f), "PickupProp");
+            var pickup = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            PickupRenderer = pickup.GetComponent<Renderer>();
+            RegisterVisual(propEntity, pickup, new Vector3(2f, 0.5f, 2f), "PickupProp");
 
             var ladderEntity = entityManager.CreateEntity(typeof(CharacterFoundationLadder));
             entityManager.SetComponentData(ladderEntity, new CharacterFoundationLadder
