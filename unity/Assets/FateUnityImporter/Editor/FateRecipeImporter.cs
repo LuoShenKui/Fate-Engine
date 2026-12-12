@@ -47,7 +47,8 @@ namespace FateUnityImporter.Editor
                 ReadWorldBible(root),
                 ReadPersonas(root),
                 nodes,
-                bindings);
+                bindings,
+                ReadFidelityProfileId(recipeElement));
 
             return asset;
         }
@@ -190,6 +191,27 @@ namespace FateUnityImporter.Editor
             asset.Notes = binding.Notes;
             EditorUtility.SetDirty(asset);
             return assetPath;
+        }
+
+        private static string ReadFidelityProfileId(JToken recipe)
+        {
+            if (!TryProperty(recipe, "params", out var parameters) ||
+                !TryProperty(parameters, "fidelity_profile", out var selection))
+                return string.Empty;
+
+            // Keep this a symbolic ID. Never interpret an authored value as a path or URL.
+            var id = ReadString(selection, "profile_id", string.Empty);
+            if (!TryProperty(selection, "schema_version", out var version) ||
+                version.Type != JTokenType.Integer || version.ToString(Newtonsoft.Json.Formatting.None) != "1" ||
+                id.Length == 0 || id.Length > 96 ||
+                !id.All(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_') ||
+                id[0] < 'a' || id[0] > 'z' || id.Contains(".."))
+            {
+                Debug.LogWarning("Fate recipe has invalid fidelity_profile settings. Keeping the room's default rendering.");
+                return string.Empty;
+            }
+
+            return id;
         }
 
         private static FateCharacterFoundationProfile ReadCharacterFoundationProfile(JToken recipeElement)

@@ -80,6 +80,7 @@ namespace FateUnityImporter.Runtime
         [SerializeField] private string displayName = "Character Foundation";
         [SerializeField] private string host = "unity";
         [SerializeField] private string runtimeStack = "dots-ecs";
+        [SerializeField] private string fidelityProfileId = string.Empty;
         [SerializeField] private string[] semanticTags = Array.Empty<string>();
         [SerializeField] private FateRuntimeFeatureFlagsRecord runtimeFeatureFlags = new FateRuntimeFeatureFlagsRecord();
         [SerializeField] private FateCharacterFoundationProfile characterFoundation = new FateCharacterFoundationProfile();
@@ -94,6 +95,8 @@ namespace FateUnityImporter.Runtime
         public string DisplayName => displayName;
         public string Host => host;
         public string RuntimeStack => runtimeStack;
+        // Empty leaves the existing room rendering unchanged. Resolve nonempty IDs in the presentation host.
+        public string FidelityProfileId => fidelityProfileId ?? string.Empty;
         public string[] SemanticTags => semanticTags;
         public FateRuntimeFeatureFlagsRecord RuntimeFeatureFlags => runtimeFeatureFlags;
         public FateCharacterFoundationProfile CharacterFoundation => characterFoundation;
@@ -115,7 +118,8 @@ namespace FateUnityImporter.Runtime
             FateWorldBibleRecord nextWorldBible,
             FateNpcPersonaProfileRecord[] nextPersonas,
             FateRecipeNodeRecord[] nextNodes,
-            FateAssetBinding[] nextAssetBindings)
+            FateAssetBinding[] nextAssetBindings,
+            string nextFidelityProfileId = null)
         {
             sourceJson = rawJson;
             importedAtUtc = nextImportedAtUtc;
@@ -123,6 +127,7 @@ namespace FateUnityImporter.Runtime
             displayName = nextDisplayName;
             host = nextHost;
             runtimeStack = nextRuntimeStack;
+            fidelityProfileId = nextFidelityProfileId ?? string.Empty;
             semanticTags = nextSemanticTags ?? Array.Empty<string>();
             runtimeFeatureFlags = nextRuntimeFeatureFlags ?? new FateRuntimeFeatureFlagsRecord();
             characterFoundation = nextCharacterFoundation ?? new FateCharacterFoundationProfile();
