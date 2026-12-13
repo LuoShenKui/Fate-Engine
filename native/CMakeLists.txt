@@ -1,0 +1,75 @@
+cmake_minimum_required(VERSION 3.21)
+
+# Fate Native Room is built independently from the legacy C++ Door Demo.
+# C++20 is used for the new Native Runtime; legacy code keeps its current standard.
+project(FateNativeRoom LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+include(FetchContent)
+
+# SDL3 is the platform/window/input layer. Disable unrelated test/example targets
+# so this first native bootstrap only builds the runtime dependencies it needs.
+set(SDL_SHARED OFF CACHE BOOL "Build SDL3 as a shared library" FORCE)
+set(SDL_STATIC ON CACHE BOOL "Build SDL3 as a static library" FORCE)
+set(SDL_TESTS OFF CACHE BOOL "Do not build SDL3 tests" FORCE)
+set(SDL_EXAMPLES OFF CACHE BOOL "Do not build SDL3 examples" FORCE)
+set(SDL_TEST_LIBRARY OFF CACHE BOOL "Do not build SDL3 test support library" FORCE)
+
+FetchContent_Declare(
+    SDL3
+    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+    GIT_TAG release-3.4.22
+    GIT_SHALLOW TRUE
+)
+
+# bgfx.cmake pins the bx, bimg and bgfx commits it downloads internally.
+# Pin the wrapper commit as well; never follow a floating master branch in builds.
+set(BGFX_BUILD_TOOLS OFF CACHE BOOL "Defer shader tools until the shader pipeline milestone" FORCE)
+set(BGFX_BUILD_EXAMPLES OFF CACHE BOOL "Do not build upstream bgfx examples" FORCE)
+set(BGFX_BUILD_TESTS OFF CACHE BOOL "Do not build upstream bgfx tests" FORCE)
+set(BGFX_CONFIG_VIDEO OFF CACHE BOOL "Disable unrelated video decoding" FORCE)
+set(BGFX_CONFIG_RENDERER_WEBGPU OFF CACHE BOOL "Do not build WebGPU in the first desktop spike" FORCE)
+set(BGFX_WITH_WAYLAND OFF CACHE BOOL "Start with Linux X11; add Wayland after the first backend passes" FORCE)
+set(BGFX_INSTALL OFF CACHE BOOL "Do not install upstream bgfx targets from this project" FORCE)
+
+FetchContent_Declare(
+    bgfx_cmake
+    GIT_REPOSITORY https://github.com/bkaradzic/bgfx.cmake.git
+    GIT_TAG 9784f157d075413b13612c14c26d4c0893ab9f26
+    GIT_SHALLOW FALSE
+)
+
+FetchContent_MakeAvailable(SDL3 bgfx_cmake)
+
+add_executable(fate_native_room
+    src/main.cpp
+)
+
+target_link_libraries(fate_native_room
+    PRIVATE
+        SDL3::SDL3
+        bgfx
+)
+
+if(WIN32)
+    target_link_libraries(fate_native_room PRIVATE SDL3::SDL3main)
+endif()
+
+if(APPLE)
+    # bgfx's Metal backend uses Objective-C runtime APIs internally.
+    target_link_libraries(fate_native_room PRIVATE "-framework Cocoa" "-framework Metal" "-framework QuartzCore")
+endif()
+
+target_compile_definitions(fate_native_room
+    PRIVATE
+        SDL_MAIN_HANDLED
+)
+
+if(MSVC)
+    target_compile_options(fate_native_room PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(fate_native_room PRIVATE -Wall -Wextra -Wpedantic)
+endif()
