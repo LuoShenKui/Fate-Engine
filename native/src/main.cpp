@@ -197,6 +197,9 @@ int main(int, char**)
             // 窗口尺寸变化后重建 bgfx 交换链，并更新视口。
             // 当前锁定的 bgfx API 使用 Reset Flags + SwapChain 描述来更新交换链尺寸。
             bgfx::SwapChain resized_swap_chain;
+            // 显式保留初始化时的原生窗口和显示句柄，避免窗口尺寸变化时丢失主交换链目标。
+            resized_swap_chain.nwh = native_handles.native_window;
+            resized_swap_chain.ndt = native_handles.native_display;
             resized_swap_chain.width = static_cast<std::uint32_t>(width);
             resized_swap_chain.height = static_cast<std::uint32_t>(height);
             bgfx::reset(BGFX_RESET_VSYNC, &resized_swap_chain);
