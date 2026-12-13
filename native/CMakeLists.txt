@@ -54,10 +54,6 @@ target_link_libraries(fate_native_room
         bgfx
 )
 
-if(WIN32)
-    target_link_libraries(fate_native_room PRIVATE SDL3::SDL3main)
-endif()
-
 if(APPLE)
     # bgfx's Metal backend uses Objective-C runtime APIs internally.
     target_link_libraries(fate_native_room PRIVATE "-framework Cocoa" "-framework Metal" "-framework QuartzCore")
