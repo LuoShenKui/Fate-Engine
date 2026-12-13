@@ -99,9 +99,7 @@ bgfx::RendererType::Enum GetRequestedRenderer()
 
 int main(int, char**)
 {
-    // SDL_MAIN_HANDLED 表示应用自行提供 main()，因此显式通知 SDL 主入口已准备好。
-    SDL_SetMainReady();
-
+    // SDL_MAIN_HANDLED 表示应用自行提供 main()；SDL3 不需要旧版 SDL_SetMainReady()。
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
     {
         std::cerr << "SDL_Init failed: " << SDL_GetError() << '\n';
@@ -197,11 +195,11 @@ int main(int, char**)
             height = new_height;
 
             // 窗口尺寸变化后重建 bgfx 交换链，并更新视口。
-            bgfx::reset(
-                static_cast<std::uint32_t>(width),
-                static_cast<std::uint32_t>(height),
-                BGFX_RESET_VSYNC
-            );
+            // 当前锁定的 bgfx API 使用 Reset Flags + SwapChain 描述来更新交换链尺寸。
+            bgfx::SwapChain resized_swap_chain;
+            resized_swap_chain.width = static_cast<std::uint32_t>(width);
+            resized_swap_chain.height = static_cast<std::uint32_t>(height);
+            bgfx::reset(BGFX_RESET_VSYNC, &resized_swap_chain);
             bgfx::setViewRect(
                 0,
                 0,
