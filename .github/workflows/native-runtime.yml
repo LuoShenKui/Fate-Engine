@@ -3,7 +3,6 @@ name: Fate Native Runtime Bootstrap
 on:
   push:
     branches:
-      - feat/native-runtime-demo
       - master
     paths:
       - "native/**"
@@ -11,6 +10,8 @@ on:
       - "tools/check_dependency_compliance.py"
       - "protocol/compliance/**"
   pull_request:
+    branches:
+      - master
     paths:
       - "native/**"
       - ".github/workflows/native-runtime.yml"
@@ -23,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-runtime-${{ github.ref }}
+  group: native-runtime-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
