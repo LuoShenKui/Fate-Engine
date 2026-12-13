@@ -32,7 +32,7 @@ The executable logs the actual bgfx renderer. If the requested backend fails to 
 
 ## Dependency pins
 
-- SDL3: `release-3.4.22`
+- SDL3: `4efb4a0d95e8187a77f2574d197e6843e483c5bf` (release-3.4.22)
 - bgfx.cmake: `9784f157d075413b13612c14c26d4c0893ab9f26`
 - bgfx.cmake internally pins bx, bimg and bgfx source commits in its CMake FetchContent declarations.
 
