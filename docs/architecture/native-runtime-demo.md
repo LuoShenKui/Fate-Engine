@@ -35,7 +35,7 @@ Native Room 是引擎技术验证 Demo，不等同于商业 Starter Project。�
 | 窗口、键鼠、手柄 | SDL3 | 平台和输入，不承担 Fate Renderer |
 | 实时实体/组件 | Flecs | 仅管理 Native Runtime 实时实体 |
 | 物理/碰撞/角色控制 | Jolt Physics | Fate Physics Adapter 统一接口 |
-| 渲染后端 | bgfx 与 Diligent Engine 做小型对照后锁定 | 不在对照结束前把候选写死为正式依赖 |
+| 渲染后端 | bgfx 为首选验证对象，SDL3 GPU API 为对照；Diligent Metal 后端因商业许可暂不采用 | 不在对照结束前把候选写死为正式依赖 |
 | glTF/GLB 运行时读取 | cgltf | 统一导入 Fate Asset Runtime |
 | 开发调试 UI | Dear ImGui | 仅用于内部 Debug/Profiler 面板，不替代 Tauri Editor |
 | 性能分析 | Tracy | CPU/线程/帧时间分析 |
@@ -52,7 +52,7 @@ Native Room 是引擎技术验证 Demo，不等同于商业 Starter Project。�
 | KTX2 / Basis Universal | 纹理 Cook Pipeline 和目标 GPU 格式策略确定后接入 |
 | ONNX Runtime | Native Demo 主闭环稳定后，单独验证异步小模型推理，不进入游戏帧循环 |
 
-所有依赖必须记录：精确版本/Commit、许可证 SPDX ID、来源、构建选项、平台覆盖、更新策略和漏洞处理责任。现有许可证策略须先扩充并通过 SPDX 表达式校验，不能因组件“开源”就跳过许可证审查。
+所有依赖必须记录：精确版本/Commit、许可证 SPDX ID、来源、构建选项、平台覆盖、更新策略和漏洞处理责任。现有许可证策略须先扩充并通过 SPDX 表达式校验，不能因组件“开源”就跳过许可证审查。RHI 选型记录见 [native-rhi-selection.md](./native-rhi-selection.md)。
 
 ## 4. Runtime 与 World Kernel 分工
 
