@@ -66,6 +66,12 @@
 
 实时 ECS 和世界语义状态必须定义单一权威来源，禁止 C++ 与 Rust 各自维护互相竞争的完整世界副本。
 
+### 4.4 现有依赖合规基线
+
+首次把现有 `tools/check_dependency_compliance.py` 接入 Native CI 后，发现 master 的完整 Cargo + pnpm 检查本身并不干净：部分 pnpm lock 包缺少许可证元数据（`LICENSE_UNKNOWN`），并且 `@vitejs/plugin-react`、`vite` 等触发了现有 `patch_only` 升级策略告警。
+
+这不是 Native 新依赖引入的失败。为避免掩盖历史问题，也避免让 Native N0 被旧元数据阻塞，本分支增加了 `--native-only` 模式，只对 `native/dependencies.lock.json` 中固定 Commit、SPDX 许可证和来源进行独立检查。完整 Cargo/pnpm 合规问题仍然保留为单独整改事项，不能通过关闭检查或随意放宽策略来消除。
+
 ## 5. 逐文件审查状态
 
 CSV 中每个文件都已有一条映射记录。当前分为：
