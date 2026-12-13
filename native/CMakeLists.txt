@@ -66,11 +66,6 @@ if(APPLE)
     target_link_libraries(fate_native_room PRIVATE "-framework Cocoa" "-framework Metal" "-framework QuartzCore")
 endif()
 
-target_compile_definitions(fate_native_room
-    PRIVATE
-        SDL_MAIN_HANDLED
-)
-
 if(MSVC)
     target_compile_options(fate_native_room PRIVATE /W4 /permissive-)
 else()
