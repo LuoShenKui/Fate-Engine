@@ -68,3 +68,15 @@
 - 多平台 GPU 后端一致性。
 - NPR 对 Render Graph、深度、透明、后处理和动画时序的集成。
 
+
+## 5. Integration branch status
+
+The PR head `3582e63ebbfd0a27aef415f5a97321eec1f5d4d9` has been integrated into `feat/native-runtime-demo` using merge commit `e75b3c8f813565184fdb138774db32a9f8416307`.
+
+- This is an integration merge into the isolated Native Runtime branch only.
+- `master` is unchanged.
+- PR #94 remains open as a Draft against master.
+- The two shared compliance files retain the Native branch's dependency-policy and native-lock changes.
+- The six conflicting Unity host files use the newer versions from PR #94.
+- No source files were deleted as part of this integration.
+
