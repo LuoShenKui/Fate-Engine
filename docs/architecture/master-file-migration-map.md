@@ -1,0 +1,86 @@
+# Master 文件映射审计
+
+> 状态：第一轮文件级盘点（路径分类 + 关键文件内容抽查），不是删除清单，也不是已完成的逐行代码审查。
+>
+> 审计基线：`master` @ `f5e5a06062502c42446c2418e387fbd51052df3d`。
+>
+> 完整文件清单：[`master-file-migration-map.csv`](./master-file-migration-map.csv)。该 CSV 为 master 上每个 Git Blob 提供路径、字节数、Blob SHA、所属模块、初步处理意见、目标架构位置和审计级别。
+
+## 1. 审计原则
+
+1. 不因技术栈调整而删除历史成果。
+2. 先保留原始文件和 Git 历史，再做适配、重构或替换。
+3. “替换实现”不等于“删除契约”；例如最小渲染探测代码需要被真正的 RHI 替换，但 Render Graph 设计与渲染配置契约仍有价值。
+4. 任何自动分类都只是初判。CSV 中标记为“路径初判”的文件必须在后续内容审查中确认。
+5. 空的 `.gitkeep` 只表示预留目录，不代表模块已经实现。
+6. 代码是否保留，必须同时看调用关系、测试、协议兼容性、依赖、许可证和实际运行证据。
+
+## 2. 本轮确认的仓库事实
+
+- master 有 842 个 Git Blob，目录树完整且未截断。
+- `systems/brick/packages/` 与旧 `packages/` 中对应的 134 个文件，Blob SHA 完全一致；它们是重复镜像，不是两套独立实现。
+- `runtime/door_core` 已包含 World Core、Runtime Core、事件总线、协议、状态、快照/回放、NPC 意图/对话和校验代码；它不是完整的通用游戏帧循环，但也绝不是应删除的 Door Demo。
+- `editor/app` 是已有的 Tauri + React + TypeScript 专业编辑器原型，包含 Composer、Graph、Asset Library、验证和 Unity 导出相关代码。
+- `render/minimal_backend.cpp` 通过环境变量模拟 Vulkan 可用性；它不是实际 Vulkan、Metal 或 DirectX 后端。
+- `CMakeLists.txt` 当前构建的是 Door Demo Core 和最小渲染探测目标，尚未构建独立游戏 Runtime。
+- `unity/` 是现有宿主验证与导入器，不应进入未来 Native Runtime 的强制依赖链。
+- 当前 CI workflow 只配置 `workflow_dispatch`，不能把分支 PR 上的一次成功检查误认为 master 已有持续自动 CI。
+- `core/`、`world/`、`simulation/`、`narrative/`、`ai/`、`asset/` 中不少位置仍是空目录占位；需要保留目标结构，但不能计作已实现模块。
+
+## 3. 关键模块处置决定
+
+| 现有模块 | 处理决定 | Native 目标位置 | 说明 |
+|---|---|---|---|
+| `docs/Vision.md`、`docs/Architecture.md` | 保留并统一 | Canonical Architecture | 以完整独立游戏引擎为根定位 |
+| `docs/Target.md`、`docs/FrameWork.md`、`docs/FirstStep.md` | 历史归档 | Design History | 保留决策过程，不能覆盖当前总纲 |
+| Fate Asset Protocol / 3D / Humanoid 标准 | 保留并升级 | Asset & Interchange Standards | 是跨工具、跨宿主的长期资产 |
+| Brick Contract / 42 个 Brick 包 | 保留并完善 | World Asset / Gameplay Components | 需补真实资源和 Runtime 执行验证 |
+| 旧 `packages/` 镜像 | 过渡兼容后消除重复维护 | `systems/brick/packages/` | 先迁工具与测试路径，不能直接删 |
+| Publisher / Lockfile / Validator | 保留并重构 | Asset Registry / Package Manager / Validator | 增加真实依赖闭包、签名/校验和来源治理 |
+| Recipe / Composer | 保留并增强 | Project & World Assembly | 目前是规则/原型，不应宣传为通用 AI 自动装配 |
+| Tauri Editor | 保留 | Fate Editor | 去除 Unity 专属耦合，连接 Native Runtime |
+| Rust `door_core` | 保留并提炼 | Fate World Kernel | 管世界语义、命令/事件、状态、快照和回放；不承担实时渲染帧循环 |
+| C++ Door Demo | 归档并抽取回归用例 | Native Runtime Tests | 保留早期行为契约，不作为新引擎架构 |
+| `render/minimal_backend.*` | 替换实现 | Fate RHI / Render Graph | 当前为探测/模拟骨架，不能当成真实后端 |
+| Unity Importer / DOTS Demo | 过渡保留 | Legacy Unity Adapter | Native Demo 达到独立运行前不删除 |
+| NPR Unity Package | 保留于 NPR 分支，审核后整合 | Unity Adapter + Native NPR Port | Unity C# Binder 不能直接进入 Native Core；Shader/数学/Style Contract 可移植 |
+| 测试、Fixtures、Perf 报告 | 保留并分层 | Native / Protocol / Adapter Tests | 历史证据应绑定提交 SHA 与测试环境 |
+| 空目录占位 | 保留目录意图，逐步由真实实现替代 | 对应模块 | 不计为完成度 |
+
+## 4. 必须解决的仓库结构问题
+
+### 4.1 Brick 双目录
+
+先把所有工具、文档、测试的包根目录统一到 `systems/brick/packages/`，再由脚本生成旧 `packages/` 兼容镜像，或者在确认无消费者后删除镜像。禁止两边继续人工编辑。
+
+### 4.2 Unity 导入器存在两处目录
+
+`unity/Assets/FateUnityImporter/` 与 `unity/FateUnityImporter/` 都有导入器代码。两套实现的版本差异、实际 Unity 工程引用和复制关系需要单独逐文件审查，暂不删除任何一套。
+
+### 4.3 语言边界
+
+- C++：Native 实时 Runtime、平台、ECS/物理/渲染适配。
+- Rust：World Kernel、因果/命运/长期状态、快照/回放等确定性领域逻辑。
+- TypeScript：Editor、Composer、项目工具。
+- C#：仅保留 Unity 兼容宿主与历史验证；不作为 Native Runtime 的必需语言。
+
+实时 ECS 和世界语义状态必须定义单一权威来源，禁止 C++ 与 Rust 各自维护互相竞争的完整世界副本。
+
+## 5. 逐文件审查状态
+
+CSV 中每个文件都已有一条映射记录。当前分为：
+
+- **内容已抽查**：关键文档、目录、协议、构建入口和核心实现已阅读。
+- **路径初判**：根据路径、扩展名和模块归属给出初步建议，仍需读内容和检查调用关系。
+- **待逐文件复核**：无法仅凭文件名安全判断。
+
+本表的目标不是一次性给 842 个文件盖章，而是保证每个文件都有明确去向，并在迁移 PR 中逐步把初判升级为经过证据确认的最终决定。
+
+## 6. 下一步
+
+1. 完成关键模块内容审查和重复目录差异审查。
+2. 审核 NPR PR #94 的 137 个文件，区分宿主专属代码、可移植算法/契约、实验归档和验收证据。
+3. 在本分支建立 Native Runtime 垂直切片，不改 master。
+4. 先跑通独立窗口、场景加载、角色移动、碰撞、门交互和存档；再接入原生 NPR、音频和动画。
+5. Native Demo 有真实构建、运行和回归证据后，再逐步合并整理后的代码。
+
