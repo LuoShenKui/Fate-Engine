@@ -262,6 +262,7 @@ def main() -> int:
     parser.add_argument("--package-json", type=Path, default=Path("editor/app/package.json"))
     parser.add_argument("--policy", type=Path, default=Path("protocol/compliance/dependency_policy.json"))
     parser.add_argument("--native-lock", type=Path, default=Path("native/dependencies.lock.json"))
+    parser.add_argument("--native-only", action="store_true", help="Validate only the Native dependency lock")
     parser.add_argument("--report-json", type=Path, default=Path("artifacts/dependency_compliance_report.json"))
     args = parser.parse_args()
 
@@ -269,8 +270,12 @@ def main() -> int:
     checker = ComplianceChecker(policy)
     license_map = policy.get("license", {}).get("metadata", {})
 
-    cargo_packages = parse_cargo_lock(args.cargo_lock, license_map.get("cargo", {}))
-    pnpm_packages = parse_pnpm_lock(args.pnpm_lock, license_map.get("pnpm", {}))
+    if args.native_only:
+        cargo_packages = []
+        pnpm_packages = []
+    else:
+        cargo_packages = parse_cargo_lock(args.cargo_lock, license_map.get("cargo", {}))
+        pnpm_packages = parse_pnpm_lock(args.pnpm_lock, license_map.get("pnpm", {}))
     native_packages = parse_native_dependency_lock(args.native_lock)
 
     for record in cargo_packages + pnpm_packages + native_packages:
