@@ -1,0 +1,74 @@
+[
+  {
+    "file": "Fate-Cel-Lab.html",
+    "version": "original",
+    "captures": {},
+    "errors": [],
+    "ok": false,
+    "exception": "Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at http://127.0.0.1:35891/Fate-Cel-Lab.html\nCall log:\n  - navigating to \"http://127.0.0.1:35891/Fate-Cel-Lab.html\", waiting until \"load\"\n"
+  },
+  {
+    "file": "Fate-NPR-3-Styles.html",
+    "version": "original",
+    "captures": {},
+    "errors": [],
+    "ok": false,
+    "exception": "Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at http://127.0.0.1:35891/Fate-NPR-3-Styles.html\nCall log:\n  - navigating to \"http://127.0.0.1:35891/Fate-NPR-3-Styles.html\", waiting until \"load\"\n"
+  },
+  {
+    "file": "Fate-NPR-3-Styles.html",
+    "version": "shared",
+    "captures": {},
+    "errors": [],
+    "ok": false,
+    "exception": "Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at http://127.0.0.1:45439/Fate-NPR-3-Styles.html\nCall log:\n  - navigating to \"http://127.0.0.1:45439/Fate-NPR-3-Styles.html\", waiting until \"load\"\n"
+  },
+  {
+    "file": "Fate-NPR-Shot-Lab.html",
+    "version": "original",
+    "captures": {},
+    "errors": [],
+    "ok": false,
+    "exception": "Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at http://127.0.0.1:35891/Fate-NPR-Shot-Lab.html\nCall log:\n  - navigating to \"http://127.0.0.1:35891/Fate-NPR-Shot-Lab.html\", waiting until \"load\"\n"
+  },
+  {
+    "file": "Fate-NPR-Shot-Lab.html",
+    "version": "shared",
+    "captures": {},
+    "errors": [],
+    "ok": false,
+    "exception": "Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at http://127.0.0.1:45439/Fate-NPR-Shot-Lab.html\nCall log:\n  - navigating to \"http://127.0.0.1:45439/Fate-NPR-Shot-Lab.html\", waiting until \"load\"\n"
+  },
+  {
+    "file": "Fate-Shot-Track-Editor.html",
+    "version": "original",
+    "captures": {},
+    "errors": [],
+    "ok": false,
+    "exception": "Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at http://127.0.0.1:35891/Fate-Shot-Track-Editor.html\nCall log:\n  - navigating to \"http://127.0.0.1:35891/Fate-Shot-Track-Editor.html\", waiting until \"load\"\n"
+  },
+  {
+    "file": "Fate-Shot-Track-Editor.html",
+    "version": "shared",
+    "captures": {},
+    "errors": [],
+    "ok": false,
+    "exception": "Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at http://127.0.0.1:45439/Fate-Shot-Track-Editor.html\nCall log:\n  - navigating to \"http://127.0.0.1:45439/Fate-Shot-Track-Editor.html\", waiting until \"load\"\n"
+  },
+  {
+    "file": "Fate-Observatory-Scene.html",
+    "version": "original",
+    "captures": {},
+    "errors": [],
+    "ok": false,
+    "exception": "Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at http://127.0.0.1:35891/Fate-Observatory-Scene.html\nCall log:\n  - navigating to \"http://127.0.0.1:35891/Fate-Observatory-Scene.html\", waiting until \"load\"\n"
+  },
+  {
+    "file": "Fate-Observatory-Scene.html",
+    "version": "shared",
+    "captures": {},
+    "errors": [],
+    "ok": false,
+    "exception": "Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at http://127.0.0.1:45439/Fate-Observatory-Scene.html\nCall log:\n  - navigating to \"http://127.0.0.1:45439/Fate-Observatory-Scene.html\", waiting until \"load\"\n"
+  }
+]

@@ -1,0 +1,122 @@
+[
+  {
+    "name": "1 阶硬色带的平台与阈值",
+    "status": "pass"
+  },
+  {
+    "name": "2 阶硬色带的平台与阈值",
+    "status": "pass"
+  },
+  {
+    "name": "3 阶硬色带的平台与阈值",
+    "status": "pass"
+  },
+  {
+    "name": "4 阶硬色带的平台与阈值",
+    "status": "pass"
+  },
+  {
+    "name": "5 阶硬色带的平台与阈值",
+    "status": "pass"
+  },
+  {
+    "name": "6 阶硬色带的平台与阈值",
+    "status": "pass"
+  },
+  {
+    "name": "7 阶硬色带的平台与阈值",
+    "status": "pass"
+  },
+  {
+    "name": "8 阶硬色带的平台与阈值",
+    "status": "pass"
+  },
+  {
+    "name": "独立软边中点及两端",
+    "status": "pass"
+  },
+  {
+    "name": "导数 AA 开关",
+    "status": "pass"
+  },
+  {
+    "name": "拒绝 空色带",
+    "status": "pass"
+  },
+  {
+    "name": "拒绝 超过8阶",
+    "status": "pass"
+  },
+  {
+    "name": "拒绝 阈值逆序",
+    "status": "pass"
+  },
+  {
+    "name": "拒绝 无穷颜色",
+    "status": "pass"
+  },
+  {
+    "name": "拒绝 错误宽度",
+    "status": "pass"
+  },
+  {
+    "name": "拒绝 阈值边界",
+    "status": "pass"
+  },
+  {
+    "name": "拒绝 非布尔AA",
+    "status": "pass"
+  },
+  {
+    "name": "配置隔离和角色覆盖",
+    "status": "pass"
+  },
+  {
+    "name": "显式标签优先与未知标签拒绝",
+    "status": "pass"
+  },
+  {
+    "name": "头发透明兼容",
+    "status": "pass"
+  },
+  {
+    "name": "材质覆盖、切回旧模式及数据隔离",
+    "status": "pass"
+  },
+  {
+    "name": "非法配置不改变已有 uniform",
+    "status": "pass"
+  },
+  {
+    "name": "look Shader 注入和缓存键",
+    "status": "pass"
+  },
+  {
+    "name": "shot Shader 注入和缓存键",
+    "status": "pass"
+  },
+  {
+    "name": "observatory Shader 注入和缓存键",
+    "status": "pass"
+  },
+  {
+    "name": "描边工厂及原策略",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-NPR-3-Styles.html 接入共享工厂、可编辑配置",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-NPR-Shot-Lab.html 接入共享工厂、可编辑配置",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-Observatory-Scene.html 接入共享工厂、可编辑配置",
+    "status": "pass"
+  },
+  {
+    "name": "Fate-Shot-Track-Editor.html 接入共享工厂、可编辑配置",
+    "status": "pass"
+  }
+]

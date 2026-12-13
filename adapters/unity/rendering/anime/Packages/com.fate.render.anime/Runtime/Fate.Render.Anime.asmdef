@@ -1,0 +1,6 @@
+{
+  "name": "Fate.Render.Anime",
+  "rootNamespace": "Fate.Rendering.Anime",
+  "references": [],
+  "autoReferenced": true
+}

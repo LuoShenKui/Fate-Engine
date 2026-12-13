@@ -1,0 +1,15 @@
+# Anime Face Threshold Contract v1
+
+Track: `NPR_ARTISTIC`, style: `ANIME`. Face rendering is an explicitly selected `Skin/Face` region, not a new world material type. It replaces the *coordinate* passed to the existing programmable ramp, not the palette, and is independent of the PBR track. No render geometry, animation sampling, collision or world state is changed.
+
+## Asset and coordinate contract
+
+- Map UV0 must be a symmetric face layout around U=0.5, independent of base texture tiling. Red is a linear illumination threshold in [0,1], green is a protection weight (1 = fully lit for planar illumination). Import as linear/non-sRGB, clamp, bilinear, no compression and initially no mipmaps. Blue/alpha reserved. The map is an artist-authored threshold field (often called a face SDF), not an automatically generated Euclidean SDF.
+- Head forward +Z/right +X in the supplied transform rotation. A differently oriented rig needs a child alignment transform. The key is surface-to-light world direction, normalized by the existing ramp binder. Project onto head forward/right. `angle=(1+forward/planarLength)/2`; positive right uses authored UV, negative uses mirrored U. The two classified results crossfade around the centerline; do not mirror the base texture.
+- Classify `angle-red` using hard step or smoothstep with independent half-width. Protection mixes each classification toward lit. Blend the two classifications, then map into the configured shadow/lit ramp coordinates. Near vertical poles smoothly fade to the normal-based coordinate (planar length 0..0.15); this avoids undefined azimuth. Protection is not guaranteed at vertical poles. Ramp AA operates on the resulting coordinate; artist must choose ramp thresholds/coordinates so desired bands are visible. This does not implement projected nose shadows or hair occlusion.
+- Parameters: softness [0,0.5], seamWidth [0.001,1] in normalized lateral projection, shadowCoordinate and litCoordinate in [0,1] with shadow < lit. Values are normalized, linear and independent of host.
+- Unity adapter binds explicit face map, head axes and parameters per material slot using a property block. Existing ramp binding remains the single owner of the slot; after edits/light changes invoke Apply again. Rebind after host material replacement. Head rotation updates in LateUpdate. Face mode is disabled by default and on component disable. No shared materials are mutated.
+
+## Acceptance
+
+CPU arithmetic fixture: hard/soft threshold, mirror equivalence, centerline continuity, protection, nontrivial palettes and vertical fallback; CI compiles exact HLSL arithmetic under C++ shim. Unity Edit Mode source tests check isolation and invalid settings. Unity acceptance requires real shader compilation and test cards, plus an authored character texture and head rig: light yaw -180..180 and pitch -90..90, head yaw independently, no NaN/magenta; compare mirrored samples and a same-rig normal baseline. Artist approves shadow contours and protected features; the generated test texture is not a production face asset. No GPU performance claims.

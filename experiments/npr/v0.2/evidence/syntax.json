@@ -1,0 +1,47 @@
+[
+  {
+    "file": "Fate-NPR-3-Styles.html",
+    "returncode": 0,
+    "stderr": ""
+  },
+  {
+    "file": "Fate-NPR-Shot-Lab.html",
+    "returncode": 0,
+    "stderr": ""
+  },
+  {
+    "file": "Fate-Observatory-Scene.html",
+    "returncode": 0,
+    "stderr": ""
+  },
+  {
+    "file": "Fate-Shot-Track-Editor.html",
+    "returncode": 0,
+    "stderr": ""
+  },
+  {
+    "file": "core/ramp-panel.js",
+    "returncode": 0,
+    "stderr": ""
+  },
+  {
+    "file": "core/model.js",
+    "returncode": 0,
+    "stderr": ""
+  },
+  {
+    "file": "core/ramp.js",
+    "returncode": 0,
+    "stderr": ""
+  },
+  {
+    "file": "core/npr-core.js",
+    "returncode": 0,
+    "stderr": ""
+  },
+  {
+    "file": "core/materials.js",
+    "returncode": 0,
+    "stderr": ""
+  }
+]
