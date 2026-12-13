@@ -48,6 +48,7 @@ jobs:
             libxinerama-dev \
             libxcursor-dev \
             libxi-dev \
+            libxss-dev \
             libgl1-mesa-dev \
             libvulkan-dev \
             libasound2-dev \
