@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "purpose": "Reproducible dependency pins for the first Fate Native Room GPU bootstrap. Transitive source licenses are recorded separately from the wrapper.",
+  "dependencies": [
+    {
+      "name": "SDL3",
+      "ecosystem": "git",
+      "repository": "https://github.com/libsdl-org/SDL.git",
+      "ref": "release-3.4.22",
+      "commit": "4efb4a0d95e8187a77f2574d197e6843e483c5bf",
+      "spdx_license": "Zlib",
+      "license_file": "LICENSE.txt",
+      "role": "platform window and input",
+      "runtime": true,
+      "license_verified": true
+    },
+    {
+      "name": "bgfx.cmake",
+      "ecosystem": "git",
+      "repository": "https://github.com/bkaradzic/bgfx.cmake.git",
+      "ref": "9784f157d075413b13612c14c26d4c0893ab9f26",
+      "commit": "9784f157d075413b13612c14c26d4c0893ab9f26",
+      "spdx_license": "CC0-1.0",
+      "license_file": "LICENSE",
+      "role": "CMake build integration wrapper",
+      "runtime": false,
+      "license_verified": true
+    },
+    {
+      "name": "bgfx",
+      "ecosystem": "git",
+      "repository": "https://github.com/bkaradzic/bgfx.git",
+      "ref": "pinned by bgfx.cmake",
+      "commit": "61b4c8ba29208d443000a970c15680b58a38b6e4",
+      "spdx_license": "BSD-2-Clause",
+      "license_file": "LICENSE",
+      "role": "cross-platform graphics backend",
+      "runtime": true,
+      "license_verified": true
+    },
+    {
+      "name": "bx",
+      "ecosystem": "git",
+      "repository": "https://github.com/bkaradzic/bx.git",
+      "ref": "pinned by bgfx.cmake",
+      "commit": "65b866cbbfca746c6b58ed65e4ca08d1aee90e2d",
+      "spdx_license": "BSD-2-Clause",
+      "license_file": "LICENSE",
+      "role": "bgfx base utility dependency",
+      "runtime": true,
+      "license_verified": true
+    },
+    {
+      "name": "bimg",
+      "ecosystem": "git",
+      "repository": "https://github.com/bkaradzic/bimg.git",
+      "ref": "pinned by bgfx.cmake",
+      "commit": "8ac8ecf85671fb4923bf8e4ca53c1af38563298a",
+      "spdx_license": "BSD-2-Clause",
+      "license_file": "LICENSE",
+      "role": "bgfx image and texture utility dependency",
+      "runtime": true,
+      "license_verified": true
+    }
+  ],
+  "audit": {
+    "checked_at": "2026-12-14",
+    "method": "Pinned Git references and repository license files inspected through GitHub.",
+    "transitive_third_party_review": "pending",
+    "shader_compiler": "not enabled in N0; must be added to this lock and license review before compiling Fate NPR shaders.",
+    "note": "The CMake wrapper's FetchContent declarations pin bgfx, bx and bimg. Do not independently override these pins without updating this lock."
+  }
+}
