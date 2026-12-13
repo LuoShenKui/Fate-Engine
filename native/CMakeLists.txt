@@ -28,7 +28,7 @@ set(SDL_X11_XTEST OFF CACHE BOOL "Avoid optional XTest dependency in CI" FORCE)
 FetchContent_Declare(
     SDL3
     GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-    GIT_TAG release-3.4.22
+    GIT_TAG 4efb4a0d95e8187a77f2574d197e6843e483c5bf
     GIT_SHALLOW TRUE
 )
 
