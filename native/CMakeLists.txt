@@ -17,6 +17,13 @@ set(SDL_STATIC ON CACHE BOOL "Build SDL3 as a static library" FORCE)
 set(SDL_TESTS OFF CACHE BOOL "Do not build SDL3 tests" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "Do not build SDL3 examples" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "Do not build SDL3 test support library" FORCE)
+set(SDL_AUDIO OFF CACHE BOOL "Use a separate audio backend; SDL audio is not needed by this bootstrap" FORCE)
+set(SDL_HAPTIC OFF CACHE BOOL "Disable haptics in the first bootstrap" FORCE)
+set(SDL_SENSOR OFF CACHE BOOL "Disable sensors in the first bootstrap" FORCE)
+set(SDL_CAMERA OFF CACHE BOOL "Disable camera support in the first bootstrap" FORCE)
+set(SDL_DIALOG OFF CACHE BOOL "Disable native file dialogs in the first bootstrap" FORCE)
+set(SDL_X11_XSCRNSAVER OFF CACHE BOOL "Avoid optional XScreenSaver dependency in CI" FORCE)
+set(SDL_X11_XTEST OFF CACHE BOOL "Avoid optional XTest dependency in CI" FORCE)
 
 FetchContent_Declare(
     SDL3
