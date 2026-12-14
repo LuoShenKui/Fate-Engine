@@ -8,7 +8,8 @@
       "BSD-3-Clause",
       "CC0-1.0",
       "ISC",
-      "Zlib"
+      "Zlib",
+      "GPL-3.0-or-later WITH Bison-exception-2.2"
     ],
     "denylist": [
       "GPL-2.0",
@@ -42,6 +43,9 @@
         "scheduler": "MIT",
         "typescript": "Apache-2.0"
       }
+    },
+    "notes": {
+      "GPL-3.0-or-later WITH Bison-exception-2.2": "Narrow allowance for the vendored glslang Bison-generated parser only. The explicit Bison exception permits inclusion in a larger work that is not itself a parser generator; plain GPL remains denied."
     }
   },
   "source": {

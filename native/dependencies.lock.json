@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "purpose": "Reproducible dependency pins for the first Fate Native Room GPU bootstrap. Transitive source licenses are recorded separately from the wrapper.",
+  "purpose": "Reproducible dependency pins for Fate Native Room. Transitive source licenses are recorded separately from build wrappers.",
   "dependencies": [
     {
       "name": "SDL3",
@@ -34,7 +34,7 @@
       "commit": "61b4c8ba29208d443000a970c15680b58a38b6e4",
       "spdx_license": "BSD-2-Clause",
       "license_file": "LICENSE",
-      "role": "cross-platform graphics backend",
+      "role": "cross-platform graphics backend and pinned shaderc source",
       "runtime": true,
       "license_verified": true
     },
@@ -61,13 +61,85 @@
       "role": "bgfx image and texture utility dependency",
       "runtime": true,
       "license_verified": true
+    },
+    {
+      "name": "glslang (vendored)",
+      "ecosystem": "git",
+      "repository": "https://github.com/bkaradzic/bgfx.git",
+      "ref": "vendored in bgfx commit",
+      "commit": "61b4c8ba29208d443000a970c15680b58a38b6e4",
+      "spdx_license": "BSD-3-Clause AND MIT AND GPL-3.0-or-later WITH Bison-exception-2.2",
+      "license_file": "3rdparty/glslang/LICENSE.txt; 3rdparty/glslang/glslang/MachineIndependent/glslang_tab.cpp",
+      "role": "shaderc GLSL/HLSL parsing and SPIR-V generation; generated Bison parser uses the explicit Bison exception",
+      "runtime": false,
+      "license_verified": true
+    },
+    {
+      "name": "SPIRV-Tools (vendored)",
+      "ecosystem": "git",
+      "repository": "https://github.com/bkaradzic/bgfx.git",
+      "ref": "vendored in bgfx commit",
+      "commit": "61b4c8ba29208d443000a970c15680b58a38b6e4",
+      "spdx_license": "Apache-2.0",
+      "license_file": "3rdparty/spirv-tools/LICENSE",
+      "role": "shaderc SPIR-V optimization and validation",
+      "runtime": false,
+      "license_verified": true
+    },
+    {
+      "name": "SPIRV-Headers (vendored)",
+      "ecosystem": "git",
+      "repository": "https://github.com/bkaradzic/bgfx.git",
+      "ref": "vendored in bgfx commit",
+      "commit": "61b4c8ba29208d443000a970c15680b58a38b6e4",
+      "spdx_license": "MIT",
+      "license_file": "3rdparty/spirv-headers/LICENSE",
+      "role": "SPIR-V headers consumed by shader compiler sources; documentation-only CC-BY files are not compiled",
+      "runtime": false,
+      "license_verified": true
+    },
+    {
+      "name": "SPIRV-Cross (vendored)",
+      "ecosystem": "git",
+      "repository": "https://github.com/bkaradzic/bgfx.git",
+      "ref": "vendored in bgfx commit",
+      "commit": "61b4c8ba29208d443000a970c15680b58a38b6e4",
+      "spdx_license": "Apache-2.0",
+      "license_file": "3rdparty/spirv-cross/LICENSE",
+      "role": "shaderc cross-compilation to Metal and other shader languages",
+      "runtime": false,
+      "license_verified": true
+    },
+    {
+      "name": "Dawn Tint (vendored)",
+      "ecosystem": "git",
+      "repository": "https://github.com/bkaradzic/bgfx.git",
+      "ref": "vendored in bgfx commit",
+      "commit": "61b4c8ba29208d443000a970c15680b58a38b6e4",
+      "spdx_license": "BSD-3-Clause",
+      "license_file": "3rdparty/dawn/LICENSE",
+      "role": "WGSL/Tint component linked by upstream shaderc; audited src/tint license scope",
+      "runtime": false,
+      "license_verified": true
+    },
+    {
+      "name": "DirectX-Headers (vendored)",
+      "ecosystem": "git",
+      "repository": "https://github.com/bkaradzic/bgfx.git",
+      "ref": "vendored in bgfx commit",
+      "commit": "61b4c8ba29208d443000a970c15680b58a38b6e4",
+      "spdx_license": "MIT",
+      "license_file": "3rdparty/directx-headers/LICENSE",
+      "role": "shaderc DXIL/Direct3D headers for Windows and Linux tool builds",
+      "runtime": false,
+      "license_verified": true
     }
   ],
   "audit": {
     "checked_at": "2026-12-14",
-    "method": "Pinned Git references and repository license files inspected through GitHub.",
-    "transitive_third_party_review": "pending",
-    "shader_compiler": "not enabled in N0; must be added to this lock and license review before compiling Fate NPR shaders.",
-    "note": "The CMake wrapper's FetchContent declarations pin bgfx, bx and bimg. Do not independently override these pins without updating this lock."
+    "method": "Pinned Git references and vendored license files inspected in the exact bgfx source commit.",
+    "transitive_third_party_review": "shaderc direct source dependencies reviewed; platform DXC runtime binaries require separate review before Windows/Linux shader compilation.",
+    "shader_compiler": "shaderc is not yet enabled; its source dependencies and license records are now locked before build integration.",
+    "note": "bgfx.cmake pins bx, bimg and bgfx. shaderc's vendored dependencies inherit the exact bgfx commit pin. Do not independently override these pins without updating this lock."
   }
 }
