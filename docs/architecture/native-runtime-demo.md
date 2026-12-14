@@ -87,6 +87,14 @@ Native Room 是引擎技术验证 Demo，不等同于商业 Starter Project。�
 - 选择的后端在目标开发机真实初始化 GPU；禁止“模拟 Vulkan 可用”替代实际初始化。
 - CI 在至少一个桌面平台执行真实构建和启动烟测。
 
+### N1-A — Shader Compiler Bootstrap
+
+- 使用仓库锁定的 bgfx/bgfx.cmake 源码构建上游 `shaderc`，不复制或重写第三方编译器。
+- macOS CI 使用 Metal profile 编译一组最小 Fate Cel/Ramp 顶点与片元 Shader，生成可验证的 bgfx shader 二进制。
+- Shader 编译失败必须使 CI 失败；不能只验证 shaderc 可执行文件存在。
+- 本阶段只证明 Shader 源码、varying 定义、bgfx 预处理和 Metal 编译链成立；不宣称运行时已加载 Shader 或完成视觉验收。
+- Windows DXIL 与 Linux SPIR-V 编译链分别完成工具链、许可证、运行时/再分发审查后再启用。
+
 ### N1 — Scene & Asset
 
 - 加载版本化 Fate Demo Project、Recipe、Lockfile。
@@ -149,4 +157,3 @@ Native Room 是引擎技术验证 Demo，不等同于商业 Starter Project。�
 - 所有桌面和主机平台一次性支持。
 
 这些能力应由首个 Demo 反向推动架构，不应阻塞最小闭环。
-
