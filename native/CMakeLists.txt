@@ -34,7 +34,23 @@ FetchContent_Declare(
 
 # bgfx.cmake pins the bx, bimg and bgfx commits it downloads internally.
 # Pin the wrapper commit as well; never follow a floating master branch in builds.
-set(BGFX_BUILD_TOOLS OFF CACHE BOOL "Defer shader tools until the shader pipeline milestone" FORCE)
+#
+# N1 starts by building only upstream shaderc on macOS for the first Metal shader
+# compile test. Windows/Linux keep the toolchain disabled until their DXC runtime
+# and redistribution requirements are audited separately.
+if(APPLE)
+    set(BGFX_BUILD_TOOLS ON CACHE BOOL "Build upstream shaderc for Metal validation" FORCE)
+    set(BGFX_BUILD_TOOLS_BIN2C OFF CACHE BOOL "Do not build unrelated bgfx bin2c tool" FORCE)
+    set(BGFX_BUILD_TOOLS_SHADER ON CACHE BOOL "Build upstream shaderc" FORCE)
+    set(BGFX_BUILD_TOOLS_GEOMETRY OFF CACHE BOOL "Do not build unrelated bgfx geometry tools" FORCE)
+    set(BGFX_BUILD_TOOLS_TEXTURE OFF CACHE BOOL "Do not build unrelated bgfx texture tools" FORCE)
+else()
+    set(BGFX_BUILD_TOOLS OFF CACHE BOOL "Keep upstream bgfx tools disabled on this platform" FORCE)
+    set(BGFX_BUILD_TOOLS_BIN2C OFF CACHE BOOL "Do not build unrelated bgfx bin2c tool" FORCE)
+    set(BGFX_BUILD_TOOLS_SHADER OFF CACHE BOOL "Defer shaderc until this platform is validated" FORCE)
+    set(BGFX_BUILD_TOOLS_GEOMETRY OFF CACHE BOOL "Do not build unrelated bgfx geometry tools" FORCE)
+    set(BGFX_BUILD_TOOLS_TEXTURE OFF CACHE BOOL "Do not build unrelated bgfx texture tools" FORCE)
+endif()
 set(BGFX_BUILD_EXAMPLES OFF CACHE BOOL "Do not build upstream bgfx examples" FORCE)
 set(BGFX_BUILD_TESTS OFF CACHE BOOL "Do not build upstream bgfx tests" FORCE)
 set(BGFX_CONFIG_VIDEO OFF CACHE BOOL "Disable unrelated video decoding" FORCE)
