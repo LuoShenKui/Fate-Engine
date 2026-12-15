@@ -128,7 +128,16 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/okdshin/PicoSHA2.git
     GIT_TAG 161cb3fc4170fa7a3eca9e582cebd27cc4d1fe29
 )
-FetchContent_MakeAvailable(SDL3 bgfx_cmake flecs jolt miniaudio recast ozz cgltf picosha2)
+FetchContent_MakeAvailable(SDL3 bgfx_cmake flecs jolt miniaudio)
+# The pinned Recast revision declares a pre-3.5 CMake minimum. Keep the
+# compatibility floor local to Recast, not Fate or unrelated dependencies.
+block(SCOPE_FOR VARIABLES)
+    if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM OR CMAKE_POLICY_VERSION_MINIMUM VERSION_LESS "3.5")
+        set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+    endif()
+    FetchContent_MakeAvailable(recast)
+endblock()
+FetchContent_MakeAvailable(ozz cgltf picosha2)
 
 add_executable(fate_native_room
     src/main.cpp
