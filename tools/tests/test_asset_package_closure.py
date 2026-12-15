@@ -22,8 +22,8 @@ PRODUCT_PACKAGE_EXPECTATIONS = {
 class AssetPackageClosureTests(unittest.TestCase):
     def test_asset_packages_exist_with_resource_metadata(self) -> None:
         for package_dir_name, package_id in ASSET_PACKAGE_CASES:
-            manifest_path = ROOT / "packages" / package_dir_name / "manifest.json"
-            publish_path = ROOT / "packages" / package_dir_name / "publish.json"
+            manifest_path = ROOT / "systems" / "brick" / "packages" / package_dir_name / "manifest.json"
+            publish_path = ROOT / "systems" / "brick" / "packages" / package_dir_name / "publish.json"
             self.assertTrue(manifest_path.exists(), f"missing manifest: {manifest_path.relative_to(ROOT)}")
             self.assertTrue(publish_path.exists(), f"missing publish metadata: {publish_path.relative_to(ROOT)}")
 
@@ -40,7 +40,7 @@ class AssetPackageClosureTests(unittest.TestCase):
 
     def test_character_product_packages_declare_asset_dependencies(self) -> None:
         for package_dir_name, expectation in PRODUCT_PACKAGE_EXPECTATIONS.items():
-            manifest_path = ROOT / "packages" / package_dir_name / "manifest.json"
+            manifest_path = ROOT / "systems" / "brick" / "packages" / package_dir_name / "manifest.json"
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             self.assertEqual(expectation["asset_dependencies"], manifest.get("asset_dependencies"))
             default_asset_bindings = manifest.get("default_asset_bindings")

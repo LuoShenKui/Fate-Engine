@@ -1,0 +1,231 @@
+#include "native_project.h"
+
+#include <json.hpp>
+#include <picosha2.h>
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
+#include <string_view>
+
+namespace
+{
+using nlohmann::json;
+using std::filesystem::path;
+
+json ReadJson(const path& file)
+{
+    std::ifstream stream(file);
+    if (!stream)
+    {
+        throw std::runtime_error("cannot open " + file.string());
+    }
+    try
+    {
+        return json::parse(stream);
+    }
+    catch (const json::exception& ex)
+    {
+        throw std::runtime_error(file.string() + ": " + ex.what());
+    }
+}
+
+path Resolve(const path& document, const std::string& reference)
+{
+    const auto relative = std::filesystem::u8path(reference);
+    if (relative.empty() || relative.has_root_path())
+    {
+        throw std::runtime_error(document.string() + ": expected a relative path");
+    }
+    return (document.parent_path() / relative).lexically_normal();
+}
+
+std::array<float, 3> ParsePosition(const json& position)
+{
+    if (!position.is_array() || position.size() != 3)
+    {
+        throw std::runtime_error("expected three position coordinates in meters");
+    }
+    const auto result = position.get<std::array<float, 3>>();
+    if (!std::ranges::all_of(result, [](float coordinate) { return std::isfinite(coordinate); }))
+    {
+        throw std::runtime_error("position coordinates must be finite");
+    }
+    return result;
+}
+
+std::string Sha256(const path& file)
+{
+    std::ifstream stream(file, std::ios::binary);
+    if (!stream)
+    {
+        throw std::runtime_error("cannot open " + file.string());
+    }
+    std::string digest;
+    picosha2::hash256_hex_string(std::istreambuf_iterator<char>(stream),
+        std::istreambuf_iterator<char>(), digest);
+    if (stream.bad())
+    {
+        throw std::runtime_error("cannot read " + file.string());
+    }
+    return digest;
+}
+
+void RequireVersionOne(const json& document, const char* label)
+{
+    if (document.at("version") != 1)
+    {
+        throw std::runtime_error(std::string(label) + ": unsupported version");
+    }
+}
+
+ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path& lockfile_path)
+{
+    const auto selector = step.at("brick").get<std::string>();
+    const json* selected = nullptr;
+    path directory;
+    for (const auto& entry : locked_packages)
+    {
+        const auto& source = entry.at("source");
+        const auto uri = source.at("uri").get<std::string>();
+        constexpr std::string_view file_scheme = "file://";
+        if (source.at("type") != "dir" || !uri.starts_with(file_scheme))
+        {
+            if (entry.at("package") == selector)
+            {
+                throw std::runtime_error(selector + ": expected a local locked directory source");
+            }
+            continue;
+        }
+        const auto candidate = Resolve(lockfile_path, uri.substr(file_scheme.size()));
+        if (entry.at("package") == selector || candidate.filename() == selector)
+        {
+            if (selected != nullptr)
+            {
+                throw std::runtime_error(selector + ": ambiguous locked Brick");
+            }
+            selected = &entry;
+            directory = candidate;
+        }
+    }
+    if (selected == nullptr)
+    {
+        throw std::runtime_error(selector + ": missing local directory entry in Brick lockfile");
+    }
+    const auto manifest_path = directory / "manifest.json";
+    if (selected->at("checksum") != "sha256:" + Sha256(manifest_path))
+    {
+        throw std::runtime_error(manifest_path.string() + ": Brick manifest checksum mismatch");
+    }
+    const auto manifest = ReadJson(manifest_path);
+    const auto& compatibility = selected->at("compat");
+    if (manifest.at("id") != selected->at("package") ||
+        manifest.at("version") != selected->at("version") ||
+        manifest.at("license") != selected->at("license") ||
+        manifest.at("engine_compat") != compatibility.at("engine") ||
+        manifest.at("contract_version") != compatibility.at("contract") ||
+        compatibility.at("contract") != "0.1" || compatibility.at("engine") != ">=0.1.0")
+    {
+        throw std::runtime_error(manifest_path.string() + ": Brick identity or compatibility mismatch");
+    }
+    if (!manifest.at("dependencies").empty() ||
+        (manifest.contains("asset_dependencies") && !manifest.at("asset_dependencies").empty()))
+    {
+        throw std::runtime_error(manifest_path.string() + ": transitive Brick dependencies are not supported by this loader");
+    }
+
+    ProjectBrick brick{manifest.at("id").get<std::string>(), manifest.at("version").get<std::string>(), std::nullopt};
+    const auto& params = step.at("params");
+    if (!params.is_object())
+    {
+        throw std::runtime_error(selector + ": Recipe params must be an object");
+    }
+    if (brick.id == "fate.door.basic")
+    {
+        if (!std::ranges::all_of(params.items(), [](const auto& item) { return item.key() == "locked"; }))
+        {
+            throw std::runtime_error(selector + ": only the locked parameter is supported");
+        }
+        const auto& fallback = manifest.at("params").at("locked").at("default");
+        brick.locked = params.value("locked", fallback.get<bool>());
+        if (step.contains("position_meters"))
+        {
+            brick.position = ParsePosition(step.at("position_meters"));
+        }
+    }
+    else if (!params.empty())
+    {
+        throw std::runtime_error(selector + ": runtime parameters are not supported for this Brick");
+    }
+    return brick;
+}
+}
+
+std::optional<NativeProject> LoadNativeProject(const char* input, std::string& error)
+{
+    try
+    {
+        const auto project_path = std::filesystem::u8path(input);
+        const auto project = ReadJson(project_path);
+        RequireVersionOne(project, "Fate Project");
+        const auto recipe = ReadJson(Resolve(project_path, project.at("recipe").get<std::string>()));
+        RequireVersionOne(recipe, "Recipe");
+        const auto lockfile_path = Resolve(project_path, project.at("brick_lockfile").get<std::string>());
+        const auto lockfile = ReadJson(lockfile_path);
+        RequireVersionOne(lockfile, "Brick lockfile");
+        if (!recipe.at("steps").is_array() || !lockfile.at("packages").is_array())
+        {
+            throw std::runtime_error("expected Recipe steps and locked packages arrays");
+        }
+
+        NativeProject result;
+        result.recipe_id = recipe.at("id").get<std::string>();
+        if (project.contains("anime_ramp_profile"))
+        {
+            result.anime_ramp = ReadAnimeRampProfile(Resolve(project_path,
+                project.at("anime_ramp_profile").get<std::string>()));
+        }
+        if (recipe.contains("player_spawn_meters"))
+        {
+            result.player_spawn = ParsePosition(recipe.at("player_spawn_meters"));
+        }
+        for (const auto& step : recipe.at("steps"))
+        {
+            result.bricks.push_back(LoadBrick(step, lockfile.at("packages"), lockfile_path));
+        }
+
+        const auto asset_path = Resolve(project_path, project.at("asset_manifest").get<std::string>());
+        const auto asset = ReadJson(asset_path);
+        result.asset_id = asset.at("asset").at("id").get<std::string>();
+        const auto& runtime = asset.at("runtime");
+        const auto& compatibility = asset.at("compatibility");
+        if (runtime.at("format") != "glb" || asset.at("license").at("id").get<std::string>().empty() ||
+            compatibility.at("engine") != ">=0.1.0" ||
+            compatibility.at("fate_asset_protocol") != ">=0.1 <0.2" || !asset.at("dependencies").empty())
+        {
+            throw std::runtime_error(asset_path.string() + ": unsupported GLB asset metadata or compatibility");
+        }
+        const auto glb_path = Resolve(asset_path, runtime.at("entry").get<std::string>());
+        if (runtime.at("sha256") != Sha256(glb_path))
+        {
+            throw std::runtime_error(glb_path.string() + ": GLB checksum mismatch");
+        }
+        const auto utf8_path = glb_path.u8string();
+        auto geometry = LoadGlbGeometry(reinterpret_cast<const char*>(utf8_path.c_str()), error);
+        if (!geometry)
+        {
+            throw std::runtime_error(glb_path.string() + ": " + error);
+        }
+        result.geometry = std::move(*geometry);
+        error.clear();
+        return result;
+    }
+    catch (const std::exception& ex)
+    {
+        error = ex.what();
+        return std::nullopt;
+    }
+}

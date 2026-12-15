@@ -51,7 +51,7 @@ export default function DebugToolbar(props: DebugToolbarProps): JSX.Element {
   const toolbarCommands = useMemo(() => collectToolbarCommands(props.menus), [props.menus]);
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => executeToolbarShortcut(event, toolbarCommands);
+    const onKeyDown = (event: KeyboardEvent): void => { executeToolbarShortcut(event, toolbarCommands); };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [toolbarCommands]);

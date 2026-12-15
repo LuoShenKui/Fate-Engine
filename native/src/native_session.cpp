@@ -1,0 +1,487 @@
+#include "animation_pose.h"
+#include "audio_engine.h"
+#include "navigation_mesh.h"
+#include "native_project.h"
+#include "physics_world.h"
+#include "player_camera.h"
+#include "scene_geometry.h"
+#include "scene_renderer.h"
+#include "world_kernel.h"
+
+#define SDL_MAIN_HANDLED
+
+#include <SDL3/SDL.h>
+#include <bgfx/bgfx.h>
+#include <flecs.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <filesystem>
+#include <string_view>
+
+#include "native_session.h"
+#include "native_window.h"
+
+int RunNativeSession(
+    const std::optional<NativeProject>& project, const std::optional<SceneGeometry>& geometry,
+    const ProjectBrick* door_brick, std::unique_ptr<WorldKernel> world_kernel,
+    const char* project_path, bool smoke_test)
+{
+    // SDL_MAIN_HANDLED 表示应用自行提供 main()；SDL3 不需要旧版 SDL_SetMainReady()。
+#if defined(__APPLE__)
+    if (!smoke_test) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "0");
+#endif
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
+    {
+        std::cerr << "SDL_Init failed: " << SDL_GetError() << '\n';
+        return EXIT_FAILURE;
+    }
+
+    // 先创建一个普通可缩放桌面窗口；GPU API 由 bgfx 负责初始化。
+    SDL_Window* window = SDL_CreateWindow(
+        "Fate Native Room - GPU Bootstrap",
+        1280,
+        720,
+        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY
+    );
+
+    if (window == nullptr)
+    {
+        std::cerr << "SDL_CreateWindow failed: " << SDL_GetError() << '\n';
+        SDL_Quit();
+        return EXIT_FAILURE;
+    }
+
+    NativeWindowHandles native_handles;
+    if (!GetNativeWindowHandles(window, native_handles))
+    {
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return EXIT_FAILURE;
+    }
+
+    int width = 0;
+    int height = 0;
+    if (!SDL_GetWindowSizeInPixels(window, &width, &height) || width <= 0 || height <= 0)
+    {
+        std::cerr << "SDL_GetWindowSizeInPixels returned an invalid size.\n";
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return EXIT_FAILURE;
+    }
+
+    // 配置 bgfx 的真实平台句柄、目标后端和交换链尺寸。
+    bgfx::Init init;
+    init.type = GetRequestedRenderer();
+    init.platformData.type = native_handles.handle_type;
+    init.swapChain.nwh = native_handles.native_window;
+    init.swapChain.ndt = native_handles.native_display;
+    init.swapChain.width = static_cast<std::uint32_t>(width);
+    init.swapChain.height = static_cast<std::uint32_t>(height);
+    init.reset = BGFX_RESET_VSYNC;
+
+    if (!bgfx::init(init))
+    {
+        std::cerr << "bgfx initialization failed for the requested renderer.\n";
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return EXIT_FAILURE;
+    }
+
+    if (bgfx::getRendererType() != init.type)
+    {
+        std::cerr << "bgfx did not initialize the requested renderer.\n";
+        bgfx::shutdown();
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return EXIT_FAILURE;
+    }
+
+    if (!smoke_test && !SDL_RaiseWindow(window))
+    {
+        std::cerr << "Could not bring the Native Room window forward: " << SDL_GetError() << '\n';
+    }
+    std::cout << "Fate Native Room GPU bootstrap started.\n";
+    std::cout << "Actual renderer: " << bgfx::getRendererName(bgfx::getRendererType()) << '\n';
+    std::cout << "Window size: " << width << " x " << height << " pixels\n";
+
+    // 设置窗口渲染通道的颜色与深度清除值。
+    bgfx::setViewClear(
+        0,
+        BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH,
+        scene_clear_color,
+        1.0F,
+        0
+    );
+    bgfx::setViewRect(0, 0, 0, static_cast<std::uint16_t>(width), static_cast<std::uint16_t>(height));
+
+    std::unique_ptr<SceneRenderer> renderer;
+    if (geometry)
+    {
+        renderer = std::make_unique<SceneRenderer>();
+        if (!renderer->Initialize(*geometry, smoke_test))
+        {
+            std::cerr << "GLB GPU drawing could not initialize; geometry shaders are enabled on Metal.\n";
+            renderer.reset();
+            bgfx::shutdown();
+            SDL_DestroyWindow(window);
+            SDL_Quit();
+            return EXIT_FAILURE;
+        }
+    }
+
+    const auto* ramp = project && project->anime_ramp ? &*project->anime_ramp : nullptr;
+    bool anime_active = false;
+    if (renderer && ramp)
+    {
+        renderer->SetAnimeProfile(ramp);
+        anime_active = renderer->SetAnimeEnabled(!smoke_test);
+        renderer->SetOutlineEnabled(!smoke_test);
+        std::cout << "Fate Anime Ramp profile: " << ramp->id << '\n';
+    }
+
+    AudioEngine audio(smoke_test);
+    if (!smoke_test)
+    {
+        if (audio.Ready())
+        {
+            std::cout << "miniaudio playback device started." << std::endl;
+        }
+        else
+        {
+            std::cerr << "miniaudio playback device could not start.\n";
+        }
+    }
+
+    PhysicsWorld physics;
+    if (smoke_test)
+    {
+        physics.AddCollisionProbe();
+    }
+
+    const auto apply_door_state = [&](const nlohmann::json& state)
+    {
+        const bool locked = state.at("locked").get<bool>();
+        const bool open = !locked && state.at("open").get<bool>();
+        const auto pose = PoseFromDoorHinge(door_brick->position, open);
+        SDL_SetWindowTitle(window, locked ? "Fate Native Room | Door locked" :
+            open ? "Fate Native Room | Door open" : "Fate Native Room | Door closed");
+        return physics.SetDoorPose(pose) && renderer->SetDoorPose(pose);
+    };
+
+    const auto sync_door = [&]()
+    {
+        const auto reply = world_kernel->Request({{"op", "snapshot"}});
+        return reply.value("ok", false) && apply_door_state(reply.at("snapshot").at("doors").at(0));
+    };
+    std::filesystem::path save_path;
+    if (world_kernel && !smoke_test)
+    {
+        save_path = WorldSavePath(project_path);
+    }
+    bool door_ok = !world_kernel || sync_door();
+    const bool has_player = project && project->player_spawn.has_value();
+    if (has_player)
+    {
+        door_ok = door_ok && physics.AddPlayer(*geometry, *project->player_spawn) &&
+            renderer->SetPlayerFeet(physics.PlayerFeet());
+    }
+    const auto interact = [&](const char* actor)
+    {
+        nlohmann::json request{{"op", "interact"}, {"door", 0}, {"actor", actor}};
+        if (has_player)
+        {
+            const auto feet = physics.PlayerFeet();
+            request["distance_m"] = std::hypot(feet[0] - door_brick->position[0] - door_half_size[0],
+                feet[1] - door_brick->position[1], feet[2] - door_brick->position[2]);
+        }
+        return world_kernel->Request(request);
+    };
+    if (smoke_test && has_player && world_kernel)
+    {
+        if (*door_brick->locked)
+        {
+            door_ok = door_ok && world_kernel->Request({{"op", "toggle_lock"}, {"door", 0}}).value("ok", false);
+        }
+        const auto far = interact("native-smoke");
+        door_ok = door_ok && far.value("ok", false) && far.at("event").at("event") == "OnDenied" &&
+            far.at("event").at("payload").get<std::string>().ends_with("reason=out_of_trigger");
+    }
+
+    PlayerCamera camera;
+    constexpr int smoke_frame_count = 132;
+    int smoke_frames = 0;
+    bool physics_ok = true;
+    bool jump_verified = !has_player;
+    bool neutral_pixels_verified = false;
+    bool first_anime_band_verified = false;
+    bool second_anime_band_verified = false;
+    bool completed_style_check = false;
+    flecs::world world;
+    world.system<>("Physics")
+        .kind(flecs::OnUpdate)
+        .run([&](flecs::iter& frame)
+        {
+            physics_ok = physics.Advance(smoke_test ? PhysicsWorld::fixed_step : frame.delta_time());
+        });
+    world.system<>("Present")
+        .kind(flecs::PostFrame)
+        .run([&](flecs::iter&)
+        {
+            if (renderer)
+            {
+                if (has_player)
+                {
+                    physics_ok = renderer->SetPlayerFeet(physics.PlayerFeet()) && physics_ok;
+                    renderer->SetCamera(camera.Place(physics));
+                }
+                renderer->Submit(width, height);
+                renderer->EndFrame(bgfx::frame());
+            }
+            else
+            {
+                bgfx::touch(0);
+                bgfx::frame();
+            }
+            if (smoke_test)
+            {
+                ++smoke_frames;
+            }
+        });
+
+    bool running = door_ok;
+    while (running)
+    {
+        SDL_Event event;
+        bool jump = false;
+        while (SDL_PollEvent(&event))
+        {
+            if (event.type == SDL_EVENT_QUIT ||
+                event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+            {
+                running = false;
+            }
+            if (has_player && !smoke_test) camera.HandleEvent(event);
+            if (has_player && event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.key == SDLK_SPACE)
+            {
+                jump = true;
+            }
+            if (renderer && ramp && event.type == SDL_EVENT_KEY_DOWN &&
+                !event.key.repeat && event.key.key == SDLK_N)
+            {
+                anime_active = renderer->SetAnimeEnabled(!anime_active);
+                std::cout << (anime_active ? "NPR_ARTISTIC / ANIME" : "Neutral geometry") << std::endl;
+            }
+            if (renderer && ramp && event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.key == SDLK_O)
+            {
+                renderer->SetOutlineEnabled(!renderer->OutlineEnabled());
+            }
+            if (world_kernel && event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
+            {
+                if (event.key.key == SDLK_E || event.key.key == SDLK_L)
+                {
+                    const auto reply = event.key.key == SDLK_E ? interact("player") :
+                        world_kernel->Request({{"op", "toggle_lock"}, {"door", 0}});
+                    std::cout << reply.dump() << std::endl;
+                    door_ok = reply.value("ok", false) && apply_door_state(reply.at("state"));
+                }
+                else if (event.key.key == SDLK_F5)
+                {
+                    const bool saved = world_kernel->Save(save_path);
+                    SDL_SetWindowTitle(window, saved ? "Fate Native Room | Snapshot saved" : "Fate Native Room | Save failed");
+                }
+                else if (event.key.key == SDLK_F9)
+                {
+                    if (world_kernel->Load(save_path))
+                    {
+                        door_ok = sync_door();
+                    }
+                    else
+                    {
+                        SDL_SetWindowTitle(window, "Fate Native Room | Load failed");
+                    }
+                }
+            }
+        }
+
+        if (!running)
+        {
+            break;
+        }
+
+        ResizeSwapChain(window, native_handles, width, height);
+
+        if (has_player)
+        {
+            if (smoke_test && world_kernel)
+            {
+                const auto feet = physics.PlayerFeet();
+                jump_verified = jump_verified || feet[1] > 0.3F;
+                physics.SetPlayerInput(0, feet[2] < door_brick->position[2] + 0.24F ? 1.0F : 0.0F,
+                    smoke_frames == 12);
+            }
+            else
+            {
+                camera.ApplyMovement(physics, jump);
+            }
+        }
+
+        if (smoke_test && world_kernel && smoke_frames == (has_player ? 62 : 12))
+        {
+            door_ok = renderer->DoorPixelsVerified(false) && physics.DoorBlocksPassage(door_brick->position);
+            if (!door_ok) std::cerr << "Closed door did not pass pixel or passage verification.\n";
+            if (has_player)
+            {
+                const auto feet = physics.PlayerFeet();
+                door_ok = door_ok && jump_verified && feet[2] > door_brick->position[2] - 0.6F &&
+                    feet[2] < door_brick->position[2];
+                if (!door_ok)
+                {
+                    std::cerr << "Closed-door character probe failed: feet y=" << feet[1] << ", z=" << feet[2]
+                              << ", jump=" << jump_verified << '\n';
+                }
+            }
+            else if (*door_brick->locked)
+            {
+                door_ok = world_kernel->Request({{"op", "toggle_lock"}, {"door", 0}}).value("ok", false) && door_ok;
+            }
+            const auto reply = interact("native-smoke");
+            door_ok = door_ok && reply.value("ok", false) && reply.at("event").at("event") == "OnUsed" &&
+                apply_door_state(reply.at("state")) && !physics.DoorBlocksPassage(door_brick->position);
+            if (!door_ok)
+            {
+                std::cerr << "Door opening probe failed: " << reply.dump() << '\n';
+            }
+            renderer->RestartProbe();
+        }
+        if (smoke_test && renderer && ramp && smoke_frames == 92)
+        {
+            neutral_pixels_verified = renderer->GapPixelsVerified() &&
+                (!world_kernel || renderer->DoorPixelsVerified(true));
+            renderer->SetAnimeEnabled(true);
+            renderer->SetRampLightY(0.5F);
+            renderer->RestartProbe();
+        }
+        if (smoke_test && renderer && ramp && smoke_frames == 102)
+        {
+            first_anime_band_verified = renderer->AnimePixelsVerified();
+            renderer->SetRampLightY(-0.8F);
+            renderer->RestartProbe();
+        }
+        if (smoke_test && renderer && ramp && smoke_frames == 111)
+        {
+            second_anime_band_verified = renderer->AnimePixelsVerified() && renderer->OutlinePixelsVerified(false);
+            renderer->SetOutlineEnabled(true);
+            renderer->RestartProbe();
+        }
+        if (smoke_test && has_player && smoke_frames == 120)
+        {
+            completed_style_check = ramp
+                ? renderer->AnimePixelsVerified() && (!world_kernel || renderer->OutlinePixelsVerified(true))
+                : renderer->GapPixelsVerified() && (!world_kernel || renderer->DoorPixelsVerified(true));
+            renderer->StartPerspectiveProbe();
+        }
+        running = door_ok && world.progress() && physics_ok && (!smoke_test || smoke_frames < smoke_frame_count);
+    }
+
+    const bool final_style_verified = !renderer || (has_player ? completed_style_check :
+        (ramp ? renderer->AnimePixelsVerified() && (!world_kernel || renderer->OutlinePixelsVerified(true))
+              : renderer->GapPixelsVerified()));
+    const bool pixels_verified = final_style_verified &&
+        (!ramp || (neutral_pixels_verified && first_anime_band_verified && second_anime_band_verified)) &&
+        (!has_player || renderer->PerspectivePixelsVerified());
+    if (smoke_test && world_kernel)
+    {
+        door_ok = door_ok && (ramp ? neutral_pixels_verified : has_player ? completed_style_check : renderer->DoorPixelsVerified(true));
+        if (has_player)
+        {
+            const auto feet = physics.PlayerFeet();
+            door_ok = door_ok && feet[2] > door_brick->position[2] + 0.2F && std::abs(feet[1]) < 0.12F;
+            if (!door_ok)
+            {
+                std::cerr << "Open-door character probe failed: feet y=" << feet[1] << ", z=" << feet[2] << '\n';
+            }
+        }
+    }
+    // 先释放 GPU 资源和交换链，再销毁 SDL 原生窗口。
+    renderer.reset();
+    world_kernel.reset();
+    bgfx::shutdown();
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+
+    if (!door_ok)
+    {
+        std::cerr << "Door state, collision, or GPU pose synchronization failed.\n";
+        return EXIT_FAILURE;
+    }
+    if (!physics_ok)
+    {
+        std::cerr << "Jolt could not complete a physics step.\n";
+        return EXIT_FAILURE;
+    }
+    if (smoke_test && smoke_frames != smoke_frame_count)
+    {
+        std::cerr << "GPU smoke test exited before submitting all frames.\n";
+        return EXIT_FAILURE;
+    }
+    if (smoke_test)
+    {
+        if (!physics.ProbeReachedFloor())
+        {
+            std::cerr << "Jolt collision probe did not settle on the floor.\n";
+            return EXIT_FAILURE;
+        }
+        if (!audio.VerifyOfflineMix())
+        {
+            std::cerr << "miniaudio stereo mix did not produce the expected PCM signal.\n";
+            return EXIT_FAILURE;
+        }
+        const bool navigation_ok = geometry
+            ? VerifyNavigationDetour(geometry->positions, geometry->triangles)
+            : VerifyNavigationDetour();
+        if (!navigation_ok)
+        {
+            std::cerr << "Recast/Detour navigation probe did not route around the gap.\n";
+            return EXIT_FAILURE;
+        }
+        if (!VerifyAnimationPose())
+        {
+            std::cerr << "ozz-animation did not produce the expected blended joint pose.\n";
+            return EXIT_FAILURE;
+        }
+        if (!pixels_verified)
+        {
+            std::cerr << "GPU readback did not match the expected geometry or Anime Ramp colors.\n";
+            return EXIT_FAILURE;
+        }
+        if (geometry)
+        {
+            std::cout << "Metal readback verified the GLB floor and open gap pixels.\n";
+            if (ramp)
+            {
+                std::cout << "Metal readback matched two Fate Anime Ramp bands and verified the outline toggle.\n";
+            }
+            if (project)
+            {
+                std::cout << "Closed and open door poses verified by Metal pixels and Jolt passage queries.\n";
+                if (has_player)
+                {
+                    std::cout << "Player jumped, stopped at the closed door, then passed it after opening.\n"
+                                 "Perspective GPU readback verified the tracked player.\n";
+                }
+            }
+        }
+        std::cout << "ozz-animation sampled, blended, and propagated the joint pose.\n";
+        std::cout << "Recast/Detour found a route around the gap.\n";
+        std::cout << "miniaudio produced a finite, nonzero stereo PCM mix.\n";
+        std::cout << "Jolt collision probe settled on the floor.\n";
+        std::cout << "GPU smoke test submitted " << smoke_frames << " frames.\n";
+    }
+    std::cout << "Fate Native Room GPU bootstrap exited cleanly.\n";
+    return EXIT_SUCCESS;
+}

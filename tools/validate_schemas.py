@@ -58,7 +58,7 @@ PACKAGE_CASES = [
         "manifest": manifest_path,
         "invalid": invalid_path if invalid_path.exists() else None,
     }
-    for manifest_path in sorted((ROOT / "packages").glob("*/manifest.json"))
+    for manifest_path in sorted((ROOT / "systems" / "brick" / "packages").glob("*/manifest.json"))
     for invalid_path in [manifest_path.parent / "tests" / "manifest.invalid.missing_state_version.json"]
 ]
 
@@ -406,7 +406,7 @@ def main() -> int:
                 return 1
 
     invalid_dep_case = load_json(
-        ROOT / "packages" / "door" / "tests" / "manifest.invalid.dependency_missing_version.json"
+        ROOT / "systems" / "brick" / "packages" / "door" / "tests" / "manifest.invalid.dependency_missing_version.json"
     )
     if not any("MISSING_DEPENDENCY_FIELD[0]: version" in msg for msg in validate_manifest(invalid_dep_case)):
         print("[ERROR][INVALID_CASE_NOT_TRIGGERED] package=door field=dependencies.version")

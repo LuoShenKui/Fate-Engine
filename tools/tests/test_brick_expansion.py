@@ -6,7 +6,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-PACKAGES_DIR = ROOT / "packages"
+PACKAGES_DIR = ROOT / "systems" / "brick" / "packages"
 
 
 class BrickExpansionTests(unittest.TestCase):

@@ -6,7 +6,7 @@
 using std::abs;
 using std::max;
 static float saturate(float x){return std::clamp(x,0.0f,1.0f);}
-#include "../../adapters/unity/rendering/anime/Packages/com.fate.render.anime/Shaders/FateCharacterDetail.hlsl"
+#include "../../style/rendering/anime/FateCharacterDetail.hlsl"
 int main(){
     int checks=0;
     auto equal=[&](float a,float b){++checks;if(!std::isfinite(a)||std::abs(a-b)>1e-5f){std::cerr<<a<<" != "<<b<<'\n';return false;}return true;};

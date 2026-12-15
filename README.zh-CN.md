@@ -4,6 +4,10 @@
 
 Fate Engine 是一个仍处于原型阶段的下一代游戏引擎项目。
 
+## 独立运行时
+
+[技术栈与架构](docs/architecture/native-tech-stack.md) · [构建与试玩](native/README.md) · [本地验收](docs/architecture/native-room-acceptance.md)
+
 ## 第一阶段要做什么
 
 第一阶段的目标很直接：
@@ -71,7 +75,7 @@ Fate Engine 长期还希望发展：
 - 一个普通游戏可以完全不启用 Fate / World Will 等高级系统。
 - 第一阶段优先把至少一个 Game Category 的 Starter Project 做完整。
 - Starter Project 必须能直接试玩、修改和 Build，不能只是 Tech Demo。
-- Unity 是当前宿主，不是 Fate Engine 的最终定义。
+- 原生房间独立运行。Unity 保留为兼容和对照宿主。
 - World Asset / Anime / AI / Fate 都不能替代最基础的游戏开发能力。
 
 ## 许可证

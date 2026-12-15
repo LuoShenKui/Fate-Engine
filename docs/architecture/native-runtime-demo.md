@@ -1,3 +1,5 @@
+> 当前范围调整：独立 Demo 制作与验收暂缓。本文件保留场景计划，当前进度以 [接入记录](native-room-acceptance.md) 和 [技术栈](native-tech-stack.md) 为准。
+
 # Fate Native Runtime Demo — Vertical Slice
 
 > 状态：研发目标与验收契约（不是已实现功能）。
@@ -6,11 +8,14 @@
 >
 > 首个 Demo 名称：**Fate Native Room**。
 
-## 1. 为什么先做垂直切片
+## 1. 实施顺序
 
-不先实现一整套引擎，再最后尝试拼起来。选择一个小而完整的场景，逼出真实引擎需要的接口和系统。
+1. **迁移与开源骨架。** 完成现有文件的去向和消费者核对，验证包路径、旧数据、协议、测试及构建入口。Native 基础设施使用锁定版本的开源组件，逐项验证构建和实际调用。
+2. **接入 Fate 特色。** 用 Fate Asset Runtime 加载并校验 Recipe、Brick、Lockfile 与 Asset Manifest。Render Graph 管理渲染通道，World Kernel 保持命令、规则、状态和回放的权威。
+3. **集成 NPR。** 将已审查的 NPR 契约和算法接到 Native Render Graph，使用原生 GPU 结果完成视觉验收。Unity 适配器用于历史宿主和对照。
+4. **制作和验收 Demo。** 在以上依赖明确后，完成可独立运行的房间、编辑器启动和分发包。前几阶段可用最小测试程序验证组件。
 
-Native Room 是引擎技术验证 Demo，不等同于商业 Starter Project。商业 Starter Project 仍需在其后达到完整 Gameplay Loop、UI、音频、动画、存档、Build/Packaging 和可继续开发的标准。
+本分支已经有 SDL3 + bgfx 的构建入口及 macOS Metal shader 编译链。原生帧循环通过 Flecs 调度 PostFrame 图形提交，macOS ARM64 已验证 Metal 启动。Flecs 的 OnUpdate 阶段推进 Jolt 的 60 Hz 刚体模拟。NPR 源文件此前已通过 `e75b3c8` 进入研发分支。第三阶段的首条原生 Ramp 链路已复用共享配置和 Unity 适配器的 FateRamp 算法，Metal 像素验收覆盖两个色阶，以及同一光照下门板描边的关闭与开启。门板和角色占位体复用 FateOutline 的像素宽度算法，真实角色描边仍待验收。
 
 ## 2. 场景范围
 
@@ -28,6 +33,18 @@ Native Room 是引擎技术验证 Demo，不等同于商业 Starter Project。�
 
 ## 3. Native Runtime 技术边界
 
+| 长期子系统 | 依赖边界 | 当前落地 |
+|---|---|---|
+| 平台 | SDL3 | 已接入窗口和原生窗口句柄，版本已锁定 |
+| RHI | bgfx，保留其他 RHI 的验证空间 | 已接入 bgfx，版本已锁定。Metal shader 编译链已有源码及构建定义 |
+| ECS | Flecs | 已锁定 v4.1.6，链接静态库并接入帧调度；实时实体/组件在后续功能中建立 |
+| 物理 | Jolt Physics | 已接入 60 Hz 固定步长和刚体碰撞烟测，角色控制器待接入 |
+| 动画 | ozz-animation | 已验证双轨采样、权重混合与父子骨骼矩阵；角色资产和蒙皮待接入 |
+| 导航 | Recast & Detour | 三角面烘焙、绕障寻路与网格外终点拒绝已在 macOS 验证，场景和 NPC 待接入 |
+| 音频 | miniaudio | 已验证 macOS 默认播放设备启动和离线立体声混音；场景音源与空间衰减待接入 |
+| Render Graph | Fate 管理渲染通道和资源 | 原生执行路径待实现 |
+| Asset Runtime | Fate 管理资产协议和加载链路，用 cgltf 解析 GLB | 已验证嵌入缓冲区、索引、节点层级和实例坐标，并将磁盘 GLB 接入 Recast 和 Metal 几何绘制；运行时已从项目描述联动 Recipe、本地目录锁、Brick 和 Asset Manifest，支持校验摘要后绘制 GLB；待接入归档包、传递依赖、材质和蒙皮 |
+
 ### 第一批必须进入垂直切片的基础设施
 
 | 责任 | 组件/方案 | 说明 |
@@ -37,16 +54,16 @@ Native Room 是引擎技术验证 Demo，不等同于商业 Starter Project。�
 | 物理/碰撞/角色控制 | Jolt Physics | Fate Physics Adapter 统一接口 |
 | 渲染后端 | bgfx 为首选验证对象，SDL3 GPU API 为对照；Diligent Metal 后端因商业许可暂不采用 | 不在对照结束前把候选写死为正式依赖 |
 | glTF/GLB 运行时读取 | cgltf | 统一导入 Fate Asset Runtime |
-| 开发调试 UI | Dear ImGui | 仅用于内部 Debug/Profiler 面板，不替代 Tauri Editor |
+| 开发调试 UI 候选，尚未接入 | Dear ImGui | 计划用于内部 Debug/Profiler 面板；当前主编辑器已使用 Tauri + React |
 | 性能分析 | Tracy | CPU/线程/帧时间分析 |
 
 ### 第二批按真实场景需求接入
 
 | 组件 | 接入条件 |
 |---|---|
-| ozz-animation | 引入第一份真实、符合 Fate Humanoid Standard 的 Rigged Character 后，完成 Skeleton/Clip/Blend 验收 |
-| Recast & Detour | 场景加入需要自主导航的 NPC 后，验证 NavMesh 烘焙、寻路和动态障碍 |
-| miniaudio | 门/脚步/环境声进入场景后，完成混音、空间衰减和设备切换 |
+| ozz-animation 角色动画 | 使用符合 Fate Humanoid Standard 的真实角色，验证骨骼、动画资产与 GPU 蒙皮 |
+| Recast & Detour 场景导航 | 场景加入自主导航 NPC 后，使用场景资产烘焙并验证动态障碍 |
+| miniaudio 场景音频 | 门、脚步和环境音源进入场景后，验证空间衰减和设备切换 |
 | Assimp | 离线导入 FBX/OBJ 等非 glTF 来源资产时接入；运行时优先使用 Fate Cooked Asset/GLB |
 | meshoptimizer | 资产 Cook Pipeline 加入 Mesh 优化和 LOD 阶段时接入 |
 | KTX2 / Basis Universal | 纹理 Cook Pipeline 和目标 GPU 格式策略确定后接入 |
@@ -60,6 +77,8 @@ Native Room 是引擎技术验证 Demo，不等同于商业 Starter Project。�
 - **Rust World Kernel**：世界语义实体、命令/事件、规则校验、长期状态、快照/回放、因果与命运。
 - **唯一权威原则**：同一状态只能有一个权威所有者。实时 Transform/碰撞状态归 Native Runtime；持久世界事实和规则结果归 World Kernel。两边通过版本化命令/事件协议同步，不能复制两套互相竞争的 ECS。
 - 第一版优先采用明确、可测试的 JSON/二进制消息边界；是否使用 C ABI、sidecar 或进程内桥接，先用延迟、可靠性、内存所有权和崩溃隔离实验决定。禁止未经审计把 Rust/C++ 对象指针跨 FFI 边界传递。
+
+首个门交互已使用随程序构建的 Rust 子进程与逐行 JSON 消息。Rust 持有门状态，Native 发送输入并接收结果。已验证锁门拒绝、开关、内存快照恢复、恢复后重放同一命令，以及磁盘快照跨进程恢复。Recipe 的门铰链位置和 Rust 门状态共同驱动 Metal 门板与 Jolt 碰撞体，并已用像素读回和通道射线验证。Recipe 也可设置原生角色出生点，胶囊角色在实际 GLB 碰撞网格上移动和跳跃，门交互由 Rust 根据角色距离与锁定状态判定。
 
 ## 5. 与现有资产的映射
 
@@ -104,7 +123,7 @@ Native Room 是引擎技术验证 Demo，不等同于商业 Starter Project。�
 
 ### N2 — Player & Physics
 
-- WASD/手柄移动、跳跃、相机旋转。
+- WASD/手柄移动、跳跃、相机旋转。已接入 WASD、跳跃、第三人称跟随与鼠标环绕，并用 Metal 读回确认跟随画面中有角色。手柄仍待验收。
 - Jolt 碰撞和角色移动；角色不能穿墙或穿门。
 - 固定/半固定时间步，帧率变化不造成物理爆炸。
 - Tracy 能看到主循环、物理和渲染耗时。
@@ -131,6 +150,8 @@ Native Room 是引擎技术验证 Demo，不等同于商业 Starter Project。�
 - 点击 Run 启动独立 Native Runtime，不启动 Unity/Unreal。
 - 能停止/重启 Runtime，读取日志和验证报告。
 - 构建一个可分发的独立 Demo 包。
+
+当前已有 macOS ARM64 本地预览包，可从独立目录经 LaunchServices 启动，已验证解包后使用内置项目执行完整烟测并跨进程恢复磁盘快照。该预览使用临时签名，最低 macOS 版本由实际构建记录。面部与头发着色、真实角色、人工试玩、编辑器一键运行及其他平台发行仍按本节验收。
 
 ## 7. 首个 Demo 的完成定义
 

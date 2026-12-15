@@ -59,6 +59,13 @@
     ],
     "native": [
       "https://github.com/libsdl-org/SDL.git",
+      "https://github.com/SanderMertens/flecs.git",
+      "https://github.com/jrouwe/JoltPhysics.git",
+      "https://github.com/mackron/miniaudio.git",
+      "https://github.com/recastnavigation/recastnavigation.git",
+      "https://github.com/guillaumeblanc/ozz-animation.git",
+      "https://github.com/jkuhlmann/cgltf.git",
+      "https://github.com/okdshin/PicoSHA2.git",
       "https://github.com/bkaradzic/bgfx.cmake.git",
       "https://github.com/bkaradzic/bgfx.git",
       "https://github.com/bkaradzic/bx.git",

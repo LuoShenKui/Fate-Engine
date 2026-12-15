@@ -1,0 +1,18 @@
+[
+  {
+    "removed_pattern": "runtime/door_core/**",
+    "regression_detected": true
+  },
+  {
+    "removed_pattern": "style/rendering/anime/**",
+    "regression_detected": true
+  },
+  {
+    "removed_pattern": "style/profiles/**",
+    "regression_detected": true
+  },
+  {
+    "removed_pattern": "systems/brick/packages/**",
+    "regression_detected": true
+  }
+]

@@ -1,0 +1,82 @@
+#pragma once
+
+#include <bgfx/bgfx.h>
+
+#include <array>
+#include <cstdint>
+#include <optional>
+
+#include "door_pose.h"
+#include "anime_ramp.h"
+#include "player_camera.h"
+
+struct SceneGeometry;
+
+class SceneRenderer
+{
+public:
+    SceneRenderer() = default;
+    ~SceneRenderer();
+    SceneRenderer(const SceneRenderer&) = delete;
+    SceneRenderer& operator=(const SceneRenderer&) = delete;
+
+    bool Initialize(const SceneGeometry& geometry, bool verify_pixels);
+    void Submit(int width, int height);
+    void EndFrame(std::uint32_t frame);
+    bool GapPixelsVerified() const;
+    bool DoorPixelsVerified(bool open) const;
+    bool SetDoorPose(const DoorPose& pose);
+    bool SetPlayerFeet(const std::array<float, 3>& feet);
+    void RestartProbe();
+    void SetCamera(CameraPlacement camera);
+    void StartPerspectiveProbe();
+    bool PerspectivePixelsVerified() const;
+    void SetAnimeProfile(const AnimeRampProfile* profile);
+    bool SetAnimeEnabled(bool enabled);
+    void SetRampLightY(float y);
+    bool AnimePixelsVerified() const;
+    void SetOutlineEnabled(bool enabled);
+    bool OutlinePixelsVerified(bool visible) const;
+    bool OutlineEnabled() const;
+
+private:
+    void Draw(bgfx::ViewId view, int width, int height) const;
+    bool EnsureBoxMesh();
+    void BindColor(const float* color, const char* semantic) const;
+    void DrawOutline(bgfx::ViewId view, int width, int height, const DoorPose& pose,
+        const std::array<float, 3>& half_size) const;
+    void DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPose& pose,
+        const std::array<float, 3>& half_size, const float* color, const char* semantic) const;
+
+    static constexpr std::uint16_t probe_size = 64;
+    bgfx::VertexBufferHandle vertices_ = BGFX_INVALID_HANDLE;
+    bgfx::VertexBufferHandle box_vertices_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle geometry_color_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle ramp_colors_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle ramp_stops_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle ramp_light_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle ramp_options_ = BGFX_INVALID_HANDLE;
+    const AnimeRampProfile* profile_ = nullptr;
+    bool anime_enabled_ = false;
+    bool outline_enabled_ = false;
+    float light_y_ = 0.5F;
+    std::optional<DoorPose> door_;
+    std::optional<DoorPose> player_;
+    bgfx::ProgramHandle program_ = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle outline_program_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle outline_viewport_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle outline_ink_ = BGFX_INVALID_HANDLE;
+    bgfx::FrameBufferHandle probe_target_ = BGFX_INVALID_HANDLE;
+    bgfx::TextureHandle readback_ = BGFX_INVALID_HANDLE;
+    std::array<std::uint8_t, probe_size * probe_size * 4> pixels_{};
+    std::uint32_t readback_frame_ = UINT32_MAX;
+    std::uint32_t current_frame_ = 0;
+    bool probe_submitted_ = false;
+    bool camera_probe_ = false;
+    CameraPlacement camera_{};
+    float view_[16]{};
+    float half_extent_ = 1.0F;
+    float far_plane_ = 10.0F;
+};
+
+inline constexpr std::uint32_t scene_clear_color = 0x263445FF;

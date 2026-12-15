@@ -1,4 +1,5 @@
 mod runtime_narrative;
+mod native_runtime;
 
 use std::{path::PathBuf, sync::Mutex};
 
@@ -136,6 +137,7 @@ fn runtime_snapshot_import(
 
 pub fn run() {
     tauri::Builder::default()
+        .manage(native_runtime::NativeRuntime::default())
         .setup(|app| {
             let app_data_dir = app
                 .path()
@@ -149,6 +151,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            native_runtime::native_start, native_runtime::native_stop, native_runtime::native_status, native_runtime::native_project,
             runtime_ai_health_check,
             runtime_ai_list_models,
             runtime_dialogue_begin,

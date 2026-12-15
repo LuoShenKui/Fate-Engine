@@ -1,0 +1,94 @@
+[0/2] Re-checking globbed directories...
+[1/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_hidapi_steamdeck.c.o
+[2/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_hidapi_steam_hori.c.o
+[3/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_hidapi_steam_triton.c.o
+[4/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_hidapi_xbox360w.c.o
+[5/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_hidapi_xbox360.c.o
+[6/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_hidapi_zuiki.c.o
+[7/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_hidapi_switch2.c.o
+[8/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_hidapi_wii.c.o
+[9/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/haptic/hidapi/SDL_hidapihaptic.c.o
+[10/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_hidapi_xboxone.c.o
+[11/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_hidapi_switch.c.o
+[12/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_report_descriptor.c.o
+[13/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/hidapi/SDL_hidapijoystick.c.o
+[14/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/time/unix/SDL_systime.c.o
+[15/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/power/macos/SDL_syspower.c.o
+[16/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/timer/unix/SDL_systimer.c.o
+[17/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/storage/generic/SDL_genericstorage.c.o
+[18/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/haptic/hidapi/SDL_hidapihaptic_lg4ff.c.o
+[19/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/storage/steam/SDL_steamstorage.c.o
+[20/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/joystick/darwin/SDL_iokitjoystick.c.o
+[21/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/filesystem/posix/SDL_sysfsops.c.o
+[22/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/filesystem/cocoa/SDL_sysfilesystem.m.o
+[23/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoaclipboard.m.o
+[24/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoamessagebox.m.o
+[25/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoakeyboard.m.o
+[26/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoaevents.m.o
+[27/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoametalview.m.o
+[28/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoaopengles.m.o
+[29/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoamouse.m.o
+[30/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoamodes.m.o
+[31/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoaopengl.m.o
+[32/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoapen.m.o
+[33/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoashape.m.o
+[34/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoavideo.m.o
+[35/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoavulkan.m.o
+[36/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/thread/pthread/SDL_systhread.c.o
+[37/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/thread/pthread/SDL_sysmutex.c.o
+[38/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/thread/pthread/SDL_syscond.c.o
+[39/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/thread/pthread/SDL_sysrwlock.c.o
+[40/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/thread/pthread/SDL_systls.c.o
+[41/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/thread/pthread/SDL_syssem.c.o
+[42/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/dialog/SDL_dialog.c.o
+[43/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/cocoa/SDL_cocoawindow.m.o
+[44/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/process/SDL_process.c.o
+[45/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/process/posix/SDL_posixprocess.c.o
+[46/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/offscreen/SDL_offscreenevents.c.o
+[47/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/offscreen/SDL_offscreenframebuffer.c.o
+[48/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/offscreen/SDL_offscreenopengles.c.o
+[49/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/offscreen/SDL_offscreenvideo.c.o
+[50/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/offscreen/SDL_offscreenwindow.c.o
+[51/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/video/offscreen/SDL_offscreenvulkan.c.o
+[52/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/tray/SDL_tray_utils.c.o
+[53/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/audio/dummy/SDL_dummyaudio.c.o
+[54/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/render/metal/SDL_render_metal.m.o
+[55/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/haptic/dummy/SDL_syshaptic.c.o
+[56/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/sensor/dummy/SDL_dummysensor.c.o
+[57/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/dialog/dummy/SDL_dummydialog.c.o
+[58/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/camera/dummy/SDL_camera_dummy.c.o
+[59/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/main/generic/SDL_sysmain_callbacks.c.o
+[60/1261] Building CXX object _deps/bgfx_cmake-build/cmake/bx/CMakeFiles/bx.dir/tmp/fate-native-A1/dependencies/bx-65b866cbbfca746c6b58ed65e4ca08d1aee90e2d/src/allocator.cpp.o
+[61/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/tray/cocoa/SDL_tray.m.o
+[62/1261] Building CXX object _deps/bgfx_cmake-build/cmake/bx/CMakeFiles/bx.dir/tmp/fate-native-A1/dependencies/bx-65b866cbbfca746c6b58ed65e4ca08d1aee90e2d/src/base64.cpp.o
+[63/1261] Building OBJC object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/gpu/metal/SDL_gpu_metal.m.o
+[64/1261] Building CXX object _deps/bgfx_cmake-build/cmake/bx/CMakeFiles/bx.dir/tmp/fate-native-A1/dependencies/bx-65b866cbbfca746c6b58ed65e4ca08d1aee90e2d/src/blockstorage.cpp.o
+[65/1261] Building CXX object _deps/bgfx_cmake-build/cmake/bx/CMakeFiles/bx.dir/tmp/fate-native-A1/dependencies/bx-65b866cbbfca746c6b58ed65e4ca08d1aee90e2d/src/bitarray.cpp.o
+[66/1261] Building CXX object _deps/bgfx_cmake-build/cmake/bx/CMakeFiles/bx.dir/tmp/fate-native-A1/dependencies/bx-65b866cbbfca746c6b58ed65e4ca08d1aee90e2d/src/blk.cpp.o
+[67/1261] cd /tmp/fate-native-A1/build && /Users/zs/.cargo/bin/cargo build --locked --release --manifest-path /tmp/fate-native-A1/source/native/../runtime/door_core/Cargo.toml --target-dir /tmp/fate-native-A1/build/rust --bin fate_world_kernel && /private/tmp/fate-room-1214/cache/cmake/cmake/data/bin/cmake -E make_directory /tmp/fate-native-A1/build && /private/tmp/fate-room-1214/cache/cmake/cmake/data/bin/cmake -E copy_if_different /tmp/fate-native-A1/build/rust/release/fate_world_kernel /tmp/fate-native-A1/build/fate_world_kernel
+FAILED: CMakeFiles/fate_world_kernel_build rust/release/fate_world_kernel /tmp/fate-native-A1/build/CMakeFiles/fate_world_kernel_build /tmp/fate-native-A1/build/rust/release/fate_world_kernel 
+cd /tmp/fate-native-A1/build && /Users/zs/.cargo/bin/cargo build --locked --release --manifest-path /tmp/fate-native-A1/source/native/../runtime/door_core/Cargo.toml --target-dir /tmp/fate-native-A1/build/rust --bin fate_world_kernel && /private/tmp/fate-room-1214/cache/cmake/cmake/data/bin/cmake -E make_directory /tmp/fate-native-A1/build && /private/tmp/fate-room-1214/cache/cmake/cmake/data/bin/cmake -E copy_if_different /tmp/fate-native-A1/build/rust/release/fate_world_kernel /tmp/fate-native-A1/build/fate_world_kernel
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling serde_core v1.0.228
+   Compiling zmij v1.0.21
+   Compiling serde_json v1.0.149
+   Compiling serde v1.0.228
+   Compiling memchr v2.8.0
+   Compiling itoa v1.0.18
+   Compiling syn v2.0.117
+   Compiling serde_derive v1.0.228
+error: /private/tmp/fate-native-A1/build/rust/release/deps/libserde_derive-981ae54328364043.dylib: dlopen(/private/tmp/fate-native-A1/build/rust/release/deps/libserde_derive-981ae54328364043.dylib, 0x0005): tried: '/private/tmp/fate-native-A1/build/rust/release/deps/libserde_derive-981ae54328364043.dylib' (mis-aligned LINKEDIT string pool, fileOffset=0x0024176C), '/System/Volumes/Preboot/Cryptexes/OS/private/tmp/fate-native-A1/build/rust/release/deps/libserde_derive-981ae54328364043.dylib' (no such file), '/private/tmp/fate-native-A1/build/rust/release/deps/libserde_derive-981ae54328364043.dylib' (mis-aligned LINKEDIT string pool, fileOffset=0x0024176C)
+   --> /Users/zs/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.228/src/lib.rs:274:1
+    |
+274 | extern crate serde_derive;
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `serde` (lib) due to 1 previous error
+[68/1261] Building C object _deps/sdl3-build/CMakeFiles/SDL3-static.dir/src/gpu/vulkan/SDL_gpu_vulkan.c.o
+[69/1261] Building CXX object _deps/bgfx_cmake-build/cmake/bx/CMakeFiles/bx.dir/tmp/fate-native-A1/dependencies/bx-65b866cbbfca746c6b58ed65e4ca08d1aee90e2d/src/bx.cpp.o
+[70/1261] Building CXX object _deps/bgfx_cmake-build/cmake/bx/CMakeFiles/bx.dir/tmp/fate-native-A1/dependencies/bx-65b866cbbfca746c6b58ed65e4ca08d1aee90e2d/src/crtnone.cpp.o
+[71/1261] Building CXX object _deps/bgfx_cmake-build/cmake/bx/CMakeFiles/bx.dir/tmp/fate-native-A1/dependencies/bx-65b866cbbfca746c6b58ed65e4ca08d1aee90e2d/src/commandline.cpp.o
+[72/1261] Building CXX object _deps/bgfx_cmake-build/cmake/bx/CMakeFiles/bx.dir/tmp/fate-native-A1/dependencies/bx-65b866cbbfca746c6b58ed65e4ca08d1aee90e2d/src/bounds.cpp.o
+ninja: build stopped: subcommand failed.

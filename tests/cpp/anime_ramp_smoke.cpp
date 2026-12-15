@@ -8,7 +8,7 @@ struct float4 { float x,y,z,w; };
 using std::max;
 static float saturate(float x) { return std::max(0.0f,std::min(1.0f,x)); }
 static float3 lerp(float3 a,float3 b,float t) { return {a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t}; }
-#include "../../adapters/unity/rendering/anime/Packages/com.fate.render.anime/Shaders/FateRamp.hlsl"
+#include "../../style/rendering/anime/FateRamp.hlsl"
 
 int main()
 {

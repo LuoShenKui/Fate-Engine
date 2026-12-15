@@ -51,11 +51,13 @@
 
 ### 4.1 Brick 双目录
 
-先把所有工具、文档、测试的包根目录统一到 `systems/brick/packages/`，再由脚本生成旧 `packages/` 兼容镜像，或者在确认无消费者后删除镜像。禁止两边继续人工编辑。
+发布与脚手架、校验、回放、兼容矩阵和旧门 Demo 的默认包根已统一到 `systems/brick/packages/`。发布工具接受包名、规范路径和旧 `packages/<name>` 参数，均使用规范目录。旧清单中的 `packages/…#anchor` 由发布预检在规范目录中解析。新生成的清单和目录源 URI 指向规范目录。
+
+根目录的 `packages/` 保留为兼容快照，供旧的显式 lockfile 路径和历史元数据引用。新增和更新包只写规范目录。移除旧快照前，需核对仓库外调用者和已发行包的引用。
 
 ### 4.2 Unity 导入器存在两处目录
 
-`unity/Assets/FateUnityImporter/` 与 `unity/FateUnityImporter/` 都有导入器代码。两套实现的版本差异、实际 Unity 工程引用和复制关系需要单独逐文件审查，暂不删除任何一套。
+Unity 工程从 `unity/Assets/FateUnityImporter/` 编译导入器。旧 `unity/FateUnityImporter/` 有 6 个文件，其中 1 个与当前宿主版本相同，另外 5 个存在内容差异。旧版本已按原字节迁至 `adapters/unity/archive/FateUnityImporter/`。仓库内唯一引用旧目录的白盒结构检查已改为验证实际宿主路径。
 
 ### 4.3 语言边界
 
@@ -76,17 +78,16 @@
 
 CSV 中每个文件都已有一条映射记录。当前分为：
 
+- **内容及用途已核对**：已明确保留位置和使用边界；生成物与待接入反例仍需在对应工具链验收。
+- **已核对并运行**：已确认实际消费者，并运行了相应的回归入口。
 - **内容已抽查**：关键文档、目录、协议、构建入口和核心实现已阅读。
 - **路径初判**：根据路径、扩展名和模块归属给出初步建议，仍需读内容和检查调用关系。
 - **待逐文件复核**：无法仅凭文件名安全判断。
 
 本表的目标不是一次性给 842 个文件盖章，而是保证每个文件都有明确去向，并在迁移 PR 中逐步把初判升级为经过证据确认的最终决定。
 
-## 6. 下一步
+## 6. 当前验收边界
 
-1. 完成关键模块内容审查和重复目录差异审查。
-2. 审核 NPR PR #94 的 137 个文件，区分宿主专属代码、可移植算法/契约、实验归档和验收证据。
-3. 在本分支建立 Native Runtime 垂直切片，不改 master。
-4. 先跑通独立窗口、场景加载、角色移动、碰撞、门交互和存档；再接入原生 NPR、音频和动画。
-5. Native Demo 有真实构建、运行和回归证据后，再逐步合并整理后的代码。
-
+- Brick 的默认入口和 Unity 旧导入器已迁移。根目录仍有 Brick 兼容快照，已验证 22 个分区、性能、回放、Schema 和旧门回归文件的实际消费者及运行结果，其余 33 条路径初判已完成用途核对。全表 842 条都有处置决定；Tauri 生成物仍需随桌面构建复核，3 个旧 Recipe v0 反例尚未接入自动回归。
+- 全包发布缺少 7 个资源包的 payload：`door_lock_assets`、`gameplay_audio_assets`、`gameplay_fx_assets`、`loot_chest_assets`、`melee_enemy_assets`、`ranged_enemy_assets`、`realistic_humanoid_assets`。目录和 manifest 已有映射，实际资源需要补齐后才能发布。
+- Native 开源骨架、Fate 特色、NPR 与 Demo 的执行顺序及验收见 [Native Runtime 方案](./native-runtime-demo.md)。

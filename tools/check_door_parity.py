@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CHECKLIST = ROOT / "docs" / "DoorParityChecklist.md"
 EDITOR = ROOT / "editor" / "app" / "src" / "domain" / "door.ts"
-RUNTIME = ROOT / "runtime" / "door_core" / "src" / "lib.rs"
+RUNTIME = ROOT / "runtime" / "door_core" / "src" / "protocol.rs"
 
 
 def extract_doc_events(text: str) -> dict[str, str]:

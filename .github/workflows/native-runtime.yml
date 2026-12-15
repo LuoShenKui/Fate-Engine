@@ -6,18 +6,27 @@ on:
       - master
     paths:
       - "native/**"
+      - "runtime/door_core/**"
+      - "style/rendering/anime/**"
+      - "style/profiles/**"
+      - "systems/brick/packages/**"
       - ".github/workflows/native-runtime.yml"
       - "tools/check_dependency_compliance.py"
+      - "tools/tests/test_native_workflow_inputs.py"
       - "protocol/compliance/**"
   pull_request:
     branches:
       - master
     paths:
       - "native/**"
+      - "runtime/door_core/**"
+      - "style/rendering/anime/**"
+      - "style/profiles/**"
+      - "systems/brick/packages/**"
       - ".github/workflows/native-runtime.yml"
       - "tools/check_dependency_compliance.py"
+      - "tools/tests/test_native_workflow_inputs.py"
       - "protocol/compliance/**"
-      - "native/dependencies.lock.json"
   workflow_dispatch:
 
 permissions:
@@ -43,6 +52,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify Native workflow input coverage
+        run: python -m unittest discover -s tools/tests -p test_native_workflow_inputs.py
 
       - name: Install Linux graphics build dependencies
         if: runner.os == 'Linux'
@@ -72,3 +84,6 @@ jobs:
 
       - name: Build Native Room
         run: cmake --build build/native --config Release --parallel 2
+
+      - name: Verify headless asset and project loading
+        run: ctest --test-dir build/native -C Release --output-on-failure

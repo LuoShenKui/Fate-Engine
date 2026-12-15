@@ -7,7 +7,7 @@ import tempfile
 import os
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SHADER = ROOT / 'adapters/unity/rendering/anime/Packages/com.fate.render.anime/Shaders/FateRamp.hlsl'
+SHADER = ROOT / 'style/rendering/anime/FateRamp.hlsl'
 FIXTURES = ROOT / 'experiments/npr/v0.2/evidence/pixel-fixtures.json'
 
 def number(value):

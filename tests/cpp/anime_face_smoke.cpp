@@ -6,7 +6,7 @@
 using std::max;
 using std::sqrt;
 static float saturate(float x){return std::clamp(x,0.0f,1.0f);}
-#include "../../adapters/unity/rendering/anime/Packages/com.fate.render.anime/Shaders/FateFaceSdf.hlsl"
+#include "../../style/rendering/anime/FateFaceSdf.hlsl"
 int main(){
     int checks=0;
     auto equal=[&](float actual,float expected){++checks;if(!std::isfinite(actual)||std::abs(actual-expected)>1e-5f){std::cerr<<actual<<" != "<<expected<<'\n';return false;}return true;};

@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES_DIR = ROOT / "packages"
+PACKAGES_DIR = ROOT / "systems" / "brick" / "packages"
 DIST_DIR = ROOT / "dist"
 TRASH_DIR = ROOT / ".trash"
 

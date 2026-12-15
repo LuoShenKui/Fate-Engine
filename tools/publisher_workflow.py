@@ -34,7 +34,7 @@ from publisher_project_state import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES_DIR = ROOT / "packages"
+PACKAGES_DIR = ROOT / "systems" / "brick" / "packages"
 DIST_DIR = ROOT / "dist"
 SEMVER_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 ENGINE_COMPAT_PATTERN = re.compile(r"^(>=|<=|>|<|=)?[0-9]+\.[0-9]+\.[0-9]+$")
@@ -315,7 +315,7 @@ def make_hello_manifest(package_id: str, package_dir_name: str, version: str) ->
         "defaults": {"enabled": True},
         "state_version": "1.0.0",
         "state_migration": {
-            "entry": f"packages/{package_dir_name}/manifest/README.md#migration",
+            "entry": f"{(PACKAGES_DIR / package_dir_name).relative_to(ROOT).as_posix()}/manifest/README.md#migration",
             "from_previous": "none -> 1.0.0: 初始化 message 参数。",
         },
     }
@@ -329,7 +329,7 @@ def make_hello_publish(package_id: str, version: str, manifest_path: Path) -> di
         "hash": f"sha256:{sha256_file(manifest_path)}",
         "license": "MIT",
         "compat": {"engine": ">=0.1.0", "contract": "0.1", "matrix_ref": "docs/releases/compat_matrix.json"},
-        "source": {"type": "dir", "uri": f"file://packages/{package_id.split('.')[-1]}"},
+        "source": {"type": "dir", "uri": f"file://{manifest_path.parent.relative_to(ROOT).as_posix()}"},
         "registry": {"provider": "local", "namespace": "fate", "channel": "canary", "endpoint": ""},
         "lifecycle": {"status": "active"},
         "release": {"channel": "canary"},
@@ -403,6 +403,8 @@ def validate_manifest_for_precheck(package_dir: Path, manifest: dict) -> list[st
     else:
         file_part, _anchor = migration_entry.split("#", 1)
         entry_path = ROOT / file_part
+        if file_part.startswith("packages/"):
+            entry_path = PACKAGES_DIR / file_part.removeprefix("packages/")
         if not entry_path.exists():
             errors.append(f"ENTRY_FILE_MISSING: {file_part}")
 
@@ -458,8 +460,14 @@ def validate_package_kind_structure(package_dir: Path, manifest: dict, publish: 
     return errors
 
 
+def resolve_package_dir(package: str) -> Path:
+    if package.startswith("systems/brick/packages/"):
+        return ROOT / package
+    return PACKAGES_DIR / package.removeprefix("packages/")
+
+
 def cmd_precheck(args: argparse.Namespace) -> int:
-    package_dir = (PACKAGES_DIR / args.package) if not args.package.startswith("packages/") else (ROOT / args.package)
+    package_dir = resolve_package_dir(args.package)
     manifest_path = package_dir / "manifest.json"
     if not manifest_path.exists():
         print(f"[ERROR] manifest not found: {manifest_path}")
@@ -481,7 +489,7 @@ def cmd_precheck(args: argparse.Namespace) -> int:
 
 
 def cmd_package(args: argparse.Namespace) -> int:
-    package_dir = (PACKAGES_DIR / args.package) if not args.package.startswith("packages/") else (ROOT / args.package)
+    package_dir = resolve_package_dir(args.package)
     if not (package_dir / "manifest.json").exists():
         print(f"[ERROR] manifest not found: {package_dir / 'manifest.json'}")
         return 1
@@ -522,7 +530,7 @@ def parse_param_value(raw: str, expected_type: str) -> object:
 
 
 def cmd_preview(args: argparse.Namespace) -> int:
-    package_dir = (PACKAGES_DIR / args.package) if not args.package.startswith("packages/") else (ROOT / args.package)
+    package_dir = resolve_package_dir(args.package)
     manifest_path = package_dir / "manifest.json"
     if not manifest_path.exists():
         print(f"[ERROR] manifest not found: {manifest_path}")
@@ -585,7 +593,7 @@ def build_package_artifact(package_dir: Path, output_name: str | None) -> tuple[
 
 
 def cmd_publish(args: argparse.Namespace) -> int:
-    package_dir = (PACKAGES_DIR / args.package) if not args.package.startswith("packages/") else (ROOT / args.package)
+    package_dir = resolve_package_dir(args.package)
     if not (package_dir / "manifest.json").exists():
         print(f"[ERROR] manifest not found: {package_dir / 'manifest.json'}")
         return 1
@@ -922,23 +930,23 @@ def build_parser() -> argparse.ArgumentParser:
     scaffold.set_defaults(func=cmd_scaffold)
 
     precheck = sub.add_parser("precheck", help="发布前自动检查")
-    precheck.add_argument("package", help="package 名称（如 door）或 packages/<name>")
+    precheck.add_argument("package", help="package 名称（如 door）或 systems/brick/packages/<name>")
     precheck.set_defaults(func=cmd_precheck)
 
     preview = sub.add_parser("preview", help="本地预览（日志与参数解析）")
-    preview.add_argument("package", help="package 名称（如 door）或 packages/<name>")
+    preview.add_argument("package", help="package 名称（如 door）或 systems/brick/packages/<name>")
     preview.add_argument(
         "--param", action="append", default=[], help="覆盖参数，格式 key=value；可重复传入"
     )
     preview.set_defaults(func=cmd_preview)
 
     package = sub.add_parser("package", help="打包为 .fateblock")
-    package.add_argument("package", help="package 名称（如 door）或 packages/<name>")
+    package.add_argument("package", help="package 名称（如 door）或 systems/brick/packages/<name>")
     package.add_argument("--output", help="输出文件名（位于 dist/）")
     package.set_defaults(func=cmd_package)
 
     publish = sub.add_parser("publish", help="本地发布（含 precheck + package）")
-    publish.add_argument("package", help="package 名称（如 door）或 packages/<name>")
+    publish.add_argument("package", help="package 名称（如 door）或 systems/brick/packages/<name>")
     publish.add_argument("--output", help="输出文件名（位于 dist/）")
     publish.set_defaults(func=cmd_publish)
 
@@ -951,7 +959,7 @@ def build_parser() -> argparse.ArgumentParser:
         "install-from-lockfile",
         help="按 lockfile 安装指定 package（读取 source.uri + checksum）",
     )
-    install_from_lockfile.add_argument("lockfile", help="lockfile 路径（如 packages/brick.lock.json）")
+    install_from_lockfile.add_argument("lockfile", help="lockfile 路径（如 systems/brick/packages/brick.lock.json）")
     install_from_lockfile.add_argument("package", help="package id（如 fate.door.basic）")
     install_from_lockfile.add_argument("target", help="目标项目路径")
     install_from_lockfile.set_defaults(func=cmd_install_from_lockfile)

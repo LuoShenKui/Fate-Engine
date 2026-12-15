@@ -40,7 +40,9 @@ class UnityDemoProjectTests(unittest.TestCase):
     def test_unity_packages_manifest_locks_entities(self) -> None:
         manifest = json.loads((ROOT / "unity" / "Packages" / "manifest.json").read_text(encoding="utf-8"))
         dependencies = manifest.get("dependencies", {})
-        self.assertEqual("6000.0.0f1", manifest.get("unity"))
+        version_path = ROOT / "unity" / "ProjectSettings" / "ProjectVersion.txt"
+        editor_version = version_path.read_text(encoding="utf-8").splitlines()[0]
+        self.assertEqual(f"m_EditorVersion: {manifest['unity']}", editor_version)
         self.assertIn("com.unity.entities", dependencies)
 
 

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.30)
 
 # Fate Native Room is built independently from the legacy C++ Door Demo.
 # C++20 is used for the new Native Runtime; legacy code keeps its current standard.
@@ -17,7 +17,7 @@ set(SDL_STATIC ON CACHE BOOL "Build SDL3 as a static library" FORCE)
 set(SDL_TESTS OFF CACHE BOOL "Do not build SDL3 tests" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "Do not build SDL3 examples" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "Do not build SDL3 test support library" FORCE)
-set(SDL_AUDIO OFF CACHE BOOL "Use a separate audio backend; SDL audio is not needed by this bootstrap" FORCE)
+set(SDL_AUDIO OFF CACHE BOOL "Use miniaudio for runtime audio" FORCE)
 set(SDL_HAPTIC OFF CACHE BOOL "Disable haptics in the first bootstrap" FORCE)
 set(SDL_SENSOR OFF CACHE BOOL "Disable sensors in the first bootstrap" FORCE)
 set(SDL_CAMERA OFF CACHE BOOL "Disable camera support in the first bootstrap" FORCE)
@@ -65,16 +65,134 @@ FetchContent_Declare(
     GIT_SHALLOW FALSE
 )
 
-FetchContent_MakeAvailable(SDL3 bgfx_cmake)
+set(FLECS_SHARED OFF CACHE BOOL "Use the static Flecs library" FORCE)
+set(FLECS_STATIC ON CACHE BOOL "Build the static Flecs library" FORCE)
+set(FLECS_TESTS OFF CACHE BOOL "Do not build upstream Flecs tests" FORCE)
+FetchContent_Declare(
+    flecs
+    GIT_REPOSITORY https://github.com/SanderMertens/flecs.git
+    GIT_TAG fb55f3c25660425cfe1bc4cf5e6bff8b3f18a9b8
+)
+
+set(JPH_BUILD_SHARED_LIBS OFF CACHE BOOL "Build the static Jolt library" FORCE)
+set(USE_STATIC_MSVC_RUNTIME_LIBRARY OFF CACHE BOOL "Match the Native Room MSVC runtime" FORCE)
+set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "Keep Fate compiler flags" FORCE)
+set(JPH_USE_DX12 OFF CACHE BOOL "Use Jolt CPU rigid body physics" FORCE)
+set(JPH_USE_VK OFF CACHE BOOL "Use Jolt CPU rigid body physics" FORCE)
+set(JPH_USE_MTL OFF CACHE BOOL "Use Jolt CPU rigid body physics" FORCE)
+set(JPH_USE_CPU_COMPUTE OFF CACHE BOOL "Disable the optional Jolt compute backend" FORCE)
+FetchContent_Declare(
+    jolt
+    GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git
+    GIT_TAG cf16769bb0ede9c45d57d06068ff0689e9702f5c
+    SOURCE_SUBDIR Build
+)
+
+set(MINIAUDIO_NO_NULL ON CACHE BOOL "Require a real device for native playback" FORCE)
+set(MINIAUDIO_NO_EXTRA_NODES ON CACHE BOOL "Build the built-in miniaudio mixer" FORCE)
+set(MINIAUDIO_NO_LIBVORBIS ON CACHE BOOL "Disable the optional system Vorbis dependency" FORCE)
+set(MINIAUDIO_NO_LIBOPUS ON CACHE BOOL "Disable the optional system Opus dependency" FORCE)
+FetchContent_Declare(
+    miniaudio
+    GIT_REPOSITORY https://github.com/mackron/miniaudio.git
+    GIT_TAG 877ea4a7c2601c7b0f2a44e83dfac42e6470fea6
+)
+
+set(RECASTNAVIGATION_DEMO OFF CACHE BOOL "Do not build the upstream navigation demo" FORCE)
+set(RECASTNAVIGATION_TESTS OFF CACHE BOOL "Do not build upstream navigation tests" FORCE)
+set(RECASTNAVIGATION_EXAMPLES OFF CACHE BOOL "Do not build upstream navigation examples" FORCE)
+FetchContent_Declare(
+    recast
+    GIT_REPOSITORY https://github.com/recastnavigation/recastnavigation.git
+    GIT_TAG 6dc1667f580357e8a2154c28b7867bea7e8ad3a7
+)
+
+set(ozz_build_tools OFF CACHE BOOL "Build the animation libraries without import executables" FORCE)
+set(ozz_build_samples OFF CACHE BOOL "Do not build upstream animation samples" FORCE)
+set(ozz_build_howtos OFF CACHE BOOL "Do not build upstream animation tutorials" FORCE)
+set(ozz_build_tests OFF CACHE BOOL "Do not build upstream animation tests" FORCE)
+set(ozz_build_msvc_rt_dll ON CACHE BOOL "Match the Native Room MSVC runtime" FORCE)
+FetchContent_Declare(
+    ozz
+    GIT_REPOSITORY https://github.com/guillaumeblanc/ozz-animation.git
+    GIT_TAG 744eb9d99f606eda849acb0b1204f7a3dc20bca1
+)
+
+FetchContent_Declare(
+    cgltf
+    GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
+    GIT_TAG 360db1a95480fe102ae9c69b27c5d101167ff5ba
+)
+FetchContent_Declare(
+    picosha2
+    GIT_REPOSITORY https://github.com/okdshin/PicoSHA2.git
+    GIT_TAG 161cb3fc4170fa7a3eca9e582cebd27cc4d1fe29
+)
+FetchContent_MakeAvailable(SDL3 bgfx_cmake flecs jolt miniaudio recast ozz cgltf picosha2)
 
 add_executable(fate_native_room
     src/main.cpp
+    src/app_paths.cpp
+    src/anime_ramp.cpp
+    src/native_project.cpp
+    src/native_session.cpp
+    src/native_window.cpp
+    src/animation_pose.cpp
+    src/animation_smoke.cpp
+    src/audio_engine.cpp
+    src/navigation_mesh.cpp
+    src/physics_world.cpp
+    src/player_camera.cpp
+    src/scene_geometry.cpp
+    src/scene_renderer.cpp
+    src/world_kernel.cpp
 )
+
+find_program(FATE_CARGO_EXECUTABLE cargo REQUIRED)
+set(FATE_RUST_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/rust")
+set(FATE_RUST_KERNEL "${FATE_RUST_TARGET_DIR}/release/fate_world_kernel${CMAKE_EXECUTABLE_SUFFIX}")
+add_custom_target(fate_world_kernel_build
+    COMMAND "${FATE_CARGO_EXECUTABLE}" build --locked --release
+        --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/door_core/Cargo.toml"
+        --target-dir "${FATE_RUST_TARGET_DIR}" --bin fate_world_kernel
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:fate_native_room>"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${FATE_RUST_KERNEL}"
+        "$<TARGET_FILE_DIR:fate_native_room>/fate_world_kernel${CMAKE_EXECUTABLE_SUFFIX}"
+    BYPRODUCTS "${FATE_RUST_KERNEL}"
+    VERBATIM
+)
+add_dependencies(fate_native_room fate_world_kernel_build)
+
+enable_testing()
+add_test(NAME fate_native_glb_import
+    COMMAND fate_native_room --inspect-glb "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation_ring.glb")
+
+add_test(NAME fate_native_project_load
+    COMMAND fate_native_room --check-project "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+
+add_test(NAME fate_native_world_kernel
+    COMMAND fate_native_room --check-world "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+
+add_test(NAME fate_native_disk_snapshot
+    COMMAND fate_native_room --check-save "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json"
+        "${CMAKE_CURRENT_BINARY_DIR}/verified-world.snapshot.json")
+
+target_include_directories(fate_native_room SYSTEM PRIVATE
+    "${cgltf_SOURCE_DIR}" "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 
 target_link_libraries(fate_native_room
     PRIVATE
         SDL3::SDL3
         bgfx
+        bx
+        flecs::flecs_static
+        Jolt
+        miniaudio
+        RecastNavigation::Recast
+        RecastNavigation::Detour
+        ozz_animation
+        ozz_animation_offline
+        picosha2
 )
 
 if(APPLE)
@@ -153,6 +271,32 @@ if(APPLE)
             "${FATE_NATIVE_SHADER_FRAGMENT_BIN}"
     )
     add_dependencies(fate_native_room fate_native_shader_smoke)
+
+    set(FATE_SHARED_RAMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../style/rendering/anime")
+    foreach(shader IN ITEMS vs_geometry fs_geometry vs_outline fs_outline)
+        if(shader MATCHES "^vs_")
+            set(stage vertex)
+        else()
+            set(stage fragment)
+        endif()
+        set(input "${FATE_NATIVE_SHADER_SOURCE_DIR}/${shader}.sc")
+        set(output "${FATE_NATIVE_SHADER_OUTPUT_DIR}/${shader}.h")
+        add_custom_command(
+            OUTPUT "${output}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
+            COMMAND $<TARGET_FILE:shaderc> -f "${input}" -o "${output}"
+                --type "${stage}" --platform osx --profile metal --bin2c "${shader}"
+                --varyingdef "${FATE_NATIVE_SHADER_VARYING}" -i "${FATE_BGFX_SOURCE_DIR}/src" -i "${FATE_SHARED_RAMP_DIR}"
+            DEPENDS shaderc "${input}" "${FATE_NATIVE_SHADER_VARYING}" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
+                "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl"
+            VERBATIM
+        )
+        target_sources(fate_native_room PRIVATE "${output}")
+    endforeach()
+    target_include_directories(fate_native_room PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
+    target_compile_definitions(fate_native_room PRIVATE FATE_METAL_GEOMETRY_SHADERS)
+    include(preview.cmake)
+
 endif()
 
 if(MSVC)

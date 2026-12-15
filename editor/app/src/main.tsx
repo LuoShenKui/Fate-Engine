@@ -1,15 +1,6 @@
 import { createRoot } from "react-dom/client";
-import App from "./ui/App";
-import { I18nProvider } from "./ui/i18n/I18nProvider";
+import NativeWorkspace from "./ui/NativeWorkspace";
 
-const rootEl = document.querySelector<HTMLDivElement>("#app");
-
-if (!rootEl) {
-  throw new Error("UI 初始化失败：缺少根节点 #app");
-}
-
-createRoot(rootEl).render(
-  <I18nProvider>
-    <App />
-  </I18nProvider>,
-);
+const root = document.querySelector<HTMLDivElement>("#app");
+if (!root) throw new Error("缺少编辑器根节点");
+createRoot(root).render(<NativeWorkspace />);

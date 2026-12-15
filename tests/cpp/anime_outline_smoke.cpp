@@ -8,7 +8,7 @@ struct float2 { float x,y; float2(float a,float b):x(a),y(b){} };
 using std::max;
 using std::sqrt;
 static float saturate(float x){return std::clamp(x,0.0f,1.0f);}
-#include "../../adapters/unity/rendering/anime/Packages/com.fate.render.anime/Shaders/FateOutline.hlsl"
+#include "../../style/rendering/anime/FateOutline.hlsl"
 int main(){
     int checks=0;
     auto eq=[&](double actual,double expected){++checks;if(!std::isfinite(actual)||std::abs(actual-expected)>2e-4){std::cerr<<actual<<" != "<<expected<<'\n';return false;}return true;};

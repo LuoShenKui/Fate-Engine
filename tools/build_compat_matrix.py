@@ -8,7 +8,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_LOCKFILE = ROOT / "packages" / "brick.lock.json"
+DEFAULT_PACKAGES_DIR = ROOT / "systems" / "brick" / "packages"
+DEFAULT_LOCKFILE = DEFAULT_PACKAGES_DIR / "brick.lock.json"
 DEFAULT_OUT = ROOT / "docs" / "releases" / "compat_matrix.json"
 
 
@@ -20,18 +21,26 @@ def load_json(path: Path) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--lockfile", type=Path, default=DEFAULT_LOCKFILE)
-    parser.add_argument("--packages-dir", type=Path, default=ROOT / "packages")
+    parser.add_argument("--packages-dir", type=Path, default=DEFAULT_PACKAGES_DIR)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args()
 
     lockfile = load_json(args.lockfile)
+    manifests_by_id: dict[str, tuple[Path, dict]] = {}
+    for manifest_path in sorted(args.packages_dir.resolve().glob("*/manifest.json")):
+        manifest = load_json(manifest_path)
+        package_id = manifest["id"]
+        if package_id in manifests_by_id:
+            parser.error(f"duplicate Brick package ID {package_id}: {manifests_by_id[package_id][0]} and {manifest_path}")
+        manifests_by_id[package_id] = (manifest_path, manifest)
+
     matrix_entries: list[dict] = []
     for package in lockfile.get("packages", []):
         package_id = package["package"]
         package_version = package["version"]
-        package_dir_name = package_id.split(".")[1] if "." in package_id else package_id
-        manifest_path = args.packages_dir / package_dir_name / "manifest.json"
-        manifest = load_json(manifest_path)
+        if package_id not in manifests_by_id:
+            parser.error(f"manifest not found for Brick package {package_id} under {args.packages_dir}")
+        manifest_path, manifest = manifests_by_id[package_id]
 
         matrix_entries.append(
             {
@@ -52,7 +61,7 @@ def main() -> int:
     out_path = args.out if args.out.is_absolute() else ROOT / args.out
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(str(out_path.relative_to(ROOT)))
+    print(out_path.relative_to(ROOT) if out_path.is_relative_to(ROOT) else out_path)
     return 0
 
 

@@ -12,7 +12,7 @@ from typing import Any
 from check_replay_determinism import ROOT, build_summary, canonical_dump, load_json, payload_hash
 
 DEFAULT_MATRIX = ROOT / "fixtures" / "replay" / "matrix_cases.json"
-MANIFEST_GLOB = "packages/*/manifest.json"
+MANIFEST_GLOB = "systems/brick/packages/*/manifest.json"
 
 
 class MatrixError(RuntimeError):

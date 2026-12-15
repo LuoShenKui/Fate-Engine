@@ -1,0 +1,472 @@
+#include "scene_renderer.h"
+
+#include "scene_geometry.h"
+#include "physics_world.h"
+
+#include <bx/math.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <span>
+#include <limits>
+
+#ifdef FATE_METAL_GEOMETRY_SHADERS
+#include "fs_geometry.h"
+#include "vs_geometry.h"
+#include "fs_outline.h"
+#include "vs_outline.h"
+#endif
+
+namespace
+{
+constexpr bgfx::ViewId window_view = 0;
+constexpr bgfx::ViewId probe_view = 1;
+constexpr bgfx::ViewId copy_view = 2;
+constexpr std::uint64_t color_writes = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A;
+constexpr std::array<float, 4> outline_color{0.05F, 0.02F, 0.09F, 1.0F};
+constexpr std::array<float, 4> floor_color{0.125F, 0.75F, 0.5F, 1.0F};
+
+bgfx::VertexBufferHandle UploadTriangles(std::span<const float> positions, std::span<const int> indices)
+{
+    struct Vertex { bx::Vec3 position; bx::Vec3 normal; };
+    if (indices.size() > std::numeric_limits<std::uint32_t>::max() / sizeof(Vertex))
+    {
+        return BGFX_INVALID_HANDLE;
+    }
+    std::vector<Vertex> vertices;
+    vertices.reserve(indices.size());
+    const auto point = [&](int index)
+    {
+        const auto offset = static_cast<std::size_t>(index) * 3;
+        return bx::Vec3{positions[offset], positions[offset + 1], positions[offset + 2]};
+    };
+    for (std::size_t i = 0; i < indices.size(); i += 3)
+    {
+        const auto a = point(indices[i]);
+        const auto b = point(indices[i + 1]);
+        const auto c = point(indices[i + 2]);
+        const auto cross = bx::cross(bx::sub(b, a), bx::sub(c, a));
+        if (bx::dot(cross, cross) > 1e-12F)
+        {
+            const auto normal = bx::normalize(cross);
+            vertices.insert(vertices.end(), {{a, normal}, {b, normal}, {c, normal}});
+        }
+    }
+    if (vertices.empty())
+    {
+        return BGFX_INVALID_HANDLE;
+    }
+    bgfx::VertexLayout layout;
+    layout.begin().add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float)
+        .add(bgfx::Attrib::Normal, 3, bgfx::AttribType::Float).end();
+    return bgfx::createVertexBuffer(bgfx::copy(vertices.data(),
+        static_cast<std::uint32_t>(vertices.size() * sizeof(Vertex))), layout);
+}
+}
+
+SceneRenderer::~SceneRenderer()
+{
+    // The asynchronous readback must finish before its destination is destroyed.
+    while (readback_frame_ != UINT32_MAX && current_frame_ < readback_frame_)
+    {
+        current_frame_ = bgfx::frame();
+    }
+    if (bgfx::isValid(readback_)) bgfx::destroy(readback_);
+    if (bgfx::isValid(probe_target_)) bgfx::destroy(probe_target_);
+    if (bgfx::isValid(program_)) bgfx::destroy(program_);
+    if (bgfx::isValid(outline_program_)) bgfx::destroy(outline_program_);
+    for (const auto uniform : {geometry_color_, ramp_colors_, ramp_stops_, ramp_light_, ramp_options_, outline_viewport_, outline_ink_})
+    {
+        if (bgfx::isValid(uniform)) bgfx::destroy(uniform);
+    }
+    if (bgfx::isValid(box_vertices_)) bgfx::destroy(box_vertices_);
+    if (bgfx::isValid(vertices_)) bgfx::destroy(vertices_);
+}
+
+bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels)
+{
+#ifndef FATE_METAL_GEOMETRY_SHADERS
+    (void)geometry;
+    (void)verify_pixels;
+    return false;
+#else
+    const auto create_program = [](const auto& vertex, const auto& fragment)
+    {
+        const auto vs = bgfx::createShader(bgfx::makeRef(vertex, sizeof(vertex)));
+        const auto fs = bgfx::createShader(bgfx::makeRef(fragment, sizeof(fragment)));
+        if (!bgfx::isValid(vs) || !bgfx::isValid(fs))
+        {
+            if (bgfx::isValid(vs)) bgfx::destroy(vs);
+            if (bgfx::isValid(fs)) bgfx::destroy(fs);
+            return bgfx::ProgramHandle BGFX_INVALID_HANDLE;
+        }
+        return bgfx::createProgram(vs, fs, true);
+    };
+    program_ = create_program(vs_geometry, fs_geometry);
+    outline_program_ = create_program(vs_outline, fs_outline);
+    outline_viewport_ = bgfx::createUniform("u_outlineViewport", bgfx::UniformType::Vec4);
+    outline_ink_ = bgfx::createUniform("u_outlineInk", bgfx::UniformType::Vec4);
+    geometry_color_ = bgfx::createUniform("u_geometryColor", bgfx::UniformType::Vec4);
+
+    ramp_colors_ = bgfx::createUniform("u_rampColors", bgfx::UniformType::Vec4, 8);
+    ramp_stops_ = bgfx::createUniform("u_rampStops", bgfx::UniformType::Vec4, 7);
+    ramp_light_ = bgfx::createUniform("u_rampLight", bgfx::UniformType::Vec4);
+    ramp_options_ = bgfx::createUniform("u_rampOptions", bgfx::UniformType::Vec4);
+    vertices_ = UploadTriangles(geometry.positions, geometry.triangles);
+    if (!bgfx::isValid(program_) || !bgfx::isValid(outline_program_) || !bgfx::isValid(vertices_) ||
+        !bgfx::isValid(outline_viewport_) || !bgfx::isValid(outline_ink_) ||
+        !bgfx::isValid(geometry_color_) || !bgfx::isValid(ramp_colors_) ||
+        !bgfx::isValid(ramp_stops_) || !bgfx::isValid(ramp_light_) || !bgfx::isValid(ramp_options_))
+    {
+        return false;
+    }
+
+    std::array<float, 3> minimum{geometry.positions[0], geometry.positions[1], geometry.positions[2]};
+    auto maximum = minimum;
+    for (std::size_t i = 0; i < geometry.positions.size(); ++i)
+    {
+        auto& low = minimum[i % 3];
+        auto& high = maximum[i % 3];
+        low = std::min(low, geometry.positions[i]);
+        high = std::max(high, geometry.positions[i]);
+    }
+    half_extent_ = std::max({maximum[0] - minimum[0], maximum[2] - minimum[2], 1.0F}) * 0.6F;
+    const bx::Vec3 center{(minimum[0] + maximum[0]) * 0.5F, minimum[1], (minimum[2] + maximum[2]) * 0.5F};
+    far_plane_ = (maximum[1] - minimum[1]) + 2.0F * half_extent_;
+    bx::mtxLookAt(view_, {center.x, maximum[1] + half_extent_, center.z}, center, {0, 0, 1});
+
+    bgfx::setViewMode(window_view, bgfx::ViewMode::Sequential);
+    if (!verify_pixels)
+    {
+        return true;
+    }
+    const bgfx::TextureHandle attachments[]{
+        bgfx::createTexture2D(probe_size, probe_size, false, 1, bgfx::TextureFormat::RGBA8, BGFX_TEXTURE_RT),
+        bgfx::createTexture2D(probe_size, probe_size, false, 1, bgfx::TextureFormat::D32F, BGFX_TEXTURE_RT)
+    };
+    if (bgfx::isValid(attachments[0]) && bgfx::isValid(attachments[1]))
+    {
+        probe_target_ = bgfx::createFrameBuffer(2, attachments, true);
+    }
+    if (!bgfx::isValid(probe_target_))
+    {
+        for (auto attachment : attachments)
+        {
+            if (bgfx::isValid(attachment)) bgfx::destroy(attachment);
+        }
+        return false;
+    }
+    readback_ = bgfx::createTexture2D(probe_size, probe_size, false, 1, bgfx::TextureFormat::RGBA8,
+        BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_READ_BACK);
+    if (!bgfx::isValid(probe_target_) || !bgfx::isValid(readback_))
+    {
+        return false;
+    }
+    bgfx::setViewFrameBuffer(probe_view, probe_target_);
+    bgfx::setViewMode(probe_view, bgfx::ViewMode::Sequential);
+    bgfx::setViewRect(probe_view, 0, 0, probe_size, probe_size);
+    bgfx::setViewClear(probe_view, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, scene_clear_color);
+    return true;
+#endif
+}
+
+void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
+{
+    const float aspect = static_cast<float>(width) / static_cast<float>(height);
+    constexpr auto state = color_writes | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS;
+    float projection[16];
+    const bool perspective = camera_.follow && (view == window_view || camera_probe_);
+    if (perspective)
+    {
+        float camera_view[16];
+        bx::mtxLookAt(camera_view, {camera_.eye[0], camera_.eye[1], camera_.eye[2]},
+            {camera_.target[0], camera_.target[1], camera_.target[2]});
+        // bx's degree-based FOV overload matches shaderc's viewport conventions.
+        bx::mtxProj(projection, 55.0F, aspect, 0.05F, 120.0F, bgfx::getCaps()->homogeneousDepth);
+        bgfx::setViewTransform(view, camera_view, projection);
+    }
+    else
+    {
+        const float half_width = half_extent_ * std::max(aspect, 1.0F);
+        const float half_height = half_extent_ * std::max(1.0F / aspect, 1.0F);
+        bx::mtxOrtho(projection, -half_width, half_width, -half_height, half_height,
+            0.01F, far_plane_, 0, bgfx::getCaps()->homogeneousDepth);
+        bgfx::setViewTransform(view, view_, projection);
+    }
+    bgfx::setVertexBuffer(0, vertices_);
+    BindColor(floor_color.data(), "Stone");
+    bgfx::setState(state);
+    bgfx::submit(view, program_);
+    if (door_)
+    {
+        constexpr float door_color[]{0.875F, 0.5F, 0.125F, 1.0F};
+        DrawBox(view, state, *door_, door_half_size, door_color, "Wood");
+    }
+    if (player_ && (view == window_view || camera_probe_))
+    {
+        constexpr float player_color[]{0.85F, 0.32F, 0.88F, 1.0F};
+        DrawBox(view, state, *player_, {player_radius, player_half_height, player_radius}, player_color, "Cloth");
+    }
+    if (anime_enabled_ && outline_enabled_)
+    {
+        if (door_) DrawOutline(view, width, height, *door_, door_half_size);
+        if (player_ && view == window_view)
+        {
+            DrawOutline(view, width, height, *player_, {player_radius, player_half_height, player_radius});
+        }
+    }
+}
+
+void SceneRenderer::DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPose& pose,
+    const std::array<float, 3>& half_size, const float* color, const char* semantic) const
+{
+    float model[16];
+    bx::mtxSRT(model, half_size[0], half_size[1], half_size[2], 0, pose.yaw, 0,
+        pose.center[0], pose.center[1], pose.center[2]);
+    bgfx::setTransform(model);
+    bgfx::setVertexBuffer(0, box_vertices_);
+    BindColor(color, semantic);
+    bgfx::setState(state);
+    bgfx::submit(view, program_);
+}
+
+void SceneRenderer::Submit(int width, int height)
+{
+    Draw(window_view, width, height);
+    if (bgfx::isValid(probe_target_) && !probe_submitted_)
+    {
+        Draw(probe_view, probe_size, probe_size);
+        bgfx::blit(copy_view, {.handle = readback_}, {.handle = bgfx::getTexture(probe_target_)});
+        probe_submitted_ = true;
+    }
+}
+
+void SceneRenderer::EndFrame(std::uint32_t frame)
+{
+    current_frame_ = frame;
+    if (probe_submitted_ && readback_frame_ == UINT32_MAX)
+    {
+        readback_frame_ = bgfx::read({.handle = readback_}, pixels_.data());
+    }
+}
+
+bool SceneRenderer::GapPixelsVerified() const
+{
+    if (readback_frame_ == UINT32_MAX || current_frame_ < readback_frame_)
+    {
+        return false;
+    }
+    const auto index = [](std::size_t x, std::size_t y) { return (y * probe_size + x) * 4; };
+    const auto gap = index(probe_size / 2, probe_size / 2);
+    const auto floor = index(probe_size / 4, probe_size / 4);
+    return pixels_[gap] == 0x26 && pixels_[gap + 1] == 0x34 && pixels_[gap + 2] == 0x45 &&
+        pixels_[floor] <= 40 && pixels_[floor + 1] >= 180 && pixels_[floor + 2] >= 115;
+}
+
+bool SceneRenderer::EnsureBoxMesh()
+{
+    if (!bgfx::isValid(box_vertices_))
+    {
+        static constexpr float box[] = {-1,-1,-1, 1,-1,-1, 1,1,-1, -1,1,-1,
+            -1,-1,1, 1,-1,1, 1,1,1, -1,1,1};
+        static constexpr int triangles[] = {0,2,1, 0,3,2, 4,5,6, 4,6,7,
+            0,7,3, 0,4,7, 1,6,5, 1,2,6, 0,5,4, 0,1,5, 3,6,2, 3,7,6};
+        box_vertices_ = UploadTriangles(box, triangles);
+    }
+    return bgfx::isValid(box_vertices_);
+}
+
+bool SceneRenderer::SetDoorPose(const DoorPose& pose)
+{
+    door_ = pose;
+    return EnsureBoxMesh();
+}
+
+bool SceneRenderer::SetPlayerFeet(const std::array<float, 3>& feet)
+{
+    player_ = DoorPose{{feet[0], feet[1] + player_half_height, feet[2]}, 0.0F};
+    return EnsureBoxMesh();
+}
+
+void SceneRenderer::RestartProbe()
+{
+    probe_submitted_ = false;
+    readback_frame_ = UINT32_MAX;
+}
+
+bool SceneRenderer::DoorPixelsVerified(bool open) const
+{
+    if (readback_frame_ == UINT32_MAX || current_frame_ < readback_frame_)
+    {
+        return false;
+    }
+    int min_x = probe_size, min_y = probe_size, max_x = -1, max_y = -1;
+    for (int y = 0; y < probe_size; ++y)
+    {
+        for (int x = 0; x < probe_size; ++x)
+        {
+            const auto index = (y * probe_size + x) * 4;
+            if (pixels_[index] >= 200 && pixels_[index + 1] >= 110 && pixels_[index + 2] <= 45)
+            {
+                min_x = std::min(min_x, x);
+                max_x = std::max(max_x, x);
+                min_y = std::min(min_y, y);
+                max_y = std::max(max_y, y);
+            }
+        }
+    }
+    const auto width = max_x - min_x + 1;
+    const auto depth = max_y - min_y + 1;
+    return width > 0 && depth > 0 && (open ? depth > 2 * width : width > 2 * depth);
+}
+
+void SceneRenderer::SetAnimeProfile(const AnimeRampProfile* profile)
+{
+    profile_ = profile;
+}
+
+bool SceneRenderer::SetAnimeEnabled(bool enabled)
+{
+    anime_enabled_ = enabled && profile_ != nullptr;
+    return anime_enabled_;
+}
+
+void SceneRenderer::SetRampLightY(float y)
+{
+    light_y_ = y;
+}
+
+void SceneRenderer::BindColor(const float* color, const char* semantic) const
+{
+    static const AnimeRamp neutral;
+    const auto& ramp = anime_enabled_ ? profile_->ForMaterial(semantic) : neutral;
+    const float options[]{static_cast<float>(ramp.count), ramp.antialias ? 1.0F : 0.0F, 0, 0};
+    const float light[]{0, light_y_, std::sqrt(1.0F - light_y_ * light_y_), 0};
+    bgfx::setUniform(geometry_color_, color);
+    bgfx::setUniform(ramp_light_, light);
+    bgfx::setUniform(ramp_options_, options);
+    bgfx::setUniform(ramp_colors_, ramp.colors.data(), 8);
+    bgfx::setUniform(ramp_stops_, ramp.stops.data(), 7);
+}
+
+bool SceneRenderer::AnimePixelsVerified() const
+{
+    if (!anime_enabled_ || readback_frame_ == UINT32_MAX || current_frame_ < readback_frame_)
+    {
+        return false;
+    }
+
+    // Interior floor pixels have a constant normal, so derivative-based AA contributes zero here.
+    const auto& ramp = profile_->ForMaterial("Stone");
+    const float d = light_y_ * 0.5F + 0.5F;
+    auto expected = ramp.colors[0];
+    for (int i = 0; i < ramp.count - 1; ++i)
+    {
+        const float edge = ramp.stops[i][0];
+        const float width = ramp.stops[i][1];
+        float blend = width > 0 ? std::clamp((d - edge + width) / (2 * width), 0.0F, 1.0F)
+                                : static_cast<float>(d >= edge);
+        blend = blend * blend * (3.0F - 2.0F * blend);
+        for (std::size_t channel = 0; channel < 3; ++channel)
+        {
+            expected[channel] = std::lerp(expected[channel], ramp.colors[i + 1][channel], blend);
+        }
+    }
+    const auto floor = (probe_size / 4 * probe_size + probe_size / 4) * 4;
+    const auto gap = (probe_size / 2 * probe_size + probe_size / 2) * 4;
+    for (std::size_t channel = 0; channel < 3; ++channel)
+    {
+        const auto quantized = static_cast<int>(std::lround(255.0F * std::clamp(
+            expected[channel] * floor_color[channel], 0.0F, 1.0F)));
+        if (std::abs(static_cast<int>(pixels_[floor + channel]) - quantized) > 3)
+        {
+            return false;
+        }
+    }
+    return pixels_[gap] == 0x26 && pixels_[gap + 1] == 0x34 && pixels_[gap + 2] == 0x45;
+}
+
+void SceneRenderer::SetOutlineEnabled(bool enabled)
+{
+    outline_enabled_ = enabled;
+}
+
+bool SceneRenderer::OutlineEnabled() const
+{
+    return outline_enabled_;
+}
+
+void SceneRenderer::DrawOutline(bgfx::ViewId view, int width, int height, const DoorPose& pose,
+    const std::array<float, 3>& half_size) const
+{
+    float model[16];
+    bx::mtxSRT(model, half_size[0], half_size[1], half_size[2], 0, pose.yaw, 0,
+        pose.center[0], pose.center[1], pose.center[2]);
+    const float viewport[]{static_cast<float>(width), static_cast<float>(height), 2.5F, 1.75F};
+    const float light[]{0, light_y_, std::sqrt(1.0F - light_y_ * light_y_), 0};
+    bgfx::setTransform(model);
+    bgfx::setVertexBuffer(0, box_vertices_);
+    bgfx::setUniform(outline_ink_, outline_color.data());
+    bgfx::setUniform(outline_viewport_, viewport);
+    bgfx::setUniform(ramp_light_, light);
+    bgfx::setState(color_writes | BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_CULL_CCW);
+    bgfx::submit(view, outline_program_);
+}
+
+bool SceneRenderer::OutlinePixelsVerified(bool visible) const
+{
+    if (readback_frame_ == UINT32_MAX || current_frame_ < readback_frame_)
+    {
+        return false;
+    }
+    int ink_pixels = 0;
+    for (std::size_t i = 0; i < pixels_.size(); i += 4)
+    {
+        if (std::abs(static_cast<int>(pixels_[i]) - 13) <= 2 &&
+            std::abs(static_cast<int>(pixels_[i + 1]) - 5) <= 2 &&
+            std::abs(static_cast<int>(pixels_[i + 2]) - 23) <= 2)
+        {
+            ++ink_pixels;
+        }
+    }
+    return visible ? ink_pixels >= 10 && ink_pixels <= 120 : ink_pixels == 0;
+}
+
+void SceneRenderer::SetCamera(CameraPlacement camera)
+{
+    camera_ = camera;
+}
+
+void SceneRenderer::StartPerspectiveProbe()
+{
+    camera_probe_ = true;
+    SetAnimeEnabled(false);
+    RestartProbe();
+}
+
+bool SceneRenderer::PerspectivePixelsVerified() const
+{
+    if (readback_frame_ == UINT32_MAX || current_frame_ < readback_frame_)
+    {
+        return false;
+    }
+    int min_x = probe_size, min_y = probe_size, max_x = -1, max_y = -1;
+    for (int y = 0; y < probe_size; ++y)
+    {
+        for (int x = 0; x < probe_size; ++x)
+        {
+            const auto index = (y * probe_size + x) * 4;
+            if (pixels_[index] > 200 && pixels_[index + 1] < 95 && pixels_[index + 2] > 205)
+            {
+                min_x = std::min(min_x, x);
+                max_x = std::max(max_x, x);
+                min_y = std::min(min_y, y);
+                max_y = std::max(max_y, y);
+            }
+        }
+    }
+    const auto width = max_x - min_x + 1;
+    const auto height = max_y - min_y + 1;
+    return width >= 3 && height > width;
+}

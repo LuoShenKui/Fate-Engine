@@ -4,7 +4,7 @@
 #include <cmath>
 #include <iostream>
 static float saturate(float x){return std::clamp(x,0.0f,1.0f);}
-#include "../../adapters/unity/rendering/anime/Packages/com.fate.render.anime/Shaders/FateArtLighting.hlsl"
+#include "../../style/rendering/anime/FateArtLighting.hlsl"
 int main(){
     int checks=0;
     auto equal=[&](float a,float b){++checks;if(!std::isfinite(a)||std::abs(a-b)>1e-5f){std::cerr<<a<<" != "<<b<<'\n';return false;}return true;};

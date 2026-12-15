@@ -11,6 +11,8 @@ This folder contains the current migration and Native Runtime planning records.
 
 ## Native Runtime
 
+- [Native 技术栈与模块边界](./native-tech-stack.md)
+- [独立房间验收记录](./native-room-acceptance.md)
 - [Native Runtime Demo vertical slice](./native-runtime-demo.md)
 - [Native RHI selection record](./native-rhi-selection.md)
 
@@ -21,3 +23,6 @@ This folder contains the current migration and Native Runtime planning records.
 - Treat path-based file classifications as provisional until content, references, tests and runtime evidence are reviewed.
 - Keep Unity as a compatibility/reference adapter until the Native Runtime independently passes the same required acceptance cases.
 - Do not mark a component complete without build, runtime, functional and visual evidence.
+
+
+当前实施状态以 [引擎实际完成度审计](engine-readiness-audit.md) 为准，包含开源组件调用边界、原生 GUI 建议、Demo 前置工作和分支合并结论。

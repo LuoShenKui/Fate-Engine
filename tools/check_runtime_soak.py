@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CARGO_MANIFEST = ROOT / "runtime" / "door_core" / "Cargo.toml"
 THRESHOLD_CONFIG = ROOT / "protocol" / "perf" / "runtime_soak_thresholds.json"
 DEFAULT_RECIPE = ROOT / "fixtures" / "replay" / "fixed_recipe.json"
-DEFAULT_LOCKFILE = ROOT / "packages" / "brick.lock.json"
+DEFAULT_LOCKFILE = ROOT / "systems" / "brick" / "packages" / "brick.lock.json"
 CRASH_ROOT = ROOT / "artifacts" / "crash"
 
 PROFILE_TO_SECONDS = {

@@ -19,9 +19,8 @@ The current validation slice is still the character foundation group, but the ru
 
 ## Unity Version
 
-- `Unity 6 LTS`
-- `6000.0.0f1`
-- `com.unity.entities 1.3.x`
+- Unity Editor pins are in [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt).
+- Entities and other dependencies are pinned in [the package manifest](Packages/manifest.json).
 
 ## Intended Runtime Data Flow
 
@@ -32,6 +31,8 @@ The current validation slice is still the character foundation group, but the ru
 5. Keep snapshot import/export and runtime feature flags stable so the host can run with NPC AI enabled or disabled.
 
 ## Layout
+
+Open this `unity/` directory as the Unity project. The [archived importer prototype](../adapters/unity/archive/FateUnityImporter/) is retained for historical reference.
 
 - `Assets/FateUnityImporter/Runtime/`: generated runtime-facing assets, feature flags, and host prototype records
 - `Assets/FateUnityImporter/Editor/`: editor-side importer and demo import entry points

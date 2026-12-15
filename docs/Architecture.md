@@ -5,6 +5,8 @@
 > 总愿景见 `Vision.md`。本文定义的是 **Fate Engine 作为完整游戏开发引擎** 的目标架构。
 > Fate Game、Anime Rendering、World Asset Assembly 都是引擎上的一等能力或官方子系统，但任何一个都不等于 Fate Engine 本身。
 
+本期实现见 [Native 技术栈与模块边界](architecture/native-tech-stack.md) 和 [房间验收记录](architecture/native-room-acceptance.md)。
+
 ## 1. 根定位：首先是一套完整游戏开发引擎
 
 Fate Engine 的第一层身份必须与 Unity / Unreal / Godot 属于同一问题域：
@@ -481,9 +483,10 @@ Metaverse 是终极平台方向，不是当前 Runtime 根依赖。
 
 | 当前目录 | 新架构中的角色 |
 | --- | --- |
-| `editor/` | Engine Editor 原型 |
+| `editor/` | Tauri 桌面编辑器与项目工具 |
+| `native/` | 独立 C++20 运行时、资源加载、渲染图及 macOS 房间 |
 | `protocol/` | Engine Contract / Schema |
-| `packages/`, `systems/brick/` | World Asset / Package / Assembly 原型 |
+| `systems/brick/packages/` | 规范包源，根目录 `packages/` 供历史引用 |
 | `asset/` | Standard Asset Model |
 | `style/`, `render/` | Visual Style / Rendering abstraction |
 | `adapters/`, `unity/` | 当前 Host / Platform Adapter |
@@ -534,19 +537,10 @@ Anime Style 横向接入 Rendering / Animation / Asset / Camera，不应该被�
 
 ## 15. 当前实现策略
 
-目标架构是完整引擎，但不意味着现在立刻重写 Unity 已经做好的 Rendering、Physics、Animation。
+1. 从固定的 master 基线继承文件和协议，在独立集成分支验证已有消费者。历史 Unity 导入器归档，历史宿主仅留档。
+2. 使用 SDL3、Flecs、Jolt、ozz、Recast/Detour、miniaudio 和 bgfx 构建独立运行时。复用开源组件处理通用引擎工作。
+3. 由 Fate 维护项目和资产契约、世界规则、快照及渲染图，接入共享的 Anime NPR 风格。
+4. 先完成编辑器直接运行 Native 项目的闭环，独立 Demo 暂缓。后续再推进 Starter Project、多类型项目和高级模拟。
 
-当前更现实的顺序是：
 
-1. 先把 Engine Contract / Project / Asset / Package / Assembly / Editor 边界建立正确；
-2. 继续利用 Unity 作为可替换 Host 验证游戏开发闭环；
-3. 建立 Anime-first Presentation；
-4. 选择第一个 Game Category，完成对应官方 Starter Project；
-5. 打通 New Project → Category → Starter Project → Run / Build；
-6. 用真实 Starter Project 补齐 Engine Foundation；
-7. 逐步增加第二、第三个 Game Category；
-8. 多个类型验证后再抽象 Game Assembly；
-9. Fate Game 在 Generic Game Runtime 稳定后再作为第一方高级能力接入；
-10. 只有当某个 Host 能力真正限制 Fate Engine 时，再决定是否逐步自研或替换。
-
-> **先拥有完整的“游戏引擎架构”，再按价值逐步拥有底层实现；不能因为当前借用 Unity，就把 Fate Engine 永久定义成 Unity 上层插件。**
+当前实施状态以 [引擎实际完成度审计](architecture/engine-readiness-audit.md) 为准，包含开源组件调用边界、原生 GUI 建议、Demo 前置工作和分支合并结论。

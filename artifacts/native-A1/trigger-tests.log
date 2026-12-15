@@ -1,0 +1,8 @@
+test_each_event_covers_actual_build_and_fixture_inputs (test_native_workflow_inputs.NativeWorkflowInputs.test_each_event_covers_actual_build_and_fixture_inputs) ... ok
+test_removed_external_trigger_is_detected (test_native_workflow_inputs.NativeWorkflowInputs.test_removed_external_trigger_is_detected) ... ok
+test_trigger_guard_runs_in_ci (test_native_workflow_inputs.NativeWorkflowInputs.test_trigger_guard_runs_in_ci) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.019s
+
+OK
