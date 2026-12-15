@@ -293,7 +293,9 @@ def main() -> int:
             checker.add_violation(record, "SOURCE_NOT_ALLOWED")
 
     upgrade_policy = policy.get("upgrade", {})
-    if upgrade_policy.get("mode") == "patch_only":
+    # Native Git dependencies are checked above by commit and license. The
+    # semver policy below belongs to Cargo and pnpm, which native-only skips.
+    if not args.native_only and upgrade_policy.get("mode") == "patch_only":
         exemptions = set(upgrade_policy.get("exemptions", []))
 
         cargo_requirements = parse_cargo_requirements(args.cargo_toml)

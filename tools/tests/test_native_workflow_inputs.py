@@ -3,6 +3,9 @@ from fnmatch import fnmatchcase
 import json
 from pathlib import Path
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,6 +83,22 @@ class NativeWorkflowInputs(unittest.TestCase):
 
     def test_trigger_guard_runs_in_ci(self):
         self.assertIn("python -m unittest discover -s tools/tests -p test_native_workflow_inputs.py", WORKFLOW.read_text())
+
+    def test_native_policy_runs_without_editor_or_cargo_metadata(self):
+        # This also exercises the real patch-only policy, which used to reopen
+        # the omitted Cargo and pnpm files after scanning the Native lock.
+        with tempfile.TemporaryDirectory() as scratch:
+            report = Path(scratch) / "report.json"
+            command = [sys.executable, str(ROOT / "tools/check_dependency_compliance.py"),
+                       "--native-only", "--native-lock", str(ROOT / "native/dependencies.lock.json"),
+                       "--policy", str(ROOT / "protocol/compliance/dependency_policy.json"),
+                       "--report-json", str(report)]
+            result = subprocess.run(command, cwd=scratch, capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stderr or result.stdout)
+            summary = json.loads(report.read_text())["summary"]
+            self.assertEqual(0, summary["cargo_packages"])
+            self.assertEqual(0, summary["pnpm_packages"])
+            self.assertGreater(summary["native_packages"], 0)
 
 
 if __name__ == "__main__":
