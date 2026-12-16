@@ -14,6 +14,52 @@
 
 namespace
 {
+bool VerifyRouteOverlay(const char* path,bool expected)
+{
+    std::string error;
+    auto edit = NativeEditSession::Open(path,error);
+    if (!edit || !edit->Project().character_route_goal) return false;
+    ImGui::CreateContext();
+    bool ok = false;
+    {
+        EditorImguiRenderer gui;
+        EditorWorkspace workspace(*edit);
+        auto& io = ImGui::GetIO();
+        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+        io.IniFilename = nullptr;
+        io.DisplaySize = {720,460};
+        SceneViewportTarget composite;
+        if (gui.Initialize() && workspace.Initialize() && composite.Resize(720,460))
+        {
+            for (int i = 0; i < 3; ++i)
+            {
+                ImGui::NewFrame();
+                workspace.Draw();
+                ImGui::Render();
+                bgfx::setViewFrameBuffer(4,composite.Framebuffer());
+                ok = gui.Submit(*ImGui::GetDrawData(),4,720,460);
+                bgfx::frame();
+                if (!ok) break;
+            }
+            std::size_t count = 0;
+            float top = std::numeric_limits<float>::infinity(), bottom = -top;
+            for (const auto* list : ImGui::GetDrawData()->CmdLists)
+                for (const auto& vertex : list->VtxBuffer)
+                    if (vertex.col == IM_COL32(105,247,176,255))
+                    {
+                        ++count;
+                        top = std::min(top,vertex.pos.y);
+                        bottom = std::max(bottom,vertex.pos.y);
+                    }
+            ok = ok && workspace.CanPlay() == expected && !edit->IsDirty() &&
+                (expected ? count >= 24 && bottom-top > 15.F : count == 0);
+            if (ok) std::cout << "Original editor route overlay vertices: " << count
+                << "; Play allowed=" << workspace.CanPlay() << (expected ? "; detour vertices present.\n" : ".\n");
+        }
+    }
+    ImGui::DestroyContext();
+    return ok;
+}
 bool Verify(const char* path, bool check_save)
 {
     std::string error;
@@ -245,16 +291,19 @@ bool Verify(const char* path, bool check_save)
 int main(int argc, char** argv)
 {
     const bool check_save = argc == 3 && std::string_view(argv[2]) == "--save-staged-recipe";
-    if (argc != 2 && !check_save) return 1;
+    const bool route_overlay = argc == 3 && std::string_view(argv[2]) == "--route-overlay";
+    const bool route_invalid = argc == 3 && std::string_view(argv[2]) == "--route-unreachable";
+    if (argc != 2 && !check_save && !route_overlay && !route_invalid) return 1;
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
-    const bool ok = bgfx::getRendererType() == init.type && Verify(argv[1], check_save);
+    const bool ok = bgfx::getRendererType() == init.type &&
+        ((route_overlay || route_invalid) ? VerifyRouteOverlay(argv[1],route_overlay) : Verify(argv[1],check_save));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(4);
     bgfx::shutdown();
-    if (ok) std::cout << (check_save
+    if (ok && !route_overlay && !route_invalid) std::cout << (check_save
         ? "Actual editor workspace: SDL shortcuts undo, redo, save and reopen the staged original Recipe.\n"
         : "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n");
     return ok ? 0 : 3;

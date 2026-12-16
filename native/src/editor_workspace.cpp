@@ -147,7 +147,7 @@ void EditorWorkspace::Draw()
         }
         ImGui::SameLine();
         const bool invalid_route = project.character_route_goal && route_preview_.empty();
-        ImGui::BeginDisabled(editable_doors_.empty() || invalid_route);
+        ImGui::BeginDisabled(!CanPlay());
         if (ImGui::Button("Play")) play_ = true;
         ImGui::EndDisabled();
         if (project.character_route_goal)

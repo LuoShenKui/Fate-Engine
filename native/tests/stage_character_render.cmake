@@ -48,6 +48,18 @@ if(DEFINED VERIFY_DIGESTS)
         "${WORLD_CHECK}" "${dir}/actor.project.json" COMMAND_ERROR_IS_FATAL ANY)
     return()
 endif()
+if(DEFINED EDITOR_NAVIGATE)
+    string(JSON route SET "${project}" character position_meters "[1.5,0,4.5]")
+    string(JSON route SET "${route}" character route_goal_meters "[7.5,0,4.5]")
+    file(WRITE "${dir}/editor-route.project.json" "${route}")
+    execute_process(COMMAND "${EDITOR_NAVIGATE}" "${dir}/editor-route.project.json" --route-overlay
+        COMMAND_ERROR_IS_FATAL ANY)
+    string(JSON route SET "${route}" character route_goal_meters "[4.5,0,4.5]")
+    file(WRITE "${dir}/editor-route.project.json" "${route}")
+    execute_process(COMMAND "${EDITOR_NAVIGATE}" "${dir}/editor-route.project.json" --route-unreachable
+        COMMAND_ERROR_IS_FATAL ANY)
+    return()
+endif()
 if(DEFINED NAVIGATE)
     file(WRITE "${dir}/navigator_idle.json"
         "{\"version\":1,\"duration_seconds\":1,\"tracks\":[{\"node\":\"J_Bip_R_UpperArm\",\"rotation_xyzw\":[[0,0,0,0,1]]}]}")

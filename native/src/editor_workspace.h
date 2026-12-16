@@ -15,6 +15,10 @@ public:
     bool MayClose() const { return !edit_.IsDirty() || discard_; }
     void RequestClose() { close_requested_ = true; }
     bool PlayRequested() const { return play_; }
+    bool CanPlay() const
+    {
+        return !editable_doors_.empty() && (!edit_.Project().character_route_goal || !route_preview_.empty());
+    }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
 private:
