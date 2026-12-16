@@ -1,0 +1,72 @@
+#include "editor_sdl_input.h"
+
+#include <imgui.h>
+#include <imgui_internal.h>
+#include <iostream>
+
+int main()
+{
+    ImGui::CreateContext();
+    auto& events = ImGui::GetCurrentContext()->InputEventsQueue;
+    constexpr SDL_WindowID editor = 12;
+    SDL_Event event{};
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.windowID = editor;
+    event.key.scancode = SDL_SCANCODE_Y;
+    event.key.key = SDLK_Z; // A layout can map the physical Y key to Z.
+    event.key.mod = SDL_KMOD_CTRL;
+    const bool accepted_key = QueueEditorInput(event, editor);
+
+    event = {};
+    event.type = SDL_EVENT_TEXT_INPUT;
+    event.text.windowID = editor + 1;
+    event.text.text = "\xe6\x9f\xa5"; // 查 (U+67E5).
+    const bool rejected_other_window = !QueueEditorInput(event, editor);
+    event.text.windowID = editor;
+    const bool accepted_text = QueueEditorInput(event, editor);
+
+    event = {};
+    event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    event.button.windowID = editor;
+    event.button.button = SDL_BUTTON_RIGHT;
+    event.button.x = 31.0F;
+    event.button.y = 47.0F;
+    const bool accepted_click = QueueEditorInput(event, editor);
+
+    event = {};
+    event.type = SDL_EVENT_MOUSE_WHEEL;
+    event.wheel.windowID = editor;
+    event.wheel.direction = SDL_MOUSEWHEEL_FLIPPED;
+    event.wheel.y = 2.0F;
+    const bool accepted_scroll = QueueEditorInput(event, editor);
+
+    event = {};
+    event.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+    event.window.windowID = editor;
+    const bool accepted_focus = QueueEditorInput(event, editor);
+
+    bool ctrl = false, undo_key = false, wrong_key = false, click = false, point = false, scroll = false, unfocused = false;
+    int characters = 0;
+    for (const auto& queued : events)
+    {
+        if (queued.Type == ImGuiInputEventType_Key && queued.Key.Down)
+        {
+            ctrl |= queued.Key.Key == ImGuiMod_Ctrl;
+            undo_key |= queued.Key.Key == ImGuiKey_Z;
+            wrong_key |= queued.Key.Key == ImGuiKey_Y;
+        }
+        if (queued.Type == ImGuiInputEventType_Text && queued.Text.Char == 0x67e5) ++characters;
+        if (queued.Type == ImGuiInputEventType_MousePos)
+            point |= queued.MousePos.PosX == 31.0F && queued.MousePos.PosY == 47.0F;
+        if (queued.Type == ImGuiInputEventType_MouseButton)
+            click |= queued.MouseButton.Button == 1 && queued.MouseButton.Down;
+        if (queued.Type == ImGuiInputEventType_MouseWheel)
+            scroll |= queued.MouseWheel.WheelY == -2.0F;
+        if (queued.Type == ImGuiInputEventType_Focus) unfocused |= !queued.AppFocused.Focused;
+    }
+    const bool ok = accepted_key && rejected_other_window && accepted_text && accepted_click && accepted_scroll &&
+        accepted_focus && ctrl && undo_key && !wrong_key && characters == 1 && click && point && scroll && unfocused;
+    ImGui::DestroyContext();
+    if (ok) std::cout << "SDL editor input: logical Ctrl+Z, UTF-8/window filtering, click, flipped wheel and focus loss passed\n";
+    return ok ? 0 : 1;
+}

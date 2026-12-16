@@ -17,6 +17,13 @@ add_library(fate_native_imgui_core STATIC ${fate_imgui_sources})
 target_include_directories(fate_native_imgui_core SYSTEM PUBLIC "${fate_imgui_build}"
     PRIVATE "${FATE_BGFX_SOURCE_DIR}/3rdparty")
 
+add_library(fate_native_editor_input STATIC src/editor_sdl_input.cpp)
+target_include_directories(fate_native_editor_input PUBLIC src)
+target_link_libraries(fate_native_editor_input PUBLIC fate_native_imgui_core SDL3::SDL3)
+add_executable(fate_native_editor_input_test tests/editor_sdl_input_test.cpp)
+target_link_libraries(fate_native_editor_input_test PRIVATE fate_native_editor_input)
+add_test(NAME fate_native_editor_input COMMAND fate_native_editor_input_test)
+
 # Register the GPU integration probe only with the explicit Vulkan test suite.
 # The production host does not link these UI assets until it uses the editor.
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
