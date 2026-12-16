@@ -82,3 +82,7 @@
 ### Docking 依赖兼容性探针
 
 现有 bgfx 固定提交 `61b4c8ba29208d443000a970c15680b58a38b6e4` 携带 Dear ImGui 1.93.1 WIP docking（MIT，`3rdparty/dear-imgui/LICENSE.txt`）。该版本的头文件会无条件包括其同目录 `imconfig.h`，不能仅用 `IMGUI_USER_CONFIG` 消除其示例扩展。隔离探针只把四个核心源文件及内部头复制进构建目录，保留原包不改；采用项目自己的最小 imconfig，包含固定的 bgfx STB 头（实现保持局部链接）。真实编译并创建字体图集、运行 DockSpace、确认 Scene 窗口已停靠且生成 6 索引的外部图像命令。探针使用代用图像 ID，不等于真实纹理被采样或桌面运行。暂未将新依赖集成到正式目标。
+
+### 标准 CMake 自动重建复核
+
+基线 `0c23caf` 的原自动工作目录单会话运行 `cmake --build`，Ninja 报旧数据恢复并重编依赖、`native_session.cpp`、`scene_renderer.cpp`。自动链接得到与受控正确版本完全相同的 `0ffbbe15ea21`，CTest 8/8，两项 Vulkan 测试各连续通过 10 次。原错误产物保留。此为原目录的标准自动重建，未调用手工链接，但不是全新机器/目录的交叉平台发行验收。
