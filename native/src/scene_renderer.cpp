@@ -325,7 +325,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
         camera_.target[1]-camera_.eye[1],camera_.target[2]-camera_.eye[2]} : std::array{0.F,-1.F,0.F};
     const auto submit_character = [&](bool transparent) {
         character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent, character_eye_detail_enabled_,character_hair_detail_enabled_,character_face_detail_enabled_,perspective,
-            [this](const float* color,const char* semantic,const char* region) { BindColor(color,semantic,region); });
+            [this](const float* color,const char* semantic,const char* region) { BindColor(color,semantic,region,true); });
     };
     if (display_scene && draw_character_) submit_character(false);
     if (player_ && ((display_scene && !character_represents_player_) || (!display_scene && camera_probe_)))
@@ -336,7 +336,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
     if (anime_enabled_ && outline_enabled_)
     {
         if (display_scene && draw_character_ && has_stencil)
-            character_.SubmitOutline(view,character_position_,character_yaw_,width,height,light_direction_,actor_outline_style_);
+            character_.SubmitOutline(view,character_position_,character_yaw_,width,height,ActorLightDirection(),actor_outline_style_);
         for (std::size_t door = 0; door < visible_doors; ++door) DrawOutline(view, width, height, doors_[door], door_half_size);
         if (player_ && display_scene && !character_represents_player_)
         {
@@ -509,6 +509,8 @@ void SceneRenderer::ApplyFidelity(const NativeFidelityProfile& profile)
     SetCharacterHairDetailEnabled(profile.hair);
     SetCharacterFaceDetailEnabled(profile.face);
     SetRampLightDirection(profile.key_light);
+    actor_light_direction_.reset();
+    SetActorKeyLight(profile.actor_key_light);
 }
 
 bool SceneRenderer::SetAnimeEnabled(bool enabled)
@@ -532,12 +534,23 @@ bool SceneRenderer::SetRampLightDirection(const std::array<float,3>& direction)
     return true;
 }
 
-void SceneRenderer::BindColor(const float* color, const char* semantic, const char* region) const
+bool SceneRenderer::SetActorKeyLight(std::optional<std::array<float,3>> direction)
+{
+    if (!direction) { actor_light_direction_.reset(); return true; }
+    const auto [x,y,z]=*direction;
+    const auto length=std::hypot(x,y,z);
+    if (!std::isfinite(length) || length<0.001F) return false;
+    actor_light_direction_=std::array{x/length,y/length,z/length};
+    return true;
+}
+
+void SceneRenderer::BindColor(const float* color, const char* semantic,const char* region,bool actor) const
 {
     static const AnimeRamp neutral;
     const auto& ramp = anime_enabled_ ? profile_->ForMaterial(semantic,region) : neutral;
     const float options[]{static_cast<float>(ramp.count), ramp.antialias ? 1.0F : 0.0F, 0, 0};
-    const float light[]{light_direction_[0],light_direction_[1],light_direction_[2],0};
+    const auto& direction=actor ? ActorLightDirection() : light_direction_;
+    const float light[]{direction[0],direction[1],direction[2],0};
     bgfx::setUniform(geometry_color_, color);
     bgfx::setUniform(ramp_light_, light);
     bgfx::setUniform(ramp_options_, options);

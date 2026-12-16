@@ -4,6 +4,7 @@
 
 #include <array>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -49,4 +50,5 @@ struct NativeFidelityProfile
     std::string signed_preset_sha256;
     std::string signed_ramp_sha256;
     unsigned viewport_samples = 1;
+    std::optional<std::array<float,3>> actor_key_light = std::nullopt;
 };

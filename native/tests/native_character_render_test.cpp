@@ -173,6 +173,103 @@ bool VerifyHairMips(const NativeProject& project)
     return changed>40 && leaked==0 && stable_new<stable_old && exact_repeat;
 }
 
+bool VerifyActorLight(const NativeProject& project,const NativeProject& alternate)
+{
+    if (!project.character || !project.character_motion || project.bricks.empty() ||
+        !project.active_fidelity || !alternate.active_fidelity) return false;
+    const auto& room=*project.SelectedFidelity();
+    const auto& separated=*alternate.SelectedFidelity();
+    if (room.actor_key_light || !separated.actor_key_light || !room.face || !room.hair || !room.outlines ||
+        room.key_light!=separated.key_light || room.signed_ramp_sha256!=separated.signed_ramp_sha256)
+        return false;
+    auto face=*project.character;
+    auto hair=*project.character;
+    unsigned skin_slots=0,hair_slots=0;
+    for (std::size_t i=0;i<face.materials.size();++i)
+    {
+        auto& skin_slot=face.materials[i];
+        if (skin_slot.region=="Face" && skin_slot.semantic=="Skin")
+        {
+            skin_slot.base_color[0]*=0.2F;
+            ++skin_slots;
+        }
+        auto& hair_slot=hair.materials[i];
+        if (hair_slot.semantic=="Hair")
+        {
+            hair_slot.base_color[0]+=0.42F;
+            ++hair_slots;
+        }
+    }
+    if (!skin_slots || !hair_slots) return false;
+    SceneViewportTarget target;
+    SceneRenderer actor,background,face_marker,hair_marker;
+    const auto p=project.character_position;
+    NativeCharacterMotion pose;
+    if (!pose.Initialize(*project.character,*project.character_motion)) return false;
+    for (auto* scene : {&actor,&background,&face_marker,&hair_marker})
+        if (!scene->Initialize(project.geometry,false)) return false;
+    if (!actor.SetCharacter(*project.character,p) || !face_marker.SetCharacter(face,p) || !hair_marker.SetCharacter(hair,p))
+        return false;
+    const float front=project.character->faces_negative_z?-1.F:1.F;
+    std::size_t skin_changed=0,hair_changed=0,outline_changed=0,environment_changed=0,actor_changed=0;
+    for (unsigned n=0;n<3;++n)
+    {
+        const float f=n/2.F;
+        const CameraPlacement camera{{p[0]+0.24F*f,p[1]+1.48F,p[2]+front*(0.74F+1.95F*f)},
+            {p[0],p[1]+1.38F-0.45F*f,p[2]},true};
+        const auto door=PoseFromDoorHinge(project.bricks[0].position,false);
+        for (auto* scene : {&actor,&background,&face_marker,&hair_marker})
+        {
+            scene->SetCamera(camera);
+            if (!scene->SetDoorPose(door)) return false;
+        }
+        if (!pose.SampleLoop((n+1)*project.character_motion->duration_seconds/4.F)) return false;
+        for (auto* scene : {&actor,&face_marker,&hair_marker})
+            if (!scene->SetCharacterPose(pose.WorldPose())) return false;
+
+        for (auto* scene : {&actor,&background,&face_marker,&hair_marker}) scene->ApplyFidelity(room);
+        const auto a=Capture(actor,target),empty=Capture(background,target);
+        background.SetOutlineEnabled(false);
+        const auto empty_uninked=Capture(background,target);
+        actor.SetOutlineEnabled(false);face_marker.SetOutlineEnabled(false);hair_marker.SetOutlineEnabled(false);
+        const auto a_uninked=Capture(actor,target),base_skin=Capture(face_marker,target),base_hair=Capture(hair_marker,target);
+        for (auto* scene : {&actor,&background,&face_marker,&hair_marker}) scene->ApplyFidelity(separated);
+        const auto b=Capture(actor,target),empty_other=Capture(background,target);
+        actor.SetOutlineEnabled(false);face_marker.SetOutlineEnabled(false);hair_marker.SetOutlineEnabled(false);
+        const auto b_uninked=Capture(actor,target),new_skin=Capture(face_marker,target),new_hair=Capture(hair_marker,target);
+        actor.ApplyFidelity(room);
+        if (a.empty() || empty_other!=empty || Capture(actor,target)!=a) return false;
+        for (const auto* image : {&b,&empty,&empty_uninked,&a_uninked,&b_uninked,&base_skin,&base_hair,&new_skin,&new_hair})
+            if (image->size()!=a.size()) return false;
+        for (std::size_t i=0;i<a.size();++i)
+        {
+            if (a[i]==b[i]) continue;
+            ++actor_changed;
+            const auto x=static_cast<int>(i%width),y=static_cast<int>(i/width);
+            bool support=false;
+            // Compare against a separately drawn room with outline disabled.
+            // Allow only the wrapped actor coverage and its maximum ink reach.
+            for (int dy=-6;dy<=6 && !support;++dy)
+            for (int dx=-6;dx<=6;++dx)
+            {
+                if (x+dx<0 || x+dx>=width || y+dy<0 || y+dy>=height) continue;
+                const auto j=std::size_t(y+dy)*width+x+dx;
+                if (a_uninked[j]!=empty_uninked[j] || b_uninked[j]!=empty_uninked[j]) {support=true; break;}
+            }
+            environment_changed+=!support;
+            const bool body_diff=a_uninked[i]!=b_uninked[i];
+            skin_changed+=body_diff && (base_skin[i]!=a_uninked[i] || new_skin[i]!=b_uninked[i]);
+            hair_changed+=body_diff && (base_hair[i]!=a_uninked[i] || new_hair[i]!=b_uninked[i]);
+            const bool old_ink=a[i]!=a_uninked[i],new_ink=b[i]!=b_uninked[i];
+            outline_changed+=old_ink!=new_ink && a_uninked[i]==b_uninked[i];
+        }
+    }
+    std::cout << "Signed independent actor key: scene unchanged without actor; " << actor_changed << " actor changes, Face "
+        << skin_changed << ", Hair " << hair_changed << ", silhouette ink " << outline_changed
+        << ", unintended environment pixels " << environment_changed << "; legacy restored byte for byte.\n";
+    return actor_changed>500 && skin_changed>40 && hair_changed>20 && outline_changed>8 && environment_changed==0;
+}
+
 bool VerifyWalkCoverage(const NativeProject& single, const NativeProject& four)
 {
     if (!single.character || !single.character_motion || !single.active_fidelity || !four.active_fidelity)
@@ -496,17 +593,18 @@ int main(int argc,char** argv)
     const bool face_fill = argc == 3 && std::string_view(argv[2]) == "--face-fill";
     const bool hair_mips = argc == 3 && std::string_view(argv[2]) == "--hair-mips";
     const bool coverage = argc == 4 && std::string_view(argv[2]) == "--walk-coverage";
-    if (argc != 2 && !face_fill && !hair_mips && !coverage) return 1;
+    const bool light = argc == 4 && std::string_view(argv[2]) == "--actor-light";
+    if (argc != 2 && !face_fill && !hair_mips && !coverage && !light) return 1;
     std::string error;
     auto project = LoadNativeProject(argv[1],error);
     if (!project) { std::cerr << error << '\n'; return 2; }
-    auto opted = coverage ? LoadNativeProject(argv[3],error) : std::nullopt;
-    if (coverage && !opted) { std::cerr << error << '\n'; return 2; }
+    auto opted = (coverage || light) ? LoadNativeProject(argv[3],error) : std::nullopt;
+    if ((coverage || light) && !opted) { std::cerr << error << '\n'; return 2; }
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 3;
-    const auto ok = bgfx::getRendererType() == init.type && (coverage ? VerifyWalkCoverage(*project,*opted) :
+    const auto ok = bgfx::getRendererType() == init.type && (light ? VerifyActorLight(*project,*opted) : coverage ? VerifyWalkCoverage(*project,*opted) :
         face_fill ? VerifyFaceFill(*project) : hair_mips ? VerifyHairMips(*project) : Verify(*project));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::shutdown();

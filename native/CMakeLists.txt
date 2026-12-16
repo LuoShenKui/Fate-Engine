@@ -561,6 +561,13 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             set(FATE_NATIVE_TEST_SHINO_WALK "" CACHE FILEPATH "Optional offline-retargeted CC0 Mesh2Motion Walk")
             if(FATE_NATIVE_TEST_SHINO_WALK)
+                add_test(NAME fate_native_vulkan_actor_key_light
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-key-light"
+                        "-DACTOR_LIGHT=$<TARGET_FILE:fate_native_character_render_test>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_actor_key_light PROPERTIES TIMEOUT 75 LABELS graphics)
                 add_test(NAME fate_native_vulkan_editor_motion_preview
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-editor-motion-preview"
@@ -576,6 +583,14 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_shino_walk_coverage PROPERTIES TIMEOUT 60 LABELS graphics)
                 if(Python3_Interpreter_FOUND)
+                    add_test(NAME fate_native_look_actor_light_review
+                        COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                            "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-look-actor-light-review"
+                            "-DLIGHT_REVIEW=${Python3_EXECUTABLE}" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
+                            "-DACTOR_LIGHT=$<TARGET_FILE:fate_native_character_render_test>"
+                            "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}" "-DFIDELITY=1"
+                            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                    set_tests_properties(fate_native_look_actor_light_review PROPERTIES TIMEOUT 120 LABELS review)
                     add_test(NAME fate_native_look_coverage_review
                         COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                             "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-look-coverage-review"

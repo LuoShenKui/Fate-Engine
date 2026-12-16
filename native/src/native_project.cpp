@@ -274,6 +274,14 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                     flags.at("outline").get<bool>(),flags.at("eye").get<bool>(),
                     flags.at("hair").get<bool>(),flags.at("face").get<bool>(),{},
                     ref.at("sha256").get<std::string>(),preset.at("ramp_sha256").get<std::string>()};
+                if (preset.contains("actor_key_light"))
+                {
+                    const auto direction=ParsePosition(preset.at("actor_key_light"));
+                    const auto length=std::hypot(direction[0],direction[1],direction[2]);
+                    if (!std::isfinite(length) || length<0.001F)
+                        throw std::runtime_error("Native Fidelity actor key light must have a finite nonzero direction.");
+                    profile.actor_key_light=direction;
+                }
                 if (preset.contains("viewport_samples"))
                 {
                     const auto& samples = preset.at("viewport_samples");

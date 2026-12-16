@@ -67,6 +67,7 @@ public:
     bool SetAnimeEnabled(bool enabled);
     void SetRampLightY(float y);
     bool SetRampLightDirection(const std::array<float,3>& direction);
+    bool SetActorKeyLight(std::optional<std::array<float,3>> direction);
     bool AnimePixelsVerified() const;
     void SetOutlineEnabled(bool enabled);
     bool OutlinePixelsVerified(bool visible) const;
@@ -76,7 +77,11 @@ private:
     void Draw(bgfx::ViewId view, int width, int height, bool has_stencil = false) const;
     void ViewMatrices(int width, int height, bool perspective, float* view, float* projection) const;
     bool EnsureBoxMesh();
-    void BindColor(const float* color, const char* semantic, const char* region = "") const;
+    void BindColor(const float* color, const char* semantic, const char* region = "",bool actor = false) const;
+    const std::array<float,3>& ActorLightDirection() const
+    {
+        return actor_light_direction_ ? *actor_light_direction_ : light_direction_;
+    }
     void DrawOutline(bgfx::ViewId view, int width, int height, const DoorPose& pose,
         const std::array<float, 3>& half_size) const;
     void DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPose& pose,
@@ -97,6 +102,7 @@ private:
     unsigned viewport_samples_ = 1;
     float light_y_ = 0.5F;
     std::array<float,3> light_direction_{0.F,0.5F,0.8660254F};
+    std::optional<std::array<float,3>> actor_light_direction_;
     std::vector<DoorPose> doors_;
     struct DoorPulse
     {
