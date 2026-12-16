@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace
 {
@@ -24,6 +25,11 @@ NavigationMesh::~NavigationMesh()
 
 bool NavigationMesh::Bake(std::span<const float> vertices, std::span<const int> triangles)
 {
+    // Recast uses integer cell indices and allocates the grid before it can
+    // report an empty path. Keep arbitrary authored rooms within this single-tile budget.
+    if (vertices.size()/3 > 1000000U || triangles.size()/3 > 2000000U ||
+        !std::ranges::all_of(vertices,[](float coordinate) { return std::isfinite(coordinate) &&
+            std::abs(coordinate) <= 100000.F; })) return false;
     const int vertex_count = static_cast<int>(vertices.size() / 3);
     const int triangle_count = static_cast<int>(triangles.size() / 3);
     if (vertex_count < 3 || triangle_count == 0 || vertices.size() % 3 != 0 || triangles.size() % 3 != 0 ||
@@ -43,7 +49,13 @@ bool NavigationMesh::Bake(std::span<const float> vertices, std::span<const int> 
     config.maxEdgeLen = 80;
     config.maxVertsPerPoly = DT_VERTS_PER_POLYGON;
     rcCalcBounds(vertices.data(), vertex_count, config.bmin, config.bmax);
+    constexpr int max_axis_cells = 4096;
+    constexpr int max_grid_cells = 4*1024*1024;
+    if ((config.bmax[0]-config.bmin[0])/config.cs > max_axis_cells ||
+        (config.bmax[2]-config.bmin[2])/config.cs > max_axis_cells ||
+        (config.bmax[1]-config.bmin[1])/config.ch > RC_SPAN_MAX_HEIGHT) return false;
     rcCalcGridSize(config.bmin, config.bmax, config.cs, &config.width, &config.height);
+    if (config.width <= 0 || config.height <= 0 || config.width > max_grid_cells/config.height) return false;
 
     rcContext context(false);
     rcHeightfield solid;
@@ -124,7 +136,9 @@ bool NavigationMesh::Bake(std::span<const float> vertices, std::span<const int> 
 std::vector<NavigationMesh::Point> NavigationMesh::FindPath(const Point& start, const Point& goal) const
 {
     dtNavMeshQuery query;
-    if (mesh_ == nullptr || dtStatusFailed(query.init(mesh_, 2048)))
+    const auto finite = [](float value) { return std::isfinite(value); };
+    if (mesh_ == nullptr || !std::ranges::all_of(start,finite) || !std::ranges::all_of(goal,finite) ||
+        dtStatusFailed(query.init(mesh_, 2048)))
     {
         return {};
     }
@@ -158,7 +172,9 @@ std::vector<NavigationMesh::Point> NavigationMesh::FindPath(const Point& start, 
     const auto path_status = query.findPath(
         start_poly, goal_poly, nearest_start.data(), nearest_goal.data(), &filter,
         corridor.data(), &polygon_count, capacity);
-    if (dtStatusFailed(path_status) || polygon_count == 0 || corridor[polygon_count - 1] != goal_poly)
+    if (dtStatusFailed(path_status) || dtStatusDetail(path_status,DT_BUFFER_TOO_SMALL) ||
+        dtStatusDetail(path_status,DT_OUT_OF_NODES) || dtStatusDetail(path_status,DT_PARTIAL_RESULT) ||
+        polygon_count == 0 || corridor[polygon_count - 1] != goal_poly)
     {
         return {};
     }
