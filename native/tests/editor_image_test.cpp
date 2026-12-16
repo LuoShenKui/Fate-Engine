@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <cmath>
 #include <iostream>
 #include <vector>
 
@@ -13,7 +14,7 @@ constexpr bgfx::ViewId panel_view = 4, copy_view = 5;
 constexpr int panel_w = 640, panel_h = 400;
 using Pixel = std::array<std::uint8_t, 4>;
 
-bool RenderProjectImage(NativeEditSession& edit, int scene_w, int scene_h)
+bool RenderProjectImage(NativeEditSession& edit,int scene_w,int scene_h,bool linear_scene)
 {
     SceneRenderer renderer;
     SceneViewportTarget scene, panel;
@@ -33,7 +34,7 @@ bool RenderProjectImage(NativeEditSession& edit, int scene_w, int scene_h)
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     io.IniFilename = nullptr;
     io.DisplaySize = {panel_w, panel_h};
-    const auto texture_id = EditorImguiRenderer::TextureId(color);
+    const auto texture_id = EditorImguiRenderer::TextureId(color,linear_scene);
     ImVec2 corner{};
     bool docked = false;
     for (int f = 0; f < 3; ++f)
@@ -76,17 +77,31 @@ bool RenderProjectImage(NativeEditSession& edit, int scene_w, int scene_h)
     bgfx::destroy(panel_read);
     const int x0 = static_cast<int>(corner.x), y0 = static_cast<int>(corner.y);
     if (!read_ok || !docked || !submitted || x0 < 1 || y0 < 1 || x0 + scene_w > panel_w || y0 + scene_h > panel_h) return false;
-    int differences = 0;
+    int differences = 0, presentation_changes = 0;
     for (int y = 0; y < scene_h; ++y)
         for (int x = 0; x < scene_w; ++x)
-            differences += a[y * scene_w + x] != b[(y0 + y) * panel_w + x0 + x];
+        {
+            auto expected = a[y * scene_w + x];
+            const auto actual = b[(y0 + y) * panel_w + x0 + x];
+            if (linear_scene)
+                for (std::size_t ch=0; ch<3; ++ch)
+                {
+                    const auto v = float(expected[ch])/255.F;
+                    const auto srgb = v <= 0.0031308F ? v*12.92F : 1.055F*std::pow(v,1.F/2.4F)-0.055F;
+                    expected[ch] = static_cast<std::uint8_t>(std::lround(255.F*srgb));
+                }
+            differences += actual != expected;
+            presentation_changes += actual != a[y * scene_w + x];
+        }
     const bool known_gap = a[scene_h / 2 * scene_w + scene_w / 2] == Pixel{38,52,69,255};
     std::cout << "Docked Fate texture " << scene_w << 'x' << scene_h << " at " << x0 << ',' << y0
-              << "; pixel differences=" << differences << "; known gap=" << known_gap << '\n';
+              << "; transfer=" << linear_scene << ", errors=" << differences << ", encoded pixels="
+              << presentation_changes << "; known gap=" << known_gap << '\n';
     const bool font_visible = std::any_of(b.begin(), b.begin() + y0 * panel_w, [](const Pixel& pixel) {
         return pixel[0] >= 200 && pixel[1] >= 200 && pixel[2] >= 200;
     });
-    return differences == 0 && known_gap && font_visible;
+    return differences == 0 && known_gap && font_visible &&
+        (linear_scene ? presentation_changes > 300 : presentation_changes == 0);
 }
 }
 
@@ -99,7 +114,8 @@ int main(int argc, char** argv)
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
-    const auto ok = RenderProjectImage(*edit, 143, 91) && RenderProjectImage(*edit, 97, 137);
+    const auto ok = RenderProjectImage(*edit,143,91,false) && RenderProjectImage(*edit,143,91,true) &&
+        RenderProjectImage(*edit,97,137,true);
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(panel_view);
     bgfx::shutdown();

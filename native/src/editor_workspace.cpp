@@ -247,7 +247,7 @@ void EditorWorkspace::Draw()
                 const auto mouse = ImGui::GetMousePos();
                 const auto corner = ImGui::GetItemRectMin();
                 const auto end = ImGui::GetItemRectMax();
-                ImGui::GetWindowDrawList()->AddImage(ImTextureRef(EditorImguiRenderer::TextureId(texture)),
+                ImGui::GetWindowDrawList()->AddImage(ImTextureRef(EditorImguiRenderer::TextureId(texture,true)),
                     corner,end,{0, flip ? 1.0F : 0.0F},{1, flip ? 0.0F : 1.0F});
                 const std::array panel{corner.x,corner.y,end.x,end.y};
                 const bool inside = mouse.x >= corner.x && mouse.y >= corner.y &&

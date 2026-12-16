@@ -7,15 +7,23 @@
 #include <cmath>
 #include <cstring>
 
-ImTextureID EditorImguiRenderer::TextureId(bgfx::TextureHandle texture)
+namespace
 {
-    return bgfx::isValid(texture) ? static_cast<ImTextureID>(texture.idx) + 1 : ImTextureID_Invalid;
+constexpr ImTextureID linear_scene_bit = ImTextureID{1} << 16;
+constexpr ImTextureID handle_bits = linear_scene_bit - 1;
+}
+
+ImTextureID EditorImguiRenderer::TextureId(bgfx::TextureHandle texture,bool linear_scene)
+{
+    return bgfx::isValid(texture) ?
+        (static_cast<ImTextureID>(texture.idx) + 1) | (linear_scene ? linear_scene_bit : 0) : ImTextureID_Invalid;
 }
 
 EditorImguiRenderer::~EditorImguiRenderer()
 {
     if (bgfx::isValid(font_)) bgfx::destroy(font_);
     if (bgfx::isValid(sampler_)) bgfx::destroy(sampler_);
+    if (bgfx::isValid(display_transfer_)) bgfx::destroy(display_transfer_);
     if (bgfx::isValid(program_)) bgfx::destroy(program_);
 }
 
@@ -32,6 +40,7 @@ bool EditorImguiRenderer::Initialize()
     }
     program_ = bgfx::createProgram(vs, fs, true);
     sampler_ = bgfx::createUniform("s_editorImage", bgfx::UniformType::Sampler);
+    display_transfer_ = bgfx::createUniform("u_editorDisplayTransfer",bgfx::UniformType::Vec4);
     auto& io = ImGui::GetIO();
     unsigned char* pixels{};
     int w{}, h{};
@@ -39,7 +48,7 @@ bool EditorImguiRenderer::Initialize()
     const auto limit = bgfx::getCaps()->limits.maxTextureSize;
     if (!pixels || w <= 0 || h <= 0 || static_cast<unsigned>(w) > limit || static_cast<unsigned>(h) > limit ||
         static_cast<std::uint64_t>(w) * h * 4 > UINT32_MAX ||
-        !bgfx::isValid(program_) || !bgfx::isValid(sampler_)) return false;
+        !bgfx::isValid(program_) || !bgfx::isValid(sampler_) || !bgfx::isValid(display_transfer_)) return false;
     font_ = bgfx::createTexture2D(w, h, false, 1, bgfx::TextureFormat::RGBA8,
         BGFX_TEXTURE_NONE, bgfx::copy(pixels, static_cast<std::uint32_t>(w * static_cast<std::uint64_t>(h) * 4)));
     if (!bgfx::isValid(font_)) return false;
@@ -75,8 +84,9 @@ bool EditorImguiRenderer::Submit(const ImDrawData& data, bgfx::ViewId view, std:
         {
             // The host does not register custom rendering callbacks.
             if (cmd.UserCallback || !cmd.ElemCount) continue;
-            const auto id = cmd.GetTexID();
-            if (!id || id >= UINT16_MAX + ImTextureID{1} ||
+            const auto tag = cmd.GetTexID();
+            const auto id = tag & handle_bits;
+            if (!id || (tag & ~(handle_bits | linear_scene_bit)) ||
                 cmd.VtxOffset >= static_cast<unsigned>(list->VtxBuffer.Size) ||
                 cmd.IdxOffset > static_cast<unsigned>(list->IdxBuffer.Size) ||
                 cmd.ElemCount > static_cast<unsigned>(list->IdxBuffer.Size) - cmd.IdxOffset) return false;
@@ -88,6 +98,8 @@ bool EditorImguiRenderer::Submit(const ImDrawData& data, bgfx::ViewId view, std:
             bgfx::setScissor(left, top, right - left, bottom - top);
             bgfx::setVertexBuffer(0, &vb, cmd.VtxOffset, list->VtxBuffer.Size - cmd.VtxOffset);
             bgfx::setIndexBuffer(&ib, cmd.IdxOffset, cmd.ElemCount);
+            const float transfer[]{(tag & linear_scene_bit) ? 1.F : 0.F,0.F,0.F,0.F};
+            bgfx::setUniform(display_transfer_,transfer);
             bgfx::setTexture(0, sampler_, bgfx::TextureHandle{static_cast<std::uint16_t>(id - 1)},
                 BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT);
             bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A |
