@@ -69,13 +69,19 @@ std::string DigestFile(const path& file)
 }
 }
 
-NativeBundle::NativeBundle(const path& root) : root_(std::filesystem::canonical(root))
+NativeBundle::NativeBundle(const path& root, std::string* manifest_sha256) : root_(std::filesystem::canonical(root))
 {
     const auto manifest=ResolveRegular("bundle.json");
     if (std::filesystem::file_size(manifest)>manifest_limit) throw std::runtime_error("bundle.json exceeds size limit");
     std::ifstream input(manifest,std::ios::binary);
     if (!input) throw std::runtime_error("cannot open bundle.json");
-    const auto data=nlohmann::json::parse(input);
+    // Bound the actual read and hash the very bytes used for parsing, not a second read.
+    std::string bytes(static_cast<std::size_t>(manifest_limit)+1, '\0');
+    input.read(bytes.data(),static_cast<std::streamsize>(bytes.size()));
+    if (input.bad() || !input.eof()) throw std::runtime_error("bundle.json could not be read within its size limit");
+    bytes.resize(static_cast<std::size_t>(input.gcount()));
+    if (manifest_sha256) *manifest_sha256=picosha2::hash256_hex_string(bytes.begin(),bytes.end());
+    const auto data=nlohmann::json::parse(bytes);
     const auto& entries=data.at("files");
     if (data.at("format")!=1 || !entries.is_array() || entries.empty() || entries.size()>entry_limit)
         throw std::runtime_error("bundle.json has an unsupported format or file count");

@@ -1,5 +1,6 @@
 #include "app_paths.h"
 #include "native_bundle.h"
+#include "native_bundle_receipt.h"
 #include "native_session.h"
 #include "look_capture.h"
 #include "native_window.h"
@@ -18,10 +19,11 @@
 int RunNativeEditor(const char* path);
 #endif
 
-int main(int argc, char** argv)
+namespace
 {
-    std::cout << std::unitbuf;
-    std::cerr << std::unitbuf;
+using Receipt = NativeBundleReceipt;
+int Run(int argc, char** argv, Receipt* receipt)
+{
     std::string_view mode = argc > 1 ? argv[1] : "";
     if (mode == "--edit-project" && argc == 3)
     {
@@ -39,6 +41,7 @@ int main(int argc, char** argv)
     std::string bundled_project;
     std::unique_ptr<NativeBundle> bundle;
     const char* project_file = argc >= 3 ? argv[2] : nullptr;
+    if (receipt) receipt->Begin(Receipt::FileIntegrity,"portable bundle integrity was not established");
     const bool bundle_headless=argc==2 && mode=="--smoke-bundle-headless";
     const bool explicit_bundle = argc == 2 && (mode == "--check-bundle" || mode == "--smoke-bundle" || bundle_headless);
     if (argc == 1 || explicit_bundle)
@@ -48,17 +51,29 @@ int main(int argc, char** argv)
         {
             try
             {
-                bundle=std::make_unique<NativeBundle>(std::filesystem::u8path(root));
+                bundle=std::make_unique<NativeBundle>(std::filesystem::u8path(root),receipt ? &receipt->manifest_sha256 : nullptr);
+                if (receipt)
+                {
+                    receipt->file_count=bundle->FileCount();
+                    receipt->Pass(Receipt::FileIntegrity);
+                }
                 const auto u=bundle->ProjectPath().u8string();
                 bundled_project.assign(u.begin(),u.end());
             }
             catch (const std::exception& failure)
             {
+                if (receipt) receipt->diagnostic=failure.what();
                 std::cerr << "Bundle integrity check failed: " << failure.what() << '\n';
                 return EXIT_FAILURE;
             }
         }
-        else bundled_project=BundledProjectPath(); // Legacy macOS Resources layout.
+        else if (!receipt) bundled_project=BundledProjectPath(); // Legacy macOS Resources layout.
+        if (receipt && !bundle)
+        {
+            receipt->diagnostic="no portable bundle.json was found beside this runtime";
+            std::cerr << receipt->diagnostic << '\n';
+            return EXIT_FAILURE;
+        }
         if (!bundled_project.empty())
         {
             project_file=bundled_project.c_str();
@@ -74,7 +89,7 @@ int main(int argc, char** argv)
     }
 
     const bool headless_smoke = (argc == 3 || bundle_headless) && mode == "--smoke-project-headless";
-    if (headless_smoke && GetRequestedRenderer() != bgfx::RendererType::Vulkan)
+    if (!receipt && headless_smoke && GetRequestedRenderer() != bgfx::RendererType::Vulkan)
     {
         std::cerr << "Headless project smoke requires the Vulkan backend.\n";
         return EXIT_FAILURE;
@@ -106,10 +121,12 @@ int main(int argc, char** argv)
     if (project_mode)
     {
         std::string error;
+        if (receipt) receipt->Begin(Receipt::ProjectClosure,"packaged project did not load");
         project = bundle ? LoadNativeProjectWithFileAccess(project_file,error,*bundle) :
             LoadNativeProject(project_file,error);
         if (!project)
         {
+            if (receipt) receipt->diagnostic=error;
             std::cerr << project_file << ": " << error << '\n';
             return EXIT_FAILURE;
         }
@@ -118,11 +135,18 @@ int main(int argc, char** argv)
             try { bundle->CheckProjectClosure(); }
             catch (const std::exception& failure)
             {
+                if (receipt) receipt->diagnostic=failure.what();
                 std::cerr << "Bundle verification failed: " << failure.what() << '\n';
                 return EXIT_FAILURE;
             }
             std::cout << "Fate bundle verified " << bundle->FileCount()
                 << " file hashes and the exact project dependency closure.\n";
+        }
+        if (receipt)
+        {
+            receipt->recipe=project->recipe_id;
+            receipt->asset=project->asset_id;
+            receipt->Pass(Receipt::ProjectClosure);
         }
         std::cout << "Fate Recipe " << project->recipe_id << " loaded asset " << project->asset_id
                   << " and " << project->bricks.size() << " verified Brick instance(s).\n";
@@ -170,6 +194,7 @@ int main(int argc, char** argv)
                      "       fate_native_room --edit-project PROJECT.json\n"
                      "       fate_native_room --check-save PROJECT.json SNAPSHOT.json\n"
                      "       fate_native_room [--check-bundle | --smoke-bundle | --smoke-bundle-headless]\n"
+                     "       fate_native_room [--check-bundle | --smoke-bundle-headless] --receipt NEW_FILE.json\n"
                      "       fate_native_room [--capture-looks | --capture-look-motion | --capture-look-orbit] PROJECT.json NEW_DIRECTORY (Vulkan)\n";
         return EXIT_FAILURE;
     }
@@ -193,6 +218,7 @@ int main(int argc, char** argv)
                 std::cout << "Rust World Kernel restored a disk snapshot in a new process.\n";
                 return EXIT_SUCCESS;
             }
+            if (receipt) receipt->Begin(Receipt::WorldKernel,"Rust World Kernel could not start");
             world_kernel = std::make_unique<WorldKernel>();
             if (!world_kernel->Start(*project))
             {
@@ -200,13 +226,21 @@ int main(int argc, char** argv)
             }
             if (smoke_test || check_world)
             {
+                if (receipt) receipt->Begin(Receipt::WorldKernel,"Rust World Kernel door or snapshot verification failed");
                 if (!VerifyWorldKernel(*world_kernel, *first_door->locked))
                 {
                     std::cerr << "Rust World Kernel door or snapshot verification failed.\n";
                     return EXIT_FAILURE;
                 }
+                if (receipt) receipt->Pass(Receipt::WorldKernel);
                 std::cout << "Rust World Kernel verified denial, unlock, interaction, and snapshot replay.\n";
             }
+        }
+        if (!world_kernel && receipt)
+        {
+            receipt->diagnostic="packaged project has no World Kernel door to verify";
+            std::cerr << receipt->diagnostic << '\n';
+            return EXIT_FAILURE;
         }
         if (check_world || check_save)
         {
@@ -215,6 +249,46 @@ int main(int argc, char** argv)
     }
 
     if (project) geometry = std::move(project->geometry);
-    return RunNativeSession(project, geometry, door_brick, std::move(world_kernel),
-        project_mode ? project_file : nullptr, smoke_test, headless_smoke);
+    if (receipt)
+    {
+        if (GetRequestedRenderer()!=bgfx::RendererType::Vulkan)
+        {
+            receipt->diagnostic="headless project smoke requires the Vulkan backend";
+            std::cerr << receipt->diagnostic << '\n';
+            return EXIT_FAILURE;
+        }
+        receipt->Begin(Receipt::GraphicsSmoke,"offscreen smoke did not pass its runtime assertions; see process output");
+    }
+    const auto result=RunNativeSession(project, geometry, door_brick, std::move(world_kernel),
+        project_mode ? project_file : nullptr, smoke_test, headless_smoke, receipt ? &receipt->smoke : nullptr);
+    if (receipt && result==EXIT_SUCCESS) receipt->Pass(Receipt::GraphicsSmoke);
+    return result;
+}
+}
+
+int main(int argc, char** argv)
+{
+    std::cout << std::unitbuf;
+    std::cerr << std::unitbuf;
+    const std::string_view mode=argc>1 ? argv[1] : "";
+    if (argc!=4 || std::string_view(argv[2])!="--receipt" ||
+        (mode!="--check-bundle" && mode!="--smoke-bundle-headless"))
+        return Run(argc,argv,nullptr);
+    try
+    {
+        Receipt receipt(std::filesystem::u8path(argv[3]),mode);
+        auto result=EXIT_FAILURE;
+        try { result=Run(2,argv,&receipt); }
+        catch (const std::exception& failure)
+        {
+            receipt.diagnostic=failure.what();
+            std::cerr << receipt.diagnostic << '\n';
+        }
+        return receipt.Finish(result);
+    }
+    catch (const std::exception& failure)
+    {
+        std::cerr << "Bundle receipt: " << failure.what() << '\n';
+        return EXIT_FAILURE;
+    }
 }

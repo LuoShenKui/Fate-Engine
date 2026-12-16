@@ -31,7 +31,7 @@
 int RunNativeSession(
     const std::optional<NativeProject>& project, const std::optional<SceneGeometry>& geometry,
     const ProjectBrick* door_brick, std::unique_ptr<WorldKernel> world_kernel,
-    const char* project_path, bool smoke_test, bool headless_smoke)
+    const char* project_path, bool smoke_test, bool headless_smoke, NativeSmokeEvidence* evidence)
 {
     // SDL_MAIN_HANDLED 表示应用自行提供 main()；SDL3 不需要旧版 SDL_SetMainReady()。
 #if defined(__APPLE__)
@@ -109,6 +109,7 @@ int RunNativeSession(
     {
         std::cerr << "Could not bring the Native Room window forward: " << SDL_GetError() << '\n';
     }
+    if (evidence) evidence->backend=bgfx::getRendererName(bgfx::getRendererType());
     std::cout << "Fate Native Room GPU bootstrap started.\n";
     std::cout << "Actual renderer: " << bgfx::getRendererName(bgfx::getRendererType()) << '\n';
     if (headless_smoke)
@@ -597,6 +598,7 @@ int RunNativeSession(
         running = door_ok && world.progress() && physics_ok && (!smoke_test || smoke_frames < smoke_frame_count);
     }
 
+    if (evidence) evidence->frames=static_cast<unsigned>(smoke_frames);
     const bool final_style_verified = !renderer || (has_player ? completed_style_check :
         (ramp ? renderer->AnimePixelsVerified() && (!world_kernel || renderer->OutlinePixelsVerified(true))
               : renderer->GapPixelsVerified()));

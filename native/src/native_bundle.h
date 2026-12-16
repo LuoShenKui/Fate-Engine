@@ -8,7 +8,7 @@
 class NativeBundle final : public NativeProjectFileAccess
 {
 public:
-    explicit NativeBundle(const std::filesystem::path& root);
+    explicit NativeBundle(const std::filesystem::path& root, std::string* manifest_sha256 = nullptr);
     const std::filesystem::path& ProjectPath() const { return project_; }
     std::size_t FileCount() const { return files_.size(); }
     void BeforeRead(const std::filesystem::path& file) override;
