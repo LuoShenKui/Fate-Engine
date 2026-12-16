@@ -421,12 +421,15 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             throw std::runtime_error(asset_path.string() + ": unsupported GLB asset metadata or compatibility");
         }
         const auto glb_path = Resolve(asset_path, runtime.at("entry").get<std::string>());
-        if (runtime.at("sha256") != Sha256(glb_path))
+        // Keep a single immutable runtime snapshot: the bytes that pass the
+        // asset digest gate must be the bytes cgltf decodes into room geometry.
+        const auto glb_bytes = ReadNativeSourceFile(glb_path);
+        result.scene_runtime_sha256 = picosha2::hash256_hex_string(glb_bytes.begin(),glb_bytes.end());
+        if (runtime.at("sha256") != result.scene_runtime_sha256)
         {
-            throw std::runtime_error(glb_path.string() + ": GLB checksum mismatch");
+            throw std::runtime_error(glb_path.string() + ": GLB checksum mismatch; import a new verified asset revision");
         }
-        const auto utf8_path = glb_path.u8string();
-        auto geometry = LoadGlbGeometry(reinterpret_cast<const char*>(utf8_path.c_str()), error);
+        auto geometry = LoadGlbGeometryBytes(glb_bytes,error);
         if (!geometry)
         {
             throw std::runtime_error(glb_path.string() + ": " + error);

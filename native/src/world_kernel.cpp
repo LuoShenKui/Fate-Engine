@@ -81,8 +81,8 @@ bool WorldKernel::Start(const NativeProject& project)
     }
     // Runtime state is indexed by Recipe door order. The envelope binds it to
     // that geometry/layout, not to style choices or the machine's absolute path.
-    const auto canonical_layout = json{{"schema","fate.world.door-layout.v1"},{"recipe",project.recipe_id},
-        {"asset",project.asset_id},{"spawn",project.player_spawn ? json(*project.player_spawn) : json(nullptr)},
+    const auto canonical_layout = json{{"schema","fate.world.door-layout.v2"},{"recipe",project.recipe_id},
+        {"asset",project.asset_id},{"scene_runtime_sha256",project.scene_runtime_sha256},{"spawn",project.player_spawn ? json(*project.player_spawn) : json(nullptr)},
         {"doors",std::move(layout_doors)}}.dump();
     const auto reply = Request({{"op", "initialize"}, {"recipe", project.recipe_id}, {"doors", doors}});
     if (!IsOk(reply))
@@ -355,7 +355,14 @@ bool VerifyWorldSave(const NativeProject& project, const std::filesystem::path& 
     const json before = different.Request({{"op","snapshot"}});
     if (!IsOk(before) || different.Load(path) || different.Request({{"op","snapshot"}}) != before)
         return false;
-    std::cout << "Same-length but changed layout was rejected without mutating the world.\n";
+    changed = project;
+    changed.scene_runtime_sha256.assign(64,'a'); // Same semantic asset identity, different verified revision.
+    WorldKernel different_scene;
+    if (!different_scene.Start(changed)) return false;
+    const auto same_asset_new_revision = different_scene.Request({{"op","snapshot"}});
+    if (!IsOk(same_asset_new_revision) || different_scene.Load(path) ||
+        different_scene.Request({{"op","snapshot"}}) != same_asset_new_revision) return false;
+    std::cout << "Different door layout or a different scene revision was rejected without mutating the world.\n";
     return VerifyPlayerCheckpoint(project,path,initially_locked);
 }
 

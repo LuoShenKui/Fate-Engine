@@ -98,15 +98,10 @@ bool AppendNode(const cgltf_node& node, SceneGeometry& geometry)
 }
 }
 
-std::optional<SceneGeometry> LoadGlbGeometry(const char* path, std::string& error)
+namespace
 {
-    cgltf_options options{};
-    cgltf_data* parsed = nullptr;
-    if (cgltf_parse_file(&options, path, &parsed) != cgltf_result_success)
-    {
-        error = "cannot read GLB";
-        return std::nullopt;
-    }
+std::optional<SceneGeometry> DecodeGlb(const cgltf_options& options, cgltf_data* parsed, std::string& error)
+{
     const std::unique_ptr<cgltf_data, decltype(&cgltf_free)> data(parsed, cgltf_free);
     if (data->file_type != cgltf_file_type_glb || data->extensions_required_count != 0 ||
         data->buffers_count != 1 || data->buffers[0].uri != nullptr)
@@ -114,7 +109,7 @@ std::optional<SceneGeometry> LoadGlbGeometry(const char* path, std::string& erro
         error = "expected self-contained GLB with no required extensions";
         return std::nullopt;
     }
-    if (cgltf_load_buffers(&options, data.get(), path) != cgltf_result_success ||
+    if (cgltf_load_buffers(&options, data.get(), nullptr) != cgltf_result_success ||
         cgltf_validate(data.get()) != cgltf_result_success || data->scenes_count == 0)
     {
         error = "invalid GLB scene or buffer data";
@@ -138,4 +133,29 @@ std::optional<SceneGeometry> LoadGlbGeometry(const char* path, std::string& erro
     }
     error.clear();
     return geometry;
+}
+}
+
+std::optional<SceneGeometry> LoadGlbGeometry(const char* path, std::string& error)
+{
+    cgltf_options options{};
+    cgltf_data* parsed = nullptr;
+    if (cgltf_parse_file(&options,path,&parsed) != cgltf_result_success)
+    {
+        error = "cannot read GLB";
+        return std::nullopt;
+    }
+    return DecodeGlb(options,parsed,error);
+}
+
+std::optional<SceneGeometry> LoadGlbGeometryBytes(std::string_view bytes, std::string& error)
+{
+    cgltf_options options{};
+    cgltf_data* parsed = nullptr;
+    if (cgltf_parse(&options,bytes.data(),bytes.size(),&parsed) != cgltf_result_success)
+    {
+        error = "cannot decode verified GLB bytes";
+        return std::nullopt;
+    }
+    return DecodeGlb(options,parsed,error);
 }

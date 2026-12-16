@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 struct SceneGeometry
@@ -12,3 +13,5 @@ struct SceneGeometry
 };
 
 std::optional<SceneGeometry> LoadGlbGeometry(const char* path, std::string& error);
+
+std::optional<SceneGeometry> LoadGlbGeometryBytes(std::string_view bytes, std::string& error);

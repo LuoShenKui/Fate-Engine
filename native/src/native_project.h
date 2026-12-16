@@ -21,6 +21,7 @@ struct NativeProject
 {
     std::string recipe_id;
     std::string asset_id;
+    std::string scene_runtime_sha256;
     std::optional<std::array<float, 3>> player_spawn;
     std::optional<AnimeRampProfile> anime_ramp;
     std::vector<NativeFidelityProfile> fidelity_profiles;
