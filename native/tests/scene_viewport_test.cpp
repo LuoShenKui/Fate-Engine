@@ -215,10 +215,50 @@ bool VerifyTwoDoors(NativeEditSession& edit,const char* path)
 
 }
 
+static bool VerifyCoverage(const NativeProject& project)
+{
+    SceneRenderer renderer;
+    SceneViewportTarget viewport;
+    constexpr std::uint16_t w=191,h=127;
+    if (project.bricks.empty() || !renderer.Initialize(project.geometry,false) ||
+        !renderer.SetDoorPose(PoseFromDoorHinge(project.bricks.front().position,false))) return false;
+    renderer.SetCamera({{12.F,13.F,13.F},{4.5F,0.F,4.5F},true});
+    const auto basic = Capture(renderer,viewport,w,h);
+    renderer.SetViewportSamples(4);
+    const auto resolved = Capture(renderer,viewport,w,h);
+    if (basic.empty() || resolved.size()!=basic.size() || Capture(renderer,viewport,w,h)!=resolved) return false;
+    std::vector<Pixel> flat_palette;
+    for (const auto& pixel : basic)
+        if (std::ranges::find(flat_palette,pixel) == flat_palette.end()) flat_palette.push_back(pixel);
+    std::size_t intermediate=0, away_from_edge=0, changed=0;
+    for (std::size_t i=0;i<basic.size();++i)
+    {
+        if (basic[i]==resolved[i]) continue;
+        ++changed;
+        if (std::ranges::find(flat_palette,resolved[i]) != flat_palette.end()) continue;
+        ++intermediate;
+        const int x=i%w,y=i/w;
+        bool near_edge=false;
+        for (int dy=-1;dy<=1;++dy)
+            for (int dx=-1;dx<=1;++dx)
+            {
+                if (x+dx<0 || x+dx>=w || y+dy<0 || y+dy>=h) continue;
+                near_edge |= basic[static_cast<std::size_t>(y+dy)*w+x+dx]!=basic[i];
+            }
+        away_from_edge += !near_edge;
+    }
+    renderer.SetViewportSamples(1);
+    const bool restored = Capture(renderer,viewport,w,h)==basic;
+    std::cout << "Actual scene 4x resolve: " << changed << " changed pixels, " << intermediate
+        << " intermediate edge colors, " << away_from_edge << " away from base edges; 1x restored=" << restored << '\n';
+    return intermediate>60 && away_from_edge*10<intermediate && restored;
+}
+
 int main(int argc, char** argv)
 {
     const bool two = argc == 3 && std::string_view(argv[2]) == "--two-door-staged";
-    if (argc != 2 && !two) return 1;
+    const bool coverage = argc == 3 && std::string_view(argv[2]) == "--coverage";
+    if (argc != 2 && !two && !coverage) return 1;
     std::string error;
     auto edit = NativeEditSession::Open(argv[1], error);
     if (!edit)
@@ -236,10 +276,10 @@ int main(int argc, char** argv)
         std::cerr << "headless Vulkan could not initialize\n";
         return 1;
     }
-    const bool ok = bgfx::getRendererType() == init.type && (two ? VerifyTwoDoors(*edit,argv[1]) : Verify(*edit));
+    const bool ok = bgfx::getRendererType() == init.type && (coverage ? VerifyCoverage(edit->Project()) : (two ? VerifyTwoDoors(*edit,argv[1]) : Verify(*edit)));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::shutdown();
     if (!ok) std::cerr << "Fate project viewport pixel or lifecycle verification failed\n";
-    if (ok && !two) std::cout << "Fate project viewport: wide/portrait, edited door, undo and exact resize round trip\n";
+    if (ok && !two && !coverage) std::cout << "Fate project viewport: wide/portrait, edited door, undo and exact resize round trip\n";
     return ok ? 0 : 1;
 }

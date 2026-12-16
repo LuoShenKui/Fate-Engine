@@ -254,6 +254,9 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     target_link_libraries(fate_native_scene_viewport_test PRIVATE fate_native_scene_renderer fate_native_project)
     add_test(NAME fate_native_vulkan_scene_viewport
         COMMAND fate_native_scene_viewport_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+    add_test(NAME fate_native_vulkan_viewport_coverage
+        COMMAND fate_native_scene_viewport_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json" --coverage)
+    set_tests_properties(fate_native_vulkan_viewport_coverage PROPERTIES TIMEOUT 60 LABELS graphics)
     add_test(NAME fate_native_vulkan_two_doors
         COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-two-door-fixture"
