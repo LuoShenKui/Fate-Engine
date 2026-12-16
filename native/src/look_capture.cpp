@@ -8,6 +8,7 @@
 #include <picosha2.h>
 
 #include <cstdlib>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -19,7 +20,7 @@ using nlohmann::json;
 constexpr std::uint16_t width = 640, height = 480;
 
 bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
-    const std::filesystem::path& file,std::string& digest)
+    const std::filesystem::path& file,std::string& digest,std::string& linear_digest)
 {
     const auto color = scene.SubmitViewport(viewport,width,height);
     if (!bgfx::isValid(color)) return false;
@@ -34,6 +35,16 @@ bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
     bgfx::destroy(read);
     if (ready == UINT32_MAX) return false;
 
+    // The native RGBA8 scene target stores linear light values. A PNG viewer
+    // expects sRGB: encode the transfer curve for review, retaining raw evidence.
+    linear_digest = picosha2::hash256_hex_string(pixels.begin(),pixels.end());
+    for (std::size_t i=0; i<pixels.size(); ++i)
+    {
+        if (i%4 == 3) continue;
+        const float linear = float(pixels[i])/255.F;
+        const float srgb = linear <= 0.0031308F ? linear*12.92F : 1.055F*std::pow(linear,1.F/2.4F)-0.055F;
+        pixels[i] = static_cast<std::uint8_t>(std::lround(srgb*255.F));
+    }
     bx::FileWriter writer;
     bx::Error error;
     const auto utf8 = file.u8string();
@@ -98,7 +109,7 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
             {"recipe",project.recipe_id},{"recipe_sha256",project.recipe_sha256},
             {"character_sha256",project.character_runtime_sha256},
             {"material_sha256",project.character_material_sha256.empty() ? json(nullptr) : json(project.character_material_sha256)},
-            {"renderer","Vulkan offscreen"},
+            {"renderer","Vulkan offscreen"},{"pixel_encoding","sRGB from linear RGBA8 scene target"},
             {"pose",pose_seconds ? json{{"kind","sampled_motion"},{"seconds",*pose_seconds},
                 {"motion_sha256",project.character_motion_sha256}} : json{{"kind","bind"}}},
             {"scope","render evidence; no artistic or desktop sign-off"},{"images",json::array()}};
@@ -111,12 +122,13 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
                 renderer.SetCamera(views[angle]);
                 const auto camera = angle == 0 ? "portrait" : "room";
                 const auto name = "look-"+std::to_string(look+1)+"-"+camera+".png";
-                std::string digest;
-                if (!WriteLook(renderer,viewport,native_output/name,digest)) return false;
+                std::string digest, linear_digest;
+                if (!WriteLook(renderer,viewport,native_output/name,digest,linear_digest)) return false;
                 evidence["images"].push_back({{"file",name},{"profile",style.id},{"camera",camera},
                     {"preset_sha256",style.signed_preset_sha256},{"ramp_sha256",style.signed_ramp_sha256},
                     {"camera_eye",views[angle].eye},{"camera_target",views[angle].target},
-                    {"pixels",{width,height}},{"sha256",std::move(digest)}});
+                    {"pixels",{width,height}},{"linear_rgba_sha256",std::move(linear_digest)},
+                    {"sha256",std::move(digest)}});
             }
         }
         std::ofstream complete(native_output/"look-review.json",std::ios::binary);

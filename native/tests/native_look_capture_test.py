@@ -19,6 +19,7 @@ def capture(runtime, project, out, *, expected=True):
     data = json.loads((out/"look-review.json").read_text(encoding="utf-8"))
     assert data["schema"] == "fate.native.look-review.v1"
     assert data["renderer"] == "Vulkan offscreen"
+    assert data["pixel_encoding"] == "sRGB from linear RGBA8 scene target"
     authored_at = Path(project)
     authored = json.loads(authored_at.read_bytes())
     sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
@@ -51,8 +52,8 @@ def capture(runtime, project, out, *, expected=True):
         assert all(len(frame[k])==3 and all(map(math.isfinite,frame[k])) for k in ("camera_eye","camera_target"))
         assert frame["camera_eye"] != frame["camera_target"]
         digest = hashlib.sha256(png).hexdigest()
-        assert digest == frame["sha256"]
-        actual[key] = digest
+        assert digest == frame["sha256"] and len(frame["linear_rgba_sha256"]) == 64
+        actual[key] = (digest,frame["linear_rgba_sha256"])
     assert len(set(actual.values())) == 6
     return actual
 
