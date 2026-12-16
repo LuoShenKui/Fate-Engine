@@ -35,6 +35,8 @@ struct CharacterMaterial
     std::string semantic = "Generic";
     std::string region;
     float eye_catchlight = 0.0F;
+    std::optional<std::uint32_t> hair_image;
+    std::array<float,4> hair_band{}; // center, width, softness, strength
 };
 
 struct SkinnedPrimitive
@@ -48,6 +50,7 @@ struct SkinnedPrimitive
 
 struct CharacterImage
 {
+    std::string name;
     std::string media_type;
     std::vector<std::uint8_t> encoded;
 };

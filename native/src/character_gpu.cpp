@@ -16,7 +16,7 @@ namespace
 {
 struct Vertex { std::array<float,3> position, normal; std::array<float,2> uv; };
 
-bgfx::TextureHandle UploadImage(const CharacterImage& image, std::size_t& budget)
+bgfx::TextureHandle UploadImage(const CharacterImage& image, std::size_t& budget, bool srgb = true)
 {
     bx::DefaultAllocator allocator;
     bimg::ImageContainer info{};
@@ -31,7 +31,7 @@ bgfx::TextureHandle UploadImage(const CharacterImage& image, std::size_t& budget
     if (rgba->m_size == size && rgba->m_width == info.m_width && rgba->m_height == info.m_height)
     {
         result = bgfx::createTexture2D(rgba->m_width, rgba->m_height, false, 1,
-            bgfx::TextureFormat::RGBA8, BGFX_TEXTURE_SRGB, bgfx::copy(rgba->m_data, rgba->m_size));
+            bgfx::TextureFormat::RGBA8, srgb ? BGFX_TEXTURE_SRGB : BGFX_TEXTURE_NONE, bgfx::copy(rgba->m_data, rgba->m_size));
         if (bgfx::isValid(result)) budget -= size;
     }
     bimg::imageFree(rgba);
@@ -71,6 +71,8 @@ CharacterGpu::~CharacterGpu()
     for (const auto& d : draws_) if (bgfx::isValid(d.index)) bgfx::destroy(d.index);
     for (auto h : streams_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : images_) if (bgfx::isValid(h)) bgfx::destroy(h);
+    for (auto h : mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
+    for (auto u : {hair_sampler_,hair_band_,view_}) if (bgfx::isValid(u)) bgfx::destroy(u);
     if (bgfx::isValid(white_)) bgfx::destroy(white_);
     if (bgfx::isValid(program_)) bgfx::destroy(program_);
     if (bgfx::isValid(sampler_)) bgfx::destroy(sampler_);
@@ -96,10 +98,15 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     program_ = bgfx::createProgram(vs, fs, true);
     sampler_ = bgfx::createUniform("s_characterBase",bgfx::UniformType::Sampler);
     options_ = bgfx::createUniform("u_characterOptions",bgfx::UniformType::Vec4);
+    hair_sampler_ = bgfx::createUniform("s_characterHair",bgfx::UniformType::Sampler);
+    hair_band_ = bgfx::createUniform("u_characterHairBand",bgfx::UniformType::Vec4);
+    view_ = bgfx::createUniform("u_characterView",bgfx::UniformType::Vec4);
     constexpr std::uint32_t white = 0xffffffff;
     white_ = bgfx::createTexture2D(1,1,false,1,bgfx::TextureFormat::RGBA8,0,bgfx::copy(&white,4));
     if (!bgfx::isValid(program_) || !bgfx::isValid(sampler_) || !bgfx::isValid(options_) || !bgfx::isValid(white_)) return false;
+    for (auto u : {hair_sampler_,hair_band_,view_}) if (!bgfx::isValid(u)) return false;
     images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
+    mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     streams_.resize(asset.vertex_streams.size(), BGFX_INVALID_HANDLE);
     bgfx::VertexLayout layout;
     layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
@@ -127,6 +134,14 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
             if (!bgfx::isValid(images_[image])) return false;
             texture = images_[image];
         }
+        auto hair_texture = white_;
+        if (m && m->hair_image)
+        {
+            const auto index = *m->hair_image;
+            if (!bgfx::isValid(mask_images_[index])) mask_images_[index] = UploadImage(asset.images[index],budget,false);
+            if (!bgfx::isValid(mask_images_[index])) return false;
+            hair_texture = mask_images_[index];
+        }
         if (!bgfx::isValid(streams_[p.vertex_stream]))
             streams_[p.vertex_stream] = bgfx::createDynamicVertexBuffer(asset.vertex_streams[p.vertex_stream].size(),layout);
         if (!bgfx::isValid(streams_[p.vertex_stream])) return false;
@@ -136,7 +151,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
         draws_.push_back({p.vertex_stream, static_cast<std::uint32_t>(p.indices.size()), index, texture,
             m ? m->base_color : std::array{1.F,1.F,1.F,1.F},
             m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags, m && m->alpha == CharacterMaterial::Alpha::Blend, primitive,{},
-            m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F});
+            m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F,hair_texture,m ? m->hair_band : std::array<float,4>{}});
     }
     return !draws_.empty() && Update(asset.bind_world);
 #endif
@@ -183,7 +198,7 @@ bool CharacterGpu::Update(std::span<const CharacterMatrix> world)
 }
 
 void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position, float yaw,
-    const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool details,
+    const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool perspective,
     const std::function<void(const float*,const char*,const char*)>& bind_ramp) const
 {
     float model[16];
@@ -202,11 +217,17 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
     for (const auto* draw : ordered)
     {
         const auto& d = *draw;
-        const float options[4]{d.cutoff,transparent ? 1.0F : 0.0F,details ? d.eye_catchlight : 0.F,0};
+        const float options[4]{d.cutoff,transparent ? 1.0F : 0.0F,eye_detail ? d.eye_catchlight : 0.F,0};
         bgfx::setTransform(model);
         bgfx::setVertexBuffer(0,streams_[d.stream]);
         bgfx::setIndexBuffer(d.index,0,d.count);
         bgfx::setUniform(options_,options);
+        const float lighting_view[4]{perspective ? eye[0] : -forward[0],
+            perspective ? eye[1] : -forward[1],perspective ? eye[2] : -forward[2],perspective ? 1.F : 0.F};
+        bgfx::setUniform(view_,lighting_view);
+        const auto band = hair_detail ? d.hair_band : std::array<float,4>{};
+        bgfx::setUniform(hair_band_,band.data());
+        bgfx::setTexture(1,hair_sampler_,d.hair_texture,d.sampler_flags);
         bgfx::setTexture(0,sampler_,d.texture,d.sampler_flags);
         bind_ramp(d.color.data(), d.semantic.c_str(), d.region.c_str());
         const auto depth_state = transparent ? BGFX_STATE_BLEND_FUNC_SEPARATE(BGFX_STATE_BLEND_SRC_ALPHA,

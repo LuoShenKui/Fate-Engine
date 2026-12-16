@@ -214,7 +214,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
     const auto forward = perspective ? std::array{camera_.target[0]-camera_.eye[0],
         camera_.target[1]-camera_.eye[1],camera_.target[2]-camera_.eye[2]} : std::array{0.F,-1.F,0.F};
     const auto submit_character = [&](bool transparent) {
-        character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent, character_details_enabled_,
+        character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent, character_eye_detail_enabled_,character_hair_detail_enabled_,perspective,
             [this](const float* color,const char* semantic,const char* region) { BindColor(color,semantic,region); });
     };
     if (display_scene && draw_character_) submit_character(false);

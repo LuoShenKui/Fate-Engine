@@ -52,14 +52,26 @@ bool Verify(const NativeProject& project)
     const auto front_sign = project.character->faces_negative_z ? -1.F : 1.F;
     renderer.SetCamera({{p[0],p[1]+1.48F,p[2]+front_sign*0.65F},{p[0],p[1]+1.39F,p[2]},true});
     const auto front_full = Capture(renderer,target);
-    renderer.SetCharacterDetailsEnabled(false);
+    renderer.SetCharacterEyeDetailEnabled(false);
     const auto front_base = Capture(renderer,target);
-    renderer.SetCharacterDetailsEnabled(true);
+    renderer.SetCharacterEyeDetailEnabled(true);
     if (front_base.size() != front_full.size()) return false;
+    renderer.SetCharacterHairDetailEnabled(false);
+    const auto front_no_hair_detail = Capture(renderer,target);
+    renderer.SetCharacterHairDetailEnabled(true);
+    if (front_no_hair_detail.size() != front_full.size()) return false;
     renderer.SetCharacterTransparencyEnabled(false);
     const auto front_solid = Capture(renderer,target);
     renderer.SetCharacterTransparencyEnabled(true);
+    renderer.SetCamera({{p[0]+0.48F,p[1]+1.95F,p[2]+front_sign*1.18F},{p[0],p[1]+1.52F,p[2]},true});
+    renderer.SetRampLightY(0.77F);
+    const auto hair_lit = Capture(renderer,target);
+    renderer.SetCharacterHairDetailEnabled(false);
+    const auto hair_plain = Capture(renderer,target);
+    renderer.SetCharacterHairDetailEnabled(true);
+    renderer.SetRampLightY(0.5F);
     renderer.SetCamera(back);
+    if (hair_lit.size() != rest.size() || hair_plain.size() != rest.size()) return false;
     if (front_full.size() != rest.size() || front_solid.size() != rest.size()) return false;
     NativeCharacterMotion motion;
     if (!project.character_motion || !motion.Initialize(*project.character,*project.character_motion) ||
@@ -84,13 +96,18 @@ bool Verify(const NativeProject& project)
     const auto with_door_actor = Capture(renderer,target);
     const auto with_door_only = Capture(door_only,target);
     if (with_door_actor.size() != rest.size() || with_door_only.size() != rest.size()) return false;
-    std::size_t actor_pixels = 0, pose_pixels = 0, exposed = 0, covered = 0, blend_pixels = 0, eye_pixels = 0;
+    std::size_t actor_pixels = 0, pose_pixels = 0, exposed = 0, covered = 0, blend_pixels = 0, eye_pixels = 0, hair_pixels = 0, hair_grazing_pixels = 0, overlap = 0;
     int eye_peak_delta = 0;
     for (std::size_t i = 0; i < rest.size(); ++i)
     {
         actor_pixels += before[i] != rest[i];
         blend_pixels += front_solid[i] != front_full[i];
         eye_pixels += front_base[i] != front_full[i];
+        hair_pixels += front_no_hair_detail[i] != front_full[i];
+        hair_grazing_pixels += hair_lit[i] != hair_plain[i];
+        if (hair_lit[i][3] != hair_plain[i][3]) return false;
+        overlap += front_base[i] != front_full[i] && front_no_hair_detail[i] != front_full[i];
+        if (front_no_hair_detail[i][3] != front_full[i][3]) return false;
         for (std::size_t channel = 0; channel < 3; ++channel)
             eye_peak_delta = std::max(eye_peak_delta, std::abs(int(front_base[i][channel]) - int(front_full[i][channel])));
         if (front_base[i] != front_full[i] && front_solid[i] == front_full[i]) return false;
@@ -99,8 +116,8 @@ bool Verify(const NativeProject& project)
         covered += before[i] != rest[i] && with_door_actor[i] == with_door_only[i];
     }
     std::cout << "Actor changed " << actor_pixels << " pixels, single-joint change " << pose_pixels
-        << " pixels, partially occluded=" << covered << ", blend-only=" << blend_pixels << ", eye-only=" << eye_pixels << " peak RGB delta=" << eye_peak_delta << ", still exposed=" << exposed << "; bind return identical=" << (start == restored) << '\n';
-    return actor_pixels > 300 && pose_pixels > 30 && covered > 100 && blend_pixels > 5 && eye_pixels > 4 && eye_peak_delta >= 4 && exposed > 100 && exposed < actor_pixels && start == restored;
+        << " pixels, partially occluded=" << covered << ", blend-only=" << blend_pixels << ", eye-only=" << eye_pixels << " peak RGB delta=" << eye_peak_delta << ", hair-only=" << hair_pixels << " (grazing=" << hair_grazing_pixels << "), overlap=" << overlap << ", still exposed=" << exposed << "; bind return identical=" << (start == restored) << '\n';
+    return actor_pixels > 300 && pose_pixels > 30 && covered > 100 && blend_pixels > 5 && eye_pixels > 4 && eye_peak_delta >= 4 && hair_grazing_pixels > 12 && overlap == 0 && exposed > 100 && exposed < actor_pixels && start == restored;
 }
 }
 

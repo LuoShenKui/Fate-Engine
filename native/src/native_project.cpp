@@ -295,6 +295,22 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                         (material.eye_catchlight > 0 && (material.semantic != "Eye" ||
                             material.alpha != CharacterMaterial::Alpha::Blend || !material.base_texture)))
                         throw std::runtime_error("Unsupported authored character detail on slot " + material.name);
+                    if (authored.contains("hair_band"))
+                    {
+                        const auto& hair = authored.at("hair_band");
+                        const auto name = hair.at("image").get<std::string>();
+                        const auto& images = character->images;
+                        const auto image = std::ranges::find(images, name, &CharacterImage::name);
+                        auto& band = material.hair_band;
+                        band = {hair.at("center").get<float>(),hair.at("width").get<float>(),
+                            hair.at("softness").get<float>(),hair.at("strength").get<float>()};
+                        if (material.semantic != "Hair" || name.empty() || image == images.end() ||
+                            std::find_if(image+1,images.end(),[&](const auto& v) { return v.name == name; }) != images.end() ||
+                            !std::ranges::all_of(band,[](float v){ return std::isfinite(v) && v >= 0 && v <= 1; }) ||
+                            band[1] <= 0 || band[2] > band[1])
+                            throw std::runtime_error("Invalid authored hair band on slot " + material.name);
+                        material.hair_image = static_cast<std::uint32_t>(image - images.begin());
+                    }
                 }
             }
             result.character = std::make_shared<SkinnedCharacter>(std::move(*character));

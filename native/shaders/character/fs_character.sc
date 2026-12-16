@@ -1,8 +1,11 @@
-$input v_normal, v_uv
+$input v_normal, v_uv, v_world
 #include <bgfx_shader.sh>
 #include "FateRamp.hlsl"
 #include "FateCharacterDetail.hlsl"
 SAMPLER2D(s_characterBase, 0);
+SAMPLER2D(s_characterHair, 1);
+uniform vec4 u_characterHairBand;
+uniform vec4 u_characterView;
 uniform vec4 u_geometryColor;
 uniform vec4 u_characterOptions;
 uniform vec4 u_rampColors[8];
@@ -34,6 +37,18 @@ void main()
         float catchlight = FateEyeCatchlight(color.a,u_characterOptions.z);
         color.rgb = mix(color.rgb,vec3(1.0,1.0,1.0),catchlight);
         color.a = color.a + (1.0-color.a)*catchlight;
+    }
+    if (u_characterHairBand.w > 0.0)
+    {
+        vec3 n = normalize(v_normal);
+        vec3 light = normalize(u_rampLight.xyz);
+        vec3 view = normalize(u_characterView.xyz - v_world * u_characterView.w);
+        float mask = texture2D(s_characterHair, v_uv).r;
+        vec3 bisector = light + view;
+        float coord = saturate(dot(n,bisector) * inversesqrt(max(dot(bisector,bisector),0.0001)));
+        float weight = FateHairWeight(coord,u_characterHairBand.x,u_characterHairBand.y,
+            u_characterHairBand.z,mask,u_characterHairBand.w,FateHairGate(dot(n,light),dot(n,view)));
+        color.rgb += vec3(0.21,0.33,0.53)*weight;
     }
     gl_FragColor = vec4(color.rgb, u_characterOptions.y > 0.0 ? color.a : 1.0);
 }

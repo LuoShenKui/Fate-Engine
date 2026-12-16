@@ -200,7 +200,7 @@ std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::stri
         if ((mime == "image/png" && (size < png.size() || !std::equal(png.begin(), png.end(), bytes))) ||
             (mime == "image/jpeg" && (size < 3 || bytes[0] != 0xff || bytes[1] != 0xd8 || bytes[2] != 0xff)))
             return reject("Embedded image signature does not match its media type.");
-        model.images.push_back({mime, {bytes, bytes + size}});
+        model.images.push_back({DecodeGltfText(source.name), mime, {bytes, bytes + size}});
         byte_budget -= size;
     }
     for (std::size_t i = 0; i < data->textures_count; ++i)
@@ -219,7 +219,7 @@ std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::stri
         const auto& color = m.pbr_metallic_roughness.base_color_factor;
         CharacterMaterial result{DecodeGltfText(m.name), {color[0],color[1],color[2],color[3]}, {}, 0, m.alpha_cutoff,
             m.alpha_mode == cgltf_alpha_mode_mask ? CharacterMaterial::Alpha::Mask :
-            m.alpha_mode == cgltf_alpha_mode_blend ? CharacterMaterial::Alpha::Blend : CharacterMaterial::Alpha::Opaque, "Generic", "", 0.0F};
+            m.alpha_mode == cgltf_alpha_mode_blend ? CharacterMaterial::Alpha::Blend : CharacterMaterial::Alpha::Opaque, "Generic", "", 0.0F, {}, {}};
         const auto& binding = m.pbr_metallic_roughness.base_color_texture;
         if (const auto* texture = binding.texture)
         {

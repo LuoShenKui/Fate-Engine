@@ -14,7 +14,7 @@ public:
     bool Initialize(const SkinnedCharacter& asset);
     bool Update(std::span<const CharacterMatrix> world);
     void Submit(bgfx::ViewId view, const std::array<float, 3>& position, float yaw,
-        const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool details,
+        const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool perspective,
         const std::function<void(const float*,const char*,const char*)>& bind_ramp) const;
 
 private:
@@ -32,13 +32,19 @@ private:
         std::string semantic;
         std::string region;
         float eye_catchlight{};
+        bgfx::TextureHandle hair_texture = BGFX_INVALID_HANDLE;
+        std::array<float,4> hair_band{};
     };
     const SkinnedCharacter* asset_{};
     std::vector<Draw> draws_;
     std::vector<bgfx::DynamicVertexBufferHandle> streams_;
     std::vector<bgfx::TextureHandle> images_;
+    std::vector<bgfx::TextureHandle> mask_images_;
     bgfx::TextureHandle white_ = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle program_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle sampler_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle options_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle hair_sampler_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle hair_band_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle view_ = BGFX_INVALID_HANDLE;
 };

@@ -34,7 +34,8 @@ public:
     bool SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player = false);
     void PlaceCharacter(std::array<float,3> position, float yaw);
     bool SetCharacterPose(std::span<const CharacterMatrix> pose);
-    void SetCharacterDetailsEnabled(bool enabled) { character_details_enabled_ = enabled; }
+    void SetCharacterEyeDetailEnabled(bool enabled) { character_eye_detail_enabled_ = enabled; }
+    void SetCharacterHairDetailEnabled(bool enabled) { character_hair_detail_enabled_ = enabled; }
     void SetCharacterTransparencyEnabled(bool enabled) { character_transparency_enabled_ = enabled; }
     bool GapPixelsVerified() const;
     bool DoorPixelsVerified(bool open) const;
@@ -82,7 +83,8 @@ private:
     CharacterGpu character_;
     bool draw_character_ = false;
     bool character_transparency_enabled_ = true;
-    bool character_details_enabled_ = true;
+    bool character_eye_detail_enabled_ = true;
+    bool character_hair_detail_enabled_ = true;
     bool character_represents_player_ = false;
     float character_yaw_{};
     std::array<float, 3> character_position_{};
