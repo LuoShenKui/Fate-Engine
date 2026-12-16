@@ -128,3 +128,5 @@
 ### 角色资源输入基线
 
 复用项目既有的 [Pixiv CC0 Sendagaya Shino](https://vroid.pixiv.help/hc/en-us/articles/360013482714-Sendagaya-Shino) 和固定镜像版本。云端文件 SHA-256 1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5，与原角色验收工具一致。源 VRM 内含 3 个网格、3 套共用 148 关节的蒙皮、17 个材质、30 张纹理，未内嵌动画。未将素材本体提交到仓库；未宣称原生导入、蒙皮或角色美术已经验收。
+
+对另一个临时复制的 shaderc 完成配置后，故意仅附加一个字节。标准 `cmake --build` 自动触发重配置，在执行着色器任务前拒绝该改动；切回之前校验过的宿主工具后配置恢复。详见 `editor-host-shaderc-drift.log`，默认从源构建不受影响。
