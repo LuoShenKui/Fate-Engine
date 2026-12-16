@@ -98,7 +98,7 @@ if(DEFINED HAIR_MIPS)
 endif()
 if(DEFINED CHARACTER_REVISION)
     execute_process(COMMAND "${CHARACTER_REVISION}" -B "${SOURCE}/native/tests/native_character_revision_test.py"
-        "${dir}/actor.project.json" "${STAGING}" "${WORLD_CHECK}" "${SOURCE}/native/import_character_revision.py" "${PACKAGE_KERNEL}"
+        "${dir}/actor.project.json" "${STAGING}" "${WORLD_CHECK}" "${SOURCE}/native/import_character_revision.py" "${PACKAGE_KERNEL}" "${CHARACTER_EDITOR}"
         COMMAND_ERROR_IS_FATAL ANY)
     return()
 endif()

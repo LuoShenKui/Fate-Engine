@@ -507,6 +507,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-character-revision"
                         "-DCHARACTER_REVISION=${Python3_EXECUTABLE}" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
+                        "-DCHARACTER_EDITOR=$<TARGET_FILE:fate_native_editor_workspace_test>"
                         "-DPACKAGE_KERNEL=$<TARGET_FILE_DIR:fate_native_room>/fate_world_kernel${CMAKE_EXECUTABLE_SUFFIX}"
                         "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
                         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")

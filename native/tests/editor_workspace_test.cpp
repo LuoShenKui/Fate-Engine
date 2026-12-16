@@ -3,6 +3,8 @@
 #include "editor_sdl_input.h"
 
 #include <iostream>
+#include <iterator>
+#include <vector>
 #include <filesystem>
 #include <fstream>
 #include <SDL3/SDL_mouse.h>
@@ -14,6 +16,106 @@
 
 namespace
 {
+bool VerifyCharacterReload(const char* path,const char* manifest_path,const char* replacement_path)
+{
+    std::string error;
+    auto edit=NativeEditSession::Open(path,error);
+    if (!edit || !edit->Project().character || edit->Project().bricks.empty()) return false;
+    const auto initial_digest=edit->Project().character_runtime_sha256;
+    const auto original_recipe=edit->Project().recipe_sha256;
+    const auto door=edit->Project().bricks.front().position;
+    const auto read=[](const char* file) {
+        std::ifstream input(file,std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>());
+    };
+    const auto write=[&](const std::string& bytes) {
+        std::ofstream output(manifest_path,std::ios::binary|std::ios::trunc);
+        output << bytes;
+        output.close();
+        return static_cast<bool>(output);
+    };
+    const auto old_bytes=read(manifest_path), new_bytes=read(replacement_path);
+    if (old_bytes.empty() || new_bytes.empty() || old_bytes==new_bytes) return false;
+    ImGui::CreateContext();
+    const auto verify=[&] {
+        EditorImguiRenderer gui;
+        EditorWorkspace workspace(*edit);
+        auto& io=ImGui::GetIO();
+        io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;
+        io.IniFilename=nullptr;
+        io.DisplaySize={720,460};
+        constexpr std::uint16_t w=720,h=460;
+        SceneViewportTarget composite;
+        if (!gui.Initialize() || !workspace.Initialize() || !composite.Resize(w,h)) return false;
+        const auto frame=[&](bgfx::TextureHandle readback=BGFX_INVALID_HANDLE) {
+            ImGui::NewFrame();
+            workspace.Draw();
+            ImGui::Render();
+            bgfx::setViewFrameBuffer(4,composite.Framebuffer());
+            bgfx::setViewClear(4,BGFX_CLEAR_COLOR|BGFX_CLEAR_DEPTH,0x212630ff,1.F,0);
+            bgfx::touch(4);
+            const bool drawn=gui.Submit(*ImGui::GetDrawData(),4,w,h);
+            if (bgfx::isValid(readback)) bgfx::blit(5,{.handle=readback},{.handle=composite.Color()});
+            bgfx::frame();
+            return drawn;
+        };
+        const auto press=[&] {
+            SDL_Event event{};
+            event.type=SDL_EVENT_KEY_DOWN;
+            event.key.windowID=1;
+            event.key.key=SDLK_F8;
+            event.key.scancode=SDL_SCANCODE_F8;
+            if (!QueueEditorInput(event,1) || !frame()) return false;
+            event.type=SDL_EVENT_KEY_UP;
+            return QueueEditorInput(event,1) && frame();
+        };
+        const auto sample=[&] {
+            std::vector<std::uint32_t> pixels;
+            const auto rb=bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,
+                BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+            if (!bgfx::isValid(rb)) return pixels;
+            if (frame(rb))
+            {
+                pixels.resize(w*h);
+                const auto ready=bgfx::read({.handle=rb},pixels.data());
+                if (ready==UINT32_MAX) pixels.clear();
+                else while (bgfx::frame()<ready) {}
+            }
+            bgfx::destroy(rb);
+            return pixels;
+        };
+        // Start and end each visual snapshot with the same verified reload
+        // banner so its text does not shift the docked image rectangle.
+        if (!frame() || !frame() || !frame() || !press()) return false;
+        const auto before=sample();
+        if (before.empty() || !write("not an actor manifest") || !press() ||
+            edit->Project().character_runtime_sha256!=initial_digest || !edit->Project().character ||
+            edit->IsDirty() || !write(new_bytes)) return false;
+        auto moved=door;
+        moved[0]+=0.2F;
+        if (!edit->SelectStep(0) || !edit->MoveSelected(moved) || !press() || !edit->IsDirty() ||
+            edit->Project().character_runtime_sha256!=initial_digest || edit->Project().bricks.front().position!=moved ||
+            !edit->Undo() || !press() || edit->IsDirty() || edit->SelectedStep() ||
+            edit->Project().character_runtime_sha256==initial_digest || edit->Project().recipe_sha256!=original_recipe ||
+            edit->Project().bricks.front().position!=door ||
+            edit->CreatePlayProject().character_runtime_sha256!=edit->Project().character_runtime_sha256) return false;
+        const auto after=sample();
+        if (after.size()!=before.size() || !write(old_bytes) || !press() ||
+            edit->Project().character_runtime_sha256!=initial_digest) return false;
+        // The successful reload banner is identical in all three snapshots.
+        const auto restored=sample();
+        std::size_t bump=0;
+        for (std::size_t i=0;i<before.size() && i<restored.size();++i)
+            bump+=before[i]==restored[i] && before[i]!=after[i];
+        std::cout << "Native SDL F8 reload: rejected malformed manifests and kept dirty edits; the same Recipe switched characters and restored, reversible viewport pixels=" << bump << '\n';
+        return bump>20;
+    };
+    const bool ok=verify();
+    const bool restored=write(old_bytes);
+    ImGui::DestroyContext();
+    return ok && restored;
+}
+
 bool VerifyOutlineControls(const char* path)
 {
     std::string error;
@@ -358,18 +460,21 @@ int main(int argc, char** argv)
     const bool route_overlay = argc == 3 && std::string_view(argv[2]) == "--route-overlay";
     const bool route_invalid = argc == 3 && std::string_view(argv[2]) == "--route-unreachable";
     const bool outline_controls = argc == 3 && std::string_view(argv[2]) == "--outline-controls";
-    if (argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls) return 1;
+    const bool character_reload=argc==5 && std::string_view(argv[2])=="--character-reload";
+    if (argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
     const bool ok = bgfx::getRendererType() == init.type &&
-        (outline_controls ? VerifyOutlineControls(argv[1]) :
+        (character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
+            outline_controls ? VerifyOutlineControls(argv[1]) :
             ((route_overlay || route_invalid) ? VerifyRouteOverlay(argv[1],route_overlay) : Verify(argv[1],check_save)));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(4);
+    bgfx::resetView(5);
     bgfx::shutdown();
-    if (ok && !route_overlay && !route_invalid && !outline_controls) std::cout << (check_save
+    if (ok && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
         ? "Actual editor workspace: SDL shortcuts undo, redo, save and reopen the staged original Recipe.\n"
         : "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n");
     return ok ? 0 : 3;

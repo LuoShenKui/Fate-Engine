@@ -23,7 +23,7 @@ def glb_variant(data, edit):
 
 
 def main():
-    base,root,binary,tool,kernel=map(Path,sys.argv[1:6])
+    base,root,binary,tool,kernel,editor=map(Path,sys.argv[1:7])
     proj=json.loads(base.read_bytes())
     manifest=base.parent/proj["character"]["asset_manifest"]
     installed=json.loads(manifest.read_bytes())
@@ -40,6 +40,12 @@ def main():
     def improve(model):
         slot=next(x for x in model["materials"] if x.get("name")==known)
         slot.setdefault("pbrMetallicRoughness",{})["baseColorFactor"]=[0.92,0.94,0.96,1.0]
+        # The editor's fixed overhead camera sees the crown more clearly
+        # than the face; author a real RGB change, without touching masks.
+        for hair in (m for m in model["materials"] if m.get("name","").startswith("F00_000_Hair")):
+            surface=hair.setdefault("pbrMetallicRoughness",{})
+            old=surface.get("baseColorFactor",[1.0,1.0,1.0,1.0])
+            surface["baseColorFactor"]=[old[0]*0.30,old[1]*0.42,old[2],old[3]]
     def incompatible(model):
         next(x for x in model["materials"] if x.get("name")==known)["name"]="incompatible-with-pinned-material-profile"
     source.write_bytes(glb_variant(content,improve))
@@ -98,6 +104,14 @@ def main():
     changed=sum(old_frames[(f["profile"],f["camera"],f["frame"])]["linear_rgba_sha256"]!=f["linear_rgba_sha256"]
                 for f in packed_look["images"])
     assert changed>0
+    revision=root/"installed-character-manifest.json"
+    revision.write_bytes(manifest.read_bytes())
+    manifest.write_bytes(original_manifest)
+    editor_test=subprocess.run([str(editor),str(base),"--character-reload",str(manifest),str(revision)],
+                               timeout=60,capture_output=True,text=True)
+    assert editor_test.returncode==0,editor_test.stdout+editor_test.stderr
+    assert manifest.read_bytes()==original_manifest
+    print(editor_test.stdout.strip())
     print(f"Signed character revision: preview matched, incompatible binding and drift refused; "
           f"only the new VRM is packaged and {changed}/6 original-runtime look frames show it.")
 
