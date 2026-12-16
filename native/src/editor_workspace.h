@@ -3,6 +3,8 @@
 #include "native_edit_session.h"
 #include "scene_renderer.h"
 
+#include <memory>
+
 class EditorWorkspace
 {
 public:
@@ -15,6 +17,7 @@ public:
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
 private:
+    bool ReloadFromDisk(std::string& error);
     struct AxisDrag
     {
         std::size_t step{}, axis{};
@@ -25,7 +28,7 @@ private:
     std::optional<AxisDrag> drag_;
     NativeEditSession& edit_;
     SceneViewportTarget viewport_;
-    SceneRenderer scene_;
+    std::unique_ptr<SceneRenderer> scene_;
     std::vector<std::size_t> editable_doors_;
     std::array<float, 3> draft_{};
     std::string status_;

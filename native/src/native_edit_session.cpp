@@ -27,6 +27,27 @@ std::optional<NativeEditSession> NativeEditSession::Open(const char* path, std::
     return session;
 }
 
+std::optional<NativeEditSession> NativeEditSession::ReadReload(std::string& error) const
+{
+    if (!CanReload())
+    {
+        error = "Save local Recipe changes before reloading from disk.";
+        return std::nullopt;
+    }
+    const auto path = source_->project_path.u8string();
+    auto next = Open(reinterpret_cast<const char*>(path.c_str()),error);
+    if (!next) return std::nullopt;
+    if (const auto* old = project_.SelectedFidelity())
+    {
+        const auto& presets = next->project_.fidelity_profiles;
+        const auto it = std::ranges::find(presets,old->id,&NativeFidelityProfile::id);
+        if (it != presets.end()) next->PreviewFidelity(static_cast<std::size_t>(it-presets.begin()));
+    }
+    // A disk reload replaces the authoring revision and invalidates old undo
+    // indices and selection. The new session is returned without mutating this one.
+    return next;
+}
+
 bool NativeEditSession::IsDirty() const
 {
     if (persisted_positions_.size() != project_.bricks.size()) return true;

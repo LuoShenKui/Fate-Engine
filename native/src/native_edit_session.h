@@ -16,6 +16,8 @@ public:
     // A detached session may be edited in memory, but has no save target.
     bool Save(std::string& error);
     bool IsDirty() const;
+    bool CanReload() const { return source_.has_value() && !IsDirty(); }
+    std::optional<NativeEditSession> ReadReload(std::string& error) const;
 
     const NativeProject& Project() const { return project_; }
     std::optional<std::size_t> SelectedStep() const { return selected_; }

@@ -5,29 +5,63 @@
 #include <cmath>
 #include <utility>
 
-EditorWorkspace::EditorWorkspace(NativeEditSession& edit) : edit_(edit) {}
+namespace
+{
+bool PrepareScene(const NativeProject& project, SceneRenderer& scene, std::vector<std::size_t>& editable_doors)
+{
+    if (!scene.Initialize(project.geometry,false) ||
+        (project.character && !scene.SetCharacter(*project.character,project.character_position))) return false;
+    for (std::size_t i = 0; i < project.bricks.size(); ++i)
+    {
+        if (project.bricks[i].id != "fate.door.basic") continue;
+        if (!scene.SetDoorPose(PoseFromDoorHinge(project.bricks[i].position,false),editable_doors.size())) return false;
+        editable_doors.push_back(i);
+    }
+    return true;
+}
+
+void ApplyProjectFidelity(const NativeProject& project, SceneRenderer& scene)
+{
+    if (const auto* preset = project.SelectedFidelity()) scene.ApplyFidelity(*preset);
+    else if (project.anime_ramp)
+    {
+        scene.SetAnimeProfile(&*project.anime_ramp);
+        scene.SetAnimeEnabled(true);
+        scene.SetOutlineEnabled(true);
+    }
+}
+}
+
+EditorWorkspace::EditorWorkspace(NativeEditSession& edit)
+    : edit_(edit), scene_(std::make_unique<SceneRenderer>()) {}
 
 bool EditorWorkspace::Initialize()
 {
     const auto& project = edit_.Project();
-    if (!scene_.Initialize(project.geometry, false) ||
-        (project.character && !scene_.SetCharacter(*project.character, project.character_position))) return false;
-    for (std::size_t i = 0; i < project.bricks.size(); ++i)
-    {
-        if (project.bricks[i].id == "fate.door.basic")
-        {
-            if (!scene_.SetDoorPose(PoseFromDoorHinge(project.bricks[i].position, false),editable_doors_.size())) return false;
-            editable_doors_.push_back(i);
-        }
-    }
+    if (!PrepareScene(project,*scene_,editable_doors_)) return false;
     if (auto selected = edit_.SelectedStep()) draft_ = project.bricks[*selected].position;
-    if (const auto* preset = project.SelectedFidelity()) scene_.ApplyFidelity(*preset);
-    else if (project.anime_ramp)
+    ApplyProjectFidelity(project,*scene_);
+    return true;
+}
+
+bool EditorWorkspace::ReloadFromDisk(std::string& error)
+{
+    auto next = edit_.ReadReload(error);
+    if (!next) return false;
+    auto next_scene = std::make_unique<SceneRenderer>();
+    std::vector<std::size_t> doors;
+    if (!PrepareScene(next->Project(),*next_scene,doors))
     {
-        scene_.SetAnimeProfile(&*project.anime_ramp);
-        scene_.SetAnimeEnabled(true);
-        scene_.SetOutlineEnabled(true);
+        error = "Reload rejected: renderer could not prepare the new Scene Asset.";
+        return false;
     }
+    scene_.reset(); // Its borrowed asset/profile storage belongs to the still-live old edit.
+    edit_ = std::move(*next);
+    scene_ = std::move(next_scene);
+    editable_doors_ = std::move(doors);
+    draft_ = {};
+    // Bind profile pointers only once their final Project owner is in place.
+    ApplyProjectFidelity(edit_.Project(),*scene_);
     return true;
 }
 
@@ -37,6 +71,15 @@ void EditorWorkspace::Draw()
     ImGui::SetNextWindowDockID(dock, ImGuiCond_Once);
     if (ImGui::Begin("Fate Scene"))
     {
+        const bool reload_key = ImGui::Shortcut(ImGuiKey_F8,ImGuiInputFlags_RouteGlobal);
+        ImGui::BeginDisabled(drag_.has_value() || !edit_.CanReload());
+        const bool reload_button = ImGui::Button("Reload from disk");
+        ImGui::EndDisabled();
+        if (!drag_ && (reload_button || (reload_key && !ImGui::IsAnyItemActive())))
+        {
+            std::string error;
+            status_ = ReloadFromDisk(error) ? "Reloaded the verified Project." : error;
+        }
         const auto& project = edit_.Project();
         ImGui::TextUnformatted(project.recipe_id.c_str());
         ImGui::SameLine();
@@ -51,7 +94,7 @@ void EditorWorkspace::Draw()
                     ImGui::PushID(static_cast<int>(n));
                     const auto& candidate = project.fidelity_profiles[n];
                     if (ImGui::Selectable(candidate.label.c_str(),project.active_fidelity == n) &&
-                        edit_.PreviewFidelity(n)) scene_.ApplyFidelity(candidate);
+                        edit_.PreviewFidelity(n)) scene_->ApplyFidelity(candidate);
                     ImGui::PopID();
                 }
                 ImGui::EndCombo();
@@ -122,12 +165,12 @@ void EditorWorkspace::Draw()
             }
         }
         ImGui::EndDisabled();
-        scene_.TrimDoorPoses(editable_doors_.size());
+        scene_->TrimDoorPoses(editable_doors_.size());
         for (std::size_t i = 0; i < editable_doors_.size(); ++i)
         {
             const auto step = editable_doors_[i];
             const auto& position = drag_ && drag_->step == step ? drag_->preview : project.bricks[step].position;
-            if (!scene_.SetDoorPose(PoseFromDoorHinge(position,false),i)) status_ = "Door geometry upload failed.";
+            if (!scene_->SetDoorPose(PoseFromDoorHinge(position,false),i)) status_ = "Door geometry upload failed.";
         }
         if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
         const auto size = ImGui::GetContentRegionAvail();
@@ -137,7 +180,7 @@ void EditorWorkspace::Draw()
         {
             const auto w = static_cast<std::uint32_t>(std::clamp(size.x * scale.x, 1.0F, float(limit)));
             const auto h = static_cast<std::uint32_t>(std::clamp(size.y * scale.y, 1.0F, float(limit)));
-            const auto texture = scene_.SubmitViewport(viewport_, w, h);
+            const auto texture = scene_->SubmitViewport(viewport_, w, h);
             if (bgfx::isValid(texture))
             {
                 const bool flip = bgfx::getCaps()->originBottomLeft;
@@ -179,7 +222,7 @@ void EditorWorkspace::Draw()
                     const auto& display = drag_ ? drag_->preview : authored;
                     const auto world = PoseFromDoorHinge(display,false).center;
                     const auto project_to_screen = [&](const std::array<float,3>& point) -> std::optional<ImVec2> {
-                        const auto p = scene_.ProjectViewport(viewport_.Width(),viewport_.Height(),point);
+                        const auto p = scene_->ProjectViewport(viewport_.Width(),viewport_.Height(),point);
                         if (!p) return std::nullopt;
                         return ImVec2{corner.x + (*p)[0] * size.x, corner.y + (*p)[1] * size.y};
                     };
@@ -213,7 +256,7 @@ void EditorWorkspace::Draw()
                 }
                 if (clicked && !consumed)
                 {
-                    if (const auto slot = scene_.PickViewportDoor(project.geometry, viewport_.Width(),
+                    if (const auto slot = scene_->PickViewportDoor(project.geometry, viewport_.Width(),
                         viewport_.Height(), (mouse.x - corner.x) / size.x, (mouse.y - corner.y) / size.y);
                         slot && *slot < editable_doors_.size() && edit_.SelectStep(editable_doors_[*slot]))
                         resync();
