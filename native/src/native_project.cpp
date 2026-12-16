@@ -358,6 +358,10 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                     material.semantic = authored.at("semantic").get<std::string>();
                     material.region = authored.value("region",std::string{});
                     material.eye_catchlight = authored.value("eye_catchlight",0.0F);
+                    material.outline_width_scale = authored.value("outline_width_scale",1.0F);
+                    if (!std::isfinite(material.outline_width_scale) || material.outline_width_scale < 0.F ||
+                        material.outline_width_scale > 2.F)
+                        throw std::runtime_error("Invalid outline scale on character material slot " + material.name);
                     constexpr std::array<std::string_view, 5> allowed{"Generic","Eye","Skin","Hair","Cloth"};
                     if (std::ranges::find(allowed,material.semantic) == allowed.end() ||
                         material.region.size() > 32 || !std::isfinite(material.eye_catchlight) ||

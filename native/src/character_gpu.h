@@ -39,6 +39,7 @@ private:
         std::array<float,4> hair_band{};
         bgfx::TextureHandle face_texture = BGFX_INVALID_HANDLE;
         std::optional<CharacterFaceField> face_field;
+        float outline_width_scale = 1.0F;
     };
     const SkinnedCharacter* asset_{};
     std::vector<Draw> draws_;

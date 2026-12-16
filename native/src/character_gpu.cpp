@@ -179,7 +179,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
         draws_.push_back({p.vertex_stream, static_cast<std::uint32_t>(p.indices.size()), index, texture,
             m ? m->base_color : std::array{1.F,1.F,1.F,1.F},
             m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags, m && m->alpha == CharacterMaterial::Alpha::Blend, primitive,{},
-            m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F,hair_texture,m ? m->hair_band : std::array<float,4>{},face_texture,m ? m->face_field : std::nullopt});
+            m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F,hair_texture,m ? m->hair_band : std::array<float,4>{},face_texture,m ? m->face_field : std::nullopt, m ? m->outline_width_scale : 1.F});
     }
     return !draws_.empty() && Update(asset.bind_world);
 #endif
@@ -287,7 +287,6 @@ void CharacterGpu::SubmitOutline(bgfx::ViewId view,const std::array<float,3>& po
 {
     float model[16];
     bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
-    const float viewport[]{static_cast<float>(width),static_cast<float>(height),style.shadow_pixels,style.lit_pixels};
     const float direction[]{light[0],light[1],light[2],0.F};
     const float ink[]{style.linear_ink[0],style.linear_ink[1],style.linear_ink[2],1.F};
     constexpr auto preserve_on_fail = BGFX_STENCIL_OP_FAIL_S_KEEP | BGFX_STENCIL_OP_FAIL_Z_KEEP;
@@ -321,7 +320,10 @@ void CharacterGpu::SubmitOutline(bgfx::ViewId view,const std::array<float,3>& po
     // Blended cards help mask the interior but do not generate their own hull.
     for (const auto& d : draws_)
     {
-        if (d.transparent) continue;
+        if (d.transparent || d.outline_width_scale <= 0.F) continue;
+        const float viewport[]{static_cast<float>(width),static_cast<float>(height),
+            std::min(6.F,style.shadow_pixels*d.outline_width_scale),
+            std::min(6.F,style.lit_pixels*d.outline_width_scale)};
         bind(d,viewport,d.cutoff);
         bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|BGFX_STATE_CULL_CW);
         bgfx::setStencil(outside);
