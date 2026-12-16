@@ -88,29 +88,32 @@ bool PhysicsWorld::ProbeReachedFloor() const
     return height >= 0.45F && height <= 0.55F;
 }
 
-bool PhysicsWorld::SetDoorPose(const DoorPose& pose)
+bool PhysicsWorld::SetDoorPose(const DoorPose& pose, std::size_t door)
 {
     auto& bodies = system_.GetBodyInterface();
     const JPH::RVec3 position(pose.center[0], pose.center[1], pose.center[2]);
     const auto rotation = JPH::Quat::sRotation(JPH::Vec3::sAxisY(), pose.yaw);
-    if (door_.IsInvalid())
+    if (door > doors_.size()) return false;
+    if (door == doors_.size())
     {
         const JPH::BodyCreationSettings settings(
             new JPH::BoxShape(JPH::Vec3(door_half_size[0], door_half_size[1], door_half_size[2])),
             position, rotation, JPH::EMotionType::Static, static_layer);
-        door_ = bodies.CreateAndAddBody(settings, JPH::EActivation::DontActivate);
-        return !door_.IsInvalid();
+        const auto instance = bodies.CreateAndAddBody(settings, JPH::EActivation::DontActivate);
+        if (instance.IsInvalid()) return false;
+        doors_.push_back(instance);
+        return true;
     }
-    bodies.SetPositionAndRotation(door_, position, rotation, JPH::EActivation::DontActivate);
+    bodies.SetPositionAndRotation(doors_[door], position, rotation, JPH::EActivation::DontActivate);
     return true;
 }
 
-bool PhysicsWorld::DoorBlocksPassage(const std::array<float, 3>& hinge) const
+bool PhysicsWorld::DoorBlocksPassage(const std::array<float, 3>& hinge, std::size_t door) const
 {
     const JPH::RRayCast ray(JPH::RVec3(hinge[0] + door_half_size[0], hinge[1] + door_half_size[1], hinge[2] + 1),
         JPH::Vec3(0, 0, -2));
     JPH::RayCastResult hit;
-    return !door_.IsInvalid() && system_.GetNarrowPhaseQuery().CastRay(ray, hit) && hit.mBodyID == door_;
+    return door < doors_.size() && system_.GetNarrowPhaseQuery().CastRay(ray, hit) && hit.mBodyID == doors_[door];
 }
 
 bool PhysicsWorld::AddPlayer(const SceneGeometry& geometry, const std::array<float, 3>& spawn)

@@ -10,6 +10,7 @@
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 
 #include <optional>
+#include <vector>
 
 #include "door_pose.h"
 #include "player_dimensions.h"
@@ -32,13 +33,13 @@ public:
     bool Advance(double frame_seconds);
     void AddCollisionProbe();
     bool ProbeReachedFloor() const;
-    bool SetDoorPose(const DoorPose& pose);
+    bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);
     bool AddPlayer(const SceneGeometry& geometry, const std::array<float, 3>& spawn);
     void SetPlayerInput(float x, float z, bool jump);
     std::array<float, 3> PlayerFeet() const;
     PlayerMotion ReadPlayerMotion() const { return player_motion_; }
     float CameraBoomFraction(const std::array<float, 3>& focus, const std::array<float, 3>& boom) const;
-    bool DoorBlocksPassage(const std::array<float, 3>& hinge) const;
+    bool DoorBlocksPassage(const std::array<float, 3>& hinge, std::size_t door = 0) const;
 
 private:
     struct JoltRegistration
@@ -65,6 +66,6 @@ private:
     bool player_jump_ = false;
     PlayerMotion player_motion_;
     JPH::BodyID probe_sphere_;
-    JPH::BodyID door_;
+    std::vector<JPH::BodyID> doors_;
     double accumulator_ = 0.0;
 };

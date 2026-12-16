@@ -1,0 +1,12 @@
+file(REMOVE_RECURSE "${STAGING}")
+file(COPY "${SOURCE}/native/fixtures" DESTINATION "${STAGING}/native")
+file(COPY "${SOURCE}/systems/brick/packages/door" DESTINATION "${STAGING}/systems/brick/packages")
+file(COPY "${SOURCE}/style/profiles/anime/programmable-cel-v1.json" DESTINATION "${STAGING}/style/profiles/anime")
+set(dir "${STAGING}/native/fixtures")
+file(READ "${dir}/navigation.recipe.json" recipe)
+string(JSON recipe SET "${recipe}" steps 1
+    "{\"brick\":\"door\",\"position_meters\":[0.6,0,2.4],\"params\":{\"locked\":true}}")
+file(WRITE "${dir}/navigation.recipe.json" "${recipe}")
+execute_process(COMMAND "${RUNTIME}" --smoke-project-headless "${dir}/navigation.project.json" COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${TEST}" "${dir}/navigation.project.json" --two-door-staged COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${RUNTIME}" --check-world "${dir}/navigation.project.json" COMMAND_ERROR_IS_FATAL ANY)

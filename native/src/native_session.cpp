@@ -177,23 +177,34 @@ int RunNativeSession(
         physics.AddCollisionProbe();
     }
 
-    const auto apply_door_state = [&](const nlohmann::json& state)
+    std::vector<const ProjectBrick*> doors;
+    if (project)
+        for (const auto& brick : project->bricks)
+            if (brick.locked.has_value()) doors.push_back(&brick);
+
+    const auto apply_door_state = [&](const nlohmann::json& state, std::size_t index = 0)
     {
+        if (index >= doors.size()) return false;
         const bool locked = state.at("locked").get<bool>();
         const bool open = !locked && state.at("open").get<bool>();
-        const auto pose = PoseFromDoorHinge(door_brick->position, open);
+        const auto pose = PoseFromDoorHinge(doors[index]->position, open);
         if (window != nullptr)
         {
             SDL_SetWindowTitle(window, locked ? "Fate Native Room | Door locked" :
                 open ? "Fate Native Room | Door open" : "Fate Native Room | Door closed");
         }
-        return physics.SetDoorPose(pose) && renderer->SetDoorPose(pose);
+        return physics.SetDoorPose(pose,index) && renderer->SetDoorPose(pose,index);
     };
 
     const auto sync_door = [&]()
     {
         const auto reply = world_kernel->Request({{"op", "snapshot"}});
-        return reply.value("ok", false) && apply_door_state(reply.at("snapshot").at("doors").at(0));
+        if (!reply.value("ok", false)) return false;
+        const auto& states = reply.at("snapshot").at("doors");
+        if (!states.is_array() || states.size() != doors.size()) return false;
+        for (std::size_t i = 0; i < doors.size(); ++i)
+            if (!apply_door_state(states[i],i)) return false;
+        return true;
     };
     std::filesystem::path save_path;
     if (world_kernel && !smoke_test && project_path)
@@ -207,17 +218,29 @@ int RunNativeSession(
         door_ok = door_ok && physics.AddPlayer(*geometry, *project->player_spawn) &&
             renderer->SetPlayerFeet(physics.PlayerFeet());
     }
-    const auto interact = [&](const char* actor)
+    const auto distance_to_door = [&](std::size_t index)
     {
-        nlohmann::json request{{"op", "interact"}, {"door", 0}, {"actor", actor}};
+        const auto feet = physics.PlayerFeet();
+        const auto& hinge = doors[index]->position;
+        return std::hypot(feet[0] - hinge[0] - door_half_size[0],feet[1] - hinge[1],feet[2] - hinge[2]);
+    };
+    const auto nearest_door = [&]()
+    {
+        std::size_t best = 0;
         if (has_player)
-        {
-            const auto feet = physics.PlayerFeet();
-            request["distance_m"] = std::hypot(feet[0] - door_brick->position[0] - door_half_size[0],
-                feet[1] - door_brick->position[1], feet[2] - door_brick->position[2]);
-        }
+            for (std::size_t i = 1; i < doors.size(); ++i)
+                if (distance_to_door(i) < distance_to_door(best)) best = i;
+        return best;
+    };
+    const auto interact = [&](const char* actor, std::size_t door = 0)
+    {
+        nlohmann::json request{{"op", "interact"}, {"door", door}, {"actor", actor}};
+        if (has_player) request["distance_m"] = distance_to_door(door);
         return world_kernel->Request(request);
     };
+    if (smoke_test)
+        for (std::size_t i = 0; i < doors.size(); ++i)
+            door_ok = physics.DoorBlocksPassage(doors[i]->position,i) && door_ok;
     if (smoke_test && has_player && world_kernel)
     {
         if (*door_brick->locked)
@@ -361,10 +384,11 @@ int RunNativeSession(
             {
                 if (event.key.key == SDLK_E || event.key.key == SDLK_L)
                 {
-                    const auto reply = event.key.key == SDLK_E ? interact("player") :
-                        world_kernel->Request({{"op", "toggle_lock"}, {"door", 0}});
+                    const auto index = nearest_door();
+                    const auto reply = event.key.key == SDLK_E ? interact("player",index) :
+                        world_kernel->Request({{"op", "toggle_lock"}, {"door", index}});
                     std::cout << reply.dump() << std::endl;
-                    door_ok = reply.value("ok", false) && apply_door_state(reply.at("state"));
+                    door_ok = reply.value("ok", false) && apply_door_state(reply.at("state"),index);
                 }
                 else if (event.key.key == SDLK_F5 && !save_path.empty())
                 {
@@ -433,6 +457,10 @@ int RunNativeSession(
             {
                 std::cerr << "Door opening probe failed: " << reply.dump() << '\n';
             }
+            for (std::size_t i = 1; i < doors.size(); ++i)
+                door_ok = physics.DoorBlocksPassage(doors[i]->position,i) && door_ok;
+            if (doors.size() > 1 && door_ok)
+                std::cout << "Opening door 0 left " << doors.size()-1 << " sibling collision bodies closed.\n";
             renderer->RestartProbe();
         }
         if (smoke_test && renderer && ramp && smoke_frames == 92)
@@ -482,6 +510,29 @@ int RunNativeSession(
             {
                 std::cerr << "Open-door character probe failed: feet y=" << feet[1] << ", z=" << feet[2] << '\n';
             }
+        }
+    }
+    if (smoke_test && door_ok && doors.size() > 1)
+    {
+        const auto original = world_kernel->Request({{"op","snapshot"}});
+        if (!original.value("ok",false)) door_ok = false;
+        else
+        {
+            const auto& before = original.at("snapshot").at("doors");
+            if (before.at(1).at("locked").get<bool>())
+                door_ok = world_kernel->Request({{"op","toggle_lock"},{"door",1}}).value("ok",false);
+            if (door_ok)
+            {
+                const auto used = world_kernel->Request({{"op","interact"},{"door",1},{"actor","native-smoke-peer"},{"distance_m",0}});
+                const auto after = world_kernel->Request({{"op","snapshot"}});
+                door_ok = used.value("ok",false) && after.value("ok",false) &&
+                    used.at("state").at("open").get<bool>() && apply_door_state(used.at("state"),1) &&
+                    !physics.DoorBlocksPassage(doors[1]->position,1) &&
+                    after.at("snapshot").at("doors").at(0) == before.at(0);
+            }
+            const bool restored = world_kernel->Request({{"op","restore"},{"snapshot",original.at("snapshot")}}).value("ok",false);
+            door_ok = door_ok && restored && sync_door() && physics.DoorBlocksPassage(doors[1]->position,1);
+            if (door_ok) std::cout << "Door 1 interaction changed only its own kernel state and Jolt collider; restored independently.\n";
         }
     }
     // 先释放 GPU 资源和交换链，再销毁 SDL 原生窗口。

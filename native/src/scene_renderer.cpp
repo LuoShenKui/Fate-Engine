@@ -205,10 +205,12 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
     BindColor(floor_color.data(), "Stone");
     bgfx::setState(state);
     bgfx::submit(view, program_);
-    if (door_)
+    // Keep the original fixed pixel probe scoped to door 0; presented scene draws each door.
+    const auto visible_doors = display_scene ? doors_.size() : std::min<std::size_t>(doors_.size(),1);
+    for (std::size_t door = 0; door < visible_doors; ++door)
     {
         constexpr float door_color[]{0.875F, 0.5F, 0.125F, 1.0F};
-        DrawBox(view, state, *door_, door_half_size, door_color, "Wood");
+        DrawBox(view, state, doors_[door], door_half_size, door_color, "Wood");
     }
     const auto eye = perspective ? camera_.eye : std::array{0.F,1.F,0.F};
     const auto forward = perspective ? std::array{camera_.target[0]-camera_.eye[0],
@@ -225,7 +227,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
     }
     if (anime_enabled_ && outline_enabled_)
     {
-        if (door_) DrawOutline(view, width, height, *door_, door_half_size);
+        for (std::size_t door = 0; door < visible_doors; ++door) DrawOutline(view, width, height, doors_[door], door_half_size);
         if (player_ && display_scene && !character_represents_player_)
         {
             DrawOutline(view, width, height, *player_, {player_radius, player_half_height, player_radius});
@@ -309,10 +311,12 @@ bool SceneRenderer::EnsureBoxMesh()
     return bgfx::isValid(box_vertices_);
 }
 
-bool SceneRenderer::SetDoorPose(const DoorPose& pose)
+bool SceneRenderer::SetDoorPose(const DoorPose& pose, std::size_t door)
 {
-    door_ = pose;
-    return EnsureBoxMesh();
+    if (door > doors_.size() || !EnsureBoxMesh()) return false;
+    if (door == doors_.size()) doors_.push_back(pose);
+    else doors_[door] = pose;
+    return true;
 }
 
 bool SceneRenderer::SetPlayerFeet(const std::array<float, 3>& feet)

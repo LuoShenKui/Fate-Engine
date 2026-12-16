@@ -18,7 +18,7 @@ private:
     NativeEditSession& edit_;
     SceneViewportTarget viewport_;
     SceneRenderer scene_;
-    std::optional<std::size_t> visible_door_;
+    std::vector<std::size_t> editable_doors_;
     std::array<float, 3> draft_{};
     std::string status_;
     bool close_requested_ = false;

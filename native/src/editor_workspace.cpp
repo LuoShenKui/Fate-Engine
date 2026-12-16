@@ -15,9 +15,8 @@ bool EditorWorkspace::Initialize()
     {
         if (project.bricks[i].id == "fate.door.basic")
         {
-            visible_door_ = i;
-            if (!scene_.SetDoorPose(PoseFromDoorHinge(project.bricks[i].position, false))) return false;
-            break;
+            if (!scene_.SetDoorPose(PoseFromDoorHinge(project.bricks[i].position, false),editable_doors_.size())) return false;
+            editable_doors_.push_back(i);
         }
     }
     if (auto selected = edit_.SelectedStep()) draft_ = project.bricks[*selected].position;
@@ -83,24 +82,25 @@ void EditorWorkspace::Draw()
             status_ = edit_.Save(error) ? "Recipe saved." : error;
         }
         ImGui::SameLine();
-        ImGui::BeginDisabled(!visible_door_);
+        ImGui::BeginDisabled(editable_doors_.empty());
         if (ImGui::Button("Play")) play_ = true;
         ImGui::EndDisabled();
-        if (visible_door_)
+        for (const auto step : editable_doors_)
         {
-            if (ImGui::Selectable("Door Brick", edit_.SelectedStep() == visible_door_) &&
-                edit_.SelectStep(*visible_door_)) resync();
-            if (edit_.SelectedStep() == visible_door_)
-            {
-                ImGui::SetNextItemWidth(240);
-                ImGui::InputFloat3("Position (m)", draft_.data());
-                ImGui::SameLine();
-                if (ImGui::Button("Apply"))
-                    status_ = edit_.MoveSelected(draft_) ? "" : "No supported position change.";
-            }
-            if (!scene_.SetDoorPose(PoseFromDoorHinge(project.bricks[*visible_door_].position, false)))
-                status_ = "Door geometry upload failed.";
+            const auto label = "Door Brick · step " + std::to_string(step + 1);
+            if (ImGui::Selectable(label.c_str(),edit_.SelectedStep() == step) && edit_.SelectStep(step)) resync();
         }
+        if (auto step = edit_.SelectedStep(); step && std::ranges::find(editable_doors_,*step) != editable_doors_.end())
+        {
+            ImGui::SetNextItemWidth(240);
+            ImGui::InputFloat3("Position (m)",draft_.data());
+            ImGui::SameLine();
+            if (ImGui::Button("Apply"))
+                status_ = edit_.MoveSelected(draft_) ? "" : "No supported position change.";
+        }
+        for (std::size_t i = 0; i < editable_doors_.size(); ++i)
+            if (!scene_.SetDoorPose(PoseFromDoorHinge(project.bricks[editable_doors_[i]].position,false),i))
+                status_ = "Door geometry upload failed.";
         if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
         const auto size = ImGui::GetContentRegionAvail();
         const auto scale = ImGui::GetIO().DisplayFramebufferScale;

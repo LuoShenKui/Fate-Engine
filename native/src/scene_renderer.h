@@ -40,7 +40,7 @@ public:
     void SetCharacterTransparencyEnabled(bool enabled) { character_transparency_enabled_ = enabled; }
     bool GapPixelsVerified() const;
     bool DoorPixelsVerified(bool open) const;
-    bool SetDoorPose(const DoorPose& pose);
+    bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);
     bool SetPlayerFeet(const std::array<float, 3>& feet);
     void RestartProbe();
     void SetCamera(CameraPlacement camera);
@@ -78,7 +78,7 @@ private:
     bool outline_enabled_ = false;
     float light_y_ = 0.5F;
     std::array<float,3> light_direction_{0.F,0.5F,0.8660254F};
-    std::optional<DoorPose> door_;
+    std::vector<DoorPose> doors_;
     std::optional<DoorPose> player_;
     bgfx::ProgramHandle program_ = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle outline_program_ = BGFX_INVALID_HANDLE;

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -106,11 +107,53 @@ bool Verify(NativeEditSession& edit)
     if (!edit.Undo() || draw(97, 137) != portrait) return false;
     return draw(143, 91) == wide;
 }
+bool VerifyTwoDoors(NativeEditSession& edit,const char* path)
+{
+    const auto& project = edit.Project();
+    if (project.bricks.size() != 2 || !edit.SelectStep(1)) return false;
+    SceneRenderer renderer;
+    SceneViewportTarget target;
+    constexpr std::uint16_t width = 216,height = 144;
+    const auto first = project.bricks[0].position, second = project.bricks[1].position;
+    if (!renderer.Initialize(project.geometry,false) || !renderer.SetDoorPose(PoseFromDoorHinge(first,false),0)) return false;
+    const auto baseline = Capture(renderer,target,width,height);
+    if (!renderer.SetDoorPose(PoseFromDoorHinge(second,false),1)) return false;
+    const auto before = Capture(renderer,target,width,height);
+    auto changed = second;
+    changed[2] += 0.65F;
+    if (!edit.MoveSelected(changed) || !renderer.SetDoorPose(PoseFromDoorHinge(changed,false),1)) return false;
+    const auto after = Capture(renderer,target,width,height);
+    if (baseline.empty() || before.size() != baseline.size() || after.size() != baseline.size()) return false;
+    std::size_t primary = 0, added = 0, changed_pixels = 0;
+    for (std::size_t i = 0; i < baseline.size(); ++i)
+    {
+        if (IsDoor(baseline[i]))
+        {
+            ++primary;
+            if (baseline[i] != before[i] || baseline[i] != after[i]) return false;
+        }
+        added += IsDoor(before[i]) && !IsDoor(baseline[i]);
+        changed_pixels += before[i] != after[i];
+    }
+    if (primary < 10 || added < 10 || changed_pixels < 10 ||
+        !edit.Undo() || !renderer.SetDoorPose(PoseFromDoorHinge(second,false),1) ||
+        Capture(renderer,target,width,height) != before || !edit.Redo()) return false;
+    std::string error;
+    if (!edit.Save(error)) return false;
+    const auto reopened = NativeEditSession::Open(path,error);
+    if (!reopened || reopened->Project().bricks[0].position != first ||
+        reopened->Project().bricks[1].position != changed) return false;
+    std::cout << "Two rendered doors: " << primary << " primary pixels unchanged, " << added
+              << " second-door pixels, " << changed_pixels << " changed by editing door 1 only.\n";
+    return true;
+}
+
 }
 
 int main(int argc, char** argv)
 {
-    if (argc != 2) return 1;
+    const bool two = argc == 3 && std::string_view(argv[2]) == "--two-door-staged";
+    if (argc != 2 && !two) return 1;
     std::string error;
     auto edit = NativeEditSession::Open(argv[1], error);
     if (!edit)
@@ -128,10 +171,10 @@ int main(int argc, char** argv)
         std::cerr << "headless Vulkan could not initialize\n";
         return 1;
     }
-    const bool ok = bgfx::getRendererType() == init.type && Verify(*edit);
+    const bool ok = bgfx::getRendererType() == init.type && (two ? VerifyTwoDoors(*edit,argv[1]) : Verify(*edit));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::shutdown();
     if (!ok) std::cerr << "Fate project viewport pixel or lifecycle verification failed\n";
-    if (ok) std::cout << "Fate project viewport: wide/portrait, edited door, undo and exact resize round trip\n";
+    if (ok && !two) std::cout << "Fate project viewport: wide/portrait, edited door, undo and exact resize round trip\n";
     return ok ? 0 : 1;
 }
