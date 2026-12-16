@@ -63,6 +63,11 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     target_link_libraries(fate_native_editor_workspace_test PRIVATE fate_native_editor_workspace fate_native_editor_input)
     add_test(NAME fate_native_vulkan_editor_workspace
         COMMAND fate_native_editor_workspace_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
-    set_tests_properties(fate_native_vulkan_editor_image fate_native_vulkan_editor_workspace
+    add_test(NAME fate_native_vulkan_editor_workspace_save
+        COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${PROJECT_SOURCE_DIR}/.."
+        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/editor-gui-save-fixture"
+        "-DTEST=$<TARGET_FILE:fate_native_editor_workspace_test>" "-DRUNTIME=$<TARGET_FILE:fate_native_room>"
+        "-DTEST_ARGUMENT=--save-staged-recipe" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_edit_save.cmake")
+    set_tests_properties(fate_native_vulkan_editor_image fate_native_vulkan_editor_workspace fate_native_vulkan_editor_workspace_save
         PROPERTIES TIMEOUT 60 LABELS graphics)
 endif()

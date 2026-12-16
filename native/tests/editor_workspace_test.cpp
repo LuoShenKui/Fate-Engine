@@ -3,11 +3,12 @@
 #include "editor_sdl_input.h"
 
 #include <iostream>
+#include <string_view>
 #include <utility>
 
 namespace
 {
-bool Verify(const char* path)
+bool Verify(const char* path, bool check_save)
 {
     std::string error;
     auto edit = NativeEditSession::Open(path, error);
@@ -39,25 +40,39 @@ bool Verify(const char* path)
                 return submitted;
             };
             ok = draw() && draw() && draw() && workspace.Session().IsDirty();
-            SDL_Event event{};
-            event.type = SDL_EVENT_KEY_DOWN;
-            event.key.windowID = 1;
-            event.key.key = SDLK_Z;
-            event.key.scancode = SDL_SCANCODE_Z;
+            const auto press = [&](SDL_Keycode key, SDL_Scancode physical) {
+                SDL_Event event{};
+                event.type = SDL_EVENT_KEY_DOWN;
+                event.key.windowID = 1;
+                event.key.key = key;
+                event.key.scancode = physical;
 #ifdef __APPLE__
-            event.key.mod = SDL_KMOD_GUI;
+                event.key.mod = SDL_KMOD_GUI;
 #else
-            event.key.mod = SDL_KMOD_CTRL;
+                event.key.mod = SDL_KMOD_CTRL;
 #endif
-            ok = ok && QueueEditorInput(event, 1) && draw() &&
+                if (!QueueEditorInput(event, 1) || !draw()) return false;
+                event.type = SDL_EVENT_KEY_UP;
+                return QueueEditorInput(event, 1) && draw();
+            };
+            const auto persisted = [&](const std::array<float, 3>& position) {
+                const auto reloaded = NativeEditSession::Open(path, error);
+                return reloaded && !reloaded->IsDirty() &&
+                    reloaded->Project().bricks[0].position == position;
+            };
+            ok = ok && press(SDLK_Z, SDL_SCANCODE_Z) &&
                 !workspace.Session().IsDirty() && workspace.Session().Project().bricks[0].position == initial;
-            event.type = SDL_EVENT_KEY_UP;
-            ok = ok && QueueEditorInput(event, 1) && draw();
-            event.type = SDL_EVENT_KEY_DOWN;
-            event.key.key = SDLK_Y;
-            event.key.scancode = SDL_SCANCODE_Y;
-            ok = ok && QueueEditorInput(event, 1) && draw() &&
+            ok = ok && press(SDLK_Y, SDL_SCANCODE_Y) &&
                 workspace.Session().IsDirty() && workspace.Session().Project().bricks[0].position == moved;
+            if (check_save)
+            {
+                ok = ok && persisted(initial) && press(SDLK_S, SDL_SCANCODE_S) &&
+                    !workspace.Session().IsDirty() && persisted(moved);
+                ok = ok && press(SDLK_Z, SDL_SCANCODE_Z) &&
+                    workspace.Session().IsDirty() && persisted(moved);
+                ok = ok && press(SDLK_S, SDL_SCANCODE_S) &&
+                    !workspace.Session().IsDirty() && persisted(initial);
+            }
         }
     }
     ImGui::DestroyContext();
@@ -67,15 +82,18 @@ bool Verify(const char* path)
 
 int main(int argc, char** argv)
 {
-    if (argc != 2) return 1;
+    const bool check_save = argc == 3 && std::string_view(argv[2]) == "--save-staged-recipe";
+    if (argc != 2 && !check_save) return 1;
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
-    const bool ok = bgfx::getRendererType() == init.type && Verify(argv[1]);
+    const bool ok = bgfx::getRendererType() == init.type && Verify(argv[1], check_save);
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(4);
     bgfx::shutdown();
-    if (ok) std::cout << "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n";
+    if (ok) std::cout << (check_save
+        ? "Actual editor workspace: SDL shortcuts undo, redo, save and reopen the staged original Recipe.\n"
+        : "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n");
     return ok ? 0 : 3;
 }
