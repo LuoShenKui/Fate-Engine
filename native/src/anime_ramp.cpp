@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <fstream>
+#include <iterator>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -83,14 +84,18 @@ const AnimeRamp& AnimeRampProfile::ForMaterial(const char* semantic, const char*
 
 AnimeRampProfile ReadAnimeRampProfile(const std::filesystem::path& file)
 {
+    std::ifstream input(file,std::ios::binary);
+    if (!input) throw std::runtime_error(file.string() + ": cannot open Anime Ramp profile");
+    const std::string bytes{std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>()};
+    if (input.bad()) throw std::runtime_error(file.string() + ": cannot read Anime Ramp profile");
+    return ParseAnimeRampProfile(bytes,file);
+}
+
+AnimeRampProfile ParseAnimeRampProfile(std::string_view bytes,const std::filesystem::path& file)
+{
     try
     {
-        std::ifstream input(file);
-        if (!input)
-        {
-            throw std::runtime_error("cannot open Anime Ramp profile");
-        }
-        const auto document = json::parse(input);
+        const auto document = json::parse(bytes.begin(),bytes.end());
         if (document.at("schemaVersion") != 1 || document.at("track") != "NPR_ARTISTIC" ||
             document.at("style") != "ANIME")
         {

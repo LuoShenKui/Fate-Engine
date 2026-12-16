@@ -5,6 +5,7 @@
 #include <array>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 struct AnimeRamp
@@ -32,6 +33,7 @@ struct AnimeRampProfile
 };
 
 AnimeRampProfile ReadAnimeRampProfile(const std::filesystem::path& file);
+AnimeRampProfile ParseAnimeRampProfile(std::string_view bytes,const std::filesystem::path& source);
 
 struct NativeFidelityProfile
 {

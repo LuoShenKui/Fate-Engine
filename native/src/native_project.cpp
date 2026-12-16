@@ -68,23 +68,6 @@ std::array<float, 3> ParsePosition(const json& position)
     return result;
 }
 
-std::string Sha256(const path& file)
-{
-    std::ifstream stream(file, std::ios::binary);
-    if (!stream)
-    {
-        throw std::runtime_error("cannot open " + file.string());
-    }
-    std::string digest;
-    picosha2::hash256_hex_string(std::istreambuf_iterator<char>(stream),
-        std::istreambuf_iterator<char>(), digest);
-    if (stream.bad())
-    {
-        throw std::runtime_error("cannot read " + file.string());
-    }
-    return digest;
-}
-
 std::string ReadVerified(const path& file, const json& claimed, std::size_t budget, const char* role)
 {
     const auto fail = [&](const char* reason) {
@@ -149,11 +132,11 @@ ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path
         throw std::runtime_error(selector + ": missing local directory entry in Brick lockfile");
     }
     const auto manifest_path = directory / "manifest.json";
-    if (selected->at("checksum") != "sha256:" + Sha256(manifest_path))
-    {
-        throw std::runtime_error(manifest_path.string() + ": Brick manifest checksum mismatch");
-    }
-    const auto manifest = ReadJson(manifest_path);
+    const auto brick_digest = selected->at("checksum").get<std::string>();
+    if (!brick_digest.starts_with("sha256:"))
+        throw std::runtime_error(manifest_path.string() + ": expected an SHA-256 Brick manifest checksum");
+    const auto manifest = ParseSource(ReadVerified(manifest_path,brick_digest.substr(7),
+        1024U*1024U,"Brick manifest"),manifest_path);
     const auto& compatibility = selected->at("compat");
     if (manifest.at("id") != selected->at("package") ||
         manifest.at("version") != selected->at("version") ||
@@ -283,9 +266,8 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                 RequireVersionOne(preset,"Fidelity preset");
                 const auto& flags = preset.at("features");
                 const auto ramp_file = Resolve(file,preset.at("ramp").get<std::string>());
-                if (preset.at("ramp_sha256") != Sha256(ramp_file))
-                    throw std::runtime_error("Fidelity ramp checksum mismatch.");
-                auto ramp = ReadAnimeRampProfile(ramp_file);
+                auto ramp = ParseAnimeRampProfile(ReadVerified(ramp_file,preset.at("ramp_sha256"),
+                    1024U*1024U,"Fidelity ramp"),ramp_file);
                 NativeFidelityProfile profile{preset.at("id").get<std::string>(),
                     preset.at("label").get<std::string>(),std::move(ramp),ParsePosition(preset.at("key_light")),
                     flags.at("outline").get<bool>(),flags.at("eye").get<bool>(),
