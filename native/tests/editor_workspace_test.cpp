@@ -22,7 +22,7 @@ bool Verify(const char* path, bool check_save)
     bool ok = false;
     {
         EditorImguiRenderer gui;
-        EditorWorkspace workspace(std::move(*edit));
+        EditorWorkspace workspace(*edit);
         auto& io = ImGui::GetIO();
         io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
         io.IniFilename = nullptr;

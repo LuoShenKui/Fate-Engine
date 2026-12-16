@@ -1,4 +1,5 @@
 #include "editor_workspace.h"
+#include "editor_play.h"
 #include "editor_imgui_renderer.h"
 #include "editor_sdl_input.h"
 #include "native_window.h"
@@ -13,7 +14,9 @@
 
 namespace
 {
-int RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, int width, int height, NativeEditSession edit)
+enum class HostExit { Quit, Play, Error };
+HostExit RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, int width, int height,
+    NativeEditSession& edit, std::string& layout)
 {
     ImGui::CreateContext();
     const auto gui_context = std::unique_ptr<ImGuiContext, decltype(&ImGui::DestroyContext)>(
@@ -22,11 +25,12 @@ int RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, int wi
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     io.IniFilename = nullptr;
     EditorImguiRenderer gui;
-    EditorWorkspace workspace(std::move(edit));
+    if (!layout.empty()) ImGui::LoadIniSettingsFromMemory(layout.data(), layout.size());
+    EditorWorkspace workspace(edit);
     if (!gui.Initialize() || !workspace.Initialize())
     {
         std::cerr << "Editor renderer initialization failed.\n";
-        return EXIT_FAILURE;
+        return HostExit::Error;
     }
     bool closing = false;
     auto last = SDL_GetTicksNS();
@@ -56,7 +60,7 @@ int RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, int wi
             SDL_Delay(20);
             continue;
         }
-        if (pixel_w > UINT16_MAX || pixel_h > UINT16_MAX) return EXIT_FAILURE;
+        if (pixel_w > UINT16_MAX || pixel_h > UINT16_MAX) return HostExit::Error;
         ResizeSwapChain(window, handles, width, height);
         io.DisplaySize = {float(logical_w), float(logical_h)};
         io.DisplayFramebufferScale = {float(width) / logical_w, float(height) / logical_h};
@@ -70,24 +74,30 @@ int RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, int wi
         if (!gui.Submit(*ImGui::GetDrawData(), panel, width, height))
         {
             std::cerr << "Editor draw submission failed.\n";
-            return EXIT_FAILURE;
+            return HostExit::Error;
         }
         bgfx::frame();
+        if (workspace.PlayRequested())
+        {
+            std::size_t length{};
+            const auto* saved = ImGui::SaveIniSettingsToMemory(&length);
+            layout.assign(saved, length);
+            return HostExit::Play;
+        }
         closing = workspace.DiscardRequested();
     }
-    return EXIT_SUCCESS;
+    return HostExit::Quit;
 }
 }
 
-int RunNativeEditor(const char* path)
+namespace
 {
-    std::string error;
-    auto edit = NativeEditSession::Open(path, error);
-    if (!edit) { std::cerr << error << '\n'; return EXIT_FAILURE; }
+HostExit RunEditorWindow(NativeEditSession& edit, std::string& layout)
+{
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         std::cerr << "Editor video initialization failed: " << SDL_GetError() << '\n';
-        return EXIT_FAILURE;
+        return HostExit::Error;
     }
     auto sdl = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>(
         SDL_CreateWindow("Fate Engine Editor", 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY),
@@ -101,7 +111,7 @@ int RunNativeEditor(const char* path)
         std::cerr << "Editor window unavailable: " << SDL_GetError() << '\n';
         if (sdl) SDL_DestroyWindow(sdl.release());
         SDL_Quit();
-        return EXIT_FAILURE;
+        return HostExit::Error;
     }
     bgfx::Init init;
     init.type = GetRequestedRenderer();
@@ -113,11 +123,32 @@ int RunNativeEditor(const char* path)
     init.reset = BGFX_RESET_VSYNC;
     const bool initialized = bgfx::init(init);
     const auto result = initialized && bgfx::getRendererType() == init.type
-        ? RunEditorLoop(sdl.get(), handles, width, height, std::move(*edit)) : EXIT_FAILURE;
+        ? RunEditorLoop(sdl.get(), handles, width, height, edit, layout) : HostExit::Error;
     if (!initialized || bgfx::getRendererType() != init.type)
         std::cerr << "Editor could not initialize the requested graphics backend.\n";
     if (initialized) bgfx::shutdown();
     SDL_DestroyWindow(sdl.release());
     SDL_Quit();
     return result;
+}
+}
+
+int RunNativeEditor(const char* path)
+{
+    std::string error;
+    auto edit = NativeEditSession::Open(path, error);
+    if (!edit) { std::cerr << error << '\n'; return EXIT_FAILURE; }
+    std::string layout;
+    for (;;)
+    {
+        switch (RunEditorWindow(*edit, layout))
+        {
+            case HostExit::Quit: return EXIT_SUCCESS;
+            case HostExit::Error: return EXIT_FAILURE;
+            case HostExit::Play:
+                if (RunEditorPlay(*edit) != EXIT_SUCCESS)
+                    std::cerr << "Play stopped with an error; editor changes kept.\n";
+                break;
+        }
+    }
 }

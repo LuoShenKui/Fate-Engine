@@ -1,0 +1,90 @@
+#include "editor_play.h"
+#include "native_edit_session.h"
+#include "native_session.h"
+#include "editor_workspace.h"
+#include "editor_imgui_renderer.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <iostream>
+#include <utility>
+
+int RunEditorPlay(const NativeEditSession& edit, bool headless_smoke)
+{
+    std::optional<NativeProject> play(edit.CreatePlayProject());
+    std::optional<SceneGeometry> geometry(std::move(play->geometry));
+    const auto door = std::ranges::find_if(play->bricks, [](const auto& brick) { return brick.locked.has_value(); });
+    if (door == play->bricks.end())
+    {
+        std::cerr << "This Play mode requires a supported door Brick.\n";
+        return EXIT_FAILURE;
+    }
+    auto kernel = std::make_unique<WorldKernel>();
+    if (!kernel->Start(*play)) return EXIT_FAILURE;
+    std::cout << "Editor Play uses an isolated Recipe instance; door hinge at "
+              << door->position[0] << ", " << door->position[1] << ", " << door->position[2] << '\n';
+    return RunNativeSession(play, geometry, &*door, std::move(kernel), nullptr, headless_smoke, headless_smoke);
+}
+
+namespace
+{
+// Exercise the production graphics and workspace lifetimes around Play even
+// on a machine which has no native desktop display.
+bool SubmitEditorBeforeOrAfterPlay(NativeEditSession& edit)
+{
+    bgfx::Init init;
+    init.type = bgfx::RendererType::Vulkan;
+    init.swapChain.width = init.swapChain.height = 0;
+    if (!bgfx::init(init)) return false;
+    ImGui::CreateContext();
+    bool ok = false;
+    {
+        auto& io = ImGui::GetIO();
+        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+        io.IniFilename = nullptr;
+        io.DisplaySize = {640, 400};
+        EditorImguiRenderer gui;
+        EditorWorkspace workspace(edit);
+        SceneViewportTarget surface;
+        ok = bgfx::getRendererType() == init.type && gui.Initialize() &&
+            workspace.Initialize() && surface.Resize(640, 400);
+        for (int i = 0; ok && i < 3; ++i)
+        {
+            ImGui::NewFrame();
+            workspace.Draw();
+            ImGui::Render();
+            bgfx::setViewFrameBuffer(4, surface.Framebuffer());
+            ok = gui.Submit(*ImGui::GetDrawData(), 4, 640, 400);
+            bgfx::frame();
+        }
+    }
+    ImGui::DestroyContext();
+    bgfx::resetView(SceneRenderer::viewport_view);
+    bgfx::resetView(4);
+    bgfx::shutdown();
+    return ok;
+}
+}
+
+int VerifyEditorPlay(const char* path)
+{
+    std::string error;
+    auto edit = NativeEditSession::Open(path, error);
+    if (!edit || edit->Project().bricks.empty() || !edit->SelectStep(0)) return EXIT_FAILURE;
+    const auto original = edit->Project().bricks[0].position;
+    auto altered = original;
+    altered[0] += 0.1F;
+    if (!edit->MoveSelected(altered) || !SubmitEditorBeforeOrAfterPlay(*edit) ||
+        RunEditorPlay(*edit, true) != EXIT_SUCCESS ||
+        !SubmitEditorBeforeOrAfterPlay(*edit)) return EXIT_FAILURE;
+    const auto on_disk = NativeEditSession::Open(path, error);
+    if (!on_disk || on_disk->Project().bricks[0].position != original || !edit->IsDirty() ||
+        edit->SelectedStep() != 0 || edit->Project().bricks[0].position != altered ||
+        !edit->Undo() || edit->Project().bricks[0].position != original || edit->IsDirty())
+    {
+        std::cerr << "Play changed editor selection, edit history, or the persisted Recipe.\n";
+        return EXIT_FAILURE;
+    }
+    std::cout << "Offscreen editor -> actual runtime -> editor passed; unsaved edit, Recipe, selection and undo preserved.\n";
+    return EXIT_SUCCESS;
+}

@@ -10,6 +10,7 @@
 #include <utility>
 
 #ifdef FATE_NATIVE_EDITOR
+#include "editor_play.h"
 int RunNativeEditor(const char* path);
 #endif
 
@@ -27,6 +28,10 @@ int main(int argc, char** argv)
         return EXIT_FAILURE;
 #endif
     }
+#ifdef FATE_NATIVE_EDITOR
+    if (mode == "--smoke-editor-play" && argc == 3)
+        return GetRequestedRenderer() == bgfx::RendererType::Vulkan ? VerifyEditorPlay(argv[2]) : EXIT_FAILURE;
+#endif
     std::string bundled_project;
     const char* project_file = argc >= 3 ? argv[2] : nullptr;
     const bool explicit_bundle = argc == 2 && (mode == "--check-bundle" || mode == "--smoke-bundle");

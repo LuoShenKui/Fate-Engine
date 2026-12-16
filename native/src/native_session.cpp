@@ -191,7 +191,7 @@ int RunNativeSession(
         return reply.value("ok", false) && apply_door_state(reply.at("snapshot").at("doors").at(0));
     };
     std::filesystem::path save_path;
-    if (world_kernel && !smoke_test)
+    if (world_kernel && !smoke_test && project_path)
     {
         save_path = WorldSavePath(project_path);
     }
@@ -301,12 +301,12 @@ int RunNativeSession(
                     std::cout << reply.dump() << std::endl;
                     door_ok = reply.value("ok", false) && apply_door_state(reply.at("state"));
                 }
-                else if (event.key.key == SDLK_F5)
+                else if (event.key.key == SDLK_F5 && !save_path.empty())
                 {
                     const bool saved = world_kernel->Save(save_path);
                     SDL_SetWindowTitle(window, saved ? "Fate Native Room | Snapshot saved" : "Fate Native Room | Save failed");
                 }
-                else if (event.key.key == SDLK_F9)
+                else if (event.key.key == SDLK_F9 && !save_path.empty())
                 {
                     if (world_kernel->Load(save_path))
                     {

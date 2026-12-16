@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <utility>
 
-EditorWorkspace::EditorWorkspace(NativeEditSession edit) : edit_(std::move(edit)) {}
+EditorWorkspace::EditorWorkspace(NativeEditSession& edit) : edit_(edit) {}
 
 bool EditorWorkspace::Initialize()
 {
@@ -19,6 +19,7 @@ bool EditorWorkspace::Initialize()
             break;
         }
     }
+    if (auto selected = edit_.SelectedStep()) draft_ = project.bricks[*selected].position;
     if (project.anime_ramp)
     {
         scene_.SetAnimeProfile(&*project.anime_ramp);
@@ -61,6 +62,10 @@ void EditorWorkspace::Draw()
             std::string error;
             status_ = edit_.Save(error) ? "Recipe saved." : error;
         }
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!visible_door_);
+        if (ImGui::Button("Play")) play_ = true;
+        ImGui::EndDisabled();
         if (visible_door_)
         {
             if (ImGui::Selectable("Door Brick", edit_.SelectedStep() == visible_door_) &&
