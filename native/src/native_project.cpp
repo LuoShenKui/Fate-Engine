@@ -173,6 +173,45 @@ ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path
     }
     return brick;
 }
+CharacterMotionClip ReadNativeMotion(const std::filesystem::path& project_path, const nlohmann::json& binding,
+    const SkinnedCharacter& character)
+{
+    const auto motion_path = Resolve(project_path, binding.at("path").get<std::string>());
+    if (binding.at("sha256") != Sha256(motion_path))
+        throw std::runtime_error("Character motion checksum mismatch.");
+    const auto motion = ReadJson(motion_path);
+    RequireVersionOne(motion, "Character motion");
+    CharacterMotionClip clip{};
+    clip.duration_seconds = motion.at("duration_seconds").get<float>();
+    const auto& tracks = motion.at("tracks");
+    if (!std::isfinite(clip.duration_seconds) || clip.duration_seconds <= 0 ||
+        clip.duration_seconds > 120.F || !tracks.is_array() || tracks.empty() ||
+        tracks.size() > character.node_names.size())
+        throw std::runtime_error("Invalid native character motion duration or track count.");
+    const auto& names = character.node_names;
+    for (const auto& item : tracks)
+    {
+        const auto name = item.at("node").get<std::string>();
+        const auto it = std::ranges::find(names, name);
+        if (name.empty() || it == names.end() || std::find(it+1,names.end(),name) != names.end())
+            throw std::runtime_error("Character motion node must resolve uniquely: " + name);
+        CharacterRotationTrack assembled{static_cast<std::uint32_t>(it-names.begin()), {}};
+        const auto& keys = item.at("rotation_xyzw");
+        if (!keys.is_array() || keys.empty() || keys.size() > 240)
+            throw std::runtime_error("Character motion key count is out of bounds.");
+        for (const auto& key : keys)
+        {
+            if (!key.is_array() || key.size() != 5 ||
+                !std::ranges::all_of(key, [](const auto& value) { return value.is_number(); }))
+                throw std::runtime_error("Character motion key must be [seconds,x,y,z,w].");
+            assembled.keys.push_back({key.at(0).get<float>(),
+                {key.at(1).get<float>(),key.at(2).get<float>(),key.at(3).get<float>(),key.at(4).get<float>()}});
+        }
+        clip.tracks.push_back(std::move(assembled));
+    }
+    return clip;
+}
+
 }
 
 std::optional<NativeProject> LoadNativeProject(const char* input, std::string& error, NativeProjectSource* source)
@@ -230,43 +269,31 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             if (!character) return std::nullopt;
             result.character = std::make_shared<SkinnedCharacter>(std::move(*character));
             result.character_position = ParsePosition(placement.at("position_meters"));
+            const auto role = placement.value("binding", std::string("scene"));
+            if (role != "scene" && role != "player")
+                throw std::runtime_error("Character binding must be scene or player.");
+            result.character_binds_player = role == "player";
+            if (result.character_binds_player && !result.player_spawn)
+                throw std::runtime_error("Player-bound character needs a Recipe player spawn.");
             if (placement.contains("motion"))
+                result.character_motion = std::make_shared<CharacterMotionClip>(
+                    ReadNativeMotion(project_path, placement.at("motion"), *result.character));
+            if (placement.contains("locomotion"))
             {
-                const auto& binding = placement.at("motion");
-                const auto motion_path = Resolve(project_path, binding.at("path").get<std::string>());
-                if (binding.at("sha256") != Sha256(motion_path))
-                    throw std::runtime_error("Character motion checksum mismatch.");
-                const auto motion = ReadJson(motion_path);
-                RequireVersionOne(motion, "Character motion");
-                auto clip = std::make_shared<CharacterMotionClip>();
-                clip->duration_seconds = motion.at("duration_seconds").get<float>();
-                const auto& tracks = motion.at("tracks");
-                if (!std::isfinite(clip->duration_seconds) || clip->duration_seconds <= 0 ||
-                    clip->duration_seconds > 120.F || !tracks.is_array() || tracks.empty() ||
-                    tracks.size() > result.character->node_names.size())
-                    throw std::runtime_error("Invalid native character motion duration or track count.");
-                const auto& names = result.character->node_names;
-                for (const auto& item : tracks)
-                {
-                    const auto name = item.at("node").get<std::string>();
-                    const auto it = std::ranges::find(names, name);
-                    if (name.empty() || it == names.end() || std::find(it+1,names.end(),name) != names.end())
-                        throw std::runtime_error("Character motion node must resolve uniquely: " + name);
-                    CharacterRotationTrack assembled{static_cast<std::uint32_t>(it-names.begin()), {}};
-                    const auto& keys = item.at("rotation_xyzw");
-                    if (!keys.is_array() || keys.empty() || keys.size() > 240)
-                        throw std::runtime_error("Character motion key count is out of bounds.");
-                    for (const auto& key : keys)
-                    {
-                        if (!key.is_array() || key.size() != 5 ||
-                            !std::ranges::all_of(key, [](const auto& value) { return value.is_number(); }))
-                            throw std::runtime_error("Character motion key must be [seconds,x,y,z,w].");
-                        assembled.keys.push_back({key.at(0).get<float>(),
-                            {key.at(1).get<float>(),key.at(2).get<float>(),key.at(3).get<float>(),key.at(4).get<float>()}});
-                    }
-                    clip->tracks.push_back(std::move(assembled));
-                }
-                result.character_motion = std::move(clip);
+                if (!result.character_binds_player || result.character_motion)
+                    throw std::runtime_error("Locomotion requires a player binding and cannot be combined with a standalone motion.");
+                const auto& modes = placement.at("locomotion");
+                auto locomotion = std::make_shared<CharacterLocomotion>();
+                locomotion->move_speed_mps = modes.at("move_speed_mps").get<float>();
+                locomotion->blend_seconds = modes.at("blend_seconds").get<float>();
+                if (!std::isfinite(locomotion->move_speed_mps) || locomotion->move_speed_mps < 0.1F ||
+                    locomotion->move_speed_mps > 20.F || !std::isfinite(locomotion->blend_seconds) ||
+                    locomotion->blend_seconds < 0.025F || locomotion->blend_seconds > 2.F)
+                    throw std::runtime_error("Locomotion speed or blend duration is out of bounds.");
+                const std::array labels{"idle","move","air"};
+                for (std::size_t i = 0; i < labels.size(); ++i)
+                    locomotion->clips[i] = ReadNativeMotion(project_path,modes.at(labels[i]),*result.character);
+                result.character_locomotion = std::move(locomotion);
             }
         }
         const auto asset_path = Resolve(project_path, project.at("asset_manifest").get<std::string>());

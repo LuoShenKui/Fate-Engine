@@ -31,7 +31,8 @@ public:
     bgfx::TextureHandle SubmitViewport(SceneViewportTarget& target, std::uint32_t width, std::uint32_t height);
     void EndFrame(std::uint32_t frame);
     // The project owns the immutable character until the scene is released.
-    bool SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position);
+    bool SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player = false);
+    void PlaceCharacter(std::array<float,3> position, float yaw);
     bool SetCharacterPose(std::span<const CharacterMatrix> pose);
     bool GapPixelsVerified() const;
     bool DoorPixelsVerified(bool open) const;
@@ -78,6 +79,8 @@ private:
     bgfx::UniformHandle outline_ink_ = BGFX_INVALID_HANDLE;
     CharacterGpu character_;
     bool draw_character_ = false;
+    bool character_represents_player_ = false;
+    float character_yaw_{};
     std::array<float, 3> character_position_{};
     SceneViewportTarget probe_target_;
     bgfx::TextureHandle readback_ = BGFX_INVALID_HANDLE;

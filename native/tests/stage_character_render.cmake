@@ -17,4 +17,21 @@ file(SHA256 "${dir}/shino_arm_motion_receipt.json" motion_sha)
 string(JSON project SET "${project}" character motion
     "{\"path\":\"shino_arm_motion_receipt.json\",\"sha256\":\"${motion_sha}\"}")
 file(WRITE "${dir}/actor.project.json" "${project}")
-execute_process(COMMAND "${TEST}" "${dir}/actor.project.json" COMMAND_ERROR_IS_FATAL ANY)
+if(DEFINED RUNTIME)
+    # These three original diagnostic poses are deliberately not a production walk.
+    file(WRITE "${dir}/fixture_idle.json"
+        "{\"version\":1,\"duration_seconds\":1,\"tracks\":[{\"node\":\"J_Bip_R_UpperArm\",\"rotation_xyzw\":[[0,0,0,0,1]]}]}")
+    file(WRITE "${dir}/fixture_air.json"
+        "{\"version\":1,\"duration_seconds\":1,\"tracks\":[{\"node\":\"J_Bip_R_UpperArm\",\"rotation_xyzw\":[[0,0,0,-0.3826834324,0.9238795325]]}]}")
+    file(SHA256 "${dir}/fixture_idle.json" idle_sha)
+    file(SHA256 "${dir}/fixture_air.json" air_sha)
+    string(JSON player REMOVE "${project}" character motion)
+    string(JSON player SET "${player}" character binding "\"player\"")
+    string(JSON player SET "${player}" character position_meters "[0,0,0]")
+    string(JSON player SET "${player}" character locomotion
+        "{\"move_speed_mps\":2.2,\"blend_seconds\":0.15,\"idle\":{\"path\":\"fixture_idle.json\",\"sha256\":\"${idle_sha}\"},\"move\":{\"path\":\"shino_arm_motion_receipt.json\",\"sha256\":\"${motion_sha}\"},\"air\":{\"path\":\"fixture_air.json\",\"sha256\":\"${air_sha}\"}}")
+    file(WRITE "${dir}/player.project.json" "${player}")
+    execute_process(COMMAND "${RUNTIME}" --smoke-project-headless "${dir}/player.project.json" COMMAND_ERROR_IS_FATAL ANY)
+else()
+    execute_process(COMMAND "${TEST}" "${dir}/actor.project.json" COMMAND_ERROR_IS_FATAL ANY)
+endif()

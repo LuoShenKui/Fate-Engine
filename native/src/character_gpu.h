@@ -13,7 +13,7 @@ public:
 
     bool Initialize(const SkinnedCharacter& asset);
     bool Update(std::span<const CharacterMatrix> world);
-    void Submit(bgfx::ViewId view, const std::array<float, 3>& position,
+    void Submit(bgfx::ViewId view, const std::array<float, 3>& position, float yaw,
         const std::function<void(const float*)>& bind_ramp) const;
 
 private:

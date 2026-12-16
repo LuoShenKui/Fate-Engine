@@ -159,6 +159,7 @@ void PhysicsWorld::SetPlayerInput(float x, float z, bool jump)
 
 void PhysicsWorld::AdvancePlayer(float seconds)
 {
+    const auto previous = player_->GetPosition();
     const auto velocity = player_->GetLinearVelocity();
     const bool grounded = player_->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
     float y = velocity.GetY();
@@ -175,6 +176,14 @@ void PhysicsWorld::AdvancePlayer(float seconds)
     {
         player_->SetPosition(player_spawn_);
         player_->SetLinearVelocity(JPH::Vec3::sZero());
+        player_motion_ = {};
+    }
+    else
+    {
+        const auto displacement = player_->GetPosition() - previous;
+        player_motion_ = {static_cast<float>(displacement.GetX()) / seconds,
+            static_cast<float>(displacement.GetZ()) / seconds,
+            player_->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround};
     }
 }
 

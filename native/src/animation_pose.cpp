@@ -7,53 +7,52 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 AnimationPose::AnimationPose(const ozz::animation::Skeleton& skeleton)
     : skeleton_(skeleton),
-      first_context_(skeleton.num_joints()),
-      second_context_(skeleton.num_joints()),
-      first_pose_(skeleton.num_soa_joints()),
-      second_pose_(skeleton.num_soa_joints()),
       blended_pose_(skeleton.num_soa_joints()),
       model_transforms_(skeleton.num_joints())
 {
+    for (std::size_t i = 0; i < contexts_.size(); ++i)
+    {
+        contexts_[i].Resize(skeleton.num_joints());
+        poses_[i].resize(skeleton.num_soa_joints());
+    }
 }
 
 bool AnimationPose::SampleBlend(const ozz::animation::Animation& first, float first_ratio,
     const ozz::animation::Animation& second, float second_ratio, float second_weight)
 {
-    if (first.num_tracks() != skeleton_.num_joints() || second.num_tracks() != skeleton_.num_joints())
-    {
-        return false;
-    }
-
-    ozz::animation::SamplingJob first_sampler;
-    first_sampler.animation = &first;
-    first_sampler.ratio = first_ratio;
-    first_sampler.context = &first_context_;
-    first_sampler.output = {first_pose_.data(), first_pose_.size()};
-
-    ozz::animation::SamplingJob second_sampler;
-    second_sampler.animation = &second;
-    second_sampler.ratio = second_ratio;
-    second_sampler.context = &second_context_;
-    second_sampler.output = {second_pose_.data(), second_pose_.size()};
-
-    if (!first_sampler.Run() || !second_sampler.Run())
-    {
-        return false;
-    }
-
+    if (first.num_tracks() != skeleton_.num_joints() || second.num_tracks() != skeleton_.num_joints()) return false;
     second_weight = std::clamp(second_weight, 0.0F, 1.0F);
-    std::array<ozz::animation::BlendingJob::Layer, 2> layers;
-    layers[0].transform = first_sampler.output;
-    layers[0].weight = 1.0F - second_weight;
-    layers[1].transform = second_sampler.output;
-    layers[1].weight = second_weight;
+    return SampleWeighted({&first,&second,nullptr},{first_ratio,second_ratio,0},{1.F-second_weight,second_weight,0});
+}
 
+bool AnimationPose::SampleWeighted(const std::array<const ozz::animation::Animation*, 3>& animations,
+    const std::array<float, 3>& ratios, const std::array<float, 3>& weights)
+{
+    std::array<ozz::animation::BlendingJob::Layer, 3> layers;
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < layers.size(); ++i)
+    {
+        if (!std::isfinite(weights[i]) || weights[i] < 0) return false;
+        if (weights[i] == 0) continue;
+        if (!animations[i] || animations[i]->num_tracks() != skeleton_.num_joints() ||
+            !std::isfinite(ratios[i]) || ratios[i] < 0 || ratios[i] > 1) return false;
+        ozz::animation::SamplingJob sampler;
+        sampler.animation = animations[i];
+        sampler.ratio = ratios[i];
+        sampler.context = &contexts_[i];
+        sampler.output = {poses_[i].data(), poses_[i].size()};
+        if (!sampler.Run()) return false;
+        layers[count].transform = sampler.output;
+        layers[count++].weight = weights[i];
+    }
+    if (!count) return false;
     ozz::animation::BlendingJob blend;
     blend.rest_pose = skeleton_.joint_rest_poses();
-    blend.layers = {layers.data(), layers.size()};
+    blend.layers = {layers.data(), count};
     blend.output = {blended_pose_.data(), blended_pose_.size()};
     if (!blend.Run())
     {

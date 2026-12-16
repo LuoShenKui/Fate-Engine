@@ -165,11 +165,11 @@ bool CharacterGpu::Update(std::span<const CharacterMatrix> world)
     return true;
 }
 
-void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position,
+void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position, float yaw,
     const std::function<void(const float*)>& bind_ramp) const
 {
     float model[16];
-    bx::mtxTranslate(model,position[0],position[1],position[2]);
+    bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
     for (const auto& d : draws_)
     {
         const float options[4]{d.cutoff,0,0,0};

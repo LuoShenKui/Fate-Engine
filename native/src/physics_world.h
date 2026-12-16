@@ -17,6 +17,12 @@
 struct SceneGeometry;
 
 
+struct PlayerMotion
+{
+    float world_x{}, world_z{};
+    bool grounded{};
+};
+
 class PhysicsWorld
 {
 public:
@@ -30,6 +36,7 @@ public:
     bool AddPlayer(const SceneGeometry& geometry, const std::array<float, 3>& spawn);
     void SetPlayerInput(float x, float z, bool jump);
     std::array<float, 3> PlayerFeet() const;
+    PlayerMotion ReadPlayerMotion() const { return player_motion_; }
     float CameraBoomFraction(const std::array<float, 3>& focus, const std::array<float, 3>& boom) const;
     bool DoorBlocksPassage(const std::array<float, 3>& hinge) const;
 
@@ -56,6 +63,7 @@ private:
     JPH::RVec3 player_spawn_ = JPH::RVec3::sZero();
     JPH::Vec3 player_input_ = JPH::Vec3::sZero();
     bool player_jump_ = false;
+    PlayerMotion player_motion_;
     JPH::BodyID probe_sphere_;
     JPH::BodyID door_;
     double accumulator_ = 0.0;

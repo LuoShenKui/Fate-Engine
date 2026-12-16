@@ -135,7 +135,7 @@ int RunNativeSession(
     {
         renderer = std::make_unique<SceneRenderer>();
         if (!renderer->Initialize(*geometry, smoke_test) || (project && project->character &&
-            !renderer->SetCharacter(*project->character, project->character_position)))
+            !renderer->SetCharacter(*project->character, project->character_position,project->character_binds_player)))
         {
             std::cerr << "GLB GPU drawing could not initialize; check the renderer shader bundle and offscreen attachment support.\n";
             renderer.reset();
@@ -229,7 +229,13 @@ int RunNativeSession(
     NativeCharacterMotion motion;
     float character_seconds = 0.0F;
     const auto* clip = project && project->character_motion ? project->character_motion.get() : nullptr;
-    if (clip && (!project->character || !motion.Initialize(*project->character,*clip)))
+    const auto* locomotion = project && project->character_locomotion ? project->character_locomotion.get() : nullptr;
+    const bool player_actor = project && project->character_binds_player;
+    float actor_yaw = 0.0F;
+    std::array<unsigned,3> observed_states{};
+    bool observed_blend = false;
+    if ((clip && (!project->character || !motion.Initialize(*project->character,*clip))) ||
+        (locomotion && (!project->character || !motion.InitializeLocomotion(*project->character,*locomotion))))
     {
         std::cerr << "Character motion could not initialize on this rig.\n";
         renderer.reset();
@@ -264,12 +270,30 @@ int RunNativeSession(
                     physics_ok = renderer->SetPlayerFeet(physics.PlayerFeet()) && physics_ok;
                     renderer->SetCamera(camera.Place(physics));
                 }
+                const float delta = smoke_test ? static_cast<float>(PhysicsWorld::fixed_step) :
+                    std::clamp(static_cast<float>(frame.delta_time()),0.0F,0.1F);
+                if (player_actor)
+                {
+                    const auto measured = physics.ReadPlayerMotion();
+                    const auto speed = std::hypot(measured.world_x,measured.world_z);
+                    if (speed > 0.08F) actor_yaw = std::atan2(measured.world_x,measured.world_z);
+                    auto position = physics.PlayerFeet();
+                    for (std::size_t i = 0; i < 3; ++i) position[i] += project->character_position[i];
+                    renderer->PlaceCharacter(position,actor_yaw);
+                    if (locomotion)
+                    {
+                        physics_ok = motion.AdvanceLocomotion(delta,speed,measured.grounded) &&
+                            renderer->SetCharacterPose(motion.WorldPose()) && physics_ok;
+                        ++observed_states[static_cast<std::size_t>(motion.State())];
+                        const auto weights = motion.BlendWeights();
+                        observed_blend = observed_blend ||
+                            std::ranges::count_if(weights,[](float weight){ return weight > 0.01F; }) >= 2;
+                    }
+                }
                 if (clip)
                 {
                     physics_ok = motion.SampleLoop(character_seconds) &&
                         renderer->SetCharacterPose(motion.WorldPose()) && physics_ok;
-                    const float delta = smoke_test ? static_cast<float>(PhysicsWorld::fixed_step) :
-                        std::clamp(static_cast<float>(frame.delta_time()),0.0F,0.1F);
                     character_seconds = std::fmod(character_seconds + delta, clip->duration_seconds);
                 }
                 renderer->Submit(width, height, !headless_smoke);
@@ -455,6 +479,14 @@ int RunNativeSession(
     {
         std::cerr << "Jolt could not complete a physics step.\n";
         return EXIT_FAILURE;
+    }
+    if (smoke_test && locomotion)
+    {
+        std::cout << "Player locomotion idle/move/air frames: "
+                  << observed_states[0] << '/' << observed_states[1] << '/' << observed_states[2]
+                  << "; blended=" << observed_blend << '\n';
+        if (!observed_states[0] || !observed_states[1] || !observed_states[2] || !observed_blend)
+            return EXIT_FAILURE;
     }
     if (smoke_test && smoke_frames != smoke_frame_count)
     {

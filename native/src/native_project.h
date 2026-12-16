@@ -27,6 +27,8 @@ struct NativeProject
     SceneGeometry geometry;
     std::shared_ptr<const SkinnedCharacter> character;
     std::shared_ptr<const CharacterMotionClip> character_motion;
+    std::shared_ptr<const CharacterLocomotion> character_locomotion;
+    bool character_binds_player = false;
     std::array<float, 3> character_position{};
 };
 
