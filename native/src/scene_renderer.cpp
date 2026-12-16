@@ -158,6 +158,18 @@ bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels
 #endif
 }
 
+bool SceneRenderer::SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position)
+{
+    character_position_ = position;
+    draw_character_ = character_.Initialize(asset);
+    return draw_character_;
+}
+
+bool SceneRenderer::SetCharacterPose(std::span<const CharacterMatrix> pose)
+{
+    return draw_character_ && character_.Update(pose);
+}
+
 void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
 {
     const float aspect = static_cast<float>(width) / static_cast<float>(height);
@@ -191,6 +203,8 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
         constexpr float door_color[]{0.875F, 0.5F, 0.125F, 1.0F};
         DrawBox(view, state, *door_, door_half_size, door_color, "Wood");
     }
+    if (display_scene && draw_character_)
+        character_.Submit(view, character_position_, [this](const float* color) { BindColor(color, "Generic"); });
     if (player_ && (display_scene || camera_probe_))
     {
         constexpr float player_color[]{0.85F, 0.32F, 0.88F, 1.0F};

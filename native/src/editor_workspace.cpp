@@ -9,7 +9,8 @@ EditorWorkspace::EditorWorkspace(NativeEditSession& edit) : edit_(edit) {}
 bool EditorWorkspace::Initialize()
 {
     const auto& project = edit_.Project();
-    if (!scene_.Initialize(project.geometry, false)) return false;
+    if (!scene_.Initialize(project.geometry, false) ||
+        (project.character && !scene_.SetCharacter(*project.character, project.character_position))) return false;
     for (std::size_t i = 0; i < project.bricks.size(); ++i)
     {
         if (project.bricks[i].id == "fate.door.basic")

@@ -210,8 +210,8 @@ add_test(NAME fate_native_disk_snapshot
 add_library(fate_native_viewport STATIC src/scene_viewport_target.cpp)
 target_include_directories(fate_native_viewport PUBLIC src)
 target_link_libraries(fate_native_viewport PUBLIC bgfx)
-add_library(fate_native_scene_renderer STATIC src/scene_renderer.cpp)
-target_link_libraries(fate_native_scene_renderer PUBLIC fate_native_viewport bx)
+add_library(fate_native_scene_renderer STATIC src/scene_renderer.cpp src/character_gpu.cpp)
+target_link_libraries(fate_native_scene_renderer PUBLIC fate_native_viewport fate_native_project bx PRIVATE bimg_decode)
 
 option(FATE_NATIVE_TEST_VULKAN_OFFSCREEN "Run the Native Room pixel smoke using the host Vulkan driver" OFF)
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
@@ -403,6 +403,28 @@ if(FATE_NATIVE_SHADER_PROFILE)
         list(APPEND FATE_NATIVE_GEOMETRY_HEADERS "${output}")
     endforeach()
     add_custom_target(fate_native_geometry_shaders DEPENDS ${FATE_NATIVE_GEOMETRY_HEADERS})
+    set(FATE_NATIVE_CHARACTER_HEADERS)
+    foreach(shader IN ITEMS vs_character fs_character)
+        set(stage fragment)
+        if(shader MATCHES "^vs_")
+            set(stage vertex)
+        endif()
+        set(input "${FATE_NATIVE_SHADER_SOURCE_DIR}/character/${shader}.sc")
+        set(varying "${FATE_NATIVE_SHADER_SOURCE_DIR}/character/varying.def.sc")
+        set(output "${FATE_NATIVE_SHADER_OUTPUT_DIR}/${shader}.h")
+        add_custom_command(OUTPUT "${output}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
+            COMMAND $<TARGET_FILE:shaderc> -f "${input}" -o "${output}"
+                --type "${stage}" --platform "${FATE_NATIVE_SHADER_PLATFORM}"
+                --profile "${FATE_NATIVE_SHADER_PROFILE}" --bin2c "${shader}" --varyingdef "${varying}"
+                -i "${FATE_BGFX_SOURCE_DIR}/src" -i "${FATE_SHARED_RAMP_DIR}"
+            DEPENDS shaderc "${input}" "${varying}" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
+                "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl"
+            VERBATIM)
+        list(APPEND FATE_NATIVE_CHARACTER_HEADERS "${output}")
+    endforeach()
+    target_sources(fate_native_scene_renderer PRIVATE ${FATE_NATIVE_CHARACTER_HEADERS})
+    target_compile_definitions(fate_native_scene_renderer PRIVATE FATE_NATIVE_CHARACTER_SHADERS)
     add_dependencies(fate_native_scene_renderer fate_native_geometry_shaders)
     target_include_directories(fate_native_scene_renderer PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
     target_compile_definitions(fate_native_scene_renderer PRIVATE FATE_NATIVE_GEOMETRY_SHADERS)
@@ -414,6 +436,16 @@ if(FATE_NATIVE_SHADER_PROFILE)
         add_test(NAME fate_native_vulkan_editor_play
             COMMAND fate_native_room --smoke-editor-play "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
         set_tests_properties(fate_native_vulkan_editor_play PROPERTIES TIMEOUT 60 LABELS graphics)
+        if(FATE_NATIVE_TEST_SHINO_VRM)
+            add_executable(fate_native_character_render_test tests/native_character_render_test.cpp)
+            target_link_libraries(fate_native_character_render_test PRIVATE fate_native_scene_renderer)
+            add_test(NAME fate_native_vulkan_shino_render
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-render-fixture"
+                "-DTEST=$<TARGET_FILE:fate_native_character_render_test>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_shino_render PROPERTIES TIMEOUT 120 LABELS graphics)
+        endif()
     endif()
 endif()
 

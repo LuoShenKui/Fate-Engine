@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "door_pose.h"
+#include "character_gpu.h"
 #include "anime_ramp.h"
 #include "player_camera.h"
 #include "scene_viewport_target.h"
@@ -29,6 +30,9 @@ public:
     static constexpr bgfx::ViewId viewport_view = 3;
     bgfx::TextureHandle SubmitViewport(SceneViewportTarget& target, std::uint32_t width, std::uint32_t height);
     void EndFrame(std::uint32_t frame);
+    // The project owns the immutable character until the scene is released.
+    bool SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position);
+    bool SetCharacterPose(std::span<const CharacterMatrix> pose);
     bool GapPixelsVerified() const;
     bool DoorPixelsVerified(bool open) const;
     bool SetDoorPose(const DoorPose& pose);
@@ -72,6 +76,9 @@ private:
     bgfx::ProgramHandle outline_program_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle outline_viewport_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle outline_ink_ = BGFX_INVALID_HANDLE;
+    CharacterGpu character_;
+    bool draw_character_ = false;
+    std::array<float, 3> character_position_{};
     SceneViewportTarget probe_target_;
     bgfx::TextureHandle readback_ = BGFX_INVALID_HANDLE;
     std::array<std::uint8_t, probe_size * probe_size * 4> pixels_{};

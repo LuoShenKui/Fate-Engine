@@ -1,0 +1,104 @@
+#include "native_project.h"
+#include "scene_renderer.h"
+
+#include <algorithm>
+#include <array>
+#include <iostream>
+#include <vector>
+
+namespace
+{
+constexpr std::uint16_t width = 320, height = 256;
+using Pixel = std::array<std::uint8_t, 4>;
+using Image = std::vector<Pixel>;
+
+Image Capture(SceneRenderer& scene, SceneViewportTarget& target)
+{
+    const auto color = scene.SubmitViewport(target, width, height);
+    const auto read = bgfx::createTexture2D(width,height,false,1,bgfx::TextureFormat::RGBA8,
+        BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_READ_BACK);
+    if (!bgfx::isValid(color) || !bgfx::isValid(read))
+    {
+        if (bgfx::isValid(read)) bgfx::destroy(read);
+        return {};
+    }
+    bgfx::blit(SceneRenderer::viewport_view+1,{.handle=read},{.handle=color});
+    bgfx::frame();
+    Image pixels(static_cast<std::size_t>(width)*height);
+    const auto ready = bgfx::read({.handle=read},pixels.data());
+    if (ready != UINT32_MAX) while (bgfx::frame() < ready) {}
+    bgfx::destroy(read);
+    return ready == UINT32_MAX ? Image{} : std::move(pixels);
+}
+
+bool Verify(const NativeProject& project)
+{
+    if (!project.character) return false;
+    SceneViewportTarget target;
+    SceneRenderer renderer;
+    if (!renderer.Initialize(project.geometry,false)) return false;
+    if (project.anime_ramp)
+    {
+        renderer.SetAnimeProfile(&*project.anime_ramp);
+        renderer.SetAnimeEnabled(true);
+    }
+    const auto p = project.character_position;
+    renderer.SetCamera({{p[0],p[1]+1.35F,p[2]+3.2F},{p[0],p[1]+0.83F,p[2]},true});
+    const auto before = Capture(renderer,target);
+    if (before.empty() || !renderer.SetCharacter(*project.character,p)) return false;
+    const auto rest = Capture(renderer,target);
+    if (rest.size() != before.size()) return false;
+
+    auto pose = project.character->bind_world;
+    const auto& asset = *project.character;
+    const auto& primitive = asset.primitives.front();
+    const auto& sample = asset.vertex_streams[primitive.vertex_stream].front();
+    const auto influence = std::max_element(sample.weights.begin(), sample.weights.end()) - sample.weights.begin();
+    pose[asset.skins[primitive.skin][sample.joints[influence]].node][12] += 0.15F;
+    if (!renderer.SetCharacterPose(pose)) return false;
+    const auto altered = Capture(renderer,target);
+    if (!renderer.SetCharacterPose(asset.bind_world) || altered.size() != rest.size()) return false;
+    const auto restored = Capture(renderer,target);
+    SceneRenderer door_only;
+    const CameraPlacement camera{{p[0],p[1]+1.35F,p[2]+3.2F},{p[0],p[1]+0.83F,p[2]},true};
+    const DoorPose occluder{{p[0]+0.70F, p[1]+0.97F, p[2]+0.31F}, 0.0F};
+    if (!door_only.Initialize(project.geometry,false)) return false;
+    if (project.anime_ramp)
+    {
+        door_only.SetAnimeProfile(&*project.anime_ramp);
+        door_only.SetAnimeEnabled(true);
+    }
+    door_only.SetCamera(camera);
+    if (!renderer.SetDoorPose(occluder) || !door_only.SetDoorPose(occluder)) return false;
+    const auto with_door_actor = Capture(renderer,target);
+    const auto with_door_only = Capture(door_only,target);
+    if (with_door_actor.size() != rest.size() || with_door_only.size() != rest.size()) return false;
+    std::size_t actor_pixels = 0, pose_pixels = 0, exposed = 0, covered = 0;
+    for (std::size_t i = 0; i < rest.size(); ++i)
+    {
+        actor_pixels += before[i] != rest[i];
+        pose_pixels += altered[i] != rest[i];
+        exposed += with_door_actor[i] != with_door_only[i];
+        covered += before[i] != rest[i] && with_door_actor[i] == with_door_only[i];
+    }
+    std::cout << "Actor changed " << actor_pixels << " pixels, single-joint change " << pose_pixels
+        << " pixels, partially occluded=" << covered << ", still exposed=" << exposed << "; bind return identical=" << (rest == restored) << '\n';
+    return actor_pixels > 300 && pose_pixels > 30 && covered > 100 && exposed > 100 && exposed < actor_pixels && rest == restored;
+}
+}
+
+int main(int argc,char** argv)
+{
+    if (argc != 2) return 1;
+    std::string error;
+    auto project = LoadNativeProject(argv[1],error);
+    if (!project) { std::cerr << error << '\n'; return 2; }
+    bgfx::Init init;
+    init.type = bgfx::RendererType::Vulkan;
+    init.swapChain.width = init.swapChain.height = 0;
+    if (!bgfx::init(init)) return 3;
+    const auto ok = bgfx::getRendererType() == init.type && Verify(*project);
+    bgfx::resetView(SceneRenderer::viewport_view);
+    bgfx::shutdown();
+    return ok ? 0 : 4;
+}

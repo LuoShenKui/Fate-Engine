@@ -2,9 +2,11 @@
 
 #include "scene_geometry.h"
 #include "anime_ramp.h"
+#include "native_skinned_character.h"
 
 #include <array>
 #include <filesystem>
+#include <memory>
 
 struct ProjectBrick
 {
@@ -22,6 +24,8 @@ struct NativeProject
     std::optional<AnimeRampProfile> anime_ramp;
     std::vector<ProjectBrick> bricks;
     SceneGeometry geometry;
+    std::shared_ptr<const SkinnedCharacter> character;
+    std::array<float, 3> character_position{};
 };
 
 struct NativeProjectSource

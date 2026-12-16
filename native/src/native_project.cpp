@@ -211,6 +211,26 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             result.bricks.push_back(LoadBrick(step, lockfile.at("packages"), lockfile_path));
         }
 
+        if (project.contains("character"))
+        {
+            const auto& placement = project.at("character");
+            const auto manifest_path = Resolve(project_path, placement.at("asset_manifest").get<std::string>());
+            const auto manifest = ReadJson(manifest_path);
+            const auto& compatibility = manifest.at("compatibility");
+            const auto& runtime = manifest.at("runtime");
+            if (runtime.at("format") != "glb" || manifest.at("license").at("id").get<std::string>().empty() ||
+                compatibility.at("engine") != ">=0.1.0" || compatibility.at("fate_asset_protocol") != ">=0.1 <0.2" ||
+                !manifest.at("dependencies").empty())
+                throw std::runtime_error("Unsupported native character metadata or compatibility.");
+            const auto source_path = Resolve(manifest_path, runtime.at("entry").get<std::string>());
+            if (runtime.at("sha256") != Sha256(source_path))
+                throw std::runtime_error("Character GLB checksum mismatch.");
+            const auto source_utf8 = source_path.u8string();
+            auto character = LoadSkinnedCharacter(reinterpret_cast<const char*>(source_utf8.c_str()), error);
+            if (!character) return std::nullopt;
+            result.character = std::make_shared<SkinnedCharacter>(std::move(*character));
+            result.character_position = ParsePosition(placement.at("position_meters"));
+        }
         const auto asset_path = Resolve(project_path, project.at("asset_manifest").get<std::string>());
         const auto asset = ReadJson(asset_path);
         result.asset_id = asset.at("asset").at("id").get<std::string>();

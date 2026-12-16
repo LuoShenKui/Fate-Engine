@@ -1,0 +1,17 @@
+# Use the original room and an explicitly supplied, pinned actor, in a disposable
+# build directory. In particular, never modify the checked-in room or model.
+file(REMOVE_RECURSE "${STAGING}")
+file(COPY "${SOURCE}/native/fixtures" DESTINATION "${STAGING}/native")
+file(COPY "${SOURCE}/systems/brick/packages/door" DESTINATION "${STAGING}/systems/brick/packages")
+file(COPY "${SOURCE}/style/profiles/anime/programmable-cel-v1.json" DESTINATION "${STAGING}/style/profiles/anime")
+file(SHA256 "${SHINO}" actual)
+if(NOT actual STREQUAL "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5")
+    message(FATAL_ERROR "Expected the existing Fate Shino fixture revision.")
+endif()
+set(dir "${STAGING}/native/fixtures")
+configure_file("${SHINO}" "${dir}/actor.vrm" COPYONLY)
+file(WRITE "${dir}/actor.asset.json" "{\"asset\":{\"id\":\"fate.asset.shino-fixture\"},\"runtime\":{\"format\":\"glb\",\"entry\":\"actor.vrm\",\"sha256\":\"${actual}\"},\"license\":{\"id\":\"CC0-1.0\"},\"compatibility\":{\"engine\":\">=0.1.0\",\"fate_asset_protocol\":\">=0.1 <0.2\"},\"dependencies\":[]}")
+file(READ "${dir}/navigation.project.json" project)
+string(JSON project SET "${project}" character "{\"asset_manifest\":\"actor.asset.json\",\"position_meters\":[3.4,0,0]}")
+file(WRITE "${dir}/actor.project.json" "${project}")
+execute_process(COMMAND "${TEST}" "${dir}/actor.project.json" COMMAND_ERROR_IS_FATAL ANY)

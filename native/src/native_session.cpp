@@ -133,7 +133,8 @@ int RunNativeSession(
     if (geometry)
     {
         renderer = std::make_unique<SceneRenderer>();
-        if (!renderer->Initialize(*geometry, smoke_test))
+        if (!renderer->Initialize(*geometry, smoke_test) || (project && project->character &&
+            !renderer->SetCharacter(*project->character, project->character_position)))
         {
             std::cerr << "GLB GPU drawing could not initialize; check the renderer shader bundle and offscreen attachment support.\n";
             renderer.reset();

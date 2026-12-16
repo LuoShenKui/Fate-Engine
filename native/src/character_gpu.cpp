@@ -1,0 +1,185 @@
+#include "character_gpu.h"
+#include <bimg/decode.h>
+#include <bx/allocator.h>
+#include <bx/math.h>
+#include <cmath>
+#include <cstring>
+#include <limits>
+
+#ifdef FATE_NATIVE_CHARACTER_SHADERS
+#include "fs_character.h"
+#include "vs_character.h"
+#endif
+
+namespace
+{
+struct Vertex { std::array<float,3> position, normal; std::array<float,2> uv; };
+
+bgfx::TextureHandle UploadImage(const CharacterImage& image, std::size_t& budget)
+{
+    bx::DefaultAllocator allocator;
+    bimg::ImageContainer info{};
+    const auto bytes = static_cast<std::uint32_t>(image.encoded.size());
+    if (!bimg::imageParseInfo(&allocator, info, image.encoded.data(), bytes) ||
+        !info.m_width || !info.m_height || info.m_width > 4096 || info.m_height > 4096) return BGFX_INVALID_HANDLE;
+    const auto size = static_cast<std::size_t>(info.m_width) * info.m_height * 4;
+    if (size > budget) return BGFX_INVALID_HANDLE;
+    auto* rgba = bimg::imageParse(&allocator, image.encoded.data(), bytes, bimg::TextureFormat::RGBA8);
+    if (!rgba) return BGFX_INVALID_HANDLE;
+    bgfx::TextureHandle result = BGFX_INVALID_HANDLE;
+    if (rgba->m_size == size && rgba->m_width == info.m_width && rgba->m_height == info.m_height)
+    {
+        result = bgfx::createTexture2D(rgba->m_width, rgba->m_height, false, 1,
+            bgfx::TextureFormat::RGBA8, BGFX_TEXTURE_SRGB, bgfx::copy(rgba->m_data, rgba->m_size));
+        if (bgfx::isValid(result)) budget -= size;
+    }
+    bimg::imageFree(rgba);
+    return result;
+}
+
+// Weighted joint normals use the cofactor of each combined linear transform.
+bool Normal(const SkinVertex& v, std::span<const SkinJoint> skin,
+    std::span<const CharacterMatrix> world, std::array<float, 3>& out)
+{
+    bx::Vec3 normal{0,0,0};
+    if (!v.normal) return false;
+    for (std::size_t i = 0; i < 4; ++i)
+    {
+        if (v.weights[i] == 0) continue;
+        const auto& joint = skin[v.joints[i]];
+        float matrix[16];
+        bx::mtxMul(matrix, joint.inverse_bind.data(), world[joint.node].data());
+        const bx::Vec3 x{matrix[0],matrix[1],matrix[2]}, y{matrix[4],matrix[5],matrix[6]}, z{matrix[8],matrix[9],matrix[10]};
+        const auto cx = bx::cross(y,z), cy = bx::cross(z,x), cz = bx::cross(x,y);
+        const auto determinant = bx::dot(x,cx);
+        if (!std::isfinite(determinant) || std::abs(determinant) < 1.0e-10F) return false;
+        const auto n = *v.normal;
+        auto value = bx::add(bx::add(bx::mul(cx,n[0]),bx::mul(cy,n[1])),bx::mul(cz,n[2]));
+        normal = bx::add(normal,bx::mul(value,v.weights[i]/determinant));
+    }
+    const auto length = bx::dot(normal,normal);
+    if (!std::isfinite(length) || length < 1.0e-10F) return false;
+    normal = bx::normalize(normal);
+    out = {normal.x,normal.y,normal.z};
+    return true;
+}
+}
+
+CharacterGpu::~CharacterGpu()
+{
+    for (const auto& d : draws_) if (bgfx::isValid(d.index)) bgfx::destroy(d.index);
+    for (auto h : streams_) if (bgfx::isValid(h)) bgfx::destroy(h);
+    for (auto h : images_) if (bgfx::isValid(h)) bgfx::destroy(h);
+    if (bgfx::isValid(white_)) bgfx::destroy(white_);
+    if (bgfx::isValid(program_)) bgfx::destroy(program_);
+    if (bgfx::isValid(sampler_)) bgfx::destroy(sampler_);
+    if (bgfx::isValid(options_)) bgfx::destroy(options_);
+}
+
+bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
+{
+#ifndef FATE_NATIVE_CHARACTER_SHADERS
+    (void)asset;
+    return false;
+#else
+    if (asset_) return false;
+    asset_ = &asset;
+    const auto vs = bgfx::createShader(bgfx::makeRef(vs_character, sizeof(vs_character)));
+    const auto fs = bgfx::createShader(bgfx::makeRef(fs_character, sizeof(fs_character)));
+    if (!bgfx::isValid(vs) || !bgfx::isValid(fs))
+    {
+        if (bgfx::isValid(vs)) bgfx::destroy(vs);
+        if (bgfx::isValid(fs)) bgfx::destroy(fs);
+        return false;
+    }
+    program_ = bgfx::createProgram(vs, fs, true);
+    sampler_ = bgfx::createUniform("s_characterBase",bgfx::UniformType::Sampler);
+    options_ = bgfx::createUniform("u_characterOptions",bgfx::UniformType::Vec4);
+    constexpr std::uint32_t white = 0xffffffff;
+    white_ = bgfx::createTexture2D(1,1,false,1,bgfx::TextureFormat::RGBA8,0,bgfx::copy(&white,4));
+    if (!bgfx::isValid(program_) || !bgfx::isValid(sampler_) || !bgfx::isValid(options_) || !bgfx::isValid(white_)) return false;
+    images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
+    streams_.resize(asset.vertex_streams.size(), BGFX_INVALID_HANDLE);
+    bgfx::VertexLayout layout;
+    layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
+        .add(bgfx::Attrib::Normal,3,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float).end();
+    std::size_t budget = 256U*1024U*1024U;
+    for (const auto& p : asset.primitives)
+    {
+        const auto* m = p.material ? &asset.materials[*p.material] : nullptr;
+        if (m && m->alpha == CharacterMaterial::Alpha::Blend) continue; // no transparent sorting in this slice
+        auto texture = white_;
+        std::uint32_t sampler_flags = 0;
+        if (m && m->base_texture)
+        {
+            const auto& binding = asset.textures[*m->base_texture];
+            // glTF sampler values. This slice allocates only mip level 0.
+            if (binding.wrap_s == 33071) sampler_flags |= BGFX_SAMPLER_U_CLAMP;
+            if (binding.wrap_s == 33648) sampler_flags |= BGFX_SAMPLER_U_MIRROR;
+            if (binding.wrap_t == 33071) sampler_flags |= BGFX_SAMPLER_V_CLAMP;
+            if (binding.wrap_t == 33648) sampler_flags |= BGFX_SAMPLER_V_MIRROR;
+            if (binding.min_filter == 9728 || binding.min_filter == 9984 || binding.min_filter == 9986)
+                sampler_flags |= BGFX_SAMPLER_MIN_POINT;
+            if (binding.mag_filter == 9728) sampler_flags |= BGFX_SAMPLER_MAG_POINT;
+            const auto image = binding.image;
+            if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(asset.images[image],budget);
+            if (!bgfx::isValid(images_[image])) return false;
+            texture = images_[image];
+        }
+        if (!bgfx::isValid(streams_[p.vertex_stream]))
+            streams_[p.vertex_stream] = bgfx::createDynamicVertexBuffer(asset.vertex_streams[p.vertex_stream].size(),layout);
+        if (!bgfx::isValid(streams_[p.vertex_stream])) return false;
+        const auto index = bgfx::createIndexBuffer(bgfx::copy(p.indices.data(),
+            static_cast<std::uint32_t>(p.indices.size()*sizeof(std::uint32_t))),BGFX_BUFFER_INDEX32);
+        if (!bgfx::isValid(index)) return false;
+        draws_.push_back({p.vertex_stream, static_cast<std::uint32_t>(p.indices.size()), index, texture,
+            m ? m->base_color : std::array{1.F,1.F,1.F,1.F},
+            m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags});
+    }
+    return !draws_.empty() && Update(asset.bind_world);
+#endif
+}
+
+bool CharacterGpu::Update(std::span<const CharacterMatrix> world)
+{
+    if (!asset_ || world.size() != asset_->bind_world.size()) return false;
+    std::vector<bool> updated(streams_.size());
+    for (const auto& p : asset_->primitives)
+    {
+        const auto stream = p.vertex_stream;
+        if (updated[stream] || !bgfx::isValid(streams_[stream])) continue;
+        updated[stream] = true;
+        const auto& source = asset_->vertex_streams[stream];
+        std::vector<Vertex> buffer(source.size());
+        for (std::size_t i = 0; i < source.size(); ++i)
+        {
+            const auto& in = source[i];
+            auto& out = buffer[i];
+            const auto position = SkinPosition(in, asset_->skins[p.skin], world);
+            if (!position || !Normal(in, asset_->skins[p.skin], world, out.normal)) return false;
+            out.position = *position;
+            out.uv = in.uv0.value_or(std::array{0.0F,0.0F});
+        }
+        bgfx::update(streams_[stream], 0, bgfx::copy(buffer.data(),static_cast<std::uint32_t>(buffer.size()*sizeof(Vertex))));
+    }
+    return true;
+}
+
+void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position,
+    const std::function<void(const float*)>& bind_ramp) const
+{
+    float model[16];
+    bx::mtxTranslate(model,position[0],position[1],position[2]);
+    for (const auto& d : draws_)
+    {
+        const float options[4]{d.cutoff,0,0,0};
+        bgfx::setTransform(model);
+        bgfx::setVertexBuffer(0,streams_[d.stream]);
+        bgfx::setIndexBuffer(d.index,0,d.count);
+        bgfx::setUniform(options_,options);
+        bgfx::setTexture(0,sampler_,d.texture,d.sampler_flags);
+        bind_ramp(d.color.data());
+        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_WRITE_Z|BGFX_STATE_DEPTH_TEST_LESS);
+        bgfx::submit(view,program_);
+    }
+}
