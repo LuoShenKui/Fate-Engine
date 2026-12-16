@@ -363,7 +363,7 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
         bind_ramp(d.color.data(), d.semantic.c_str(), d.region.c_str());
         const auto depth_state = transparent ? BGFX_STATE_BLEND_FUNC_SEPARATE(BGFX_STATE_BLEND_SRC_ALPHA,
             BGFX_STATE_BLEND_INV_SRC_ALPHA,BGFX_STATE_BLEND_ONE,BGFX_STATE_BLEND_INV_SRC_ALPHA) : BGFX_STATE_WRITE_Z;
-        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|depth_state);
+        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|BGFX_STATE_MSAA|depth_state);
         bgfx::submit(view,program_);
     }
 }
@@ -399,7 +399,7 @@ void CharacterGpu::SubmitOutline(bgfx::ViewId view,const std::array<float,3>& po
     for (const auto& d : draws_)
     {
         bind(d,exact,d.transparent ? 0.12F : d.cutoff);
-        bgfx::setState(BGFX_STATE_DEPTH_TEST_LEQUAL);
+        bgfx::setState(BGFX_STATE_DEPTH_TEST_LEQUAL|BGFX_STATE_MSAA);
         bgfx::setStencil(mark);
         bgfx::submit(view,outline_program_);
     }
@@ -412,7 +412,7 @@ void CharacterGpu::SubmitOutline(bgfx::ViewId view,const std::array<float,3>& po
             std::min(6.F,style.shadow_pixels*d.outline_width_scale),
             std::min(6.F,style.lit_pixels*d.outline_width_scale)};
         bind(d,viewport,d.cutoff);
-        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|BGFX_STATE_CULL_CW);
+        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|BGFX_STATE_CULL_CW|BGFX_STATE_MSAA);
         bgfx::setStencil(outside);
         bgfx::submit(view,outline_program_);
     }

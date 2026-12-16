@@ -48,4 +48,5 @@ struct NativeFidelityProfile
     ActorOutlineStyle actor_outline;
     std::string signed_preset_sha256;
     std::string signed_ramp_sha256;
+    unsigned viewport_samples = 1;
 };

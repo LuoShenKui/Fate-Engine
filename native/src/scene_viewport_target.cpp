@@ -8,16 +8,20 @@ SceneViewportTarget::~SceneViewportTarget()
     if (bgfx::isValid(framebuffer_)) bgfx::destroy(framebuffer_);
 }
 
-bool SceneViewportTarget::Resize(std::uint32_t width, std::uint32_t height, bool prefer_stencil)
+bool SceneViewportTarget::Resize(std::uint32_t width, std::uint32_t height, bool prefer_stencil,unsigned samples)
 {
-    const auto limit = bgfx::getCaps()->limits.maxTextureSize;
+    const auto* caps = bgfx::getCaps();
+    if (samples!=1 && samples!=4) return false;
+    constexpr auto msaa = BGFX_CAPS_FORMAT_TEXTURE_FRAMEBUFFER_MSAA;
+    const std::uint64_t flags = samples == 4 ? BGFX_TEXTURE_RT_MSAA_X4 : BGFX_TEXTURE_RT;
+    const auto limit = caps->limits.maxTextureSize;
     if (width == 0 || height == 0 || width > limit || height > limit ||
         width > std::numeric_limits<std::uint16_t>::max() ||
         height > std::numeric_limits<std::uint16_t>::max())
     {
         return false;
     }
-    if (width == width_ && height == height_ && requested_stencil_ == prefer_stencil)
+    if (width == width_ && height == height_ && requested_stencil_ == prefer_stencil && samples_ == samples)
     {
         return true;
     }
@@ -28,15 +32,18 @@ bool SceneViewportTarget::Resize(std::uint32_t width, std::uint32_t height, bool
     if (prefer_stencil)
     {
         for (const auto format : {bgfx::TextureFormat::D32FS8,bgfx::TextureFormat::D24S8})
-            if (bgfx::isTextureValid(0,false,1,format,BGFX_TEXTURE_RT))
+            if (bgfx::isTextureValid(0,false,1,format,flags) && (samples==1 || (caps->formats[format]&msaa)))
             {
                 depth_format = format;
                 break;
             }
     }
+    if (samples==4 && (!(caps->formats[bgfx::TextureFormat::RGBA8]&msaa) ||
+        !(caps->formats[depth_format]&msaa) || (prefer_stencil && depth_format==bgfx::TextureFormat::D32F)))
+        return false;
     const bgfx::TextureHandle attachments[]{
-        bgfx::createTexture2D(w, h, false, 1, bgfx::TextureFormat::RGBA8, BGFX_TEXTURE_RT),
-        bgfx::createTexture2D(w, h, false, 1, depth_format, BGFX_TEXTURE_RT)
+        bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,flags),
+        bgfx::createTexture2D(w,h,false,1,depth_format,flags)
     };
     const auto replacement = bgfx::isValid(attachments[0]) && bgfx::isValid(attachments[1])
         ? bgfx::createFrameBuffer(2, attachments, true)
@@ -55,6 +62,7 @@ bool SceneViewportTarget::Resize(std::uint32_t width, std::uint32_t height, bool
     width_ = w;
     height_ = h;
     requested_stencil_ = prefer_stencil;
+    samples_ = samples;
     has_stencil_ = depth_format != bgfx::TextureFormat::D32F;
     return true;
 }

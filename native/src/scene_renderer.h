@@ -57,6 +57,7 @@ public:
     bool PerspectivePixelsVerified() const;
     void SetAnimeProfile(const AnimeRampProfile* profile);
     void ApplyFidelity(const NativeFidelityProfile& profile);
+    void SetViewportSamples(unsigned samples) { viewport_samples_ = samples; }
     void SetActorOutlinePreview(const ActorOutlineStyle& style) { actor_outline_style_ = style; }
     bool SetAnimeEnabled(bool enabled);
     void SetRampLightY(float y);
@@ -88,6 +89,7 @@ private:
     bool anime_enabled_ = false;
     bool outline_enabled_ = false;
     ActorOutlineStyle actor_outline_style_;
+    unsigned viewport_samples_ = 1;
     float light_y_ = 0.5F;
     std::array<float,3> light_direction_{0.F,0.5F,0.8660254F};
     std::vector<DoorPose> doors_;

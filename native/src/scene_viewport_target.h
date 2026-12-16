@@ -15,7 +15,7 @@ public:
     SceneViewportTarget(const SceneViewportTarget&) = delete;
     SceneViewportTarget& operator=(const SceneViewportTarget&) = delete;
 
-    bool Resize(std::uint32_t width, std::uint32_t height, bool prefer_stencil = false);
+    bool Resize(std::uint32_t width, std::uint32_t height, bool prefer_stencil = false,unsigned samples = 1);
     bool HasStencil() const { return has_stencil_; }
     bgfx::FrameBufferHandle Framebuffer() const { return framebuffer_; }
     bgfx::TextureHandle Color() const;
@@ -28,4 +28,5 @@ private:
     std::uint16_t height_ = 0;
     bool requested_stencil_ = false;
     bool has_stencil_ = false;
+    unsigned samples_ = 1;
 };

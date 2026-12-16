@@ -293,7 +293,7 @@ std::optional<std::size_t> SceneRenderer::PickViewportDoor(const SceneGeometry& 
 
 void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_stencil) const
 {
-    constexpr auto state = color_writes | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS;
+    constexpr auto state = color_writes | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_MSAA;
     const bool display_scene = view == window_view || view == viewport_view;
     const bool perspective = camera_.follow && (display_scene || camera_probe_);
     float camera_view[16], projection[16];
@@ -363,7 +363,7 @@ void SceneRenderer::Submit(int width, int height, bool draw_window)
 bgfx::TextureHandle SceneRenderer::SubmitViewport(SceneViewportTarget& target,
     std::uint32_t width, std::uint32_t height)
 {
-    if (!bgfx::isValid(program_) || !target.Resize(width, height, draw_character_))
+    if (!bgfx::isValid(program_) || !target.Resize(width,height,draw_character_,viewport_samples_))
     {
         return BGFX_INVALID_HANDLE;
     }
@@ -472,6 +472,7 @@ void SceneRenderer::ApplyFidelity(const NativeFidelityProfile& profile)
 {
     SetAnimeProfile(&profile.ramp);
     actor_outline_style_ = profile.actor_outline;
+    SetViewportSamples(profile.viewport_samples);
     SetAnimeEnabled(true);
     SetOutlineEnabled(profile.outlines);
     SetCharacterEyeDetailEnabled(profile.eye);
@@ -574,7 +575,7 @@ void SceneRenderer::DrawOutline(bgfx::ViewId view, int width, int height, const 
     bgfx::setUniform(outline_ink_, outline_color.data());
     bgfx::setUniform(outline_viewport_, viewport);
     bgfx::setUniform(ramp_light_, light);
-    bgfx::setState(color_writes | BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_CULL_CCW);
+    bgfx::setState(color_writes | BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_CULL_CCW | BGFX_STATE_MSAA);
     bgfx::submit(view, outline_program_);
 }
 

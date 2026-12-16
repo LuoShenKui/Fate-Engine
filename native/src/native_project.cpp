@@ -274,6 +274,13 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                     flags.at("outline").get<bool>(),flags.at("eye").get<bool>(),
                     flags.at("hair").get<bool>(),flags.at("face").get<bool>(),{},
                     ref.at("sha256").get<std::string>(),preset.at("ramp_sha256").get<std::string>()};
+                if (preset.contains("viewport_samples"))
+                {
+                    const auto& samples = preset.at("viewport_samples");
+                    if (!samples.is_number_integer() || (samples!=1 && samples!=4))
+                        throw std::runtime_error("Native viewport samples must be 1 or 4.");
+                    profile.viewport_samples = samples.get<unsigned>();
+                }
                 if (preset.contains("actor_outline"))
                 {
                     const auto& outline = preset.at("actor_outline");
