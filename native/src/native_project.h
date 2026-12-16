@@ -22,6 +22,7 @@ struct NativeProject
     std::string recipe_id;
     std::string asset_id;
     std::string scene_runtime_sha256;
+    std::string recipe_sha256;
     std::optional<std::array<float, 3>> player_spawn;
     std::optional<AnimeRampProfile> anime_ramp;
     std::vector<NativeFidelityProfile> fidelity_profiles;
@@ -35,6 +36,9 @@ struct NativeProject
     bool character_binds_player = false;
     std::array<float, 3> character_position{};
     std::optional<std::array<float,3>> character_route_goal;
+    std::string character_runtime_sha256;
+    std::string character_material_sha256;
+    std::string character_motion_sha256;
 };
 
 struct NativeProjectSource

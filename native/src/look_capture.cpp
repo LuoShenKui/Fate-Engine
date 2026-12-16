@@ -79,6 +79,15 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
             if (brick.id == "fate.door.basic" && !renderer.SetDoorPose(PoseFromDoorHinge(brick.position,false),door++))
                 return false;
         }
+        std::optional<float> pose_seconds;
+        NativeCharacterMotion motion;
+        if (project.character_motion)
+        {
+            pose_seconds = project.character_motion->duration_seconds*0.5F;
+            if (!motion.Initialize(*project.character,*project.character_motion) ||
+                !motion.SampleLoop(*pose_seconds) || !renderer.SetCharacterPose(motion.WorldPose()))
+                return false;
+        }
         const auto p = project.character_position;
         const float side = project.character->faces_negative_z ? -1.F : 1.F;
         const std::array views{
@@ -86,7 +95,12 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
             CameraPlacement{{p[0]+1.45F,p[1]+1.66F,p[2]+side*2.9F},{p[0],p[1]+0.9F,p[2]},true}
         };
         json evidence{{"schema","fate.native.look-review.v1"},{"scene_sha256",project.scene_runtime_sha256},
-            {"recipe",project.recipe_id},{"renderer","Vulkan offscreen"},{"pose","bind"},
+            {"recipe",project.recipe_id},{"recipe_sha256",project.recipe_sha256},
+            {"character_sha256",project.character_runtime_sha256},
+            {"material_sha256",project.character_material_sha256.empty() ? json(nullptr) : json(project.character_material_sha256)},
+            {"renderer","Vulkan offscreen"},
+            {"pose",pose_seconds ? json{{"kind","sampled_motion"},{"seconds",*pose_seconds},
+                {"motion_sha256",project.character_motion_sha256}} : json{{"kind","bind"}}},
             {"scope","render evidence; no artistic or desktop sign-off"},{"images",json::array()}};
         for (std::size_t look=0; look<project.fidelity_profiles.size(); ++look)
         {
@@ -100,6 +114,8 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
                 std::string digest;
                 if (!WriteLook(renderer,viewport,native_output/name,digest)) return false;
                 evidence["images"].push_back({{"file",name},{"profile",style.id},{"camera",camera},
+                    {"preset_sha256",style.signed_preset_sha256},{"ramp_sha256",style.signed_ramp_sha256},
+                    {"camera_eye",views[angle].eye},{"camera_target",views[angle].target},
                     {"pixels",{width,height}},{"sha256",std::move(digest)}});
             }
         }

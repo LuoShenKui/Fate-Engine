@@ -246,6 +246,7 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
 
         NativeProject result;
         result.recipe_id = recipe.at("id").get<std::string>();
+        result.recipe_sha256 = picosha2::hash256_hex_string(recipe_bytes.begin(),recipe_bytes.end());
         if (project.contains("anime_ramp_profile"))
         {
             result.anime_ramp = ReadAnimeRampProfile(Resolve(project_path,
@@ -271,7 +272,8 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                 NativeFidelityProfile profile{preset.at("id").get<std::string>(),
                     preset.at("label").get<std::string>(),std::move(ramp),ParsePosition(preset.at("key_light")),
                     flags.at("outline").get<bool>(),flags.at("eye").get<bool>(),
-                    flags.at("hair").get<bool>(),flags.at("face").get<bool>(),{}};
+                    flags.at("hair").get<bool>(),flags.at("face").get<bool>(),{},
+                    ref.at("sha256").get<std::string>(),preset.at("ramp_sha256").get<std::string>()};
                 if (preset.contains("actor_outline"))
                 {
                     const auto& outline = preset.at("actor_outline");
@@ -320,12 +322,14 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             const auto source = ReadVerified(source_path,runtime.at("sha256"),128U*1024U*1024U,"Character GLB");
             auto character = LoadSkinnedCharacterBytes(source,error);
             if (!character) return std::nullopt;
+            result.character_runtime_sha256 = runtime.at("sha256").get<std::string>();
             if (placement.contains("material_profile"))
             {
                 const auto& link = placement.at("material_profile");
                 const auto profile_path = Resolve(project_path,link.at("path").get<std::string>());
                 const auto profile = ParseSource(ReadVerified(profile_path,link.at("sha256"),8U*1024U*1024U,
                     "Character material profile"),profile_path);
+                result.character_material_sha256 = link.at("sha256").get<std::string>();
                 RequireVersionOne(profile,"Character material profile");
                 const auto& slots = profile.at("materials");
                 if (!slots.is_object() || slots.size() != character->materials.size())
@@ -413,8 +417,11 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             if (result.character_binds_player && !result.player_spawn)
                 throw std::runtime_error("Player-bound character needs a Recipe player spawn.");
             if (placement.contains("motion"))
+            {
                 result.character_motion = std::make_shared<CharacterMotionClip>(
                     ReadNativeMotion(project_path, placement.at("motion"), *result.character));
+                result.character_motion_sha256 = placement.at("motion").at("sha256").get<std::string>();
+            }
             if (placement.contains("locomotion"))
             {
                 if ((!result.character_binds_player && !result.character_route_goal) || result.character_motion)

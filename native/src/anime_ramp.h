@@ -46,4 +46,6 @@ struct NativeFidelityProfile
     bool hair;
     bool face;
     ActorOutlineStyle actor_outline;
+    std::string signed_preset_sha256;
+    std::string signed_ramp_sha256;
 };
