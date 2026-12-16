@@ -35,22 +35,30 @@ FetchContent_Declare(
 # bgfx.cmake pins the bx, bimg and bgfx commits it downloads internally.
 # Pin the wrapper commit as well; never follow a floating master branch in builds.
 #
-# N1-A starts by building only upstream shaderc on macOS for the first Metal
-# shader compile test. Windows/Linux keep the toolchain disabled until their
-# DXIL/SPIR-V toolchain and redistribution requirements are audited separately.
+# Keep one pinned shader compiler for the platforms with a validated shader
+# build path. Windows still has no native scene shader binaries.
+set(FATE_NATIVE_SHADER_PROFILE "")
+set(FATE_NATIVE_SHADER_BACKEND "")
 if(APPLE)
-    set(BGFX_BUILD_TOOLS ON CACHE BOOL "Build upstream shaderc for Metal validation" FORCE)
-    set(BGFX_BUILD_TOOLS_BIN2C OFF CACHE BOOL "Do not build unrelated bgfx bin2c tool" FORCE)
-    set(BGFX_BUILD_TOOLS_SHADER ON CACHE BOOL "Build upstream shaderc" FORCE)
-    set(BGFX_BUILD_TOOLS_GEOMETRY OFF CACHE BOOL "Do not build unrelated bgfx geometry tools" FORCE)
-    set(BGFX_BUILD_TOOLS_TEXTURE OFF CACHE BOOL "Do not build unrelated bgfx texture tools" FORCE)
-else()
-    set(BGFX_BUILD_TOOLS OFF CACHE BOOL "Keep upstream bgfx tools disabled on this platform" FORCE)
-    set(BGFX_BUILD_TOOLS_BIN2C OFF CACHE BOOL "Do not build unrelated bgfx bin2c tool" FORCE)
-    set(BGFX_BUILD_TOOLS_SHADER OFF CACHE BOOL "Defer shaderc until this platform is validated" FORCE)
-    set(BGFX_BUILD_TOOLS_GEOMETRY OFF CACHE BOOL "Do not build unrelated bgfx geometry tools" FORCE)
-    set(BGFX_BUILD_TOOLS_TEXTURE OFF CACHE BOOL "Do not build unrelated bgfx texture tools" FORCE)
+    set(FATE_NATIVE_SHADER_PLATFORM osx)
+    set(FATE_NATIVE_SHADER_PROFILE metal)
+    set(FATE_NATIVE_SHADER_BACKEND metal)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(FATE_NATIVE_SHADER_PLATFORM linux)
+    set(FATE_NATIVE_SHADER_PROFILE spirv)
+    set(FATE_NATIVE_SHADER_BACKEND vulkan)
 endif()
+
+if(FATE_NATIVE_SHADER_PROFILE)
+    set(BGFX_BUILD_TOOLS ON CACHE BOOL "Enable pinned bgfx shaderc" FORCE)
+    set(BGFX_BUILD_TOOLS_SHADER ON CACHE BOOL "Build upstream shaderc" FORCE)
+else()
+    set(BGFX_BUILD_TOOLS OFF CACHE BOOL "Keep bgfx tools disabled without a scene shader backend" FORCE)
+    set(BGFX_BUILD_TOOLS_SHADER OFF CACHE BOOL "Defer shaderc until this platform is validated" FORCE)
+endif()
+set(BGFX_BUILD_TOOLS_BIN2C OFF CACHE BOOL "Do not build unrelated bgfx bin2c tool" FORCE)
+set(BGFX_BUILD_TOOLS_GEOMETRY OFF CACHE BOOL "Do not build unrelated bgfx geometry tools" FORCE)
+set(BGFX_BUILD_TOOLS_TEXTURE OFF CACHE BOOL "Do not build unrelated bgfx texture tools" FORCE)
 set(BGFX_BUILD_EXAMPLES OFF CACHE BOOL "Do not build upstream bgfx examples" FORCE)
 set(BGFX_BUILD_TESTS OFF CACHE BOOL "Do not build upstream bgfx tests" FORCE)
 set(BGFX_CONFIG_VIDEO OFF CACHE BOOL "Disable unrelated video decoding" FORCE)
@@ -183,6 +191,17 @@ add_test(NAME fate_native_disk_snapshot
     COMMAND fate_native_room --check-save "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json"
         "${CMAKE_CURRENT_BINARY_DIR}/verified-world.snapshot.json")
 
+option(FATE_NATIVE_TEST_VULKAN_OFFSCREEN "Run the Native Room pixel smoke using the host Vulkan driver" OFF)
+if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
+    if(NOT FATE_NATIVE_SHADER_BACKEND STREQUAL "vulkan")
+        message(FATAL_ERROR "The Native offscreen pixel smoke requires a Vulkan shader build.")
+    endif()
+    add_test(NAME fate_native_vulkan_offscreen
+        COMMAND fate_native_room --smoke-project-headless
+            "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+    set_tests_properties(fate_native_vulkan_offscreen PROPERTIES TIMEOUT 60 LABELS graphics)
+endif()
+
 add_library(fate_native_project STATIC
     src/anime_ramp.cpp
     src/native_project.cpp
@@ -232,7 +251,9 @@ target_link_libraries(fate_native_room
 if(APPLE)
     # bgfx's Metal backend uses Objective-C runtime APIs internally.
     target_link_libraries(fate_native_room PRIVATE "-framework Cocoa" "-framework Metal" "-framework QuartzCore")
+endif()
 
+if(FATE_NATIVE_SHADER_PROFILE)
     # bgfx.cmake defines BGFX_DIR inside its own directory scope. Read that
     # exact pinned source directory rather than assuming FetchContent's layout.
     get_directory_property(
@@ -242,71 +263,73 @@ if(APPLE)
     )
 
     if(NOT TARGET shaderc)
-        message(FATAL_ERROR "N1-A requires the pinned bgfx shaderc target on macOS.")
+        message(FATAL_ERROR "Native scene shaders require the pinned bgfx shaderc target.")
     endif()
 
     if(NOT IS_DIRECTORY "${FATE_BGFX_SOURCE_DIR}/src")
         message(FATAL_ERROR "Could not resolve the pinned bgfx shader include directory: ${FATE_BGFX_SOURCE_DIR}")
     endif()
 
-    # Compile a minimal three-band cel shader to real bgfx Metal binaries.
-    # This validates the compiler and source pipeline; runtime loading/rendering
-    # is a separate acceptance step and is not claimed by this smoke test.
     set(FATE_NATIVE_SHADER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shaders")
-    set(FATE_NATIVE_SHADER_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders/metal")
+    set(FATE_NATIVE_SHADER_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders/${FATE_NATIVE_SHADER_BACKEND}")
     set(FATE_NATIVE_SHADER_VARYING "${FATE_NATIVE_SHADER_SOURCE_DIR}/varying.def.sc")
-    set(FATE_NATIVE_SHADER_VERTEX "${FATE_NATIVE_SHADER_SOURCE_DIR}/vs_native_room.sc")
-    set(FATE_NATIVE_SHADER_FRAGMENT "${FATE_NATIVE_SHADER_SOURCE_DIR}/fs_native_room.sc")
-    set(FATE_NATIVE_SHADER_VERTEX_BIN "${FATE_NATIVE_SHADER_OUTPUT_DIR}/vs_native_room.bin")
-    set(FATE_NATIVE_SHADER_FRAGMENT_BIN "${FATE_NATIVE_SHADER_OUTPUT_DIR}/fs_native_room.bin")
 
-    add_custom_command(
-        OUTPUT "${FATE_NATIVE_SHADER_VERTEX_BIN}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
-        COMMAND $<TARGET_FILE:shaderc>
-            -f "${FATE_NATIVE_SHADER_VERTEX}"
-            -o "${FATE_NATIVE_SHADER_VERTEX_BIN}"
-            --type vertex
-            --platform osx
-            --profile metal
-            --varyingdef "${FATE_NATIVE_SHADER_VARYING}"
-            -i "${FATE_BGFX_SOURCE_DIR}/src"
-        DEPENDS
-            shaderc
-            "${FATE_NATIVE_SHADER_VERTEX}"
-            "${FATE_NATIVE_SHADER_VARYING}"
-        COMMENT "Compiling Fate Native Room vertex shader for Metal"
-        VERBATIM
-    )
+    if(APPLE)
+        # Preserve the existing independent Metal compiler probe used by CI.
+        set(FATE_NATIVE_SHADER_VERTEX "${FATE_NATIVE_SHADER_SOURCE_DIR}/vs_native_room.sc")
+        set(FATE_NATIVE_SHADER_FRAGMENT "${FATE_NATIVE_SHADER_SOURCE_DIR}/fs_native_room.sc")
+        set(FATE_NATIVE_SHADER_VERTEX_BIN "${FATE_NATIVE_SHADER_OUTPUT_DIR}/vs_native_room.bin")
+        set(FATE_NATIVE_SHADER_FRAGMENT_BIN "${FATE_NATIVE_SHADER_OUTPUT_DIR}/fs_native_room.bin")
 
-    add_custom_command(
-        OUTPUT "${FATE_NATIVE_SHADER_FRAGMENT_BIN}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
-        COMMAND $<TARGET_FILE:shaderc>
-            -f "${FATE_NATIVE_SHADER_FRAGMENT}"
-            -o "${FATE_NATIVE_SHADER_FRAGMENT_BIN}"
-            --type fragment
-            --platform osx
-            --profile metal
-            --varyingdef "${FATE_NATIVE_SHADER_VARYING}"
-            -i "${FATE_BGFX_SOURCE_DIR}/src"
-        DEPENDS
-            shaderc
-            "${FATE_NATIVE_SHADER_FRAGMENT}"
-            "${FATE_NATIVE_SHADER_VARYING}"
-        COMMENT "Compiling Fate Native Room fragment shader for Metal"
-        VERBATIM
-    )
+        add_custom_command(
+            OUTPUT "${FATE_NATIVE_SHADER_VERTEX_BIN}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
+            COMMAND $<TARGET_FILE:shaderc>
+                -f "${FATE_NATIVE_SHADER_VERTEX}"
+                -o "${FATE_NATIVE_SHADER_VERTEX_BIN}"
+                --type vertex
+                --platform osx
+                --profile metal
+                --varyingdef "${FATE_NATIVE_SHADER_VARYING}"
+                -i "${FATE_BGFX_SOURCE_DIR}/src"
+            DEPENDS
+                shaderc
+                "${FATE_NATIVE_SHADER_VERTEX}"
+                "${FATE_NATIVE_SHADER_VARYING}"
+            COMMENT "Compiling Fate Native Room vertex shader for Metal"
+            VERBATIM
+        )
 
-    add_custom_target(
-        fate_native_shader_smoke ALL
-        DEPENDS
-            "${FATE_NATIVE_SHADER_VERTEX_BIN}"
-            "${FATE_NATIVE_SHADER_FRAGMENT_BIN}"
-    )
-    add_dependencies(fate_native_room fate_native_shader_smoke)
+        add_custom_command(
+            OUTPUT "${FATE_NATIVE_SHADER_FRAGMENT_BIN}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
+            COMMAND $<TARGET_FILE:shaderc>
+                -f "${FATE_NATIVE_SHADER_FRAGMENT}"
+                -o "${FATE_NATIVE_SHADER_FRAGMENT_BIN}"
+                --type fragment
+                --platform osx
+                --profile metal
+                --varyingdef "${FATE_NATIVE_SHADER_VARYING}"
+                -i "${FATE_BGFX_SOURCE_DIR}/src"
+            DEPENDS
+                shaderc
+                "${FATE_NATIVE_SHADER_FRAGMENT}"
+                "${FATE_NATIVE_SHADER_VARYING}"
+            COMMENT "Compiling Fate Native Room fragment shader for Metal"
+            VERBATIM
+        )
+
+        add_custom_target(
+            fate_native_shader_smoke ALL
+            DEPENDS
+                "${FATE_NATIVE_SHADER_VERTEX_BIN}"
+                "${FATE_NATIVE_SHADER_FRAGMENT_BIN}"
+        )
+        add_dependencies(fate_native_room fate_native_shader_smoke)
+    endif()
 
     set(FATE_SHARED_RAMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../style/rendering/anime")
+    set(FATE_NATIVE_GEOMETRY_HEADERS)
     foreach(shader IN ITEMS vs_geometry fs_geometry vs_outline fs_outline)
         if(shader MATCHES "^vs_")
             set(stage vertex)
@@ -319,18 +342,23 @@ if(APPLE)
             OUTPUT "${output}"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
             COMMAND $<TARGET_FILE:shaderc> -f "${input}" -o "${output}"
-                --type "${stage}" --platform osx --profile metal --bin2c "${shader}"
+                --type "${stage}" --platform "${FATE_NATIVE_SHADER_PLATFORM}"
+                --profile "${FATE_NATIVE_SHADER_PROFILE}" --bin2c "${shader}"
                 --varyingdef "${FATE_NATIVE_SHADER_VARYING}" -i "${FATE_BGFX_SOURCE_DIR}/src" -i "${FATE_SHARED_RAMP_DIR}"
             DEPENDS shaderc "${input}" "${FATE_NATIVE_SHADER_VARYING}" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
                 "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl"
             VERBATIM
         )
-        target_sources(fate_native_room PRIVATE "${output}")
+        list(APPEND FATE_NATIVE_GEOMETRY_HEADERS "${output}")
     endforeach()
+    add_custom_target(fate_native_geometry_shaders DEPENDS ${FATE_NATIVE_GEOMETRY_HEADERS})
+    add_dependencies(fate_native_room fate_native_geometry_shaders)
     target_include_directories(fate_native_room PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
-    target_compile_definitions(fate_native_room PRIVATE FATE_METAL_GEOMETRY_SHADERS)
-    include(preview.cmake)
+    target_compile_definitions(fate_native_room PRIVATE FATE_NATIVE_GEOMETRY_SHADERS)
+endif()
 
+if(APPLE)
+    include(preview.cmake)
 endif()
 
 if(MSVC)

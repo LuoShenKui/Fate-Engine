@@ -29,50 +29,52 @@
 int RunNativeSession(
     const std::optional<NativeProject>& project, const std::optional<SceneGeometry>& geometry,
     const ProjectBrick* door_brick, std::unique_ptr<WorldKernel> world_kernel,
-    const char* project_path, bool smoke_test)
+    const char* project_path, bool smoke_test, bool headless_smoke)
 {
     // SDL_MAIN_HANDLED 表示应用自行提供 main()；SDL3 不需要旧版 SDL_SetMainReady()。
 #if defined(__APPLE__)
     if (!smoke_test) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "0");
 #endif
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
+    if (!SDL_Init(headless_smoke ? SDL_INIT_EVENTS : (SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)))
     {
         std::cerr << "SDL_Init failed: " << SDL_GetError() << '\n';
         return EXIT_FAILURE;
     }
 
-    // 先创建一个普通可缩放桌面窗口；GPU API 由 bgfx 负责初始化。
-    SDL_Window* window = SDL_CreateWindow(
-        "Fate Native Room - GPU Bootstrap",
-        1280,
-        720,
-        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY
-    );
-
-    if (window == nullptr)
-    {
-        std::cerr << "SDL_CreateWindow failed: " << SDL_GetError() << '\n';
-        SDL_Quit();
-        return EXIT_FAILURE;
-    }
-
+    SDL_Window* window = nullptr;
     NativeWindowHandles native_handles;
-    if (!GetNativeWindowHandles(window, native_handles))
+    int width = 1280;
+    int height = 720;
+    if (!headless_smoke)
     {
-        SDL_DestroyWindow(window);
-        SDL_Quit();
-        return EXIT_FAILURE;
+        window = SDL_CreateWindow("Fate Native Room - GPU Bootstrap", width, height,
+            SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        if (window == nullptr)
+        {
+            std::cerr << "SDL_CreateWindow failed: " << SDL_GetError() << '\n';
+            SDL_Quit();
+            return EXIT_FAILURE;
+        }
+        if (!GetNativeWindowHandles(window, native_handles))
+        {
+            SDL_DestroyWindow(window);
+            SDL_Quit();
+            return EXIT_FAILURE;
+        }
+        if (!SDL_GetWindowSizeInPixels(window, &width, &height) || width <= 0 || height <= 0)
+        {
+            std::cerr << "SDL_GetWindowSizeInPixels returned an invalid size.\n";
+            SDL_DestroyWindow(window);
+            SDL_Quit();
+            return EXIT_FAILURE;
+        }
     }
 
-    int width = 0;
-    int height = 0;
-    if (!SDL_GetWindowSizeInPixels(window, &width, &height) || width <= 0 || height <= 0)
+    const auto quit_sdl = [window]
     {
-        std::cerr << "SDL_GetWindowSizeInPixels returned an invalid size.\n";
-        SDL_DestroyWindow(window);
+        if (window != nullptr) SDL_DestroyWindow(window);
         SDL_Quit();
-        return EXIT_FAILURE;
-    }
+    };
 
     // 配置 bgfx 的真实平台句柄、目标后端和交换链尺寸。
     bgfx::Init init;
@@ -80,15 +82,14 @@ int RunNativeSession(
     init.platformData.type = native_handles.handle_type;
     init.swapChain.nwh = native_handles.native_window;
     init.swapChain.ndt = native_handles.native_display;
-    init.swapChain.width = static_cast<std::uint32_t>(width);
-    init.swapChain.height = static_cast<std::uint32_t>(height);
-    init.reset = BGFX_RESET_VSYNC;
+    init.swapChain.width = headless_smoke ? 0u : static_cast<std::uint32_t>(width);
+    init.swapChain.height = headless_smoke ? 0u : static_cast<std::uint32_t>(height);
+    init.reset = headless_smoke ? BGFX_RESET_NONE : BGFX_RESET_VSYNC;
 
     if (!bgfx::init(init))
     {
         std::cerr << "bgfx initialization failed for the requested renderer.\n";
-        SDL_DestroyWindow(window);
-        SDL_Quit();
+        quit_sdl();
         return EXIT_FAILURE;
     }
 
@@ -96,8 +97,7 @@ int RunNativeSession(
     {
         std::cerr << "bgfx did not initialize the requested renderer.\n";
         bgfx::shutdown();
-        SDL_DestroyWindow(window);
-        SDL_Quit();
+        quit_sdl();
         return EXIT_FAILURE;
     }
 
@@ -107,17 +107,27 @@ int RunNativeSession(
     }
     std::cout << "Fate Native Room GPU bootstrap started.\n";
     std::cout << "Actual renderer: " << bgfx::getRendererName(bgfx::getRendererType()) << '\n';
-    std::cout << "Window size: " << width << " x " << height << " pixels\n";
+    if (headless_smoke)
+    {
+        std::cout << "Vulkan offscreen rendering; no desktop swap chain.\n";
+    }
+    else
+    {
+        std::cout << "Window size: " << width << " x " << height << " pixels\n";
+    }
 
-    // 设置窗口渲染通道的颜色与深度清除值。
-    bgfx::setViewClear(
-        0,
-        BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH,
-        scene_clear_color,
-        1.0F,
-        0
-    );
-    bgfx::setViewRect(0, 0, 0, static_cast<std::uint16_t>(width), static_cast<std::uint16_t>(height));
+    if (!headless_smoke)
+    {
+        // 设置窗口渲染通道的颜色与深度清除值。
+        bgfx::setViewClear(
+            0,
+            BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH,
+            scene_clear_color,
+            1.0F,
+            0
+        );
+        bgfx::setViewRect(0, 0, 0, static_cast<std::uint16_t>(width), static_cast<std::uint16_t>(height));
+    }
 
     std::unique_ptr<SceneRenderer> renderer;
     if (geometry)
@@ -125,11 +135,10 @@ int RunNativeSession(
         renderer = std::make_unique<SceneRenderer>();
         if (!renderer->Initialize(*geometry, smoke_test))
         {
-            std::cerr << "GLB GPU drawing could not initialize; geometry shaders are enabled on Metal.\n";
+            std::cerr << "GLB GPU drawing could not initialize; check the renderer shader bundle and offscreen attachment support.\n";
             renderer.reset();
             bgfx::shutdown();
-            SDL_DestroyWindow(window);
-            SDL_Quit();
+            quit_sdl();
             return EXIT_FAILURE;
         }
     }
@@ -168,8 +177,11 @@ int RunNativeSession(
         const bool locked = state.at("locked").get<bool>();
         const bool open = !locked && state.at("open").get<bool>();
         const auto pose = PoseFromDoorHinge(door_brick->position, open);
-        SDL_SetWindowTitle(window, locked ? "Fate Native Room | Door locked" :
-            open ? "Fate Native Room | Door open" : "Fate Native Room | Door closed");
+        if (window != nullptr)
+        {
+            SDL_SetWindowTitle(window, locked ? "Fate Native Room | Door locked" :
+                open ? "Fate Native Room | Door open" : "Fate Native Room | Door closed");
+        }
         return physics.SetDoorPose(pose) && renderer->SetDoorPose(pose);
     };
 
@@ -239,7 +251,7 @@ int RunNativeSession(
                     physics_ok = renderer->SetPlayerFeet(physics.PlayerFeet()) && physics_ok;
                     renderer->SetCamera(camera.Place(physics));
                 }
-                renderer->Submit(width, height);
+                renderer->Submit(width, height, !headless_smoke);
                 renderer->EndFrame(bgfx::frame());
             }
             else
@@ -258,7 +270,7 @@ int RunNativeSession(
     {
         SDL_Event event;
         bool jump = false;
-        while (SDL_PollEvent(&event))
+        while (!headless_smoke && SDL_PollEvent(&event))
         {
             if (event.type == SDL_EVENT_QUIT ||
                 event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
@@ -313,7 +325,7 @@ int RunNativeSession(
             break;
         }
 
-        ResizeSwapChain(window, native_handles, width, height);
+        if (window != nullptr) ResizeSwapChain(window, native_handles, width, height);
 
         if (has_player)
         {
@@ -411,8 +423,7 @@ int RunNativeSession(
     renderer.reset();
     world_kernel.reset();
     bgfx::shutdown();
-    SDL_DestroyWindow(window);
-    SDL_Quit();
+    quit_sdl();
 
     if (!door_ok)
     {
@@ -461,14 +472,14 @@ int RunNativeSession(
         }
         if (geometry)
         {
-            std::cout << "Metal readback verified the GLB floor and open gap pixels.\n";
+            std::cout << "GPU readback verified the GLB floor and open gap pixels.\n";
             if (ramp)
             {
-                std::cout << "Metal readback matched two Fate Anime Ramp bands and verified the outline toggle.\n";
+                std::cout << "GPU readback matched two Fate Anime Ramp bands and verified the outline toggle.\n";
             }
             if (project)
             {
-                std::cout << "Closed and open door poses verified by Metal pixels and Jolt passage queries.\n";
+                std::cout << "Closed and open door poses verified by GPU pixels and Jolt passage queries.\n";
                 if (has_player)
                 {
                     std::cout << "Player jumped, stopped at the closed door, then passed it after opening.\n"

@@ -95,3 +95,21 @@ The script builds and stages a standalone app, includes the project files, Rust 
 - bgfx.cmake internally pins bx, bimg and bgfx source commits in its CMake FetchContent declarations.
 
 All Native dependencies and the shader compiler's vendored source dependencies are recorded in `dependencies.lock.json` and checked against the central dependency policy. The shader compiler is a build-time tool; its transitive dependencies are not automatically part of the shipped runtime.
+
+### Linux Vulkan offscreen acceptance
+
+Linux builds the same native geometry and outline shaders as Metal, targeting
+Vulkan SPIR-V with the pinned bgfx shader compiler. This is not the Windows
+shader path. To run the existing project smoke without a desktop window, build
+the Linux native target with a working Vulkan ICD selected and run:
+
+```sh
+build/native/fate_native_room --smoke-project-headless native/fixtures/navigation.project.json
+```
+
+For CI on a known Vulkan host, configure with
+`-DFATE_NATIVE_TEST_VULKAN_OFFSCREEN=ON` to register the real pixel check.
+The check requires Vulkan and compares offscreen pixels; it never substitutes
+the Noop renderer. It does not check the desktop swap chain, editor input, or
+art direction. A software Vulkan ICD can provide the functional evidence
+without proving hardware performance.

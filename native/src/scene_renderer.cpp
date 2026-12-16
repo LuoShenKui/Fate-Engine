@@ -11,7 +11,7 @@
 #include <span>
 #include <limits>
 
-#ifdef FATE_METAL_GEOMETRY_SHADERS
+#ifdef FATE_NATIVE_GEOMETRY_SHADERS
 #include "fs_geometry.h"
 #include "vs_geometry.h"
 #include "fs_outline.h"
@@ -86,7 +86,7 @@ SceneRenderer::~SceneRenderer()
 
 bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels)
 {
-#ifndef FATE_METAL_GEOMETRY_SHADERS
+#ifndef FATE_NATIVE_GEOMETRY_SHADERS
     (void)geometry;
     (void)verify_pixels;
     return false;
@@ -231,9 +231,9 @@ void SceneRenderer::DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPo
     bgfx::submit(view, program_);
 }
 
-void SceneRenderer::Submit(int width, int height)
+void SceneRenderer::Submit(int width, int height, bool draw_window)
 {
-    Draw(window_view, width, height);
+    if (draw_window) Draw(window_view, width, height);
     if (bgfx::isValid(probe_target_) && !probe_submitted_)
     {
         Draw(probe_view, probe_size, probe_size);

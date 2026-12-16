@@ -21,7 +21,7 @@ public:
     SceneRenderer& operator=(const SceneRenderer&) = delete;
 
     bool Initialize(const SceneGeometry& geometry, bool verify_pixels);
-    void Submit(int width, int height);
+    void Submit(int width, int height, bool draw_window);
     void EndFrame(std::uint32_t frame);
     bool GapPixelsVerified() const;
     bool DoorPixelsVerified(bool open) const;

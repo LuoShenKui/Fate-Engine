@@ -1,5 +1,6 @@
 #include "app_paths.h"
 #include "native_session.h"
+#include "native_window.h"
 #include "scene_geometry.h"
 
 #include <algorithm>
@@ -27,13 +28,19 @@ int main(int argc, char** argv)
         }
     }
 
+    const bool headless_smoke = argc == 3 && mode == "--smoke-project-headless";
+    if (headless_smoke && GetRequestedRenderer() != bgfx::RendererType::Vulkan)
+    {
+        std::cerr << "Headless project smoke requires the Vulkan backend.\n";
+        return EXIT_FAILURE;
+    }
     const bool check_save = argc == 4 && mode == "--check-save";
-    const bool project_mode = check_save || (project_file != nullptr &&
+    const bool project_mode = headless_smoke || check_save || (project_file != nullptr &&
         (mode == "--check-project" || mode == "--check-world" || mode == "--view-project" || mode == "--smoke-project"));
     const bool check_world = project_mode && mode == "--check-world";
     const bool view = (argc == 3 && mode == "--view-glb") || (project_mode && mode == "--view-project");
     const bool inspect = argc == 3 && mode == "--inspect-glb";
-    const bool smoke_test = ((argc == 2 || argc == 3) && mode == "--smoke-test") ||
+    const bool smoke_test = headless_smoke || ((argc == 2 || argc == 3) && mode == "--smoke-test") ||
         (project_mode && mode == "--smoke-project");
     std::optional<SceneGeometry> geometry;
     std::optional<NativeProject> project;
@@ -83,6 +90,7 @@ int main(int argc, char** argv)
     {
         std::cerr << "Usage: fate_native_room [--smoke-test [navigation-fixture.glb] | --inspect-glb FILE.glb | --view-glb FILE.glb]\n"
                      "       fate_native_room [--check-project | --check-world | --view-project | --smoke-project] PROJECT.json\n"
+                     "       fate_native_room --smoke-project-headless PROJECT.json  (Vulkan)\n"
                      "       fate_native_room --check-save PROJECT.json SNAPSHOT.json\n";
         return EXIT_FAILURE;
     }
@@ -128,5 +136,5 @@ int main(int argc, char** argv)
     }
 
     return RunNativeSession(project, geometry, door_brick, std::move(world_kernel),
-        project_mode ? project_file : nullptr, smoke_test);
+        project_mode ? project_file : nullptr, smoke_test, headless_smoke);
 }
