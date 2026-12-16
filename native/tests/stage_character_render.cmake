@@ -96,6 +96,12 @@ if(DEFINED HAIR_MIPS)
     message(STATUS "Signed material profile correctly rejects cutout mip settings for blended hair.")
     return()
 endif()
+if(DEFINED CHARACTER_REVISION)
+    execute_process(COMMAND "${CHARACTER_REVISION}" -B "${SOURCE}/native/tests/native_character_revision_test.py"
+        "${dir}/actor.project.json" "${STAGING}" "${WORLD_CHECK}" "${SOURCE}/native/import_character_revision.py" "${PACKAGE_KERNEL}"
+        COMMAND_ERROR_IS_FATAL ANY)
+    return()
+endif()
 if(DEFINED LOOK_CAPTURE)
     execute_process(COMMAND "${LOOK_CAPTURE}" -B "${SOURCE}/native/tests/native_look_capture_test.py"
         "${WORLD_CHECK}" "${dir}/actor.project.json" COMMAND_ERROR_IS_FATAL ANY)

@@ -502,6 +502,16 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
                         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             endif()
+            if(Python3_Interpreter_FOUND)
+                add_test(NAME fate_native_character_revision
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-character-revision"
+                        "-DCHARACTER_REVISION=${Python3_EXECUTABLE}" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
+                        "-DPACKAGE_KERNEL=$<TARGET_FILE_DIR:fate_native_room>/fate_world_kernel${CMAKE_EXECUTABLE_SUFFIX}"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_character_revision PROPERTIES TIMEOUT 90)
+            endif()
             add_executable(fate_native_character_render_test tests/native_character_render_test.cpp)
             target_link_libraries(fate_native_character_render_test PRIVATE fate_native_scene_renderer fate_native_character_motion)
             if(Python3_Interpreter_FOUND)
