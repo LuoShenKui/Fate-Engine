@@ -85,6 +85,28 @@ std::string Sha256(const path& file)
     return digest;
 }
 
+std::string ReadVerified(const path& file, const json& claimed, std::size_t budget, const char* role)
+{
+    const auto fail = [&](const char* reason) {
+        return std::runtime_error(std::string(role) + " " + reason + ": " + file.string());
+    };
+    std::ifstream stream(file,std::ios::binary);
+    if (!stream) throw fail("could not be opened");
+    std::array<char,8192> block{};
+    std::string bytes;
+    do
+    {
+        stream.read(block.data(),static_cast<std::streamsize>(block.size()));
+        const auto got = static_cast<std::size_t>(stream.gcount());
+        if (got > budget-bytes.size()) throw fail("over import budget");
+        bytes.append(block.data(),got);
+    } while (stream);
+    if (stream.bad() || !stream.eof()) throw fail("read failed");
+    if (claimed != picosha2::hash256_hex_string(bytes.begin(),bytes.end()))
+        throw fail("checksum mismatch");
+    return bytes;
+}
+
 void RequireVersionOne(const json& document, const char* label)
 {
     if (document.at("version") != 1)
@@ -177,9 +199,8 @@ CharacterMotionClip ReadNativeMotion(const std::filesystem::path& project_path, 
     const SkinnedCharacter& character)
 {
     const auto motion_path = Resolve(project_path, binding.at("path").get<std::string>());
-    if (binding.at("sha256") != Sha256(motion_path))
-        throw std::runtime_error("Character motion checksum mismatch.");
-    const auto motion = ReadJson(motion_path);
+    const auto motion = ParseSource(ReadVerified(motion_path,binding.at("sha256"),64U*1024U*1024U,
+        "Character motion"),motion_path);
     RequireVersionOne(motion, "Character motion");
     CharacterMotionClip clip{};
     clip.duration_seconds = motion.at("duration_seconds").get<float>();
@@ -257,9 +278,8 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             for (const auto& ref : presets)
             {
                 const auto file = Resolve(project_path,ref.at("path").get<std::string>());
-                if (ref.at("sha256") != Sha256(file))
-                    throw std::runtime_error("Fidelity preset checksum mismatch.");
-                const auto preset = ReadJson(file);
+                const auto preset = ParseSource(ReadVerified(file,ref.at("sha256"),1024U*1024U,
+                    "Fidelity preset"),file);
                 RequireVersionOne(preset,"Fidelity preset");
                 const auto& flags = preset.at("features");
                 const auto ramp_file = Resolve(file,preset.at("ramp").get<std::string>());
@@ -300,18 +320,15 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                 !manifest.at("dependencies").empty())
                 throw std::runtime_error("Unsupported native character metadata or compatibility.");
             const auto source_path = Resolve(manifest_path, runtime.at("entry").get<std::string>());
-            if (runtime.at("sha256") != Sha256(source_path))
-                throw std::runtime_error("Character GLB checksum mismatch.");
-            const auto source_utf8 = source_path.u8string();
-            auto character = LoadSkinnedCharacter(reinterpret_cast<const char*>(source_utf8.c_str()), error);
+            const auto source = ReadVerified(source_path,runtime.at("sha256"),128U*1024U*1024U,"Character GLB");
+            auto character = LoadSkinnedCharacterBytes(source,error);
             if (!character) return std::nullopt;
             if (placement.contains("material_profile"))
             {
                 const auto& link = placement.at("material_profile");
                 const auto profile_path = Resolve(project_path,link.at("path").get<std::string>());
-                if (link.at("sha256") != Sha256(profile_path))
-                    throw std::runtime_error("Character material profile checksum mismatch.");
-                const auto profile = ReadJson(profile_path);
+                const auto profile = ParseSource(ReadVerified(profile_path,link.at("sha256"),8U*1024U*1024U,
+                    "Character material profile"),profile_path);
                 RequireVersionOne(profile,"Character material profile");
                 const auto& slots = profile.at("materials");
                 if (!slots.is_object() || slots.size() != character->materials.size())
@@ -365,11 +382,7 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                             throw std::runtime_error("Invalid authored character face field.");
                         field.head = static_cast<std::uint32_t>(head - names.begin());
                         const auto png_path = Resolve(profile_path,input.at("png").get<std::string>());
-                        std::error_code size_error;
-                        if (std::filesystem::file_size(png_path,size_error) > 1024U*1024U || size_error ||
-                            input.at("sha256") != Sha256(png_path))
-                            throw std::runtime_error("Face field image missing, over budget or checksum mismatch.");
-                        const auto bytes = ReadNativeSourceFile(png_path);
+                        const auto bytes = ReadVerified(png_path,input.at("sha256"),1024U*1024U,"Face field image");
                         constexpr std::array<unsigned char,8> signature{137,80,78,71,13,10,26,10};
                         if (bytes.size() < signature.size() || !std::equal(signature.begin(),signature.end(),bytes.begin(),
                             [](unsigned char a, char b){return a==static_cast<unsigned char>(b);}))

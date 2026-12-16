@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using CharacterMatrix = std::array<float, 16>; // glTF column-major matrices.
@@ -90,6 +91,7 @@ struct SkinnedCharacter
 // First v1 importer slice: embedded GLB/VRM, indexed triangles, one four-weight palette.
 // Preserves embedded PNG/JPEG (no external reads), but does not evaluate morphs or animations.
 std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::string& error);
+std::optional<SkinnedCharacter> LoadSkinnedCharacterBytes(std::string_view bytes, std::string& error);
 
 // Compute a model/world-space position from a skin palette and current world-space
 // node poses. Geometry downstream must not apply the mesh node transform again.

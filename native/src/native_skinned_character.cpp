@@ -119,27 +119,19 @@ bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf
 }
 }
 
-std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::string& error)
+namespace
+{
+std::optional<SkinnedCharacter> DecodeCharacter(const cgltf_options& options, cgltf_data* raw, std::string& error)
 {
     const auto reject = [&](const char* reason) -> std::optional<SkinnedCharacter> {
         error = reason;
         return std::nullopt;
     };
-    std::error_code io_error;
-    if (!path) return reject("Character file missing.");
-    const std::string source(path);
-    const std::filesystem::path filesystem_path(std::u8string(source.begin(), source.end()));
-    if (std::filesystem::file_size(filesystem_path, io_error) > 128U * 1024U * 1024U || io_error)
-        return reject("Character file missing or over the 128 MiB import budget.");
-    cgltf_options options{};
-    cgltf_data* raw = nullptr;
-    if (!path || cgltf_parse_file(&options, path, &raw) != cgltf_result_success)
-        return reject("Cannot parse embedded GLB character.");
     const std::unique_ptr<cgltf_data, decltype(&cgltf_free)> data(raw, cgltf_free);
     if (data->file_type != cgltf_file_type_glb || data->buffers_count != 1 || data->buffers[0].uri ||
         !data->nodes_count || data->nodes_count > max_nodes || !data->skins_count ||
         data->skins_count > max_primitives || data->materials_count > max_primitives ||
-        cgltf_load_buffers(&options, raw, path) != cgltf_result_success ||
+        cgltf_load_buffers(&options, raw, nullptr) != cgltf_result_success ||
         cgltf_validate(raw) != cgltf_result_success) return reject("Unsupported embedded GLB or invalid glTF references.");
     SkinnedCharacter model;
     // VRM 0.x (extension "VRM") faces -Z, unlike VRM 1.0 and the glTF default.
@@ -253,6 +245,43 @@ std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::stri
     if (model.primitives.empty()) return reject("No skinned mesh.");
     error.clear();
     return model;
+}
+
+}
+std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::string& error)
+{
+    const auto reject = [&](const char* reason) -> std::optional<SkinnedCharacter> {
+        error = reason;
+        return std::nullopt;
+    };
+    std::error_code io_error;
+    if (!path) return reject("Character file missing.");
+    const std::string source(path);
+    const std::filesystem::path filesystem_path(std::u8string(source.begin(), source.end()));
+    if (std::filesystem::file_size(filesystem_path, io_error) > 128U * 1024U * 1024U || io_error)
+        return reject("Character file missing or over the 128 MiB import budget.");
+    cgltf_options options{};
+    cgltf_data* raw = nullptr;
+    if (!path || cgltf_parse_file(&options, path, &raw) != cgltf_result_success)
+        return reject("Cannot parse embedded GLB character.");
+    return DecodeCharacter(options,raw,error);
+}
+
+std::optional<SkinnedCharacter> LoadSkinnedCharacterBytes(std::string_view bytes, std::string& error)
+{
+    if (bytes.empty() || bytes.size() > 128U * 1024U * 1024U)
+    {
+        error = "Character file missing or over the 128 MiB import budget.";
+        return std::nullopt;
+    }
+    cgltf_options options{};
+    cgltf_data* raw = nullptr;
+    if (cgltf_parse(&options,bytes.data(),bytes.size(),&raw) != cgltf_result_success)
+    {
+        error = "Cannot parse verified embedded GLB character.";
+        return std::nullopt;
+    }
+    return DecodeCharacter(options,raw,error);
 }
 
 std::optional<std::array<float, 3>> SkinPosition(const SkinVertex& vertex,
