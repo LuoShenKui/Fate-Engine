@@ -49,7 +49,13 @@ if(DEFINED VERIFY_DIGESTS)
     return()
 endif()
 if(DEFINED NAVIGATE)
-    string(JSON route SET "${project}" character position_meters "[1.5,0,4.5]")
+    file(WRITE "${dir}/navigator_idle.json"
+        "{\"version\":1,\"duration_seconds\":1,\"tracks\":[{\"node\":\"J_Bip_R_UpperArm\",\"rotation_xyzw\":[[0,0,0,0,1]]}]}")
+    file(SHA256 "${dir}/navigator_idle.json" idle_sha)
+    string(JSON route REMOVE "${project}" character motion)
+    string(JSON route SET "${route}" character locomotion
+        "{\"move_speed_mps\":1.8,\"blend_seconds\":0.15,\"idle\":{\"path\":\"navigator_idle.json\",\"sha256\":\"${idle_sha}\"},\"move\":{\"path\":\"${motion_file}\",\"sha256\":\"${motion_sha}\"},\"air\":{\"path\":\"navigator_idle.json\",\"sha256\":\"${idle_sha}\"}}")
+    string(JSON route SET "${route}" character position_meters "[1.5,0,4.5]")
     string(JSON route SET "${route}" character route_goal_meters "[7.5,0,4.5]")
     file(WRITE "${dir}/navigator.project.json" "${route}")
     execute_process(COMMAND "${RUNTIME}" --smoke-project-headless "${dir}/navigator.project.json"

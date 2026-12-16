@@ -412,8 +412,8 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                     ReadNativeMotion(project_path, placement.at("motion"), *result.character));
             if (placement.contains("locomotion"))
             {
-                if (!result.character_binds_player || result.character_motion)
-                    throw std::runtime_error("Locomotion requires a player binding and cannot be combined with a standalone motion.");
+                if ((!result.character_binds_player && !result.character_route_goal) || result.character_motion)
+                    throw std::runtime_error("Locomotion needs a player or routed scene character, without a standalone motion.");
                 const auto& modes = placement.at("locomotion");
                 auto locomotion = std::make_shared<CharacterLocomotion>();
                 locomotion->move_speed_mps = modes.at("move_speed_mps").get<float>();

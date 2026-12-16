@@ -329,6 +329,8 @@ int RunNativeSession(
     }
     PlayerCamera camera;
     const int smoke_frame_count = scene_navigation ? 600 : 132;
+    bool navigator_walk_animation = false;
+    bool navigator_idle_animation = false;
     float navigation_travel_m = 0.F;
     float navigation_largest_step = 0.F;
     float route_min_z = std::numeric_limits<float>::infinity();
@@ -398,6 +400,14 @@ int RunNativeSession(
                     if (std::hypot(measured.world_x,measured.world_z) > 0.05F)
                         actor_yaw = CharacterFacingYaw(negative_z_actor,measured.world_x,measured.world_z);
                     renderer->PlaceCharacter(feet,actor_yaw);
+                    if (locomotion)
+                    {
+                        const auto speed = std::hypot(measured.world_x,measured.world_z);
+                        physics_ok = motion.AdvanceLocomotion(delta,speed,measured.grounded) &&
+                            renderer->SetCharacterPose(motion.WorldPose()) && physics_ok;
+                        navigator_walk_animation = navigator_walk_animation || motion.State() == CharacterMotionState::Move;
+                        navigator_idle_animation = physics.NavigatorArrived() && motion.State() == CharacterMotionState::Idle;
+                    }
                     if (smoke_test)
                     {
                         const auto traveled = std::hypot(feet[0]-previous_navigation_feet[0],feet[2]-previous_navigation_feet[2]);
@@ -653,7 +663,7 @@ int RunNativeSession(
         std::cerr << "Jolt could not complete a physics step.\n";
         return EXIT_FAILURE;
     }
-    if (smoke_test && locomotion)
+    if (smoke_test && locomotion && player_actor)
     {
         std::cout << "Player locomotion idle/move/air frames: "
                   << observed_states[0] << '/' << observed_states[1] << '/' << observed_states[2]
@@ -672,7 +682,11 @@ int RunNativeSession(
         std::cout << "Scene navigator: arrived=" << physics.NavigatorArrived() << ", remaining=" << remaining
             << " m, travelled=" << navigation_travel_m << " m, largest step=" << navigation_largest_step
             << " m, z range=" << route_min_z << '/' << route_max_z << ", native actor-view frames=" << actor_frames << '\n';
+        if (locomotion)
+            std::cout << "Scene navigator animation walk and idle after arrival: " << navigator_walk_animation
+                << '/' << navigator_idle_animation << '\n';
         if (!physics.NavigatorArrived() || remaining > 0.25F || navigation_largest_step > 0.05F ||
+            (locomotion && (!navigator_walk_animation || !navigator_idle_animation)) ||
             (headless_smoke && actor_frames != static_cast<unsigned>(smoke_frames))) return EXIT_FAILURE;
     }
     if (smoke_test && smoke_frames != smoke_frame_count)
