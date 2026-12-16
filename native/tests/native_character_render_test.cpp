@@ -53,9 +53,9 @@ bool Verify(const NativeProject& project)
     if (!project.character_motion || !motion.Initialize(*project.character,*project.character_motion) ||
         !motion.SampleLoop(0.0F) || !renderer.SetCharacterPose(motion.WorldPose())) return false;
     const auto start = Capture(renderer,target);
-    if (!motion.SampleLoop(0.5F) || !renderer.SetCharacterPose(motion.WorldPose())) return false;
+    if (!motion.SampleLoop(project.character_motion->duration_seconds / 2) || !renderer.SetCharacterPose(motion.WorldPose())) return false;
     const auto altered = Capture(renderer,target);
-    if (!motion.SampleLoop(1.0F) || !renderer.SetCharacterPose(motion.WorldPose()) ||
+    if (!motion.SampleLoop(project.character_motion->duration_seconds) || !renderer.SetCharacterPose(motion.WorldPose()) ||
         altered.size() != rest.size() || start.size() != rest.size()) return false;
     const auto restored = Capture(renderer,target);
     SceneRenderer door_only;

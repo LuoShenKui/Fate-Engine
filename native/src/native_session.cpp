@@ -234,6 +234,11 @@ int RunNativeSession(
     float actor_yaw = 0.0F;
     std::array<unsigned,3> observed_states{};
     bool observed_blend = false;
+    bool observed_player_jump = false;
+    bool observed_player_landing = false;
+    unsigned actor_frames = 0;
+    std::optional<SceneViewportTarget> actor_smoke_view;
+    if (headless_smoke && locomotion && player_actor) actor_smoke_view.emplace();
     if ((clip && (!project->character || !motion.Initialize(*project->character,*clip))) ||
         (locomotion && (!project->character || !motion.InitializeLocomotion(*project->character,*locomotion))))
     {
@@ -285,6 +290,11 @@ int RunNativeSession(
                         physics_ok = motion.AdvanceLocomotion(delta,speed,measured.grounded) &&
                             renderer->SetCharacterPose(motion.WorldPose()) && physics_ok;
                         ++observed_states[static_cast<std::size_t>(motion.State())];
+                        const auto foot_y = physics.PlayerFeet()[1];
+                        if (motion.State() == CharacterMotionState::Airborne && foot_y > (*project->player_spawn)[1] + 0.30F)
+                            observed_player_jump = true;
+                        if (observed_player_jump && measured.grounded &&
+                            foot_y < (*project->player_spawn)[1] + 0.12F) observed_player_landing = true;
                         const auto weights = motion.BlendWeights();
                         observed_blend = observed_blend ||
                             std::ranges::count_if(weights,[](float weight){ return weight > 0.01F; }) >= 2;
@@ -297,6 +307,12 @@ int RunNativeSession(
                     character_seconds = std::fmod(character_seconds + delta, clip->duration_seconds);
                 }
                 renderer->Submit(width, height, !headless_smoke);
+                if (actor_smoke_view)
+                {
+                    const auto present = renderer->SubmitViewport(*actor_smoke_view,256,192);
+                    if (bgfx::isValid(present)) ++actor_frames;
+                    else physics_ok = false;
+                }
                 renderer->EndFrame(bgfx::frame());
             }
             else
@@ -466,6 +482,7 @@ int RunNativeSession(
     }
     // 先释放 GPU 资源和交换链，再销毁 SDL 原生窗口。
     renderer.reset();
+    actor_smoke_view.reset();
     world_kernel.reset();
     bgfx::shutdown();
     quit_sdl();
@@ -484,8 +501,11 @@ int RunNativeSession(
     {
         std::cout << "Player locomotion idle/move/air frames: "
                   << observed_states[0] << '/' << observed_states[1] << '/' << observed_states[2]
-                  << "; blended=" << observed_blend << '\n';
-        if (!observed_states[0] || !observed_states[1] || !observed_states[2] || !observed_blend)
+                  << "; blended=" << observed_blend << ", actual jump/land=" << observed_player_jump
+                  << '/' << observed_player_landing << ", native actor-view frames=" << actor_frames << '\n';
+        if (!observed_states[0] || !observed_states[1] || !observed_states[2] || !observed_blend ||
+            !observed_player_jump || !observed_player_landing ||
+            (headless_smoke && actor_frames != static_cast<unsigned>(smoke_frames)))
             return EXIT_FAILURE;
     }
     if (smoke_test && smoke_frames != smoke_frame_count)
