@@ -41,6 +41,7 @@ bool EditorWorkspace::Initialize()
     if (!PrepareScene(project,*scene_,editable_doors_)) return false;
     if (auto selected = edit_.SelectedStep()) draft_ = project.bricks[*selected].position;
     ApplyProjectFidelity(project,*scene_);
+    RefreshRoutePreview();
     return true;
 }
 
@@ -62,7 +63,20 @@ bool EditorWorkspace::ReloadFromDisk(std::string& error)
     draft_ = {};
     // Bind profile pointers only once their final Project owner is in place.
     ApplyProjectFidelity(edit_.Project(),*scene_);
+    RefreshRoutePreview();
     return true;
+}
+
+void EditorWorkspace::RefreshRoutePreview()
+{
+    route_preview_.clear();
+    const auto& project = edit_.Project();
+    if (project.character_route_goal)
+    {
+        NavigationMesh mesh;
+        if (mesh.Bake(project.geometry.positions,project.geometry.triangles))
+            route_preview_ = mesh.FindAuthoredRoute(project.character_position,*project.character_route_goal);
+    }
 }
 
 void EditorWorkspace::Draw()
@@ -132,9 +146,16 @@ void EditorWorkspace::Draw()
             status_ = edit_.Save(error) ? "Recipe saved." : error;
         }
         ImGui::SameLine();
-        ImGui::BeginDisabled(editable_doors_.empty());
+        const bool invalid_route = project.character_route_goal && route_preview_.empty();
+        ImGui::BeginDisabled(editable_doors_.empty() || invalid_route);
         if (ImGui::Button("Play")) play_ = true;
         ImGui::EndDisabled();
+        if (project.character_route_goal)
+        {
+            ImGui::SameLine();
+            if (invalid_route) ImGui::TextUnformatted("Route unreachable");
+            else ImGui::Checkbox("Show static route",&show_route_);
+        }
         editable_doors_.clear();
         for (std::size_t step = 0; step < project.bricks.size(); ++step)
             if (project.bricks[step].id == "fate.door.basic") editable_doors_.push_back(step);
@@ -215,17 +236,32 @@ void EditorWorkspace::Draw()
                         else if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) drag_.reset();
                     }
                 }
+                const auto project_to_screen = [&](const std::array<float,3>& point) -> std::optional<ImVec2> {
+                    const auto p = scene_->ProjectViewport(viewport_.Width(),viewport_.Height(),point);
+                    if (!p) return std::nullopt;
+                    return ImVec2{corner.x + (*p)[0] * size.x, corner.y + (*p)[1] * size.y};
+                };
+                if (show_route_ && !route_preview_.empty())
+                {
+                    auto* draw = ImGui::GetWindowDrawList();
+                    draw->PushClipRect(corner,end,true);
+                    constexpr auto path_tint = IM_COL32(105,247,176,255);
+                    std::optional<ImVec2> previous;
+                    for (const auto& point : route_preview_)
+                    {
+                        const auto marker = project_to_screen(point);
+                        if (previous && marker) draw->AddLine(*previous,*marker,path_tint,2.F);
+                        if (marker) draw->AddCircleFilled(*marker,4.F,path_tint);
+                        previous = marker;
+                    }
+                    draw->PopClipRect();
+                }
                 if (const auto step = edit_.SelectedStep(); step &&
                     std::ranges::find(editable_doors_,*step) != editable_doors_.end())
                 {
                     const auto& authored = project.bricks[*step].position;
                     const auto& display = drag_ ? drag_->preview : authored;
                     const auto world = PoseFromDoorHinge(display,false).center;
-                    const auto project_to_screen = [&](const std::array<float,3>& point) -> std::optional<ImVec2> {
-                        const auto p = scene_->ProjectViewport(viewport_.Width(),viewport_.Height(),point);
-                        if (!p) return std::nullopt;
-                        return ImVec2{corner.x + (*p)[0] * size.x, corner.y + (*p)[1] * size.y};
-                    };
                     if (const auto center = project_to_screen(world))
                     {
                         auto* draw = ImGui::GetWindowDrawList();

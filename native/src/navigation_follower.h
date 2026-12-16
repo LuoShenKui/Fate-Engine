@@ -12,15 +12,9 @@ public:
 
     bool Plan(const NavigationMesh& mesh, const Point& start, const Point& goal)
     {
-        route_ = mesh.FindPath(start,goal);
+        route_ = mesh.FindAuthoredRoute(start,goal);
         next_ = 0;
-        if (route_.empty() || Distance(route_.front(),start) > 0.23F ||
-            Distance(route_.back(),goal) > 0.23F)
-        {
-            route_.clear();
-            return false;
-        }
-        return true;
+        return !route_.empty();
     }
 
     Point Start() const { return route_.front(); }

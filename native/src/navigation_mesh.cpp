@@ -194,6 +194,14 @@ std::vector<NavigationMesh::Point> NavigationMesh::FindPath(const Point& start, 
     return path;
 }
 
+std::vector<NavigationMesh::Point> NavigationMesh::FindAuthoredRoute(const Point& start,const Point& goal) const
+{
+    auto route = FindPath(start,goal);
+    if (route.empty() || std::hypot(route.front()[0]-start[0],route.front()[2]-start[2]) > 0.23F ||
+        std::hypot(route.back()[0]-goal[0],route.back()[2]-goal[2]) > 0.23F) return {};
+    return route;
+}
+
 bool VerifyNavigationDetour(std::span<const float> vertices, std::span<const int> triangles)
 {
     std::vector<float> generated_vertices;

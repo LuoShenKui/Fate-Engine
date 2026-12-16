@@ -2,6 +2,7 @@
 
 #include "native_edit_session.h"
 #include "scene_renderer.h"
+#include "navigation_mesh.h"
 
 #include <memory>
 
@@ -18,6 +19,7 @@ public:
     const NativeEditSession& Session() const { return edit_; }
 private:
     bool ReloadFromDisk(std::string& error);
+    void RefreshRoutePreview();
     struct AxisDrag
     {
         std::size_t step{}, axis{};
@@ -26,6 +28,8 @@ private:
         std::array<float,4> panel{};
     };
     std::optional<AxisDrag> drag_;
+    std::vector<NavigationMesh::Point> route_preview_;
+    bool show_route_ = true;
     NativeEditSession& edit_;
     SceneViewportTarget viewport_;
     std::unique_ptr<SceneRenderer> scene_;

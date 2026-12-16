@@ -164,6 +164,10 @@ block(SCOPE_FOR VARIABLES)
 endblock()
 FetchContent_MakeAvailable(ozz cgltf picosha2)
 
+add_library(fate_native_navigation STATIC src/navigation_mesh.cpp)
+target_include_directories(fate_native_navigation PUBLIC src)
+target_link_libraries(fate_native_navigation PRIVATE RecastNavigation::Recast RecastNavigation::Detour)
+
 add_executable(fate_native_room
     src/main.cpp
     src/app_paths.cpp
@@ -171,7 +175,6 @@ add_executable(fate_native_room
     src/native_window.cpp
     src/animation_smoke.cpp
     src/audio_engine.cpp
-    src/navigation_mesh.cpp
     src/physics_world.cpp
     src/player_camera.cpp
     src/world_kernel.cpp
@@ -324,8 +327,7 @@ target_link_libraries(fate_native_room
         flecs::flecs_static
         Jolt
         miniaudio
-        RecastNavigation::Recast
-        RecastNavigation::Detour
+        fate_native_navigation
         ozz_animation
         ozz_animation_offline
         fate_native_project

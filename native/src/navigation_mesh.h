@@ -19,6 +19,7 @@ public:
     // Coordinates are Y-up in meters. Triangles use counterclockwise winding.
     bool Bake(std::span<const float> vertices, std::span<const int> triangles);
     std::vector<Point> FindPath(const Point& start, const Point& goal) const;
+    std::vector<Point> FindAuthoredRoute(const Point& start,const Point& goal) const;
 
 private:
     dtNavMesh* mesh_ = nullptr;
