@@ -14,6 +14,70 @@
 
 namespace
 {
+bool VerifyOutlineControls(const char* path)
+{
+    std::string error;
+    auto edit = NativeEditSession::Open(path,error);
+    if (!edit || !edit->Project().SelectedFidelity()) return false;
+    const auto preset = edit->Project().SelectedFidelity()->actor_outline;
+    ImGui::CreateContext();
+    bool ok = false;
+    {
+        EditorImguiRenderer gui;
+        EditorWorkspace workspace(*edit);
+        auto& io = ImGui::GetIO();
+        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+        io.IniFilename = nullptr;
+        io.DisplaySize = {720,460};
+        SceneViewportTarget composite;
+        if (gui.Initialize() && workspace.Initialize() && composite.Resize(720,460))
+        {
+            const auto draw = [&] {
+                ImGui::NewFrame();
+                workspace.Draw();
+                ImGui::Render();
+                bgfx::setViewFrameBuffer(4,composite.Framebuffer());
+                const auto done = gui.Submit(*ImGui::GetDrawData(),4,720,460);
+                bgfx::frame();
+                return done;
+            };
+            const auto key = [&](SDL_Keycode code,SDL_Scancode physical,SDL_Keymod modifier) {
+                SDL_Event event{};
+                event.type = SDL_EVENT_KEY_DOWN;
+                event.key.windowID = 1;
+                event.key.key = code;
+                event.key.scancode = physical;
+                event.key.mod = modifier;
+                if (!QueueEditorInput(event,1) || !draw()) return false;
+                event.type = SDL_EVENT_KEY_UP;
+                event.key.mod = SDL_KMOD_NONE;
+                return QueueEditorInput(event,1) && draw();
+            };
+            ok = draw() && draw() && draw() &&
+                key(SDLK_RIGHTBRACKET,SDL_SCANCODE_RIGHTBRACKET,SDL_KMOD_ALT) &&
+                !edit->ActorOutlinePreview() && key(SDLK_F7,SDL_SCANCODE_F7,SDL_KMOD_NONE) &&
+                key(SDLK_RIGHTBRACKET,SDL_SCANCODE_RIGHTBRACKET,SDL_KMOD_ALT) &&
+                edit->ActorOutlinePreview() && edit->ActorOutlinePreview()->shadow_pixels == preset.shadow_pixels+0.25F &&
+                !edit->IsDirty() && edit->Project().SelectedFidelity()->actor_outline.shadow_pixels == preset.shadow_pixels &&
+                edit->CreatePlayProject().SelectedFidelity()->actor_outline.shadow_pixels == preset.shadow_pixels+0.25F;
+            if (ok)
+            {
+                // Closed panel must not accept adjustment; an actual F8 reload
+                // then clears the session-only override without touching a preset.
+                ok = key(SDLK_F7,SDL_SCANCODE_F7,SDL_KMOD_NONE) &&
+                    key(SDLK_LEFTBRACKET,SDL_SCANCODE_LEFTBRACKET,SDL_KMOD_ALT) &&
+                    edit->ActorOutlinePreview() && edit->ActorOutlinePreview()->shadow_pixels == preset.shadow_pixels+0.25F &&
+                    key(SDLK_F8,SDL_SCANCODE_F8,SDL_KMOD_NONE) && !edit->ActorOutlinePreview() &&
+                    edit->CreatePlayProject().SelectedFidelity()->actor_outline.shadow_pixels == preset.shadow_pixels;
+            }
+        }
+    }
+    ImGui::DestroyContext();
+    if (ok) std::cout << "Real SDL native outline panel: F7 and scoped keys preview line changes; Play copies preview, reloading resets it.\n";
+    else std::cerr << "Native outline panel input or reset gate failed.\n";
+    return ok;
+}
+
 bool VerifyRouteOverlay(const char* path,bool expected)
 {
     std::string error;
@@ -293,17 +357,19 @@ int main(int argc, char** argv)
     const bool check_save = argc == 3 && std::string_view(argv[2]) == "--save-staged-recipe";
     const bool route_overlay = argc == 3 && std::string_view(argv[2]) == "--route-overlay";
     const bool route_invalid = argc == 3 && std::string_view(argv[2]) == "--route-unreachable";
-    if (argc != 2 && !check_save && !route_overlay && !route_invalid) return 1;
+    const bool outline_controls = argc == 3 && std::string_view(argv[2]) == "--outline-controls";
+    if (argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls) return 1;
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
     const bool ok = bgfx::getRendererType() == init.type &&
-        ((route_overlay || route_invalid) ? VerifyRouteOverlay(argv[1],route_overlay) : Verify(argv[1],check_save));
+        (outline_controls ? VerifyOutlineControls(argv[1]) :
+            ((route_overlay || route_invalid) ? VerifyRouteOverlay(argv[1],route_overlay) : Verify(argv[1],check_save)));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(4);
     bgfx::shutdown();
-    if (ok && !route_overlay && !route_invalid) std::cout << (check_save
+    if (ok && !route_overlay && !route_invalid && !outline_controls) std::cout << (check_save
         ? "Actual editor workspace: SDL shortcuts undo, redo, save and reopen the staged original Recipe.\n"
         : "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n");
     return ok ? 0 : 3;

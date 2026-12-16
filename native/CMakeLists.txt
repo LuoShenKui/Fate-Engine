@@ -534,6 +534,13 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 "-DTEST=$<TARGET_FILE:fate_native_fidelity_switch_test>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
                 "-DFIDELITY=ON" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            add_test(NAME fate_native_vulkan_editor_outline_controls
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-editor-outline-controls"
+                    "-DEDITOR_OUTLINE=$<TARGET_FILE:fate_native_editor_workspace_test>"
+                    "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_editor_outline_controls PROPERTIES TIMEOUT 60 LABELS graphics)
             add_test(NAME fate_native_vulkan_character_outline_slots
                 COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                     "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-character-outline-slots"
