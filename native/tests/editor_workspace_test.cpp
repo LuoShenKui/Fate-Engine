@@ -3,6 +3,10 @@
 #include "editor_sdl_input.h"
 
 #include <iostream>
+#include <SDL3/SDL_mouse.h>
+#include <algorithm>
+#include <cmath>
+#include <limits>
 #include <string_view>
 #include <utility>
 
@@ -72,6 +76,76 @@ bool Verify(const char* path, bool check_save)
                     workspace.Session().IsDirty() && persisted(moved);
                 ok = ok && press(SDLK_S, SDL_SCANCODE_S) &&
                     !workspace.Session().IsDirty() && persisted(initial);
+            }
+            if (ok)
+            {
+                const auto before_drag = workspace.Session().Project().bricks[0].position;
+                const auto cursor = []() -> std::optional<ImVec2> {
+                    constexpr auto red = IM_COL32(250,119,112,255);
+                    const auto white = ImGui::GetFontTexUvWhitePixel();
+                    float maximum_x = -std::numeric_limits<float>::infinity();
+                    float minimum_y = std::numeric_limits<float>::infinity();
+                    float maximum_y = -minimum_y;
+                    for (const auto* list : ImGui::GetDrawData()->CmdLists)
+                        for (const auto& v : list->VtxBuffer)
+                            if (v.col == red && v.uv.x == white.x && v.uv.y == white.y)
+                            {
+                                maximum_x = std::max(maximum_x,v.pos.x);
+                                minimum_y = std::min(minimum_y,v.pos.y);
+                                maximum_y = std::max(maximum_y,v.pos.y);
+                            }
+                    if (!std::isfinite(maximum_x)) return std::nullopt;
+                    // +X in the editor's top-down Fate camera points to screen right.
+                    return ImVec2{maximum_x-5.F,(minimum_y+maximum_y)*0.5F};
+                };
+                const auto mouse = [&](SDL_EventType type,const ImVec2& point) {
+                    SDL_Event event{};
+                    event.type = type;
+                    if (type == SDL_EVENT_MOUSE_MOTION)
+                    {
+                        event.motion.windowID = 1;
+                        event.motion.x = point.x;
+                        event.motion.y = point.y;
+                    }
+                    else
+                    {
+                        event.button.windowID = 1;
+                        event.button.button = SDL_BUTTON_LEFT;
+                        event.button.x = point.x;
+                        event.button.y = point.y;
+                    }
+                    return QueueEditorInput(event,1) && draw();
+                };
+                const auto start = cursor();
+                if (!start) ok = false;
+                else
+                {
+                    const ImVec2 target{start->x+22.F,start->y};
+                    const auto start_drag = [&] {
+                        return mouse(SDL_EVENT_MOUSE_MOTION,*start) && mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,*start) &&
+                            mouse(SDL_EVENT_MOUSE_MOTION,target) &&
+                            workspace.Session().Project().bricks[0].position == before_drag;
+                    };
+                    ok = start_drag() && press(SDLK_ESCAPE,SDL_SCANCODE_ESCAPE) &&
+                        mouse(SDL_EVENT_MOUSE_BUTTON_UP,target) &&
+                        workspace.Session().Project().bricks[0].position == before_drag && start_drag() &&
+                        mouse(SDL_EVENT_MOUSE_BUTTON_UP,target);
+                    const auto after_drag = workspace.Session().Project().bricks[0].position;
+                    const auto designed = after_drag[0] > before_drag[0] + 0.1F &&
+                        after_drag[1] == before_drag[1] && after_drag[2] == before_drag[2];
+                    ok = ok && designed && press(SDLK_Z,SDL_SCANCODE_Z) &&
+                        workspace.Session().Project().bricks[0].position == before_drag &&
+                        press(SDLK_Y,SDL_SCANCODE_Y) &&
+                        workspace.Session().Project().bricks[0].position == after_drag;
+                    if (ok) std::cout << "Real SDL editor input: X gizmo preview is transient, Escape cancels, release commits exactly one undo.\n";
+                    else std::cerr << "Viewport handle SDL drag failed; X before " << before_drag[0]
+                        << ", after " << after_drag[0] << ".\n";
+                    if (ok && check_save)
+                    {
+                        ok = persisted(initial) && press(SDLK_S,SDL_SCANCODE_S) && persisted(after_drag) &&
+                            press(SDLK_Z,SDL_SCANCODE_Z) && press(SDLK_S,SDL_SCANCODE_S) && persisted(initial);
+                    }
+                }
             }
         }
     }
