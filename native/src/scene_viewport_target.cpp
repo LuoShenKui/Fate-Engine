@@ -1,6 +1,7 @@
 #include "scene_viewport_target.h"
 
 #include <limits>
+#include <initializer_list>
 
 SceneViewportTarget::~SceneViewportTarget()
 {
