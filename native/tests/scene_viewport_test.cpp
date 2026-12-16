@@ -74,6 +74,65 @@ bool HasProjectGeometry(const Image& image, std::uint16_t width, std::uint16_t h
     return gap == Pixel{0x26, 0x34, 0x45, 0xff} && floors > 100 && doors > 6;
 }
 
+bool PickMatchesImage(SceneRenderer& renderer, const SceneGeometry& geometry, const Image& image,
+    std::uint16_t width, std::uint16_t height, const Image* first_only = nullptr)
+{
+    std::array<std::size_t, 2> hits{};
+    if (image.size() != static_cast<std::size_t>(width) * height) return false;
+    for (std::size_t i = 0; i < image.size(); ++i)
+    {
+        if (!IsDoor(image[i])) continue;
+        const auto expected = first_only && !IsDoor((*first_only)[i]) ? 1U : 0U;
+        const auto y = (i / width + 0.5F) / height;
+        const auto slot = renderer.PickViewportDoor(geometry,width,height,(i % width + 0.5F) / width,
+            bgfx::getCaps()->originBottomLeft ? 1.F - y : y);
+        if (slot != expected) return false;
+        ++hits[expected];
+    }
+    // Center is the fixed background gap in the original fixture; a click
+    // there or outside the panel cannot select a door.
+    const auto center = image[(height / 2) * width + width / 2];
+    if (IsDoor(center) || renderer.PickViewportDoor(geometry,width,height,0.5F,0.5F) ||
+        renderer.PickViewportDoor(geometry,width,height,-0.01F,0.5F)) return false;
+    std::cout << "Display pixels match viewport door picking: " << hits[0] << "/" << hits[1] << '\n';
+    return hits[0] > 0 && (!first_only || hits[1] > 0);
+}
+bool VerifyRigidOcclusion(const SceneGeometry& original, const std::array<float,3>& hinge)
+{
+    // An actual GLB-format flattened room triangle patch is submitted to
+    // the GPU, in front of otherwise unchanged rendered door positions.
+    auto room = original;
+    const auto base = static_cast<int>(room.positions.size() / 3);
+    const auto x = hinge[0], y = hinge[1] + 2.25F, z = hinge[2];
+    room.positions.insert(room.positions.end(),{x,y,z-0.2F, x+1.5F,y,z-0.2F,
+        x+1.5F,y,z+0.2F, x,y,z+0.2F});
+    room.triangles.insert(room.triangles.end(),{base,base+1,base+2, base,base+2,base+3});
+    SceneRenderer renderer;
+    SceneViewportTarget target;
+    constexpr std::uint16_t w = 143, h = 91;
+    if (!renderer.Initialize(room,false) || !renderer.SetDoorPose(PoseFromDoorHinge(hinge,false))) return false;
+    const auto blocked = Capture(renderer,target,w,h);
+    if (blocked.empty() || std::any_of(blocked.begin(),blocked.end(),IsDoor)) return false;
+    renderer.TrimDoorPoses(0);
+    const auto without_door = Capture(renderer,target,w,h);
+    if (without_door != blocked || !renderer.SetDoorPose(PoseFromDoorHinge(hinge,false))) return false;
+    SceneRenderer unblocked_renderer;
+    if (!unblocked_renderer.Initialize(original,false) ||
+        !unblocked_renderer.SetDoorPose(PoseFromDoorHinge(hinge,false))) return false;
+    const auto clear = Capture(unblocked_renderer,target,w,h);
+    std::size_t hidden = 0;
+    for (std::size_t i = 0; i < clear.size(); ++i)
+    {
+        if (!IsDoor(clear[i])) continue;
+        const auto y_norm = (i / w + 0.5F) / h;
+        if (renderer.PickViewportDoor(room,w,h,(i % w + 0.5F) / w,
+            bgfx::getCaps()->originBottomLeft ? 1.F - y_norm : y_norm)) return false;
+        ++hidden;
+    }
+    std::cout << "Rigid mesh hides " << hidden << " formerly clickable door pixels.\n";
+    return hidden > 6;
+}
+
 bool Verify(NativeEditSession& edit)
 {
     SceneViewportTarget target;
@@ -93,19 +152,19 @@ bool Verify(NativeEditSession& edit)
 
     const auto wide = draw(143, 91);
     const auto previous = target.Framebuffer();
-    if (!HasProjectGeometry(wide, 143, 91) || wide != draw(143, 91) ||
+    if (!HasProjectGeometry(wide, 143, 91) || !PickMatchesImage(renderer,project.geometry,wide,143,91) || wide != draw(143, 91) ||
         bgfx::isValid(renderer.SubmitViewport(target, 0, 91)) ||
         target.Framebuffer().idx != previous.idx) return false;
 
     const auto portrait = draw(97, 137);
-    if (target.Framebuffer().idx == previous.idx || !HasProjectGeometry(portrait, 97, 137)) return false;
+    if (target.Framebuffer().idx == previous.idx || !HasProjectGeometry(portrait, 97, 137) || !PickMatchesImage(renderer,project.geometry,portrait,97,137)) return false;
     auto moved = original;
     moved[0] -= 0.9F;
     if (!edit.MoveSelected(moved)) return false;
     const auto changed = draw(97, 137);
     if (!HasProjectGeometry(changed, 97, 137) || !DoorTranslated(portrait, changed, 97)) return false;
     if (!edit.Undo() || draw(97, 137) != portrait) return false;
-    return draw(143, 91) == wide;
+    return draw(143, 91) == wide && VerifyRigidOcclusion(project.geometry, original);
 }
 bool VerifyTwoDoors(NativeEditSession& edit,const char* path)
 {
@@ -119,6 +178,7 @@ bool VerifyTwoDoors(NativeEditSession& edit,const char* path)
     const auto baseline = Capture(renderer,target,width,height);
     if (!renderer.SetDoorPose(PoseFromDoorHinge(second,false),1)) return false;
     const auto before = Capture(renderer,target,width,height);
+    if (baseline.empty() || !PickMatchesImage(renderer,project.geometry,before,width,height,&baseline)) return false;
     auto changed = second;
     changed[2] += 0.65F;
     if (!edit.MoveSelected(changed) || !renderer.SetDoorPose(PoseFromDoorHinge(changed,false),1)) return false;

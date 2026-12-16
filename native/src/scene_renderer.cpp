@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <span>
+#include <iterator>
 #include <limits>
 
 #ifdef FATE_NATIVE_GEOMETRY_SHADERS
@@ -177,30 +178,111 @@ bool SceneRenderer::SetCharacterPose(std::span<const CharacterMatrix> pose)
     return draw_character_ && character_.Update(pose);
 }
 
-void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
+void SceneRenderer::ViewMatrices(int width, int height, bool perspective, float* view, float* projection) const
 {
     const float aspect = static_cast<float>(width) / static_cast<float>(height);
-    constexpr auto state = color_writes | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS;
-    float projection[16];
-    const bool display_scene = view == window_view || view == viewport_view;
-    const bool perspective = camera_.follow && (display_scene || camera_probe_);
     if (perspective)
     {
-        float camera_view[16];
-        bx::mtxLookAt(camera_view, {camera_.eye[0], camera_.eye[1], camera_.eye[2]},
+        bx::mtxLookAt(view, {camera_.eye[0], camera_.eye[1], camera_.eye[2]},
             {camera_.target[0], camera_.target[1], camera_.target[2]});
-        // bx's degree-based FOV overload matches shaderc's viewport conventions.
         bx::mtxProj(projection, 55.0F, aspect, 0.05F, 120.0F, bgfx::getCaps()->homogeneousDepth);
-        bgfx::setViewTransform(view, camera_view, projection);
     }
     else
     {
+        std::copy(std::begin(view_), std::end(view_), view);
         const float half_width = half_extent_ * std::max(aspect, 1.0F);
         const float half_height = half_extent_ * std::max(1.0F / aspect, 1.0F);
         bx::mtxOrtho(projection, -half_width, half_width, -half_height, half_height,
             0.01F, far_plane_, 0, bgfx::getCaps()->homogeneousDepth);
-        bgfx::setViewTransform(view, view_, projection);
     }
+}
+
+std::optional<std::size_t> SceneRenderer::PickViewportDoor(const SceneGeometry& geometry,
+    std::uint16_t width, std::uint16_t height, float x, float y) const
+{
+    if (!width || !height || !(x >= 0 && x < 1 && y >= 0 && y < 1) ||
+        doors_.empty() || !bgfx::isValid(program_)) return std::nullopt;
+    float view[16], projection[16], combined[16], inverse[16];
+    ViewMatrices(width, height, camera_.follow, view, projection);
+    bx::mtxMul(combined, view, projection);
+    bx::mtxInverse(inverse, combined);
+    const float clip_x = 2 * x - 1, clip_y = 1 - 2 * y;
+    const auto start = bx::mulH({clip_x, clip_y, bgfx::getCaps()->homogeneousDepth ? -1.F : 0.F}, inverse);
+    const auto end = bx::mulH({clip_x, clip_y, 1.F}, inverse);
+    const auto segment = bx::sub(end, start);
+    // Test a finite near-to-far segment in each box's local space. The rigid
+    // model matrix is the same transform used by DrawBox.
+    float nearest = 1.F;
+    std::optional<std::size_t> picked;
+    for (std::size_t i = 0; i < doors_.size(); ++i)
+    {
+        const auto& pose = doors_[i];
+        float model[16], world_to_box[16];
+        bx::mtxSRT(model, door_half_size[0], door_half_size[1], door_half_size[2],
+            0, pose.yaw, 0, pose.center[0], pose.center[1], pose.center[2]);
+        bx::mtxInverse(world_to_box, model);
+        const auto local = bx::mulH(start, world_to_box);
+        const auto delta = bx::sub(bx::mulH(end, world_to_box), local);
+        const float origins[]{local.x, local.y, local.z};
+        const float directions[]{delta.x, delta.y, delta.z};
+        float lo = -std::numeric_limits<float>::infinity(), hi = std::numeric_limits<float>::infinity();
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            if (std::abs(directions[axis]) < 1e-7F)
+            {
+                if (std::abs(origins[axis]) > 1.F) { hi = -std::numeric_limits<float>::infinity(); break; }
+                continue;
+            }
+            const float a = (-1.F - origins[axis]) / directions[axis];
+            const float b = (1.F - origins[axis]) / directions[axis];
+            lo = std::max(lo, std::min(a,b));
+            hi = std::min(hi, std::max(a,b));
+        }
+        // From inside a box at the near plane, pick its visible exit, not the clipped face.
+        if (hi >= std::max(lo, 0.F))
+        {
+            const auto hit = lo < 0.F ? hi : lo;
+            if (hit < nearest) { nearest = hit; picked = i; }
+        }
+    }
+    if (!picked) return std::nullopt;
+
+    // GLB triangles use two-sided rendering and draw before the doors. An
+    // equal-depth static surface therefore also hides the authoring proxy.
+    const auto point = [&](int index) {
+        const auto offset = static_cast<std::size_t>(index) * 3;
+        return bx::Vec3{geometry.positions[offset], geometry.positions[offset+1], geometry.positions[offset+2]};
+    };
+    const auto& triangles = geometry.triangles;
+    for (std::size_t i = 0; i + 2 < triangles.size(); i += 3)
+    {
+        const auto a = point(triangles[i]);
+        const auto ab = bx::sub(point(triangles[i+1]), a);
+        const auto ac = bx::sub(point(triangles[i+2]), a);
+        if (const auto normal = bx::cross(ab,ac); bx::dot(normal,normal) <= 1e-12F) continue;
+        const auto p = bx::cross(segment, ac);
+        const float det = bx::dot(ab,p);
+        if (std::abs(det) < 1e-8F) continue;
+        const auto offset = bx::sub(start,a);
+        const float u = bx::dot(offset,p) / det;
+        if (u < 0 || u > 1) continue;
+        const auto q = bx::cross(offset,ab);
+        const float v = bx::dot(segment,q) / det;
+        if (v < 0 || u + v > 1) continue;
+        const float t = bx::dot(ac,q) / det;
+        if (t >= 0 && t <= nearest + 1e-6F) return std::nullopt;
+    }
+    return picked;
+}
+
+void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
+{
+    constexpr auto state = color_writes | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS;
+    const bool display_scene = view == window_view || view == viewport_view;
+    const bool perspective = camera_.follow && (display_scene || camera_probe_);
+    float camera_view[16], projection[16];
+    ViewMatrices(width, height, perspective, camera_view, projection);
+    bgfx::setViewTransform(view, camera_view, projection);
     bgfx::setVertexBuffer(0, vertices_);
     BindColor(floor_color.data(), "Stone");
     bgfx::setState(state);

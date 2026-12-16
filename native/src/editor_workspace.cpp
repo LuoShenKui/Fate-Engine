@@ -132,6 +132,15 @@ void EditorWorkspace::Draw()
                 const bool flip = bgfx::getCaps()->originBottomLeft;
                 ImGui::Image(ImTextureRef(EditorImguiRenderer::TextureId(texture)), size,
                     {0, flip ? 1.0F : 0.0F}, {1, flip ? 0.0F : 1.0F});
+                if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
+                {
+                    const auto mouse = ImGui::GetMousePos();
+                    const auto corner = ImGui::GetItemRectMin();
+                    if (const auto slot = scene_.PickViewportDoor(project.geometry, viewport_.Width(),
+                        viewport_.Height(), (mouse.x - corner.x) / size.x, (mouse.y - corner.y) / size.y);
+                        slot && *slot < editable_doors_.size() && edit_.SelectStep(editable_doors_[*slot]))
+                        resync();
+                }
             }
             else ImGui::TextUnformatted("Scene viewport unavailable.");
         }

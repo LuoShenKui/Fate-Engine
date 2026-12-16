@@ -29,6 +29,10 @@ public:
     // target between scene submission and the consumer's submission.
     static constexpr bgfx::ViewId viewport_view = 3;
     bgfx::TextureHandle SubmitViewport(SceneViewportTarget& target, std::uint32_t width, std::uint32_t height);
+    // Top-left normalized coordinates in the displayed viewport image.
+    // Authoring pick tests rigid room triangles and rendered door boxes, not skinned meshes or outlines.
+    std::optional<std::size_t> PickViewportDoor(const SceneGeometry& geometry,
+        std::uint16_t width, std::uint16_t height, float x, float y) const;
     void EndFrame(std::uint32_t frame);
     // The project owns the immutable character until the scene is released.
     bool SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player = false);
@@ -59,6 +63,7 @@ public:
 
 private:
     void Draw(bgfx::ViewId view, int width, int height) const;
+    void ViewMatrices(int width, int height, bool perspective, float* view, float* projection) const;
     bool EnsureBoxMesh();
     void BindColor(const float* color, const char* semantic, const char* region = "") const;
     void DrawOutline(bgfx::ViewId view, int width, int height, const DoorPose& pose,
