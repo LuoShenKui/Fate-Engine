@@ -494,6 +494,12 @@ if(FATE_NATIVE_SHADER_PROFILE)
             endif()
             add_executable(fate_native_character_render_test tests/native_character_render_test.cpp)
             target_link_libraries(fate_native_character_render_test PRIVATE fate_native_scene_renderer fate_native_character_motion)
+            add_test(NAME fate_native_vulkan_face_fill
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-face-shadow-fill"
+                    "-DFACE_FILL=$<TARGET_FILE:fate_native_character_render_test>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_face_fill PROPERTIES TIMEOUT 60 LABELS graphics)
             add_test(NAME fate_native_vulkan_shino_render
                 COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                 "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-render-fixture"

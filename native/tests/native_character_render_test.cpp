@@ -6,6 +6,7 @@
 #include <iostream>
 #include <cmath>
 #include <limits>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -31,6 +32,66 @@ Image Capture(SceneRenderer& scene, SceneViewportTarget& target)
     if (ready != UINT32_MAX) while (bgfx::frame() < ready) {}
     bgfx::destroy(read);
     return ready == UINT32_MAX ? Image{} : std::move(pixels);
+}
+
+bool VerifyFaceFill(const NativeProject& project)
+{
+    if (!project.character || !project.anime_ramp) return false;
+    auto plain = *project.character;
+    auto face_mask = *project.character;
+    const auto at = std::ranges::find_if(plain.materials,[](const auto& material) {
+        return material.region == "Face" && material.semantic == "Skin" && material.face_field;
+    });
+    if (at == plain.materials.end() || at->face_field->shadow_fill_luma <= 0.F) return false;
+    const auto slot = static_cast<std::size_t>(at - plain.materials.begin());
+    at->face_field->shadow_fill_luma = 0.F;
+    auto& mask_material = face_mask.materials[slot];
+    mask_material.face_field->shadow_fill_luma = 0.F;
+    for (std::size_t channel=0; channel<3; ++channel) mask_material.base_color[channel] *= 0.13F;
+    const auto p = project.character_position;
+    const float front = project.character->faces_negative_z ? -1.F : 1.F;
+    const CameraPlacement head{{p[0],p[1]+1.48F,p[2]+front*0.67F},{p[0],p[1]+1.39F,p[2]},true};
+    const auto draw = [&](const SkinnedCharacter& actor,unsigned side) {
+        SceneRenderer renderer;
+        SceneViewportTarget target;
+        if (!renderer.Initialize(project.geometry,false) || !renderer.SetCharacter(actor,p)) return Image{};
+        renderer.SetCamera(head);
+        renderer.SetAnimeProfile(&*project.anime_ramp);
+        renderer.SetAnimeEnabled(true);
+        const std::array lights{
+            std::array{-0.62F,0.18F,front*0.70F},std::array{0.62F,0.18F,front*0.70F},
+            std::array{0.12F,0.15F,-front}
+        };
+        if (!renderer.SetRampLightDirection(lights[side])) return Image{};
+        return Capture(renderer,target);
+    };
+    std::array<Image,2> side_images;
+    std::array<std::size_t,3> lit_pixels{};
+    std::size_t leaked=0, direction=0, reduced=0;
+    for (unsigned side=0; side<lit_pixels.size(); ++side)
+    {
+        const auto baseline = draw(plain,side);
+        const auto mask = draw(face_mask,side);
+        const auto filled = draw(*project.character,side);
+        if (baseline.empty() || mask.size()!=baseline.size() ||
+            filled.size()!=baseline.size() || draw(plain,side)!=baseline) return false;
+        for (std::size_t i=0; i<baseline.size(); ++i)
+        {
+            if (baseline[i]==filled[i]) continue;
+            if (baseline[i]==mask[i]) ++leaked;
+            for (unsigned c=0; c<3; ++c)
+                if (filled[i][c] < baseline[i][c]) ++reduced;
+            if (filled[i][3] != baseline[i][3]) return false;
+            ++lit_pixels[side];
+        }
+        if (side<2) side_images[side]=std::move(filled);
+    }
+    for (std::size_t i=0; i<side_images[0].size(); ++i)
+        direction += side_images[0][i]!=side_images[1][i];
+    std::cout << "Face fill left/right/back " << lit_pixels[0] << '/' << lit_pixels[1] << '/' << lit_pixels[2]
+        << "; leaked outside skin slot=" << leaked << "; darker channels=" << reduced
+        << "; lighting directions remain distinct=" << direction << "; legacy restoration exact.\n";
+    return lit_pixels[0]>25 && lit_pixels[1]>25 && lit_pixels[2]>25 && leaked==0 && reduced==0 && direction>50;
 }
 
 bool Verify(const NativeProject& project)
@@ -242,7 +303,8 @@ bool Verify(const NativeProject& project)
 
 int main(int argc,char** argv)
 {
-    if (argc != 2) return 1;
+    const bool face_fill = argc == 3 && std::string_view(argv[2]) == "--face-fill";
+    if (argc != 2 && !face_fill) return 1;
     std::string error;
     auto project = LoadNativeProject(argv[1],error);
     if (!project) { std::cerr << error << '\n'; return 2; }
@@ -250,7 +312,7 @@ int main(int argc,char** argv)
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 3;
-    const auto ok = bgfx::getRendererType() == init.type && Verify(*project);
+    const auto ok = bgfx::getRendererType() == init.type && (face_fill ? VerifyFaceFill(*project) : Verify(*project));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::shutdown();
     return ok ? 0 : 4;
