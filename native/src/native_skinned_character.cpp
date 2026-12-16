@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -12,6 +13,13 @@ namespace
 {
 constexpr CharacterMatrix identity{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
 constexpr std::size_t max_nodes = 65536, max_primitives = 4096, max_vertices = 4000000, max_indices = 12000000;
+
+std::string DecodeGltfText(const char* value)
+{
+    std::string decoded = value ? value : "";
+    if (!decoded.empty()) decoded.resize(cgltf_decode_string(decoded.data()));
+    return decoded;
+}
 
 bool Finite(const auto& values)
 {
@@ -28,7 +36,7 @@ std::array<float, 3> TransformPoint(const CharacterMatrix& m, const std::array<f
 struct VertexStreams
 {
     // Pointer identity is used only for the lifetime of the cgltf document.
-    using Key = std::array<std::size_t, 4>;
+    using Key = std::array<std::size_t, 6>;
     std::map<Key, std::uint32_t> ids;
 };
 bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf_primitive& source,
@@ -36,6 +44,8 @@ bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf
     SkinnedPrimitive& result)
 {
     const auto* pos = cgltf_find_accessor(&source, cgltf_attribute_type_position, 0);
+    const auto* normal = cgltf_find_accessor(&source, cgltf_attribute_type_normal, 0);
+    const auto* uv = cgltf_find_accessor(&source, cgltf_attribute_type_texcoord, 0);
     const auto* joints = cgltf_find_accessor(&source, cgltf_attribute_type_joints, 0);
     const auto* weights = cgltf_find_accessor(&source, cgltf_attribute_type_weights, 0);
     if (source.type != cgltf_primitive_type_triangles || !source.indices || !pos || !joints || !weights ||
@@ -48,6 +58,8 @@ bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf
         (weights->component_type != cgltf_component_type_r_32f &&
             (!weights->normalized || (weights->component_type != cgltf_component_type_r_8u &&
                 weights->component_type != cgltf_component_type_r_16u))) ||
+        (normal && (normal->count != pos->count || normal->type != cgltf_type_vec3)) ||
+        (uv && (uv->count != pos->count || uv->type != cgltf_type_vec2)) ||
         !pos->count || pos->count != joints->count || pos->count != weights->count ||
         !source.indices->count ||
         source.indices->count % 3 || source.indices->count > remaining_indices ||
@@ -63,7 +75,9 @@ bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf
         result.material = static_cast<std::uint32_t>(source.material - data.materials);
     const auto palette_size = model.skins[result.skin].size();
     const VertexStreams::Key key{static_cast<std::size_t>(pos - data.accessors),
-        static_cast<std::size_t>(joints - data.accessors), static_cast<std::size_t>(weights - data.accessors), result.skin};
+        static_cast<std::size_t>(joints - data.accessors), static_cast<std::size_t>(weights - data.accessors), result.skin,
+        normal ? static_cast<std::size_t>(normal - data.accessors) : SIZE_MAX,
+        uv ? static_cast<std::size_t>(uv - data.accessors) : SIZE_MAX};
     const auto [stream, inserted] = streams.ids.try_emplace(key, static_cast<std::uint32_t>(model.vertex_streams.size()));
     result.vertex_stream = stream->second;
     if (inserted)
@@ -77,6 +91,10 @@ bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf
             if (!cgltf_accessor_read_float(pos, i, v.position.data(), 3) || !Finite(v.position) ||
                 !cgltf_accessor_read_uint(joints, i, j.data(), 4) ||
                 !cgltf_accessor_read_float(weights, i, v.weights.data(), 4) || !Finite(v.weights)) return false;
+            if (normal && (!cgltf_accessor_read_float(normal, i, v.normal.emplace().data(), 3) || !Finite(*v.normal)))
+                return false;
+            if (uv && (!cgltf_accessor_read_float(uv, i, v.uv0.emplace().data(), 2) || !Finite(*v.uv0)))
+                return false;
             const auto total = std::accumulate(v.weights.begin(), v.weights.end(), 0.0F);
             if (!std::isfinite(total) || total <= 0.0F || std::abs(total - 1.0F) > 0.02F) return false;
             for (std::size_t k = 0; k < 4; ++k)
@@ -130,7 +148,7 @@ std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::stri
     for (std::size_t i = 0; i < data->nodes_count; ++i)
     {
         const auto& node = data->nodes[i];
-        model.node_names.emplace_back(node.name ? node.name : "");
+        model.node_names.push_back(DecodeGltfText(node.name));
         if (node.parent) model.node_parents[i] = static_cast<std::uint32_t>(node.parent - data->nodes);
         cgltf_node_transform_local(&node, model.bind_local[i].data());
         cgltf_node_transform_world(&node, model.bind_world[i].data());
@@ -155,15 +173,56 @@ std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::stri
             model.skins[i].push_back(joint);
         }
     }
+    if (data->images_count > 1024 || data->textures_count > 1024)
+        return reject("Character texture count exceeds the import budget.");
+    std::size_t byte_budget = 128U * 1024U * 1024U;
+    for (std::size_t i = 0; i < data->images_count; ++i)
+    {
+        const auto& source = data->images[i];
+        const auto mime = DecodeGltfText(source.mime_type);
+        if (source.uri || !source.buffer_view || (mime != "image/png" && mime != "image/jpeg") ||
+            !source.buffer_view->size || source.buffer_view->size > byte_budget)
+        {
+            error = "Expected an embedded PNG or JPEG character image at " + std::to_string(i) +
+                ": mime=" + mime + " uri=" + (source.uri ? source.uri : "<absent>") +
+                " bytes=" + std::to_string(source.buffer_view ? source.buffer_view->size : 0) + ".";
+            return std::nullopt;
+        }
+        const auto* bytes = cgltf_buffer_view_data(source.buffer_view);
+        if (!bytes) return reject("Missing embedded character image bytes.");
+        const auto size = source.buffer_view->size;
+        constexpr std::array<std::uint8_t, 8> png{137,80,78,71,13,10,26,10};
+        if ((mime == "image/png" && (size < png.size() || !std::equal(png.begin(), png.end(), bytes))) ||
+            (mime == "image/jpeg" && (size < 3 || bytes[0] != 0xff || bytes[1] != 0xd8 || bytes[2] != 0xff)))
+            return reject("Embedded image signature does not match its media type.");
+        model.images.push_back({mime, {bytes, bytes + size}});
+        byte_budget -= size;
+    }
+    for (std::size_t i = 0; i < data->textures_count; ++i)
+    {
+        const auto& t = data->textures[i];
+        if (!t.image || t.has_basisu || t.has_webp) return reject("Unsupported character texture reference.");
+        model.textures.push_back({static_cast<std::uint32_t>(t.image - data->images),
+            t.sampler ? t.sampler->wrap_s : cgltf_wrap_mode_repeat,
+            t.sampler ? t.sampler->wrap_t : cgltf_wrap_mode_repeat,
+            t.sampler ? t.sampler->min_filter : cgltf_filter_type_undefined,
+            t.sampler ? t.sampler->mag_filter : cgltf_filter_type_undefined});
+    }
     for (std::size_t i = 0; i < data->materials_count; ++i)
     {
         const auto& m = data->materials[i];
         const auto& color = m.pbr_metallic_roughness.base_color_factor;
-        CharacterMaterial result{m.name ? m.name : "", {color[0],color[1],color[2],color[3]}, {}, m.alpha_cutoff,
+        CharacterMaterial result{DecodeGltfText(m.name), {color[0],color[1],color[2],color[3]}, {}, 0, m.alpha_cutoff,
             m.alpha_mode == cgltf_alpha_mode_mask ? CharacterMaterial::Alpha::Mask :
             m.alpha_mode == cgltf_alpha_mode_blend ? CharacterMaterial::Alpha::Blend : CharacterMaterial::Alpha::Opaque};
-        if (const auto* texture = m.pbr_metallic_roughness.base_color_texture.texture)
+        const auto& binding = m.pbr_metallic_roughness.base_color_texture;
+        if (const auto* texture = binding.texture)
+        {
+            if (binding.texcoord != 0 || binding.has_transform)
+                return reject("Character base texture requires unsupported UV transform or set.");
             result.base_texture = static_cast<std::uint32_t>(texture - data->textures);
+            result.base_texcoord = static_cast<std::uint32_t>(binding.texcoord);
+        }
         if (!Finite(result.base_color) || !std::isfinite(result.alpha_cutoff)) return reject("Invalid material factor.");
         model.materials.push_back(std::move(result));
     }

@@ -16,7 +16,7 @@ bool KnownWeights()
     inverse[12] = -1.0F;
     const std::array poses{left, right};
     const std::array palette{SkinJoint{0,inverse}, SkinJoint{1,identity}};
-    SkinVertex vertex{{-2, 6, -4},{0,1,0,0},{0.75F,0.25F,0,0}};
+    SkinVertex vertex{{-2, 6, -4},{0,1,0,0},{0.75F,0.25F,0,0},{},{}};
     const auto p = SkinPosition(vertex, palette, poses);
     if (!p || *p != std::array{-0.75F, 6.0F, -4.0F}) return false;
     vertex.joints[1] = 2;
@@ -29,7 +29,7 @@ bool ExerciseAsset(const char* filename, bool canonical_shino)
     const auto asset = LoadSkinnedCharacter(filename, error);
     if (!asset) { std::cerr << error << '\n'; return false; }
     if (canonical_shino && (asset->primitives.size() != 67 || asset->skins.size() != 3 ||
-        asset->materials.size() != 17 || asset->skins[0].size() != 148 ||
+        asset->materials.size() != 17 || asset->images.size() != 30 || asset->skins[0].size() != 148 ||
         asset->skins[1].size() != 148 || asset->skins[2].size() != 148)) return false;
 
     auto moved = asset->bind_world;
@@ -43,11 +43,18 @@ bool ExerciseAsset(const char* filename, bool canonical_shino)
     for (const auto& primitive : asset->primitives)
     {
         indices += primitive.indices.size();
-        if (primitive.material && asset->materials[*primitive.material].base_texture) ++textured;
+        if (primitive.material && asset->materials[*primitive.material].base_texture)
+        {
+            const auto ref = *asset->materials[*primitive.material].base_texture;
+            if (ref >= asset->textures.size() || asset->textures[ref].image >= asset->images.size() ||
+                asset->images[asset->textures[ref].image].encoded.empty()) return false;
+            ++textured;
+        }
         if (tested_streams[primitive.vertex_stream]) continue;
         tested_streams[primitive.vertex_stream] = true;
         for (const auto& v : asset->vertex_streams[primitive.vertex_stream])
         {
+            if (canonical_shino && (!v.normal || !v.uv0)) return false;
             const auto rest = SkinPosition(v, asset->skins[primitive.skin], asset->bind_world);
             const auto pose = SkinPosition(v, asset->skins[primitive.skin], moved);
             float influence = 0.0F;
@@ -61,7 +68,7 @@ bool ExerciseAsset(const char* filename, bool canonical_shino)
         }
     }
     std::cout << asset->primitives.size() << " primitives, " << vertices << " weighted vertices, "
-        << asset->vertex_streams.size() << " shared vertex streams, " << indices << " indices, " << textured << " textured primitives; moving one joint affected " << affected << "/" << vertices
+        << asset->vertex_streams.size() << " shared vertex streams, " << indices << " indices, " << textured << " textured primitives with " << asset->images.size() << " embedded images; moving one joint affected " << affected << "/" << vertices
         << " vertices exactly as weighted\n";
     return vertices && indices && affected && (!canonical_shino || (textured && affected < vertices));
 }

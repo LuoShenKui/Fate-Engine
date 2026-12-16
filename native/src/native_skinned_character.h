@@ -20,6 +20,8 @@ struct SkinVertex
     std::array<float, 3> position;
     std::array<std::uint32_t, 4> joints;
     std::array<float, 4> weights;
+    std::optional<std::array<float, 3>> normal;
+    std::optional<std::array<float, 2>> uv0;
 };
 
 struct CharacterMaterial
@@ -27,6 +29,7 @@ struct CharacterMaterial
     std::string name;
     std::array<float, 4> base_color;
     std::optional<std::uint32_t> base_texture;
+    std::uint32_t base_texcoord;
     float alpha_cutoff;
     enum class Alpha { Opaque, Mask, Blend } alpha;
 };
@@ -40,6 +43,21 @@ struct SkinnedPrimitive
     std::vector<std::uint32_t> indices;
 };
 
+struct CharacterImage
+{
+    std::string media_type;
+    std::vector<std::uint8_t> encoded;
+};
+
+struct CharacterTexture
+{
+    std::uint32_t image;
+    int wrap_s;
+    int wrap_t;
+    int min_filter;
+    int mag_filter;
+};
+
 struct SkinnedCharacter
 {
     std::vector<std::string> node_names;
@@ -48,12 +66,14 @@ struct SkinnedCharacter
     std::vector<CharacterMatrix> bind_world;
     std::vector<std::vector<SkinJoint>> skins;
     std::vector<CharacterMaterial> materials;
+    std::vector<CharacterImage> images;
+    std::vector<CharacterTexture> textures;
     std::vector<std::vector<SkinVertex>> vertex_streams;
     std::vector<SkinnedPrimitive> primitives;
 };
 
 // First v1 importer slice: embedded GLB/VRM, indexed triangles, one four-weight palette.
-// Does not read external buffers or textures, evaluate morphs, or import animation yet.
+// Preserves embedded PNG/JPEG (no external reads), but does not evaluate morphs or animations.
 std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::string& error);
 
 // Compute a model/world-space position from a skin palette and current world-space
