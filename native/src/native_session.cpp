@@ -405,7 +405,7 @@ int RunNativeSession(
                         const auto speed = std::hypot(measured.world_x,measured.world_z);
                         physics_ok = motion.AdvanceLocomotion(delta,speed,measured.grounded) &&
                             renderer->SetCharacterPose(motion.WorldPose()) && physics_ok;
-                        navigator_walk_animation = navigator_walk_animation || motion.State() == CharacterMotionState::Move;
+                        navigator_walk_animation = navigator_walk_animation || motion.State() == CharacterMotionState::Moving;
                         navigator_idle_animation = physics.NavigatorArrived() && motion.State() == CharacterMotionState::Idle;
                     }
                     if (smoke_test)
