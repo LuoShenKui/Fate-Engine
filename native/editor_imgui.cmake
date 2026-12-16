@@ -1,0 +1,52 @@
+# bgfx pins this copy of Dear ImGui (1.93.1 WIP, MIT). The modified vendor
+# imconfig.h unconditionally enables bgfx example-only hooks. Copy only the
+# core sources and use Fate's config in the build tree without patching bgfx.
+set(fate_imgui_vendor "${FATE_BGFX_SOURCE_DIR}/3rdparty/dear-imgui")
+set(fate_imgui_build "${CMAKE_CURRENT_BINARY_DIR}/editor-imgui")
+set(fate_imgui_sources)
+foreach(file IN ITEMS imgui.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp
+    imgui.h imgui_internal.h imstb_rectpack.h imstb_textedit.h imstb_truetype.h LICENSE.txt)
+    configure_file("${fate_imgui_vendor}/${file}" "${fate_imgui_build}/${file}" COPYONLY)
+    if(file MATCHES "\\.cpp$")
+        list(APPEND fate_imgui_sources "${fate_imgui_build}/${file}")
+    endif()
+endforeach()
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/src/editor_imgui_config.h"
+    "${fate_imgui_build}/imconfig.h" COPYONLY)
+add_library(fate_native_imgui_core STATIC ${fate_imgui_sources})
+target_include_directories(fate_native_imgui_core SYSTEM PUBLIC "${fate_imgui_build}"
+    PRIVATE "${FATE_BGFX_SOURCE_DIR}/3rdparty")
+
+# Register the GPU integration probe only with the explicit Vulkan test suite.
+# The production host does not link these UI assets until it uses the editor.
+if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
+    set(editor_shaders "${FATE_NATIVE_SHADER_SOURCE_DIR}/editor")
+    set(editor_shader_headers)
+    foreach(shader IN ITEMS vs_editor_image fs_editor_image)
+        if(shader MATCHES "^vs_")
+            set(stage vertex)
+        else()
+            set(stage fragment)
+        endif()
+        set(input "${editor_shaders}/${shader}.sc")
+        set(output "${FATE_NATIVE_SHADER_OUTPUT_DIR}/${shader}.h")
+        add_custom_command(
+            OUTPUT "${output}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
+            COMMAND $<TARGET_FILE:shaderc> -f "${input}" -o "${output}"
+                --type "${stage}" --platform "${FATE_NATIVE_SHADER_PLATFORM}"
+                --profile "${FATE_NATIVE_SHADER_PROFILE}" --bin2c "${shader}"
+                --varyingdef "${editor_shaders}/varying.def.sc" -i "${FATE_BGFX_SOURCE_DIR}/src"
+            DEPENDS shaderc "${input}" "${editor_shaders}/varying.def.sc" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
+            VERBATIM
+        )
+        list(APPEND editor_shader_headers "${output}")
+    endforeach()
+    add_executable(fate_native_editor_image_test tests/editor_image_test.cpp ${editor_shader_headers})
+    target_include_directories(fate_native_editor_image_test PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
+    target_link_libraries(fate_native_editor_image_test PRIVATE fate_native_imgui_core
+        fate_native_project fate_native_scene_renderer)
+    add_test(NAME fate_native_vulkan_editor_image
+        COMMAND fate_native_editor_image_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+    set_tests_properties(fate_native_vulkan_editor_image PROPERTIES TIMEOUT 60 LABELS graphics)
+endif()
