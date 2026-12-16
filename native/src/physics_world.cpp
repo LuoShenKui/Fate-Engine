@@ -54,6 +54,7 @@ bool PhysicsWorld::Advance(double frame_seconds)
         {
             AdvancePlayer(static_cast<float>(fixed_step));
         }
+        if (navigator_) AdvanceNavigator(static_cast<float>(fixed_step));
         const auto error = system_.Update(static_cast<float>(fixed_step), 1, &scratch_, &jobs_);
         if (error != JPH::EPhysicsUpdateError::None)
         {
@@ -116,8 +117,9 @@ bool PhysicsWorld::DoorBlocksPassage(const std::array<float, 3>& hinge, std::siz
     return door < doors_.size() && system_.GetNarrowPhaseQuery().CastRay(ray, hit) && hit.mBodyID == doors_[door];
 }
 
-bool PhysicsWorld::AddPlayer(const SceneGeometry& geometry, const std::array<float, 3>& spawn)
+bool PhysicsWorld::LoadStaticRoom(const SceneGeometry& geometry)
 {
+    if (static_room_loaded_) return true;
     JPH::TriangleList triangles;
     triangles.reserve(geometry.triangles.size() / 3);
     const auto vertex = [&](int index)
@@ -143,14 +145,57 @@ bool PhysicsWorld::AddPlayer(const SceneGeometry& geometry, const std::array<flo
         return false;
     }
 
+    static_room_loaded_ = true;
+    return true;
+}
+
+JPH::Ref<JPH::CharacterVirtual> PhysicsWorld::MakeCapsule(const JPH::RVec3& position)
+{
     JPH::CharacterVirtualSettings settings;
     settings.mShape = new JPH::CapsuleShape(player_half_height - player_radius, player_radius);
     settings.mSupportingVolume = JPH::Plane(JPH::Vec3::sAxisY(), player_half_height - player_radius);
     settings.mEnhancedInternalEdgeRemoval = true;
-    player_spawn_ = JPH::RVec3(spawn[0], spawn[1] + player_half_height, spawn[2]);
-    player_ = new JPH::CharacterVirtual(&settings, player_spawn_,
-        JPH::Quat::sIdentity(), 0, &system_);
+    return new JPH::CharacterVirtual(&settings,position,JPH::Quat::sIdentity(),0,&system_);
+}
+
+bool PhysicsWorld::AddPlayer(const SceneGeometry& geometry, const std::array<float,3>& spawn)
+{
+    if (!LoadStaticRoom(geometry)) return false;
+    player_spawn_ = JPH::RVec3(spawn[0],spawn[1]+player_half_height,spawn[2]);
+    player_ = MakeCapsule(player_spawn_);
     return true;
+}
+
+bool PhysicsWorld::AddNavigator(const SceneGeometry& geometry,const NavigationMesh& mesh,
+    const std::array<float,3>& start,const std::array<float,3>& goal)
+{
+    if (navigator_ || !navigator_route_.Plan(mesh,start,goal) || !LoadStaticRoom(geometry)) return false;
+    const auto point = navigator_route_.Start();
+    navigator_ = MakeCapsule(JPH::RVec3(point[0],point[1]+player_half_height,point[2]));
+    return true;
+}
+
+std::array<float,3> PhysicsWorld::NavigatorFeet() const
+{
+    const auto p = navigator_->GetPosition();
+    return {static_cast<float>(p.GetX()),static_cast<float>(p.GetY())-player_half_height,
+        static_cast<float>(p.GetZ())};
+}
+
+void PhysicsWorld::AdvanceNavigator(float seconds)
+{
+    const auto previous = navigator_->GetPosition();
+    const auto desired = navigator_route_.DesiredVelocity(NavigatorFeet(),seconds,1.8F);
+    const auto grounded = navigator_->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
+    const float vertical = navigator_->GetLinearVelocity().GetY();
+    navigator_->SetLinearVelocity(JPH::Vec3(desired[0],
+        (grounded && vertical <= 0.1F ? 0.F : vertical) + system_.GetGravity().GetY()*seconds,desired[2]));
+    navigator_->ExtendedUpdate(seconds,system_.GetGravity(),{},
+        system_.GetDefaultBroadPhaseLayerFilter(moving_layer),system_.GetDefaultLayerFilter(moving_layer),{},{},scratch_);
+    const auto displacement = navigator_->GetPosition()-previous;
+    navigator_motion_ = {static_cast<float>(displacement.GetX())/seconds,
+        static_cast<float>(displacement.GetZ())/seconds,
+        navigator_->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround};
 }
 
 void PhysicsWorld::SetPlayerInput(float x, float z, bool jump)

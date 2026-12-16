@@ -399,6 +399,12 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             if (role != "scene" && role != "player")
                 throw std::runtime_error("Character binding must be scene or player.");
             result.character_binds_player = role == "player";
+            if (placement.contains("route_goal_meters"))
+            {
+                if (result.character_binds_player)
+                    throw std::runtime_error("Authored navigation expects a scene-bound character, not player control.");
+                result.character_route_goal = ParsePosition(placement.at("route_goal_meters"));
+            }
             if (result.character_binds_player && !result.player_spawn)
                 throw std::runtime_error("Player-bound character needs a Recipe player spawn.");
             if (placement.contains("motion"))

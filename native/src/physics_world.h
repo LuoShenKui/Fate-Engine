@@ -15,6 +15,7 @@
 #include "door_pose.h"
 #include "player_dimensions.h"
 #include "player_checkpoint.h"
+#include "navigation_follower.h"
 
 struct SceneGeometry;
 
@@ -36,6 +37,11 @@ public:
     bool ProbeReachedFloor() const;
     bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);
     bool AddPlayer(const SceneGeometry& geometry, const std::array<float, 3>& spawn);
+    bool AddNavigator(const SceneGeometry& geometry, const NavigationMesh& mesh,
+        const std::array<float,3>& start,const std::array<float,3>& goal);
+    std::array<float,3> NavigatorFeet() const;
+    PlayerMotion ReadNavigatorMotion() const { return navigator_motion_; }
+    bool NavigatorArrived() const { return navigator_route_.Arrived(); }
     void SetPlayerInput(float x, float z, bool jump);
     std::array<float, 3> PlayerFeet() const;
     PlayerCheckpoint CapturePlayerCheckpoint(float facing) const;
@@ -62,6 +68,14 @@ private:
     JPH::JobSystemSingleThreaded jobs_{JPH::cMaxPhysicsJobs};
     JPH::PhysicsSystem system_;
     void AdvancePlayer(float seconds);
+    void AdvanceNavigator(float seconds);
+    bool LoadStaticRoom(const SceneGeometry& geometry);
+    JPH::Ref<JPH::CharacterVirtual> MakeCapsule(const JPH::RVec3& position);
+    bool static_room_loaded_ = false;
+    NavigationFollower navigator_route_;
+    JPH::Ref<JPH::CharacterVirtual> navigator_;
+    PlayerMotion navigator_motion_;
+
 
     JPH::Ref<JPH::CharacterVirtual> player_;
     JPH::RVec3 player_spawn_ = JPH::RVec3::sZero();

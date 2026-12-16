@@ -34,6 +34,7 @@ struct NativeProject
     std::shared_ptr<const CharacterLocomotion> character_locomotion;
     bool character_binds_player = false;
     std::array<float, 3> character_position{};
+    std::optional<std::array<float,3>> character_route_goal;
 };
 
 struct NativeProjectSource
