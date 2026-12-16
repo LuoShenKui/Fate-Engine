@@ -290,10 +290,11 @@ void CharacterGpu::SubmitOutline(bgfx::ViewId view,const std::array<float,3>& po
     const float viewport[]{static_cast<float>(width),static_cast<float>(height),1.8F,1.2F};
     const float direction[]{light[0],light[1],light[2],0.F};
     constexpr float ink[]{0.040F,0.023F,0.074F,1.F};
+    constexpr auto preserve_on_fail = BGFX_STENCIL_OP_FAIL_S_KEEP | BGFX_STENCIL_OP_FAIL_Z_KEEP;
     constexpr auto mark = BGFX_STENCIL_TEST_ALWAYS | BGFX_STENCIL_FUNC_REF(1) |
-        BGFX_STENCIL_FUNC_RMASK(0xff) | BGFX_STENCIL_OP_PASS_Z_REPLACE;
+        BGFX_STENCIL_FUNC_RMASK(0xff) | preserve_on_fail | BGFX_STENCIL_OP_PASS_Z_REPLACE;
     constexpr auto outside = BGFX_STENCIL_TEST_EQUAL | BGFX_STENCIL_FUNC_REF(0) |
-        BGFX_STENCIL_FUNC_RMASK(0xff);
+        BGFX_STENCIL_FUNC_RMASK(0xff) | preserve_on_fail | BGFX_STENCIL_OP_PASS_Z_KEEP;
     const float exact[]{static_cast<float>(width),static_cast<float>(height),0.F,0.F};
     const auto bind = [&](const Draw& d,const float* pixels,float cutoff)
     {
