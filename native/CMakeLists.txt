@@ -142,8 +142,6 @@ FetchContent_MakeAvailable(ozz cgltf picosha2)
 add_executable(fate_native_room
     src/main.cpp
     src/app_paths.cpp
-    src/anime_ramp.cpp
-    src/native_project.cpp
     src/native_session.cpp
     src/native_window.cpp
     src/animation_pose.cpp
@@ -152,7 +150,6 @@ add_executable(fate_native_room
     src/navigation_mesh.cpp
     src/physics_world.cpp
     src/player_camera.cpp
-    src/scene_geometry.cpp
     src/scene_renderer.cpp
     src/world_kernel.cpp
 )
@@ -186,6 +183,22 @@ add_test(NAME fate_native_disk_snapshot
     COMMAND fate_native_room --check-save "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json"
         "${CMAKE_CURRENT_BINARY_DIR}/verified-world.snapshot.json")
 
+add_library(fate_native_project STATIC
+    src/anime_ramp.cpp
+    src/native_project.cpp
+    src/native_edit_session.cpp
+    src/scene_geometry.cpp
+)
+target_include_directories(fate_native_project PUBLIC src)
+target_include_directories(fate_native_project SYSTEM PRIVATE
+    "${cgltf_SOURCE_DIR}" "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+target_link_libraries(fate_native_project PRIVATE picosha2)
+
+add_executable(fate_native_editor_test tests/edit_session_test.cpp)
+target_link_libraries(fate_native_editor_test PRIVATE fate_native_project)
+add_test(NAME fate_native_editor_commands
+    COMMAND fate_native_editor_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+
 target_include_directories(fate_native_room SYSTEM PRIVATE
     "${cgltf_SOURCE_DIR}" "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 
@@ -201,6 +214,7 @@ target_link_libraries(fate_native_room
         RecastNavigation::Detour
         ozz_animation
         ozz_animation_offline
+        fate_native_project
         picosha2
 )
 
