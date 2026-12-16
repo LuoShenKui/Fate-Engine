@@ -191,6 +191,10 @@ add_test(NAME fate_native_disk_snapshot
     COMMAND fate_native_room --check-save "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json"
         "${CMAKE_CURRENT_BINARY_DIR}/verified-world.snapshot.json")
 
+add_library(fate_native_viewport STATIC src/scene_viewport_target.cpp)
+target_include_directories(fate_native_viewport PUBLIC src)
+target_link_libraries(fate_native_viewport PUBLIC bgfx)
+
 option(FATE_NATIVE_TEST_VULKAN_OFFSCREEN "Run the Native Room pixel smoke using the host Vulkan driver" OFF)
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     if(NOT FATE_NATIVE_SHADER_BACKEND STREQUAL "vulkan")
@@ -199,7 +203,11 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     add_test(NAME fate_native_vulkan_offscreen
         COMMAND fate_native_room --smoke-project-headless
             "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
-    set_tests_properties(fate_native_vulkan_offscreen PROPERTIES TIMEOUT 60 LABELS graphics)
+    add_executable(fate_native_viewport_target_test tests/viewport_target_test.cpp)
+    target_link_libraries(fate_native_viewport_target_test PRIVATE fate_native_viewport)
+    add_test(NAME fate_native_vulkan_viewport_target COMMAND fate_native_viewport_target_test)
+    set_tests_properties(fate_native_vulkan_offscreen fate_native_vulkan_viewport_target
+        PROPERTIES TIMEOUT 60 LABELS graphics)
 endif()
 
 add_library(fate_native_project STATIC
@@ -245,6 +253,7 @@ target_link_libraries(fate_native_room
         ozz_animation
         ozz_animation_offline
         fate_native_project
+        fate_native_viewport
         picosha2
 )
 

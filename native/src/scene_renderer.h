@@ -9,6 +9,7 @@
 #include "door_pose.h"
 #include "anime_ramp.h"
 #include "player_camera.h"
+#include "scene_viewport_target.h"
 
 struct SceneGeometry;
 
@@ -66,7 +67,7 @@ private:
     bgfx::ProgramHandle outline_program_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle outline_viewport_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle outline_ink_ = BGFX_INVALID_HANDLE;
-    bgfx::FrameBufferHandle probe_target_ = BGFX_INVALID_HANDLE;
+    SceneViewportTarget probe_target_;
     bgfx::TextureHandle readback_ = BGFX_INVALID_HANDLE;
     std::array<std::uint8_t, probe_size * probe_size * 4> pixels_{};
     std::uint32_t readback_frame_ = UINT32_MAX;

@@ -73,7 +73,6 @@ SceneRenderer::~SceneRenderer()
         current_frame_ = bgfx::frame();
     }
     if (bgfx::isValid(readback_)) bgfx::destroy(readback_);
-    if (bgfx::isValid(probe_target_)) bgfx::destroy(probe_target_);
     if (bgfx::isValid(program_)) bgfx::destroy(program_);
     if (bgfx::isValid(outline_program_)) bgfx::destroy(outline_program_);
     for (const auto uniform : {geometry_color_, ramp_colors_, ramp_stops_, ramp_light_, ramp_options_, outline_viewport_, outline_ink_})
@@ -141,29 +140,17 @@ bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels
     {
         return true;
     }
-    const bgfx::TextureHandle attachments[]{
-        bgfx::createTexture2D(probe_size, probe_size, false, 1, bgfx::TextureFormat::RGBA8, BGFX_TEXTURE_RT),
-        bgfx::createTexture2D(probe_size, probe_size, false, 1, bgfx::TextureFormat::D32F, BGFX_TEXTURE_RT)
-    };
-    if (bgfx::isValid(attachments[0]) && bgfx::isValid(attachments[1]))
+    if (!probe_target_.Resize(probe_size, probe_size))
     {
-        probe_target_ = bgfx::createFrameBuffer(2, attachments, true);
-    }
-    if (!bgfx::isValid(probe_target_))
-    {
-        for (auto attachment : attachments)
-        {
-            if (bgfx::isValid(attachment)) bgfx::destroy(attachment);
-        }
         return false;
     }
     readback_ = bgfx::createTexture2D(probe_size, probe_size, false, 1, bgfx::TextureFormat::RGBA8,
         BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_READ_BACK);
-    if (!bgfx::isValid(probe_target_) || !bgfx::isValid(readback_))
+    if (!bgfx::isValid(readback_))
     {
         return false;
     }
-    bgfx::setViewFrameBuffer(probe_view, probe_target_);
+    bgfx::setViewFrameBuffer(probe_view, probe_target_.Framebuffer());
     bgfx::setViewMode(probe_view, bgfx::ViewMode::Sequential);
     bgfx::setViewRect(probe_view, 0, 0, probe_size, probe_size);
     bgfx::setViewClear(probe_view, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, scene_clear_color);
@@ -234,10 +221,10 @@ void SceneRenderer::DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPo
 void SceneRenderer::Submit(int width, int height, bool draw_window)
 {
     if (draw_window) Draw(window_view, width, height);
-    if (bgfx::isValid(probe_target_) && !probe_submitted_)
+    if (bgfx::isValid(probe_target_.Framebuffer()) && !probe_submitted_)
     {
         Draw(probe_view, probe_size, probe_size);
-        bgfx::blit(copy_view, {.handle = readback_}, {.handle = bgfx::getTexture(probe_target_)});
+        bgfx::blit(copy_view, {.handle = readback_}, {.handle = probe_target_.Color()});
         probe_submitted_ = true;
     }
 }
