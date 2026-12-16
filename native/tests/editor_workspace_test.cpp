@@ -80,23 +80,25 @@ bool Verify(const char* path, bool check_save)
             if (ok)
             {
                 const auto before_drag = workspace.Session().Project().bricks[0].position;
-                const auto cursor = []() -> std::optional<ImVec2> {
-                    constexpr auto red = IM_COL32(250,119,112,255);
+                const auto cursor = [](bool x_axis) -> std::optional<ImVec2> {
+                    const auto color = x_axis ? IM_COL32(250,119,112,255) : IM_COL32(133,190,255,255);
                     const auto white = ImGui::GetFontTexUvWhitePixel();
                     float maximum_x = -std::numeric_limits<float>::infinity();
-                    float minimum_y = std::numeric_limits<float>::infinity();
+                    float minimum_x = -maximum_x, minimum_y = minimum_x;
                     float maximum_y = -minimum_y;
                     for (const auto* list : ImGui::GetDrawData()->CmdLists)
                         for (const auto& v : list->VtxBuffer)
-                            if (v.col == red && v.uv.x == white.x && v.uv.y == white.y)
+                            if (v.col == color && v.uv.x == white.x && v.uv.y == white.y)
                             {
                                 maximum_x = std::max(maximum_x,v.pos.x);
+                                minimum_x = std::min(minimum_x,v.pos.x);
                                 minimum_y = std::min(minimum_y,v.pos.y);
                                 maximum_y = std::max(maximum_y,v.pos.y);
                             }
                     if (!std::isfinite(maximum_x)) return std::nullopt;
-                    // +X in the editor's top-down Fate camera points to screen right.
-                    return ImVec2{maximum_x-5.F,(minimum_y+maximum_y)*0.5F};
+                    // +X points right and +Z upwards in the top-down editor.
+                    if (x_axis) return ImVec2{maximum_x-5.F,(minimum_y+maximum_y)*0.5F};
+                    return ImVec2{(minimum_x+maximum_x)*0.5F,minimum_y+5.F};
                 };
                 const auto mouse = [&](SDL_EventType type,const ImVec2& point) {
                     SDL_Event event{};
@@ -116,7 +118,7 @@ bool Verify(const char* path, bool check_save)
                     }
                     return QueueEditorInput(event,1) && draw();
                 };
-                const auto start = cursor();
+                const auto start = cursor(true);
                 if (!start) ok = false;
                 else
                 {
@@ -148,6 +150,48 @@ bool Verify(const char* path, bool check_save)
                     {
                         ok = persisted(initial) && press(SDLK_S,SDL_SCANCODE_S) && persisted(after_drag) &&
                             press(SDLK_Z,SDL_SCANCODE_Z) && press(SDLK_S,SDL_SCANCODE_S) && persisted(initial);
+                    }
+                }
+                if (ok)
+                {
+                    const auto primary = workspace.Session().Project().bricks[0].position;
+                    auto sibling = primary;
+                    sibling[0] += 1.6F;
+                    ok = edit->DuplicateSelectedDoor(sibling) && draw() && draw();
+                    const auto z = cursor(false);
+                    if (!z) ok = false;
+                    else
+                    {
+                        const ImVec2 target{z->x,z->y-18.F};
+                        const auto start_z = [&] {
+                            return mouse(SDL_EVENT_MOUSE_MOTION,*z) && mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,*z) &&
+                                mouse(SDL_EVENT_MOUSE_MOTION,target) &&
+                                edit->Project().bricks[1].position == sibling;
+                        };
+                        ok = ok && start_z() && mouse(SDL_EVENT_MOUSE_MOTION,{-30,-30}) &&
+                            mouse(SDL_EVENT_MOUSE_BUTTON_UP,target) && edit->Project().bricks[1].position == sibling &&
+                            start_z() && mouse(SDL_EVENT_MOUSE_BUTTON_UP,target);
+                        const auto translated = edit->Project().bricks[1].position;
+                        ok = ok && edit->SelectedStep() == 1 && edit->Project().bricks[0].position == primary &&
+                            translated[2] > sibling[2]+0.1F && translated[0] == sibling[0] && translated[1] == sibling[1] &&
+                            press(SDLK_Z,SDL_SCANCODE_Z) && edit->Project().bricks[1].position == sibling;
+                        if (ok && check_save)
+                        {
+                            const auto persisted_sibling = [&] {
+                                const auto reopened = NativeEditSession::Open(path,error);
+                                return reopened && reopened->Project().bricks.size() == 2 &&
+                                    reopened->Project().bricks[0].position == primary &&
+                                    reopened->Project().bricks[1].position == translated;
+                            };
+                            ok = press(SDLK_Y,SDL_SCANCODE_Y) && press(SDLK_S,SDL_SCANCODE_S) && persisted_sibling() &&
+                                press(SDLK_Z,SDL_SCANCODE_Z) && press(SDLK_Z,SDL_SCANCODE_Z) &&
+                                press(SDLK_S,SDL_SCANCODE_S);
+                            const auto clean = NativeEditSession::Open(path,error);
+                            ok = ok && clean && clean->Project().bricks.size() == 1 &&
+                                clean->Project().bricks[0].position == primary;
+                        }
+                        if (!ok) std::cerr << "Second door Z drag, cancellation or persistence failed. Z " << translated[2] << ".\n";
+                        else std::cout << "Second door Z handle: leaving cancels, one-step undo and first door are independent.\n";
                     }
                 }
             }
