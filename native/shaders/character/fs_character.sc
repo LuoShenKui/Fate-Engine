@@ -2,8 +2,13 @@ $input v_normal, v_uv, v_world
 #include <bgfx_shader.sh>
 #include "FateRamp.hlsl"
 #include "FateCharacterDetail.hlsl"
+#include "FateFaceSdf.hlsl"
 SAMPLER2D(s_characterBase, 0);
 SAMPLER2D(s_characterHair, 1);
+SAMPLER2D(s_characterFace, 2);
+uniform vec4 u_characterFaceField;
+uniform vec4 u_characterFaceRight;
+uniform vec4 u_characterFaceForward;
 uniform vec4 u_characterHairBand;
 uniform vec4 u_characterView;
 uniform vec4 u_geometryColor;
@@ -20,6 +25,14 @@ void main()
     if (u_rampOptions.x > 0.0)
     {
         float d = saturate(dot(normalize(v_normal), u_rampLight.xyz) * 0.5 + 0.5);
+        if (u_characterOptions.w > 0.0)
+        {
+            vec2 a = texture2D(s_characterFace,v_uv).rg;
+            vec2 b = texture2D(s_characterFace,vec2(1.0-v_uv.x,v_uv.y)).rg;
+            d = FateFaceCoordinate(dot(u_rampLight.xyz,normalize(u_characterFaceForward.xyz)),
+                dot(u_rampLight.xyz,normalize(u_characterFaceRight.xyz)),a.r,b.r,a.g,b.g,d,
+                u_characterFaceField.x,u_characterFaceField.y,u_characterFaceField.z,u_characterFaceField.w);
+        }
         float derivative = abs(dFdx(d)) + abs(dFdy(d));
         float edges[7];
         float widths[7];

@@ -219,7 +219,7 @@ std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::stri
         const auto& color = m.pbr_metallic_roughness.base_color_factor;
         CharacterMaterial result{DecodeGltfText(m.name), {color[0],color[1],color[2],color[3]}, {}, 0, m.alpha_cutoff,
             m.alpha_mode == cgltf_alpha_mode_mask ? CharacterMaterial::Alpha::Mask :
-            m.alpha_mode == cgltf_alpha_mode_blend ? CharacterMaterial::Alpha::Blend : CharacterMaterial::Alpha::Opaque, "Generic", "", 0.0F, {}, {}};
+            m.alpha_mode == cgltf_alpha_mode_blend ? CharacterMaterial::Alpha::Blend : CharacterMaterial::Alpha::Opaque, "Generic", "", 0.0F, {}, {}, {}};
         const auto& binding = m.pbr_metallic_roughness.base_color_texture;
         if (const auto* texture = binding.texture)
         {

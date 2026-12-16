@@ -72,7 +72,7 @@ CharacterGpu::~CharacterGpu()
     for (auto h : streams_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : images_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
-    for (auto u : {hair_sampler_,hair_band_,view_}) if (bgfx::isValid(u)) bgfx::destroy(u);
+    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_}) if (bgfx::isValid(u)) bgfx::destroy(u);
     if (bgfx::isValid(white_)) bgfx::destroy(white_);
     if (bgfx::isValid(program_)) bgfx::destroy(program_);
     if (bgfx::isValid(sampler_)) bgfx::destroy(sampler_);
@@ -101,10 +101,14 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     hair_sampler_ = bgfx::createUniform("s_characterHair",bgfx::UniformType::Sampler);
     hair_band_ = bgfx::createUniform("u_characterHairBand",bgfx::UniformType::Vec4);
     view_ = bgfx::createUniform("u_characterView",bgfx::UniformType::Vec4);
+    face_sampler_ = bgfx::createUniform("s_characterFace",bgfx::UniformType::Sampler);
+    face_field_ = bgfx::createUniform("u_characterFaceField",bgfx::UniformType::Vec4);
+    face_right_ = bgfx::createUniform("u_characterFaceRight",bgfx::UniformType::Vec4);
+    face_forward_ = bgfx::createUniform("u_characterFaceForward",bgfx::UniformType::Vec4);
     constexpr std::uint32_t white = 0xffffffff;
     white_ = bgfx::createTexture2D(1,1,false,1,bgfx::TextureFormat::RGBA8,0,bgfx::copy(&white,4));
     if (!bgfx::isValid(program_) || !bgfx::isValid(sampler_) || !bgfx::isValid(options_) || !bgfx::isValid(white_)) return false;
-    for (auto u : {hair_sampler_,hair_band_,view_}) if (!bgfx::isValid(u)) return false;
+    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_}) if (!bgfx::isValid(u)) return false;
     images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     streams_.resize(asset.vertex_streams.size(), BGFX_INVALID_HANDLE);
@@ -142,6 +146,14 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
             if (!bgfx::isValid(mask_images_[index])) return false;
             hair_texture = mask_images_[index];
         }
+        auto face_texture = white_;
+        if (m && m->face_field)
+        {
+            const auto image = m->face_field->image;
+            if (!bgfx::isValid(mask_images_[image])) mask_images_[image] = UploadImage(asset.images[image],budget,false);
+            if (!bgfx::isValid(mask_images_[image])) return false;
+            face_texture = mask_images_[image];
+        }
         if (!bgfx::isValid(streams_[p.vertex_stream]))
             streams_[p.vertex_stream] = bgfx::createDynamicVertexBuffer(asset.vertex_streams[p.vertex_stream].size(),layout);
         if (!bgfx::isValid(streams_[p.vertex_stream])) return false;
@@ -151,7 +163,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
         draws_.push_back({p.vertex_stream, static_cast<std::uint32_t>(p.indices.size()), index, texture,
             m ? m->base_color : std::array{1.F,1.F,1.F,1.F},
             m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags, m && m->alpha == CharacterMaterial::Alpha::Blend, primitive,{},
-            m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F,hair_texture,m ? m->hair_band : std::array<float,4>{}});
+            m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F,hair_texture,m ? m->hair_band : std::array<float,4>{},face_texture,m ? m->face_field : std::nullopt});
     }
     return !draws_.empty() && Update(asset.bind_world);
 #endif
@@ -160,6 +172,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
 bool CharacterGpu::Update(std::span<const CharacterMatrix> world)
 {
     if (!asset_ || world.size() != asset_->bind_world.size()) return false;
+    current_pose_.assign(world.begin(),world.end());
     std::vector<bool> updated(streams_.size());
     for (const auto& p : asset_->primitives)
     {
@@ -198,7 +211,7 @@ bool CharacterGpu::Update(std::span<const CharacterMatrix> world)
 }
 
 void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position, float yaw,
-    const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool perspective,
+    const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,
     const std::function<void(const float*,const char*,const char*)>& bind_ramp) const
 {
     float model[16];
@@ -217,7 +230,7 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
     for (const auto* draw : ordered)
     {
         const auto& d = *draw;
-        const float options[4]{d.cutoff,transparent ? 1.0F : 0.0F,eye_detail ? d.eye_catchlight : 0.F,0};
+        const float options[4]{d.cutoff,transparent ? 1.0F : 0.0F,eye_detail ? d.eye_catchlight : 0.F,face_detail && d.face_field ? 1.F : 0.F};
         bgfx::setTransform(model);
         bgfx::setVertexBuffer(0,streams_[d.stream]);
         bgfx::setIndexBuffer(d.index,0,d.count);
@@ -228,6 +241,21 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
         const auto band = hair_detail ? d.hair_band : std::array<float,4>{};
         bgfx::setUniform(hair_band_,band.data());
         bgfx::setTexture(1,hair_sampler_,d.hair_texture,d.sampler_flags);
+        if (d.face_field && face_detail)
+        {
+            const auto head = d.face_field->head;
+            float inverse[16], delta[16], world_head[16];
+            bx::mtxInverse(inverse,asset_->bind_world[head].data());
+            bx::mtxMul(delta,inverse,current_pose_[head].data());
+            bx::mtxMul(world_head,delta,model);
+            const float facing = asset_->faces_negative_z ? -1.F : 1.F;
+            const float front[4]{world_head[8]*facing,world_head[9]*facing,world_head[10]*facing,0};
+            const float right[4]{-world_head[0]*facing,-world_head[1]*facing,-world_head[2]*facing,0};
+            bgfx::setUniform(face_field_,d.face_field->parameters.data());
+            bgfx::setUniform(face_forward_,front);
+            bgfx::setUniform(face_right_,right);
+            bgfx::setTexture(2,face_sampler_,d.face_texture,BGFX_SAMPLER_U_CLAMP|BGFX_SAMPLER_V_CLAMP);
+        }
         bgfx::setTexture(0,sampler_,d.texture,d.sampler_flags);
         bind_ramp(d.color.data(), d.semantic.c_str(), d.region.c_str());
         const auto depth_state = transparent ? BGFX_STATE_BLEND_FUNC_SEPARATE(BGFX_STATE_BLEND_SRC_ALPHA,

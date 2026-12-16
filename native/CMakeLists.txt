@@ -423,7 +423,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 --profile "${FATE_NATIVE_SHADER_PROFILE}" --bin2c "${shader}" --varyingdef "${varying}"
                 -i "${FATE_BGFX_SOURCE_DIR}/src" -i "${FATE_SHARED_RAMP_DIR}"
             DEPENDS shaderc "${input}" "${varying}" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
-                "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateCharacterDetail.hlsl"
+                "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateCharacterDetail.hlsl" "${FATE_SHARED_RAMP_DIR}/FateFaceSdf.hlsl"
             VERBATIM)
         list(APPEND FATE_NATIVE_CHARACTER_HEADERS "${output}")
     endforeach()

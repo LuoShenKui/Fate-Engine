@@ -311,6 +311,35 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                             throw std::runtime_error("Invalid authored hair band on slot " + material.name);
                         material.hair_image = static_cast<std::uint32_t>(image - images.begin());
                     }
+                    if (authored.contains("face_field"))
+                    {
+                        const auto& input = authored.at("face_field");
+                        const auto& names = character->node_names;
+                        const auto head_name = input.at("head").get<std::string>();
+                        const auto head = std::ranges::find(names,head_name);
+                        CharacterFaceField field{};
+                        field.parameters = {input.at("softness").get<float>(),input.at("seam").get<float>(),
+                            input.at("shadow").get<float>(),input.at("light").get<float>()};
+                        if (material.semantic != "Skin" || material.region != "Face" || head_name.empty() ||
+                            head == names.end() || std::find(head+1,names.end(),head_name) != names.end() ||
+                            !std::ranges::all_of(field.parameters,[](float v){return std::isfinite(v)&&v>=0&&v<=1;}) ||
+                            field.parameters[1] <= 0 || field.parameters[2] >= field.parameters[3])
+                            throw std::runtime_error("Invalid authored character face field.");
+                        field.head = static_cast<std::uint32_t>(head - names.begin());
+                        const auto png_path = Resolve(profile_path,input.at("png").get<std::string>());
+                        std::error_code size_error;
+                        if (std::filesystem::file_size(png_path,size_error) > 1024U*1024U || size_error ||
+                            input.at("sha256") != Sha256(png_path))
+                            throw std::runtime_error("Face field image missing, over budget or checksum mismatch.");
+                        const auto bytes = ReadNativeSourceFile(png_path);
+                        constexpr std::array<unsigned char,8> signature{137,80,78,71,13,10,26,10};
+                        if (bytes.size() < signature.size() || !std::equal(signature.begin(),signature.end(),bytes.begin(),
+                            [](unsigned char a, char b){return a==static_cast<unsigned char>(b);}))
+                            throw std::runtime_error("Face field must be a linear PNG.");
+                        field.image = static_cast<std::uint32_t>(character->images.size());
+                        character->images.push_back({png_path.filename().string(),"image/png",{bytes.begin(),bytes.end()}});
+                        material.face_field = field;
+                    }
                 }
             }
             result.character = std::make_shared<SkinnedCharacter>(std::move(*character));

@@ -21,6 +21,11 @@ endif()
 file(SHA256 "${dir}/${motion_file}" motion_sha)
 string(JSON project SET "${project}" character motion
     "{\"path\":\"${motion_file}\",\"sha256\":\"${motion_sha}\"}")
+file(READ "${dir}/shino_material_profile.json" material_profile)
+file(SHA256 "${dir}/shino_face_field_diagnostic.png" face_sha)
+string(JSON material_profile SET "${material_profile}" materials F00_000_00_Face_00_SKIN face_field
+    "{\"png\":\"shino_face_field_diagnostic.png\",\"sha256\":\"${face_sha}\",\"head\":\"J_Bip_C_Head\",\"softness\":0.05,\"seam\":0.035,\"shadow\":0.20,\"light\":0.83}")
+file(WRITE "${dir}/shino_material_profile.json" "${material_profile}")
 file(SHA256 "${dir}/shino_material_profile.json" style_sha)
 string(JSON project SET "${project}" character material_profile
     "{\"path\":\"shino_material_profile.json\",\"sha256\":\"${style_sha}\"}")

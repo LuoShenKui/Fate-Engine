@@ -63,6 +63,27 @@ bool Verify(const NativeProject& project)
     renderer.SetCharacterTransparencyEnabled(false);
     const auto front_solid = Capture(renderer,target);
     renderer.SetCharacterTransparencyEnabled(true);
+    std::array<unsigned,2> face_pixels{};
+    std::vector<bool> left_face(front_full.size()), right_face(front_full.size());
+    for (std::size_t side = 0; side < 2; ++side)
+    {
+        if (!renderer.SetRampLightDirection({side ? 0.62F : -0.62F,0.18F,front_sign*0.70F})) return false;
+        renderer.SetCharacterFaceDetailEnabled(false);
+        const auto neutral = Capture(renderer,target);
+        renderer.SetCharacterFaceDetailEnabled(true);
+        const auto face = Capture(renderer,target);
+        if (face.size() != rest.size() || neutral.size() != rest.size()) return false;
+        auto& mask = side ? right_face : left_face;
+        for (std::size_t i = 0; i < face.size(); ++i)
+        {
+            mask[i] = face[i] != neutral[i];
+            if (mask[i]) ++face_pixels[side];
+            if (face[i][3] != neutral[i][3]) return false;
+        }
+    }
+    std::size_t face_mirror = 0;
+    for (std::size_t i = 0; i < left_face.size(); ++i) face_mirror += left_face[i] != right_face[i];
+
     renderer.SetCamera({{p[0]+0.48F,p[1]+1.95F,p[2]+front_sign*1.18F},{p[0],p[1]+1.52F,p[2]},true});
     renderer.SetRampLightY(0.77F);
     const auto hair_lit = Capture(renderer,target);
@@ -116,8 +137,8 @@ bool Verify(const NativeProject& project)
         covered += before[i] != rest[i] && with_door_actor[i] == with_door_only[i];
     }
     std::cout << "Actor changed " << actor_pixels << " pixels, single-joint change " << pose_pixels
-        << " pixels, partially occluded=" << covered << ", blend-only=" << blend_pixels << ", eye-only=" << eye_pixels << " peak RGB delta=" << eye_peak_delta << ", hair-only=" << hair_pixels << " (grazing=" << hair_grazing_pixels << "), overlap=" << overlap << ", still exposed=" << exposed << "; bind return identical=" << (start == restored) << '\n';
-    return actor_pixels > 300 && pose_pixels > 30 && covered > 100 && blend_pixels > 5 && eye_pixels > 4 && eye_peak_delta >= 4 && hair_grazing_pixels > 12 && overlap == 0 && exposed > 100 && exposed < actor_pixels && start == restored;
+        << " pixels, partially occluded=" << covered << ", blend-only=" << blend_pixels << ", eye-only=" << eye_pixels << " peak RGB delta=" << eye_peak_delta << ", hair-only=" << hair_pixels << " (grazing=" << hair_grazing_pixels << "), overlap=" << overlap << ", face-L/R=" << face_pixels[0] << "/" << face_pixels[1] << ", face mirror=" << face_mirror << ", still exposed=" << exposed << "; bind return identical=" << (start == restored) << '\n';
+    return actor_pixels > 300 && pose_pixels > 30 && covered > 100 && blend_pixels > 5 && eye_pixels > 4 && eye_peak_delta >= 4 && hair_grazing_pixels > 12 && overlap == 0 && face_pixels[0] > 30 && face_pixels[1] > 30 && face_mirror > 15 && exposed > 100 && exposed < actor_pixels && start == restored;
 }
 }
 

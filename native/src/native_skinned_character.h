@@ -24,6 +24,13 @@ struct SkinVertex
     std::optional<std::array<float, 2>> uv0;
 };
 
+struct CharacterFaceField
+{
+    std::uint32_t image;
+    std::uint32_t head;
+    std::array<float,4> parameters; // threshold softness, mirror seam, shadow and light ramp coordinates
+};
+
 struct CharacterMaterial
 {
     std::string name;
@@ -37,6 +44,7 @@ struct CharacterMaterial
     float eye_catchlight = 0.0F;
     std::optional<std::uint32_t> hair_image;
     std::array<float,4> hair_band{}; // center, width, softness, strength
+    std::optional<CharacterFaceField> face_field;
 };
 
 struct SkinnedPrimitive

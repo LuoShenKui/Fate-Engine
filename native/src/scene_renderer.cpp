@@ -214,7 +214,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
     const auto forward = perspective ? std::array{camera_.target[0]-camera_.eye[0],
         camera_.target[1]-camera_.eye[1],camera_.target[2]-camera_.eye[2]} : std::array{0.F,-1.F,0.F};
     const auto submit_character = [&](bool transparent) {
-        character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent, character_eye_detail_enabled_,character_hair_detail_enabled_,perspective,
+        character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent, character_eye_detail_enabled_,character_hair_detail_enabled_,character_face_detail_enabled_,perspective,
             [this](const float* color,const char* semantic,const char* region) { BindColor(color,semantic,region); });
     };
     if (display_scene && draw_character_) submit_character(false);
@@ -366,7 +366,17 @@ bool SceneRenderer::SetAnimeEnabled(bool enabled)
 
 void SceneRenderer::SetRampLightY(float y)
 {
-    light_y_ = y;
+    light_y_ = std::clamp(y,-1.0F,1.0F);
+    light_direction_ = {0.F,light_y_,std::sqrt(1.F-light_y_*light_y_)};
+}
+
+bool SceneRenderer::SetRampLightDirection(const std::array<float,3>& direction)
+{
+    const auto length = std::hypot(direction[0],direction[1],direction[2]);
+    if (!std::isfinite(length) || length < 1.0e-5F) return false;
+    light_direction_ = {direction[0]/length,direction[1]/length,direction[2]/length};
+    light_y_ = light_direction_[1];
+    return true;
 }
 
 void SceneRenderer::BindColor(const float* color, const char* semantic, const char* region) const
@@ -374,7 +384,7 @@ void SceneRenderer::BindColor(const float* color, const char* semantic, const ch
     static const AnimeRamp neutral;
     const auto& ramp = anime_enabled_ ? profile_->ForMaterial(semantic,region) : neutral;
     const float options[]{static_cast<float>(ramp.count), ramp.antialias ? 1.0F : 0.0F, 0, 0};
-    const float light[]{0, light_y_, std::sqrt(1.0F - light_y_ * light_y_), 0};
+    const float light[]{light_direction_[0],light_direction_[1],light_direction_[2],0};
     bgfx::setUniform(geometry_color_, color);
     bgfx::setUniform(ramp_light_, light);
     bgfx::setUniform(ramp_options_, options);
@@ -436,7 +446,7 @@ void SceneRenderer::DrawOutline(bgfx::ViewId view, int width, int height, const 
     bx::mtxSRT(model, half_size[0], half_size[1], half_size[2], 0, pose.yaw, 0,
         pose.center[0], pose.center[1], pose.center[2]);
     const float viewport[]{static_cast<float>(width), static_cast<float>(height), 2.5F, 1.75F};
-    const float light[]{0, light_y_, std::sqrt(1.0F - light_y_ * light_y_), 0};
+    const float light[]{light_direction_[0],light_direction_[1],light_direction_[2],0};
     bgfx::setTransform(model);
     bgfx::setVertexBuffer(0, box_vertices_);
     bgfx::setUniform(outline_ink_, outline_color.data());

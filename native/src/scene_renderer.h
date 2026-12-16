@@ -35,6 +35,7 @@ public:
     void PlaceCharacter(std::array<float,3> position, float yaw);
     bool SetCharacterPose(std::span<const CharacterMatrix> pose);
     void SetCharacterEyeDetailEnabled(bool enabled) { character_eye_detail_enabled_ = enabled; }
+    void SetCharacterFaceDetailEnabled(bool enabled) { character_face_detail_enabled_ = enabled; }
     void SetCharacterHairDetailEnabled(bool enabled) { character_hair_detail_enabled_ = enabled; }
     void SetCharacterTransparencyEnabled(bool enabled) { character_transparency_enabled_ = enabled; }
     bool GapPixelsVerified() const;
@@ -48,6 +49,7 @@ public:
     void SetAnimeProfile(const AnimeRampProfile* profile);
     bool SetAnimeEnabled(bool enabled);
     void SetRampLightY(float y);
+    bool SetRampLightDirection(const std::array<float,3>& direction);
     bool AnimePixelsVerified() const;
     void SetOutlineEnabled(bool enabled);
     bool OutlinePixelsVerified(bool visible) const;
@@ -74,6 +76,7 @@ private:
     bool anime_enabled_ = false;
     bool outline_enabled_ = false;
     float light_y_ = 0.5F;
+    std::array<float,3> light_direction_{0.F,0.5F,0.8660254F};
     std::optional<DoorPose> door_;
     std::optional<DoorPose> player_;
     bgfx::ProgramHandle program_ = BGFX_INVALID_HANDLE;
@@ -85,6 +88,7 @@ private:
     bool character_transparency_enabled_ = true;
     bool character_eye_detail_enabled_ = true;
     bool character_hair_detail_enabled_ = true;
+    bool character_face_detail_enabled_ = true;
     bool character_represents_player_ = false;
     float character_yaw_{};
     std::array<float, 3> character_position_{};
