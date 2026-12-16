@@ -72,7 +72,44 @@ bool Verify(NativeEditSession& edit, const char* path)
     const auto ab = Changes(a,b), bc = Changes(b,c), ca = Changes(c,a);
     std::cout << "Fidelity same room A/B " << ab << ", B/C " << bc << ", C/A " << ca
         << " changed pixels; A restored=" << (a == a_again) << "; Project default, scene and selection retained.\n";
-    return ab > 100 && bc > 100 && ca > 100 && a == a_again;
+    if (!(ab > 100 && bc > 100 && ca > 100 && a == a_again)) return false;
+
+    // Use the native actor alone; keep camera, rig, ramp, and all material
+    // effects fixed while swapping only the author-supplied outline settings.
+    renderer.TrimDoorPoses(0);
+    const auto& bold_profile = p.fidelity_profiles[0];
+    auto thin_profile = bold_profile;
+    thin_profile.actor_outline = p.fidelity_profiles[1].actor_outline;
+    auto recolored = thin_profile;
+    recolored.actor_outline.linear_ink = bold_profile.actor_outline.linear_ink;
+    const ActorOutlineStyle legacy_defaults;
+    const auto& unchanged = p.fidelity_profiles[2].actor_outline;
+    if (unchanged.shadow_pixels != legacy_defaults.shadow_pixels ||
+        unchanged.lit_pixels != legacy_defaults.lit_pixels || unchanged.linear_ink != legacy_defaults.linear_ink)
+        return false;
+    const auto capture_with = [&](const NativeFidelityProfile& style,bool on) {
+        renderer.ApplyFidelity(style);
+        renderer.SetOutlineEnabled(on);
+        return Capture(renderer,target);
+    };
+    const auto bare = capture_with(bold_profile,false);
+    const auto bold = capture_with(bold_profile,true);
+    const auto thin = capture_with(thin_profile,true);
+    const auto retint = capture_with(recolored,true);
+    if (bare.empty() || bold.size() != bare.size() || thin.size() != bare.size() ||
+        retint.size() != bare.size() || capture_with(bold_profile,true) != bold) return false;
+    std::size_t outer_bold=0, outer_thin=0, retinted_ink=0, escaped_color_mask=0;
+    for (std::size_t i=0; i<bare.size(); ++i)
+    {
+        outer_bold += bare[i] != bold[i];
+        outer_thin += bare[i] != thin[i];
+        retinted_ink += thin[i] != retint[i] && thin[i] != bare[i] && retint[i] != bare[i];
+        escaped_color_mask += (thin[i] != bare[i]) != (retint[i] != bare[i]);
+    }
+    std::cout << "Actor outline only: classic " << outer_bold << ", bishoujo " << outer_thin
+        << " pixels; recolored " << retinted_ink << ", changed coverage by recolor=" << escaped_color_mask
+        << ", bold restoration exact.\n";
+    return outer_thin > 25 && outer_bold > outer_thin+50 && retinted_ink > 25 && escaped_color_mask == 0;
 }
 }
 
