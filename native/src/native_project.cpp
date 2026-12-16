@@ -1,4 +1,5 @@
 #include "native_project.h"
+#include "native_project_files.h"
 
 #include <json.hpp>
 #include <picosha2.h>
@@ -11,26 +12,36 @@
 #include <stdexcept>
 #include <string_view>
 
+std::string ReadNativeSourceFile(const std::filesystem::path& file)
+{
+    std::ifstream stream(file, std::ios::binary);
+    if (!stream)
+    {
+        throw std::runtime_error("cannot open " + file.string());
+    }
+    return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+}
+
 namespace
 {
 using nlohmann::json;
 using std::filesystem::path;
 
-json ReadJson(const path& file)
+json ParseSource(const std::string& bytes, const path& file)
 {
-    std::ifstream stream(file);
-    if (!stream)
-    {
-        throw std::runtime_error("cannot open " + file.string());
-    }
     try
     {
-        return json::parse(stream);
+        return json::parse(bytes);
     }
     catch (const json::exception& ex)
     {
         throw std::runtime_error(file.string() + ": " + ex.what());
     }
+}
+
+json ReadJson(const path& file)
+{
+    return ParseSource(ReadNativeSourceFile(file), file);
 }
 
 path Resolve(const path& document, const std::string& reference)
@@ -164,14 +175,17 @@ ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path
 }
 }
 
-std::optional<NativeProject> LoadNativeProject(const char* input, std::string& error)
+std::optional<NativeProject> LoadNativeProject(const char* input, std::string& error, NativeProjectSource* source)
 {
     try
     {
-        const auto project_path = std::filesystem::u8path(input);
-        const auto project = ReadJson(project_path);
+        const auto project_path = std::filesystem::absolute(std::filesystem::u8path(input));
+        const auto project_bytes = ReadNativeSourceFile(project_path);
+        const auto project = ParseSource(project_bytes, project_path);
         RequireVersionOne(project, "Fate Project");
-        const auto recipe = ReadJson(Resolve(project_path, project.at("recipe").get<std::string>()));
+        const auto recipe_path = Resolve(project_path, project.at("recipe").get<std::string>());
+        const auto recipe_bytes = ReadNativeSourceFile(recipe_path);
+        const auto recipe = ParseSource(recipe_bytes, recipe_path);
         RequireVersionOne(recipe, "Recipe");
         const auto lockfile_path = Resolve(project_path, project.at("brick_lockfile").get<std::string>());
         const auto lockfile = ReadJson(lockfile_path);
@@ -220,6 +234,10 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             throw std::runtime_error(glb_path.string() + ": " + error);
         }
         result.geometry = std::move(*geometry);
+        if (source != nullptr)
+        {
+            *source = {project_path, project_bytes, recipe_path, recipe_bytes};
+        }
         error.clear();
         return result;
     }

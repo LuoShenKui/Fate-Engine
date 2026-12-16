@@ -10,6 +10,11 @@ class NativeEditSession
 {
 public:
     explicit NativeEditSession(NativeProject project);
+    static std::optional<NativeEditSession> Open(const char* path, std::string& error);
+
+    // A detached session may be edited in memory, but has no save target.
+    bool Save(std::string& error);
+    bool IsDirty() const;
 
     const NativeProject& Project() const { return project_; }
     std::optional<std::size_t> SelectedStep() const { return selected_; }
@@ -29,6 +34,8 @@ private:
     };
 
     NativeProject project_;
+    std::optional<NativeProjectSource> source_;
+    std::vector<std::array<float, 3>> persisted_positions_;
     std::optional<std::size_t> selected_;
     std::vector<Move> undo_;
     std::vector<Move> redo_;

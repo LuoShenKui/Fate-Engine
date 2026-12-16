@@ -4,6 +4,7 @@
 #include "anime_ramp.h"
 
 #include <array>
+#include <filesystem>
 
 struct ProjectBrick
 {
@@ -23,4 +24,14 @@ struct NativeProject
     SceneGeometry geometry;
 };
 
-std::optional<NativeProject> LoadNativeProject(const char* path, std::string& error);
+struct NativeProjectSource
+{
+    std::filesystem::path project_path;
+    std::string project_bytes;
+    std::filesystem::path recipe_path;
+    std::string recipe_bytes;
+};
+
+// Optional exact source revisions for editor saves. Populated only on success.
+std::optional<NativeProject> LoadNativeProject(const char* path, std::string& error,
+    NativeProjectSource* source = nullptr);

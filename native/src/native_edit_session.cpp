@@ -4,7 +4,39 @@
 #include <cmath>
 #include <utility>
 
-NativeEditSession::NativeEditSession(NativeProject project) : project_(std::move(project)) {}
+NativeEditSession::NativeEditSession(NativeProject project) : project_(std::move(project))
+{
+    persisted_positions_.reserve(project_.bricks.size());
+    for (const auto& brick : project_.bricks)
+    {
+        persisted_positions_.push_back(brick.position);
+    }
+}
+
+std::optional<NativeEditSession> NativeEditSession::Open(const char* path, std::string& error)
+{
+    NativeProjectSource source;
+    auto project = LoadNativeProject(path, error, &source);
+    if (!project)
+    {
+        return std::nullopt;
+    }
+    NativeEditSession session(std::move(*project));
+    session.source_ = std::move(source);
+    return session;
+}
+
+bool NativeEditSession::IsDirty() const
+{
+    for (std::size_t step = 0; step < project_.bricks.size(); ++step)
+    {
+        if (project_.bricks[step].position != persisted_positions_[step])
+        {
+            return true;
+        }
+    }
+    return false;
+}
 
 bool NativeEditSession::SelectStep(std::size_t step)
 {
