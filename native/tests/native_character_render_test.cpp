@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <iostream>
+#include <fstream>
 #include <cmath>
 #include <limits>
 #include <string_view>
@@ -171,6 +172,153 @@ bool VerifyHairMips(const NativeProject& project)
         << ", subpixel-motion RGB variation before/after=" << stable_old << '/' << stable_new
         << ", exact repeat=" << exact_repeat << '\n';
     return changed>40 && leaked==0 && stable_new<stable_old && exact_repeat;
+}
+
+bool VerifyCorrectiveSweep(const NativeProject& old,const NativeProject& tuned,const char* receipt_path)
+{
+    if (!old.character || !tuned.character || !old.character_motion || !old.SelectedFidelity() ||
+        !tuned.SelectedFidelity() || old.bricks.empty()) return false;
+    if (old.scene_runtime_sha256!=tuned.scene_runtime_sha256 ||
+        old.character_runtime_sha256!=tuned.character_runtime_sha256 ||
+        old.recipe_sha256!=tuned.recipe_sha256 || old.character_motion_sha256!=tuned.character_motion_sha256 ||
+        old.character_material_sha256.empty() ||
+        old.character_material_sha256==tuned.character_material_sha256)
+        return false;
+    const auto& look=*old.SelectedFidelity();
+    auto face=*old.character,eye=*old.character;
+    unsigned authored=0,eyes=0;
+    for (std::size_t index=0;index<face.materials.size();++index)
+    {
+        if (tuned.character->materials[index].camera_correction)
+        {
+            face.materials[index].base_color[0]*=0.18F;
+            ++authored;
+        }
+        if (eye.materials[index].semantic=="Eye")
+        {
+            eye.materials[index].base_color[0]+=0.6F;
+            ++eyes;
+        }
+    }
+    if (authored!=1 || eyes==0) return false;
+    SceneViewportTarget viewport;
+    SceneRenderer old_scene,new_scene,skin_mask,eye_mask;
+    const auto position=old.character_position;
+    NativeCharacterMotion motion;
+    const auto seconds=old.character_motion->duration_seconds*0.12F;
+    if (!motion.Initialize(*old.character,*old.character_motion) || !motion.SampleLoop(seconds)) return false;
+    const std::array<SceneRenderer*,4> renderers{&old_scene,&new_scene,&skin_mask,&eye_mask};
+    const std::array<const SkinnedCharacter*,4> assets{old.character.get(),tuned.character.get(),&face,&eye};
+    const auto door=PoseFromDoorHinge(old.bricks[0].position,false);
+    for (std::size_t i=0;i<renderers.size();++i)
+    {
+        auto& r=*renderers[i];
+        if (!r.Initialize(old.geometry,false) || !r.SetCharacter(*assets[i],position) ||
+            !r.SetDoorPose(door) || !r.SetCharacterPose(motion.WorldPose())) return false;
+        r.ApplyFidelity(look);
+    }
+    struct Sample
+    {
+        int degrees{};
+        std::size_t count{}, rgb_l1{}, outside{}, eyes{};
+    };
+    constexpr int limit=105,increment=3;
+    constexpr float rad=0.01745329252F;
+    const auto front=old.character->faces_negative_z?-1.F:1.F;
+    std::vector<Sample> sweep;
+    Image start,neutral;
+    for (int degrees=-limit;degrees<=limit;degrees+=increment)
+    {
+        const float angle=degrees*rad;
+        constexpr float radius=0.76F;
+        const CameraPlacement camera{{position[0]+std::sin(angle)*radius,position[1]+1.45F,
+            position[2]+front*std::cos(angle)*radius},{position[0],position[1]+1.42F,position[2]},true};
+        for (auto* r:renderers) r->SetCamera(camera);
+        const auto base=Capture(old_scene,viewport);
+        const auto corrected=Capture(new_scene,viewport);
+        const auto skin=Capture(skin_mask,viewport);
+        const auto eye_image=Capture(eye_mask,viewport);
+        if (base.empty() || corrected.size()!=base.size() || skin.size()!=base.size() || eye_image.size()!=base.size())
+            return false;
+        Sample sample{degrees};
+        for (int y=0;y<height;++y)
+        for (int x=0;x<width;++x)
+        {
+            const auto px=std::size_t(y)*width+x;
+            if (corrected[px]==base[px]) continue;
+            ++sample.count;
+            sample.eyes+=eye_image[px]!=base[px];
+            for (std::size_t c=0;c<3;++c)
+                sample.rgb_l1+=std::abs(int(corrected[px][c])-int(base[px][c]));
+            bool near_skin=false;
+            for (int dy=-4;dy<=4 && !near_skin;++dy)
+            for (int dx=-4;dx<=4;++dx)
+            {
+                if (x+dx<0 || x+dx>=width || y+dy<0 || y+dy>=height) continue;
+                const auto at=std::size_t(y+dy)*width+x+dx;
+                if (skin[at]!=base[at]) { near_skin=true; break; }
+            }
+            sample.outside+=!near_skin;
+        }
+        if (degrees==-limit) start=corrected;
+        if (degrees==0) neutral=corrected;
+        sweep.push_back(sample);
+    }
+    const auto magnitude=[](std::size_t a,std::size_t b) { return a>b ? a-b : b-a; };
+    std::size_t peak_delta=0,peak_jump=0,peak_pixel_count=0,peak_pixel_jump=0;
+    std::size_t leaked=0,eye_touched=0,forbidden=0,changed_frames=0;
+    for (std::size_t n=0;n<sweep.size();++n)
+    {
+        const auto& s=sweep[n];
+        peak_delta=std::max(peak_delta,s.rgb_l1);
+        peak_pixel_count=std::max(peak_pixel_count,s.count);
+        if (n)
+        {
+            peak_jump=std::max(peak_jump,magnitude(s.rgb_l1,sweep[n-1].rgb_l1));
+            peak_pixel_jump=std::max(peak_pixel_jump,magnitude(s.count,sweep[n-1].count));
+        }
+        leaked+=s.outside;
+        eye_touched+=s.eyes;
+        changed_frames+=s.count>0;
+        // The head pose is actual Ozz animation; the exact activation angles
+        // follow its basis, so test broad regions safely away from transitions.
+        if (std::abs(s.degrees)<=9 || std::abs(s.degrees)>=102) forbidden+=s.count;
+    }
+    const auto at_angle=[&](int degrees,const Image& expected) {
+        const float a=degrees*rad;
+        const CameraPlacement camera{{position[0]+std::sin(a)*0.76F,position[1]+1.45F,
+            position[2]+front*std::cos(a)*0.76F},{position[0],position[1]+1.42F,position[2]},true};
+        new_scene.SetCamera(camera);
+        return Capture(new_scene,viewport)==expected;
+    };
+    const bool exact_roundtrip=at_angle(0,neutral) && at_angle(-limit,start);
+    std::cout << "Continuous corrective: " << sweep.size() << " retained samples, " << changed_frames
+        << " changed; RGB L1 peak/adjacent jump " << peak_delta << '/' << peak_jump
+        << ", changed pixel peak/adjacent jump " << peak_pixel_count << '/' << peak_pixel_jump
+        << ", isolated skin leak/eye/front-rear pixels " << leaked << '/' << eye_touched << '/' << forbidden
+        << "; return images exact " << exact_roundtrip << ".\n";
+    const bool pass=peak_delta>500 && changed_frames>=24 && peak_jump*3<peak_delta &&
+        peak_pixel_jump*3<peak_pixel_count && leaked==0 && eye_touched==0 && forbidden==0 && exact_roundtrip;
+    std::ofstream out(receipt_path,std::ios::binary|std::ios::trunc);
+    out<<std::boolalpha<<"{\n\"schema\":\"fate.native.camera-corrective-sweep.v1\","
+       <<"\n\"renderer\":\"Vulkan offscreen\",\"held_ozz_seconds\":"<<seconds
+       <<",\n\"scene_sha256\":\""<<old.scene_runtime_sha256<<"\",\"character_sha256\":\""<<old.character_runtime_sha256<<"\""
+       <<",\n\"motion_sha256\":\""<<old.character_motion_sha256<<"\",\"material_legacy_sha256\":\""
+       <<old.character_material_sha256<<"\",\"material_corrective_sha256\":\""<<tuned.character_material_sha256<<"\""
+       <<",\n\"width\":"<<width<<",\"height\":"<<height
+       <<",\n\"passed\":"<<pass<<",\"exact_roundtrip\":"<<exact_roundtrip
+       <<",\n\"peak_delta\":"<<peak_delta<<",\"peak_adjacent_delta\":"<<peak_jump
+       <<",\n\"samples\":[\n";
+    for (std::size_t i=0;i<sweep.size();++i)
+    {
+        const auto& s=sweep[i];
+        if (i) out<<",\n";
+        out<<"{\"azimuth_degrees\":"<<s.degrees<<",\"changed_pixels\":"<<s.count<<",\"rgb_l1\":"<<s.rgb_l1
+           <<",\"outside_skin\":"<<s.outside<<",\"eye_pixels\":"<<s.eyes<<'}';
+    }
+    out<<"\n]}\n";
+    out.close();
+    return pass && static_cast<bool>(out);
 }
 
 bool VerifyCameraCorrection(const NativeProject& old,const NativeProject& tuned)
@@ -700,17 +848,18 @@ int main(int argc,char** argv)
     const bool coverage = argc == 4 && std::string_view(argv[2]) == "--walk-coverage";
     const bool light = argc == 4 && std::string_view(argv[2]) == "--actor-light";
     const bool correction=argc==4 && std::string_view(argv[2])=="--camera-corrective";
-    if (argc != 2 && !face_fill && !hair_mips && !coverage && !light && !correction) return 1;
+    const bool sweep=argc==5 && std::string_view(argv[2])=="--camera-corrective-sweep";
+    if (argc != 2 && !face_fill && !hair_mips && !coverage && !light && !correction && !sweep) return 1;
     std::string error;
     auto project = LoadNativeProject(argv[1],error);
     if (!project) { std::cerr << error << '\n'; return 2; }
-    auto opted = (coverage || light || correction) ? LoadNativeProject(argv[3],error) : std::nullopt;
-    if ((coverage || light || correction) && !opted) { std::cerr << error << '\n'; return 2; }
+    auto opted = (coverage || light || correction || sweep) ? LoadNativeProject(argv[3],error) : std::nullopt;
+    if ((coverage || light || correction || sweep) && !opted) { std::cerr << error << '\n'; return 2; }
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 3;
-    const auto ok = bgfx::getRendererType() == init.type && (correction ? VerifyCameraCorrection(*project,*opted) : light ? VerifyActorLight(*project,*opted) : coverage ? VerifyWalkCoverage(*project,*opted) :
+    const auto ok = bgfx::getRendererType() == init.type && (sweep ? VerifyCorrectiveSweep(*project,*opted,argv[4]) : correction ? VerifyCameraCorrection(*project,*opted) : light ? VerifyActorLight(*project,*opted) : coverage ? VerifyWalkCoverage(*project,*opted) :
         face_fill ? VerifyFaceFill(*project) : hair_mips ? VerifyHairMips(*project) : Verify(*project));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::shutdown();

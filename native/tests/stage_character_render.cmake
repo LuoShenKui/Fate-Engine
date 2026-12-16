@@ -55,12 +55,17 @@ if(DEFINED CAMERA_CORRECTIVE)
     string(JSON base SET "${project}" fidelity default "\"bishoujo\"")
     file(WRITE "${dir}/corrective-base.project.json" "${base}")
     string(JSON adjusted SET "${material_profile}" materials F00_000_00_Face_00_SKIN camera_correction
-        "{\"center\":[0.068,1.441,-0.086],\"radii\":[0.053,0.046,0.048],\"negative_metres\":0.006,\"positive_metres\":0.008}")
+        "{\"center\":[0.068,1.427,-0.086],\"radii\":[0.053,0.041,0.048],\"negative_metres\":0.006,\"positive_metres\":0.008}")
     file(WRITE "${dir}/camera-corrective.profile.json" "${adjusted}")
     file(SHA256 "${dir}/camera-corrective.profile.json" signed_material)
     string(JSON variant SET "${base}" character material_profile
         "{\"path\":\"camera-corrective.profile.json\",\"sha256\":\"${signed_material}\"}")
     file(WRITE "${dir}/corrective-opted.project.json" "${variant}")
+    if(CORRECTIVE_SWEEP)
+        execute_process(COMMAND "${CAMERA_CORRECTIVE}" "${dir}/corrective-base.project.json" --camera-corrective-sweep
+            "${dir}/corrective-opted.project.json" "${STAGING}/camera-corrective-sweep.json" COMMAND_ERROR_IS_FATAL ANY)
+        return()
+    endif()
     execute_process(COMMAND "${CAMERA_CORRECTIVE}" "${dir}/corrective-base.project.json" --camera-corrective
         "${dir}/corrective-opted.project.json" COMMAND_ERROR_IS_FATAL ANY)
     string(JSON bad SET "${adjusted}" materials F00_000_00_Face_00_SKIN camera_correction positive_metres "0.02")
