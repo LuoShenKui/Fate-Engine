@@ -43,6 +43,29 @@ private:
 };
 }
 
+bool NativeEditSession::CaptureStepTemplates(std::string& error)
+{
+    try
+    {
+        const auto recipe = nlohmann::ordered_json::parse(source_->recipe_bytes);
+        for (const auto& step : recipe.at("steps")) step_templates_.push_back(step.dump());
+        if (step_templates_.size() != project_.bricks.size()) throw std::runtime_error("Recipe step count changed during open");
+        return true;
+    }
+    catch (const std::exception& ex)
+    {
+        error = ex.what();
+        return false;
+    }
+}
+
+bool NativeEditSession::CanCopyStepTemplate(std::size_t step) const
+{
+    const auto item = nlohmann::ordered_json::parse(step_templates_.at(step), nullptr, false);
+    // Do not silently copy a stable identity from later authoring schemas.
+    return item.is_object() && !item.contains("id") && !item.contains("instance_id") && !item.contains("entity_id");
+}
+
 bool NativeEditSession::Save(std::string& error)
 {
     try
@@ -59,15 +82,23 @@ bool NativeEditSession::Save(std::string& error)
 
         auto recipe = nlohmann::ordered_json::parse(source_->recipe_bytes);
         auto& steps = recipe.at("steps");
-        auto saved_positions = persisted_positions_;
+        if (steps.size() != persisted_positions_.size() || step_templates_.size() != project_.bricks.size())
+            throw std::runtime_error("Recipe append history is out of sync");
+        std::vector<std::array<float,3>> saved_positions;
+        saved_positions.reserve(project_.bricks.size());
+        while (steps.size() > project_.bricks.size()) steps.erase(steps.size() - 1);
         for (std::size_t step = 0; step < project_.bricks.size(); ++step)
         {
             const auto& position = project_.bricks[step].position;
-            if (position != persisted_positions_[step])
+            if (step >= steps.size())
             {
-                steps.at(step)["position_meters"] = position;
-                saved_positions[step] = position;
+                auto entry = nlohmann::ordered_json::parse(step_templates_[step]);
+                entry["position_meters"] = position;
+                steps.push_back(std::move(entry));
             }
+            else if (position != persisted_positions_[step])
+                steps.at(step)["position_meters"] = position;
+            saved_positions.push_back(position);
         }
         auto bytes = recipe.dump(2) + '\n';
 

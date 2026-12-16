@@ -85,6 +85,9 @@ void EditorWorkspace::Draw()
         ImGui::BeginDisabled(editable_doors_.empty());
         if (ImGui::Button("Play")) play_ = true;
         ImGui::EndDisabled();
+        editable_doors_.clear();
+        for (std::size_t step = 0; step < project.bricks.size(); ++step)
+            if (project.bricks[step].id == "fate.door.basic") editable_doors_.push_back(step);
         for (const auto step : editable_doors_)
         {
             const auto label = "Door Brick · step " + std::to_string(step + 1);
@@ -97,7 +100,21 @@ void EditorWorkspace::Draw()
             ImGui::SameLine();
             if (ImGui::Button("Apply"))
                 status_ = edit_.MoveSelected(draft_) ? "" : "No supported position change.";
+            ImGui::SameLine();
+            if (ImGui::Button("Duplicate door"))
+            {
+                auto offset = project.bricks[*step].position;
+                offset[0] += 1.6F;
+                if (edit_.DuplicateSelectedDoor(offset))
+                {
+                    editable_doors_.push_back(*edit_.SelectedStep());
+                    resync();
+                    status_ = "Door duplicated. Save to write the appended Recipe step.";
+                }
+                else status_ = "Could not duplicate this door.";
+            }
         }
+        scene_.TrimDoorPoses(editable_doors_.size());
         for (std::size_t i = 0; i < editable_doors_.size(); ++i)
             if (!scene_.SetDoorPose(PoseFromDoorHinge(project.bricks[editable_doors_[i]].position,false),i))
                 status_ = "Door geometry upload failed.";

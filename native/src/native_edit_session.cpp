@@ -23,11 +23,13 @@ std::optional<NativeEditSession> NativeEditSession::Open(const char* path, std::
     }
     NativeEditSession session(std::move(*project));
     session.source_ = std::move(source);
+    if (!session.CaptureStepTemplates(error)) return std::nullopt;
     return session;
 }
 
 bool NativeEditSession::IsDirty() const
 {
+    if (persisted_positions_.size() != project_.bricks.size()) return true;
     for (std::size_t step = 0; step < project_.bricks.size(); ++step)
     {
         if (project_.bricks[step].position != persisted_positions_[step])
@@ -68,35 +70,68 @@ bool NativeEditSession::MoveSelected(const std::array<float, 3>& position)
     {
         return false;
     }
-    undo_.push_back({*selected_, brick.position, position});
+    undo_.push_back(Move{*selected_, brick.position, position});
     brick.position = position;
+    redo_.clear();
+    return true;
+}
+
+bool NativeEditSession::DuplicateSelectedDoor(const std::array<float,3>& position)
+{
+    if (!selected_ || !source_ || step_templates_.size() != project_.bricks.size() || project_.bricks.size() >= 64 ||
+        !std::ranges::all_of(position,[](float value){ return std::isfinite(value); })) return false;
+    const auto selected = *selected_;
+    auto brick = project_.bricks[selected];
+    if (brick.id != "fate.door.basic" || !CanCopyStepTemplate(selected)) return false;
+    brick.position = position;
+    Append add{std::move(brick),step_templates_[selected],project_.bricks.size(),selected};
+    project_.bricks.push_back(add.brick);
+    step_templates_.push_back(add.original_step);
+    selected_ = add.step;
+    undo_.push_back(std::move(add));
     redo_.clear();
     return true;
 }
 
 bool NativeEditSession::Undo()
 {
-    if (undo_.empty())
+    if (undo_.empty()) return false;
+    auto& change = undo_.back();
+    if (const auto* move = std::get_if<Move>(&change))
     {
-        return false;
+        project_.bricks[move->step].position = move->before;
     }
-    const auto move = undo_.back();
-    redo_.push_back(move);
+    else
+    {
+        const auto& add = std::get<Append>(change);
+        if (project_.bricks.size() != add.step+1 || step_templates_.size() != project_.bricks.size()) return false;
+        project_.bricks.pop_back();
+        step_templates_.pop_back();
+        selected_ = add.previous_selection;
+    }
+    redo_.push_back(std::move(change));
     undo_.pop_back();
-    project_.bricks[move.step].position = move.before;
     return true;
 }
 
 bool NativeEditSession::Redo()
 {
-    if (redo_.empty())
+    if (redo_.empty()) return false;
+    auto& change = redo_.back();
+    if (const auto* move = std::get_if<Move>(&change))
     {
-        return false;
+        project_.bricks[move->step].position = move->after;
     }
-    const auto move = redo_.back();
-    undo_.push_back(move);
+    else
+    {
+        const auto& add = std::get<Append>(change);
+        if (project_.bricks.size() != add.step || step_templates_.size() != project_.bricks.size()) return false;
+        project_.bricks.push_back(add.brick);
+        step_templates_.push_back(add.original_step);
+        selected_ = add.step;
+    }
+    undo_.push_back(std::move(change));
     redo_.pop_back();
-    project_.bricks[move.step].position = move.after;
     return true;
 }
 

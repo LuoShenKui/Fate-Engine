@@ -279,6 +279,16 @@ target_link_libraries(fate_native_editor_test PRIVATE fate_native_project)
 add_test(NAME fate_native_editor_commands
     COMMAND fate_native_editor_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
 
+add_executable(fate_native_editor_append_test tests/native_edit_append_test.cpp)
+target_link_libraries(fate_native_editor_append_test PRIVATE fate_native_project)
+target_include_directories(fate_native_editor_append_test SYSTEM PRIVATE
+    "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+add_test(NAME fate_native_editor_append
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/editor-append-fixture"
+    "-DTEST=$<TARGET_FILE:fate_native_editor_append_test>" "-DRUNTIME=$<TARGET_FILE:fate_native_room>"
+    "-DANNOTATE_APPEND=ON" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_edit_save.cmake")
+
 add_executable(fate_native_editor_save_test tests/edit_save_test.cpp)
 target_link_libraries(fate_native_editor_save_test PRIVATE fate_native_project)
 target_include_directories(fate_native_editor_save_test SYSTEM PRIVATE

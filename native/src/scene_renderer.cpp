@@ -311,6 +311,11 @@ bool SceneRenderer::EnsureBoxMesh()
     return bgfx::isValid(box_vertices_);
 }
 
+void SceneRenderer::TrimDoorPoses(std::size_t count)
+{
+    if (count < doors_.size()) doors_.resize(count);
+}
+
 bool SceneRenderer::SetDoorPose(const DoorPose& pose, std::size_t door)
 {
     if (door > doors_.size() || !EnsureBoxMesh()) return false;

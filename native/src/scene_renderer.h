@@ -41,6 +41,7 @@ public:
     bool GapPixelsVerified() const;
     bool DoorPixelsVerified(bool open) const;
     bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);
+    void TrimDoorPoses(std::size_t count);
     bool SetPlayerFeet(const std::array<float, 3>& feet);
     void RestartProbe();
     void SetCamera(CameraPlacement camera);

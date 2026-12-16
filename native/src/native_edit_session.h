@@ -3,6 +3,7 @@
 #include "native_project.h"
 
 #include <cstddef>
+#include <variant>
 
 // Edits the loaded Recipe's projected Brick instances, not the live world or a
 // second scene schema. Step indices are valid only for this open session.
@@ -23,6 +24,7 @@ public:
     // Session preview, copied into Play, not a mutation of the authored Project default.
     bool PreviewFidelity(std::size_t preset);
     bool MoveSelected(const std::array<float, 3>& position);
+    bool DuplicateSelectedDoor(const std::array<float, 3>& position);
     bool Undo();
     bool Redo();
     NativeProject CreatePlayProject() const;
@@ -35,10 +37,22 @@ private:
         std::array<float, 3> after;
     };
 
+    struct Append
+    {
+        ProjectBrick brick;
+        std::string original_step;
+        std::size_t step;
+        std::size_t previous_selection;
+    };
+    using Change = std::variant<Move,Append>;
+    bool CaptureStepTemplates(std::string& error);
+    bool CanCopyStepTemplate(std::size_t step) const;
+
     NativeProject project_;
     std::optional<NativeProjectSource> source_;
     std::vector<std::array<float, 3>> persisted_positions_;
     std::optional<std::size_t> selected_;
-    std::vector<Move> undo_;
-    std::vector<Move> redo_;
+    std::vector<std::string> step_templates_;
+    std::vector<Change> undo_;
+    std::vector<Change> redo_;
 };
