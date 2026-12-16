@@ -159,3 +159,9 @@
 - `4c3a72c` 在同一 Project 明确指定角色是 scene 或 player；玩家角色由原 Jolt 实际位移、着地和起跳驱动，Ozz 连续混合 Idle、Moving、Airborne。旧代理仍保留在独立的旧 GPU 测试视图；在正常角色视图由实际角色显示。此提交标准 19/19，9 项图形各连续 10 次。
 - `03e52de` 加 [Mesh2Motion CC0 Walk](https://app.mesh2motion.org/assets/human/animations/walk.glb) 的原作者来源与固定 SHA-256，重新定向到原 Shino 的 22 个关节（1.625 s）；保留原 Jolt 对世界位移的权威。真实房间、门与 132 帧 Play 一并测试，单独保存/重开、带纹理原生角色仍保留。完整 CMake 的首轮 CTest 21/21（含原片重定向的 GPU 像素和实际玩家运动）。第三方 GLB 和生成资产没有进入仓库；README 记录重导步骤。
 - `9f665e0` 按 [VRM 规格的朝向约定](https://vrm.dev/en/vrm/vrm_features/) 修正 VRM 0.x 的前向为 −Z；静态 Project 摆放不重写。运动素材在原生加载链中已跑通，但脚底接触、根速度与步幅匹配、正式 Idle/Jump、透明材质、实时桌面及美术仍待验收，不能把检测用 Idle/Jump 算成完整角色动画。
+
+### 原生角色透明合成
+
+在同一 SceneRenderer 中先提交房间/门和角色 opaque/cutout，再提交按当前姿势中心深度排序的角色 blend 图元；不写深度，保留房间遮挡，并使用独立 alpha 混合因子以免让视口整体变透明。透明实现为整图元排序，尚不处理互相穿插三角形、顺序无关透明或所有材质艺术参数。
+
+原 Shino 的 VRM 0.x 前侧定相机 A/B 中，开启/关闭真实半透明层产生 34 像素差；背侧控制无差。仍保留原房间门遮 1,695 像素、露 776 像素，Ozz 试片差 322，循环返回逐像素一致。隔离 Release 候选 SHA-256 前缀 64bdda8b106，非人工艺术验收。另，修正 VRM 前向的 ad2b0e6 标准 CMake 首轮结果 21/21，含合法走路源和旧回归。
