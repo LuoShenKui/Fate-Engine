@@ -47,6 +47,12 @@ def prepared(runtime, source, manifest, version, expected=None):
     new = tuple(map(int, version.split(".")))
     if new <= current:
         raise ValueError("new asset version must be higher than the installed version")
+    original_entry = Path(entry["entry"])
+    if original_entry.is_absolute() or ".." in original_entry.parts or "\\" in entry["entry"]:
+        raise ValueError("existing SceneAsset entry must stay inside its manifest directory")
+    with ordinary(manifest.parent/original_entry).open("rb") as stream:
+        if hashlib.file_digest(stream,"sha256").hexdigest() != entry["sha256"]:
+            raise ValueError("installed GLB does not match the existing manifest")
     # Bound a single immutable local capture so the validated/published bytes cannot diverge.
     cap = 256 * 1024 * 1024
     with source.open("rb") as stream:

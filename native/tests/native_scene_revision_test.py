@@ -71,6 +71,10 @@ def main(runtime, source):
                    "--expect-input",preview["input_sha256"])
         assert preview["input_sha256"] == hashlib.sha256(updated).hexdigest()
 
+        glb.write_bytes(original+b"unexpected")
+        assert "installed GLB does not match" in cook(ok=False)
+        glb.write_bytes(original)
+
         manifest.write_bytes(previous+b" ")
         assert "manifest changed since preview" in cook(*approve,ok=False)
         manifest.write_bytes(previous)
