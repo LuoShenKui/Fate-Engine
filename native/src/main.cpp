@@ -82,7 +82,6 @@ int main(int argc, char** argv)
             }
             std::cout << '\n';
         }
-        geometry = std::move(project->geometry);
         if (mode == "--check-project")
         {
             return EXIT_SUCCESS;
@@ -154,6 +153,7 @@ int main(int argc, char** argv)
         }
     }
 
+    if (project) geometry = std::move(project->geometry);
     return RunNativeSession(project, geometry, door_brick, std::move(world_kernel),
         project_mode ? project_file : nullptr, smoke_test, headless_smoke);
 }
