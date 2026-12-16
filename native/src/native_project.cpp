@@ -345,6 +345,11 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                     material.region = authored.value("region",std::string{});
                     material.eye_catchlight = authored.value("eye_catchlight",0.0F);
                     material.outline_width_scale = authored.value("outline_width_scale",1.0F);
+                    material.hair_cutout_mips = authored.value("hair_cutout_mips",false);
+                    if (material.hair_cutout_mips && (material.semantic != "Hair" ||
+                            material.alpha != CharacterMaterial::Alpha::Mask || !material.base_texture ||
+                            !(material.alpha_cutoff > 0 && material.alpha_cutoff < material.base_color[3])))
+                        throw std::runtime_error("Hair cutout mips require a textured masked Hair slot with a valid cutoff: " + material.name);
                     if (!std::isfinite(material.outline_width_scale) || material.outline_width_scale < 0.F ||
                         material.outline_width_scale > 2.F)
                         throw std::runtime_error("Invalid outline scale on character material slot " + material.name);

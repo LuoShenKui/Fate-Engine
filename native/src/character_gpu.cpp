@@ -18,7 +18,58 @@ namespace
 {
 struct Vertex { std::array<float,3> position, normal; std::array<float,2> uv; };
 
-bgfx::TextureHandle UploadImage(const CharacterImage& image, std::size_t& budget, bool srgb = true)
+// Build a linear-light downsampled sRGB chain, then preserve the level-zero
+// alpha-test coverage approximately at each coarser level. Never touch mip 0.
+// Only opted-in alpha-masked Hair slots use this path.
+std::vector<std::uint8_t> HairCutoutMips(const void* rgba,int w,int h,std::uint8_t cutoff)
+{
+    struct Level { std::size_t offset; int width,height; };
+    const auto* original = static_cast<const std::uint8_t*>(rgba);
+    const auto pixels = static_cast<std::size_t>(w)*h;
+    std::vector<std::uint8_t> bytes(original,original+pixels*4);
+    std::vector<Level> levels{{0,w,h}};
+    for (int sw=w,sh=h; sw>1 || sh>1;)
+    {
+        const auto dw=std::max(1,sw/2),dh=std::max(1,sh/2);
+        const auto start=bytes.size(), previous=levels.back().offset;
+        bytes.resize(start+static_cast<std::size_t>(dw)*dh*4);
+        bimg::imageRgba8Downsample2x2(bytes.data()+start,sw,sh,1,sw*4,dw*4,bytes.data()+previous,true);
+        levels.push_back({start,dw,dh});
+        sw=dw;
+        sh=dh;
+    }
+
+    std::size_t covered=0;
+    for (std::size_t i=3;i<pixels*4;i+=4) covered += bytes[i]>=cutoff;
+    const double coverage = double(covered)/pixels;
+    for (std::size_t level=1;level<levels.size();++level)
+    {
+        const auto [offset,dw,dh] = levels[level];
+        const auto count = static_cast<std::size_t>(dw)*dh;
+        const auto wanted = static_cast<std::size_t>(std::lround(coverage*count));
+        if (!wanted) continue;
+        std::array<std::size_t,256> counts{};
+        for (std::size_t i=0;i<count;++i) ++counts[bytes[offset+i*4+3]];
+        std::size_t running=0;
+        int threshold=255;
+        for (;threshold>0;--threshold)
+        {
+            running += counts[threshold];
+            if (running>=wanted) break;
+        }
+        if (!threshold) continue;
+        const auto scale = std::clamp(float(cutoff)/threshold,0.5F,4.F);
+        for (std::size_t i=0;i<count;++i)
+        {
+            auto& a=bytes[offset+i*4+3];
+            a=static_cast<std::uint8_t>(std::min(255L,std::lround(a*scale)));
+        }
+    }
+    return bytes;
+}
+
+bgfx::TextureHandle UploadImage(const CharacterImage& image, std::size_t& budget, bool srgb = true,
+    std::uint8_t cutout_mip_threshold = 0)
 {
     bx::DefaultAllocator allocator;
     bimg::ImageContainer info{};
@@ -32,9 +83,24 @@ bgfx::TextureHandle UploadImage(const CharacterImage& image, std::size_t& budget
     bgfx::TextureHandle result = BGFX_INVALID_HANDLE;
     if (rgba->m_size == size && rgba->m_width == info.m_width && rgba->m_height == info.m_height)
     {
-        result = bgfx::createTexture2D(rgba->m_width, rgba->m_height, false, 1,
-            bgfx::TextureFormat::RGBA8, srgb ? BGFX_TEXTURE_SRGB : BGFX_TEXTURE_NONE, bgfx::copy(rgba->m_data, rgba->m_size));
-        if (bgfx::isValid(result)) budget -= size;
+        const auto flags = srgb ? BGFX_TEXTURE_SRGB : BGFX_TEXTURE_NONE;
+        if (cutout_mip_threshold && (rgba->m_width>1 || rgba->m_height>1))
+        {
+            // Full mip chains use under twice the source footprint.
+            if (size <= budget/2)
+            {
+                const auto chain = HairCutoutMips(rgba->m_data,rgba->m_width,rgba->m_height,cutout_mip_threshold);
+                result = bgfx::createTexture2D(rgba->m_width,rgba->m_height,true,1,bgfx::TextureFormat::RGBA8,flags,
+                    bgfx::copy(chain.data(),static_cast<std::uint32_t>(chain.size())));
+                if (bgfx::isValid(result)) budget -= chain.size();
+            }
+        }
+        else
+        {
+            result = bgfx::createTexture2D(rgba->m_width,rgba->m_height,false,1,bgfx::TextureFormat::RGBA8,flags,
+                bgfx::copy(rgba->m_data,rgba->m_size));
+            if (bgfx::isValid(result)) budget -= size;
+        }
     }
     bimg::imageFree(rgba);
     return result;
@@ -73,6 +139,7 @@ CharacterGpu::~CharacterGpu()
     for (const auto& d : draws_) if (bgfx::isValid(d.index)) bgfx::destroy(d.index);
     for (auto h : streams_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : images_) if (bgfx::isValid(h)) bgfx::destroy(h);
+    for (const auto& m : hair_cutout_textures_) if (bgfx::isValid(m.handle)) bgfx::destroy(m.handle);
     for (auto h : mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_}) if (bgfx::isValid(u)) bgfx::destroy(u);
     if (bgfx::isValid(white_)) bgfx::destroy(white_);
@@ -150,9 +217,28 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
                 sampler_flags |= BGFX_SAMPLER_MIN_POINT;
             if (binding.mag_filter == 9728) sampler_flags |= BGFX_SAMPLER_MAG_POINT;
             const auto image = binding.image;
-            if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(asset.images[image],budget);
-            if (!bgfx::isValid(images_[image])) return false;
-            texture = images_[image];
+            if (m->hair_cutout_mips)
+            {
+                const auto cutoff = static_cast<std::uint8_t>(std::clamp<int>(
+                    static_cast<int>(std::ceil(255.F*m->alpha_cutoff/m->base_color[3])),1,254));
+                const auto found = std::ranges::find_if(hair_cutout_textures_,[&](const auto& item) {
+                    return item.image == image && item.cutoff == cutoff;
+                });
+                if (found != hair_cutout_textures_.end()) texture = found->handle;
+                else
+                {
+                    texture = UploadImage(asset.images[image],budget,true,cutoff);
+                    if (!bgfx::isValid(texture)) return false;
+                    hair_cutout_textures_.push_back({image,cutoff,texture});
+                }
+                sampler_flags &= ~BGFX_SAMPLER_MIN_POINT;
+            }
+            else
+            {
+                if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(asset.images[image],budget);
+                if (!bgfx::isValid(images_[image])) return false;
+                texture = images_[image];
+            }
         }
         auto hair_texture = white_;
         if (m && m->hair_image)

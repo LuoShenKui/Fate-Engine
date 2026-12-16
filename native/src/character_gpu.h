@@ -46,6 +46,13 @@ private:
     std::vector<CharacterMatrix> current_pose_;
     std::vector<bgfx::DynamicVertexBufferHandle> streams_;
     std::vector<bgfx::TextureHandle> images_;
+    struct HairCutoutTexture
+    {
+        std::uint32_t image;
+        std::uint8_t cutoff;
+        bgfx::TextureHandle handle;
+    };
+    std::vector<HairCutoutTexture> hair_cutout_textures_;
     std::vector<bgfx::TextureHandle> mask_images_;
     bgfx::TextureHandle white_ = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle program_ = BGFX_INVALID_HANDLE;

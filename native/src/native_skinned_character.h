@@ -48,6 +48,7 @@ struct CharacterMaterial
     std::array<float,4> hair_band{}; // center, width, softness, strength
     std::optional<CharacterFaceField> face_field;
     float outline_width_scale = 1.0F;
+    bool hair_cutout_mips = false;
 };
 
 struct SkinnedPrimitive
