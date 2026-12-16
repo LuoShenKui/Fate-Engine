@@ -46,7 +46,7 @@ def capture(runtime, project, out, *, expected=True, motion_sequence=False):
     for item in authored["fidelity"]["presets"]:
         path = authored_at.parent/item["path"]
         preset = json.loads(path.read_bytes())
-        presets[preset["id"]] = sha(path),sha(path.parent/preset["ramp"])
+        presets[preset["id"]] = sha(path),sha(path.parent/preset["ramp"]),preset.get("viewport_samples",1)
     assert len(data["images"]) == 6*len(seconds)
     actual = {}
     for frame in data["images"]:
@@ -58,7 +58,7 @@ def capture(runtime, project, out, *, expected=True, motion_sequence=False):
         assert 0 <= frame["frame"] < len(seconds)
         assert frame["pose_seconds"] == seconds[frame["frame"]]
         assert key not in actual
-        assert (frame["preset_sha256"],frame["ramp_sha256"]) == presets[frame["profile"]]
+        assert (frame["preset_sha256"],frame["ramp_sha256"],frame["viewport_samples"]) == presets[frame["profile"]]
         assert all(len(frame[k])==3 and all(map(math.isfinite,frame[k])) for k in ("camera_eye","camera_target"))
         assert frame["camera_eye"] != frame["camera_target"]
         digest = hashlib.sha256(png).hexdigest()
@@ -71,13 +71,24 @@ def capture(runtime, project, out, *, expected=True, motion_sequence=False):
 if __name__ == "__main__":
     binary, source = sys.argv[1:3]
     sequence = "--motion" in sys.argv[3:]
+    coverage = "--coverage" in sys.argv[3:]
     with tempfile.TemporaryDirectory(prefix="fate-look-evidence-") as name:
         base = Path(name)
         initial = capture(binary,source,base/"first",motion_sequence=sequence)
         repeat = capture(binary,source,base/"repeated",motion_sequence=sequence)
         assert repeat == initial
         capture(binary,source,base/"first",expected=False,motion_sequence=sequence)
-        if sequence:
+        if coverage:
+            assert sequence
+            preset_variant = sys.argv[sys.argv.index("--coverage")+1]
+            selected = capture(binary,preset_variant,base/"four-sample",motion_sequence=True)
+            repeats = capture(binary,preset_variant,base/"four-sample-repeat",motion_sequence=True)
+            assert selected == repeats
+            modified = {key for key in initial if initial[key]!=selected[key]}
+            assert modified == {key for key in initial if key[0]=="classic-cel"}
+            assert capture(binary,source,base/"restored",motion_sequence=True) == initial
+            print("Signed motion capture: 4x changes all six Classic Cel frames, other styles and 1x rollback unchanged.")
+        elif sequence:
             original = Path(source)
             project = json.loads(original.read_bytes())
             profile = original.parent/project["character"]["material_profile"]["path"]

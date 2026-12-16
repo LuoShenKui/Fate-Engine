@@ -173,6 +173,117 @@ bool VerifyHairMips(const NativeProject& project)
     return changed>40 && leaked==0 && stable_new<stable_old && exact_repeat;
 }
 
+bool VerifyWalkCoverage(const NativeProject& single, const NativeProject& four)
+{
+    if (!single.character || !single.character_motion || !single.active_fidelity || !four.active_fidelity)
+        return false;
+    const auto& legacy=single.fidelity_profiles[*single.active_fidelity];
+    const auto& opted=four.fidelity_profiles[*four.active_fidelity];
+    if (legacy.viewport_samples!=1 || opted.viewport_samples!=4 || !legacy.outlines ||
+        legacy.id!=opted.id || legacy.signed_ramp_sha256!=opted.signed_ramp_sha256) return false;
+    SceneViewportTarget target;
+    SceneRenderer actor, empty;
+    const auto p=single.character_position;
+    if (!actor.Initialize(single.geometry,false) || !empty.Initialize(single.geometry,false) ||
+        !actor.SetCharacter(*single.character,p)) return false;
+    NativeCharacterMotion motion;
+    if (!motion.Initialize(*single.character,*single.character_motion)) return false;
+    std::array<std::size_t,2> mixed{};
+    std::size_t hidden_actor=0, hidden_outline=0, deep_leaks=0, still_exposed=0;
+    for (unsigned frame=0; frame<4; ++frame)
+    {
+        const bool near=frame<2;
+        const float offset=(frame%2)*0.045F;
+        const auto front=single.character->faces_negative_z?-1.F:1.F;
+        const CameraPlacement camera=near
+            ? CameraPlacement{{p[0]+0.12F+offset,p[1]+1.48F,p[2]+front*0.85F},{p[0],p[1]+1.39F,p[2]},true}
+            : CameraPlacement{{p[0]+offset,p[1]+1.35F,p[2]+3.2F},{p[0],p[1]+0.83F,p[2]},true};
+        actor.SetCamera(camera);
+        empty.SetCamera(camera);
+        if (!motion.SampleLoop((frame+1)*single.character_motion->duration_seconds/5.F) ||
+            !actor.SetCharacterPose(motion.WorldPose())) return false;
+        actor.ApplyFidelity(legacy);
+        empty.ApplyFidelity(legacy);
+        const auto baseline=Capture(actor,target);
+        const auto background1=Capture(empty,target);
+        actor.ApplyFidelity(opted);
+        empty.ApplyFidelity(opted);
+        const auto smoothed=Capture(actor,target);
+        const bool stencil=target.HasStencil();
+        const auto background4=Capture(empty,target);
+        if (baseline.empty() || smoothed.size()!=baseline.size() || background1.size()!=baseline.size() ||
+            background4.size()!=baseline.size() || !stencil || Capture(actor,target)!=smoothed)
+        {
+            std::cerr << "Walk coverage invalid capture or stencil at frame " << frame << '\n';
+            return false;
+        }
+
+        // Look for intermediate coverage at the actor boundary, not a change
+        // caused by the background or by a different camera/pose/preset.
+        for (int y=1; y<height-1; ++y)
+        for (int x=1; x<width-1; ++x)
+        {
+            const auto at=[&](int dx,int dy) { return std::size_t(y+dy)*width+x+dx; };
+            const auto i=at(0,0);
+            if (background1[i]!=background4[i] || smoothed[i]==baseline[i] || smoothed[i]==background4[i]) continue;
+            bool inside=false, outside=false, bounded=false;
+            for (int dy=-1;dy<=1;++dy)
+            for (int dx=-1;dx<=1;++dx)
+            {
+                const auto j=at(dx,dy);
+                if (baseline[j]==background1[j]) { outside=true; continue; }
+                inside=true;
+                bool same_segment=true;
+                for (unsigned c=0;c<3;++c)
+                    same_segment &= int(smoothed[i][c])+2 >= std::min(background4[i][c],baseline[j][c]) &&
+                        int(smoothed[i][c])-2 <= std::max(background4[i][c],baseline[j][c]);
+                bounded |= same_segment;
+            }
+            mixed[near?0:1] += inside && outside && bounded;
+        }
+        if (!near)
+        {
+            actor.SetOutlineEnabled(false);
+            const auto uninked=Capture(actor,target);
+            actor.SetOutlineEnabled(true);
+            const DoorPose door{{p[0]+0.70F,p[1]+0.97F,p[2]+0.31F},0.F};
+            if (uninked.size()!=baseline.size() || !actor.SetDoorPose(door) || !empty.SetDoorPose(door)) return false;
+            const auto occluded=Capture(actor,target);
+            const auto only_door=Capture(empty,target);
+            if (occluded.size()!=baseline.size() || only_door.size()!=baseline.size()) return false;
+            for (int y=2;y<height-2;++y)
+            for (int x=2;x<width-2;++x)
+            {
+                const auto i=std::size_t(y)*width+x;
+                still_exposed += occluded[i]!=only_door[i];
+                bool solid_door=true;
+                for (int dy=-2;dy<=2 && solid_door;++dy)
+                for (int dx=-2;dx<=2;++dx)
+                {
+                    const auto j=std::size_t(y+dy)*width+x+dx;
+                    if (only_door[j]==background4[j]) { solid_door=false; break; }
+                }
+                if (!solid_door) continue;
+                const bool actor_here=uninked[i]!=background4[i];
+                const bool ink_here=smoothed[i]!=uninked[i];
+                hidden_actor += actor_here && occluded[i]==only_door[i];
+                hidden_outline += ink_here && occluded[i]==only_door[i];
+                deep_leaks += (actor_here || ink_here) && occluded[i]!=only_door[i];
+            }
+            actor.TrimDoorPoses(0);
+            empty.TrimDoorPoses(0);
+        }
+        actor.ApplyFidelity(legacy);
+        if (Capture(actor,target)!=baseline) return false;
+    }
+    std::cout << "Signed 1x/4x Shino Ozz walk: intermediate actor-edge pixels near/far=" << mixed[0] << '/' << mixed[1]
+        << ", covered by original solid door actor/ink=" << hidden_actor << '/' << hidden_outline
+        << ", deep leaks=" << deep_leaks << ", exposed=" << still_exposed
+        << "; 4x repeats and 1x restoration exact.\n";
+    return mixed[0]>20 && mixed[1]>20 && hidden_actor>100 && hidden_outline>10 &&
+        deep_leaks==0 && still_exposed>100;
+}
+
 bool Verify(const NativeProject& project)
 {
     if (!project.character) return false;
@@ -384,15 +495,19 @@ int main(int argc,char** argv)
 {
     const bool face_fill = argc == 3 && std::string_view(argv[2]) == "--face-fill";
     const bool hair_mips = argc == 3 && std::string_view(argv[2]) == "--hair-mips";
-    if (argc != 2 && !face_fill && !hair_mips) return 1;
+    const bool coverage = argc == 4 && std::string_view(argv[2]) == "--walk-coverage";
+    if (argc != 2 && !face_fill && !hair_mips && !coverage) return 1;
     std::string error;
     auto project = LoadNativeProject(argv[1],error);
     if (!project) { std::cerr << error << '\n'; return 2; }
+    auto opted = coverage ? LoadNativeProject(argv[3],error) : std::nullopt;
+    if (coverage && !opted) { std::cerr << error << '\n'; return 2; }
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 3;
-    const auto ok = bgfx::getRendererType() == init.type && (face_fill ? VerifyFaceFill(*project) : (hair_mips ? VerifyHairMips(*project) : Verify(*project)));
+    const auto ok = bgfx::getRendererType() == init.type && (coverage ? VerifyWalkCoverage(*project,*opted) :
+        face_fill ? VerifyFaceFill(*project) : hair_mips ? VerifyHairMips(*project) : Verify(*project));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::shutdown();
     return ok ? 0 : 4;

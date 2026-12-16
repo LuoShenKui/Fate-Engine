@@ -143,7 +143,7 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
                     evidence["images"].push_back({{"file",name},{"profile",style.id},{"camera",camera},
                         {"preset_sha256",style.signed_preset_sha256},{"ramp_sha256",style.signed_ramp_sha256},
                         {"camera_eye",views[angle].eye},{"camera_target",views[angle].target},
-                        {"frame",frame},{"pose_seconds",actual_pose},
+                        {"frame",frame},{"pose_seconds",actual_pose},{"viewport_samples",style.viewport_samples},
                         {"pixels",{width,height}},{"linear_rgba_sha256",std::move(linear_digest)},
                         {"sha256",std::move(digest)}});
                 }
