@@ -1,0 +1,108 @@
+#include "editor_workspace.h"
+#include "editor_imgui_renderer.h"
+
+#include <algorithm>
+#include <utility>
+
+EditorWorkspace::EditorWorkspace(NativeEditSession edit) : edit_(std::move(edit)) {}
+
+bool EditorWorkspace::Initialize()
+{
+    const auto& project = edit_.Project();
+    if (!scene_.Initialize(project.geometry, false)) return false;
+    for (std::size_t i = 0; i < project.bricks.size(); ++i)
+    {
+        if (project.bricks[i].id == "fate.door.basic")
+        {
+            visible_door_ = i;
+            if (!scene_.SetDoorPose(PoseFromDoorHinge(project.bricks[i].position, false))) return false;
+            break;
+        }
+    }
+    if (project.anime_ramp)
+    {
+        scene_.SetAnimeProfile(&*project.anime_ramp);
+        scene_.SetAnimeEnabled(true);
+        scene_.SetOutlineEnabled(true);
+    }
+    return true;
+}
+
+void EditorWorkspace::Draw()
+{
+    const auto dock = ImGui::DockSpaceOverViewport();
+    ImGui::SetNextWindowDockID(dock, ImGuiCond_Once);
+    if (ImGui::Begin("Fate Scene"))
+    {
+        const auto& project = edit_.Project();
+        ImGui::TextUnformatted(project.recipe_id.c_str());
+        ImGui::SameLine();
+        ImGui::TextUnformatted(edit_.IsDirty() ? "Unsaved" : "Saved");
+        const auto resync = [&] {
+            if (const auto selected = edit_.SelectedStep()) draft_ = project.bricks[*selected].position;
+        };
+#ifdef __APPLE__
+        constexpr auto shortcut_modifier = ImGuiMod_Super;
+#else
+        constexpr auto shortcut_modifier = ImGuiMod_Ctrl;
+#endif
+        const auto shortcut = [](ImGuiKeyChord key) {
+            return !ImGui::IsAnyItemActive() && ImGui::Shortcut(key, ImGuiInputFlags_RouteGlobal);
+        };
+        const bool undo = shortcut(shortcut_modifier | ImGuiKey_Z);
+        if ((ImGui::Button("Undo") || undo) && edit_.Undo()) resync();
+        ImGui::SameLine();
+        const bool redo = shortcut(shortcut_modifier | ImGuiKey_Y);
+        if ((ImGui::Button("Redo") || redo) && edit_.Redo()) resync();
+        ImGui::SameLine();
+        const bool save = shortcut(shortcut_modifier | ImGuiKey_S);
+        if (ImGui::Button("Save") || save)
+        {
+            std::string error;
+            status_ = edit_.Save(error) ? "Recipe saved." : error;
+        }
+        if (visible_door_)
+        {
+            if (ImGui::Selectable("Door Brick", edit_.SelectedStep() == visible_door_) &&
+                edit_.SelectStep(*visible_door_)) resync();
+            if (edit_.SelectedStep() == visible_door_)
+            {
+                ImGui::SetNextItemWidth(240);
+                ImGui::InputFloat3("Position (m)", draft_.data());
+                ImGui::SameLine();
+                if (ImGui::Button("Apply"))
+                    status_ = edit_.MoveSelected(draft_) ? "" : "No supported position change.";
+            }
+            if (!scene_.SetDoorPose(PoseFromDoorHinge(project.bricks[*visible_door_].position, false)))
+                status_ = "Door geometry upload failed.";
+        }
+        if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
+        const auto size = ImGui::GetContentRegionAvail();
+        const auto scale = ImGui::GetIO().DisplayFramebufferScale;
+        const auto limit = bgfx::getCaps()->limits.maxTextureSize;
+        if (size.x > 1 && size.y > 1)
+        {
+            const auto w = static_cast<std::uint32_t>(std::clamp(size.x * scale.x, 1.0F, float(limit)));
+            const auto h = static_cast<std::uint32_t>(std::clamp(size.y * scale.y, 1.0F, float(limit)));
+            const auto texture = scene_.SubmitViewport(viewport_, w, h);
+            if (bgfx::isValid(texture))
+            {
+                const bool flip = bgfx::getCaps()->originBottomLeft;
+                ImGui::Image(ImTextureRef(EditorImguiRenderer::TextureId(texture)), size,
+                    {0, flip ? 1.0F : 0.0F}, {1, flip ? 0.0F : 1.0F});
+            }
+            else ImGui::TextUnformatted("Scene viewport unavailable.");
+        }
+    }
+    ImGui::End();
+    if (close_requested_ && edit_.IsDirty()) ImGui::OpenPopup("Unsaved Recipe");
+    close_requested_ = false;
+    if (ImGui::BeginPopupModal("Unsaved Recipe", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::TextUnformatted("Close without saving the changes?");
+        if (ImGui::Button("Discard and close")) { discard_ = true; ImGui::CloseCurrentPopup(); }
+        ImGui::SameLine();
+        if (ImGui::Button("Keep editing")) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+}

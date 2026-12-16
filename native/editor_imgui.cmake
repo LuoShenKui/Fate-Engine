@@ -24,36 +24,45 @@ add_executable(fate_native_editor_input_test tests/editor_sdl_input_test.cpp)
 target_link_libraries(fate_native_editor_input_test PRIVATE fate_native_editor_input)
 add_test(NAME fate_native_editor_input COMMAND fate_native_editor_input_test)
 
-# Register the GPU integration probe only with the explicit Vulkan test suite.
-# The production host does not link these UI assets until it uses the editor.
+set(editor_shaders "${FATE_NATIVE_SHADER_SOURCE_DIR}/editor")
+set(editor_shader_headers)
+foreach(shader IN ITEMS vs_editor_image fs_editor_image)
+    if(shader MATCHES "^vs_")
+        set(stage vertex)
+    else()
+        set(stage fragment)
+    endif()
+    set(input "${editor_shaders}/${shader}.sc")
+    set(output "${FATE_NATIVE_SHADER_OUTPUT_DIR}/${shader}.h")
+    add_custom_command(
+        OUTPUT "${output}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
+        COMMAND $<TARGET_FILE:shaderc> -f "${input}" -o "${output}"
+            --type "${stage}" --platform "${FATE_NATIVE_SHADER_PLATFORM}"
+            --profile "${FATE_NATIVE_SHADER_PROFILE}" --bin2c "${shader}"
+            --varyingdef "${editor_shaders}/varying.def.sc" -i "${FATE_BGFX_SOURCE_DIR}/src"
+        DEPENDS shaderc "${input}" "${editor_shaders}/varying.def.sc" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
+        VERBATIM
+    )
+    list(APPEND editor_shader_headers "${output}")
+endforeach()
+add_library(fate_native_editor_renderer STATIC src/editor_imgui_renderer.cpp ${editor_shader_headers})
+target_include_directories(fate_native_editor_renderer PUBLIC src PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
+target_link_libraries(fate_native_editor_renderer PUBLIC fate_native_imgui_core bgfx bx)
+add_library(fate_native_editor_workspace STATIC src/editor_workspace.cpp)
+target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_editor_renderer
+    fate_native_project fate_native_scene_renderer)
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
-    set(editor_shaders "${FATE_NATIVE_SHADER_SOURCE_DIR}/editor")
-    set(editor_shader_headers)
-    foreach(shader IN ITEMS vs_editor_image fs_editor_image)
-        if(shader MATCHES "^vs_")
-            set(stage vertex)
-        else()
-            set(stage fragment)
-        endif()
-        set(input "${editor_shaders}/${shader}.sc")
-        set(output "${FATE_NATIVE_SHADER_OUTPUT_DIR}/${shader}.h")
-        add_custom_command(
-            OUTPUT "${output}"
-            COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
-            COMMAND $<TARGET_FILE:shaderc> -f "${input}" -o "${output}"
-                --type "${stage}" --platform "${FATE_NATIVE_SHADER_PLATFORM}"
-                --profile "${FATE_NATIVE_SHADER_PROFILE}" --bin2c "${shader}"
-                --varyingdef "${editor_shaders}/varying.def.sc" -i "${FATE_BGFX_SOURCE_DIR}/src"
-            DEPENDS shaderc "${input}" "${editor_shaders}/varying.def.sc" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
-            VERBATIM
-        )
-        list(APPEND editor_shader_headers "${output}")
-    endforeach()
-    add_executable(fate_native_editor_image_test tests/editor_image_test.cpp ${editor_shader_headers})
+    add_executable(fate_native_editor_image_test tests/editor_image_test.cpp)
     target_include_directories(fate_native_editor_image_test PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
-    target_link_libraries(fate_native_editor_image_test PRIVATE fate_native_imgui_core
+    target_link_libraries(fate_native_editor_image_test PRIVATE fate_native_editor_renderer
         fate_native_project fate_native_scene_renderer)
     add_test(NAME fate_native_vulkan_editor_image
         COMMAND fate_native_editor_image_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
-    set_tests_properties(fate_native_vulkan_editor_image PROPERTIES TIMEOUT 60 LABELS graphics)
+    add_executable(fate_native_editor_workspace_test tests/editor_workspace_test.cpp)
+    target_link_libraries(fate_native_editor_workspace_test PRIVATE fate_native_editor_workspace fate_native_editor_input)
+    add_test(NAME fate_native_vulkan_editor_workspace
+        COMMAND fate_native_editor_workspace_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+    set_tests_properties(fate_native_vulkan_editor_image fate_native_vulkan_editor_workspace
+        PROPERTIES TIMEOUT 60 LABELS graphics)
 endif()

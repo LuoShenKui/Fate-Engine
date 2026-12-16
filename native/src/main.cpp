@@ -9,11 +9,24 @@
 #include <string_view>
 #include <utility>
 
+#ifdef FATE_NATIVE_EDITOR
+int RunNativeEditor(const char* path);
+#endif
+
 int main(int argc, char** argv)
 {
     std::cout << std::unitbuf;
     std::cerr << std::unitbuf;
     std::string_view mode = argc > 1 ? argv[1] : "";
+    if (mode == "--edit-project" && argc == 3)
+    {
+#ifdef FATE_NATIVE_EDITOR
+        return RunNativeEditor(argv[2]);
+#else
+        std::cerr << "The native editor has no shader backend on this platform.\n";
+        return EXIT_FAILURE;
+#endif
+    }
     std::string bundled_project;
     const char* project_file = argc >= 3 ? argv[2] : nullptr;
     const bool explicit_bundle = argc == 2 && (mode == "--check-bundle" || mode == "--smoke-bundle");
@@ -91,6 +104,7 @@ int main(int argc, char** argv)
         std::cerr << "Usage: fate_native_room [--smoke-test [navigation-fixture.glb] | --inspect-glb FILE.glb | --view-glb FILE.glb]\n"
                      "       fate_native_room [--check-project | --check-world | --view-project | --smoke-project] PROJECT.json\n"
                      "       fate_native_room --smoke-project-headless PROJECT.json  (Vulkan)\n"
+                     "       fate_native_room --edit-project PROJECT.json\n"
                      "       fate_native_room --check-save PROJECT.json SNAPSHOT.json\n";
         return EXIT_FAILURE;
     }

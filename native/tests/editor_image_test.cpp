@@ -1,9 +1,6 @@
 #include "native_edit_session.h"
 #include "scene_renderer.h"
-#include "imgui.h"
-#include "fs_editor_image.h"
-#include "vs_editor_image.h"
-#include <bx/math.h>
+#include "editor_imgui_renderer.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -27,41 +24,16 @@ bool RenderProjectImage(NativeEditSession& edit, int scene_w, int scene_h)
     const auto color = renderer.SubmitViewport(scene, scene_w, scene_h);
     if (!bgfx::isValid(color)) return false;
 
-    const auto vs = bgfx::createShader(bgfx::makeRef(vs_editor_image, sizeof(vs_editor_image)));
-    const auto fs = bgfx::createShader(bgfx::makeRef(fs_editor_image, sizeof(fs_editor_image)));
-    if (!bgfx::isValid(vs) || !bgfx::isValid(fs))
-    {
-        if (bgfx::isValid(vs)) bgfx::destroy(vs);
-        if (bgfx::isValid(fs)) bgfx::destroy(fs);
-        return false;
-    }
-    const auto program = bgfx::createProgram(vs, fs, true);
-    const auto sampler = bgfx::createUniform("s_editorImage", bgfx::UniformType::Sampler);
-    if (!bgfx::isValid(program) || !bgfx::isValid(sampler))
-    {
-        if (bgfx::isValid(program)) bgfx::destroy(program);
-        if (bgfx::isValid(sampler)) bgfx::destroy(sampler);
-        return false;
-    }
     bgfx::setViewFrameBuffer(panel_view, panel.Framebuffer());
-    bgfx::setViewRect(panel_view, 0, 0, panel_w, panel_h);
     bgfx::setViewClear(panel_view, BGFX_CLEAR_COLOR, 0x811c51ff);
-    bgfx::setViewMode(panel_view, bgfx::ViewMode::Sequential);
-    float projection[16];
-    bx::mtxOrtho(projection, 0, panel_w, panel_h, 0, 0, 1, 0, bgfx::getCaps()->homogeneousDepth);
-    bgfx::setViewTransform(panel_view, nullptr, projection);
-
     ImGui::CreateContext();
+    EditorImguiRenderer gui;
+    if (!gui.Initialize()) { ImGui::DestroyContext(); return false; }
     auto& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     io.IniFilename = nullptr;
     io.DisplaySize = {panel_w, panel_h};
-    unsigned char* font{};
-    int font_width{}, font_height{};
-    io.Fonts->GetTexDataAsRGBA32(&font, &font_width, &font_height);
-    io.Fonts->SetTexID(0x10000);
-    const ImTextureID texture_id = static_cast<ImTextureID>(color.idx) + 1;
-
+    const auto texture_id = EditorImguiRenderer::TextureId(color);
     ImVec2 corner{};
     bool docked = false;
     for (int f = 0; f < 3; ++f)
@@ -77,33 +49,7 @@ bool RenderProjectImage(NativeEditSession& edit, int scene_w, int scene_h)
         ImGui::Render();
     }
 
-    bgfx::VertexLayout layout;
-    layout.begin().add(bgfx::Attrib::Position, 2, bgfx::AttribType::Float)
-        .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
-        .add(bgfx::Attrib::Color0, 4, bgfx::AttribType::Uint8, true).end();
-    static_assert(sizeof(ImDrawVert) == 20 && sizeof(ImDrawIdx) == 2);
-    const auto* data = ImGui::GetDrawData();
-    int images = 0;
-    for (int i = 0; i < data->CmdListsCount; ++i)
-    {
-        const auto& list = *data->CmdLists[i];
-        for (const auto& cmd : list.CmdBuffer)
-        {
-            if (cmd.GetTexID() != texture_id || cmd.ElemCount != 6) continue;
-            bgfx::TransientVertexBuffer vb;
-            bgfx::TransientIndexBuffer ib;
-            if (!bgfx::allocTransientBuffers(&vb, layout, list.VtxBuffer.Size, &ib, list.IdxBuffer.Size)) continue;
-            std::memcpy(vb.data, list.VtxBuffer.Data, sizeof(ImDrawVert) * list.VtxBuffer.Size);
-            std::memcpy(ib.data, list.IdxBuffer.Data, sizeof(ImDrawIdx) * list.IdxBuffer.Size);
-            bgfx::setTexture(0, sampler, color, BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP |
-                BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT);
-            bgfx::setVertexBuffer(0, &vb, cmd.VtxOffset, list.VtxBuffer.Size - cmd.VtxOffset);
-            bgfx::setIndexBuffer(&ib, cmd.IdxOffset, cmd.ElemCount);
-            bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A);
-            bgfx::submit(panel_view, program);
-            ++images;
-        }
-    }
+    const bool submitted = gui.Submit(*ImGui::GetDrawData(), panel_view, panel_w, panel_h);
     ImGui::DestroyContext();
 
     const auto stage = [](int w, int h) {
@@ -115,8 +61,6 @@ bool RenderProjectImage(NativeEditSession& edit, int scene_w, int scene_h)
     {
         if (bgfx::isValid(scene_read)) bgfx::destroy(scene_read);
         if (bgfx::isValid(panel_read)) bgfx::destroy(panel_read);
-        bgfx::destroy(sampler);
-        bgfx::destroy(program);
         return false;
     }
     bgfx::blit(copy_view, {.handle = scene_read}, {.handle = color});
@@ -130,10 +74,8 @@ bool RenderProjectImage(NativeEditSession& edit, int scene_w, int scene_h)
     while (bgfx::frame() < ready) {}
     bgfx::destroy(scene_read);
     bgfx::destroy(panel_read);
-    bgfx::destroy(sampler);
-    bgfx::destroy(program);
     const int x0 = static_cast<int>(corner.x), y0 = static_cast<int>(corner.y);
-    if (!read_ok || !docked || images != 1 || x0 < 1 || y0 < 1 || x0 + scene_w > panel_w || y0 + scene_h > panel_h) return false;
+    if (!read_ok || !docked || !submitted || x0 < 1 || y0 < 1 || x0 + scene_w > panel_w || y0 + scene_h > panel_h) return false;
     int differences = 0;
     for (int y = 0; y < scene_h; ++y)
         for (int x = 0; x < scene_w; ++x)
@@ -141,7 +83,10 @@ bool RenderProjectImage(NativeEditSession& edit, int scene_w, int scene_h)
     const bool known_gap = a[scene_h / 2 * scene_w + scene_w / 2] == Pixel{38,52,69,255};
     std::cout << "Docked Fate texture " << scene_w << 'x' << scene_h << " at " << x0 << ',' << y0
               << "; pixel differences=" << differences << "; known gap=" << known_gap << '\n';
-    return differences == 0 && known_gap && b.front() == Pixel{129,28,81,255};
+    const bool font_visible = std::any_of(b.begin(), b.begin() + y0 * panel_w, [](const Pixel& pixel) {
+        return pixel[0] >= 200 && pixel[1] >= 200 && pixel[2] >= 200;
+    });
+    return differences == 0 && known_gap && font_visible;
 }
 }
 
