@@ -496,6 +496,15 @@ if(FATE_NATIVE_SHADER_PROFILE)
             endif()
             add_executable(fate_native_character_render_test tests/native_character_render_test.cpp)
             target_link_libraries(fate_native_character_render_test PRIVATE fate_native_scene_renderer fate_native_character_motion)
+            if(Python3_Interpreter_FOUND)
+                add_test(NAME fate_native_vulkan_look_capture
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-look-capture"
+                        "-DLOOK_CAPTURE=${Python3_EXECUTABLE}" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_look_capture PROPERTIES TIMEOUT 60 LABELS graphics)
+            endif()
             add_test(NAME fate_native_vulkan_face_fill
                 COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                     "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-face-shadow-fill"
