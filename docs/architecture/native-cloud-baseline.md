@@ -235,3 +235,9 @@ The selected door now has X/Z handles projected through the same matrices and ta
 The Linux offscreen editor test locates the actual drawn X handle, routes synthetic SDL mouse and keyboard events, checks no Recipe mutation during a preview or after Escape, commits the movement, and verifies immediate Undo/Redo. The staged save case verifies both the committed position on disk and the restored original after Undo/Save; the original runtime opens the staged Recipe. This does not establish live desktop capture, native input latency, artistic approval, or Y/rotation/scale editing.
 
 The same GUI test also appends and selects a second original door, uses its drawn Z handle, verifies leaving the viewport cancels, then drags and undoes it without changing door zero. A separate staged-save run reopens the two saved positions after the Z move and reopens the original one-door Recipe after undoing the move and append.
+
+### Verified Scene Asset reimport
+
+The native loader now retains one immutable GLB byte buffer for its SHA-256 check and cgltf decode, rather than reopening the file between the two. World layout identity also includes that exact runtime asset revision. The same semantic asset ID does not make two different room revisions save-compatible; old, revision-unbound development saves are not implicitly migrated.
+
+The original room's asset-revision gate changes a far tile's translation in a temporary copy of its GLB. The old manifest rejects the revision; updating only its declared runtime digest allows the same asset ID to be imported by fresh native/Jolt/Rust processes. This produces a different save identity, repeated processes agree exactly, and restore checks reject a different revision without changing the world. This is the existing static Scene Asset lane, not a general importer or a live GPU cache for every asset type.
