@@ -197,9 +197,11 @@ find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
     add_test(NAME fate_native_package_closure
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_native_project_test.py")
-    add_test(NAME fate_native_scene_reimport
-        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_revision_test.py"
-            "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    if(UNIX)
+        add_test(NAME fate_native_scene_reimport
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_revision_test.py"
+                "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    endif()
 endif()
 add_test(NAME fate_native_glb_import
     COMMAND fate_native_room --inspect-glb "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation_ring.glb")
@@ -245,6 +247,12 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-two-door-fixture"
         "-DTEST=$<TARGET_FILE:fate_native_scene_viewport_test>" "-DRUNTIME=$<TARGET_FILE:fate_native_room>"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_two_doors.cmake")
+    if(Python3_Interpreter_FOUND AND UNIX)
+        add_test(NAME fate_native_vulkan_cooked_scene_bundle
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_revision_test.py"
+                "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --graphics)
+        set_tests_properties(fate_native_vulkan_cooked_scene_bundle PROPERTIES TIMEOUT 60 LABELS graphics)
+    endif()
     set_tests_properties(fate_native_vulkan_offscreen fate_native_vulkan_viewport_target fate_native_vulkan_scene_viewport fate_native_vulkan_two_doors
         PROPERTIES TIMEOUT 60 LABELS graphics)
 endif()

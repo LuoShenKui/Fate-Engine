@@ -107,7 +107,36 @@ def main(runtime, source):
         run("--check-project")
         changed = layout(stage/"changed.json")
         assert baseline != changed == layout(stage/"rebuilt.json")
-        print("Original Scene Asset: stale declared digest rejected; explicit GLB revision reimported into fresh native/physics processes with reproducible new save identity.")
+
+        # Publish only the closure reached from the new manifest, then boot a
+        # relocated project from another cwd using its own native sibling kernel.
+        binary = Path(runtime)
+        kernel = binary.with_name("fate_world_kernel"+binary.suffix)
+        bundle = stage/"installed-bundle"
+        packed = subprocess.run([sys.executable,"-B",str(source/"native/stage_native_project.py"),
+            "--root",str(stage),"--project",str(project),"--runtime",runtime,"--kernel",str(kernel),
+            "--output",str(bundle),"--verify"],text=True,capture_output=True,timeout=50)
+        assert packed.returncode == 0, packed.stdout+packed.stderr
+        index = json.loads((bundle/"bundle.json").read_text())
+        paths = {item["path"]:item["sha256"] for item in index["files"]}
+        bundled_payload = "project/native/fixtures/"+preview["entry"]
+        assert paths[bundled_payload] == preview["input_sha256"]
+        assert "project/native/fixtures/navigation_ring.glb" not in paths
+        assert "project/changed-room.glb" not in paths
+        assert (bundle/bundled_payload).read_bytes() == updated
+        relocated = bundle/"bin/fate_native_room"
+        save = bundle/"relocated.save.json"
+        boot = subprocess.run([str(relocated),"--check-save",index["project"],str(save)],
+                              cwd=bundle,text=True,capture_output=True,timeout=30)
+        assert boot.returncode == 0, boot.stdout+boot.stderr
+        assert json.loads(save.read_text())["layout_sha256"] == changed
+        if "--graphics" in sys.argv:
+            smoke = subprocess.run([str(relocated),"--smoke-project-headless",index["project"]],
+                                   cwd=bundle,text=True,capture_output=True,timeout=30)
+            assert smoke.returncode == 0, smoke.stdout+smoke.stderr
+            assert "GPU smoke test submitted 132 frames" in smoke.stdout
+            print("Relocated cooked room: actual runtime, collision, audio and software Vulkan 132-frame run passed.")
+        print("Original Scene Asset: stale declarations rejected; the relocated runtime includes only the verified new scene revision and preserves its save identity.")
 
 
 if __name__ == "__main__":
