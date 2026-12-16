@@ -3,9 +3,9 @@ $input v_texcoord0, v_color0
 SAMPLER2D(s_editorImage, 0);
 uniform vec4 u_editorDisplayTransfer;
 
-float ToSrgb(float linear)
+float ToSrgb(float linearValue)
 {
-    return linear <= 0.0031308 ? linear * 12.92 : 1.055 * pow(linear, 1.0 / 2.4) - 0.055;
+    return linearValue <= 0.0031308 ? linearValue * 12.92 : 1.055 * pow(linearValue, 1.0 / 2.4) - 0.055;
 }
 
 void main()
