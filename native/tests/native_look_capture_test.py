@@ -45,6 +45,7 @@ def capture(runtime, project, out, *, expected=True):
     for frame in data["images"]:
         png = (out/frame["file"]).read_bytes()
         assert png.startswith(b"\x89PNG\r\n\x1a\n")
+        assert b"sRGB" in png
         assert list(struct.unpack(">II",png[16:24])) == frame["pixels"] == [640,480]
         key = frame["profile"],frame["camera"]
         assert key not in actual

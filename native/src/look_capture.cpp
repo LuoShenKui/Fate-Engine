@@ -50,7 +50,8 @@ bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
     const auto utf8 = file.u8string();
     if (!bx::open(&writer,reinterpret_cast<const char*>(utf8.c_str()),false,&error)) return false;
     const auto encoded = bimg::imageWritePng(&writer,width,height,std::uint32_t(width)*4,
-        pixels.data(),bimg::TextureFormat::RGBA8,bgfx::getCaps()->originBottomLeft,&error);
+        pixels.data(),bimg::TextureFormat::RGBA8,bgfx::getCaps()->originBottomLeft,
+        bimg::ColorPrimaries::Bt709,bimg::ColorTransfer::Srgb,&error);
     bx::close(&writer);
     if (encoded <= 0 || !error.isOk()) return false;
     std::ifstream input(file,std::ios::binary);
