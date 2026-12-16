@@ -235,6 +235,17 @@ int RunNativeSession(
         door_ok = door_ok && physics.AddPlayer(*geometry, *project->player_spawn) &&
             renderer->SetPlayerFeet(physics.PlayerFeet());
     }
+    const bool scene_navigation = project && project->character_route_goal.has_value();
+    NavigationMesh scene_navmesh;
+    if (scene_navigation && (!geometry || !scene_navmesh.Bake(geometry->positions,geometry->triangles) ||
+        !physics.AddNavigator(*geometry,scene_navmesh,project->character_position,*project->character_route_goal)))
+    {
+        std::cerr << "Authored scene character route is unreachable; actor was not moved.\n";
+        renderer.reset();
+        bgfx::shutdown();
+        quit_sdl();
+        return EXIT_FAILURE;
+    }
     const auto distance_to_door = [&](std::size_t index)
     {
         const auto feet = physics.PlayerFeet();
@@ -275,7 +286,7 @@ int RunNativeSession(
     const auto* clip = project && project->character_motion ? project->character_motion.get() : nullptr;
     const auto* locomotion = project && project->character_locomotion ? project->character_locomotion.get() : nullptr;
     const bool player_actor = project && project->character_binds_player;
-    const bool negative_z_actor = player_actor && project->character && project->character->faces_negative_z;
+    const bool negative_z_actor = project && project->character && project->character->faces_negative_z;
     float actor_yaw = CharacterFacingYaw(negative_z_actor,0.0F,1.0F);
     const auto save_session = [&](const std::filesystem::path& path)
     {
@@ -305,7 +316,7 @@ int RunNativeSession(
     bool observed_player_landing = false;
     unsigned actor_frames = 0;
     std::optional<SceneViewportTarget> actor_smoke_view;
-    if (headless_smoke && locomotion && player_actor) actor_smoke_view.emplace();
+    if (headless_smoke && ((locomotion && player_actor) || scene_navigation)) actor_smoke_view.emplace();
     if ((clip && (!project->character || !motion.Initialize(*project->character,*clip))) ||
         (locomotion && (!project->character || !motion.InitializeLocomotion(*project->character,*locomotion))))
     {
@@ -316,7 +327,11 @@ int RunNativeSession(
         return EXIT_FAILURE;
     }
     PlayerCamera camera;
-    constexpr int smoke_frame_count = 132;
+    const int smoke_frame_count = scene_navigation ? 600 : 132;
+    float navigation_travel_m = 0.F;
+    float navigation_largest_step = 0.F;
+    bool navigation_entered_gap = false;
+    auto previous_navigation_feet = scene_navigation ? physics.NavigatorFeet() : std::array<float,3>{};
     int smoke_frames = 0;
     bool physics_ok = true;
     bool jump_verified = !has_player;
@@ -372,6 +387,23 @@ int RunNativeSession(
                         const auto weights = motion.BlendWeights();
                         observed_blend = observed_blend ||
                             std::ranges::count_if(weights,[](float weight){ return weight > 0.01F; }) >= 2;
+                    }
+                }
+                if (scene_navigation)
+                {
+                    const auto feet = physics.NavigatorFeet();
+                    const auto measured = physics.ReadNavigatorMotion();
+                    if (std::hypot(measured.world_x,measured.world_z) > 0.05F)
+                        actor_yaw = CharacterFacingYaw(negative_z_actor,measured.world_x,measured.world_z);
+                    renderer->PlaceCharacter(feet,actor_yaw);
+                    if (smoke_test)
+                    {
+                        const auto traveled = std::hypot(feet[0]-previous_navigation_feet[0],feet[2]-previous_navigation_feet[2]);
+                        navigation_travel_m += traveled;
+                        navigation_largest_step = std::max(navigation_largest_step,traveled);
+                        navigation_entered_gap = navigation_entered_gap ||
+                            (feet[0] > 3 && feet[0] < 6 && feet[2] > 3 && feet[2] < 6);
+                        previous_navigation_feet = feet;
                     }
                 }
                 if (clip)
@@ -629,6 +661,18 @@ int RunNativeSession(
             !observed_player_jump || !observed_player_landing ||
             (headless_smoke && actor_frames != static_cast<unsigned>(smoke_frames)))
             return EXIT_FAILURE;
+    }
+    if (smoke_test && scene_navigation)
+    {
+        const auto end = physics.NavigatorFeet();
+        const auto expected = *project->character_route_goal;
+        const auto remaining = std::hypot(end[0]-expected[0],end[2]-expected[2]);
+        std::cout << "Scene navigator: arrived=" << physics.NavigatorArrived() << ", remaining=" << remaining
+            << " m, travelled=" << navigation_travel_m << " m, largest step=" << navigation_largest_step
+            << " m, entered gap=" << navigation_entered_gap << ", native actor-view frames=" << actor_frames << '\n';
+        if (!physics.NavigatorArrived() || remaining > 0.25F || navigation_entered_gap ||
+            navigation_travel_m < 7.F || navigation_largest_step > 0.05F ||
+            (headless_smoke && actor_frames != static_cast<unsigned>(smoke_frames))) return EXIT_FAILURE;
     }
     if (smoke_test && smoke_frames != smoke_frame_count)
     {
