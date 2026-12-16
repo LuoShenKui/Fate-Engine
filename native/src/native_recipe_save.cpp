@@ -2,6 +2,7 @@
 #include "native_project_files.h"
 
 #include <json.hpp>
+#include <picosha2.h>
 
 #include <fstream>
 #include <stdexcept>
@@ -48,8 +49,11 @@ bool NativeEditSession::CaptureStepTemplates(std::string& error)
     try
     {
         const auto recipe = nlohmann::ordered_json::parse(source_->recipe_bytes);
-        for (const auto& step : recipe.at("steps")) step_templates_.push_back(step.dump());
-        if (step_templates_.size() != project_.bricks.size()) throw std::runtime_error("Recipe step count changed during open");
+        const auto& steps=recipe.at("steps");
+        if (steps.size()!=project_.bricks.size()) throw std::runtime_error("Recipe step count changed during open");
+        for (std::size_t i=0;i<steps.size();++i)
+            step_templates_.push_back({steps.at(i).dump(),project_.bricks[i].position});
+        persisted_templates_=step_templates_;
         return true;
     }
     catch (const std::exception& ex)
@@ -61,7 +65,7 @@ bool NativeEditSession::CaptureStepTemplates(std::string& error)
 
 bool NativeEditSession::CanCopyStepTemplate(std::size_t step) const
 {
-    const auto item = nlohmann::ordered_json::parse(step_templates_.at(step), nullptr, false);
+    const auto item = nlohmann::ordered_json::parse(step_templates_.at(step).json, nullptr, false);
     // Do not silently copy a stable identity from later authoring schemas.
     return item.is_object() && !item.contains("id") && !item.contains("instance_id") && !item.contains("entity_id");
 }
@@ -82,25 +86,27 @@ bool NativeEditSession::Save(std::string& error)
 
         auto recipe = nlohmann::ordered_json::parse(source_->recipe_bytes);
         auto& steps = recipe.at("steps");
-        if (steps.size() != persisted_positions_.size() || step_templates_.size() != project_.bricks.size())
-            throw std::runtime_error("Recipe append history is out of sync");
+        if (steps.size()!=persisted_positions_.size() || steps.size()!=persisted_templates_.size() ||
+            step_templates_.size()!=project_.bricks.size())
+            throw std::runtime_error("Recipe instance history is out of sync");
+        // Serialize the retained source template by instance, never by its
+        // former array index. A middle removal must not inherit its metadata.
+        steps=nlohmann::ordered_json::array();
         std::vector<std::array<float,3>> saved_positions;
         saved_positions.reserve(project_.bricks.size());
-        while (steps.size() > project_.bricks.size()) steps.erase(steps.size() - 1);
-        for (std::size_t step = 0; step < project_.bricks.size(); ++step)
+        auto saved_templates=step_templates_;
+        for (std::size_t step=0;step<project_.bricks.size();++step)
         {
-            const auto& position = project_.bricks[step].position;
-            if (step >= steps.size())
-            {
-                auto entry = nlohmann::ordered_json::parse(step_templates_[step]);
-                entry["position_meters"] = position;
-                steps.push_back(std::move(entry));
-            }
-            else if (position != persisted_positions_[step])
-                steps.at(step)["position_meters"] = position;
+            const auto& position=project_.bricks[step].position;
+            const auto& authored=step_templates_[step];
+            auto entry=nlohmann::ordered_json::parse(authored.json);
+            if (authored.force_position || position!=authored.authored_position)
+                entry["position_meters"]=position;
+            steps.push_back(std::move(entry));
             saved_positions.push_back(position);
         }
-        auto bytes = recipe.dump(2) + '\n';
+        auto bytes=recipe.dump(2)+'\n';
+        auto digest=picosha2::hash256_hex_string(bytes.begin(),bytes.end());
 
         // Resolve parent aliases for the writer slot but don't silently replace
         // a symlink at the Recipe entry itself.
@@ -131,6 +137,8 @@ bool NativeEditSession::Save(std::string& error)
 
         source_->recipe_bytes.swap(bytes);
         persisted_positions_.swap(saved_positions);
+        persisted_templates_.swap(saved_templates);
+        project_.recipe_sha256.swap(digest);
         error.clear();
         return true;
     }

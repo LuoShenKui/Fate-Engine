@@ -334,6 +334,7 @@ void EditorWorkspace::Draw()
         const bool undo = shortcut(shortcut_modifier | ImGuiKey_Z);
         const bool redo = shortcut(shortcut_modifier | ImGuiKey_Y);
         const bool save = shortcut(shortcut_modifier | ImGuiKey_S);
+        const bool remove=shortcut(shortcut_modifier | ImGuiKey_Delete);
         ImGui::BeginDisabled(drag_.has_value());
         if ((ImGui::Button("Undo") || undo) && edit_.Undo()) resync();
         ImGui::SameLine();
@@ -383,6 +384,20 @@ void EditorWorkspace::Draw()
                 }
                 else status_ = "Could not duplicate this door.";
             }
+            const bool removable=edit_.CanRemoveSelectedDoor();
+            ImGui::BeginDisabled(!removable);
+            if (const bool button=ImGui::Button("Remove door"); removable && (button || remove) &&
+                edit_.RemoveSelectedDoor())
+            {
+                editable_doors_.clear();
+                for (std::size_t i=0;i<project.bricks.size();++i)
+                    if (project.bricks[i].id=="fate.door.basic") editable_doors_.push_back(i);
+                draft_={};
+                status_="Door instance removed. Undo restores it; Save writes the Recipe.";
+            }
+            ImGui::EndDisabled();
+            if (!removable && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("The primary room door and explicitly identified instances are protected.");
         }
         ImGui::EndDisabled();
         scene_->TrimDoorPoses(editable_doors_.size());

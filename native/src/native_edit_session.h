@@ -36,6 +36,8 @@ public:
     const std::optional<std::array<float,3>>& ActorKeyLightPreview() const { return actor_light_preview_; }
     bool MoveSelected(const std::array<float, 3>& position);
     bool DuplicateSelectedDoor(const std::array<float, 3>& position);
+    bool CanRemoveSelectedDoor() const;
+    bool RemoveSelectedDoor();
     bool Undo();
     bool Redo();
     NativeProject CreatePlayProject() const;
@@ -48,14 +50,29 @@ private:
         std::array<float, 3> after;
     };
 
+    struct StepTemplate
+    {
+        std::string json;
+        std::array<float,3> authored_position;
+        bool force_position{};
+        bool operator==(const StepTemplate&) const = default;
+    };
+
     struct Append
     {
         ProjectBrick brick;
-        std::string original_step;
+        StepTemplate original_step;
         std::size_t step;
         std::size_t previous_selection;
     };
-    using Change = std::variant<Move,Append>;
+    struct Remove
+    {
+        ProjectBrick brick;
+        StepTemplate original_step;
+        std::size_t step;
+    };
+    using Change = std::variant<Move,Append,Remove>;
+    void EraseDoorStep(std::size_t step);
     bool CaptureStepTemplates(std::string& error);
     bool CanCopyStepTemplate(std::size_t step) const;
 
@@ -65,7 +82,8 @@ private:
     std::optional<NativeProjectSource> source_;
     std::vector<std::array<float, 3>> persisted_positions_;
     std::optional<std::size_t> selected_;
-    std::vector<std::string> step_templates_;
+    std::vector<StepTemplate> step_templates_;
+    std::vector<StepTemplate> persisted_templates_;
     std::vector<Change> undo_;
     std::vector<Change> redo_;
 };

@@ -448,6 +448,157 @@ bool VerifyRouteOverlay(const char* path,bool expected)
     ImGui::DestroyContext();
     return ok;
 }
+bool VerifyDoorRemoval(const char* path)
+{
+    std::string error;
+    auto edit=NativeEditSession::Open(path,error);
+    if (!edit || edit->Project().bricks.size()!=3 || !edit->SelectStep(0) || edit->CanRemoveSelectedDoor()) return false;
+    const auto original=edit->Project().bricks;
+    const auto original_sha=edit->Project().recipe_sha256;
+    const auto state_matches=[&](const NativeProject& project,bool removed) {
+        if (project.bricks.size()!=(removed ? 2U : 3U)) return false;
+        for (std::size_t slot=0;slot<project.bricks.size();++slot)
+        {
+            const auto& a=project.bricks[slot];
+            const auto& b=original[removed && slot>0 ? slot+1 : slot];
+            if (a.id!=b.id || a.version!=b.version || a.locked!=b.locked || a.position!=b.position) return false;
+        }
+        return true;
+    };
+    ImGui::CreateContext();
+    const auto test=[&] {
+        const auto require=[](bool value,const char* stage) {
+            if (!value) std::cerr << "Door removal test failed: " << stage << '\n';
+            return value;
+        };
+        auto& io=ImGui::GetIO();
+        io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;
+        io.IniFilename=nullptr;
+        io.DisplaySize={720,480};
+        EditorImguiRenderer gui;
+        EditorWorkspace workspace(*edit);
+        SceneViewportTarget composite;
+        if (!require(gui.Initialize() && workspace.Initialize() && composite.Resize(720,480),"editor initialize")) return false;
+        using Shot=std::vector<std::uint32_t>;
+        std::uint16_t locked_w{},locked_h{};
+        const auto draw=[&](Shot* shot=nullptr, bool* resized=nullptr) {
+            ImGui::NewFrame();
+            workspace.Draw();
+            ImGui::Render();
+            const auto ui_h=static_cast<std::uint16_t>(io.DisplaySize.y);
+            if (!composite.Resize(720,ui_h)) return false;
+            bgfx::setViewFrameBuffer(4,composite.Framebuffer());
+            if (!gui.Submit(*ImGui::GetDrawData(),4,720,ui_h)) return false;
+            if (!shot) { bgfx::frame(); return true; }
+            for (const auto* list : ImGui::GetDrawData()->CmdLists)
+                for (const auto& cmd : list->CmdBuffer)
+                {
+                    const auto id=cmd.GetTexID();
+                    const auto payload=id&0xffff;
+                    if (!payload || !cmd.ElemCount) continue;
+                    const bgfx::TextureHandle src{static_cast<std::uint16_t>(payload-1)};
+                    if (EditorImguiRenderer::TextureId(src,true)!=id) continue;
+                    ImVec2 lo{INFINITY,INFINITY},hi{-INFINITY,-INFINITY};
+                    for (unsigned i=0;i<cmd.ElemCount;++i)
+                    {
+                        const auto& v=list->VtxBuffer[cmd.VtxOffset+list->IdxBuffer[cmd.IdxOffset+i]];
+                        lo.x=std::min(lo.x,v.pos.x); lo.y=std::min(lo.y,v.pos.y);
+                        hi.x=std::max(hi.x,v.pos.x); hi.y=std::max(hi.y,v.pos.y);
+                    }
+                    const auto w=static_cast<std::uint16_t>(hi.x-lo.x), h=static_cast<std::uint16_t>(hi.y-lo.y);
+                    if (!w || !h) return false;
+                    if (!locked_w) { locked_w=w; locked_h=h; }
+                    if (w!=locked_w) return false;
+                    if (h!=locked_h)
+                    {
+                        // Hold render extent constant while inspector rows change.
+                        // The picture itself always comes from the real editor viewport.
+                        io.DisplaySize.y+=static_cast<int>(locked_h)-static_cast<int>(h);
+                        *resized=true;
+                        bgfx::frame();
+                        return true;
+                    }
+                    const auto dst=bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,
+                        BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+                    if (!bgfx::isValid(dst)) return false;
+                    bgfx::blit(5,{.handle=dst},{.handle=src});
+                    bgfx::frame();
+                    shot->resize(std::size_t(w)*h);
+                    const auto ready=bgfx::read({.handle=dst},shot->data());
+                    if (ready!=UINT32_MAX) while (bgfx::frame()<ready) {}
+                    bgfx::destroy(dst);
+                    return ready!=UINT32_MAX;
+                }
+            bgfx::frame();
+            return false;
+        };
+        const auto take=[&](Shot& shot) {
+            for (int i=0;i<5;++i)
+            {
+                bool resized=false;
+                if (!draw(&shot,&resized)) return false;
+                if (!resized) return true;
+                if (!draw()) return false;
+            }
+            return false;
+        };
+        const auto press=[&](SDL_Scancode physical,SDL_Keycode key) {
+            SDL_Event e{};
+            e.type=SDL_EVENT_KEY_DOWN; e.key.windowID=1; e.key.scancode=physical; e.key.key=key;
+#ifdef __APPLE__
+            e.key.mod=SDL_KMOD_GUI;
+#else
+            e.key.mod=SDL_KMOD_CTRL;
+#endif
+            if (!QueueEditorInput(e,1) || !draw()) return false;
+            e.type=SDL_EVENT_KEY_UP; e.key.mod=SDL_KMOD_NONE;
+            return QueueEditorInput(e,1) && draw();
+        };
+        const auto remove=[&] {return press(SDL_SCANCODE_DELETE,SDLK_DELETE);};
+        const auto undo=[&] {return press(SDL_SCANCODE_Z,SDLK_Z);};
+        const auto redo=[&] {return press(SDL_SCANCODE_Y,SDLK_Y);};
+        const auto save=[&] {return press(SDL_SCANCODE_S,SDLK_S);};
+        Shot before,removed,undone,replayed;
+        if (!require(draw() && draw() && remove() && state_matches(edit->Project(),false) && !edit->IsDirty(),
+                     "primary door is protected")) return false;
+        auto clone=original.front().position;
+        clone[2]+=1.1F;
+        if (!require(edit->DuplicateSelectedDoor(clone) && draw() && remove() && !edit->IsDirty() &&
+                     state_matches(edit->Project(),false) && undo() && edit->Project().bricks.size()==4 &&
+                     edit->Project().bricks.back().position==clone && redo() && !edit->IsDirty(),
+                     "copy removal, undo and redo")) return false;
+        if (!require(edit->SelectStep(1) && draw() && take(before) && remove() && !edit->SelectedStep() &&
+                     edit->IsDirty() && state_matches(edit->CreatePlayProject(),true) && take(removed) &&
+                     undo() && edit->SelectedStep()==1 && !edit->IsDirty() &&
+                     state_matches(edit->Project(),false) && take(undone) &&
+                     redo() && !edit->SelectedStep() && take(replayed),"authored middle removal and draw")) return false;
+        auto delta=std::size_t{};
+        if (before.size()==removed.size())
+            for (std::size_t i=0;i<before.size();++i) if (before[i]!=removed[i]) ++delta;
+        if (!require(delta>=20 && before==undone && removed==replayed,"exact GPU remove/undo/redo image"))
+        {
+            std::cerr << "Removal delta=" << delta << " pixels; extent " << locked_w << 'x' << locked_h
+                << "; undo exact=" << (before==undone) << "; redo exact=" << (removed==replayed) << ".\n";
+            return false;
+        }
+        const auto untouched=NativeEditSession::Open(path,error);
+        if (!require(untouched && state_matches(untouched->Project(),false) && save() && !edit->IsDirty(),
+                     "disk untouched until Save")) return false;
+        auto saved=NativeEditSession::Open(path,error);
+        if (!require(saved && state_matches(saved->Project(),true) && !saved->Undo() &&
+                     saved->Project().recipe_sha256!=original_sha &&
+                     edit->Project().recipe_sha256==saved->Project().recipe_sha256 &&
+                     undo() && edit->IsDirty() && state_matches(edit->Project(),false) &&
+                     redo() && !edit->IsDirty(),"save/reopen retained geometry and hash; history still coherent")) return false;
+        std::cout << "Actual SDL removal changed " << delta
+            << " viewport pixels; undo/redo exact, protected primary retained, middle Recipe instance omitted.\n";
+        return true;
+    };
+    const bool ok=test();
+    ImGui::DestroyContext();
+    return ok;
+}
+
 bool Verify(const char* path, bool check_save)
 {
     std::string error;
@@ -678,6 +829,7 @@ bool Verify(const char* path, bool check_save)
 
 int main(int argc, char** argv)
 {
+    const bool door_removal=argc==3 && std::string_view(argv[2])=="--remove-staged-door";
     const bool check_save = argc == 3 && std::string_view(argv[2]) == "--save-staged-recipe";
     const bool route_overlay = argc == 3 && std::string_view(argv[2]) == "--route-overlay";
     const bool route_invalid = argc == 3 && std::string_view(argv[2]) == "--route-unreachable";
@@ -686,20 +838,20 @@ int main(int argc, char** argv)
     const bool orbit=argc==3 && std::string_view(argv[2])=="--observation-camera";
     const bool motion_preview=argc==3 && std::string_view(argv[2])=="--motion-preview";
     const bool light_preview=argc==3 && std::string_view(argv[2])=="--actor-light-preview";
-    if (!orbit && !motion_preview && !light_preview && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
+    if (!door_removal && !orbit && !motion_preview && !light_preview && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
     const bool ok = bgfx::getRendererType() == init.type &&
-        (orbit || motion_preview || light_preview ? VerifyObservationCamera(argv[1],motion_preview,light_preview) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
+        (door_removal ? VerifyDoorRemoval(argv[1]) : orbit || motion_preview || light_preview ? VerifyObservationCamera(argv[1],motion_preview,light_preview) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
             outline_controls ? VerifyOutlineControls(argv[1]) :
             ((route_overlay || route_invalid) ? VerifyRouteOverlay(argv[1],route_overlay) : Verify(argv[1],check_save)));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(4);
     bgfx::resetView(5);
     bgfx::shutdown();
-    if (ok && !orbit && !motion_preview && !light_preview && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
+    if (ok && !door_removal && !orbit && !motion_preview && !light_preview && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
         ? "Actual editor workspace: SDL shortcuts undo, redo, save and reopen the staged original Recipe.\n"
         : "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n");
     return ok ? 0 : 3;

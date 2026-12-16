@@ -50,7 +50,7 @@ std::optional<NativeEditSession> NativeEditSession::ReadReload(std::string& erro
 
 bool NativeEditSession::IsDirty() const
 {
-    if (persisted_positions_.size() != project_.bricks.size()) return true;
+    if (persisted_positions_.size() != project_.bricks.size() || persisted_templates_ != step_templates_) return true;
     for (std::size_t step = 0; step < project_.bricks.size(); ++step)
     {
         if (project_.bricks[step].position != persisted_positions_[step])
@@ -132,11 +132,40 @@ bool NativeEditSession::DuplicateSelectedDoor(const std::array<float,3>& positio
     auto brick = project_.bricks[selected];
     if (brick.id != "fate.door.basic" || !CanCopyStepTemplate(selected)) return false;
     brick.position = position;
-    Append add{std::move(brick),step_templates_[selected],project_.bricks.size(),selected};
+    auto authored=step_templates_[selected];
+    authored.force_position=true;
+    Append add{std::move(brick),std::move(authored),project_.bricks.size(),selected};
     project_.bricks.push_back(add.brick);
     step_templates_.push_back(add.original_step);
     selected_ = add.step;
     undo_.push_back(std::move(add));
+    redo_.clear();
+    return true;
+}
+
+bool NativeEditSession::CanRemoveSelectedDoor() const
+{
+    if (!selected_ || !source_ || step_templates_.size()!=project_.bricks.size() ||
+        project_.bricks[*selected_].id!="fate.door.basic" || !CanCopyStepTemplate(*selected_)) return false;
+    // The original first supported door is the v1 room/Play contract. Later
+    // anonymous instances can be removed but explicit future identity cannot.
+    return std::ranges::any_of(project_.bricks.begin(),project_.bricks.begin()+*selected_,
+        [](const auto& brick){ return brick.locked.has_value(); });
+}
+
+void NativeEditSession::EraseDoorStep(std::size_t step)
+{
+    project_.bricks.erase(project_.bricks.begin()+step);
+    step_templates_.erase(step_templates_.begin()+step);
+    selected_.reset(); // Do not silently retarget a shifted selection.
+}
+
+bool NativeEditSession::RemoveSelectedDoor()
+{
+    if (!CanRemoveSelectedDoor()) return false;
+    const auto step=*selected_;
+    undo_.push_back(Remove{project_.bricks[step],step_templates_[step],step});
+    EraseDoorStep(step);
     redo_.clear();
     return true;
 }
@@ -149,13 +178,18 @@ bool NativeEditSession::Undo()
     {
         project_.bricks[move->step].position = move->before;
     }
-    else
+    else if (const auto* add = std::get_if<Append>(&change))
     {
-        const auto& add = std::get<Append>(change);
-        if (project_.bricks.size() != add.step+1 || step_templates_.size() != project_.bricks.size()) return false;
-        project_.bricks.pop_back();
-        step_templates_.pop_back();
-        selected_ = add.previous_selection;
+        if (project_.bricks.size() != add->step+1 || step_templates_.size() != project_.bricks.size()) return false;
+        EraseDoorStep(add->step);
+        selected_ = add->previous_selection;
+    }
+    else if (const auto* remove = std::get_if<Remove>(&change))
+    {
+        if (remove->step>project_.bricks.size() || step_templates_.size()!=project_.bricks.size()) return false;
+        project_.bricks.insert(project_.bricks.begin()+remove->step,remove->brick);
+        step_templates_.insert(step_templates_.begin()+remove->step,remove->original_step);
+        selected_=remove->step;
     }
     redo_.push_back(std::move(change));
     undo_.pop_back();
@@ -170,13 +204,17 @@ bool NativeEditSession::Redo()
     {
         project_.bricks[move->step].position = move->after;
     }
-    else
+    else if (const auto* add=std::get_if<Append>(&change))
     {
-        const auto& add = std::get<Append>(change);
-        if (project_.bricks.size() != add.step || step_templates_.size() != project_.bricks.size()) return false;
-        project_.bricks.push_back(add.brick);
-        step_templates_.push_back(add.original_step);
-        selected_ = add.step;
+        if (project_.bricks.size() != add->step || step_templates_.size() != project_.bricks.size()) return false;
+        project_.bricks.push_back(add->brick);
+        step_templates_.push_back(add->original_step);
+        selected_ = add->step;
+    }
+    else if (const auto* remove=std::get_if<Remove>(&change))
+    {
+        if (remove->step>=project_.bricks.size() || step_templates_.size()!=project_.bricks.size()) return false;
+        EraseDoorStep(remove->step);
     }
     undo_.push_back(std::move(change));
     redo_.pop_back();

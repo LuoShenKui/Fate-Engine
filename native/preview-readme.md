@@ -23,3 +23,11 @@ available. `not_run` is not a pass. Use the process output for runtime detail;
 a missing or incomplete JSON file is not evidence. These receipts neither
 authenticate a publisher nor validate the build, a desktop swapchain, hardware
 acceleration, or final art quality.
+
+In the native scene editor, select an additional anonymous door instance and
+choose **Remove door** (Control+Delete, or Command+Delete on macOS). The
+primary room door and explicitly identified instances are protected. Undo
+restores the same instance and its authored Recipe fields; Redo removes it
+again. Save commits the updated Recipe only, without deleting any Brick or
+asset files. Older world saves for a different door layout must not be used
+as saves for the new layout.
