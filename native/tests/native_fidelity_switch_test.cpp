@@ -3,6 +3,7 @@
 
 #include <array>
 #include <iostream>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -33,6 +34,48 @@ std::size_t Changes(const Image& a, const Image& b)
     std::size_t count = 0;
     for (std::size_t i = 0; i < a.size(); ++i) count += a[i] != b[i];
     return count;
+}
+
+bool VerifySlotLines(const NativeProject& p)
+{
+    if (!p.character || !p.SelectedFidelity()) return false;
+    unsigned face_enabled = 0;
+    for (const auto& m : p.character->materials)
+    {
+        if (m.name == "F00_000_00_Face_00_SKIN")
+        {
+            if (m.outline_width_scale != 1.6F) return false;
+            ++face_enabled;
+        }
+        else if (m.outline_width_scale != 0.F) return false;
+    }
+    if (face_enabled != 1) return false;
+    auto no_lines = *p.character;
+    auto full_actor = *p.character;
+    for (auto& m : no_lines.materials) m.outline_width_scale = 0.F;
+    for (auto& m : full_actor.materials) m.outline_width_scale = 1.F;
+    const auto center = p.character_position;
+    const auto front = p.character->faces_negative_z ? -1.F : 1.F;
+    const CameraPlacement view{{center[0]+0.24F,center[1]+1.5F,center[2]+2.45F*front},
+        {center[0],center[1]+0.92F,center[2]},true};
+    const auto draw = [&](const SkinnedCharacter& actor,bool enable) {
+        SceneRenderer renderer;
+        SceneViewportTarget target;
+        if (!renderer.Initialize(p.geometry,false) || !renderer.SetCharacter(actor,center)) return Image{};
+        renderer.ApplyFidelity(*p.SelectedFidelity());
+        renderer.SetCamera(view);
+        renderer.SetOutlineEnabled(enable);
+        return Capture(renderer,target);
+    };
+    const auto plain = draw(*p.character,false);
+    const auto partial = draw(*p.character,true);
+    const auto all_off = draw(no_lines,true);
+    const auto all_on = draw(full_actor,true);
+    const auto face_pixels = Changes(plain,partial);
+    const auto full_pixels = Changes(plain,all_on);
+    std::cout << "Authored slot silhouette: face only " << face_pixels << " pixels; all defaults "
+        << full_pixels << "; zero weights exactly no-line=" << (!plain.empty() && plain == all_off) << '\n';
+    return !plain.empty() && plain == all_off && face_pixels > 10 && full_pixels > face_pixels + 100;
 }
 
 bool Verify(NativeEditSession& edit, const char* path)
@@ -115,7 +158,8 @@ bool Verify(NativeEditSession& edit, const char* path)
 
 int main(int argc, char** argv)
 {
-    if (argc != 2) return 1;
+    const bool slots = argc == 3 && std::string_view(argv[2]) == "--slot-lines";
+    if (argc != 2 && !slots) return 1;
     std::string error;
     auto edit = NativeEditSession::Open(argv[1],error);
     if (!edit) { std::cerr << error << '\n'; return 2; }
@@ -123,7 +167,7 @@ int main(int argc, char** argv)
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 3;
-    const bool ok = bgfx::getRendererType() == init.type && Verify(*edit,argv[1]);
+    const bool ok = bgfx::getRendererType() == init.type && (slots ? VerifySlotLines(edit->Project()) : Verify(*edit,argv[1]));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::shutdown();
     return ok ? 0 : 4;
