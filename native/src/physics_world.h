@@ -14,6 +14,7 @@
 
 #include "door_pose.h"
 #include "player_dimensions.h"
+#include "player_checkpoint.h"
 
 struct SceneGeometry;
 
@@ -37,6 +38,8 @@ public:
     bool AddPlayer(const SceneGeometry& geometry, const std::array<float, 3>& spawn);
     void SetPlayerInput(float x, float z, bool jump);
     std::array<float, 3> PlayerFeet() const;
+    PlayerCheckpoint CapturePlayerCheckpoint(float facing) const;
+    void ApplyPlayerCheckpoint(const PlayerCheckpoint& state);
     PlayerMotion ReadPlayerMotion() const { return player_motion_; }
     float CameraBoomFraction(const std::array<float, 3>& focus, const std::array<float, 3>& boom) const;
     bool DoorBlocksPassage(const std::array<float, 3>& hinge, std::size_t door = 0) const;

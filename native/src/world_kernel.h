@@ -1,6 +1,7 @@
 #pragma once
 
 #include <json.hpp>
+#include "player_checkpoint.h"
 
 #include <filesystem>
 #include <string>
@@ -18,8 +19,9 @@ public:
 
     bool Start(const NativeProject& project);
     nlohmann::json Request(const nlohmann::json& message);
-    bool Save(const std::filesystem::path& path);
-    bool Load(const std::filesystem::path& path);
+    bool Save(const std::filesystem::path& path, const PlayerCheckpoint* player = nullptr);
+    // A requested player record must be present and valid before any world state is restored.
+    bool Load(const std::filesystem::path& path, PlayerCheckpoint* player = nullptr);
 
 private:
     SDL_Process* process_ = nullptr;

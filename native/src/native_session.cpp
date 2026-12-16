@@ -277,6 +277,28 @@ int RunNativeSession(
     const bool player_actor = project && project->character_binds_player;
     const bool negative_z_actor = player_actor && project->character && project->character->faces_negative_z;
     float actor_yaw = CharacterFacingYaw(negative_z_actor,0.0F,1.0F);
+    const auto save_session = [&](const std::filesystem::path& path)
+    {
+        if (!has_player) return world_kernel->Save(path);
+        const auto checkpoint = physics.CapturePlayerCheckpoint(actor_yaw);
+        return world_kernel->Save(path,&checkpoint);
+    };
+    const auto restore_session = [&](const std::filesystem::path& path)
+    {
+        PlayerCheckpoint checkpoint;
+        if (!world_kernel->Load(path,has_player ? &checkpoint : nullptr)) return false;
+        if (!sync_door())
+        {
+            door_ok = false; // An unusable host/collider cannot safely continue even before respawning.
+            return false;
+        }
+        if (has_player)
+        {
+            physics.ApplyPlayerCheckpoint(checkpoint);
+            actor_yaw = checkpoint.facing;
+        }
+        return true;
+    };
     std::array<unsigned,3> observed_states{};
     bool observed_blend = false;
     bool observed_player_jump = false;
@@ -428,19 +450,14 @@ int RunNativeSession(
                 }
                 else if (event.key.key == SDLK_F5 && !save_path.empty())
                 {
-                    const bool saved = world_kernel->Save(save_path);
+                    const bool saved = save_session(save_path);
                     SDL_SetWindowTitle(window, saved ? "Fate Native Room | Snapshot saved" : "Fate Native Room | Save failed");
                 }
                 else if (event.key.key == SDLK_F9 && !save_path.empty())
                 {
-                    if (world_kernel->Load(save_path))
-                    {
-                        door_ok = sync_door();
-                    }
-                    else
-                    {
-                        SDL_SetWindowTitle(window, "Fate Native Room | Load failed");
-                    }
+                    const bool loaded = restore_session(save_path);
+                    SDL_SetWindowTitle(window, loaded ? "Fate Native Room | Snapshot restored" :
+                        "Fate Native Room | Load failed");
                 }
             }
         }

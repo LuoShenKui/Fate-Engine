@@ -203,3 +203,24 @@ std::array<float, 3> PhysicsWorld::PlayerFeet() const
     return {static_cast<float>(position.GetX()), static_cast<float>(position.GetY()) - player_half_height,
         static_cast<float>(position.GetZ())};
 }
+
+
+PlayerCheckpoint PhysicsWorld::CapturePlayerCheckpoint(float facing) const
+{
+    const auto velocity = player_->GetLinearVelocity();
+    return {PlayerFeet(),{velocity.GetX(),velocity.GetY(),velocity.GetZ()},facing};
+}
+
+void PhysicsWorld::ApplyPlayerCheckpoint(const PlayerCheckpoint& state)
+{
+    // Only called with a validated record and a live capsule, after syncing the
+    // restored doors. Ground/contact state belongs to the new physics world.
+    player_->SetPosition(JPH::RVec3(state.feet[0],state.feet[1]+player_half_height,state.feet[2]));
+    player_->SetLinearVelocity(JPH::Vec3(state.velocity[0],state.velocity[1],state.velocity[2]));
+    player_input_ = JPH::Vec3::sZero();
+    player_jump_ = false;
+    player_->RefreshContacts(system_.GetDefaultBroadPhaseLayerFilter(moving_layer),
+        system_.GetDefaultLayerFilter(moving_layer), {}, {}, scratch_);
+    player_motion_ = {state.velocity[0],state.velocity[2],
+        player_->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround};
+}

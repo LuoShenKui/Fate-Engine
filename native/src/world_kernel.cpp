@@ -2,6 +2,7 @@
 
 #include "app_paths.h"
 #include "native_project.h"
+#include "physics_world.h"
 
 #include <SDL3/SDL.h>
 #include <picosha2.h>
@@ -11,6 +12,7 @@
 #include <iostream>
 #include <string_view>
 #include <string>
+#include <stdexcept>
 
 namespace
 {
@@ -173,9 +175,9 @@ bool VerifyWorldKernel(WorldKernel& kernel, bool initially_locked)
     return IsOk(kernel.Request({{"op", "restore"}, {"snapshot", initial.at("snapshot")}}));
 }
 
-bool WorldKernel::Save(const std::filesystem::path& path)
+bool WorldKernel::Save(const std::filesystem::path& path, const PlayerCheckpoint* player)
 {
-    if (path.empty() || layout_identity_.empty()) return false;
+    if (path.empty() || layout_identity_.empty() || (player && !ValidPlayerCheckpoint(*player))) return false;
     const auto response = Request({{"op", "snapshot"}});
     if (!IsOk(response))
     {
@@ -184,8 +186,10 @@ bool WorldKernel::Save(const std::filesystem::path& path)
     auto pending = path;
     pending += "." + std::to_string(SDL_GetPerformanceCounter()) + ".pending";
     std::ofstream file(pending, std::ios::binary);
-    const json record{{"format","fate.native.world-save.v1"},{"layout_sha256",layout_identity_},
-        {"snapshot",response.at("snapshot")}};
+    json record{{"format", player ? "fate.native.world-save.v2" : "fate.native.world-save.v1"},
+        {"layout_sha256",layout_identity_},{"snapshot",response.at("snapshot")}};
+    if (player)
+        record["player"] = {{"feet_m",player->feet},{"velocity_mps",player->velocity},{"facing_rad",player->facing}};
     file << record.dump(2) << '\n';
     file.close();
     if (!file)
@@ -197,7 +201,7 @@ bool WorldKernel::Save(const std::filesystem::path& path)
     return !error;
 }
 
-bool WorldKernel::Load(const std::filesystem::path& path)
+bool WorldKernel::Load(const std::filesystem::path& path, PlayerCheckpoint* player)
 {
     std::error_code io_error;
     if (layout_identity_.empty() || path.empty() ||
@@ -207,13 +211,108 @@ bool WorldKernel::Load(const std::filesystem::path& path)
     const auto record = json::parse(file, nullptr, false);
     if (!record.is_object()) return false;
     const auto format = record.find("format"), layout = record.find("layout_sha256"), body = record.find("snapshot");
-    if (format == record.end() || *format != "fate.native.world-save.v1" ||
+    const auto expected_format = player ? "fate.native.world-save.v2" : "fate.native.world-save.v1";
+    if (format == record.end() || *format != expected_format ||
         layout == record.end() || *layout != layout_identity_ || body == record.end() || !body->is_object())
     {
         std::cerr << "World save is not from this native Recipe layout. It was not applied.\n";
         return false;
     }
-    return IsOk(Request({{"op", "restore"}, {"snapshot", *body}}));
+    PlayerCheckpoint parsed;
+    if (player)
+    {
+        try
+        {
+            const auto& fields = record.at("player");
+            const auto vector = [&](const char* key)
+            {
+                const auto& value = fields.at(key);
+                if (!value.is_array() || value.size() != 3 ||
+                    !std::ranges::all_of(value,[](const json& n){ return n.is_number(); }))
+                    throw std::runtime_error("invalid player vector");
+                return value.get<std::array<float,3>>();
+            };
+            if (!fields.at("facing_rad").is_number()) return false;
+            parsed = {vector("feet_m"),vector("velocity_mps"),fields.at("facing_rad").get<float>()};
+            if (!ValidPlayerCheckpoint(parsed)) return false;
+        }
+        catch (const std::exception&) { return false; }
+    }
+    if (!IsOk(Request({{"op", "restore"}, {"snapshot", *body}}))) return false;
+    if (player) *player = parsed;
+    return true;
+}
+
+namespace
+{
+bool VerifyPlayerCheckpoint(const NativeProject& project, const std::filesystem::path& old_path, bool initially_locked)
+{
+    if (!project.player_spawn) return true;
+    auto path = old_path;
+    path += ".player";
+    auto invalid = old_path;
+    invalid += ".invalid-player";
+    PlayerCheckpoint expected;
+    json snapshot;
+    {
+        WorldKernel first;
+        PhysicsWorld physics;
+        if (!first.Start(project) || !physics.AddPlayer(project.geometry,*project.player_spawn)) return false;
+        if (initially_locked && !IsOk(first.Request({{"op","toggle_lock"},{"door",0}}))) return false;
+        if (!IsOk(first.Request({{"op","interact"},{"door",0},{"actor","player-save-test"}}))) return false;
+        for (int step = 0; step < 25 && !physics.ReadPlayerMotion().grounded; ++step)
+            if (!physics.Advance(PhysicsWorld::fixed_step)) return false;
+        if (!physics.ReadPlayerMotion().grounded)
+        {
+            std::cerr << "Player-save fixture did not settle on the authored floor.\n";
+            return false;
+        }
+        for (int step = 0; step < 10; ++step)
+        {
+            physics.SetPlayerInput(0.F,1.F,step == 0);
+            if (!physics.Advance(PhysicsWorld::fixed_step)) return false;
+        }
+        expected = physics.CapturePlayerCheckpoint(1.25F);
+        snapshot = first.Request({{"op","snapshot"}});
+        if (!IsOk(snapshot) || expected.feet[2] <= (*project.player_spawn)[2] + 0.15F ||
+            std::abs(expected.velocity[1]) < 0.1F || !first.Save(path,&expected))
+        {
+            std::cerr << "Moving/jumping capsule checkpoint failed: "
+                << expected.feet[1] << ',' << expected.feet[2] << " vy=" << expected.velocity[1] << '\n';
+            return false;
+        }
+        std::ifstream recorded(path,std::ios::binary);
+        auto damaged = json::parse(recorded,nullptr,false);
+        if (!damaged.is_object()) return false;
+        damaged["player"]["feet_m"] = json::array({1.0,2.0,"invalid"});
+        std::ofstream output(invalid,std::ios::binary);
+        output << damaged.dump();
+        output.close();
+        if (!output) return false;
+    }
+    WorldKernel second;
+    PhysicsWorld physics;
+    if (!second.Start(project) || !physics.AddPlayer(project.geometry,*project.player_spawn)) return false;
+    const auto before = second.Request({{"op","snapshot"}});
+    const auto unmodified = physics.CapturePlayerCheckpoint(0.F);
+    PlayerCheckpoint record = unmodified;
+    if (!IsOk(before) || before == snapshot || second.Load(invalid,&record) || second.Load(old_path,&record) ||
+        second.Request({{"op","snapshot"}}) != before || record.feet != unmodified.feet ||
+        record.velocity != unmodified.velocity || record.facing != unmodified.facing ||
+        !second.Load(path,&record) || second.Request({{"op","snapshot"}}) != snapshot) return false;
+    const auto door = std::find_if(project.bricks.begin(),project.bricks.end(),[](const auto& b){return b.locked.has_value();});
+    if (door == project.bricks.end() || !physics.SetDoorPose(PoseFromDoorHinge(door->position,true))) return false;
+    physics.ApplyPlayerCheckpoint(record);
+    const auto actual = physics.CapturePlayerCheckpoint(record.facing);
+    for (std::size_t i = 0; i < actual.feet.size(); ++i)
+        if (std::abs(actual.feet[i]-expected.feet[i]) > 1e-5F) return false;
+    if (actual.velocity != expected.velocity || actual.facing != expected.facing ||
+        !physics.Advance(PhysicsWorld::fixed_step) ||
+        (actual.velocity[1] > 0 ? physics.PlayerFeet()[1] <= actual.feet[1] :
+            physics.PlayerFeet()[1] >= actual.feet[1])) return false;
+    std::cout << "New physics world and Rust process recovered Jolt capsule position, motion and facing; malformed and older playerless records did not apply.\n";
+    return true;
+}
 }
 
 bool VerifyWorldSave(const NativeProject& project, const std::filesystem::path& path, bool initially_locked)
@@ -251,7 +350,7 @@ bool VerifyWorldSave(const NativeProject& project, const std::filesystem::path& 
     if (!IsOk(before) || different.Load(path) || different.Request({{"op","snapshot"}}) != before)
         return false;
     std::cout << "Same-length but changed layout was rejected without mutating the world.\n";
-    return true;
+    return VerifyPlayerCheckpoint(project,path,initially_locked);
 }
 
 std::filesystem::path WorldSavePath(const char* project_file)
