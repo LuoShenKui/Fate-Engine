@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 from pathlib import Path
 import struct
 import subprocess
@@ -17,7 +18,27 @@ def capture(runtime, project, out, *, expected=True):
         return
     data = json.loads((out/"look-review.json").read_text(encoding="utf-8"))
     assert data["schema"] == "fate.native.look-review.v1"
-    assert data["renderer"] == "Vulkan offscreen" and len(data["scene_sha256"]) == 64
+    assert data["renderer"] == "Vulkan offscreen"
+    authored_at = Path(project)
+    authored = json.loads(authored_at.read_bytes())
+    sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+    scene_at = authored_at.parent/authored["asset_manifest"]
+    scene = json.loads(scene_at.read_bytes())
+    actor_at = authored_at.parent/authored["character"]["asset_manifest"]
+    actor = json.loads(actor_at.read_bytes())
+    assert data["scene_sha256"] == sha(scene_at.parent/scene["runtime"]["entry"])
+    assert data["character_sha256"] == sha(actor_at.parent/actor["runtime"]["entry"])
+    assert data["recipe_sha256"] == sha(authored_at.parent/authored["recipe"])
+    assert data["material_sha256"] == sha(authored_at.parent/authored["character"]["material_profile"]["path"])
+    motion = authored_at.parent/authored["character"]["motion"]["path"]
+    assert data["pose"] == {"kind":"sampled_motion",
+        "seconds":json.loads(motion.read_bytes())["duration_seconds"]/2,
+        "motion_sha256":sha(motion)}
+    presets = {}
+    for item in authored["fidelity"]["presets"]:
+        path = authored_at.parent/item["path"]
+        preset = json.loads(path.read_bytes())
+        presets[preset["id"]] = sha(path),sha(path.parent/preset["ramp"])
     assert len(data["images"]) == 6
     actual = {}
     for frame in data["images"]:
@@ -26,6 +47,9 @@ def capture(runtime, project, out, *, expected=True):
         assert list(struct.unpack(">II",png[16:24])) == frame["pixels"] == [640,480]
         key = frame["profile"],frame["camera"]
         assert key not in actual
+        assert (frame["preset_sha256"],frame["ramp_sha256"]) == presets[frame["profile"]]
+        assert all(len(frame[k])==3 and all(map(math.isfinite,frame[k])) for k in ("camera_eye","camera_target"))
+        assert frame["camera_eye"] != frame["camera_target"]
         digest = hashlib.sha256(png).hexdigest()
         assert digest == frame["sha256"]
         actual[key] = digest
