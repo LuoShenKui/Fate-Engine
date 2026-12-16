@@ -374,6 +374,10 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                         const auto head_name = input.at("head").get<std::string>();
                         const auto head = std::ranges::find(names,head_name);
                         CharacterFaceField field{};
+                        field.shadow_fill_luma = input.value("shadow_fill_luma",0.F);
+                        if (!std::isfinite(field.shadow_fill_luma) || field.shadow_fill_luma < 0.F ||
+                            field.shadow_fill_luma > 0.85F)
+                            throw std::runtime_error("Invalid face shadow fill luminance.");
                         field.parameters = {input.at("softness").get<float>(),input.at("seam").get<float>(),
                             input.at("shadow").get<float>(),input.at("light").get<float>()};
                         if (material.semantic != "Skin" || material.region != "Face" || head_name.empty() ||

@@ -266,7 +266,8 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
             bx::mtxMul(world_head,delta,model);
             const float facing = asset_->faces_negative_z ? -1.F : 1.F;
             const float front[4]{world_head[8]*facing,world_head[9]*facing,world_head[10]*facing,0};
-            const float right[4]{-world_head[0]*facing,-world_head[1]*facing,-world_head[2]*facing,0};
+            const float right[4]{-world_head[0]*facing,-world_head[1]*facing,-world_head[2]*facing,
+                d.face_field->shadow_fill_luma};
             bgfx::setUniform(face_field_,d.face_field->parameters.data());
             bgfx::setUniform(face_forward_,front);
             bgfx::setUniform(face_right_,right);

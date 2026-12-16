@@ -30,6 +30,7 @@ struct CharacterFaceField
     std::uint32_t image;
     std::uint32_t head;
     std::array<float,4> parameters; // threshold softness, mirror seam, shadow and light ramp coordinates
+    float shadow_fill_luma = 0.F;
 };
 
 struct CharacterMaterial

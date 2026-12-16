@@ -41,7 +41,16 @@ void main()
             edges[i] = u_rampStops[i].x;
             widths[i] = u_rampStops[i].y;
         }
-        color.rgb *= FateSampleRamp(d, derivative, int(u_rampOptions.x), u_rampColors, edges, widths, u_rampOptions.y);
+        vec3 ramp = FateSampleRamp(d, derivative, int(u_rampOptions.x), u_rampColors, edges, widths, u_rampOptions.y);
+        // Optional artist floor acts on the Face ramp multiplier only; the
+        // authored albedo, alpha and directional field stay independent.
+        if (u_characterOptions.w > 0.0 && u_characterFaceRight.w > 0.0)
+        {
+            float y = dot(ramp, vec3(0.2126,0.7152,0.0722));
+            float lift = saturate(max(0.0,u_characterFaceRight.w-y) / max(1.0-y,0.001));
+            ramp = mix(ramp,vec3(1.0),lift);
+        }
+        color.rgb *= ramp;
     }
     if (u_characterOptions.z > 0.0)
     {
