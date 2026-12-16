@@ -237,12 +237,28 @@ add_library(fate_native_project STATIC
     src/native_project.cpp
     src/native_edit_session.cpp
     src/native_recipe_save.cpp
+    src/native_skinned_character.cpp
     src/scene_geometry.cpp
 )
 target_include_directories(fate_native_project PUBLIC src)
 target_include_directories(fate_native_project SYSTEM PRIVATE
     "${cgltf_SOURCE_DIR}" "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_project PRIVATE picosha2)
+
+add_executable(fate_native_skinned_character_test tests/skinned_character_test.cpp)
+target_link_libraries(fate_native_skinned_character_test PRIVATE fate_native_project)
+add_test(NAME fate_native_skinned_character_weights COMMAND fate_native_skinned_character_test)
+add_test(NAME fate_native_skinned_character_import
+    COMMAND fate_native_skinned_character_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/skinned_triangle.glb")
+set(FATE_NATIVE_TEST_SHINO_VRM "" CACHE FILEPATH "Optional pinned CC0 Shino native character acceptance fixture")
+if(FATE_NATIVE_TEST_SHINO_VRM)
+    file(SHA256 "${FATE_NATIVE_TEST_SHINO_VRM}" fate_shino_actual)
+    if(NOT fate_shino_actual STREQUAL "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5")
+        message(FATAL_ERROR "The provided Shino fixture does not match the pinned source.")
+    endif()
+    add_test(NAME fate_native_skinned_character_shino
+        COMMAND fate_native_skinned_character_test "${FATE_NATIVE_TEST_SHINO_VRM}" --pinned-shino)
+endif()
 
 add_executable(fate_native_editor_test tests/edit_session_test.cpp)
 target_link_libraries(fate_native_editor_test PRIVATE fate_native_project)

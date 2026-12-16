@@ -1,0 +1,208 @@
+#include "native_skinned_character.h"
+#include <cgltf.h>
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <numeric>
+
+namespace
+{
+constexpr CharacterMatrix identity{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+constexpr std::size_t max_nodes = 65536, max_primitives = 4096, max_vertices = 4000000, max_indices = 12000000;
+
+bool Finite(const auto& values)
+{
+    return std::ranges::all_of(values, [](float value) { return std::isfinite(value); });
+}
+
+std::array<float, 3> TransformPoint(const CharacterMatrix& m, const std::array<float, 3>& p)
+{
+    return {m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],
+        m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],
+        m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]};
+}
+
+struct VertexStreams
+{
+    // Pointer identity is used only for the lifetime of the cgltf document.
+    using Key = std::array<std::size_t, 4>;
+    std::map<Key, std::uint32_t> ids;
+};
+bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf_primitive& source,
+    SkinnedCharacter& model, VertexStreams& streams, std::size_t& remaining_vertices, std::size_t& remaining_indices,
+    SkinnedPrimitive& result)
+{
+    const auto* pos = cgltf_find_accessor(&source, cgltf_attribute_type_position, 0);
+    const auto* joints = cgltf_find_accessor(&source, cgltf_attribute_type_joints, 0);
+    const auto* weights = cgltf_find_accessor(&source, cgltf_attribute_type_weights, 0);
+    if (source.type != cgltf_primitive_type_triangles || !source.indices || !pos || !joints || !weights ||
+        cgltf_find_accessor(&source, cgltf_attribute_type_joints, 1) ||
+        cgltf_find_accessor(&source, cgltf_attribute_type_weights, 1) ||
+        pos->type != cgltf_type_vec3 || pos->component_type != cgltf_component_type_r_32f ||
+        joints->type != cgltf_type_vec4 || weights->type != cgltf_type_vec4 ||
+        joints->normalized ||
+        (joints->component_type != cgltf_component_type_r_8u && joints->component_type != cgltf_component_type_r_16u) ||
+        (weights->component_type != cgltf_component_type_r_32f &&
+            (!weights->normalized || (weights->component_type != cgltf_component_type_r_8u &&
+                weights->component_type != cgltf_component_type_r_16u))) ||
+        !pos->count || pos->count != joints->count || pos->count != weights->count ||
+        !source.indices->count ||
+        source.indices->count % 3 || source.indices->count > remaining_indices ||
+        source.indices->is_sparse || !source.indices->buffer_view ||
+        source.indices->type != cgltf_type_scalar ||
+        (source.indices->component_type != cgltf_component_type_r_8u &&
+            source.indices->component_type != cgltf_component_type_r_16u &&
+            source.indices->component_type != cgltf_component_type_r_32u)) return false;
+
+    result.node = static_cast<std::uint32_t>(&node - data.nodes);
+    result.skin = static_cast<std::uint32_t>(node.skin - data.skins);
+    if (source.material)
+        result.material = static_cast<std::uint32_t>(source.material - data.materials);
+    const auto palette_size = model.skins[result.skin].size();
+    const VertexStreams::Key key{static_cast<std::size_t>(pos - data.accessors),
+        static_cast<std::size_t>(joints - data.accessors), static_cast<std::size_t>(weights - data.accessors), result.skin};
+    const auto [stream, inserted] = streams.ids.try_emplace(key, static_cast<std::uint32_t>(model.vertex_streams.size()));
+    result.vertex_stream = stream->second;
+    if (inserted)
+    {
+        if (pos->count > remaining_vertices) return false;
+        auto& vertices = model.vertex_streams.emplace_back(pos->count);
+        for (std::size_t i = 0; i < pos->count; ++i)
+        {
+            auto& v = vertices[i];
+            std::array<cgltf_uint, 4> j{};
+            if (!cgltf_accessor_read_float(pos, i, v.position.data(), 3) || !Finite(v.position) ||
+                !cgltf_accessor_read_uint(joints, i, j.data(), 4) ||
+                !cgltf_accessor_read_float(weights, i, v.weights.data(), 4) || !Finite(v.weights)) return false;
+            const auto total = std::accumulate(v.weights.begin(), v.weights.end(), 0.0F);
+            if (!std::isfinite(total) || total <= 0.0F || std::abs(total - 1.0F) > 0.02F) return false;
+            for (std::size_t k = 0; k < 4; ++k)
+            {
+                if (j[k] >= palette_size || v.weights[k] < 0) return false;
+                v.joints[k] = j[k];
+                v.weights[k] /= total;
+            }
+        }
+        remaining_vertices -= pos->count;
+    }
+    result.indices.reserve(source.indices->count);
+    for (std::size_t i = 0; i < source.indices->count; ++i)
+    {
+        const auto index = cgltf_accessor_read_index(source.indices, i);
+        if (index >= pos->count) return false;
+        result.indices.push_back(static_cast<std::uint32_t>(index));
+    }
+    remaining_indices -= source.indices->count;
+    return true;
+}
+}
+
+std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::string& error)
+{
+    const auto reject = [&](const char* reason) -> std::optional<SkinnedCharacter> {
+        error = reason;
+        return std::nullopt;
+    };
+    std::error_code io_error;
+    if (!path) return reject("Character file missing.");
+    const std::string source(path);
+    const std::filesystem::path filesystem_path(std::u8string(source.begin(), source.end()));
+    if (std::filesystem::file_size(filesystem_path, io_error) > 128U * 1024U * 1024U || io_error)
+        return reject("Character file missing or over the 128 MiB import budget.");
+    cgltf_options options{};
+    cgltf_data* raw = nullptr;
+    if (!path || cgltf_parse_file(&options, path, &raw) != cgltf_result_success)
+        return reject("Cannot parse embedded GLB character.");
+    const std::unique_ptr<cgltf_data, decltype(&cgltf_free)> data(raw, cgltf_free);
+    if (data->file_type != cgltf_file_type_glb || data->buffers_count != 1 || data->buffers[0].uri ||
+        !data->nodes_count || data->nodes_count > max_nodes || !data->skins_count ||
+        data->skins_count > max_primitives || data->materials_count > max_primitives ||
+        cgltf_load_buffers(&options, raw, path) != cgltf_result_success ||
+        cgltf_validate(raw) != cgltf_result_success) return reject("Unsupported embedded GLB or invalid glTF references.");
+    SkinnedCharacter model;
+    model.node_names.reserve(data->nodes_count);
+    model.node_parents.resize(data->nodes_count);
+    model.bind_local.resize(data->nodes_count);
+    model.bind_world.resize(data->nodes_count);
+    for (std::size_t i = 0; i < data->nodes_count; ++i)
+    {
+        const auto& node = data->nodes[i];
+        model.node_names.emplace_back(node.name ? node.name : "");
+        if (node.parent) model.node_parents[i] = static_cast<std::uint32_t>(node.parent - data->nodes);
+        cgltf_node_transform_local(&node, model.bind_local[i].data());
+        cgltf_node_transform_world(&node, model.bind_world[i].data());
+        if (!Finite(model.bind_local[i]) || !Finite(model.bind_world[i])) return reject("Invalid bind transform.");
+    }
+    model.skins.resize(data->skins_count);
+    std::size_t remaining_joints = max_nodes;
+    for (std::size_t i = 0; i < data->skins_count; ++i)
+    {
+        const auto& s = data->skins[i];
+        const auto* inverse = s.inverse_bind_matrices;
+        if (!s.joints_count || s.joints_count > remaining_joints ||
+            (inverse && (inverse->count != s.joints_count || inverse->type != cgltf_type_mat4 ||
+                inverse->component_type != cgltf_component_type_r_32f))) return reject("Invalid skin palette.");
+        remaining_joints -= s.joints_count;
+        for (std::size_t j = 0; j < s.joints_count; ++j)
+        {
+            SkinJoint joint{static_cast<std::uint32_t>(s.joints[j] - data->nodes), identity};
+            if (joint.node >= data->nodes_count ||
+                (inverse && (!cgltf_accessor_read_float(inverse, j, joint.inverse_bind.data(), 16) ||
+                    !Finite(joint.inverse_bind)))) return reject("Invalid joint or inverse bind transform.");
+            model.skins[i].push_back(joint);
+        }
+    }
+    for (std::size_t i = 0; i < data->materials_count; ++i)
+    {
+        const auto& m = data->materials[i];
+        const auto& color = m.pbr_metallic_roughness.base_color_factor;
+        CharacterMaterial result{m.name ? m.name : "", {color[0],color[1],color[2],color[3]}, {}, m.alpha_cutoff,
+            m.alpha_mode == cgltf_alpha_mode_mask ? CharacterMaterial::Alpha::Mask :
+            m.alpha_mode == cgltf_alpha_mode_blend ? CharacterMaterial::Alpha::Blend : CharacterMaterial::Alpha::Opaque};
+        if (const auto* texture = m.pbr_metallic_roughness.base_color_texture.texture)
+            result.base_texture = static_cast<std::uint32_t>(texture - data->textures);
+        if (!Finite(result.base_color) || !std::isfinite(result.alpha_cutoff)) return reject("Invalid material factor.");
+        model.materials.push_back(std::move(result));
+    }
+    VertexStreams streams;
+    std::size_t remaining_vertices = max_vertices, remaining_indices = max_indices;
+    for (std::size_t n = 0; n < data->nodes_count; ++n)
+    {
+        const auto& node = data->nodes[n];
+        if (!node.mesh || !node.skin) continue;
+        for (std::size_t p = 0; p < node.mesh->primitives_count; ++p)
+        {
+            SkinnedPrimitive primitive{};
+            if (model.primitives.size() >= max_primitives ||
+                !AppendPrimitive(*data, node, node.mesh->primitives[p], model, streams, remaining_vertices, remaining_indices, primitive))
+            {
+                error = "Unsupported or invalid skinned primitive " + std::to_string(p) +
+                    " at node " + std::to_string(n) + ".";
+                return std::nullopt;
+            }
+            model.primitives.push_back(std::move(primitive));
+        }
+    }
+    if (model.primitives.empty()) return reject("No skinned mesh.");
+    error.clear();
+    return model;
+}
+
+std::optional<std::array<float, 3>> SkinPosition(const SkinVertex& vertex,
+    std::span<const SkinJoint> palette, std::span<const CharacterMatrix> pose_world)
+{
+    std::array<float, 3> p{};
+    for (std::size_t i = 0; i < vertex.joints.size(); ++i)
+    {
+        if (vertex.joints[i] >= palette.size()) return std::nullopt;
+        const auto& joint = palette[vertex.joints[i]];
+        if (joint.node >= pose_world.size()) return std::nullopt;
+        const auto via_joint = TransformPoint(pose_world[joint.node], TransformPoint(joint.inverse_bind, vertex.position));
+        for (std::size_t channel = 0; channel < p.size(); ++channel)
+            p[channel] += via_joint[channel] * vertex.weights[i];
+    }
+    return Finite(p) ? std::optional(p) : std::nullopt;
+}

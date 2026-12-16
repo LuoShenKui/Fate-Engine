@@ -1,0 +1,62 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+using CharacterMatrix = std::array<float, 16>; // glTF column-major matrices.
+
+struct SkinJoint
+{
+    std::uint32_t node;
+    CharacterMatrix inverse_bind;
+};
+
+struct SkinVertex
+{
+    std::array<float, 3> position;
+    std::array<std::uint32_t, 4> joints;
+    std::array<float, 4> weights;
+};
+
+struct CharacterMaterial
+{
+    std::string name;
+    std::array<float, 4> base_color;
+    std::optional<std::uint32_t> base_texture;
+    float alpha_cutoff;
+    enum class Alpha { Opaque, Mask, Blend } alpha;
+};
+
+struct SkinnedPrimitive
+{
+    std::uint32_t node;
+    std::uint32_t skin;
+    std::optional<std::uint32_t> material;
+    std::uint32_t vertex_stream;
+    std::vector<std::uint32_t> indices;
+};
+
+struct SkinnedCharacter
+{
+    std::vector<std::string> node_names;
+    std::vector<std::optional<std::uint32_t>> node_parents;
+    std::vector<CharacterMatrix> bind_local;
+    std::vector<CharacterMatrix> bind_world;
+    std::vector<std::vector<SkinJoint>> skins;
+    std::vector<CharacterMaterial> materials;
+    std::vector<std::vector<SkinVertex>> vertex_streams;
+    std::vector<SkinnedPrimitive> primitives;
+};
+
+// First v1 importer slice: embedded GLB/VRM, indexed triangles, one four-weight palette.
+// Does not read external buffers or textures, evaluate morphs, or import animation yet.
+std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::string& error);
+
+// Compute a model/world-space position from a skin palette and current world-space
+// node poses. Geometry downstream must not apply the mesh node transform again.
+std::optional<std::array<float, 3>> SkinPosition(const SkinVertex& vertex,
+    std::span<const SkinJoint> palette, std::span<const CharacterMatrix> pose_world);
