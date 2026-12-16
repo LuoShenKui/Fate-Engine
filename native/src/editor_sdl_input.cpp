@@ -34,6 +34,7 @@ ImGuiKey GuiKey(SDL_Keycode key, SDL_Scancode code)
         case SDL_SCANCODE_LEFTBRACKET: return ImGuiKey_LeftBracket;
         case SDL_SCANCODE_RIGHTBRACKET: return ImGuiKey_RightBracket;
         case SDL_SCANCODE_F8: return ImGuiKey_F8;
+        case SDL_SCANCODE_F10: return ImGuiKey_F10;
         case SDL_SCANCODE_LCTRL: return ImGuiKey_LeftCtrl;
         case SDL_SCANCODE_RCTRL: return ImGuiKey_RightCtrl;
         case SDL_SCANCODE_LSHIFT: return ImGuiKey_LeftShift;

@@ -21,9 +21,11 @@ public:
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
+    CameraPlacement ObservationCamera() const;
 private:
     bool ReloadFromDisk(std::string& error);
     void RefreshRoutePreview();
+    void ToggleObservationCamera();
     struct AxisDrag
     {
         std::size_t step{}, axis{};
@@ -32,6 +34,14 @@ private:
         std::array<float,4> panel{};
     };
     std::optional<AxisDrag> drag_;
+    struct OrbitPreview
+    {
+        std::array<float,3> center{};
+        float yaw=0.48F, elevation=0.51F, range=4.6F;
+        std::optional<std::array<float,4>> grabbed_panel;
+    };
+    std::optional<OrbitPreview> orbit_;
+
     std::vector<NavigationMesh::Point> route_preview_;
     bool show_route_ = true;
     bool outline_inspector_open_ = false;

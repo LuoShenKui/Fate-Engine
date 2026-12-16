@@ -61,6 +61,7 @@ bool EditorWorkspace::ReloadFromDisk(std::string& error)
     scene_ = std::move(next_scene);
     editable_doors_ = std::move(doors);
     draft_ = {};
+    if (orbit_) orbit_->grabbed_panel.reset();
     // Bind profile pointers only once their final Project owner is in place.
     ApplyProjectFidelity(edit_.Project(),*scene_);
     RefreshRoutePreview();
@@ -79,10 +80,37 @@ void EditorWorkspace::RefreshRoutePreview()
     }
 }
 
+CameraPlacement EditorWorkspace::ObservationCamera() const
+{
+    if (!orbit_) return {};
+    const auto& o=*orbit_;
+    const auto level=o.range*std::cos(o.elevation);
+    return {{o.center[0]+level*std::sin(o.yaw),o.center[1]+o.range*std::sin(o.elevation),
+        o.center[2]+level*std::cos(o.yaw)},o.center,true};
+}
+
+void EditorWorkspace::ToggleObservationCamera()
+{
+    if (orbit_) { orbit_.reset(); return; }
+    const auto& project=edit_.Project();
+    OrbitPreview next;
+    if (const auto selected=edit_.SelectedStep(); selected && project.bricks[*selected].id=="fate.door.basic")
+        next.center=PoseFromDoorHinge(project.bricks[*selected].position,false).center;
+    else if (project.character)
+    {
+        next.center=project.character_position;
+        next.center[1]+=0.95F;
+        if (project.character->faces_negative_z) next.yaw+=3.141592654F;
+    }
+    else next.center[1]=0.6F;
+    orbit_=next;
+}
+
 void EditorWorkspace::Draw()
 {
     const auto dock = ImGui::DockSpaceOverViewport();
     ImGui::SetNextWindowDockID(dock, ImGuiCond_Once);
+    bool viewport_drawn=false;
     if (ImGui::Begin("Fate Scene"))
     {
         const bool reload_key = ImGui::Shortcut(ImGuiKey_F8,ImGuiInputFlags_RouteGlobal);
@@ -95,6 +123,14 @@ void EditorWorkspace::Draw()
             status_ = ReloadFromDisk(error) ? "Reloaded the verified Project." : error;
         }
         const auto& project = edit_.Project();
+        const bool toggle_view=ImGui::Shortcut(ImGuiKey_F10,ImGuiInputFlags_RouteGlobal);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(drag_.has_value());
+        const bool switch_camera=ImGui::Button(orbit_?"Orthographic##ObservationCamera":"Orbit view##ObservationCamera",{138,0});
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("F10. Orbit view: right-drag inside the scene; wheel zooms.");
+        if (!drag_ && (switch_camera || (toggle_view && !ImGui::IsAnyItemActive())))
+            ToggleObservationCamera();
         ImGui::TextUnformatted(project.recipe_id.c_str());
         ImGui::SameLine();
         ImGui::TextUnformatted(edit_.IsDirty() ? "Unsaved" : "Saved");
@@ -237,13 +273,15 @@ void EditorWorkspace::Draw()
         {
             const auto w = static_cast<std::uint32_t>(std::clamp(size.x * scale.x, 1.0F, float(limit)));
             const auto h = static_cast<std::uint32_t>(std::clamp(size.y * scale.y, 1.0F, float(limit)));
+            scene_->SetCamera(ObservationCamera());
             const auto texture = scene_->SubmitViewport(viewport_, w, h);
             if (bgfx::isValid(texture))
             {
                 const bool flip = bgfx::getCaps()->originBottomLeft;
                 // Claim this press as a viewport item; otherwise ImGui can
                 // interpret a drag on the display-only image as window movement.
-                ImGui::InvisibleButton("##FateViewport",size,ImGuiButtonFlags_MouseButtonLeft);
+                ImGui::InvisibleButton("##FateViewport",size,ImGuiButtonFlags_MouseButtonLeft|ImGuiButtonFlags_MouseButtonRight);
+                viewport_drawn=true;
                 const auto mouse = ImGui::GetMousePos();
                 const auto corner = ImGui::GetItemRectMin();
                 const auto end = ImGui::GetItemRectMax();
@@ -252,7 +290,29 @@ void EditorWorkspace::Draw()
                 const std::array panel{corner.x,corner.y,end.x,end.y};
                 const bool inside = mouse.x >= corner.x && mouse.y >= corner.y &&
                     mouse.x < end.x && mouse.y < end.y;
-                const bool clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left);
+                const bool focused=ImGui::IsWindowFocused();
+                const bool hovered=inside && ImGui::IsItemHovered();
+                const bool clicked=ImGui::IsItemClicked(ImGuiMouseButton_Left) &&
+                    !(orbit_ && orbit_->grabbed_panel);
+                if (orbit_)
+                {
+                    auto& o=*orbit_;
+                    auto& io=ImGui::GetIO();
+                    if (o.grabbed_panel && (!inside || *o.grabbed_panel!=panel || !focused ||
+                            !ImGui::IsMouseDown(ImGuiMouseButton_Right) || ImGui::IsKeyPressed(ImGuiKey_Escape)))
+                        o.grabbed_panel.reset();
+                    if (!drag_ && hovered && focused && ImGui::IsItemClicked(ImGuiMouseButton_Right))
+                        o.grabbed_panel=panel;
+                    else if (o.grabbed_panel)
+                    {
+                        o.yaw=std::remainder(o.yaw-io.MouseDelta.x*0.009F,6.283185307F);
+                        o.elevation=std::clamp(o.elevation+io.MouseDelta.y*0.009F,-0.10F,1.30F);
+                    }
+                    if (!drag_ && hovered && focused && io.MouseWheel!=0.F)
+                        o.range=std::clamp(o.range*std::exp(-std::clamp(io.MouseWheel,-2.F,2.F)*0.14F),0.8F,18.F);
+                    // Apply the update on the following draw so overlays and
+                    // hit tests below still use the exact submitted matrices.
+                }
                 bool consumed = drag_.has_value();
                 if (drag_)
                 {
@@ -338,6 +398,7 @@ void EditorWorkspace::Draw()
         }
     }
     ImGui::End();
+    if (!viewport_drawn && orbit_) orbit_->grabbed_panel.reset();
     if (close_requested_ && edit_.IsDirty()) ImGui::OpenPopup("Unsaved Recipe");
     close_requested_ = false;
     if (ImGui::BeginPopupModal("Unsaved Recipe", nullptr, ImGuiWindowFlags_AlwaysAutoResize))

@@ -16,6 +16,158 @@
 
 namespace
 {
+bool VerifyObservationCamera(const char* path)
+{
+    std::string error;
+    auto edit=NativeEditSession::Open(path,error);
+    if (!edit || !edit->Project().character || edit->Project().bricks.empty()) return false;
+    const auto room=edit->Project().scene_runtime_sha256, recipe=edit->Project().recipe_sha256;
+    const auto original_door=edit->Project().bricks.front().position;
+    ImGui::CreateContext();
+    const auto verify=[&] {
+        EditorImguiRenderer gui;
+        EditorWorkspace workspace(*edit);
+        auto& io=ImGui::GetIO();
+        io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;
+        io.IniFilename=nullptr;
+        io.DisplaySize={720,460};
+        SceneViewportTarget composite;
+        if (!gui.Initialize() || !workspace.Initialize()) return false;
+
+        struct Panel { float x{},y{},right{},bottom{}; bgfx::TextureHandle texture=BGFX_INVALID_HANDLE; };
+        Panel panel;
+        const auto draw=[&] (std::vector<std::uint32_t>* pixels=nullptr) {
+            ImGui::NewFrame();
+            workspace.Draw();
+            ImGui::Render();
+            panel={};
+            auto w=std::uint16_t(io.DisplaySize.x),h=std::uint16_t(io.DisplaySize.y);
+            if (!composite.Resize(w,h)) return false;
+            bgfx::setViewFrameBuffer(4,composite.Framebuffer());
+            if (!gui.Submit(*ImGui::GetDrawData(),4,w,h)) return false;
+            for (const auto* list : ImGui::GetDrawData()->CmdLists)
+            for (const auto& cmd : list->CmdBuffer)
+            {
+                const auto id=cmd.GetTexID();
+                const auto payload=id&0xffff;
+                if (!payload) continue;
+                const bgfx::TextureHandle handle{static_cast<std::uint16_t>(payload-1)};
+                if (EditorImguiRenderer::TextureId(handle,true)!=id || !cmd.ElemCount) continue;
+                float left=INFINITY,top=INFINITY,right=-INFINITY,bottom=-INFINITY;
+                for (unsigned k=0;k<cmd.ElemCount;++k)
+                {
+                    const auto& v=list->VtxBuffer[cmd.VtxOffset+list->IdxBuffer[cmd.IdxOffset+k]];
+                    left=std::min(left,v.pos.x); right=std::max(right,v.pos.x);
+                    top=std::min(top,v.pos.y); bottom=std::max(bottom,v.pos.y);
+                }
+                panel={left,top,right,bottom,handle};
+            }
+            if (!pixels) { bgfx::frame(); return true; }
+            if (!bgfx::isValid(panel.texture)) { std::cerr << "No tagged viewport texture to capture.\n"; return false; }
+            w=std::uint16_t(panel.right-panel.x); h=std::uint16_t(panel.bottom-panel.y);
+            if (!w || !h) return false;
+            const auto copy=bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,
+                BGFX_TEXTURE_READ_BACK|BGFX_TEXTURE_BLIT_DST);
+            if (!bgfx::isValid(copy)) return false;
+            bgfx::blit(5,{.handle=copy},{.handle=panel.texture});
+            bgfx::frame();
+            pixels->resize(std::size_t(w)*h);
+            const auto ready=bgfx::read({.handle=copy},pixels->data());
+            if (ready!=UINT32_MAX) while (bgfx::frame()<ready) {}
+            bgfx::destroy(copy);
+            return ready!=UINT32_MAX;
+        };
+        const auto key=[&] (SDL_Scancode code,SDL_Keycode keycode) {
+            SDL_Event e{};
+            e.type=SDL_EVENT_KEY_DOWN; e.key.windowID=1; e.key.scancode=code; e.key.key=keycode;
+            if (!QueueEditorInput(e,1) || !draw()) return false;
+            e.type=SDL_EVENT_KEY_UP;
+            return QueueEditorInput(e,1) && draw();
+        };
+        const auto mouse=[&] (SDL_EventType type, float x,float y,std::uint8_t button=SDL_BUTTON_RIGHT) {
+            SDL_Event e{};
+            e.type=type;
+            if (type==SDL_EVENT_MOUSE_MOTION) { e.motion.windowID=1; e.motion.x=x; e.motion.y=y; }
+            else { e.button.windowID=1;e.button.x=x;e.button.y=y;e.button.button=button; }
+            return QueueEditorInput(e,1) && draw();
+        };
+        const auto diff=[](const auto& a,const auto& b) {
+            std::size_t altered=0;
+            if (a.size()!=b.size()) return altered;
+            for (std::size_t i=0;i<a.size();++i) altered+=a[i]!=b[i];
+            return altered;
+        };
+        const auto reject=[](const char* step) {
+            std::cerr << "Observation camera gate failed: " << step << '\n';
+            return false;
+        };
+        std::vector<std::uint32_t> top, initial, rotated, restored;
+        if (!draw() || !draw() || !key(SDL_SCANCODE_F8,SDLK_F8) || !draw(&top) || workspace.ObservationCamera().follow ||
+            !key(SDL_SCANCODE_F10,SDLK_F10) || !draw(&initial)) return reject("initial F8, viewport or F10");
+        const auto orbit=workspace.ObservationCamera();
+        if (!orbit.follow || diff(top,initial)<100) return reject("switch or initial color/size");
+        const auto x=(panel.x+panel.right)*0.5F,y=(panel.y+panel.bottom)*0.5F;
+        if (!mouse(SDL_EVENT_MOUSE_MOTION,x,y) || !mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,x,y) ||
+            !mouse(SDL_EVENT_MOUSE_MOTION,x+42,y+11) || !draw(&rotated) ||
+            workspace.ObservationCamera().eye==orbit.eye || diff(initial,rotated)<100) return reject("right drag");
+        if (!mouse(SDL_EVENT_MOUSE_MOTION,-30,-30)) return reject("leave");
+        const auto outside=workspace.ObservationCamera().eye;
+        if (!mouse(SDL_EVENT_MOUSE_MOTION,x,y) || workspace.ObservationCamera().eye!=outside ||
+            !mouse(SDL_EVENT_MOUSE_BUTTON_UP,x,y)) return reject("gesture release/leave/focus");
+        if (!mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,x,y)) return reject("right press again");
+        SDL_Event focus{}; focus.type=SDL_EVENT_WINDOW_FOCUS_LOST;focus.window.windowID=1;
+        if (!QueueEditorInput(focus,1) || !draw()) return reject("focus lost");
+        focus.type=SDL_EVENT_WINDOW_FOCUS_GAINED;
+        if (!QueueEditorInput(focus,1) || !draw() || !mouse(SDL_EVENT_MOUSE_MOTION,x+25,y) ||
+            workspace.ObservationCamera().eye!=outside || !mouse(SDL_EVENT_MOUSE_BUTTON_UP,x,y)) return reject("gesture release/leave/focus");
+        SDL_Event wheel{}; wheel.type=SDL_EVENT_MOUSE_WHEEL;wheel.wheel.windowID=1;wheel.wheel.y=1.F;
+        if (!QueueEditorInput(wheel,1) || !draw() || workspace.ObservationCamera().eye==outside) return reject("wheel");
+
+        // A free rotation may put the prop behind the camera. Return to the
+        // standard orbit composition and validate a new aspect, then pick.
+        if (!key(SDL_SCANCODE_F10,SDLK_F10) || workspace.ObservationCamera().follow ||
+            !key(SDL_SCANCODE_F10,SDLK_F10) || !workspace.ObservationCamera().follow)
+            return reject("reset orbit for pick");
+        io.DisplaySize={640,400};
+        if (!draw() || !draw() || !bgfx::isValid(panel.texture)) return reject("resized viewport");
+        const auto width=std::uint16_t(panel.right-panel.x),height=std::uint16_t(panel.bottom-panel.y);
+        SceneRenderer projection;
+        const auto& project=edit->Project();
+        if (!projection.Initialize(project.geometry,false) ||
+            !projection.SetDoorPose(PoseFromDoorHinge(project.bricks.front().position,false))) return reject("pick renderer");
+        projection.SetCamera(workspace.ObservationCamera());
+        std::optional<std::array<float,2>> hit;
+        for (int row=2;row<94 && !hit;++row)
+        for (int col=2;col<94 && !hit;++col)
+        {
+            const auto can_pick=[&](float x,float y) {
+                return projection.PickViewportDoor(project.geometry,width,height,x/96.F,y/96.F).has_value();
+            };
+            if (can_pick(col,row) && can_pick(col+1,row) && can_pick(col-1,row) &&
+                can_pick(col,row+1) && can_pick(col,row-1))
+                hit=std::array{panel.x+width*col/96.F,panel.y+height*row/96.F};
+        }
+        if (!hit) return reject("no visible door in resized perspective");
+        if (!mouse(SDL_EVENT_MOUSE_MOTION,(*hit)[0],(*hit)[1]) ||
+            !mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,(*hit)[0],(*hit)[1],SDL_BUTTON_LEFT) ||
+            !mouse(SDL_EVENT_MOUSE_BUTTON_UP,(*hit)[0],(*hit)[1],SDL_BUTTON_LEFT) || edit->SelectedStep()!=0)
+            return reject("visible door did not select through resized panel");
+        if (!key(SDL_SCANCODE_F8,SDLK_F8) || !workspace.ObservationCamera().follow ||
+            edit->SelectedStep() || !key(SDL_SCANCODE_F10,SDLK_F10) || workspace.ObservationCamera().follow) return reject("reload preserve / F10 fallback");
+        // A clean reopen gives the same authored state; compare viewport
+        // bytes after matching the original reload banner and aspect.
+        io.DisplaySize={720,460};
+        if (!draw() || !draw(&restored) || top!=restored || edit->IsDirty() || edit->Project().recipe_sha256!=recipe ||
+            edit->Project().scene_runtime_sha256!=room || edit->Project().bricks.front().position!=original_door) return reject("orthographic bytes or authored data restored");
+        std::cout << "SDL orbit: perspective pixels=" << diff(top,initial) << ", right-drag pixels=" << diff(initial,rotated)
+            << ", exact orthographic restore, wheel zoom, focus/leave and resized left-pick passed; Recipe unchanged.\n";
+        return true;
+    };
+    const auto ok=verify();
+    ImGui::DestroyContext();
+    return ok;
+}
+
 bool VerifyCharacterReload(const char* path,const char* manifest_path,const char* replacement_path)
 {
     std::string error;
@@ -461,20 +613,21 @@ int main(int argc, char** argv)
     const bool route_invalid = argc == 3 && std::string_view(argv[2]) == "--route-unreachable";
     const bool outline_controls = argc == 3 && std::string_view(argv[2]) == "--outline-controls";
     const bool character_reload=argc==5 && std::string_view(argv[2])=="--character-reload";
-    if (argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
+    const bool orbit=argc==3 && std::string_view(argv[2])=="--observation-camera";
+    if (!orbit && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
     const bool ok = bgfx::getRendererType() == init.type &&
-        (character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
+        (orbit ? VerifyObservationCamera(argv[1]) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
             outline_controls ? VerifyOutlineControls(argv[1]) :
             ((route_overlay || route_invalid) ? VerifyRouteOverlay(argv[1],route_overlay) : Verify(argv[1],check_save)));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(4);
     bgfx::resetView(5);
     bgfx::shutdown();
-    if (ok && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
+    if (ok && !orbit && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
         ? "Actual editor workspace: SDL shortcuts undo, redo, save and reopen the staged original Recipe.\n"
         : "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n");
     return ok ? 0 : 3;
