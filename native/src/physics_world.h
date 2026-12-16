@@ -86,3 +86,5 @@ private:
     std::vector<JPH::BodyID> doors_;
     double accumulator_ = 0.0;
 };
+
+bool VerifyNavigatorDoorCollision(const SceneGeometry& geometry);

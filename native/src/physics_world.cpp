@@ -12,6 +12,9 @@
 #include <Jolt/RegisterTypes.h>
 
 #include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <numbers>
 
 namespace
 {
@@ -268,4 +271,39 @@ void PhysicsWorld::ApplyPlayerCheckpoint(const PlayerCheckpoint& state)
         system_.GetDefaultLayerFilter(moving_layer), {}, {}, scratch_);
     player_motion_ = {state.velocity[0],state.velocity[2],
         player_->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround};
+}
+
+bool VerifyNavigatorDoorCollision(const SceneGeometry& geometry)
+{
+    NavigationMesh mesh;
+    PhysicsWorld physics;
+    constexpr auto crosswise = std::numbers::pi_v<float>/2.F;
+    if (!mesh.Bake(geometry.positions,geometry.triangles) ||
+        !physics.AddNavigator(geometry,mesh,{1.5F,0.F,0.9F},{7.5F,0.F,0.9F}) ||
+        !physics.SetDoorPose({{4.5F,1.F,0.9F},crosswise})) return false;
+    float step_max = 0.F;
+    auto past = physics.NavigatorFeet();
+    const auto advance = [&](unsigned steps)
+    {
+        for (unsigned i = 0; i < steps; ++i)
+        {
+            if (!physics.Advance(PhysicsWorld::fixed_step)) return false;
+            const auto feet = physics.NavigatorFeet();
+            step_max = std::max(step_max,std::hypot(feet[0]-past[0],feet[2]-past[2]));
+            past = feet;
+        }
+        return true;
+    };
+    if (!advance(220)) return false;
+    const auto stopped = physics.NavigatorFeet()[0];
+    // Keep the same door body and rotate it clear of the route as an engine
+    // obstacle change. Steering never changes the capsule's world position directly.
+    if (stopped < 3.8F || stopped > 4.3F || physics.NavigatorArrived() ||
+        !physics.SetDoorPose({{4.5F,1.F,1.9F},0.F}) || !advance(180)) return false;
+    const auto end = physics.NavigatorFeet();
+    if (!physics.NavigatorArrived() || std::hypot(end[0]-7.5F,end[2]-0.9F) > 0.2F ||
+        step_max > 0.05F) return false;
+    std::cout << "Scene navigator stopped at x=" << stopped << " against Jolt door; after clearing the same body: "
+        << end[0] << '/' << end[2] << ", largest step " << step_max << " m.\n";
+    return true;
 }

@@ -212,6 +212,9 @@ add_test(NAME fate_native_project_load
 add_test(NAME fate_native_world_kernel
     COMMAND fate_native_room --check-world "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
 
+add_test(NAME fate_native_navigator_obstacle
+    COMMAND fate_native_room --check-navigator "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+
 add_test(NAME fate_native_disk_snapshot
     COMMAND fate_native_room --check-save "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json"
         "${CMAKE_CURRENT_BINARY_DIR}/verified-world.snapshot.json")

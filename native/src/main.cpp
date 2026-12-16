@@ -2,6 +2,7 @@
 #include "native_session.h"
 #include "native_window.h"
 #include "scene_geometry.h"
+#include "physics_world.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -54,7 +55,7 @@ int main(int argc, char** argv)
     }
     const bool check_save = argc == 4 && mode == "--check-save";
     const bool project_mode = headless_smoke || check_save || (project_file != nullptr &&
-        (mode == "--check-project" || mode == "--check-world" || mode == "--view-project" || mode == "--smoke-project"));
+        (mode == "--check-project" || mode == "--check-world" || mode == "--check-navigator" || mode == "--view-project" || mode == "--smoke-project"));
     const bool check_world = project_mode && mode == "--check-world";
     const bool view = (argc == 3 && mode == "--view-glb") || (project_mode && mode == "--view-project");
     const bool inspect = argc == 3 && mode == "--inspect-glb";
@@ -82,6 +83,12 @@ int main(int argc, char** argv)
             }
             std::cout << '\n';
         }
+        if (mode == "--check-navigator")
+        {
+            if (VerifyNavigatorDoorCollision(project->geometry)) return EXIT_SUCCESS;
+            std::cerr << "Native navigation obstacle acceptance failed.\n";
+            return EXIT_FAILURE;
+        }
         if (mode == "--check-project")
         {
             return EXIT_SUCCESS;
@@ -106,7 +113,7 @@ int main(int argc, char** argv)
     if (argc != 1 && !smoke_test && !view && !check_world && !check_save)
     {
         std::cerr << "Usage: fate_native_room [--smoke-test [navigation-fixture.glb] | --inspect-glb FILE.glb | --view-glb FILE.glb]\n"
-                     "       fate_native_room [--check-project | --check-world | --view-project | --smoke-project] PROJECT.json\n"
+                     "       fate_native_room [--check-project | --check-world | --check-navigator | --view-project | --smoke-project] PROJECT.json\n"
                      "       fate_native_room --smoke-project-headless PROJECT.json  (Vulkan)\n"
                      "       fate_native_room --edit-project PROJECT.json\n"
                      "       fate_native_room --check-save PROJECT.json SNAPSHOT.json\n";
