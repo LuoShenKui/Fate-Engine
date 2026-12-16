@@ -2,6 +2,7 @@
 #include <bimg/decode.h>
 #include <bx/allocator.h>
 #include <bx/math.h>
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -104,10 +105,10 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
         .add(bgfx::Attrib::Normal,3,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float).end();
     std::size_t budget = 256U*1024U*1024U;
-    for (const auto& p : asset.primitives)
+    for (std::size_t primitive = 0; primitive < asset.primitives.size(); ++primitive)
     {
+        const auto& p = asset.primitives[primitive];
         const auto* m = p.material ? &asset.materials[*p.material] : nullptr;
-        if (m && m->alpha == CharacterMaterial::Alpha::Blend) continue; // no transparent sorting in this slice
         auto texture = white_;
         std::uint32_t sampler_flags = 0;
         if (m && m->base_texture)
@@ -134,7 +135,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
         if (!bgfx::isValid(index)) return false;
         draws_.push_back({p.vertex_stream, static_cast<std::uint32_t>(p.indices.size()), index, texture,
             m ? m->base_color : std::array{1.F,1.F,1.F,1.F},
-            m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags});
+            m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags, m && m->alpha == CharacterMaterial::Alpha::Blend, primitive});
     }
     return !draws_.empty() && Update(asset.bind_world);
 #endif
@@ -160,26 +161,56 @@ bool CharacterGpu::Update(std::span<const CharacterMatrix> world)
             out.position = *position;
             out.uv = in.uv0.value_or(std::array{0.0F,0.0F});
         }
+        // Sort whole primitives in view depth using their current posed bounds.
+        for (auto& draw : draws_)
+        {
+            if (!draw.transparent || draw.stream != stream) continue;
+            auto min = buffer[asset_->primitives[draw.primitive].indices.front()].position;
+            auto max = min;
+            for (auto index : asset_->primitives[draw.primitive].indices)
+                for (std::size_t axis = 0; axis < 3; ++axis)
+                {
+                    min[axis] = std::min(min[axis],buffer[index].position[axis]);
+                    max[axis] = std::max(max[axis],buffer[index].position[axis]);
+                }
+            for (std::size_t axis = 0; axis < 3; ++axis)
+                draw.center[axis] = (min[axis]+max[axis])*0.5F;
+        }
         bgfx::update(streams_[stream], 0, bgfx::copy(buffer.data(),static_cast<std::uint32_t>(buffer.size()*sizeof(Vertex))));
     }
     return true;
 }
 
 void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position, float yaw,
+    const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent,
     const std::function<void(const float*)>& bind_ramp) const
 {
     float model[16];
     bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
-    for (const auto& d : draws_)
+    std::vector<const Draw*> ordered;
+    for (const auto& draw : draws_) if (draw.transparent == transparent) ordered.push_back(&draw);
+    if (transparent)
     {
-        const float options[4]{d.cutoff,0,0,0};
+        const auto depth = [&](const Draw* draw) {
+            const auto& p = draw->center;
+            const auto placed = bx::mul(bx::Vec3{p[0],p[1],p[2]},model);
+            return bx::dot(bx::sub(placed,{eye[0],eye[1],eye[2]}),{forward[0],forward[1],forward[2]});
+        };
+        std::stable_sort(ordered.begin(),ordered.end(),[&](auto a,auto b) { return depth(a) > depth(b); });
+    }
+    for (const auto* draw : ordered)
+    {
+        const auto& d = *draw;
+        const float options[4]{d.cutoff,transparent ? 1.0F : 0.0F,0,0};
         bgfx::setTransform(model);
         bgfx::setVertexBuffer(0,streams_[d.stream]);
         bgfx::setIndexBuffer(d.index,0,d.count);
         bgfx::setUniform(options_,options);
         bgfx::setTexture(0,sampler_,d.texture,d.sampler_flags);
         bind_ramp(d.color.data());
-        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_WRITE_Z|BGFX_STATE_DEPTH_TEST_LESS);
+        const auto depth_state = transparent ? BGFX_STATE_BLEND_FUNC_SEPARATE(BGFX_STATE_BLEND_SRC_ALPHA,
+            BGFX_STATE_BLEND_INV_SRC_ALPHA,BGFX_STATE_BLEND_ONE,BGFX_STATE_BLEND_INV_SRC_ALPHA) : BGFX_STATE_WRITE_Z;
+        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|depth_state);
         bgfx::submit(view,program_);
     }
 }

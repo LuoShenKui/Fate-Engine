@@ -34,6 +34,7 @@ public:
     bool SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player = false);
     void PlaceCharacter(std::array<float,3> position, float yaw);
     bool SetCharacterPose(std::span<const CharacterMatrix> pose);
+    void SetCharacterTransparencyEnabled(bool enabled) { character_transparency_enabled_ = enabled; }
     bool GapPixelsVerified() const;
     bool DoorPixelsVerified(bool open) const;
     bool SetDoorPose(const DoorPose& pose);
@@ -79,6 +80,7 @@ private:
     bgfx::UniformHandle outline_ink_ = BGFX_INVALID_HANDLE;
     CharacterGpu character_;
     bool draw_character_ = false;
+    bool character_transparency_enabled_ = true;
     bool character_represents_player_ = false;
     float character_yaw_{};
     std::array<float, 3> character_position_{};

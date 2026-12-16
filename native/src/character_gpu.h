@@ -14,6 +14,7 @@ public:
     bool Initialize(const SkinnedCharacter& asset);
     bool Update(std::span<const CharacterMatrix> world);
     void Submit(bgfx::ViewId view, const std::array<float, 3>& position, float yaw,
+        const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent,
         const std::function<void(const float*)>& bind_ramp) const;
 
 private:
@@ -25,6 +26,9 @@ private:
         std::array<float, 4> color;
         float cutoff;
         std::uint32_t sampler_flags;
+        bool transparent;
+        std::size_t primitive;
+        std::array<float,3> center{};
     };
     const SkinnedCharacter* asset_{};
     std::vector<Draw> draws_;

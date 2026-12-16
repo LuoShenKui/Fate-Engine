@@ -210,8 +210,14 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
         constexpr float door_color[]{0.875F, 0.5F, 0.125F, 1.0F};
         DrawBox(view, state, *door_, door_half_size, door_color, "Wood");
     }
-    if (display_scene && draw_character_)
-        character_.Submit(view, character_position_, character_yaw_, [this](const float* color) { BindColor(color, "Generic"); });
+    const auto eye = perspective ? camera_.eye : std::array{0.F,1.F,0.F};
+    const auto forward = perspective ? std::array{camera_.target[0]-camera_.eye[0],
+        camera_.target[1]-camera_.eye[1],camera_.target[2]-camera_.eye[2]} : std::array{0.F,-1.F,0.F};
+    const auto submit_character = [&](bool transparent) {
+        character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent,
+            [this](const float* color) { BindColor(color, "Generic"); });
+    };
+    if (display_scene && draw_character_) submit_character(false);
     if (player_ && ((display_scene && !character_represents_player_) || (!display_scene && camera_probe_)))
     {
         constexpr float player_color[]{0.85F, 0.32F, 0.88F, 1.0F};
@@ -225,6 +231,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
             DrawOutline(view, width, height, *player_, {player_radius, player_half_height, player_radius});
         }
     }
+    if (display_scene && draw_character_ && character_transparency_enabled_) submit_character(true);
 }
 
 void SceneRenderer::DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPose& pose,
