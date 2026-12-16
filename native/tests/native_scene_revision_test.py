@@ -46,15 +46,60 @@ def main(runtime, source):
             return json.loads(file.read_text())["layout_sha256"]
 
         baseline = layout(stage/"baseline.json")
-        updated = translate_far_tile(glb.read_bytes())
+        original = glb.read_bytes()
+        updated = translate_far_tile(original)
         glb.write_bytes(updated)
         rejected = run("--check-project",ok=False)
         assert "GLB checksum mismatch" in rejected.stderr
+        glb.write_bytes(original)
 
-        contract = json.loads(manifest.read_text())
-        # Keep the original asset ID; only declare the explicitly tested new input revision.
-        contract["runtime"]["sha256"] = hashlib.sha256(updated).hexdigest()
-        manifest.write_text(json.dumps(contract)+"\n",encoding="utf-8")
+        candidate = stage/"changed-room.glb"
+        candidate.write_bytes(updated)
+        command = [sys.executable, "-B", str(source/"native/import_scene_revision.py"),
+                   "--runtime", runtime, "--source", str(candidate), "--manifest", str(manifest),
+                   "--version", "0.1.1"]
+        def cook(*options, ok=True):
+            p = subprocess.run([*command,*options],text=True,capture_output=True,timeout=40)
+            assert (p.returncode == 0) == ok, p.stdout + p.stderr
+            return json.loads(p.stdout) if ok else p.stderr
+
+        previous = manifest.read_bytes()
+        preview = cook()
+        assert preview == cook() and manifest.read_bytes() == previous
+        assert not (fixtures/"scene-revisions").exists()
+        approve = ("--expect-manifest",preview["expected_manifest_sha256"],
+                   "--expect-input",preview["input_sha256"])
+        assert preview["input_sha256"] == hashlib.sha256(updated).hexdigest()
+
+        manifest.write_bytes(previous+b" ")
+        assert "manifest changed since preview" in cook(*approve,ok=False)
+        manifest.write_bytes(previous)
+        candidate.write_bytes(translate_far_tile(updated))
+        assert "input changed since preview" in cook(*approve,ok=False)
+        candidate.write_bytes(b"not a GLB")
+        assert "native importer rejected" in cook(ok=False)
+        candidate.write_bytes(updated)
+
+        restricted = json.loads(previous)
+        restricted["license"]["derivatives"] = False
+        manifest.write_text(json.dumps(restricted),encoding="utf-8")
+        assert "does not authorize" in cook(ok=False)
+        manifest.write_bytes(previous)
+        existing_payload = manifest.parent/preview["entry"]
+        existing_payload.parent.mkdir()
+        existing_payload.write_bytes(b"occupied wrong bytes")
+        assert "immutable revision" in cook(*approve,ok=False)
+        assert manifest.read_bytes() == previous and existing_payload.read_bytes() == b"occupied wrong bytes"
+        existing_payload.unlink()
+
+        assert cook(*approve) == preview
+        installed = json.loads(manifest.read_bytes())
+        prior = json.loads(previous)
+        assert installed["asset"]["id"] == prior["asset"]["id"]
+        assert installed["asset"]["version"] == "0.1.1" and existing_payload.read_bytes() == updated
+        for key in ("license","provenance","compatibility","semantic","dependencies"):
+            assert installed[key] == prior[key]
+        assert glb.read_bytes() == original
         run("--check-project")
         changed = layout(stage/"changed.json")
         assert baseline != changed == layout(stage/"rebuilt.json")
