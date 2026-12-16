@@ -49,15 +49,14 @@ bool Verify(const NativeProject& project)
     const auto rest = Capture(renderer,target);
     if (rest.size() != before.size()) return false;
 
-    auto pose = project.character->bind_world;
-    const auto& asset = *project.character;
-    const auto& primitive = asset.primitives.front();
-    const auto& sample = asset.vertex_streams[primitive.vertex_stream].front();
-    const auto influence = std::max_element(sample.weights.begin(), sample.weights.end()) - sample.weights.begin();
-    pose[asset.skins[primitive.skin][sample.joints[influence]].node][12] += 0.15F;
-    if (!renderer.SetCharacterPose(pose)) return false;
+    NativeCharacterMotion motion;
+    if (!project.character_motion || !motion.Initialize(*project.character,*project.character_motion) ||
+        !motion.SampleLoop(0.0F) || !renderer.SetCharacterPose(motion.WorldPose())) return false;
+    const auto start = Capture(renderer,target);
+    if (!motion.SampleLoop(0.5F) || !renderer.SetCharacterPose(motion.WorldPose())) return false;
     const auto altered = Capture(renderer,target);
-    if (!renderer.SetCharacterPose(asset.bind_world) || altered.size() != rest.size()) return false;
+    if (!motion.SampleLoop(1.0F) || !renderer.SetCharacterPose(motion.WorldPose()) ||
+        altered.size() != rest.size() || start.size() != rest.size()) return false;
     const auto restored = Capture(renderer,target);
     SceneRenderer door_only;
     const CameraPlacement camera{{p[0],p[1]+1.35F,p[2]+3.2F},{p[0],p[1]+0.83F,p[2]},true};
@@ -77,13 +76,13 @@ bool Verify(const NativeProject& project)
     for (std::size_t i = 0; i < rest.size(); ++i)
     {
         actor_pixels += before[i] != rest[i];
-        pose_pixels += altered[i] != rest[i];
+        pose_pixels += altered[i] != start[i];
         exposed += with_door_actor[i] != with_door_only[i];
         covered += before[i] != rest[i] && with_door_actor[i] == with_door_only[i];
     }
     std::cout << "Actor changed " << actor_pixels << " pixels, single-joint change " << pose_pixels
-        << " pixels, partially occluded=" << covered << ", still exposed=" << exposed << "; bind return identical=" << (rest == restored) << '\n';
-    return actor_pixels > 300 && pose_pixels > 30 && covered > 100 && exposed > 100 && exposed < actor_pixels && rest == restored;
+        << " pixels, partially occluded=" << covered << ", still exposed=" << exposed << "; bind return identical=" << (start == restored) << '\n';
+    return actor_pixels > 300 && pose_pixels > 30 && covered > 100 && exposed > 100 && exposed < actor_pixels && start == restored;
 }
 }
 

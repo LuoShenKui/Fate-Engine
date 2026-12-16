@@ -13,5 +13,8 @@ configure_file("${SHINO}" "${dir}/actor.vrm" COPYONLY)
 file(WRITE "${dir}/actor.asset.json" "{\"asset\":{\"id\":\"fate.asset.shino-fixture\"},\"runtime\":{\"format\":\"glb\",\"entry\":\"actor.vrm\",\"sha256\":\"${actual}\"},\"license\":{\"id\":\"CC0-1.0\"},\"compatibility\":{\"engine\":\">=0.1.0\",\"fate_asset_protocol\":\">=0.1 <0.2\"},\"dependencies\":[]}")
 file(READ "${dir}/navigation.project.json" project)
 string(JSON project SET "${project}" character "{\"asset_manifest\":\"actor.asset.json\",\"position_meters\":[3.4,0,0]}")
+file(SHA256 "${dir}/shino_arm_motion_receipt.json" motion_sha)
+string(JSON project SET "${project}" character motion
+    "{\"path\":\"shino_arm_motion_receipt.json\",\"sha256\":\"${motion_sha}\"}")
 file(WRITE "${dir}/actor.project.json" "${project}")
 execute_process(COMMAND "${TEST}" "${dir}/actor.project.json" COMMAND_ERROR_IS_FATAL ANY)

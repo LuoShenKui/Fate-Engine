@@ -21,6 +21,7 @@
 #include <iostream>
 #include <memory>
 #include <filesystem>
+#include <algorithm>
 #include <string_view>
 
 #include "native_session.h"
@@ -225,6 +226,17 @@ int RunNativeSession(
             far.at("event").at("payload").get<std::string>().ends_with("reason=out_of_trigger");
     }
 
+    NativeCharacterMotion motion;
+    float character_seconds = 0.0F;
+    const auto* clip = project && project->character_motion ? project->character_motion.get() : nullptr;
+    if (clip && (!project->character || !motion.Initialize(*project->character,*clip)))
+    {
+        std::cerr << "Character motion could not initialize on this rig.\n";
+        renderer.reset();
+        bgfx::shutdown();
+        quit_sdl();
+        return EXIT_FAILURE;
+    }
     PlayerCamera camera;
     constexpr int smoke_frame_count = 132;
     int smoke_frames = 0;
@@ -243,7 +255,7 @@ int RunNativeSession(
         });
     world.system<>("Present")
         .kind(flecs::PostFrame)
-        .run([&](flecs::iter&)
+        .run([&](flecs::iter& frame)
         {
             if (renderer)
             {
@@ -251,6 +263,14 @@ int RunNativeSession(
                 {
                     physics_ok = renderer->SetPlayerFeet(physics.PlayerFeet()) && physics_ok;
                     renderer->SetCamera(camera.Place(physics));
+                }
+                if (clip)
+                {
+                    physics_ok = motion.SampleLoop(character_seconds) &&
+                        renderer->SetCharacterPose(motion.WorldPose()) && physics_ok;
+                    const float delta = smoke_test ? static_cast<float>(PhysicsWorld::fixed_step) :
+                        std::clamp(static_cast<float>(frame.delta_time()),0.0F,0.1F);
+                    character_seconds = std::fmod(character_seconds + delta, clip->duration_seconds);
                 }
                 renderer->Submit(width, height, !headless_smoke);
                 renderer->EndFrame(bgfx::frame());

@@ -169,7 +169,6 @@ add_executable(fate_native_room
     src/app_paths.cpp
     src/native_session.cpp
     src/native_window.cpp
-    src/animation_pose.cpp
     src/animation_smoke.cpp
     src/audio_engine.cpp
     src/navigation_mesh.cpp
@@ -210,6 +209,11 @@ add_test(NAME fate_native_disk_snapshot
 add_library(fate_native_viewport STATIC src/scene_viewport_target.cpp)
 target_include_directories(fate_native_viewport PUBLIC src)
 target_link_libraries(fate_native_viewport PUBLIC bgfx)
+add_library(fate_native_character_motion STATIC src/native_character_motion.cpp src/animation_pose.cpp)
+target_include_directories(fate_native_character_motion PUBLIC src)
+target_link_libraries(fate_native_character_motion PUBLIC ozz_animation ozz_animation_offline)
+target_link_libraries(fate_native_room PRIVATE fate_native_character_motion)
+
 add_library(fate_native_scene_renderer STATIC src/scene_renderer.cpp src/character_gpu.cpp)
 target_link_libraries(fate_native_scene_renderer PUBLIC fate_native_viewport fate_native_project bx PRIVATE bimg_decode)
 
@@ -438,7 +442,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
         set_tests_properties(fate_native_vulkan_editor_play PROPERTIES TIMEOUT 60 LABELS graphics)
         if(FATE_NATIVE_TEST_SHINO_VRM)
             add_executable(fate_native_character_render_test tests/native_character_render_test.cpp)
-            target_link_libraries(fate_native_character_render_test PRIVATE fate_native_scene_renderer)
+            target_link_libraries(fate_native_character_render_test PRIVATE fate_native_scene_renderer fate_native_character_motion)
             add_test(NAME fate_native_vulkan_shino_render
                 COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                 "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-render-fixture"

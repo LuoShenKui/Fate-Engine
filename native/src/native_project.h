@@ -3,6 +3,7 @@
 #include "scene_geometry.h"
 #include "anime_ramp.h"
 #include "native_skinned_character.h"
+#include "native_character_motion.h"
 
 #include <array>
 #include <filesystem>
@@ -25,6 +26,7 @@ struct NativeProject
     std::vector<ProjectBrick> bricks;
     SceneGeometry geometry;
     std::shared_ptr<const SkinnedCharacter> character;
+    std::shared_ptr<const CharacterMotionClip> character_motion;
     std::array<float, 3> character_position{};
 };
 
