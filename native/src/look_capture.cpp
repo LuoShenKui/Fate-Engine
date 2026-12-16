@@ -1,0 +1,117 @@
+#include "look_capture.h"
+#include "native_project.h"
+#include "scene_renderer.h"
+
+#include <bimg/bimg.h>
+#include <bx/file.h>
+#include <json.hpp>
+#include <picosha2.h>
+
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <vector>
+
+namespace
+{
+using nlohmann::json;
+constexpr std::uint16_t width = 640, height = 480;
+
+bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
+    const std::filesystem::path& file,std::string& digest)
+{
+    const auto color = scene.SubmitViewport(viewport,width,height);
+    if (!bgfx::isValid(color)) return false;
+    const auto read = bgfx::createTexture2D(width,height,false,1,bgfx::TextureFormat::RGBA8,
+        BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_READ_BACK);
+    if (!bgfx::isValid(read)) return false;
+    bgfx::blit(SceneRenderer::viewport_view+1,{.handle=read},{.handle=color});
+    bgfx::frame();
+    std::vector<std::uint8_t> pixels(std::size_t(width)*height*4);
+    const auto ready = bgfx::read({.handle=read},pixels.data());
+    if (ready != UINT32_MAX) while (bgfx::frame() < ready) {}
+    bgfx::destroy(read);
+    if (ready == UINT32_MAX) return false;
+
+    bx::FileWriter writer;
+    bx::Error error;
+    const auto utf8 = file.u8string();
+    if (!bx::open(&writer,reinterpret_cast<const char*>(utf8.c_str()),false,&error)) return false;
+    const auto encoded = bimg::imageWritePng(&writer,width,height,std::uint32_t(width)*4,
+        pixels.data(),bimg::TextureFormat::RGBA8,bgfx::getCaps()->originBottomLeft,&error);
+    bx::close(&writer);
+    if (encoded <= 0 || !error.isOk()) return false;
+    std::ifstream input(file,std::ios::binary);
+    if (!input) return false;
+    digest = picosha2::hash256_hex_string(std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>());
+    return !input.bad();
+}
+}
+
+int CaptureNativeLooks(const NativeProject& project,const char* output_directory)
+{
+    if (!project.character || project.fidelity_profiles.empty())
+    {
+        std::cerr << "Look review needs a verified Project character and authored Fidelity presets.\n";
+        return EXIT_FAILURE;
+    }
+    const auto native_output = std::filesystem::path(std::u8string(output_directory,output_directory+std::char_traits<char>::length(output_directory)));
+    std::error_code io;
+    if (!std::filesystem::create_directory(native_output,io))
+    {
+        std::cerr << "Look review requires a new output directory.\n";
+        return EXIT_FAILURE;
+    }
+    bgfx::Init init;
+    init.type = bgfx::RendererType::Vulkan;
+    init.swapChain.width = init.swapChain.height = 0;
+    if (!bgfx::init(init)) return EXIT_FAILURE;
+    const auto render = [&] {
+        if (bgfx::getRendererType() != init.type) return false;
+        SceneRenderer renderer;
+        SceneViewportTarget viewport;
+        if (!renderer.Initialize(project.geometry,false) ||
+            !renderer.SetCharacter(*project.character,project.character_position)) return false;
+        std::size_t door = 0;
+        for (const auto& brick : project.bricks)
+        {
+            if (brick.id == "fate.door.basic" && !renderer.SetDoorPose(PoseFromDoorHinge(brick.position,false),door++))
+                return false;
+        }
+        const auto p = project.character_position;
+        const float side = project.character->faces_negative_z ? -1.F : 1.F;
+        const std::array views{
+            CameraPlacement{{p[0],p[1]+1.5F,p[2]+side*1.15F},{p[0],p[1]+1.24F,p[2]},true},
+            CameraPlacement{{p[0]+1.45F,p[1]+1.66F,p[2]+side*2.9F},{p[0],p[1]+0.9F,p[2]},true}
+        };
+        json evidence{{"schema","fate.native.look-review.v1"},{"scene_sha256",project.scene_runtime_sha256},
+            {"recipe",project.recipe_id},{"renderer","Vulkan offscreen"},{"pose","bind"},
+            {"scope","render evidence; no artistic or desktop sign-off"},{"images",json::array()}};
+        for (std::size_t look=0; look<project.fidelity_profiles.size(); ++look)
+        {
+            const auto& style = project.fidelity_profiles[look];
+            renderer.ApplyFidelity(style);
+            for (std::size_t angle=0; angle<views.size(); ++angle)
+            {
+                renderer.SetCamera(views[angle]);
+                const auto camera = angle == 0 ? "portrait" : "room";
+                const auto name = "look-"+std::to_string(look+1)+"-"+camera+".png";
+                std::string digest;
+                if (!WriteLook(renderer,viewport,native_output/name,digest)) return false;
+                evidence["images"].push_back({{"file",name},{"profile",style.id},{"camera",camera},
+                    {"pixels",{width,height}},{"sha256",std::move(digest)}});
+            }
+        }
+        std::ofstream complete(native_output/"look-review.json",std::ios::binary);
+        complete << evidence.dump(2) << '\n';
+        complete.close();
+        return static_cast<bool>(complete);
+    };
+    const bool ok = render();
+    bgfx::resetView(SceneRenderer::viewport_view);
+    bgfx::resetView(SceneRenderer::viewport_view+1);
+    bgfx::shutdown();
+    if (!ok) std::cerr << "Look review did not finish; do not use a directory without look-review.json.\n";
+    return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+}

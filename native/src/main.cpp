@@ -1,5 +1,6 @@
 #include "app_paths.h"
 #include "native_session.h"
+#include "look_capture.h"
 #include "native_window.h"
 #include "scene_geometry.h"
 #include "physics_world.h"
@@ -52,6 +53,18 @@ int main(int argc, char** argv)
     {
         std::cerr << "Headless project smoke requires the Vulkan backend.\n";
         return EXIT_FAILURE;
+    }
+    if (argc == 4 && mode == "--capture-looks")
+    {
+        if (GetRequestedRenderer() != bgfx::RendererType::Vulkan)
+        {
+            std::cerr << "Look review currently requires the offscreen Vulkan build.\n";
+            return EXIT_FAILURE;
+        }
+        std::string error;
+        const auto review = LoadNativeProject(project_file,error);
+        if (!review) { std::cerr << error << '\n'; return EXIT_FAILURE; }
+        return CaptureNativeLooks(*review,argv[3]);
     }
     const bool check_save = argc == 4 && mode == "--check-save";
     const bool project_mode = headless_smoke || check_save || (project_file != nullptr &&
@@ -116,7 +129,8 @@ int main(int argc, char** argv)
                      "       fate_native_room [--check-project | --check-world | --check-navigator | --view-project | --smoke-project] PROJECT.json\n"
                      "       fate_native_room --smoke-project-headless PROJECT.json  (Vulkan)\n"
                      "       fate_native_room --edit-project PROJECT.json\n"
-                     "       fate_native_room --check-save PROJECT.json SNAPSHOT.json\n";
+                     "       fate_native_room --check-save PROJECT.json SNAPSHOT.json\n"
+                     "       fate_native_room --capture-looks PROJECT.json NEW_DIRECTORY (Vulkan)\n";
         return EXIT_FAILURE;
     }
 

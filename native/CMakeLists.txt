@@ -171,6 +171,7 @@ target_link_libraries(fate_native_navigation PRIVATE RecastNavigation::Recast Re
 add_executable(fate_native_room
     src/main.cpp
     src/app_paths.cpp
+    src/look_capture.cpp
     src/native_session.cpp
     src/native_window.cpp
     src/animation_smoke.cpp
@@ -323,6 +324,7 @@ target_link_libraries(fate_native_room
     PRIVATE
         SDL3::SDL3
         bgfx
+        bimg
         bx
         flecs::flecs_static
         Jolt
