@@ -1,6 +1,7 @@
 #pragma once
 
 #include <bgfx/bgfx.h>
+#include <cstdint>
 
 struct SDL_Window;
 
