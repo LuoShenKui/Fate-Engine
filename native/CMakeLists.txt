@@ -193,6 +193,11 @@ add_custom_target(fate_world_kernel_build
 add_dependencies(fate_native_room fate_world_kernel_build)
 
 enable_testing()
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME fate_native_package_closure
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_native_project_test.py")
+endif()
 add_test(NAME fate_native_glb_import
     COMMAND fate_native_room --inspect-glb "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation_ring.glb")
 
@@ -476,6 +481,17 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 "-DTEST=$<TARGET_FILE:fate_native_fidelity_switch_test>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
                 "-DFIDELITY=ON" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            if(Python3_Interpreter_FOUND)
+                add_test(NAME fate_native_vulkan_relocated_package
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-relocated-package-fixture"
+                    "-DTEST=$<TARGET_FILE:fate_native_fidelity_switch_test>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                    "-DFIDELITY=ON" "-DPACKAGE_PYTHON=${Python3_EXECUTABLE}"
+                    "-DPACKAGE_RUNTIME=$<TARGET_FILE:fate_native_room>"
+                    "-DPACKAGE_KERNEL=$<TARGET_FILE_DIR:fate_native_room>/fate_world_kernel${CMAKE_EXECUTABLE_SUFFIX}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_relocated_package PROPERTIES TIMEOUT 120 LABELS graphics)
+            endif()
             set_tests_properties(fate_native_vulkan_shino_render fate_native_vulkan_player_locomotion fate_native_vulkan_fidelity_switch
                 PROPERTIES TIMEOUT 120 LABELS graphics)
         endif()

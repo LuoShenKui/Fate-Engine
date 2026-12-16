@@ -64,3 +64,11 @@ else()
         execute_process(COMMAND "${WORLD_CHECK}" --check-world "${dir}/actor.project.json" COMMAND_ERROR_IS_FATAL ANY)
     endif()
 endif()
+
+if(DEFINED PACKAGE_PYTHON)
+    execute_process(COMMAND "${PACKAGE_PYTHON}" -B "${SOURCE}/native/stage_native_project.py"
+        --root "${STAGING}" --project "${dir}/actor.project.json" --runtime "${PACKAGE_RUNTIME}"
+        --kernel "${PACKAGE_KERNEL}" --output "${STAGING}/bundle" --verify COMMAND_ERROR_IS_FATAL ANY)
+    execute_process(COMMAND "./bin/fate_native_room" --smoke-project-headless "project/native/fixtures/actor.project.json"
+        WORKING_DIRECTORY "${STAGING}/bundle" COMMAND_ERROR_IS_FATAL ANY)
+endif()
