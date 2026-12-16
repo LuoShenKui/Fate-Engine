@@ -220,12 +220,18 @@ bool Verify(const char* path, bool check_save)
                 auto dirty = authored;
                 external[2] += 0.35F;
                 dirty[0] += 0.4F;
-                ok = ok && disk && disk->SelectStep(0) && disk->MoveSelected(external) && disk->Save(error) &&
-                    edit->SelectStep(0) && edit->MoveSelected(dirty) && press(SDLK_F8,SDL_SCANCODE_F8) &&
-                    edit->IsDirty() && edit->Project().bricks[0].position == dirty &&
-                    edit->Undo() && press(SDLK_F8,SDL_SCANCODE_F8) &&
-                    !edit->IsDirty() && !edit->SelectedStep() && edit->Project().bricks[0].position == external &&
-                    !edit->Undo() && persisted(external);
+                const bool original_guard = ok;
+                const bool disk_saved = ok && disk && disk->SelectStep(0) &&
+                    disk->MoveSelected(external) && disk->Save(error);
+                const bool guarded = disk_saved && edit->SelectStep(0) && edit->MoveSelected(dirty) &&
+                    press(SDLK_F8,SDL_SCANCODE_F8) && edit->IsDirty() && edit->Project().bricks[0].position == dirty;
+                const bool reloaded = guarded && edit->Undo() && press(SDLK_F8,SDL_SCANCODE_F8) &&
+                    !edit->IsDirty() && !edit->SelectedStep() && edit->Project().bricks[0].position == external;
+                ok = reloaded && !edit->Undo() && persisted(external);
+                if (!ok) std::cerr << "Reload gates: invalid=" << original_guard << ", disk=" << disk_saved
+                    << ", dirty=" << guarded << ", clean=" << reloaded << ", position="
+                    << edit->Project().bricks[0].position[2] << ", expected=" << external[2]
+                    << ", error=" << error << ".\n";
                 if (ok) std::cout << "Editor reload: invalid digest and dirty state keep live scene; clean verified disk revision replaces it.\n";
                 else std::cerr << "Verified editor reload gate failed.\n";
             }

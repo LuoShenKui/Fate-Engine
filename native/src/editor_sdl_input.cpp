@@ -30,6 +30,7 @@ ImGuiKey GuiKey(SDL_Keycode key, SDL_Scancode code)
         case SDL_SCANCODE_RETURN: return ImGuiKey_Enter;
         case SDL_SCANCODE_KP_ENTER: return ImGuiKey_KeypadEnter;
         case SDL_SCANCODE_ESCAPE: return ImGuiKey_Escape;
+        case SDL_SCANCODE_F8: return ImGuiKey_F8;
         case SDL_SCANCODE_LCTRL: return ImGuiKey_LeftCtrl;
         case SDL_SCANCODE_RCTRL: return ImGuiKey_RightCtrl;
         case SDL_SCANCODE_LSHIFT: return ImGuiKey_LeftShift;
