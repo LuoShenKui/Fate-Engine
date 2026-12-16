@@ -474,7 +474,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 --type "${stage}" --platform "${FATE_NATIVE_SHADER_PLATFORM}"
                 --profile "${FATE_NATIVE_SHADER_PROFILE}" --bin2c "${shader}" --varyingdef "${varying}"
                 -i "${FATE_BGFX_SOURCE_DIR}/src" -i "${FATE_SHARED_RAMP_DIR}"
-            DEPENDS shaderc "${input}" "${varying}" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
+            DEPENDS shaderc "${input}" "${varying}" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh" "${FATE_NATIVE_SHADER_SOURCE_DIR}/character/FateCameraCorrective.sh"
                 "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateCharacterDetail.hlsl" "${FATE_SHARED_RAMP_DIR}/FateFaceSdf.hlsl" "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl"
             VERBATIM)
         list(APPEND FATE_NATIVE_CHARACTER_HEADERS "${output}")
@@ -568,6 +568,13 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             set(FATE_NATIVE_TEST_SHINO_WALK "" CACHE FILEPATH "Optional offline-retargeted CC0 Mesh2Motion Walk")
             if(FATE_NATIVE_TEST_SHINO_WALK)
+                add_test(NAME fate_native_vulkan_camera_corrective
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-camera-corrective"
+                        "-DCAMERA_CORRECTIVE=$<TARGET_FILE:fate_native_character_render_test>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_camera_corrective PROPERTIES TIMEOUT 90 LABELS graphics)
                 add_test(NAME fate_native_vulkan_actor_key_light
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-key-light"

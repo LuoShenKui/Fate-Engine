@@ -15,7 +15,8 @@ public:
     bool Initialize(const SkinnedCharacter& asset);
     bool Update(std::span<const CharacterMatrix> world);
     void SubmitOutline(bgfx::ViewId view,const std::array<float,3>& position,float yaw,
-        int width,int height,const std::array<float,3>& light, const ActorOutlineStyle& style) const;
+        int width,int height,const std::array<float,3>& light, const ActorOutlineStyle& style,
+        const std::array<float,3>& eye,bool perspective) const;
     void Submit(bgfx::ViewId view, const std::array<float, 3>& position, float yaw,
         const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,
         const std::function<void(const float*,const char*,const char*)>& bind_ramp) const;
@@ -40,7 +41,10 @@ private:
         bgfx::TextureHandle face_texture = BGFX_INVALID_HANDLE;
         std::optional<CharacterFaceField> face_field;
         float outline_width_scale = 1.0F;
+        std::optional<CharacterCameraCorrection> camera_correction;
     };
+    void BindCameraCorrection(const Draw& draw,const float* model,const std::array<float,3>& eye,bool perspective) const;
+    bgfx::UniformHandle camera_correction_ = BGFX_INVALID_HANDLE;
     const SkinnedCharacter* asset_{};
     std::vector<Draw> draws_;
     std::vector<CharacterMatrix> current_pose_;

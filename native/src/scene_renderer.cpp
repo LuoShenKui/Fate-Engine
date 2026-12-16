@@ -336,7 +336,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
     if (anime_enabled_ && outline_enabled_)
     {
         if (display_scene && draw_character_ && has_stencil)
-            character_.SubmitOutline(view,character_position_,character_yaw_,width,height,ActorLightDirection(),actor_outline_style_);
+            character_.SubmitOutline(view,character_position_,character_yaw_,width,height,ActorLightDirection(),actor_outline_style_,eye,perspective);
         for (std::size_t door = 0; door < visible_doors; ++door) DrawOutline(view, width, height, doors_[door], door_half_size);
         if (player_ && display_scene && !character_represents_player_)
         {

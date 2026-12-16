@@ -2,14 +2,18 @@ $input a_position, a_normal, a_texcoord0
 $output v_uv
 #include <bgfx_shader.sh>
 #include "FateOutline.hlsl"
+#include "FateCameraCorrective.sh"
 
 uniform vec4 u_actorOutlineViewport;
 uniform vec4 u_actorOutlineLight;
 
 void main()
 {
-    const vec4 position = vec4(a_position,1.0);
-    const vec4 normal = vec4(a_normal.xyz,0.0);
+    vec3 corrected=a_position;
+    vec3 correctedNormal=a_normal;
+    fateApplyCameraCorrective(corrected,correctedNormal);
+    const vec4 position = vec4(corrected,1.0);
+    const vec4 normal = vec4(correctedNormal,0.0);
     vec4 clip = mul(u_modelViewProj,position);
     const vec4 direction = mul(u_modelViewProj,normal);
     const vec3 worldNormal = mul(u_model[0],normal).xyz;

@@ -173,6 +173,111 @@ bool VerifyHairMips(const NativeProject& project)
     return changed>40 && leaked==0 && stable_new<stable_old && exact_repeat;
 }
 
+bool VerifyCameraCorrection(const NativeProject& old,const NativeProject& tuned)
+{
+    if (!old.character || !tuned.character || !old.character_motion || !old.SelectedFidelity() ||
+        !tuned.SelectedFidelity() || old.bricks.empty()) return false;
+    const auto& look=*old.SelectedFidelity();
+    auto positive=*tuned.character,negative=*tuned.character,marker=*old.character;
+    auto eye_marker=*old.character;
+    unsigned authored=0, eye_count=0;
+    for (std::size_t m=0;m<positive.materials.size();++m)
+    {
+        const auto& original=old.character->materials[m];
+        if (original.semantic=="Eye")
+        {
+            eye_marker.materials[m].base_color[0]+=0.6F;
+            ++eye_count;
+        }
+        if (!positive.materials[m].camera_correction) continue;
+        if (original.camera_correction || original.semantic!="Skin" || original.region!="Face") return false;
+        ++authored;
+        positive.materials[m].camera_correction->negative_metres=0.F;
+        negative.materials[m].camera_correction->positive_metres=0.F;
+        marker.materials[m].base_color[0]*=0.18F;
+    }
+    if (authored!=1 || eye_count==0) return false;
+    NativeCharacterMotion pose;
+    if (!pose.Initialize(*old.character,*old.character_motion)) return false;
+    const auto p=old.character_position;
+    const auto front=old.character->faces_negative_z?-1.F:1.F;
+    using Angles=std::array<Image,8>;
+    const auto render=[&](const SkinnedCharacter& figure,bool ink,bool occluded=false) {
+        SceneRenderer renderer;
+        SceneViewportTarget target;
+        Angles out;
+        if (!renderer.Initialize(old.geometry,false) || !renderer.SetCharacter(figure,p) ||
+            !renderer.SetDoorPose(PoseFromDoorHinge(old.bricks[0].position,false))) return out;
+        renderer.ApplyFidelity(look);
+        renderer.SetOutlineEnabled(ink);
+        constexpr std::array<float,8> angle{0,0.11F,-0.11F,0.91F,-0.91F,2.5F,0.91F,-0.91F};
+        for (std::size_t n=0;n<out.size();++n)
+        {
+            const auto radius=n<6?0.76F:2.4F;
+            // One common held pose for the angular isolation gate; the room
+            // cameras use a second authentic pose rather than bind geometry.
+            if (!pose.SampleLoop(old.character_motion->duration_seconds*(n<6?0.12F:0.56F)) ||
+                !renderer.SetCharacterPose(pose.WorldPose())) return out;
+            if (occluded)
+            {
+                // Move the actual door collider-shaped render proxy between
+                // this camera and the cheeks. There is no synthetic mesh.
+                const float reach=radius*0.48F;
+                const DoorPose occluder{{p[0]+std::sin(angle[n])*reach,p[1]+1.44F,
+                    p[2]+front*std::cos(angle[n])*reach},0.F};
+                if (!renderer.SetDoorPose(occluder)) return out;
+            }
+            renderer.SetCamera({{p[0]+std::sin(angle[n])*radius,p[1]+1.45F,p[2]+front*std::cos(angle[n])*radius},
+                {p[0],p[1]+1.42F,p[2]},true});
+            out[n]=Capture(renderer,target);
+        }
+        return out;
+    };
+    const auto baseline=render(*old.character,true), both=render(*tuned.character,true),
+        pos=render(positive,true),neg=render(negative,true),skin=render(marker,true),eyes=render(eye_marker,true);
+    const auto flat_base=render(*old.character,false),flat_both=render(*tuned.character,false);
+    std::array<std::size_t,8> delta{};
+    std::size_t leaked=0, eye_delta=0, ink_delta=0;
+    for (std::size_t n=0;n<baseline.size();++n)
+    {
+        const auto& a=baseline[n];
+        if (a.empty()) return false;
+        for (const auto* image : {&both[n],&pos[n],&neg[n],&skin[n],&eyes[n],&flat_base[n],&flat_both[n]})
+            if (image->size()!=a.size()) return false;
+        if (n==3 || n==6) { if (neg[n]!=a || pos[n]!=both[n]) return false; }
+        if (n==4 || n==7) { if (pos[n]!=a || neg[n]!=both[n]) return false; }
+        for (int y=0;y<height;++y)
+        for (int x=0;x<width;++x)
+        {
+            const auto at=std::size_t(y)*width+x;
+            if (a[at]==both[n][at]) continue;
+            ++delta[n];
+            eye_delta+=a[at]!=eyes[n][at];
+            ink_delta+=flat_both[n][at]==flat_base[n][at];
+            bool in_scope=false;
+            for (int dy=-4;dy<=4 && !in_scope;++dy)
+            for (int dx=-4;dx<=4;++dx)
+            {
+                if (x+dx<0 || x+dx>=width || y+dy<0 || y+dy>=height) continue;
+                const auto i=std::size_t(y+dy)*width+x+dx;
+                if (a[i]!=skin[n][i]) { in_scope=true; break; }
+            }
+            leaked+=!in_scope;
+        }
+    }
+    const auto covered_base=render(*old.character,true,true),covered_tuned=render(*tuned.character,true,true);
+    const bool hidden=!covered_base[3].empty() && covered_base==covered_tuned &&
+        covered_base[3]!=baseline[3] && covered_base[4]!=baseline[4];
+    std::cout << "Signed original cheek corrective: near left/right " << delta[4] << '/' << delta[3]
+        << ", far left/right " << delta[7] << '/' << delta[6] << ", frontal/rear "
+        << delta[0]+delta[1]+delta[2]+delta[5] << ", off-skin neighborhood " << leaked << ", eye pixels "
+        << eye_delta << ", ink-only " << ink_delta << ", real door fully hides correction=" << hidden
+        << "; signed side weights are independent.\n";
+    return !delta[0] && !delta[1] && !delta[2] && !delta[5] &&
+        delta[3]>25 && delta[4]>25 && delta[6]>3 && delta[7]>3 &&
+        leaked==0 && eye_delta==0 && hidden && render(*old.character,true)==baseline;
+}
+
 bool VerifyActorLight(const NativeProject& project,const NativeProject& alternate)
 {
     if (!project.character || !project.character_motion || project.bricks.empty() ||
@@ -594,17 +699,18 @@ int main(int argc,char** argv)
     const bool hair_mips = argc == 3 && std::string_view(argv[2]) == "--hair-mips";
     const bool coverage = argc == 4 && std::string_view(argv[2]) == "--walk-coverage";
     const bool light = argc == 4 && std::string_view(argv[2]) == "--actor-light";
-    if (argc != 2 && !face_fill && !hair_mips && !coverage && !light) return 1;
+    const bool correction=argc==4 && std::string_view(argv[2])=="--camera-corrective";
+    if (argc != 2 && !face_fill && !hair_mips && !coverage && !light && !correction) return 1;
     std::string error;
     auto project = LoadNativeProject(argv[1],error);
     if (!project) { std::cerr << error << '\n'; return 2; }
-    auto opted = (coverage || light) ? LoadNativeProject(argv[3],error) : std::nullopt;
-    if ((coverage || light) && !opted) { std::cerr << error << '\n'; return 2; }
+    auto opted = (coverage || light || correction) ? LoadNativeProject(argv[3],error) : std::nullopt;
+    if ((coverage || light || correction) && !opted) { std::cerr << error << '\n'; return 2; }
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 3;
-    const auto ok = bgfx::getRendererType() == init.type && (light ? VerifyActorLight(*project,*opted) : coverage ? VerifyWalkCoverage(*project,*opted) :
+    const auto ok = bgfx::getRendererType() == init.type && (correction ? VerifyCameraCorrection(*project,*opted) : light ? VerifyActorLight(*project,*opted) : coverage ? VerifyWalkCoverage(*project,*opted) :
         face_fill ? VerifyFaceFill(*project) : hair_mips ? VerifyHairMips(*project) : Verify(*project));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::shutdown();

@@ -141,12 +141,13 @@ CharacterGpu::~CharacterGpu()
     for (auto h : images_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (const auto& m : hair_cutout_textures_) if (bgfx::isValid(m.handle)) bgfx::destroy(m.handle);
     for (auto h : mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
-    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_}) if (bgfx::isValid(u)) bgfx::destroy(u);
+    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_}) if (bgfx::isValid(u)) bgfx::destroy(u);
     if (bgfx::isValid(white_)) bgfx::destroy(white_);
     if (bgfx::isValid(program_)) bgfx::destroy(program_);
     if (bgfx::isValid(outline_program_)) bgfx::destroy(outline_program_);
     if (bgfx::isValid(sampler_)) bgfx::destroy(sampler_);
     if (bgfx::isValid(options_)) bgfx::destroy(options_);
+    if (bgfx::isValid(camera_correction_)) bgfx::destroy(camera_correction_);
 }
 
 bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
@@ -181,6 +182,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     program_ = bgfx::createProgram(vs, fs, true);
     sampler_ = bgfx::createUniform("s_characterBase",bgfx::UniformType::Sampler);
     options_ = bgfx::createUniform("u_characterOptions",bgfx::UniformType::Vec4);
+    camera_correction_ = bgfx::createUniform("u_cameraCorrection",bgfx::UniformType::Vec4,4);
     hair_sampler_ = bgfx::createUniform("s_characterHair",bgfx::UniformType::Sampler);
     hair_band_ = bgfx::createUniform("u_characterHairBand",bgfx::UniformType::Vec4);
     view_ = bgfx::createUniform("u_characterView",bgfx::UniformType::Vec4);
@@ -191,7 +193,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     constexpr std::uint32_t white = 0xffffffff;
     white_ = bgfx::createTexture2D(1,1,false,1,bgfx::TextureFormat::RGBA8,0,bgfx::copy(&white,4));
     if (!bgfx::isValid(program_) || !bgfx::isValid(sampler_) || !bgfx::isValid(options_) || !bgfx::isValid(white_)) return false;
-    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_}) if (!bgfx::isValid(u)) return false;
+    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_}) if (!bgfx::isValid(u)) return false;
     images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     streams_.resize(asset.vertex_streams.size(), BGFX_INVALID_HANDLE);
@@ -265,7 +267,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
         draws_.push_back({p.vertex_stream, static_cast<std::uint32_t>(p.indices.size()), index, texture,
             m ? m->base_color : std::array{1.F,1.F,1.F,1.F},
             m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags, m && m->alpha == CharacterMaterial::Alpha::Blend, primitive,{},
-            m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F,hair_texture,m ? m->hair_band : std::array<float,4>{},face_texture,m ? m->face_field : std::nullopt, m ? m->outline_width_scale : 1.F});
+            m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F,hair_texture,m ? m->hair_band : std::array<float,4>{},face_texture,m ? m->face_field : std::nullopt, m ? m->outline_width_scale : 1.F, m ? m->camera_correction : std::nullopt});
     }
     return !draws_.empty() && Update(asset.bind_world);
 #endif
@@ -312,6 +314,55 @@ bool CharacterGpu::Update(std::span<const CharacterMatrix> world)
     return true;
 }
 
+void CharacterGpu::BindCameraCorrection(const Draw& draw,const float* model,const std::array<float,3>& eye,bool perspective) const
+{
+    float uniforms[16]{};
+    if (perspective && draw.camera_correction)
+    {
+        const auto& c=*draw.camera_correction;
+        const auto head=c.head;
+        if (head<current_pose_.size() && head<asset_->bind_world.size())
+        {
+            float inverse[16], delta[16], world_head[16];
+            bx::mtxInverse(inverse,asset_->bind_world[head].data());
+            bx::mtxMul(delta,inverse,current_pose_[head].data());
+            bx::mtxMul(world_head,delta,model);
+            const auto center_bind=asset_->bind_world[head];
+            const auto pivot=bx::mul(bx::Vec3{center_bind[12],center_bind[13],center_bind[14]},world_head);
+            const auto to_view=bx::sub(bx::Vec3{eye[0],eye[1],eye[2]},pivot);
+            const auto axis_x=bx::normalize(bx::Vec3{world_head[0],world_head[1],world_head[2]});
+            const auto axis_z=bx::normalize(bx::Vec3{world_head[8],world_head[9],world_head[10]});
+            const auto side=bx::dot(axis_x,to_view);
+            const auto forward=bx::dot(axis_z,to_view)*(asset_->faces_negative_z ? -1.F : 1.F);
+            const auto angle=std::atan2(std::abs(side),forward);
+            const auto eased=[](float t) {
+                t=std::clamp(t,0.F,1.F);
+                return t*t*(3.F-2.F*t);
+            };
+            const float influence=eased((angle-0.34906585F)/0.52359878F)*(1.F-eased((angle-1.30899694F)/0.29670597F));
+            const auto amount=influence*(side<0 ? -c.negative_metres : c.positive_metres);
+            if (std::isfinite(amount) && amount!=0.F)
+            {
+                const auto center=bx::mul(bx::Vec3{side<0 ? -c.center[0] : c.center[0],c.center[1],c.center[2]},delta);
+                uniforms[0]=center.x;
+                uniforms[1]=center.y;
+                uniforms[2]=center.z;
+                uniforms[3]=amount;
+                for (unsigned axis=0;axis<3;++axis)
+                {
+                    const auto begin=axis*4;
+                    const auto basis=bx::normalize(bx::Vec3{delta[begin],delta[begin+1],delta[begin+2]});
+                    uniforms[begin+4]=basis.x;
+                    uniforms[begin+5]=basis.y;
+                    uniforms[begin+6]=basis.z;
+                    uniforms[begin+7]=1.F/c.radii[axis];
+                }
+            }
+        }
+    }
+    bgfx::setUniform(camera_correction_,uniforms,4);
+}
+
 void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position, float yaw,
     const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,
     const std::function<void(const float*,const char*,const char*)>& bind_ramp) const
@@ -337,6 +388,7 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
         bgfx::setVertexBuffer(0,streams_[d.stream]);
         bgfx::setIndexBuffer(d.index,0,d.count);
         bgfx::setUniform(options_,options);
+        BindCameraCorrection(d,model,eye,perspective);
         const float lighting_view[4]{perspective ? eye[0] : -forward[0],
             perspective ? eye[1] : -forward[1],perspective ? eye[2] : -forward[2],perspective ? 1.F : 0.F};
         bgfx::setUniform(view_,lighting_view);
@@ -370,7 +422,8 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
 
 
 void CharacterGpu::SubmitOutline(bgfx::ViewId view,const std::array<float,3>& position,float yaw,
-    int width,int height,const std::array<float,3>& light,const ActorOutlineStyle& style) const
+    int width,int height,const std::array<float,3>& light,const ActorOutlineStyle& style,
+    const std::array<float,3>& eye,bool perspective) const
 {
     float model[16];
     bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
@@ -393,6 +446,7 @@ void CharacterGpu::SubmitOutline(bgfx::ViewId view,const std::array<float,3>& po
         bgfx::setUniform(outline_viewport_,pixels);
         bgfx::setUniform(outline_light_,direction);
         bgfx::setUniform(outline_ink_,ink);
+        BindCameraCorrection(d,model,eye,perspective);
     };
     // Stencil the visible character coverage, including meaningful alpha
     // coverage from transparent materials, using the same posed streams.

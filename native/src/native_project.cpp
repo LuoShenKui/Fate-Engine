@@ -420,6 +420,21 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                         character->images.push_back({png_path.filename().string(),"image/png",{bytes.begin(),bytes.end()}});
                         material.face_field = field;
                     }
+                    if (authored.contains("camera_correction"))
+                    {
+                        const auto& source=authored.at("camera_correction");
+                        auto center=ParsePosition(source.at("center"));
+                        auto radii=ParsePosition(source.at("radii"));
+                        const float negative=source.at("negative_metres").get<float>();
+                        const float positive=source.at("positive_metres").get<float>();
+                        const auto displacement=[](float x){ return std::isfinite(x) && std::abs(x)<=0.008F; };
+                        if (!material.face_field || material.alpha!=CharacterMaterial::Alpha::Opaque ||
+                            !(center[0]>=0.03F && center[0]<=0.20F) || !displacement(negative) || !displacement(positive) ||
+                            !std::ranges::all_of(radii,[](float v){return v>=0.025F && v<=0.10F;}))
+                            throw std::runtime_error("Camera correction requires an opaque Face slot with a verified face field, bounded radii and at most 8 mm displacement.");
+                        material.camera_correction=CharacterCameraCorrection{material.face_field->head,
+                            center,radii,negative,positive};
+                    }
                 }
             }
             result.character = std::make_shared<SkinnedCharacter>(std::move(*character));

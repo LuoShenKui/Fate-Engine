@@ -33,6 +33,15 @@ struct CharacterFaceField
     float shadow_fill_luma = 0.F;
 };
 
+struct CharacterCameraCorrection
+{
+    std::uint32_t head;
+    std::array<float,3> center; // positive-side center in the bind-space actor model
+    std::array<float,3> radii;
+    float negative_metres;
+    float positive_metres;
+};
+
 struct CharacterMaterial
 {
     std::string name;
@@ -49,6 +58,7 @@ struct CharacterMaterial
     std::optional<CharacterFaceField> face_field;
     float outline_width_scale = 1.0F;
     bool hair_cutout_mips = false;
+    std::optional<CharacterCameraCorrection> camera_correction;
 };
 
 struct SkinnedPrimitive
