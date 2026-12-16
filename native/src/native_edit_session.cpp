@@ -74,7 +74,11 @@ bool NativeEditSession::SelectStep(std::size_t step)
 bool NativeEditSession::PreviewFidelity(std::size_t preset)
 {
     if (preset >= project_.fidelity_profiles.size()) return false;
-    if (project_.active_fidelity != preset) ResetActorOutlinePreview();
+    if (project_.active_fidelity != preset)
+    {
+        ResetActorOutlinePreview();
+        ResetActorKeyLightPreview();
+    }
     project_.active_fidelity = preset;
     return true;
 }
@@ -88,6 +92,16 @@ bool NativeEditSession::PreviewActorOutline(const ActorOutlineStyle& style)
             return std::isfinite(value) && value >= 0.F && value <= 1.F;
         })) return false;
     actor_outline_preview_ = style;
+    return true;
+}
+
+bool NativeEditSession::PreviewActorKeyLight(const std::array<float,3>& direction)
+{
+    const auto [x,y,z]=direction;
+    const auto length=std::hypot(x,y,z);
+    if (!project_.SelectedFidelity() || !project_.character || !std::isfinite(length) || length<0.001F)
+        return false;
+    actor_light_preview_=direction;
     return true;
 }
 
@@ -174,5 +188,7 @@ NativeProject NativeEditSession::CreatePlayProject() const
     auto result = project_;
     if (actor_outline_preview_ && result.SelectedFidelity())
         result.fidelity_profiles[*result.active_fidelity].actor_outline = *actor_outline_preview_;
+    if (actor_light_preview_ && result.SelectedFidelity())
+        result.fidelity_profiles[*result.active_fidelity].actor_key_light=actor_light_preview_;
     return result;
 }

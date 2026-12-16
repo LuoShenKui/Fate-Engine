@@ -31,6 +31,9 @@ public:
     {
         return actor_outline_preview_ ? &*actor_outline_preview_ : nullptr;
     }
+    bool PreviewActorKeyLight(const std::array<float,3>& direction);
+    void ResetActorKeyLightPreview() { actor_light_preview_.reset(); }
+    const std::optional<std::array<float,3>>& ActorKeyLightPreview() const { return actor_light_preview_; }
     bool MoveSelected(const std::array<float, 3>& position);
     bool DuplicateSelectedDoor(const std::array<float, 3>& position);
     bool Undo();
@@ -58,6 +61,7 @@ private:
 
     NativeProject project_;
     std::optional<ActorOutlineStyle> actor_outline_preview_;
+    std::optional<std::array<float,3>> actor_light_preview_;
     std::optional<NativeProjectSource> source_;
     std::vector<std::array<float, 3>> persisted_positions_;
     std::optional<std::size_t> selected_;

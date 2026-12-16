@@ -163,6 +163,13 @@ if(DEFINED FACE_FILL)
     message(STATUS "Verified material parser rejected a signed negative face fill.")
     return()
 endif()
+if(DEFINED EDITOR_ACTOR_LIGHT)
+    string(JSON authored SET "${project}" fidelity default "\"bishoujo\"")
+    file(WRITE "${dir}/editor-actor-key.project.json" "${authored}")
+    execute_process(COMMAND "${EDITOR_ACTOR_LIGHT}" "${dir}/editor-actor-key.project.json" --actor-light-preview
+        COMMAND_ERROR_IS_FATAL ANY)
+    return()
+endif()
 if(DEFINED EDITOR_MOTION)
     execute_process(COMMAND "${EDITOR_MOTION}" "${dir}/actor.project.json" --motion-preview
         COMMAND_ERROR_IS_FATAL ANY)

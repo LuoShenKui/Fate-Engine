@@ -28,6 +28,7 @@ private:
     void RefreshRoutePreview();
     void ToggleObservationCamera();
     void DrawMotionPreview();
+    void DrawActorKeyPreview(const NativeFidelityProfile& active);
     struct AxisDrag
     {
         std::size_t step{}, axis{};
@@ -51,6 +52,7 @@ private:
     std::vector<NavigationMesh::Point> route_preview_;
     bool show_route_ = true;
     bool outline_inspector_open_ = false;
+    bool actor_light_open_ = false;
     NativeEditSession& edit_;
     SceneViewportTarget viewport_;
     std::unique_ptr<SceneRenderer> scene_;

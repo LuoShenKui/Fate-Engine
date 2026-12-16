@@ -16,11 +16,15 @@
 
 namespace
 {
-bool VerifyObservationCamera(const char* path,bool motion_test=false)
+bool VerifyObservationCamera(const char* path,bool motion_test=false,bool light_test=false)
 {
     std::string error;
     auto edit=NativeEditSession::Open(path,error);
-    if (!edit || !edit->Project().character || edit->Project().bricks.empty()) return false;
+    if (!edit || !edit->Project().character || edit->Project().bricks.empty())
+    {
+        std::cerr << "Observation editor could not open the actor project: " << error << '\n';
+        return false;
+    }
     const auto room=edit->Project().scene_runtime_sha256, recipe=edit->Project().recipe_sha256;
     const auto original_door=edit->Project().bricks.front().position;
     ImGui::CreateContext();
@@ -32,7 +36,8 @@ bool VerifyObservationCamera(const char* path,bool motion_test=false)
         io.IniFilename=nullptr;
         io.DisplaySize={720,460};
         SceneViewportTarget composite;
-        if (!gui.Initialize() || !workspace.Initialize()) return false;
+        if (!gui.Initialize()) { std::cerr << "Editor UI GPU initialization failed.\n"; return false; }
+        if (!workspace.Initialize()) { std::cerr << "Editor scene GPU initialization failed.\n"; return false; }
 
         struct Panel { float x{},y{},right{},bottom{}; bgfx::TextureHandle texture=BGFX_INVALID_HANDLE; };
         Panel panel;
@@ -101,6 +106,34 @@ bool VerifyObservationCamera(const char* path,bool motion_test=false)
             std::cerr << "Observation camera gate failed: " << step << '\n';
             return false;
         };
+        if (light_test)
+        {
+            if (!edit->Project().SelectedFidelity()) return reject("missing verified Fidelity");
+            const auto legacy=*edit->Project().SelectedFidelity();
+            std::vector<std::uint32_t> original_image, lit, restored_image;
+            if (!draw() || !draw() || !key(SDL_SCANCODE_F8,SDLK_F8) ||
+                !key(SDL_SCANCODE_F10,SDLK_F10) || !workspace.ObservationCamera().follow ||
+                !key(SDL_SCANCODE_F12,SDLK_F12) || !draw(&original_image) ||
+                edit->ActorKeyLightPreview()) return reject("initial character light panel");
+            for (unsigned i=0;i<4;++i)
+                if (!key(SDL_SCANCODE_D,SDLK_D,SDL_KMOD_ALT)) return reject("rotate scoped character light");
+            const auto key_preview=edit->ActorKeyLightPreview();
+            if (!key_preview || !draw(&lit) || diff(original_image,lit)<100 || edit->IsDirty() ||
+                edit->Project().SelectedFidelity()->actor_key_light!=legacy.actor_key_light ||
+                edit->CreatePlayProject().SelectedFidelity()->actor_key_light!=key_preview)
+                return reject("actor key image, scope or Play copy");
+            if (!key(SDL_SCANCODE_F12,SDLK_F12) || !key(SDL_SCANCODE_A,SDLK_A,SDL_KMOD_ALT) ||
+                edit->ActorKeyLightPreview()!=key_preview || !key(SDL_SCANCODE_F12,SDLK_F12))
+                return reject("closed panel applied shortcut");
+            if (!key(SDL_SCANCODE_F8,SDLK_F8) || edit->ActorKeyLightPreview() ||
+                edit->CreatePlayProject().SelectedFidelity()->actor_key_light!=legacy.actor_key_light ||
+                edit->Project().SelectedFidelity()->signed_preset_sha256!=legacy.signed_preset_sha256 ||
+                edit->Project().recipe_sha256!=recipe || !draw(&restored_image) || restored_image!=original_image)
+                return reject("native character key reload or exact rollback");
+            std::cout << "SDL character key preview changed " << diff(original_image,lit)
+                << " original viewport pixels; closed panel ignored shortcuts; F8 exact, Play preview only.\n";
+            return true;
+        }
         if (motion_test)
         {
             if (!edit->Project().character_motion) return reject("test requires authenticated standalone motion");
@@ -652,20 +685,21 @@ int main(int argc, char** argv)
     const bool character_reload=argc==5 && std::string_view(argv[2])=="--character-reload";
     const bool orbit=argc==3 && std::string_view(argv[2])=="--observation-camera";
     const bool motion_preview=argc==3 && std::string_view(argv[2])=="--motion-preview";
-    if (!orbit && !motion_preview && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
+    const bool light_preview=argc==3 && std::string_view(argv[2])=="--actor-light-preview";
+    if (!orbit && !motion_preview && !light_preview && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
     const bool ok = bgfx::getRendererType() == init.type &&
-        (orbit || motion_preview ? VerifyObservationCamera(argv[1],motion_preview) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
+        (orbit || motion_preview || light_preview ? VerifyObservationCamera(argv[1],motion_preview,light_preview) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
             outline_controls ? VerifyOutlineControls(argv[1]) :
             ((route_overlay || route_invalid) ? VerifyRouteOverlay(argv[1],route_overlay) : Verify(argv[1],check_save)));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(4);
     bgfx::resetView(5);
     bgfx::shutdown();
-    if (ok && !orbit && !motion_preview && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
+    if (ok && !orbit && !motion_preview && !light_preview && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
         ? "Actual editor workspace: SDL shortcuts undo, redo, save and reopen the staged original Recipe.\n"
         : "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n");
     return ok ? 0 : 3;

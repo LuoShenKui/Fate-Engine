@@ -192,6 +192,44 @@ void EditorWorkspace::DrawMotionPreview()
     }
 }
 
+void EditorWorkspace::DrawActorKeyPreview(const NativeFidelityProfile& active)
+{
+    const bool locked=drag_.has_value() || (orbit_ && orbit_->grabbed_panel);
+    const bool panel=ImGui::Shortcut(ImGuiKey_F12,ImGuiInputFlags_RouteGlobal);
+    const bool left=ImGui::Shortcut(ImGuiMod_Alt|ImGuiKey_A,ImGuiInputFlags_RouteGlobal);
+    const bool right=ImGui::Shortcut(ImGuiMod_Alt|ImGuiKey_D,ImGuiInputFlags_RouteGlobal);
+    if (panel && !locked && !ImGui::IsAnyItemActive())
+        ImGui::SetNextItemOpen(!actor_light_open_,ImGuiCond_Always);
+    actor_light_open_=ImGui::CollapsingHeader("Character key-light preview");
+    if (!actor_light_open_) return;
+    const auto base=active.actor_key_light.value_or(active.key_light);
+    const auto current=edit_.ActorKeyLightPreview().value_or(base);
+    const auto length=std::hypot(current[0],current[1],current[2]);
+    if (!std::isfinite(length) || length<0.001F) return;
+    constexpr float radians=0.0174532925199433F;
+    float azimuth=std::atan2(current[0],current[2])/radians;
+    float elevation=std::asin(std::clamp(current[1]/length,-1.F,1.F))/radians;
+    bool changed=!locked && !ImGui::IsAnyItemActive() && left!=right;
+    if (changed) azimuth=std::remainder(azimuth+(right ? 15.F : -15.F),360.F);
+    ImGui::BeginDisabled(locked);
+    changed |= ImGui::SliderFloat("Actor azimuth",&azimuth,-180.F,180.F,"%.1f deg");
+    changed |= ImGui::SliderFloat("Actor elevation",&elevation,-89.F,89.F,"%.1f deg");
+    if (changed)
+    {
+        const float level=std::cos(elevation*radians);
+        const std::array direction{level*std::sin(azimuth*radians),std::sin(elevation*radians),
+            level*std::cos(azimuth*radians)};
+        if (edit_.PreviewActorKeyLight(direction)) scene_->SetActorKeyLight(direction);
+    }
+    if (ImGui::Button("Restore authored character lighting"))
+    {
+        edit_.ResetActorKeyLightPreview();
+        scene_->SetActorKeyLight(active.actor_key_light);
+    }
+    ImGui::TextDisabled("Only the character. Alt+A/D rotates; F12 toggles controls.");
+    ImGui::EndDisabled();
+}
+
 void EditorWorkspace::Draw()
 {
     const auto dock = ImGui::DockSpaceOverViewport();
@@ -234,6 +272,7 @@ void EditorWorkspace::Draw()
                     {
                         scene_->ApplyFidelity(candidate);
                         if (const auto* preview = edit_.ActorOutlinePreview()) scene_->SetActorOutlinePreview(*preview);
+                        if (edit_.ActorKeyLightPreview()) scene_->SetActorKeyLight(edit_.ActorKeyLightPreview());
                     }
                     ImGui::PopID();
                 }
@@ -274,6 +313,8 @@ void EditorWorkspace::Draw()
                 ImGui::EndDisabled();
             }
         }
+        if (const auto* active=project.SelectedFidelity(); active && project.character)
+            DrawActorKeyPreview(*active);
         const auto resync = [&] {
             if (const auto selected = edit_.SelectedStep()) draft_ = project.bricks[*selected].position;
         };
