@@ -54,7 +54,7 @@ int main(int argc, char** argv)
         std::cerr << "Headless project smoke requires the Vulkan backend.\n";
         return EXIT_FAILURE;
     }
-    if (argc == 4 && (mode == "--capture-looks" || mode == "--capture-look-motion"))
+    if (argc == 4 && (mode == "--capture-looks" || mode == "--capture-look-motion" || mode == "--capture-look-orbit"))
     {
         if (GetRequestedRenderer() != bgfx::RendererType::Vulkan)
         {
@@ -64,7 +64,9 @@ int main(int argc, char** argv)
         std::string error;
         const auto review = LoadNativeProject(project_file,error);
         if (!review) { std::cerr << error << '\n'; return EXIT_FAILURE; }
-        return CaptureNativeLooks(*review,argv[3],mode=="--capture-look-motion");
+        const auto capture=mode=="--capture-look-orbit" ? NativeLookCapture::Orbit :
+            mode=="--capture-look-motion" ? NativeLookCapture::Motion : NativeLookCapture::Still;
+        return CaptureNativeLooks(*review,argv[3],capture);
     }
     const bool check_save = argc == 4 && mode == "--check-save";
     const bool project_mode = headless_smoke || check_save || (project_file != nullptr &&
@@ -130,7 +132,7 @@ int main(int argc, char** argv)
                      "       fate_native_room --smoke-project-headless PROJECT.json  (Vulkan)\n"
                      "       fate_native_room --edit-project PROJECT.json\n"
                      "       fate_native_room --check-save PROJECT.json SNAPSHOT.json\n"
-                     "       fate_native_room [--capture-looks | --capture-look-motion] PROJECT.json NEW_DIRECTORY (Vulkan)\n";
+                     "       fate_native_room [--capture-looks | --capture-look-motion | --capture-look-orbit] PROJECT.json NEW_DIRECTORY (Vulkan)\n";
         return EXIT_FAILURE;
     }
 

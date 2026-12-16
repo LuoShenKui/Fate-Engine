@@ -61,17 +61,38 @@ bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
 }
 }
 
-int CaptureNativeLooks(const NativeProject& project,const char* output_directory,bool sample_motion)
+int CaptureNativeLooks(const NativeProject& project,const char* output_directory,NativeLookCapture mode)
 {
+    const bool sample_motion=mode==NativeLookCapture::Motion;
+    const bool orbit=mode==NativeLookCapture::Orbit;
     if (!project.character || project.fidelity_profiles.empty())
     {
         std::cerr << "Look review needs a verified Project character and authored Fidelity presets.\n";
         return EXIT_FAILURE;
     }
-    if (sample_motion && !project.character_motion)
+    if ((sample_motion || orbit) && !project.character_motion)
     {
         std::cerr << "Motion review needs a declared and verified standalone Ozz motion.\n";
         return EXIT_FAILURE;
+    }
+    std::optional<std::uint32_t> orbit_head;
+    if (orbit)
+    {
+        for (const auto& material : project.character->materials)
+        {
+            if (!material.face_field) continue;
+            if (orbit_head && *orbit_head!=material.face_field->head)
+            {
+                std::cerr << "Orbit review needs a unique verified face anchor.\n";
+                return EXIT_FAILURE;
+            }
+            orbit_head=material.face_field->head;
+        }
+        if (!orbit_head || *orbit_head>=project.character->bind_world.size())
+        {
+            std::cerr << "Orbit review needs a verified face anchor.\n";
+            return EXIT_FAILURE;
+        }
     }
     const auto native_output = std::filesystem::path(std::u8string(output_directory,output_directory+std::char_traits<char>::length(output_directory)));
     std::error_code io;
@@ -102,6 +123,7 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
         {
             const auto seconds = project.character_motion->duration_seconds;
             if (sample_motion) sample_times = {0.F,seconds/3.F,seconds*2.F/3.F};
+            else if (orbit) sample_times = {seconds*0.12F,seconds*0.56F};
             else sample_times = {seconds*0.5F};
             if (!motion.Initialize(*project.character,*project.character_motion)) return false;
         }
@@ -116,12 +138,19 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
             {"character_sha256",project.character_runtime_sha256},
             {"material_sha256",project.character_material_sha256.empty() ? json(nullptr) : json(project.character_material_sha256)},
             {"renderer","Vulkan offscreen"},{"pixel_encoding","sRGB from linear RGBA8 scene target"},
-            {"pose",sample_motion ? json{{"kind","sampled_sequence"},{"seconds",sample_times},
+            {"pose",(sample_motion || orbit) ? json{{"kind","sampled_sequence"},{"seconds",sample_times},
                 {"motion_sha256",project.character_motion_sha256}} :
                 sample_times.empty() ? json{{"kind","bind"}} :
                 json{{"kind","sampled_motion"},{"seconds",sample_times.front()},
                     {"motion_sha256",project.character_motion_sha256}}},
             {"scope","render evidence; no artistic or desktop sign-off"},{"images",json::array()}};
+        constexpr std::array<int,5> orbit_degrees{-60,-45,0,45,60};
+        if (orbit)
+        {
+            evidence["capture_mode"]="actor_orbit";
+            evidence["orbit_azimuth_degrees"]=orbit_degrees;
+            evidence["anchor_node"]=project.character->node_names[*orbit_head];
+        }
         for (std::size_t look=0; look<project.fidelity_profiles.size(); ++look)
         {
             const auto& style = project.fidelity_profiles[look];
@@ -132,22 +161,40 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
                 const json actual_pose = sample_times.empty() ? json(nullptr) : json(sample_times[frame]);
                 if (!sample_times.empty() && (!motion.SampleLoop(sample_times[frame]) ||
                     !renderer.SetCharacterPose(motion.WorldPose()))) return false;
-                for (std::size_t angle=0; angle<views.size(); ++angle)
+                for (std::size_t angle=0; angle<(orbit ? orbit_degrees.size() : views.size()); ++angle)
                 {
-                    renderer.SetCamera(views[angle]);
-                    const auto camera = angle == 0 ? "portrait" : "room";
+                    CameraPlacement placement{};
+                    std::string camera;
+                    if (orbit)
+                    {
+                        const auto& head=motion.WorldPose()[*orbit_head];
+                        const int degrees=orbit_degrees[angle];
+                        const auto radians=degrees*0.01745329252F;
+                        const std::array pivot{p[0]+head[12],p[1]+head[13]+0.010F,p[2]+head[14]};
+                        constexpr float radius=0.79F;
+                        placement={{pivot[0]+radius*std::sin(radians),pivot[1]+0.018F,
+                            pivot[2]+side*radius*std::cos(radians)},pivot,true};
+                        camera="orbit-"+std::to_string(degrees);
+                    }
+                    else
+                    {
+                        placement=views[angle];
+                        camera=angle==0 ? "portrait" : "room";
+                    }
+                    renderer.SetCamera(placement);
                     const auto stem = "look-"+std::to_string(look+1)+"-"+camera;
-                    const auto name = stem+(sample_motion ? "-frame-"+std::to_string(frame) : std::string{})+".png";
+                    const auto name = stem+((sample_motion || orbit) ? "-frame-"+std::to_string(frame) : std::string{})+".png";
                     std::string digest,linear_digest;
                     if (!WriteLook(renderer,viewport,native_output/name,digest,linear_digest)) return false;
                     evidence["images"].push_back({{"file",name},{"profile",style.id},{"camera",camera},
                         {"preset_sha256",style.signed_preset_sha256},{"ramp_sha256",style.signed_ramp_sha256},
-                        {"camera_eye",views[angle].eye},{"camera_target",views[angle].target},
+                        {"camera_eye",placement.eye},{"camera_target",placement.target},
                         {"frame",frame},{"pose_seconds",actual_pose},{"viewport_samples",style.viewport_samples},
                         {"scene_key_light",style.key_light},{"actor_key_light",style.actor_key_light
                             ? json(*style.actor_key_light) : json(nullptr)},
                         {"pixels",{width,height}},{"linear_rgba_sha256",std::move(linear_digest)},
                         {"sha256",std::move(digest)}});
+                    if (orbit) evidence["images"].back()["azimuth_degrees"]=orbit_degrees[angle];
                 }
             }
         }

@@ -1,4 +1,5 @@
 #pragma once
 
 struct NativeProject;
-int CaptureNativeLooks(const NativeProject& project, const char* output_directory,bool sample_motion = false);
+enum class NativeLookCapture { Still, Motion, Orbit };
+int CaptureNativeLooks(const NativeProject& project,const char* output_directory,NativeLookCapture mode);

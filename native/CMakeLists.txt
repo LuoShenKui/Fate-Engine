@@ -603,6 +603,16 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
                         "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_shino_walk_coverage PROPERTIES TIMEOUT 60 LABELS graphics)
+                if(Python3_Interpreter_FOUND AND UNIX)
+                    add_test(NAME fate_native_relocated_orbit_review
+                        COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                            "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-relocated-orbit-review"
+                            "-DORBIT_REVIEW=${Python3_EXECUTABLE}" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
+                            "-DPACKAGE_KERNEL=$<TARGET_FILE_DIR:fate_native_room>/fate_world_kernel${CMAKE_EXECUTABLE_SUFFIX}"
+                            "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                            "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                    set_tests_properties(fate_native_relocated_orbit_review PROPERTIES TIMEOUT 210 LABELS review)
+                endif()
                 if(Python3_Interpreter_FOUND)
                     add_test(NAME fate_native_look_actor_light_review
                         COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."

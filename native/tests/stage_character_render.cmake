@@ -51,7 +51,7 @@ if(DEFINED FIDELITY)
     string(JSON project SET "${project}" fidelity "{\"default\":\"classic-cel\",\"presets\":${presets}}")
 endif()
 file(WRITE "${dir}/actor.project.json" "${project}")
-if(DEFINED CAMERA_CORRECTIVE)
+if(DEFINED CAMERA_CORRECTIVE OR DEFINED ORBIT_REVIEW)
     string(JSON base SET "${project}" fidelity default "\"bishoujo\"")
     file(WRITE "${dir}/corrective-base.project.json" "${base}")
     string(JSON adjusted SET "${material_profile}" materials F00_000_00_Face_00_SKIN camera_correction
@@ -61,6 +61,12 @@ if(DEFINED CAMERA_CORRECTIVE)
     string(JSON variant SET "${base}" character material_profile
         "{\"path\":\"camera-corrective.profile.json\",\"sha256\":\"${signed_material}\"}")
     file(WRITE "${dir}/corrective-opted.project.json" "${variant}")
+    if(DEFINED ORBIT_REVIEW)
+        execute_process(COMMAND "${ORBIT_REVIEW}" -B "${SOURCE}/native/tests/native_orbit_review_test.py"
+            "${WORLD_CHECK}" "${PACKAGE_KERNEL}" "${STAGING}" "${SOURCE}"
+            "${dir}/corrective-base.project.json" "${dir}/corrective-opted.project.json" COMMAND_ERROR_IS_FATAL ANY)
+        return()
+    endif()
     if(CORRECTIVE_SWEEP)
         execute_process(COMMAND "${CAMERA_CORRECTIVE}" "${dir}/corrective-base.project.json" --camera-corrective-sweep
             "${dir}/corrective-opted.project.json" "${STAGING}/camera-corrective-sweep.json" COMMAND_ERROR_IS_FATAL ANY)
