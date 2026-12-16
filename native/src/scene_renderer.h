@@ -47,6 +47,7 @@ public:
     void StartPerspectiveProbe();
     bool PerspectivePixelsVerified() const;
     void SetAnimeProfile(const AnimeRampProfile* profile);
+    void ApplyFidelity(const NativeFidelityProfile& profile);
     bool SetAnimeEnabled(bool enabled);
     void SetRampLightY(float y);
     bool SetRampLightDirection(const std::array<float,3>& direction);

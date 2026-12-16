@@ -468,7 +468,15 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 set_tests_properties(fate_native_vulkan_shino_walk fate_native_vulkan_player_walk
                     PROPERTIES TIMEOUT 120 LABELS graphics)
             endif()
-            set_tests_properties(fate_native_vulkan_shino_render fate_native_vulkan_player_locomotion
+            add_executable(fate_native_fidelity_switch_test tests/native_fidelity_switch_test.cpp)
+            target_link_libraries(fate_native_fidelity_switch_test PRIVATE fate_native_scene_renderer)
+            add_test(NAME fate_native_vulkan_fidelity_switch
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-fidelity-switch-fixture"
+                "-DTEST=$<TARGET_FILE:fate_native_fidelity_switch_test>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                "-DFIDELITY=ON" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_shino_render fate_native_vulkan_player_locomotion fate_native_vulkan_fidelity_switch
                 PROPERTIES TIMEOUT 120 LABELS graphics)
         endif()
     endif()

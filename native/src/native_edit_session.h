@@ -20,6 +20,8 @@ public:
     std::optional<std::size_t> SelectedStep() const { return selected_; }
 
     bool SelectStep(std::size_t step);
+    // Session preview, copied into Play, not a mutation of the authored Project default.
+    bool PreviewFidelity(std::size_t preset);
     bool MoveSelected(const std::array<float, 3>& position);
     bool Undo();
     bool Redo();

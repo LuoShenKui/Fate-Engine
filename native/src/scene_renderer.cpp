@@ -358,6 +358,17 @@ void SceneRenderer::SetAnimeProfile(const AnimeRampProfile* profile)
     profile_ = profile;
 }
 
+void SceneRenderer::ApplyFidelity(const NativeFidelityProfile& profile)
+{
+    SetAnimeProfile(&profile.ramp);
+    SetAnimeEnabled(true);
+    SetOutlineEnabled(profile.outlines);
+    SetCharacterEyeDetailEnabled(profile.eye);
+    SetCharacterHairDetailEnabled(profile.hair);
+    SetCharacterFaceDetailEnabled(profile.face);
+    SetRampLightDirection(profile.key_light);
+}
+
 bool SceneRenderer::SetAnimeEnabled(bool enabled)
 {
     anime_enabled_ = enabled && profile_ != nullptr;

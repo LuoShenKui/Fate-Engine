@@ -214,6 +214,12 @@ CharacterMotionClip ReadNativeMotion(const std::filesystem::path& project_path, 
 
 }
 
+const NativeFidelityProfile* NativeProject::SelectedFidelity() const
+{
+    return active_fidelity && *active_fidelity < fidelity_profiles.size() ?
+        &fidelity_profiles[*active_fidelity] : nullptr;
+}
+
 std::optional<NativeProject> LoadNativeProject(const char* input, std::string& error, NativeProjectSource* source)
 {
     try
@@ -240,6 +246,38 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
         {
             result.anime_ramp = ReadAnimeRampProfile(Resolve(project_path,
                 project.at("anime_ramp_profile").get<std::string>()));
+        }
+        if (project.contains("fidelity"))
+        {
+            const auto& group = project.at("fidelity");
+            const auto& presets = group.at("presets");
+            const auto default_id = group.at("default").get<std::string>();
+            if (!presets.is_array() || presets.empty() || presets.size() > 16)
+                throw std::runtime_error("Expected one to sixteen fidelity presets.");
+            for (const auto& ref : presets)
+            {
+                const auto file = Resolve(project_path,ref.at("path").get<std::string>());
+                if (ref.at("sha256") != Sha256(file))
+                    throw std::runtime_error("Fidelity preset checksum mismatch.");
+                const auto preset = ReadJson(file);
+                RequireVersionOne(preset,"Fidelity preset");
+                const auto& flags = preset.at("features");
+                const auto ramp_file = Resolve(file,preset.at("ramp").get<std::string>());
+                if (preset.at("ramp_sha256") != Sha256(ramp_file))
+                    throw std::runtime_error("Fidelity ramp checksum mismatch.");
+                auto ramp = ReadAnimeRampProfile(ramp_file);
+                NativeFidelityProfile profile{preset.at("id").get<std::string>(),
+                    preset.at("label").get<std::string>(),std::move(ramp),ParsePosition(preset.at("key_light")),
+                    flags.at("outline").get<bool>(),flags.at("eye").get<bool>(),
+                    flags.at("hair").get<bool>(),flags.at("face").get<bool>()};
+                const auto length = std::hypot(profile.key_light[0],profile.key_light[1],profile.key_light[2]);
+                if (profile.id.empty() || profile.label.empty() || !std::isfinite(length) || length < 0.001F ||
+                    std::ranges::find(result.fidelity_profiles,profile.id,&NativeFidelityProfile::id) != result.fidelity_profiles.end())
+                    throw std::runtime_error("Ambiguous or invalid native fidelity preset.");
+                if (profile.id == default_id) result.active_fidelity = result.fidelity_profiles.size();
+                result.fidelity_profiles.push_back(std::move(profile));
+            }
+            if (!result.active_fidelity) throw std::runtime_error("Default fidelity preset is not declared.");
         }
         if (recipe.contains("player_spawn_meters"))
         {

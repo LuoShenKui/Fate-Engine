@@ -145,13 +145,16 @@ int RunNativeSession(
         }
     }
 
-    const auto* ramp = project && project->anime_ramp ? &*project->anime_ramp : nullptr;
+    const auto* fidelity = project ? project->SelectedFidelity() : nullptr;
+    const auto* ramp = fidelity ? &fidelity->ramp : project && project->anime_ramp ? &*project->anime_ramp : nullptr;
+    std::size_t runtime_fidelity = project && project->active_fidelity ? *project->active_fidelity : 0;
     bool anime_active = false;
     if (renderer && ramp)
     {
-        renderer->SetAnimeProfile(ramp);
+        if (fidelity) renderer->ApplyFidelity(*fidelity);
+        else renderer->SetAnimeProfile(ramp);
         anime_active = renderer->SetAnimeEnabled(!smoke_test);
-        renderer->SetOutlineEnabled(!smoke_test);
+        renderer->SetOutlineEnabled(!smoke_test && (!fidelity || fidelity->outlines));
         std::cout << "Fate Anime Ramp profile: " << ramp->id << '\n';
     }
 

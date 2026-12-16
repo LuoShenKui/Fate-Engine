@@ -21,7 +21,8 @@ bool EditorWorkspace::Initialize()
         }
     }
     if (auto selected = edit_.SelectedStep()) draft_ = project.bricks[*selected].position;
-    if (project.anime_ramp)
+    if (const auto* preset = project.SelectedFidelity()) scene_.ApplyFidelity(*preset);
+    else if (project.anime_ramp)
     {
         scene_.SetAnimeProfile(&*project.anime_ramp);
         scene_.SetAnimeEnabled(true);
@@ -40,6 +41,24 @@ void EditorWorkspace::Draw()
         ImGui::TextUnformatted(project.recipe_id.c_str());
         ImGui::SameLine();
         ImGui::TextUnformatted(edit_.IsDirty() ? "Unsaved" : "Saved");
+        if (const auto* preset = project.SelectedFidelity())
+        {
+            ImGui::SetNextItemWidth(265.F);
+            if (ImGui::BeginCombo("Fidelity preview",preset->label.c_str()))
+            {
+                for (std::size_t n = 0; n < project.fidelity_profiles.size(); ++n)
+                {
+                    ImGui::PushID(static_cast<int>(n));
+                    const auto& candidate = project.fidelity_profiles[n];
+                    if (ImGui::Selectable(candidate.label.c_str(),project.active_fidelity == n) &&
+                        edit_.PreviewFidelity(n)) scene_.ApplyFidelity(candidate);
+                    ImGui::PopID();
+                }
+                ImGui::EndCombo();
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Applies to this edit session and its Play run; does not replace the Project default.");
+        }
         const auto resync = [&] {
             if (const auto selected = edit_.SelectedStep()) draft_ = project.bricks[*selected].position;
         };

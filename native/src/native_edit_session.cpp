@@ -48,6 +48,13 @@ bool NativeEditSession::SelectStep(std::size_t step)
     return true;
 }
 
+bool NativeEditSession::PreviewFidelity(std::size_t preset)
+{
+    if (preset >= project_.fidelity_profiles.size()) return false;
+    project_.active_fidelity = preset;
+    return true;
+}
+
 bool NativeEditSession::MoveSelected(const std::array<float, 3>& position)
 {
     if (!selected_ || !std::ranges::all_of(position, [](float value) { return std::isfinite(value); }))

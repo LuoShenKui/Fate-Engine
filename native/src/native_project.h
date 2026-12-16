@@ -23,6 +23,9 @@ struct NativeProject
     std::string asset_id;
     std::optional<std::array<float, 3>> player_spawn;
     std::optional<AnimeRampProfile> anime_ramp;
+    std::vector<NativeFidelityProfile> fidelity_profiles;
+    std::optional<std::size_t> active_fidelity;
+    const NativeFidelityProfile* SelectedFidelity() const;
     std::vector<ProjectBrick> bricks;
     SceneGeometry geometry;
     std::shared_ptr<const SkinnedCharacter> character;

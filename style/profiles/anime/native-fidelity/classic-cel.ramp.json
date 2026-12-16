@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "fate.anime.native.classic-cel",
+  "version": "0.1.0",
+  "track": "NPR_ARTISTIC",
+  "style": "ANIME",
+  "defaultRamp": {
+    "colors": [
+      {
+        "r": 0.36,
+        "g": 0.4,
+        "b": 0.57
+      },
+      {
+        "r": 0.98,
+        "g": 0.98,
+        "b": 1
+      }
+    ],
+    "thresholds": [
+      0.64
+    ],
+    "softness": [
+      0.012
+    ],
+    "antialias": true
+  },
+  "materialOverrides": []
+}

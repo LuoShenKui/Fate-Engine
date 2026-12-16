@@ -30,3 +30,15 @@ struct AnimeRampProfile
 };
 
 AnimeRampProfile ReadAnimeRampProfile(const std::filesystem::path& file);
+
+struct NativeFidelityProfile
+{
+    std::string id;
+    std::string label;
+    AnimeRampProfile ramp;
+    std::array<float,3> key_light;
+    bool outlines;
+    bool eye;
+    bool hair;
+    bool face;
+};
