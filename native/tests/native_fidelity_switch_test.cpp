@@ -152,7 +152,21 @@ bool Verify(NativeEditSession& edit, const char* path)
     std::cout << "Actor outline only: classic " << outer_bold << ", bishoujo " << outer_thin
         << " pixels; recolored " << retinted_ink << ", changed coverage by recolor=" << escaped_color_mask
         << ", bold restoration exact.\n";
-    return outer_thin > 25 && outer_bold > outer_thin+50 && retinted_ink > 25 && escaped_color_mask == 0;
+    if (!(outer_thin > 25 && outer_bold > outer_thin+50 && retinted_ink > 25 && escaped_color_mask == 0)) return false;
+    const auto authored = bold_profile.actor_outline;
+    auto preview = thin_profile.actor_outline;
+    if (!edit.PreviewActorOutline(preview) || !edit.PreviewFidelity(0) || !edit.ActorOutlinePreview() ||
+        p.SelectedFidelity()->actor_outline.shadow_pixels != authored.shadow_pixels || edit.IsDirty()) return false;
+    const auto edited_play = edit.CreatePlayProject();
+    if (!edited_play.SelectedFidelity() || edited_play.SelectedFidelity()->actor_outline.linear_ink != preview.linear_ink ||
+        edited_play.SelectedFidelity()->actor_outline.shadow_pixels != preview.shadow_pixels ||
+        capture_with(*edited_play.SelectedFidelity(),true) != thin) return false;
+    preview.shadow_pixels = 7.F;
+    if (edit.PreviewActorOutline(preview) || edit.ActorOutlinePreview()->shadow_pixels != thin_profile.actor_outline.shadow_pixels ||
+        !edit.PreviewFidelity(2) || edit.ActorOutlinePreview() || edit.PreviewActorOutline(thin_profile.actor_outline)) return false;
+    if (!edit.PreviewFidelity(0) || capture_with(*p.SelectedFidelity(),true) != bold) return false;
+    std::cout << "Temporary outline preview reaches Play without changing signed presets; palette switch restores original.\n";
+    return true;
 }
 }
 

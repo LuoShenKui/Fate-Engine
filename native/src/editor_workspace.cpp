@@ -108,7 +108,11 @@ void EditorWorkspace::Draw()
                     ImGui::PushID(static_cast<int>(n));
                     const auto& candidate = project.fidelity_profiles[n];
                     if (ImGui::Selectable(candidate.label.c_str(),project.active_fidelity == n) &&
-                        edit_.PreviewFidelity(n)) scene_->ApplyFidelity(candidate);
+                        edit_.PreviewFidelity(n))
+                    {
+                        scene_->ApplyFidelity(candidate);
+                        if (const auto* preview = edit_.ActorOutlinePreview()) scene_->SetActorOutlinePreview(*preview);
+                    }
                     ImGui::PopID();
                 }
                 ImGui::EndCombo();
