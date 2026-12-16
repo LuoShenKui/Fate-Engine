@@ -60,6 +60,7 @@ struct CharacterTexture
 
 struct SkinnedCharacter
 {
+    bool faces_negative_z{};
     std::vector<std::string> node_names;
     std::vector<std::optional<std::uint32_t>> node_parents;
     std::vector<CharacterMatrix> bind_local;
@@ -80,3 +81,6 @@ std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::stri
 // node poses. Geometry downstream must not apply the mesh node transform again.
 std::optional<std::array<float, 3>> SkinPosition(const SkinVertex& vertex,
     std::span<const SkinJoint> palette, std::span<const CharacterMatrix> pose_world);
+
+// Align the asset's standard forward axis to an observed world direction.
+float CharacterFacingYaw(bool faces_negative_z, float world_x, float world_z);

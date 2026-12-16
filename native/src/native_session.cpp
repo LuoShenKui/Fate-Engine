@@ -231,7 +231,8 @@ int RunNativeSession(
     const auto* clip = project && project->character_motion ? project->character_motion.get() : nullptr;
     const auto* locomotion = project && project->character_locomotion ? project->character_locomotion.get() : nullptr;
     const bool player_actor = project && project->character_binds_player;
-    float actor_yaw = 0.0F;
+    const bool negative_z_actor = player_actor && project->character && project->character->faces_negative_z;
+    float actor_yaw = CharacterFacingYaw(negative_z_actor,0.0F,1.0F);
     std::array<unsigned,3> observed_states{};
     bool observed_blend = false;
     bool observed_player_jump = false;
@@ -281,7 +282,7 @@ int RunNativeSession(
                 {
                     const auto measured = physics.ReadPlayerMotion();
                     const auto speed = std::hypot(measured.world_x,measured.world_z);
-                    if (speed > 0.08F) actor_yaw = std::atan2(measured.world_x,measured.world_z);
+                    if (speed > 0.08F) actor_yaw = CharacterFacingYaw(negative_z_actor,measured.world_x,measured.world_z);
                     auto position = physics.PlayerFeet();
                     for (std::size_t i = 0; i < 3; ++i) position[i] += project->character_position[i];
                     renderer->PlaceCharacter(position,actor_yaw);

@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <numeric>
+#include <numbers>
 
 namespace
 {
@@ -141,6 +142,10 @@ std::optional<SkinnedCharacter> LoadSkinnedCharacter(const char* path, std::stri
         cgltf_load_buffers(&options, raw, path) != cgltf_result_success ||
         cgltf_validate(raw) != cgltf_result_success) return reject("Unsupported embedded GLB or invalid glTF references.");
     SkinnedCharacter model;
+    // VRM 0.x (extension "VRM") faces -Z, unlike VRM 1.0 and the glTF default.
+    for (std::size_t i = 0; i < data->data_extensions_count; ++i)
+        if (const auto* name = data->data_extensions[i].name; name && std::string_view(name) == "VRM")
+            model.faces_negative_z = true;
     model.node_names.reserve(data->nodes_count);
     model.node_parents.resize(data->nodes_count);
     model.bind_local.resize(data->nodes_count);
@@ -264,4 +269,9 @@ std::optional<std::array<float, 3>> SkinPosition(const SkinVertex& vertex,
             p[channel] += via_joint[channel] * vertex.weights[i];
     }
     return Finite(p) ? std::optional(p) : std::nullopt;
+}
+
+float CharacterFacingYaw(bool faces_negative_z, float world_x, float world_z)
+{
+    return std::atan2(world_x,world_z) + (faces_negative_z ? std::numbers::pi_v<float> : 0.0F);
 }

@@ -28,7 +28,7 @@ bool ExerciseAsset(const char* filename, bool canonical_shino)
     std::string error;
     const auto asset = LoadSkinnedCharacter(filename, error);
     if (!asset) { std::cerr << error << '\n'; return false; }
-    if (canonical_shino && (asset->primitives.size() != 67 || asset->skins.size() != 3 ||
+    if (canonical_shino && (!asset->faces_negative_z || asset->primitives.size() != 67 || asset->skins.size() != 3 ||
         asset->materials.size() != 17 || asset->images.size() != 30 || asset->skins[0].size() != 148 ||
         asset->skins[1].size() != 148 || asset->skins[2].size() != 148)) return false;
 
@@ -76,7 +76,9 @@ bool ExerciseAsset(const char* filename, bool canonical_shino)
 
 int main(int argc, char** argv)
 {
-    if (!KnownWeights()) return 1;
+    if (!KnownWeights() || CharacterFacingYaw(false,0.F,1.F) != 0.F ||
+        std::cos(CharacterFacingYaw(true,0.F,1.F)) > -0.9999F ||
+        std::abs(std::sin(CharacterFacingYaw(false,1.F,0.F)) - 1.F) > 0.0001F) return 1;
     if (argc == 1) return 0;
     if (argc > 3) return 1;
     return ExerciseAsset(argv[1], argc == 3) ? 0 : 2;
