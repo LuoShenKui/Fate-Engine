@@ -210,6 +210,11 @@ endif()
 add_test(NAME fate_native_glb_import
     COMMAND fate_native_room --inspect-glb "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation_ring.glb")
 
+add_executable(fate_native_window_policy_test tests/native_window_policy_test.cpp)
+target_include_directories(fate_native_window_policy_test PRIVATE src)
+target_link_libraries(fate_native_window_policy_test PRIVATE bgfx)
+add_test(NAME fate_native_window_policy COMMAND fate_native_window_policy_test)
+
 add_test(NAME fate_native_project_load
     COMMAND fate_native_room --check-project "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
 

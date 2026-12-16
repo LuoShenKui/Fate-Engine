@@ -82,7 +82,8 @@ bgfx::RendererType::Enum GetRequestedRenderer()
 #endif
 }
 
-void ResizeSwapChain(SDL_Window* window, const NativeWindowHandles& handles, int& width, int& height)
+void ResizeSwapChain(SDL_Window* window,const NativeWindowHandles& handles,int& width,int& height,
+    NativeWindowPresentation mode)
 {
     int new_width = 0;
     int new_height = 0;
@@ -99,6 +100,7 @@ void ResizeSwapChain(SDL_Window* window, const NativeWindowHandles& handles, int
     swap_chain.ndt = handles.native_display;
     swap_chain.width = static_cast<std::uint32_t>(width);
     swap_chain.height = static_cast<std::uint32_t>(height);
-    bgfx::reset(BGFX_RESET_VSYNC, &swap_chain);
+    swap_chain.formatDepthStencil = NativeWindowDepthFormat(bgfx::getRendererType());
+    bgfx::reset(NativeWindowResetFlags(mode),&swap_chain);
     bgfx::setViewRect(0, 0, 0, static_cast<std::uint16_t>(width), static_cast<std::uint16_t>(height));
 }

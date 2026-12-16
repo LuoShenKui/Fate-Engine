@@ -61,7 +61,7 @@ HostExit RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, i
             continue;
         }
         if (pixel_w > UINT16_MAX || pixel_h > UINT16_MAX) return HostExit::Error;
-        ResizeSwapChain(window, handles, width, height);
+        ResizeSwapChain(window,handles,width,height,NativeWindowPresentation::EncodedEditor);
         io.DisplaySize = {float(logical_w), float(logical_h)};
         io.DisplayFramebufferScale = {float(width) / logical_w, float(height) / logical_h};
         const auto now = SDL_GetTicksNS();
@@ -120,7 +120,8 @@ HostExit RunEditorWindow(NativeEditSession& edit, std::string& layout)
     init.swapChain.ndt = handles.native_display;
     init.swapChain.width = width;
     init.swapChain.height = height;
-    init.reset = BGFX_RESET_VSYNC;
+    init.reset = NativeWindowResetFlags(NativeWindowPresentation::EncodedEditor);
+    init.swapChain.formatDepthStencil = NativeWindowDepthFormat(init.type);
     const bool initialized = bgfx::init(init);
     const auto result = initialized && bgfx::getRendererType() == init.type
         ? RunEditorLoop(sdl.get(), handles, width, height, edit, layout) : HostExit::Error;

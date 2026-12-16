@@ -86,10 +86,10 @@ int RunNativeSession(
     init.swapChain.ndt = native_handles.native_display;
     init.swapChain.width = headless_smoke ? 0u : static_cast<std::uint32_t>(width);
     init.swapChain.height = headless_smoke ? 0u : static_cast<std::uint32_t>(height);
-    init.reset = headless_smoke ? BGFX_RESET_NONE : BGFX_RESET_VSYNC;
+    constexpr auto presentation = NativeWindowPresentation::LinearScene;
+    init.reset = headless_smoke ? BGFX_RESET_NONE : NativeWindowResetFlags(presentation);
 
-    if (!headless_smoke && init.type == bgfx::RendererType::Metal)
-        init.swapChain.formatDepthStencil = bgfx::TextureFormat::D32FS8;
+    if (!headless_smoke) init.swapChain.formatDepthStencil = NativeWindowDepthFormat(init.type);
     if (!bgfx::init(init))
     {
         std::cerr << "bgfx initialization failed for the requested renderer.\n";
@@ -513,7 +513,7 @@ int RunNativeSession(
             break;
         }
 
-        if (window != nullptr) ResizeSwapChain(window, native_handles, width, height);
+        if (window != nullptr) ResizeSwapChain(window,native_handles,width,height,presentation);
 
         if (has_player)
         {
