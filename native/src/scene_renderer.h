@@ -66,7 +66,7 @@ public:
     bool OutlineEnabled() const;
 
 private:
-    void Draw(bgfx::ViewId view, int width, int height) const;
+    void Draw(bgfx::ViewId view, int width, int height, bool has_stencil = false) const;
     void ViewMatrices(int width, int height, bool perspective, float* view, float* projection) const;
     bool EnsureBoxMesh();
     void BindColor(const float* color, const char* semantic, const char* region = "") const;

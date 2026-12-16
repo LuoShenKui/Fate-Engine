@@ -291,7 +291,7 @@ std::optional<std::size_t> SceneRenderer::PickViewportDoor(const SceneGeometry& 
     return picked;
 }
 
-void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
+void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_stencil) const
 {
     constexpr auto state = color_writes | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS;
     const bool display_scene = view == window_view || view == viewport_view;
@@ -325,7 +325,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
     }
     if (anime_enabled_ && outline_enabled_)
     {
-        if (display_scene && draw_character_)
+        if (display_scene && draw_character_ && has_stencil)
             character_.SubmitOutline(view,character_position_,character_yaw_,width,height,light_direction_);
         for (std::size_t door = 0; door < visible_doors; ++door) DrawOutline(view, width, height, doors_[door], door_half_size);
         if (player_ && display_scene && !character_represents_player_)
@@ -351,7 +351,7 @@ void SceneRenderer::DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPo
 
 void SceneRenderer::Submit(int width, int height, bool draw_window)
 {
-    if (draw_window) Draw(window_view, width, height);
+    if (draw_window) Draw(window_view, width, height, true);
     if (bgfx::isValid(probe_target_.Framebuffer()) && !probe_submitted_)
     {
         Draw(probe_view, probe_size, probe_size);
@@ -363,7 +363,7 @@ void SceneRenderer::Submit(int width, int height, bool draw_window)
 bgfx::TextureHandle SceneRenderer::SubmitViewport(SceneViewportTarget& target,
     std::uint32_t width, std::uint32_t height)
 {
-    if (!bgfx::isValid(program_) || !target.Resize(width, height))
+    if (!bgfx::isValid(program_) || !target.Resize(width, height, draw_character_))
     {
         return BGFX_INVALID_HANDLE;
     }
@@ -371,8 +371,9 @@ bgfx::TextureHandle SceneRenderer::SubmitViewport(SceneViewportTarget& target,
     bgfx::setViewMode(viewport_view, bgfx::ViewMode::Sequential);
     bgfx::setViewFrameBuffer(viewport_view, target.Framebuffer());
     bgfx::setViewRect(viewport_view, 0, 0, target.Width(), target.Height());
-    bgfx::setViewClear(viewport_view, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, scene_clear_color);
-    Draw(viewport_view, target.Width(), target.Height());
+    const auto clear = BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH | (target.HasStencil() ? BGFX_CLEAR_STENCIL : 0);
+    bgfx::setViewClear(viewport_view,clear,scene_clear_color,1.F,0);
+    Draw(viewport_view,target.Width(),target.Height(),target.HasStencil());
     return target.Color();
 }
 

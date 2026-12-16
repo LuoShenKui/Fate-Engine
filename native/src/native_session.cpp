@@ -88,6 +88,8 @@ int RunNativeSession(
     init.swapChain.height = headless_smoke ? 0u : static_cast<std::uint32_t>(height);
     init.reset = headless_smoke ? BGFX_RESET_NONE : BGFX_RESET_VSYNC;
 
+    if (!headless_smoke && init.type == bgfx::RendererType::Metal)
+        init.swapChain.formatDepthStencil = bgfx::TextureFormat::D32FS8;
     if (!bgfx::init(init))
     {
         std::cerr << "bgfx initialization failed for the requested renderer.\n";
@@ -123,7 +125,7 @@ int RunNativeSession(
         // 设置窗口渲染通道的颜色与深度清除值。
         bgfx::setViewClear(
             0,
-            BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH,
+            BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH | BGFX_CLEAR_STENCIL,
             scene_clear_color,
             1.0F,
             0

@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <array>
 #include <iostream>
+#include <cmath>
+#include <limits>
 #include <vector>
 
 namespace
@@ -167,10 +169,73 @@ bool Verify(const NativeProject& project)
     }
     std::cout << "Actor changed " << actor_pixels << " pixels, single-joint change " << pose_pixels
         << " pixels, partially occluded=" << covered << ", blend-only=" << blend_pixels << ", eye-only=" << eye_pixels << " peak RGB delta=" << eye_peak_delta << ", hair-only=" << hair_pixels << " (grazing=" << hair_grazing_pixels << "), overlap=" << overlap << ", face-L/R=" << face_pixels[0] << "/" << face_pixels[1] << ", face mirror=" << face_mirror << ", still exposed=" << exposed << "; bind return identical=" << (start == restored) << '\n';
+    // Watch the actual animated rig at several real camera angles. Compare
+    // against that frame's no-actor room, not a static previous-frame mask.
+    SceneRenderer animated_background;
+    if (!animated_background.Initialize(project.geometry,false)) return false;
+    if (project.anime_ramp)
+    {
+        animated_background.SetAnimeProfile(&*project.anime_ramp);
+        animated_background.SetAnimeEnabled(true);
+    }
+    renderer.TrimDoorPoses(0);
+    if (!renderer.SetRampLightDirection({0.42F,0.51F,0.75F}) ||
+        !animated_background.SetRampLightDirection({0.42F,0.51F,0.75F})) return false;
+    constexpr unsigned frames = 8;
+    double minimum_exterior = 1.0;
+    std::size_t minimum_animated_pixels = std::numeric_limits<std::size_t>::max();
+    for (unsigned frame = 0; frame < frames; ++frame)
+    {
+        const float t = float(frame)/float(frames-1);
+        const float angle = (t-0.5F)*1.05F;
+        const CameraPlacement view{{p[0]+std::sin(angle)*2.8F,p[1]+1.25F,
+            p[2]+front_sign*std::cos(angle)*(2.8F+t*0.7F)},{p[0],p[1]+0.88F,p[2]},true};
+        renderer.SetCamera(view);
+        animated_background.SetCamera(view);
+        if (!motion.SampleLoop(t*project.character_motion->duration_seconds) ||
+            !renderer.SetCharacterPose(motion.WorldPose())) return false;
+        const auto empty = Capture(animated_background,target);
+        renderer.SetOutlineEnabled(false);
+        const auto plain = Capture(renderer,target);
+        renderer.SetOutlineEnabled(true);
+        const auto inked = Capture(renderer,target);
+        if (empty.size() != rest.size() || plain.size() != rest.size() || inked.size() != rest.size()) return false;
+        std::size_t total = 0, exterior = 0, deep_interior = 0;
+        for (std::size_t i = 0; i < plain.size(); ++i)
+        {
+            if (plain[i] == inked[i]) continue;
+            ++total;
+            if (plain[i] == empty[i])
+            {
+                ++exterior;
+                continue;
+            }
+            const int x = i%width, y=i/width;
+            if (x < 3 || y < 3 || x >= width-3 || y >= height-3) continue;
+            bool interior = true;
+            for (int dy = -3; dy <= 3 && interior; ++dy)
+                for (int dx = -3; dx <= 3; ++dx)
+                {
+                    const auto k = static_cast<std::size_t>(y+dy)*width + x+dx;
+                    if (plain[k] == empty[k]) { interior = false; break; }
+                }
+            deep_interior += interior;
+        }
+        minimum_exterior = std::min(minimum_exterior,total ? double(exterior)/total : 0.0);
+        minimum_animated_pixels = std::min(minimum_animated_pixels,total);
+        if (total < 50 || exterior*5 < total*3 || deep_interior*10 > total)
+        {
+            std::cerr << "Outline leaked or dropped at camera-motion frame " << frame
+                << ": total=" << total << ", exterior=" << exterior << ", deep interior=" << deep_interior << '\n';
+            return false;
+        }
+    }
+    std::cout << "Camera plus rig motion: " << frames << " frame silhouette gate, least exterior="
+        << minimum_exterior << ", minimum ink pixels=" << minimum_animated_pixels << '\n';
     std::cout << "Posed outline adds " << outline_pixels << " pixels; "
         << new_outside << " outside base silhouette, moving pose " << animated_outline
         << ", hidden by original door " << outline_covered << ", fixed-frame repeat/restoration exact.\n";
-    return outline_pixels > 25 && new_outside > 10 && animated_outline > 25 && outline_covered > 5 &&
+    return outline_pixels > 25 && new_outside*5 > outline_pixels*3 && animated_outline > 25 && outline_covered > 5 &&
         actor_pixels > 300 && pose_pixels > 30 && covered > 100 && blend_pixels > 5 && eye_pixels > 4 && eye_peak_delta >= 4 && hair_grazing_pixels > 12 && overlap == 0 && face_pixels[0] > 30 && face_pixels[1] > 30 && face_mirror > 15 && exposed > 100 && exposed < actor_pixels && start == restored;
 }
 }

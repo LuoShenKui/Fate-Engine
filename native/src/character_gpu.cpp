@@ -290,21 +290,40 @@ void CharacterGpu::SubmitOutline(bgfx::ViewId view,const std::array<float,3>& po
     const float viewport[]{static_cast<float>(width),static_cast<float>(height),1.8F,1.2F};
     const float direction[]{light[0],light[1],light[2],0.F};
     constexpr float ink[]{0.040F,0.023F,0.074F,1.F};
-    // After all opaque scene/actor surfaces: sample the same mask and test the
-    // existing depth buffer. No blended parts or line depth writes in this pass.
-    for (const auto& d : draws_)
+    constexpr auto mark = BGFX_STENCIL_TEST_ALWAYS | BGFX_STENCIL_FUNC_REF(1) |
+        BGFX_STENCIL_FUNC_RMASK(0xff) | BGFX_STENCIL_OP_PASS_Z_REPLACE;
+    constexpr auto outside = BGFX_STENCIL_TEST_EQUAL | BGFX_STENCIL_FUNC_REF(0) |
+        BGFX_STENCIL_FUNC_RMASK(0xff);
+    const float exact[]{static_cast<float>(width),static_cast<float>(height),0.F,0.F};
+    const auto bind = [&](const Draw& d,const float* pixels,float cutoff)
     {
-        if (d.transparent) continue;
-        const float options[]{d.cutoff,d.color[3],0.F,0.F};
+        const float options[]{cutoff,d.color[3],0.F,0.F};
         bgfx::setTransform(model);
         bgfx::setVertexBuffer(0,streams_[d.stream]);
         bgfx::setIndexBuffer(d.index,0,d.count);
         bgfx::setTexture(0,sampler_,d.texture,d.sampler_flags);
         bgfx::setUniform(options_,options);
-        bgfx::setUniform(outline_viewport_,viewport);
+        bgfx::setUniform(outline_viewport_,pixels);
         bgfx::setUniform(outline_light_,direction);
         bgfx::setUniform(outline_ink_,ink);
-        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|BGFX_STATE_CULL_CCW);
+    };
+    // Stencil the visible character coverage, including meaningful alpha
+    // coverage from transparent materials, using the same posed streams.
+    for (const auto& d : draws_)
+    {
+        bind(d,exact,d.transparent ? 0.12F : d.cutoff);
+        bgfx::setState(BGFX_STATE_DEPTH_TEST_LEQUAL);
+        bgfx::setStencil(mark);
+        bgfx::submit(view,outline_program_);
+    }
+    // The hull cannot paint through real foreground props or inside the actor.
+    // Blended cards help mask the interior but do not generate their own hull.
+    for (const auto& d : draws_)
+    {
+        if (d.transparent) continue;
+        bind(d,viewport,d.cutoff);
+        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|BGFX_STATE_CULL_CW);
+        bgfx::setStencil(outside);
         bgfx::submit(view,outline_program_);
     }
 }
