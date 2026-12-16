@@ -53,9 +53,9 @@ bool Verify(const char* path, bool check_save)
                 event.key.key = key;
                 event.key.scancode = physical;
 #ifdef __APPLE__
-                event.key.mod = SDL_KMOD_GUI;
+                event.key.mod = (physical == SDL_SCANCODE_F8 || physical == SDL_SCANCODE_ESCAPE) ? SDL_KMOD_NONE : SDL_KMOD_GUI;
 #else
-                event.key.mod = SDL_KMOD_CTRL;
+                event.key.mod = (physical == SDL_SCANCODE_F8 || physical == SDL_SCANCODE_ESCAPE) ? SDL_KMOD_NONE : SDL_KMOD_CTRL;
 #endif
                 if (!QueueEditorInput(event, 1) || !draw()) return false;
                 event.type = SDL_EVENT_KEY_UP;
