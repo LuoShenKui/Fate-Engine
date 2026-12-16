@@ -1,0 +1,28 @@
+#pragma once
+
+#include <bgfx/bgfx.h>
+
+#include <cstdint>
+
+// Framebuffer owned by the scene viewport, not by the window or UI. The owner
+// must release it before bgfx shutdown. The returned texture is borrowed and
+// must be queried again after a successful resize.
+class SceneViewportTarget
+{
+public:
+    SceneViewportTarget() = default;
+    ~SceneViewportTarget();
+    SceneViewportTarget(const SceneViewportTarget&) = delete;
+    SceneViewportTarget& operator=(const SceneViewportTarget&) = delete;
+
+    bool Resize(std::uint32_t width, std::uint32_t height);
+    bgfx::FrameBufferHandle Framebuffer() const { return framebuffer_; }
+    bgfx::TextureHandle Color() const;
+    std::uint16_t Width() const { return width_; }
+    std::uint16_t Height() const { return height_; }
+
+private:
+    bgfx::FrameBufferHandle framebuffer_ = BGFX_INVALID_HANDLE;
+    std::uint16_t width_ = 0;
+    std::uint16_t height_ = 0;
+};
