@@ -70,16 +70,19 @@ void EditorWorkspace::Draw()
         if (drag_ && (ImGui::IsKeyPressed(ImGuiKey_Escape) || !ImGui::IsWindowFocused() ||
                       edit_.SelectedStep() != drag_->step)) drag_.reset();
         const auto shortcut = [&](ImGuiKeyChord key) {
-            return !drag_ && !ImGui::IsAnyItemActive() && ImGui::Shortcut(key, ImGuiInputFlags_RouteGlobal);
+            // Register before the disabled group each frame, including on
+            // mouse release, so the next frame can route an immediate undo.
+            const bool pressed = ImGui::Shortcut(key, ImGuiInputFlags_RouteGlobal);
+            return !drag_ && !ImGui::IsAnyItemActive() && pressed;
         };
-        ImGui::BeginDisabled(drag_.has_value());
         const bool undo = shortcut(shortcut_modifier | ImGuiKey_Z);
+        const bool redo = shortcut(shortcut_modifier | ImGuiKey_Y);
+        const bool save = shortcut(shortcut_modifier | ImGuiKey_S);
+        ImGui::BeginDisabled(drag_.has_value());
         if ((ImGui::Button("Undo") || undo) && edit_.Undo()) resync();
         ImGui::SameLine();
-        const bool redo = shortcut(shortcut_modifier | ImGuiKey_Y);
         if ((ImGui::Button("Redo") || redo) && edit_.Redo()) resync();
         ImGui::SameLine();
-        const bool save = shortcut(shortcut_modifier | ImGuiKey_S);
         if (ImGui::Button("Save") || save)
         {
             std::string error;
@@ -138,11 +141,14 @@ void EditorWorkspace::Draw()
             if (bgfx::isValid(texture))
             {
                 const bool flip = bgfx::getCaps()->originBottomLeft;
-                ImGui::Image(ImTextureRef(EditorImguiRenderer::TextureId(texture)), size,
-                    {0, flip ? 1.0F : 0.0F}, {1, flip ? 0.0F : 1.0F});
+                // Claim this press as a viewport item; otherwise ImGui can
+                // interpret a drag on the display-only image as window movement.
+                ImGui::InvisibleButton("##FateViewport",size,ImGuiButtonFlags_MouseButtonLeft);
                 const auto mouse = ImGui::GetMousePos();
                 const auto corner = ImGui::GetItemRectMin();
                 const auto end = ImGui::GetItemRectMax();
+                ImGui::GetWindowDrawList()->AddImage(ImTextureRef(EditorImguiRenderer::TextureId(texture)),
+                    corner,end,{0, flip ? 1.0F : 0.0F},{1, flip ? 0.0F : 1.0F});
                 const std::array panel{corner.x,corner.y,end.x,end.y};
                 const bool inside = mouse.x >= corner.x && mouse.y >= corner.y &&
                     mouse.x < end.x && mouse.y < end.y;

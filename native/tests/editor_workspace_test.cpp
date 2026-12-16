@@ -133,10 +133,14 @@ bool Verify(const char* path, bool check_save)
                     const auto after_drag = workspace.Session().Project().bricks[0].position;
                     const auto designed = after_drag[0] > before_drag[0] + 0.1F &&
                         after_drag[1] == before_drag[1] && after_drag[2] == before_drag[2];
-                    ok = ok && designed && press(SDLK_Z,SDL_SCANCODE_Z) &&
-                        workspace.Session().Project().bricks[0].position == before_drag &&
-                        press(SDLK_Y,SDL_SCANCODE_Y) &&
+                    const bool undo = ok && designed && press(SDLK_Z,SDL_SCANCODE_Z) &&
+                        workspace.Session().Project().bricks[0].position == before_drag;
+                    const bool redo = undo && press(SDLK_Y,SDL_SCANCODE_Y) &&
                         workspace.Session().Project().bricks[0].position == after_drag;
+                    if (!redo) std::cerr << "Gizmo gates: drag=" << ok << ", axis=" << designed
+                        << ", undo=" << undo << ", redo=" << redo << ", final X="
+                        << workspace.Session().Project().bricks[0].position[0] << ".\n";
+                    ok = redo;
                     if (ok) std::cout << "Real SDL editor input: X gizmo preview is transient, Escape cancels, release commits exactly one undo.\n";
                     else std::cerr << "Viewport handle SDL drag failed; X before " << before_drag[0]
                         << ", after " << after_drag[0] << ".\n";
