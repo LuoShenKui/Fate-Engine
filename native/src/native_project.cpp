@@ -478,6 +478,20 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             throw std::runtime_error(glb_path.string() + ": " + error);
         }
         result.geometry = std::move(*geometry);
+        if (project.contains("door_use_feedback"))
+        {
+            const auto& style=project.at("door_use_feedback");
+            RequireVersionOne(style,"Door use feedback");
+            const auto open_color=ParsePosition(style.at("open_color"));
+            const auto close_color=ParsePosition(style.at("close_color"));
+            const auto unit=[](float channel) {return std::isfinite(channel) && channel>=0.F && channel<=1.F;};
+            const auto seconds=style.at("seconds").get<float>();
+            if (!std::ranges::all_of(open_color,unit) || !std::ranges::all_of(close_color,unit) ||
+                !std::isfinite(seconds) || seconds<0.05F || seconds>2.F ||
+                !std::ranges::any_of(result.bricks,[](const auto& brick){return brick.locked.has_value();}))
+                throw std::runtime_error("Door use feedback requires an authored door, linear RGB in [0,1], and 0.05 to 2 seconds.");
+            result.door_use_feedback=DoorUseFeedbackStyle{open_color,close_color,seconds};
+        }
         if (source != nullptr)
         {
             *source = {project_path, project_bytes, recipe_path, recipe_bytes};

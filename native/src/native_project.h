@@ -2,6 +2,7 @@
 
 #include "scene_geometry.h"
 #include "anime_ramp.h"
+#include "door_use_feedback.h"
 #include "native_skinned_character.h"
 #include "native_character_motion.h"
 
@@ -29,6 +30,7 @@ struct NativeProject
     std::optional<std::size_t> active_fidelity;
     const NativeFidelityProfile* SelectedFidelity() const;
     std::vector<ProjectBrick> bricks;
+    std::optional<DoorUseFeedbackStyle> door_use_feedback;
     SceneGeometry geometry;
     std::shared_ptr<const SkinnedCharacter> character;
     std::shared_ptr<const CharacterMotionClip> character_motion;

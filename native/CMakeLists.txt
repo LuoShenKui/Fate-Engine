@@ -257,6 +257,12 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     add_test(NAME fate_native_vulkan_viewport_coverage
         COMMAND fate_native_scene_viewport_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json" --coverage)
     set_tests_properties(fate_native_vulkan_viewport_coverage PROPERTIES TIMEOUT 60 LABELS graphics)
+    add_test(NAME fate_native_vulkan_door_feedback
+        COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-door-feedback-fixture"
+        "-DDOOR_FEEDBACK=1" "-DRUNTIME=$<TARGET_FILE:fate_native_room>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_two_doors.cmake")
+    set_tests_properties(fate_native_vulkan_door_feedback PROPERTIES TIMEOUT 60 LABELS graphics)
     add_test(NAME fate_native_vulkan_two_doors
         COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-two-door-fixture"

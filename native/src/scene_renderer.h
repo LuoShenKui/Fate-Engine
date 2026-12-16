@@ -9,6 +9,7 @@
 #include "door_pose.h"
 #include "character_gpu.h"
 #include "anime_ramp.h"
+#include "door_use_feedback.h"
 #include "player_camera.h"
 #include "scene_viewport_target.h"
 
@@ -50,6 +51,10 @@ public:
     bool DoorPixelsVerified(bool open) const;
     bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);
     void TrimDoorPoses(std::size_t count);
+    bool StartDoorUseFeedback(std::size_t door,bool open,const DoorUseFeedbackStyle& style);
+    void AdvanceDoorUseFeedback(float seconds);
+    void ClearDoorUseFeedback() { door_use_feedback_.clear(); }
+    std::size_t ActiveDoorUseFeedbackCount() const;
     bool SetPlayerFeet(const std::array<float, 3>& feet);
     void RestartProbe();
     void SetCamera(CameraPlacement camera);
@@ -93,6 +98,12 @@ private:
     float light_y_ = 0.5F;
     std::array<float,3> light_direction_{0.F,0.5F,0.8660254F};
     std::vector<DoorPose> doors_;
+    struct DoorPulse
+    {
+        std::array<float,3> color{};
+        float remaining{}, duration{};
+    };
+    std::vector<DoorPulse> door_use_feedback_;
     std::optional<DoorPose> player_;
     bgfx::ProgramHandle program_ = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle outline_program_ = BGFX_INVALID_HANDLE;

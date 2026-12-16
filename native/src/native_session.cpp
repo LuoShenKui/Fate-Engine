@@ -207,6 +207,7 @@ int RunNativeSession(
         if (!reply.value("ok", false)) return false;
         const auto& states = reply.at("snapshot").at("doors");
         if (!states.is_array() || states.size() != doors.size()) return false;
+        renderer->ClearDoorUseFeedback();
         for (std::size_t i = 0; i < doors.size(); ++i)
             if (!apply_door_state(states[i],i)) return false;
         return true;
@@ -220,11 +221,13 @@ int RunNativeSession(
     const auto apply_use = [&](const nlohmann::json& reply, std::size_t index)
     {
         if (!reply.value("ok",false) || !apply_door_state(reply.at("state"),index)) return false;
-        if (door_cues_ready && reply.at("event").at("event") == "OnUsed")
+        if (reply.at("event").at("event") == "OnUsed")
         {
             const auto open = reply.at("state").at("open").get<bool>();
+            if (project && project->door_use_feedback &&
+                !renderer->StartDoorUseFeedback(index,open,*project->door_use_feedback)) return false;
             const auto origin = PoseFromDoorHinge(doors[index]->position,false).center;
-            if (!audio.PlayDoorCue(open,origin))
+            if (door_cues_ready && !audio.PlayDoorCue(open,origin))
             {
                 std::cerr << "Door audio playback could not start.\n";
                 return !smoke_test;
@@ -372,6 +375,7 @@ int RunNativeSession(
                 }
                 const float delta = smoke_test ? static_cast<float>(PhysicsWorld::fixed_step) :
                     std::clamp(static_cast<float>(frame.delta_time()),0.0F,0.1F);
+                renderer->AdvanceDoorUseFeedback(delta);
                 if (player_actor)
                 {
                     const auto measured = physics.ReadPlayerMotion();
@@ -647,6 +651,92 @@ int RunNativeSession(
             door_ok = door_ok && restored && sync_door() && physics.DoorBlocksPassage(doors[1]->position,1);
             if (door_ok) std::cout << "Door 1 interaction changed only its own kernel state and Jolt collider; restored independently.\n";
         }
+    }
+    if (smoke_test && door_ok && world_kernel && project && project->door_use_feedback)
+    {
+        const auto style=*project->door_use_feedback;
+        const auto original=world_kernel->Request({{"op","snapshot"}});
+        renderer->SetCamera({});
+        SceneViewportTarget vfx_target;
+        constexpr std::uint16_t side=192;
+        using Pixel=std::array<std::uint8_t,4>;
+        using Shot=std::vector<Pixel>;
+        const auto take=[&] {
+            const auto texture=renderer->SubmitViewport(vfx_target,side,side);
+            const auto read=bgfx::createTexture2D(side,side,false,1,bgfx::TextureFormat::RGBA8,
+                BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+            Shot shot;
+            if (bgfx::isValid(texture) && bgfx::isValid(read))
+            {
+                bgfx::blit(SceneRenderer::viewport_view+1,{.handle=read},{.handle=texture});
+                bgfx::frame();
+                shot.resize(std::size_t(side)*side);
+                const auto ready=bgfx::read({.handle=read},shot.data());
+                if (ready==UINT32_MAX) shot.clear();
+                else while (bgfx::frame()<ready) {}
+            }
+            if (bgfx::isValid(read)) bgfx::destroy(read);
+            return shot;
+        };
+        const auto trigger=[&](std::size_t index,float distance) {
+            return world_kernel->Request({{"op","interact"},{"door",index},
+                {"actor","native-smoke-visual-feedback"},{"distance_m",distance}});
+        };
+        const auto verify=[&] {
+            if (!original.value("ok",false) || doors.empty() || !sync_door()) return false;
+            const auto quiet=take();
+            const auto denied=trigger(0,100.F);
+            if (quiet.empty() || !denied.value("ok",false) || denied.at("event").at("event")!="OnDenied" ||
+                !apply_use(denied,0) || renderer->ActiveDoorUseFeedbackCount()!=0 || take()!=quiet) return false;
+            std::array<std::size_t,2> pixels{};
+            std::vector<bool> first(quiet.size());
+            const auto total=std::min(doors.size(),std::size_t{2});
+            for (std::size_t i=0;i<total;++i)
+            {
+                if (original.at("snapshot").at("doors").at(i).at("locked").get<bool>())
+                {
+                    const auto unlocked=world_kernel->Request({{"op","toggle_lock"},{"door",i}});
+                    if (!unlocked.value("ok",false) || !apply_door_state(unlocked.at("state"),i)) return false;
+                }
+                const auto response=trigger(i,0.F);
+                if (!response.value("ok",false) || response.at("event").at("event")!="OnUsed" ||
+                    !apply_use(response,i) || renderer->ActiveDoorUseFeedbackCount()!=1) return false;
+                const auto full=take();
+                renderer->AdvanceDoorUseFeedback(style.seconds*0.5F);
+                const auto midpoint=take();
+                renderer->AdvanceDoorUseFeedback(style.seconds);
+                const auto expired=take();
+                if (full.size()!=quiet.size() || midpoint.size()!=full.size() || expired.size()!=full.size() ||
+                    renderer->ActiveDoorUseFeedbackCount()!=0 || take()!=expired) return false;
+                std::size_t start_delta=0, half_delta=0;
+                for (std::size_t px=0;px<full.size();++px)
+                {
+                    if (full[px]!=expired[px])
+                    {
+                        if (i==0) first[px]=true;
+                        else if (first[px]) return false;
+                        ++pixels[i];
+                    }
+                    for (unsigned channel=0;channel<3;++channel)
+                    {
+                        start_delta+=std::abs(int(full[px][channel])-int(expired[px][channel]));
+                        half_delta+=std::abs(int(midpoint[px][channel])-int(expired[px][channel]));
+                    }
+                }
+                if (pixels[i]<12 || !half_delta || half_delta>=start_delta) return false;
+            }
+            // Verify that a live accent is explicitly discarded on snapshot
+            // restore, and that restoration cannot replay the OnUsed cue.
+            const auto again=trigger(0,0.F);
+            if (!apply_use(again,0) || renderer->ActiveDoorUseFeedbackCount()!=1 ||
+                !world_kernel->Request({{"op","restore"},{"snapshot",original.at("snapshot")}}).value("ok",false) ||
+                !sync_door() || renderer->ActiveDoorUseFeedbackCount()!=0 || take()!=quiet) return false;
+            std::cout << "Original Rust OnUsed door feedback: isolated pixels " << pixels[0] << '/' << pixels[1]
+                << "; real denial unchanged, fade expires, snapshot restore exact and silent visually.\n";
+            return true;
+        };
+        door_ok=verify();
+        bgfx::resetView(SceneRenderer::viewport_view+1);
     }
     // 先释放 GPU 资源和交换链，再销毁 SDL 原生窗口。
     renderer.reset();

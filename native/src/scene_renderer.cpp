@@ -307,7 +307,17 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
     const auto visible_doors = display_scene ? doors_.size() : std::min<std::size_t>(doors_.size(),1);
     for (std::size_t door = 0; door < visible_doors; ++door)
     {
-        constexpr float door_color[]{0.875F, 0.5F, 0.125F, 1.0F};
+        float door_color[]{0.875F, 0.5F, 0.125F, 1.0F};
+        if (display_scene && door<door_use_feedback_.size())
+        {
+            const auto& pulse=door_use_feedback_[door];
+            if (pulse.remaining>0.F)
+            {
+                const float fade=pulse.remaining/pulse.duration;
+                for (unsigned channel=0;channel<3;++channel)
+                    door_color[channel]=std::lerp(door_color[channel],pulse.color[channel],fade);
+            }
+        }
         DrawBox(view, state, doors_[door], door_half_size, door_color, "Wood");
     }
     const auto eye = perspective ? camera_.eye : std::array{0.F,1.F,0.F};
@@ -412,9 +422,29 @@ bool SceneRenderer::EnsureBoxMesh()
     return bgfx::isValid(box_vertices_);
 }
 
+bool SceneRenderer::StartDoorUseFeedback(std::size_t door,bool open,const DoorUseFeedbackStyle& style)
+{
+    if (door>=doors_.size() || !std::isfinite(style.seconds) || style.seconds<=0.F) return false;
+    if (door_use_feedback_.size()<doors_.size()) door_use_feedback_.resize(doors_.size());
+    door_use_feedback_[door]={open ? style.open_color : style.close_color,style.seconds,style.seconds};
+    return true;
+}
+
+void SceneRenderer::AdvanceDoorUseFeedback(float seconds)
+{
+    if (!std::isfinite(seconds) || seconds<=0.F) return;
+    for (auto& pulse : door_use_feedback_) pulse.remaining=std::max(0.F,pulse.remaining-seconds);
+}
+
+std::size_t SceneRenderer::ActiveDoorUseFeedbackCount() const
+{
+    return std::ranges::count_if(door_use_feedback_,[](const auto& pulse) {return pulse.remaining>0.F;});
+}
+
 void SceneRenderer::TrimDoorPoses(std::size_t count)
 {
     if (count < doors_.size()) doors_.resize(count);
+    if (count < door_use_feedback_.size()) door_use_feedback_.resize(count);
 }
 
 bool SceneRenderer::SetDoorPose(const DoorPose& pose, std::size_t door)
