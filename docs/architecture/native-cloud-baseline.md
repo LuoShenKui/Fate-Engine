@@ -215,3 +215,9 @@ Linux 的隔离编译候选在原 Project 副本实跑：复制第二门、保�
 Rust 的状态协议和按门索引的顺序不变；C++ 磁盘容器增加版本、布局 SHA-256 与原 snapshot，摘要只包含实际作用于门世界的 Recipe/场景、出生点、有序门 ID/版本/位置/初始锁定，排除绝对路径和纯画风设置。打开时没有版本、布局不同或不可信的旧裸 JSON 不会交给 Restore；不自动迁移。编辑器 Play 保持内存隔离，不写运行态持久化。
 
 Linux 隔离 Release 测试实际连接 Rust 子进程，每轮都验证正常布局在新进程读回、同名/同门数但铰位置变化的布局拒收且原状态不变，连过三轮。整程序标准回归另跑。另修正原生房间 F6 可实际切换已配置画风（先前档位下拉与功能回归存在，但运行时热键条件未接好）。
+
+### Door audio through the existing Brick event contract
+
+The native room implements `audio.open_close`'s declared `builtin:door.sfx.default` fallback without editing the Brick manifest or Recipe. A successful Rust `OnUsed` first updates the actual door proxy and collider, then starts its finite spatial cue at that door. Denial, lock-only changes, initial state sync, and snapshot restore do not play the cue. Original damped open/close fallback synthesis has no external asset or deployment dependencies; it is not the final artist-authored sound.
+
+The original room's software Vulkan smoke runs the no-device miniaudio mixer at the real accepted transition and requires finite nonzero PCM and a finite tail for open and close; it also checks a denied out-of-range attempt and restored state remain silent. The existing 132-frame pixel and Jolt traversal assertions stay in the same run. This does not verify an audible hardware device, headphone directionality, more than two simultaneous cue voices, game-wide audio zones, or replaceable/cooked audio assets.

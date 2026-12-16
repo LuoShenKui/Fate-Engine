@@ -182,6 +182,8 @@ int RunNativeSession(
         for (const auto& brick : project->bricks)
             if (brick.locked.has_value()) doors.push_back(&brick);
 
+    const bool door_cues_ready = doors.empty() || audio.InitializeDoorCues();
+    if (!door_cues_ready) std::cerr << "Door audio fallback is unavailable.\n";
     const auto apply_door_state = [&](const nlohmann::json& state, std::size_t index = 0)
     {
         if (index >= doors.size()) return false;
@@ -211,7 +213,22 @@ int RunNativeSession(
     {
         save_path = WorldSavePath(project_path);
     }
-    bool door_ok = !world_kernel || sync_door();
+    bool door_ok = (!world_kernel || sync_door()) && (!smoke_test || door_cues_ready);
+    const auto apply_use = [&](const nlohmann::json& reply, std::size_t index)
+    {
+        if (!reply.value("ok",false) || !apply_door_state(reply.at("state"),index)) return false;
+        if (door_cues_ready && reply.at("event").at("event") == "OnUsed")
+        {
+            const auto open = reply.at("state").at("open").get<bool>();
+            const auto origin = PoseFromDoorHinge(doors[index]->position,false).center;
+            if (!audio.PlayDoorCue(open,origin))
+            {
+                std::cerr << "Door audio playback could not start.\n";
+                return !smoke_test;
+            }
+        }
+        return true;
+    };
     const bool has_player = project && project->player_spawn.has_value();
     if (has_player)
     {
@@ -249,7 +266,8 @@ int RunNativeSession(
         }
         const auto far = interact("native-smoke");
         door_ok = door_ok && far.value("ok", false) && far.at("event").at("event") == "OnDenied" &&
-            far.at("event").at("payload").get<std::string>().ends_with("reason=out_of_trigger");
+            far.at("event").at("payload").get<std::string>().ends_with("reason=out_of_trigger") &&
+            apply_use(far,0) && audio.VerifyDoorOutput(false);
     }
 
     NativeCharacterMotion motion;
@@ -300,7 +318,14 @@ int RunNativeSession(
                 if (has_player)
                 {
                     physics_ok = renderer->SetPlayerFeet(physics.PlayerFeet()) && physics_ok;
-                    renderer->SetCamera(camera.Place(physics));
+                    const auto eye = camera.Place(physics);
+                    renderer->SetCamera(eye);
+                    auto listener = physics.PlayerFeet();
+                    listener[1] += 1.35F;
+                    auto forward = std::array{eye.target[0]-eye.eye[0],0.F,eye.target[2]-eye.eye[2]};
+                    if (!eye.follow || std::hypot(forward[0],forward[2]) < 1e-3F)
+                        forward = {0.F,0.F,1.F};
+                    audio.SetListener(listener,forward);
                 }
                 const float delta = smoke_test ? static_cast<float>(PhysicsWorld::fixed_step) :
                     std::clamp(static_cast<float>(frame.delta_time()),0.0F,0.1F);
@@ -398,7 +423,8 @@ int RunNativeSession(
                     const auto reply = event.key.key == SDLK_E ? interact("player",index) :
                         world_kernel->Request({{"op", "toggle_lock"}, {"door", index}});
                     std::cout << reply.dump() << std::endl;
-                    door_ok = reply.value("ok", false) && apply_door_state(reply.at("state"),index);
+                    door_ok = event.key.key == SDLK_E ? apply_use(reply,index) :
+                        (reply.value("ok",false) && apply_door_state(reply.at("state"),index));
                 }
                 else if (event.key.key == SDLK_F5 && !save_path.empty())
                 {
@@ -462,7 +488,8 @@ int RunNativeSession(
             }
             const auto reply = interact("native-smoke");
             door_ok = door_ok && reply.value("ok", false) && reply.at("event").at("event") == "OnUsed" &&
-                apply_door_state(reply.at("state")) && !physics.DoorBlocksPassage(door_brick->position);
+                apply_use(reply,0) && !physics.DoorBlocksPassage(door_brick->position) &&
+                audio.VerifyDoorOutput(true);
             if (!door_ok)
             {
                 std::cerr << "Door opening probe failed: " << reply.dump() << '\n';
@@ -521,6 +548,19 @@ int RunNativeSession(
                 std::cerr << "Open-door character probe failed: feet y=" << feet[1] << ", z=" << feet[2] << '\n';
             }
         }
+    }
+    if (smoke_test && door_ok && world_kernel)
+    {
+        const auto previous = world_kernel->Request({{"op","snapshot"}});
+        const auto used = world_kernel->Request({{"op","interact"},{"door",0},
+            {"actor","native-smoke-audio"},{"distance_m",0}});
+        door_ok = previous.value("ok",false) && used.value("ok",false) &&
+            used.at("event").at("event") == "OnUsed" && used.at("state").at("open") == false &&
+            apply_use(used,0) && audio.VerifyDoorOutput(true) && physics.DoorBlocksPassage(door_brick->position);
+        const bool restored = previous.value("ok",false) && world_kernel->Request(
+            {{"op","restore"},{"snapshot",previous.at("snapshot")}}).value("ok",false);
+        door_ok = door_ok && restored && sync_door() && audio.VerifyDoorOutput(false);
+        if (door_ok) std::cout << "Door OnUsed open/close produced finite spatial PCM; denied or restored state did not play a cue.\n";
     }
     if (smoke_test && door_ok && doors.size() > 1)
     {
