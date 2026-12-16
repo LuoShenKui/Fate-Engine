@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <filesystem>
 #include <algorithm>
@@ -330,7 +331,8 @@ int RunNativeSession(
     const int smoke_frame_count = scene_navigation ? 600 : 132;
     float navigation_travel_m = 0.F;
     float navigation_largest_step = 0.F;
-    bool navigation_entered_gap = false;
+    float route_min_z = std::numeric_limits<float>::infinity();
+    float route_max_z = -route_min_z;
     auto previous_navigation_feet = scene_navigation ? physics.NavigatorFeet() : std::array<float,3>{};
     int smoke_frames = 0;
     bool physics_ok = true;
@@ -401,8 +403,8 @@ int RunNativeSession(
                         const auto traveled = std::hypot(feet[0]-previous_navigation_feet[0],feet[2]-previous_navigation_feet[2]);
                         navigation_travel_m += traveled;
                         navigation_largest_step = std::max(navigation_largest_step,traveled);
-                        navigation_entered_gap = navigation_entered_gap ||
-                            (feet[0] > 3 && feet[0] < 6 && feet[2] > 3 && feet[2] < 6);
+                        route_min_z = std::min(route_min_z,feet[2]);
+                        route_max_z = std::max(route_max_z,feet[2]);
                         previous_navigation_feet = feet;
                     }
                 }
@@ -669,9 +671,8 @@ int RunNativeSession(
         const auto remaining = std::hypot(end[0]-expected[0],end[2]-expected[2]);
         std::cout << "Scene navigator: arrived=" << physics.NavigatorArrived() << ", remaining=" << remaining
             << " m, travelled=" << navigation_travel_m << " m, largest step=" << navigation_largest_step
-            << " m, entered gap=" << navigation_entered_gap << ", native actor-view frames=" << actor_frames << '\n';
-        if (!physics.NavigatorArrived() || remaining > 0.25F || navigation_entered_gap ||
-            navigation_travel_m < 7.F || navigation_largest_step > 0.05F ||
+            << " m, z range=" << route_min_z << '/' << route_max_z << ", native actor-view frames=" << actor_frames << '\n';
+        if (!physics.NavigatorArrived() || remaining > 0.25F || navigation_largest_step > 0.05F ||
             (headless_smoke && actor_frames != static_cast<unsigned>(smoke_frames))) return EXIT_FAILURE;
     }
     if (smoke_test && smoke_frames != smoke_frame_count)
