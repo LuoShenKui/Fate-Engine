@@ -10,6 +10,8 @@
 #ifdef FATE_NATIVE_CHARACTER_SHADERS
 #include "fs_character.h"
 #include "vs_character.h"
+#include "vs_actor_outline.h"
+#include "fs_actor_outline.h"
 #endif
 
 namespace
@@ -72,9 +74,10 @@ CharacterGpu::~CharacterGpu()
     for (auto h : streams_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : images_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
-    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_}) if (bgfx::isValid(u)) bgfx::destroy(u);
+    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_}) if (bgfx::isValid(u)) bgfx::destroy(u);
     if (bgfx::isValid(white_)) bgfx::destroy(white_);
     if (bgfx::isValid(program_)) bgfx::destroy(program_);
+    if (bgfx::isValid(outline_program_)) bgfx::destroy(outline_program_);
     if (bgfx::isValid(sampler_)) bgfx::destroy(sampler_);
     if (bgfx::isValid(options_)) bgfx::destroy(options_);
 }
@@ -87,6 +90,19 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
 #else
     if (asset_) return false;
     asset_ = &asset;
+    const auto outline_vs = bgfx::createShader(bgfx::makeRef(vs_actor_outline,sizeof(vs_actor_outline)));
+    const auto outline_fs = bgfx::createShader(bgfx::makeRef(fs_actor_outline,sizeof(fs_actor_outline)));
+    if (!bgfx::isValid(outline_vs) || !bgfx::isValid(outline_fs))
+    {
+        if (bgfx::isValid(outline_vs)) bgfx::destroy(outline_vs);
+        if (bgfx::isValid(outline_fs)) bgfx::destroy(outline_fs);
+        return false;
+    }
+    outline_program_ = bgfx::createProgram(outline_vs,outline_fs,true);
+    outline_viewport_ = bgfx::createUniform("u_actorOutlineViewport",bgfx::UniformType::Vec4);
+    outline_light_ = bgfx::createUniform("u_actorOutlineLight",bgfx::UniformType::Vec4);
+    outline_ink_ = bgfx::createUniform("u_actorOutlineInk",bgfx::UniformType::Vec4);
+    if (!bgfx::isValid(outline_program_)) return false;
     const auto vs = bgfx::createShader(bgfx::makeRef(vs_character, sizeof(vs_character)));
     const auto fs = bgfx::createShader(bgfx::makeRef(fs_character, sizeof(fs_character)));
     if (!bgfx::isValid(vs) || !bgfx::isValid(fs))
@@ -108,7 +124,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     constexpr std::uint32_t white = 0xffffffff;
     white_ = bgfx::createTexture2D(1,1,false,1,bgfx::TextureFormat::RGBA8,0,bgfx::copy(&white,4));
     if (!bgfx::isValid(program_) || !bgfx::isValid(sampler_) || !bgfx::isValid(options_) || !bgfx::isValid(white_)) return false;
-    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_}) if (!bgfx::isValid(u)) return false;
+    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_}) if (!bgfx::isValid(u)) return false;
     images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     streams_.resize(asset.vertex_streams.size(), BGFX_INVALID_HANDLE);
@@ -262,5 +278,33 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
             BGFX_STATE_BLEND_INV_SRC_ALPHA,BGFX_STATE_BLEND_ONE,BGFX_STATE_BLEND_INV_SRC_ALPHA) : BGFX_STATE_WRITE_Z;
         bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|depth_state);
         bgfx::submit(view,program_);
+    }
+}
+
+
+void CharacterGpu::SubmitOutline(bgfx::ViewId view,const std::array<float,3>& position,float yaw,
+    int width,int height,const std::array<float,3>& light) const
+{
+    float model[16];
+    bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
+    const float viewport[]{static_cast<float>(width),static_cast<float>(height),1.8F,1.2F};
+    const float direction[]{light[0],light[1],light[2],0.F};
+    constexpr float ink[]{0.040F,0.023F,0.074F,1.F};
+    // After all opaque scene/actor surfaces: sample the same mask and test the
+    // existing depth buffer. No blended parts or line depth writes in this pass.
+    for (const auto& d : draws_)
+    {
+        if (d.transparent) continue;
+        const float options[]{d.cutoff,d.color[3],0.F,0.F};
+        bgfx::setTransform(model);
+        bgfx::setVertexBuffer(0,streams_[d.stream]);
+        bgfx::setIndexBuffer(d.index,0,d.count);
+        bgfx::setTexture(0,sampler_,d.texture,d.sampler_flags);
+        bgfx::setUniform(options_,options);
+        bgfx::setUniform(outline_viewport_,viewport);
+        bgfx::setUniform(outline_light_,direction);
+        bgfx::setUniform(outline_ink_,ink);
+        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|BGFX_STATE_CULL_CCW);
+        bgfx::submit(view,outline_program_);
     }
 }

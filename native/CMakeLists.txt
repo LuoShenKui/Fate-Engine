@@ -444,7 +444,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
     endforeach()
     add_custom_target(fate_native_geometry_shaders DEPENDS ${FATE_NATIVE_GEOMETRY_HEADERS})
     set(FATE_NATIVE_CHARACTER_HEADERS)
-    foreach(shader IN ITEMS vs_character fs_character)
+    foreach(shader IN ITEMS vs_character fs_character vs_actor_outline fs_actor_outline)
         set(stage fragment)
         if(shader MATCHES "^vs_")
             set(stage vertex)
@@ -459,7 +459,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 --profile "${FATE_NATIVE_SHADER_PROFILE}" --bin2c "${shader}" --varyingdef "${varying}"
                 -i "${FATE_BGFX_SOURCE_DIR}/src" -i "${FATE_SHARED_RAMP_DIR}"
             DEPENDS shaderc "${input}" "${varying}" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
-                "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateCharacterDetail.hlsl" "${FATE_SHARED_RAMP_DIR}/FateFaceSdf.hlsl"
+                "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateCharacterDetail.hlsl" "${FATE_SHARED_RAMP_DIR}/FateFaceSdf.hlsl" "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl"
             VERBATIM)
         list(APPEND FATE_NATIVE_CHARACTER_HEADERS "${output}")
     endforeach()

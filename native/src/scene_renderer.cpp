@@ -325,6 +325,8 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
     }
     if (anime_enabled_ && outline_enabled_)
     {
+        if (display_scene && draw_character_)
+            character_.SubmitOutline(view,character_position_,character_yaw_,width,height,light_direction_);
         for (std::size_t door = 0; door < visible_doors; ++door) DrawOutline(view, width, height, doors_[door], door_half_size);
         if (player_ && display_scene && !character_represents_player_)
         {

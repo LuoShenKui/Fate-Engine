@@ -13,6 +13,8 @@ public:
 
     bool Initialize(const SkinnedCharacter& asset);
     bool Update(std::span<const CharacterMatrix> world);
+    void SubmitOutline(bgfx::ViewId view,const std::array<float,3>& position,float yaw,
+        int width,int height,const std::array<float,3>& light) const;
     void Submit(bgfx::ViewId view, const std::array<float, 3>& position, float yaw,
         const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,
         const std::function<void(const float*,const char*,const char*)>& bind_ramp) const;
@@ -45,6 +47,10 @@ private:
     std::vector<bgfx::TextureHandle> mask_images_;
     bgfx::TextureHandle white_ = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle program_ = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle outline_program_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle outline_viewport_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle outline_light_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle outline_ink_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle sampler_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle options_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle hair_sampler_ = BGFX_INVALID_HANDLE;
