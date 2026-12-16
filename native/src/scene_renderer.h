@@ -33,6 +33,10 @@ public:
     // Authoring pick tests rigid room triangles and rendered door boxes, not skinned meshes or outlines.
     std::optional<std::size_t> PickViewportDoor(const SceneGeometry& geometry,
         std::uint16_t width, std::uint16_t height, float x, float y) const;
+    // Normalized top-left position for an editor overlay. An off-panel point
+    // still projects; a point behind the view/clip planes does not.
+    std::optional<std::array<float,2>> ProjectViewport(std::uint16_t width, std::uint16_t height,
+        const std::array<float,3>& world) const;
     void EndFrame(std::uint32_t frame);
     // The project owns the immutable character until the scene is released.
     bool SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player = false);

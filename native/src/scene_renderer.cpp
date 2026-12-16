@@ -197,6 +197,22 @@ void SceneRenderer::ViewMatrices(int width, int height, bool perspective, float*
     }
 }
 
+std::optional<std::array<float,2>> SceneRenderer::ProjectViewport(std::uint16_t width, std::uint16_t height,
+    const std::array<float,3>& world) const
+{
+    if (!width || !height || !bgfx::isValid(program_)) return std::nullopt;
+    float view[16], projection[16], combined[16], clip[4];
+    ViewMatrices(width,height,camera_.follow,view,projection);
+    bx::mtxMul(combined,view,projection);
+    const float point[]{world[0],world[1],world[2],1.F};
+    bx::vec4MulMtx(clip,point,combined);
+    if (!std::isfinite(clip[0]) || !std::isfinite(clip[1]) ||
+        !std::isfinite(clip[2]) || !std::isfinite(clip[3]) || clip[3] <= 0 ||
+        clip[2] < (bgfx::getCaps()->homogeneousDepth ? -clip[3] : 0.F) || clip[2] > clip[3])
+        return std::nullopt;
+    return std::array{0.5F + 0.5F * clip[0] / clip[3], 0.5F - 0.5F * clip[1] / clip[3]};
+}
+
 std::optional<std::size_t> SceneRenderer::PickViewportDoor(const SceneGeometry& geometry,
     std::uint16_t width, std::uint16_t height, float x, float y) const
 {
