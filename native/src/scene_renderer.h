@@ -23,6 +23,11 @@ public:
 
     bool Initialize(const SceneGeometry& geometry, bool verify_pixels);
     void Submit(int width, int height, bool draw_window);
+    // Submit the same scene to a panel-owned render target. Sample the returned
+    // borrowed color in a later view, once per frame; do not resize/destroy the
+    // target between scene submission and the consumer's submission.
+    static constexpr bgfx::ViewId viewport_view = 3;
+    bgfx::TextureHandle SubmitViewport(SceneViewportTarget& target, std::uint32_t width, std::uint32_t height);
     void EndFrame(std::uint32_t frame);
     bool GapPixelsVerified() const;
     bool DoorPixelsVerified(bool open) const;

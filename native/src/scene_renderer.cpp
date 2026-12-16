@@ -1,7 +1,7 @@
 #include "scene_renderer.h"
 
 #include "scene_geometry.h"
-#include "physics_world.h"
+#include "player_dimensions.h"
 
 #include <bx/math.h>
 
@@ -163,7 +163,8 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
     const float aspect = static_cast<float>(width) / static_cast<float>(height);
     constexpr auto state = color_writes | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS;
     float projection[16];
-    const bool perspective = camera_.follow && (view == window_view || camera_probe_);
+    const bool display_scene = view == window_view || view == viewport_view;
+    const bool perspective = camera_.follow && (display_scene || camera_probe_);
     if (perspective)
     {
         float camera_view[16];
@@ -190,7 +191,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
         constexpr float door_color[]{0.875F, 0.5F, 0.125F, 1.0F};
         DrawBox(view, state, *door_, door_half_size, door_color, "Wood");
     }
-    if (player_ && (view == window_view || camera_probe_))
+    if (player_ && (display_scene || camera_probe_))
     {
         constexpr float player_color[]{0.85F, 0.32F, 0.88F, 1.0F};
         DrawBox(view, state, *player_, {player_radius, player_half_height, player_radius}, player_color, "Cloth");
@@ -198,7 +199,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
     if (anime_enabled_ && outline_enabled_)
     {
         if (door_) DrawOutline(view, width, height, *door_, door_half_size);
-        if (player_ && view == window_view)
+        if (player_ && display_scene)
         {
             DrawOutline(view, width, height, *player_, {player_radius, player_half_height, player_radius});
         }
@@ -227,6 +228,22 @@ void SceneRenderer::Submit(int width, int height, bool draw_window)
         bgfx::blit(copy_view, {.handle = readback_}, {.handle = probe_target_.Color()});
         probe_submitted_ = true;
     }
+}
+
+bgfx::TextureHandle SceneRenderer::SubmitViewport(SceneViewportTarget& target,
+    std::uint32_t width, std::uint32_t height)
+{
+    if (!bgfx::isValid(program_) || !target.Resize(width, height))
+    {
+        return BGFX_INVALID_HANDLE;
+    }
+    bgfx::setViewName(viewport_view, "Fate scene viewport");
+    bgfx::setViewMode(viewport_view, bgfx::ViewMode::Sequential);
+    bgfx::setViewFrameBuffer(viewport_view, target.Framebuffer());
+    bgfx::setViewRect(viewport_view, 0, 0, target.Width(), target.Height());
+    bgfx::setViewClear(viewport_view, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, scene_clear_color);
+    Draw(viewport_view, target.Width(), target.Height());
+    return target.Color();
 }
 
 void SceneRenderer::EndFrame(std::uint32_t frame)

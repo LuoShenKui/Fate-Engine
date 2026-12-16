@@ -158,7 +158,6 @@ add_executable(fate_native_room
     src/navigation_mesh.cpp
     src/physics_world.cpp
     src/player_camera.cpp
-    src/scene_renderer.cpp
     src/world_kernel.cpp
 )
 
@@ -194,6 +193,8 @@ add_test(NAME fate_native_disk_snapshot
 add_library(fate_native_viewport STATIC src/scene_viewport_target.cpp)
 target_include_directories(fate_native_viewport PUBLIC src)
 target_link_libraries(fate_native_viewport PUBLIC bgfx)
+add_library(fate_native_scene_renderer STATIC src/scene_renderer.cpp)
+target_link_libraries(fate_native_scene_renderer PUBLIC fate_native_viewport bx)
 
 option(FATE_NATIVE_TEST_VULKAN_OFFSCREEN "Run the Native Room pixel smoke using the host Vulkan driver" OFF)
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
@@ -206,7 +207,11 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     add_executable(fate_native_viewport_target_test tests/viewport_target_test.cpp)
     target_link_libraries(fate_native_viewport_target_test PRIVATE fate_native_viewport)
     add_test(NAME fate_native_vulkan_viewport_target COMMAND fate_native_viewport_target_test)
-    set_tests_properties(fate_native_vulkan_offscreen fate_native_vulkan_viewport_target
+    add_executable(fate_native_scene_viewport_test tests/scene_viewport_test.cpp)
+    target_link_libraries(fate_native_scene_viewport_test PRIVATE fate_native_scene_renderer fate_native_project)
+    add_test(NAME fate_native_vulkan_scene_viewport
+        COMMAND fate_native_scene_viewport_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+    set_tests_properties(fate_native_vulkan_offscreen fate_native_vulkan_viewport_target fate_native_vulkan_scene_viewport
         PROPERTIES TIMEOUT 60 LABELS graphics)
 endif()
 
@@ -253,7 +258,7 @@ target_link_libraries(fate_native_room
         ozz_animation
         ozz_animation_offline
         fate_native_project
-        fate_native_viewport
+        fate_native_scene_renderer
         picosha2
 )
 
@@ -361,9 +366,9 @@ if(FATE_NATIVE_SHADER_PROFILE)
         list(APPEND FATE_NATIVE_GEOMETRY_HEADERS "${output}")
     endforeach()
     add_custom_target(fate_native_geometry_shaders DEPENDS ${FATE_NATIVE_GEOMETRY_HEADERS})
-    add_dependencies(fate_native_room fate_native_geometry_shaders)
-    target_include_directories(fate_native_room PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
-    target_compile_definitions(fate_native_room PRIVATE FATE_NATIVE_GEOMETRY_SHADERS)
+    add_dependencies(fate_native_scene_renderer fate_native_geometry_shaders)
+    target_include_directories(fate_native_scene_renderer PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
+    target_compile_definitions(fate_native_scene_renderer PRIVATE FATE_NATIVE_GEOMETRY_SHADERS)
 endif()
 
 if(APPLE)
@@ -372,6 +377,8 @@ endif()
 
 if(MSVC)
     target_compile_options(fate_native_room PRIVATE /W4 /permissive-)
+    target_compile_options(fate_native_scene_renderer PRIVATE /W4 /permissive-)
 else()
     target_compile_options(fate_native_room PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(fate_native_scene_renderer PRIVATE -Wall -Wextra -Wpedantic)
 endif()

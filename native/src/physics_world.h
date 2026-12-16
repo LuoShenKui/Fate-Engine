@@ -12,11 +12,10 @@
 #include <optional>
 
 #include "door_pose.h"
+#include "player_dimensions.h"
 
 struct SceneGeometry;
 
-inline constexpr float player_half_height = 0.85F;
-inline constexpr float player_radius = 0.28F;
 
 class PhysicsWorld
 {

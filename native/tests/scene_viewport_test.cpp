@@ -1,0 +1,137 @@
+#include "native_edit_session.h"
+#include "scene_renderer.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+namespace
+{
+using Pixel = std::array<std::uint8_t, 4>;
+using Image = std::vector<Pixel>;
+
+Image Capture(SceneRenderer& renderer, SceneViewportTarget& target, std::uint16_t width, std::uint16_t height)
+{
+    const auto color = renderer.SubmitViewport(target, width, height);
+    if (!bgfx::isValid(color) || color.idx != target.Color().idx) return {};
+
+    const auto readback = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,
+        BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_READ_BACK);
+    if (!bgfx::isValid(readback)) return {};
+    Image pixels(static_cast<std::size_t>(width) * height);
+    bgfx::blit(SceneRenderer::viewport_view + 1, {.handle = readback}, {.handle = color});
+    bgfx::frame();
+    const auto ready = bgfx::read({.handle = readback}, pixels.data());
+    if (ready == UINT32_MAX)
+    {
+        bgfx::destroy(readback);
+        return {};
+    }
+    while (bgfx::frame() < ready) {}
+    bgfx::destroy(readback);
+    return pixels;
+}
+
+bool IsDoor(const Pixel& p)
+{
+    return p[0] >= 200 && p[1] >= 110 && p[1] <= 150 && p[2] <= 45;
+}
+
+bool DoorTranslated(const Image& before, const Image& after, std::uint16_t width)
+{
+    double previous_x = 0;
+    double next_x = 0;
+    std::size_t previous_count = 0;
+    std::size_t next_count = 0;
+    for (std::size_t i = 0; i < before.size(); ++i)
+    {
+        const bool was_door = IsDoor(before[i]);
+        const bool is_door = IsDoor(after[i]);
+        if (!was_door && !is_door && before[i] != after[i]) return false;
+        if (was_door) { previous_x += i % width; ++previous_count; }
+        if (is_door) { next_x += i % width; ++next_count; }
+    }
+    if (previous_count == 0 || next_count == 0) return false;
+    const auto pixels = std::abs(next_x / next_count - previous_x / previous_count);
+    std::cout << "door centroid shifted " << pixels << " pixels; non-door pixels unchanged\n";
+    return pixels > 4.0;
+}
+
+bool HasProjectGeometry(const Image& image, std::uint16_t width, std::uint16_t height)
+{
+    if (image.size() != static_cast<std::size_t>(width) * height) return false;
+    const auto gap = image[(height / 2) * width + width / 2];
+    const auto floors = std::count_if(image.begin(), image.end(), [](const Pixel& p) {
+        return p[0] <= 40 && p[1] >= 180 && p[2] >= 115;
+    });
+    const auto doors = std::count_if(image.begin(), image.end(), IsDoor);
+    std::cout << width << 'x' << height << " viewport: " << floors << " floor pixels, "
+              << doors << " door pixels; center " << int(gap[0]) << ',' << int(gap[1]) << ',' << int(gap[2]) << '\n';
+    return gap == Pixel{0x26, 0x34, 0x45, 0xff} && floors > 100 && doors > 6;
+}
+
+bool Verify(NativeEditSession& edit)
+{
+    SceneViewportTarget target;
+    SceneRenderer renderer;
+    const auto& project = edit.Project();
+    const auto door = std::find_if(project.bricks.begin(), project.bricks.end(),
+        [](const ProjectBrick& brick) { return brick.id == "fate.door.basic"; });
+    if (door == project.bricks.end() || !edit.SelectStep(door - project.bricks.begin()) ||
+        !renderer.Initialize(project.geometry, false)) return false;
+
+    const auto original = door->position;
+    const auto draw = [&](std::uint16_t w, std::uint16_t h)
+    {
+        if (!renderer.SetDoorPose(PoseFromDoorHinge(door->position, false))) return Image{};
+        return Capture(renderer, target, w, h);
+    };
+
+    const auto wide = draw(143, 91);
+    const auto previous = target.Framebuffer();
+    if (!HasProjectGeometry(wide, 143, 91) || wide != draw(143, 91) ||
+        bgfx::isValid(renderer.SubmitViewport(target, 0, 91)) ||
+        target.Framebuffer().idx != previous.idx) return false;
+
+    const auto portrait = draw(97, 137);
+    if (target.Framebuffer().idx == previous.idx || !HasProjectGeometry(portrait, 97, 137)) return false;
+    auto moved = original;
+    moved[0] -= 0.9F;
+    if (!edit.MoveSelected(moved)) return false;
+    const auto changed = draw(97, 137);
+    if (!HasProjectGeometry(changed, 97, 137) || !DoorTranslated(portrait, changed, 97)) return false;
+    if (!edit.Undo() || draw(97, 137) != portrait) return false;
+    return draw(143, 91) == wide;
+}
+}
+
+int main(int argc, char** argv)
+{
+    if (argc != 2) return 1;
+    std::string error;
+    auto edit = NativeEditSession::Open(argv[1], error);
+    if (!edit)
+    {
+        std::cerr << error << '\n';
+        return 1;
+    }
+
+    bgfx::Init init;
+    init.type = bgfx::RendererType::Vulkan;
+    init.swapChain.width = 0;
+    init.swapChain.height = 0;
+    if (!bgfx::init(init))
+    {
+        std::cerr << "headless Vulkan could not initialize\n";
+        return 1;
+    }
+    const bool ok = bgfx::getRendererType() == init.type && Verify(*edit);
+    bgfx::resetView(SceneRenderer::viewport_view);
+    bgfx::shutdown();
+    if (!ok) std::cerr << "Fate project viewport pixel or lifecycle verification failed\n";
+    if (ok) std::cout << "Fate project viewport: wide/portrait, edited door, undo and exact resize round trip\n";
+    return ok ? 0 : 1;
+}
