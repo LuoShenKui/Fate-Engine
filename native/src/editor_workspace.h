@@ -34,6 +34,7 @@ private:
     std::optional<AxisDrag> drag_;
     std::vector<NavigationMesh::Point> route_preview_;
     bool show_route_ = true;
+    bool outline_inspector_open_ = false;
     NativeEditSession& edit_;
     SceneViewportTarget viewport_;
     std::unique_ptr<SceneRenderer> scene_;

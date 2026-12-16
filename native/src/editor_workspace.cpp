@@ -119,13 +119,28 @@ void EditorWorkspace::Draw()
             }
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Applies to this edit session and its Play run; does not replace the Project default.");
-            if (ImGui::CollapsingHeader("Character outline preview"))
+            const bool toggle_outline_panel = ImGui::Shortcut(ImGuiKey_F7,ImGuiInputFlags_RouteGlobal);
+            const bool wider = ImGui::Shortcut(ImGuiMod_Alt|ImGuiKey_RightBracket,ImGuiInputFlags_RouteGlobal);
+            const bool narrower = ImGui::Shortcut(ImGuiMod_Alt|ImGuiKey_LeftBracket,ImGuiInputFlags_RouteGlobal);
+            if (toggle_outline_panel && !ImGui::IsAnyItemActive() && !drag_)
+                ImGui::SetNextItemOpen(!outline_inspector_open_,ImGuiCond_Always);
+            outline_inspector_open_ = ImGui::CollapsingHeader("Character outline preview");
+            if (outline_inspector_open_)
             {
                 const auto& active = *project.SelectedFidelity();
                 auto style = edit_.ActorOutlinePreview() ? *edit_.ActorOutlinePreview() : active.actor_outline;
                 ImGui::TextUnformatted("Session and Play only. Saved presets are unchanged.");
-                ImGui::BeginDisabled(!active.outlines || drag_.has_value());
-                bool changed = ImGui::SliderFloat("Lit width (px)",&style.lit_pixels,0.F,6.F,"%.2f");
+                ImGui::TextDisabled("Alt+[ / Alt+] trims both widths");
+                const bool blocked = !active.outlines || drag_.has_value();
+                bool changed = !blocked && !ImGui::IsAnyItemActive() && wider != narrower;
+                if (changed)
+                {
+                    const auto step = wider ? 0.25F : -0.25F;
+                    style.lit_pixels = std::clamp(style.lit_pixels+step,0.F,6.F);
+                    style.shadow_pixels = std::clamp(style.shadow_pixels+step,0.F,6.F);
+                }
+                ImGui::BeginDisabled(blocked);
+                changed |= ImGui::SliderFloat("Lit width (px)",&style.lit_pixels,0.F,6.F,"%.2f");
                 changed |= ImGui::SliderFloat("Shadow width (px)",&style.shadow_pixels,0.F,6.F,"%.2f");
                 changed |= ImGui::ColorEdit3("Ink (linear RGB)",style.linear_ink.data(),ImGuiColorEditFlags_Float);
                 if (changed && edit_.PreviewActorOutline(style)) scene_->SetActorOutlinePreview(style);
