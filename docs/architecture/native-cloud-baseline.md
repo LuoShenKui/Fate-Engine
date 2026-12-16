@@ -102,3 +102,10 @@
 ### SDL3 编辑器输入桥：`100f8f6`
 
 输入桥按 SDL 窗口 ID 过滤，把逻辑按键及修饰键、鼠标位置与按键、滚轮、UTF-8 文本和焦点事件移交同一 ImGui context。SDL 文本输入状态跟随 ImGui 的文本请求和真实窗口的焦点；窗口所有权、退出、重设交换链或游戏输入由宿主负责。独立 Release 编译与真实 ImGui 输入队列回归通过：异布局 Ctrl+Z、跨窗口 UTF-8 拒绝、坐标和右键、翻转滚轮、焦点丢失。未运行 SDL 桌面窗口、真实输入法组合文字，也未验证 UI 命令执行或实际 Play。
+
+### 原生编辑器入口与共享绘制后端：`292b923`
+
+- 源码：`fate_native_room --edit-project PROJECT.json` 接真实 SDL3/bgfx 交换链，复用原 Project、Recipe 与 NativeEditSession。加入共享 ImGui 绘制后端（GPU 字体及图像、剪裁、索引偏移、窗口 DPI）和首个可编辑门。Undo、Redo、保存与脏状态关闭保护走原有会话；旧运行入口不变。
+- 编译：云端 Linux 隔离 Release 编译并链接整套入口候选通过；新建 CMake 工作目录的完整标准构建单独进行。Windows 仍无已验证的场景 Shader 后端，Metal 此提交未验。
+- 功能：同一共享绘制后端在软件 Vulkan 绘制字体和场景图像，两尺寸像素各与源纹理完全一致。真实编辑面板收到合成 SDL 的 Ctrl+Z/Y，原 Recipe 门的位移、编辑状态和重做均一致。旧 `--check-project` 和软件 Vulkan 132 帧烟测仍通过。
+- 边界：云端强制 X11 启动入口的结果是 `x11 not available`；这是明确失败，不是桌面验收。鼠标交互、桌面缩放、实际 Play、美术及性能待验。面板只展示首个兼容门的编辑，不等于全部对象可编辑。
