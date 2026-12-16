@@ -247,6 +247,10 @@ namespace
 {
 bool VerifyPlayerCheckpoint(const NativeProject& project, const std::filesystem::path& old_path, bool initially_locked)
 {
+    const auto fail = [](const char* stage){
+        std::cerr << "Native player checkpoint verification failed at " << stage << ".\n";
+        return false;
+    };
     if (!project.player_spawn) return true;
     auto path = old_path;
     path += ".player";
@@ -257,11 +261,12 @@ bool VerifyPlayerCheckpoint(const NativeProject& project, const std::filesystem:
     {
         WorldKernel first;
         PhysicsWorld physics;
-        if (!first.Start(project) || !physics.AddPlayer(project.geometry,*project.player_spawn)) return false;
-        if (initially_locked && !IsOk(first.Request({{"op","toggle_lock"},{"door",0}}))) return false;
-        if (!IsOk(first.Request({{"op","interact"},{"door",0},{"actor","player-save-test"}}))) return false;
+        if (!first.Start(project)) return fail("writer kernel start");
+        if (!physics.AddPlayer(project.geometry,*project.player_spawn)) return fail("writer capsule creation");
+        if (initially_locked && !IsOk(first.Request({{"op","toggle_lock"},{"door",0}}))) return fail("opening lock");
+        if (!IsOk(first.Request({{"op","interact"},{"door",0},{"actor","player-save-test"}}))) return fail("opening door");
         for (int step = 0; step < 25 && !physics.ReadPlayerMotion().grounded; ++step)
-            if (!physics.Advance(PhysicsWorld::fixed_step)) return false;
+            if (!physics.Advance(PhysicsWorld::fixed_step)) return fail("physics step");
         if (!physics.ReadPlayerMotion().grounded)
         {
             std::cerr << "Player-save fixture did not settle on the authored floor.\n";
@@ -270,7 +275,7 @@ bool VerifyPlayerCheckpoint(const NativeProject& project, const std::filesystem:
         for (int step = 0; step < 10; ++step)
         {
             physics.SetPlayerInput(0.F,1.F,step == 0);
-            if (!physics.Advance(PhysicsWorld::fixed_step)) return false;
+            if (!physics.Advance(PhysicsWorld::fixed_step)) return fail("physics step");
         }
         expected = physics.CapturePlayerCheckpoint(1.25F);
         snapshot = first.Request({{"op","snapshot"}});
@@ -283,33 +288,34 @@ bool VerifyPlayerCheckpoint(const NativeProject& project, const std::filesystem:
         }
         std::ifstream recorded(path,std::ios::binary);
         auto damaged = json::parse(recorded,nullptr,false);
-        if (!damaged.is_object()) return false;
+        if (!damaged.is_object()) return fail("readback of written checkpoint");
         damaged["player"]["feet_m"] = json::array({1.0,2.0,"invalid"});
         std::ofstream output(invalid,std::ios::binary);
         output << damaged.dump();
         output.close();
-        if (!output) return false;
+        if (!output) return fail("write corrupt fixture");
     }
     WorldKernel second;
     PhysicsWorld physics;
-    if (!second.Start(project) || !physics.AddPlayer(project.geometry,*project.player_spawn)) return false;
+    if (!second.Start(project)) return fail("reader kernel start");
+    if (!physics.AddPlayer(project.geometry,*project.player_spawn)) return fail("reader capsule creation");
     const auto before = second.Request({{"op","snapshot"}});
     const auto unmodified = physics.CapturePlayerCheckpoint(0.F);
     PlayerCheckpoint record = unmodified;
     if (!IsOk(before) || before == snapshot || second.Load(invalid,&record) || second.Load(old_path,&record) ||
         second.Request({{"op","snapshot"}}) != before || record.feet != unmodified.feet ||
         record.velocity != unmodified.velocity || record.facing != unmodified.facing ||
-        !second.Load(path,&record) || second.Request({{"op","snapshot"}}) != snapshot) return false;
+        !second.Load(path,&record) || second.Request({{"op","snapshot"}}) != snapshot) return fail("validation or restoration");
     const auto door = std::find_if(project.bricks.begin(),project.bricks.end(),[](const auto& b){return b.locked.has_value();});
-    if (door == project.bricks.end() || !physics.SetDoorPose(PoseFromDoorHinge(door->position,true))) return false;
+    if (door == project.bricks.end() || !physics.SetDoorPose(PoseFromDoorHinge(door->position,true))) return fail("restored collider");
     physics.ApplyPlayerCheckpoint(record);
     const auto actual = physics.CapturePlayerCheckpoint(record.facing);
     for (std::size_t i = 0; i < actual.feet.size(); ++i)
-        if (std::abs(actual.feet[i]-expected.feet[i]) > 1e-5F) return false;
+        if (std::abs(actual.feet[i]-expected.feet[i]) > 1e-5F) return fail("restored position");
     if (actual.velocity != expected.velocity || actual.facing != expected.facing ||
         !physics.Advance(PhysicsWorld::fixed_step) ||
         (actual.velocity[1] > 0 ? physics.PlayerFeet()[1] <= actual.feet[1] :
-            physics.PlayerFeet()[1] >= actual.feet[1])) return false;
+            physics.PlayerFeet()[1] >= actual.feet[1])) return fail("restored velocity, facing or next physics frame");
     std::cout << "New physics world and Rust process recovered Jolt capsule position, motion and facing; malformed and older playerless records did not apply.\n";
     return true;
 }
