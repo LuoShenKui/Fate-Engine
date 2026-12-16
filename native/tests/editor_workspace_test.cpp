@@ -3,6 +3,8 @@
 #include "editor_sdl_input.h"
 
 #include <iostream>
+#include <filesystem>
+#include <fstream>
 #include <SDL3/SDL_mouse.h>
 #include <algorithm>
 #include <cmath>
@@ -194,6 +196,38 @@ bool Verify(const char* path, bool check_save)
                         else std::cout << "Second door Z handle: leaving cancels, one-step undo and first door are independent.\n";
                     }
                 }
+            }
+            if (ok && check_save)
+            {
+                const auto authored = workspace.Session().Project().bricks[0].position;
+                const auto asset = std::filesystem::path(path).parent_path() / "navigation_ring.glb";
+                const auto original_size = std::filesystem::file_size(asset);
+                {
+                    std::ofstream tamper(asset,std::ios::binary|std::ios::app);
+                    tamper.put('x');
+                    ok = static_cast<bool>(tamper);
+                }
+                ok = ok && press(SDLK_F8,SDL_SCANCODE_F8) && workspace.Session().Project().bricks[0].position == authored &&
+                    !workspace.Session().IsDirty();
+                std::error_code fs_error;
+                std::filesystem::resize_file(asset,original_size,fs_error);
+                ok = ok && !fs_error;
+
+                // A second editor saves a valid revision while the current
+                // session has its own unsaved move. Reload must not lose it.
+                auto disk = NativeEditSession::Open(path,error);
+                auto external = authored;
+                auto dirty = authored;
+                external[2] += 0.35F;
+                dirty[0] += 0.4F;
+                ok = ok && disk && disk->SelectStep(0) && disk->MoveSelected(external) && disk->Save(error) &&
+                    edit->SelectStep(0) && edit->MoveSelected(dirty) && press(SDLK_F8,SDL_SCANCODE_F8) &&
+                    edit->IsDirty() && edit->Project().bricks[0].position == dirty &&
+                    edit->Undo() && press(SDLK_F8,SDL_SCANCODE_F8) &&
+                    !edit->IsDirty() && !edit->SelectedStep() && edit->Project().bricks[0].position == external &&
+                    !edit->Undo() && persisted(external);
+                if (ok) std::cout << "Editor reload: invalid digest and dirty state keep live scene; clean verified disk revision replaces it.\n";
+                else std::cerr << "Verified editor reload gate failed.\n";
             }
         }
     }
