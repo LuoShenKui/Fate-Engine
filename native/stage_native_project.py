@@ -119,7 +119,8 @@ def stage(root, project, runtime, kernel, output, *, verify):
     if output.exists() or output.is_symlink():
         raise ValueError("A staging bundle must have a new destination")
     parent = output.parent.resolve(strict=True)
-    metadata = {"format": 1, "project": str(Path("project")/entry), "files": []}
+    metadata = {"format": 1, "project": (Path("project")/entry).as_posix(), "files": []}
+    suffix = ".exe" if os.name == "nt" else ""
     with tempfile.TemporaryDirectory(prefix=".fate-stage-", dir=parent) as tmp:
         tmp = Path(tmp)
         for relative, expected in sorted(deps.inputs.items()):
@@ -130,7 +131,7 @@ def stage(root, project, runtime, kernel, output, *, verify):
             if digest(dest) != expected:
                 raise ValueError(f"Input changed while staging: {relative}")
             metadata["files"].append({"path": target.as_posix(),"sha256": expected})
-        for source, name in ((runtime,"fate_native_room"),(kernel,"fate_world_kernel")):
+        for source, name in ((runtime,"fate_native_room"+suffix),(kernel,"fate_world_kernel"+suffix)):
             target = Path("bin")/name
             dest = tmp/target
             dest.parent.mkdir(parents=True,exist_ok=True)
@@ -139,14 +140,16 @@ def stage(root, project, runtime, kernel, output, *, verify):
             metadata["files"].append({"path": target.as_posix(),"sha256": digest(dest)})
         (tmp/"bundle.json").write_text(json.dumps(metadata,sort_keys=True,indent=2)+"\n",encoding="utf-8")
         if verify:
-            launch = subprocess.run([tmp/"bin"/"fate_native_room","--check-world",metadata["project"]],
+            launch = subprocess.run([tmp/"bin"/("fate_native_room"+suffix),"--check-bundle"],
                                     cwd=tmp,check=False,timeout=30)
             if launch.returncode:
                 raise ValueError("Relocated native runtime rejected the staged Project")
         output.mkdir(exist_ok=False)
-        # Never replace any older bundle. Publish only after closure verification.
-        for item in tmp.iterdir():
-            shutil.move(item,output/item.name)
+        # The new output directory is reserved exclusively above. Publish
+        # project first, then binaries, then the integrity receipt as the
+        # completion marker. An interrupted publication won't look valid.
+        for name in ("project","bin","bundle.json"):
+            (tmp/name).rename(output/name)
     return metadata
 
 
@@ -154,7 +157,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("root","project","runtime","kernel","output"):
         parser.add_argument(f"--{key}",type=Path,required=True)
-    parser.add_argument("--verify",action="store_true",help="Run the relocated engine's --check-world gate")
+    parser.add_argument("--verify",action="store_true",help="Run the relocated engine's --check-bundle gate")
     args = parser.parse_args()
     manifest = stage(args.root,args.project,args.runtime,args.kernel,args.output,verify=args.verify)
     print(f"Staged {len(manifest['files'])} verified entries; project={manifest['project']}")

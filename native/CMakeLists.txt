@@ -171,6 +171,7 @@ target_link_libraries(fate_native_navigation PRIVATE RecastNavigation::Recast Re
 add_executable(fate_native_room
     src/main.cpp
     src/app_paths.cpp
+    src/native_bundle.cpp
     src/look_capture.cpp
     src/native_session.cpp
     src/native_window.cpp
@@ -603,6 +604,14 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_shino_walk_coverage PROPERTIES TIMEOUT 60 LABELS graphics)
                 if(Python3_Interpreter_FOUND AND UNIX)
+                    add_test(NAME fate_native_bundle_integrity
+                        COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                            "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-bundle-integrity"
+                            "-DBUNDLE_INTEGRITY=${Python3_EXECUTABLE}" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
+                            "-DPACKAGE_KERNEL=$<TARGET_FILE_DIR:fate_native_room>/fate_world_kernel${CMAKE_EXECUTABLE_SUFFIX}"
+                            "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                            "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                    set_tests_properties(fate_native_bundle_integrity PROPERTIES TIMEOUT 150 LABELS review)
                     add_test(NAME fate_native_relocated_orbit_review
                         COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                             "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-relocated-orbit-review"

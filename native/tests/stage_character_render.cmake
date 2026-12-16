@@ -51,6 +51,12 @@ if(DEFINED FIDELITY)
     string(JSON project SET "${project}" fidelity "{\"default\":\"classic-cel\",\"presets\":${presets}}")
 endif()
 file(WRITE "${dir}/actor.project.json" "${project}")
+if(DEFINED BUNDLE_INTEGRITY)
+    execute_process(COMMAND "${BUNDLE_INTEGRITY}" -B "${SOURCE}/native/tests/native_bundle_integrity_test.py"
+        "${SOURCE}" "${STAGING}" "${dir}/actor.project.json" "${WORLD_CHECK}" "${PACKAGE_KERNEL}"
+        COMMAND_ERROR_IS_FATAL ANY)
+    return()
+endif()
 if(DEFINED CAMERA_CORRECTIVE OR DEFINED ORBIT_REVIEW)
     string(JSON base SET "${project}" fidelity default "\"bishoujo\"")
     file(WRITE "${dir}/corrective-base.project.json" "${base}")

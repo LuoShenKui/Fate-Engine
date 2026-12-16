@@ -35,6 +35,18 @@ std::string BundledProjectPath()
     return IsBundleResources(base) ? Utf8(base / "native/fixtures/navigation.project.json") : std::string{};
 }
 
+std::string PortableBundleRoot()
+{
+    const auto base=BaseDirectory();
+    if (base.empty() || base.filename()!="bin") return {};
+    const auto root=base.parent_path();
+    std::error_code io;
+    const auto descriptor=std::filesystem::symlink_status(root/"bundle.json",io);
+    if (!io && std::filesystem::exists(descriptor)) return Utf8(root);
+    if (std::filesystem::is_directory(root/"project",io)) return Utf8(root);
+    return {};
+}
+
 std::string WorldKernelPath()
 {
     const auto base = BaseDirectory();

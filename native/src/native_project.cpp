@@ -39,9 +39,17 @@ json ParseSource(const std::string& bytes, const path& file)
     }
 }
 
-json ReadJson(const path& file)
+std::string ReadSource(const path& file,NativeProjectFileAccess* gate)
 {
-    return ParseSource(ReadNativeSourceFile(file), file);
+    if (gate) gate->BeforeRead(file);
+    auto bytes=ReadNativeSourceFile(file);
+    if (gate) gate->AfterRead(file,bytes);
+    return bytes;
+}
+
+json ReadJson(const path& file,NativeProjectFileAccess* gate)
+{
+    return ParseSource(ReadSource(file,gate),file);
 }
 
 path Resolve(const path& document, const std::string& reference)
@@ -68,11 +76,12 @@ std::array<float, 3> ParsePosition(const json& position)
     return result;
 }
 
-std::string ReadVerified(const path& file, const json& claimed, std::size_t budget, const char* role)
+std::string ReadVerified(const path& file, const json& claimed, std::size_t budget, const char* role, NativeProjectFileAccess* gate)
 {
     const auto fail = [&](const char* reason) {
         return std::runtime_error(std::string(role) + " " + reason + ": " + file.string());
     };
+    if (gate) gate->BeforeRead(file);
     std::ifstream stream(file,std::ios::binary);
     if (!stream) throw fail("could not be opened");
     std::array<char,8192> block{};
@@ -87,6 +96,7 @@ std::string ReadVerified(const path& file, const json& claimed, std::size_t budg
     if (stream.bad() || !stream.eof()) throw fail("read failed");
     if (claimed != picosha2::hash256_hex_string(bytes.begin(),bytes.end()))
         throw fail("checksum mismatch");
+    if (gate) gate->AfterRead(file,bytes);
     return bytes;
 }
 
@@ -98,7 +108,7 @@ void RequireVersionOne(const json& document, const char* label)
     }
 }
 
-ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path& lockfile_path)
+ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path& lockfile_path,NativeProjectFileAccess* gate)
 {
     const auto selector = step.at("brick").get<std::string>();
     const json* selected = nullptr;
@@ -136,7 +146,7 @@ ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path
     if (!brick_digest.starts_with("sha256:"))
         throw std::runtime_error(manifest_path.string() + ": expected an SHA-256 Brick manifest checksum");
     const auto manifest = ParseSource(ReadVerified(manifest_path,brick_digest.substr(7),
-        1024U*1024U,"Brick manifest"),manifest_path);
+        1024U*1024U,"Brick manifest",gate),manifest_path);
     const auto& compatibility = selected->at("compat");
     if (manifest.at("id") != selected->at("package") ||
         manifest.at("version") != selected->at("version") ||
@@ -179,11 +189,11 @@ ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path
     return brick;
 }
 CharacterMotionClip ReadNativeMotion(const std::filesystem::path& project_path, const nlohmann::json& binding,
-    const SkinnedCharacter& character)
+    const SkinnedCharacter& character,NativeProjectFileAccess* gate)
 {
     const auto motion_path = Resolve(project_path, binding.at("path").get<std::string>());
     const auto motion = ParseSource(ReadVerified(motion_path,binding.at("sha256"),64U*1024U*1024U,
-        "Character motion"),motion_path);
+        "Character motion",gate),motion_path);
     RequireVersionOne(motion, "Character motion");
     CharacterMotionClip clip{};
     clip.duration_seconds = motion.at("duration_seconds").get<float>();
@@ -224,20 +234,21 @@ const NativeFidelityProfile* NativeProject::SelectedFidelity() const
         &fidelity_profiles[*active_fidelity] : nullptr;
 }
 
-std::optional<NativeProject> LoadNativeProject(const char* input, std::string& error, NativeProjectSource* source)
+static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std::string& error,NativeProjectSource* source,
+    NativeProjectFileAccess* gate)
 {
     try
     {
         const auto project_path = std::filesystem::absolute(std::filesystem::u8path(input));
-        const auto project_bytes = ReadNativeSourceFile(project_path);
+        const auto project_bytes = ReadSource(project_path,gate);
         const auto project = ParseSource(project_bytes, project_path);
         RequireVersionOne(project, "Fate Project");
         const auto recipe_path = Resolve(project_path, project.at("recipe").get<std::string>());
-        const auto recipe_bytes = ReadNativeSourceFile(recipe_path);
+        const auto recipe_bytes = ReadSource(recipe_path,gate);
         const auto recipe = ParseSource(recipe_bytes, recipe_path);
         RequireVersionOne(recipe, "Recipe");
         const auto lockfile_path = Resolve(project_path, project.at("brick_lockfile").get<std::string>());
-        const auto lockfile = ReadJson(lockfile_path);
+        const auto lockfile = ReadJson(lockfile_path,gate);
         RequireVersionOne(lockfile, "Brick lockfile");
         if (!recipe.at("steps").is_array() || !lockfile.at("packages").is_array())
         {
@@ -249,8 +260,8 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
         result.recipe_sha256 = picosha2::hash256_hex_string(recipe_bytes.begin(),recipe_bytes.end());
         if (project.contains("anime_ramp_profile"))
         {
-            result.anime_ramp = ReadAnimeRampProfile(Resolve(project_path,
-                project.at("anime_ramp_profile").get<std::string>()));
+            const auto ramp=Resolve(project_path,project.at("anime_ramp_profile").get<std::string>());
+            result.anime_ramp=gate ? ParseAnimeRampProfile(ReadSource(ramp,gate),ramp) : ReadAnimeRampProfile(ramp);
         }
         if (project.contains("fidelity"))
         {
@@ -263,12 +274,12 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             {
                 const auto file = Resolve(project_path,ref.at("path").get<std::string>());
                 const auto preset = ParseSource(ReadVerified(file,ref.at("sha256"),1024U*1024U,
-                    "Fidelity preset"),file);
+                    "Fidelity preset",gate),file);
                 RequireVersionOne(preset,"Fidelity preset");
                 const auto& flags = preset.at("features");
                 const auto ramp_file = Resolve(file,preset.at("ramp").get<std::string>());
                 auto ramp = ParseAnimeRampProfile(ReadVerified(ramp_file,preset.at("ramp_sha256"),
-                    1024U*1024U,"Fidelity ramp"),ramp_file);
+                    1024U*1024U,"Fidelity ramp",gate),ramp_file);
                 NativeFidelityProfile profile{preset.at("id").get<std::string>(),
                     preset.at("label").get<std::string>(),std::move(ramp),ParsePosition(preset.at("key_light")),
                     flags.at("outline").get<bool>(),flags.at("eye").get<bool>(),
@@ -319,14 +330,14 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
         }
         for (const auto& step : recipe.at("steps"))
         {
-            result.bricks.push_back(LoadBrick(step, lockfile.at("packages"), lockfile_path));
+            result.bricks.push_back(LoadBrick(step, lockfile.at("packages"), lockfile_path,gate));
         }
 
         if (project.contains("character"))
         {
             const auto& placement = project.at("character");
             const auto manifest_path = Resolve(project_path, placement.at("asset_manifest").get<std::string>());
-            const auto manifest = ReadJson(manifest_path);
+            const auto manifest = ReadJson(manifest_path,gate);
             const auto& compatibility = manifest.at("compatibility");
             const auto& runtime = manifest.at("runtime");
             if (runtime.at("format") != "glb" || manifest.at("license").at("id").get<std::string>().empty() ||
@@ -334,7 +345,7 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                 !manifest.at("dependencies").empty())
                 throw std::runtime_error("Unsupported native character metadata or compatibility.");
             const auto source_path = Resolve(manifest_path, runtime.at("entry").get<std::string>());
-            const auto source = ReadVerified(source_path,runtime.at("sha256"),128U*1024U*1024U,"Character GLB");
+            const auto source = ReadVerified(source_path,runtime.at("sha256"),128U*1024U*1024U,"Character GLB",gate);
             auto character = LoadSkinnedCharacterBytes(source,error);
             if (!character) return std::nullopt;
             result.character_runtime_sha256 = runtime.at("sha256").get<std::string>();
@@ -343,7 +354,7 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                 const auto& link = placement.at("material_profile");
                 const auto profile_path = Resolve(project_path,link.at("path").get<std::string>());
                 const auto profile = ParseSource(ReadVerified(profile_path,link.at("sha256"),8U*1024U*1024U,
-                    "Character material profile"),profile_path);
+                    "Character material profile",gate),profile_path);
                 result.character_material_sha256 = link.at("sha256").get<std::string>();
                 RequireVersionOne(profile,"Character material profile");
                 const auto& slots = profile.at("materials");
@@ -411,7 +422,7 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                             throw std::runtime_error("Invalid authored character face field.");
                         field.head = static_cast<std::uint32_t>(head - names.begin());
                         const auto png_path = Resolve(profile_path,input.at("png").get<std::string>());
-                        const auto bytes = ReadVerified(png_path,input.at("sha256"),1024U*1024U,"Face field image");
+                        const auto bytes = ReadVerified(png_path,input.at("sha256"),1024U*1024U,"Face field image",gate);
                         constexpr std::array<unsigned char,8> signature{137,80,78,71,13,10,26,10};
                         if (bytes.size() < signature.size() || !std::equal(signature.begin(),signature.end(),bytes.begin(),
                             [](unsigned char a, char b){return a==static_cast<unsigned char>(b);}))
@@ -454,7 +465,7 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             if (placement.contains("motion"))
             {
                 result.character_motion = std::make_shared<CharacterMotionClip>(
-                    ReadNativeMotion(project_path, placement.at("motion"), *result.character));
+                    ReadNativeMotion(project_path, placement.at("motion"), *result.character,gate));
                 result.character_motion_sha256 = placement.at("motion").at("sha256").get<std::string>();
             }
             if (placement.contains("locomotion"))
@@ -471,12 +482,12 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                     throw std::runtime_error("Locomotion speed or blend duration is out of bounds.");
                 const std::array labels{"idle","move","air"};
                 for (std::size_t i = 0; i < labels.size(); ++i)
-                    locomotion->clips[i] = ReadNativeMotion(project_path,modes.at(labels[i]),*result.character);
+                    locomotion->clips[i] = ReadNativeMotion(project_path,modes.at(labels[i]),*result.character,gate);
                 result.character_locomotion = std::move(locomotion);
             }
         }
         const auto asset_path = Resolve(project_path, project.at("asset_manifest").get<std::string>());
-        const auto asset = ReadJson(asset_path);
+        const auto asset = ReadJson(asset_path,gate);
         result.asset_id = asset.at("asset").at("id").get<std::string>();
         const auto& runtime = asset.at("runtime");
         const auto& compatibility = asset.at("compatibility");
@@ -489,7 +500,7 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
         const auto glb_path = Resolve(asset_path, runtime.at("entry").get<std::string>());
         // Keep a single immutable runtime snapshot: the bytes that pass the
         // asset digest gate must be the bytes cgltf decodes into room geometry.
-        const auto glb_bytes = ReadNativeSourceFile(glb_path);
+        const auto glb_bytes = ReadSource(glb_path,gate);
         result.scene_runtime_sha256 = picosha2::hash256_hex_string(glb_bytes.begin(),glb_bytes.end());
         if (runtime.at("sha256") != result.scene_runtime_sha256)
         {
@@ -527,4 +538,15 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
         error = ex.what();
         return std::nullopt;
     }
+}
+
+std::optional<NativeProject> LoadNativeProject(const char* path,std::string& error,NativeProjectSource* source)
+{
+    return LoadNativeProjectImpl(path,error,source,nullptr);
+}
+
+std::optional<NativeProject> LoadNativeProjectWithFileAccess(const char* path,std::string& error,
+    NativeProjectFileAccess& gate)
+{
+    return LoadNativeProjectImpl(path,error,nullptr,&gate);
 }

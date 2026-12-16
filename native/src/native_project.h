@@ -43,6 +43,8 @@ struct NativeProject
     std::string character_motion_sha256;
 };
 
+class NativeProjectFileAccess;
+
 struct NativeProjectSource
 {
     std::filesystem::path project_path;
@@ -54,3 +56,8 @@ struct NativeProjectSource
 // Optional exact source revisions for editor saves. Populated only on success.
 std::optional<NativeProject> LoadNativeProject(const char* path, std::string& error,
     NativeProjectSource* source = nullptr);
+
+
+// Use the original decoder while recording which packaged paths and bytes it consumes.
+std::optional<NativeProject> LoadNativeProjectWithFileAccess(const char* path,std::string& error,
+    NativeProjectFileAccess& file_access);

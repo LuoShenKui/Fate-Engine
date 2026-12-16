@@ -1,4 +1,5 @@
 #include "app_paths.h"
+#include "native_bundle.h"
 #include "native_session.h"
 #include "look_capture.h"
 #include "native_window.h"
@@ -8,6 +9,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <string_view>
 #include <utility>
 
@@ -35,20 +37,43 @@ int main(int argc, char** argv)
         return GetRequestedRenderer() == bgfx::RendererType::Vulkan ? VerifyEditorPlay(argv[2]) : EXIT_FAILURE;
 #endif
     std::string bundled_project;
+    std::unique_ptr<NativeBundle> bundle;
     const char* project_file = argc >= 3 ? argv[2] : nullptr;
-    const bool explicit_bundle = argc == 2 && (mode == "--check-bundle" || mode == "--smoke-bundle");
+    const bool bundle_headless=argc==2 && mode=="--smoke-bundle-headless";
+    const bool explicit_bundle = argc == 2 && (mode == "--check-bundle" || mode == "--smoke-bundle" || bundle_headless);
     if (argc == 1 || explicit_bundle)
     {
-        bundled_project = BundledProjectPath();
+        const auto root=PortableBundleRoot();
+        if (!root.empty())
+        {
+            try
+            {
+                bundle=std::make_unique<NativeBundle>(std::filesystem::u8path(root));
+                const auto u=bundle->ProjectPath().u8string();
+                bundled_project.assign(u.begin(),u.end());
+            }
+            catch (const std::exception& failure)
+            {
+                std::cerr << "Bundle integrity check failed: " << failure.what() << '\n';
+                return EXIT_FAILURE;
+            }
+        }
+        else bundled_project=BundledProjectPath(); // Legacy macOS Resources layout.
         if (!bundled_project.empty())
         {
-            project_file = bundled_project.c_str();
-            mode = mode == "--check-bundle" ? "--check-world" :
-                mode == "--smoke-bundle" ? "--smoke-project" : "--view-project";
+            project_file=bundled_project.c_str();
+            mode=mode=="--check-bundle" ? "--check-world" :
+                bundle_headless ? "--smoke-project-headless" :
+                mode=="--smoke-bundle" ? "--smoke-project" : "--view-project";
+        }
+        else if (explicit_bundle)
+        {
+            std::cerr << "No packaged project was found beside this runtime.\n";
+            return EXIT_FAILURE;
         }
     }
 
-    const bool headless_smoke = argc == 3 && mode == "--smoke-project-headless";
+    const bool headless_smoke = (argc == 3 || bundle_headless) && mode == "--smoke-project-headless";
     if (headless_smoke && GetRequestedRenderer() != bgfx::RendererType::Vulkan)
     {
         std::cerr << "Headless project smoke requires the Vulkan backend.\n";
@@ -81,11 +106,23 @@ int main(int argc, char** argv)
     if (project_mode)
     {
         std::string error;
-        project = LoadNativeProject(project_file, error);
+        project = bundle ? LoadNativeProjectWithFileAccess(project_file,error,*bundle) :
+            LoadNativeProject(project_file,error);
         if (!project)
         {
             std::cerr << project_file << ": " << error << '\n';
             return EXIT_FAILURE;
+        }
+        if (bundle)
+        {
+            try { bundle->CheckProjectClosure(); }
+            catch (const std::exception& failure)
+            {
+                std::cerr << "Bundle verification failed: " << failure.what() << '\n';
+                return EXIT_FAILURE;
+            }
+            std::cout << "Fate bundle verified " << bundle->FileCount()
+                << " file hashes and the exact project dependency closure.\n";
         }
         std::cout << "Fate Recipe " << project->recipe_id << " loaded asset " << project->asset_id
                   << " and " << project->bricks.size() << " verified Brick instance(s).\n";
@@ -132,6 +169,7 @@ int main(int argc, char** argv)
                      "       fate_native_room --smoke-project-headless PROJECT.json  (Vulkan)\n"
                      "       fate_native_room --edit-project PROJECT.json\n"
                      "       fate_native_room --check-save PROJECT.json SNAPSHOT.json\n"
+                     "       fate_native_room [--check-bundle | --smoke-bundle | --smoke-bundle-headless]\n"
                      "       fate_native_room [--capture-looks | --capture-look-motion | --capture-look-orbit] PROJECT.json NEW_DIRECTORY (Vulkan)\n";
         return EXIT_FAILURE;
     }
