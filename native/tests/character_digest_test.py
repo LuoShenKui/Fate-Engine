@@ -1,5 +1,6 @@
 """Check the native room rejects modified assets in a disposable Shino fixture."""
 
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -20,13 +21,19 @@ def check(returncode, text):
 
 
 check(0,"1 verified Brick")
-for name, diagnostic in (
+targets = [(project.parent/name, diagnostic) for name, diagnostic in (
     ("actor.vrm","Character GLB checksum mismatch"),
     ("shino_arm_motion_receipt.json","Character motion checksum mismatch"),
     ("shino_material_profile.json","Character material profile checksum mismatch"),
     ("shino_face_field_diagnostic.png","Face field image checksum mismatch"),
-):
-    path = project.parent/name
+)]
+authored = json.loads(project.read_text(encoding="utf-8"))
+if authored.get("fidelity"):
+    preset = project.parent/authored["fidelity"]["presets"][0]["path"]
+    ramp = preset.parent/json.loads(preset.read_text(encoding="utf-8"))["ramp"]
+    targets.extend(((preset,"Fidelity preset checksum mismatch"),(ramp,"Fidelity ramp checksum mismatch")))
+targets.append((project.parent/"../../systems/brick/packages/door/manifest.json","Brick manifest checksum mismatch"))
+for path, diagnostic in targets:
     before = path.read_bytes()
     try:
         path.write_bytes(before+b" ")
@@ -35,4 +42,4 @@ for name, diagnostic in (
         path.write_bytes(before)
 
 check(0,"1 verified Brick")
-print("Original Shino room: four changed asset inputs rejected at the digest gates; clean bytes reimported.")
+print(f"Original Shino room: {len(targets)} changed asset inputs rejected at the digest gates; clean bytes reimported.")

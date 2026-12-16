@@ -488,7 +488,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 add_test(NAME fate_native_character_import_digests
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-character-import-digests"
-                        "-DVERIFY_DIGESTS=${Python3_EXECUTABLE}" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
+                        "-DVERIFY_DIGESTS=${Python3_EXECUTABLE}" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>" "-DFIDELITY=1"
                         "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
                         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             endif()
