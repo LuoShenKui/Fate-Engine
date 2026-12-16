@@ -2,6 +2,7 @@
 #include "editor_imgui_renderer.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 EditorWorkspace::EditorWorkspace(NativeEditSession& edit) : edit_(edit) {}
@@ -66,9 +67,12 @@ void EditorWorkspace::Draw()
 #else
         constexpr auto shortcut_modifier = ImGuiMod_Ctrl;
 #endif
-        const auto shortcut = [](ImGuiKeyChord key) {
-            return !ImGui::IsAnyItemActive() && ImGui::Shortcut(key, ImGuiInputFlags_RouteGlobal);
+        if (drag_ && (ImGui::IsKeyPressed(ImGuiKey_Escape) || !ImGui::IsWindowFocused() ||
+                      edit_.SelectedStep() != drag_->step)) drag_.reset();
+        const auto shortcut = [&](ImGuiKeyChord key) {
+            return !drag_ && !ImGui::IsAnyItemActive() && ImGui::Shortcut(key, ImGuiInputFlags_RouteGlobal);
         };
+        ImGui::BeginDisabled(drag_.has_value());
         const bool undo = shortcut(shortcut_modifier | ImGuiKey_Z);
         if ((ImGui::Button("Undo") || undo) && edit_.Undo()) resync();
         ImGui::SameLine();
@@ -114,10 +118,14 @@ void EditorWorkspace::Draw()
                 else status_ = "Could not duplicate this door.";
             }
         }
+        ImGui::EndDisabled();
         scene_.TrimDoorPoses(editable_doors_.size());
         for (std::size_t i = 0; i < editable_doors_.size(); ++i)
-            if (!scene_.SetDoorPose(PoseFromDoorHinge(project.bricks[editable_doors_[i]].position,false),i))
-                status_ = "Door geometry upload failed.";
+        {
+            const auto step = editable_doors_[i];
+            const auto& position = drag_ && drag_->step == step ? drag_->preview : project.bricks[step].position;
+            if (!scene_.SetDoorPose(PoseFromDoorHinge(position,false),i)) status_ = "Door geometry upload failed.";
+        }
         if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
         const auto size = ImGui::GetContentRegionAvail();
         const auto scale = ImGui::GetIO().DisplayFramebufferScale;
@@ -132,10 +140,73 @@ void EditorWorkspace::Draw()
                 const bool flip = bgfx::getCaps()->originBottomLeft;
                 ImGui::Image(ImTextureRef(EditorImguiRenderer::TextureId(texture)), size,
                     {0, flip ? 1.0F : 0.0F}, {1, flip ? 0.0F : 1.0F});
-                if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
+                const auto mouse = ImGui::GetMousePos();
+                const auto corner = ImGui::GetItemRectMin();
+                const auto end = ImGui::GetItemRectMax();
+                const std::array panel{corner.x,corner.y,end.x,end.y};
+                const bool inside = mouse.x >= corner.x && mouse.y >= corner.y &&
+                    mouse.x < end.x && mouse.y < end.y;
+                const bool clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left);
+                bool consumed = drag_.has_value();
+                if (drag_)
                 {
-                    const auto mouse = ImGui::GetMousePos();
-                    const auto corner = ImGui::GetItemRectMin();
+                    if (!inside || drag_->panel != panel)
+                        drag_.reset(); // Leaving or resizing the viewport cancels without editing the Recipe.
+                    else
+                    {
+                        const auto& d = *drag_;
+                        const auto delta_x = mouse.x - d.mouse_start[0], delta_y = mouse.y - d.mouse_start[1];
+                        const auto fx = d.pixels_per_metre[0], fy = d.pixels_per_metre[1];
+                        drag_->preview[d.axis] = d.original[d.axis] + (delta_x*fx + delta_y*fy)/(fx*fx + fy*fy);
+                        if (ImGui::IsMouseReleased(ImGuiMouseButton_Left))
+                        {
+                            if (edit_.MoveSelected(d.preview)) resync();
+                            drag_.reset();
+                        }
+                        else if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) drag_.reset();
+                    }
+                }
+                if (const auto step = edit_.SelectedStep(); step &&
+                    std::ranges::find(editable_doors_,*step) != editable_doors_.end())
+                {
+                    const auto& authored = project.bricks[*step].position;
+                    const auto& display = drag_ ? drag_->preview : authored;
+                    const auto world = PoseFromDoorHinge(display,false).center;
+                    const auto project_to_screen = [&](const std::array<float,3>& point) -> std::optional<ImVec2> {
+                        const auto p = scene_.ProjectViewport(viewport_.Width(),viewport_.Height(),point);
+                        if (!p) return std::nullopt;
+                        return ImVec2{corner.x + (*p)[0] * size.x, corner.y + (*p)[1] * size.y};
+                    };
+                    if (const auto center = project_to_screen(world))
+                    {
+                        auto* draw = ImGui::GetWindowDrawList();
+                        draw->PushClipRect(corner,end,true);
+                        for (const auto axis : {std::size_t{0},std::size_t{2}})
+                        {
+                            auto point = world;
+                            point[axis] += 1.F;
+                            const auto tip = project_to_screen(point);
+                            if (!tip) continue;
+                            const auto dx = tip->x - center->x, dy = tip->y - center->y;
+                            const float length = std::hypot(dx,dy);
+                            if (length < 1.F) continue;
+                            const ImVec2 handle{center->x + 36.F * dx/length,center->y + 36.F * dy/length};
+                            const bool over = std::hypot(mouse.x-handle.x,mouse.y-handle.y) <= 9.F;
+                            const auto tint = axis == 0 ? IM_COL32(250,119,112,255) : IM_COL32(133,190,255,255);
+                            draw->AddLine(*center,handle,tint,2.F);
+                            draw->AddCircleFilled(handle,over ? 8.F : 6.F,tint);
+                            draw->AddText({handle.x+7.F,handle.y-8.F},tint,axis == 0 ? "X" : "Z");
+                            if (!consumed && clicked && over)
+                            {
+                                drag_ = AxisDrag{*step,axis,authored,authored,{mouse.x,mouse.y},{dx,dy},panel};
+                                consumed = true;
+                            }
+                        }
+                        draw->PopClipRect();
+                    }
+                }
+                if (clicked && !consumed)
+                {
                     if (const auto slot = scene_.PickViewportDoor(project.geometry, viewport_.Width(),
                         viewport_.Height(), (mouse.x - corner.x) / size.x, (mouse.y - corner.y) / size.y);
                         slot && *slot < editable_doors_.size() && edit_.SelectStep(editable_doors_[*slot]))

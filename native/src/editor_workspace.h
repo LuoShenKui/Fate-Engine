@@ -15,6 +15,14 @@ public:
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
 private:
+    struct AxisDrag
+    {
+        std::size_t step{}, axis{};
+        std::array<float,3> original{}, preview{};
+        std::array<float,2> mouse_start{}, pixels_per_metre{};
+        std::array<float,4> panel{};
+    };
+    std::optional<AxisDrag> drag_;
     NativeEditSession& edit_;
     SceneViewportTarget viewport_;
     SceneRenderer scene_;
