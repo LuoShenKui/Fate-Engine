@@ -101,6 +101,78 @@ bool VerifyFaceFill(const NativeProject& project)
     return lit_pixels[0]>25 && lit_pixels[1]>25 && lit_pixels[2]>25 && leaked==0 && reduced==0 && direction>50 && front_unchanged;
 }
 
+bool VerifyHairMips(const NativeProject& project)
+{
+    if (!project.character || !project.anime_ramp) return false;
+    auto unmipped = *project.character;
+    auto marker = unmipped;
+    auto marker_mipped = *project.character;
+    unsigned marked=0;
+    for (std::size_t m=0; m<unmipped.materials.size(); ++m)
+    {
+        if (!unmipped.materials[m].hair_cutout_mips) continue;
+        unmipped.materials[m].hair_cutout_mips = false;
+        if (unmipped.materials[m].semantic != "Hair" ||
+            unmipped.materials[m].alpha != CharacterMaterial::Alpha::Mask) return false;
+        marker.materials[m].hair_cutout_mips = false;
+        marker.materials[m].base_color[0] += 0.58F;
+        marker_mipped.materials[m].base_color[0] += 0.58F;
+        ++marked;
+    }
+    if (marked != 2) return false;
+    using Frames = std::array<Image,8>;
+    const auto p = project.character_position;
+    const auto front = project.character->faces_negative_z ? -1.F : 1.F;
+    const auto render = [&](const SkinnedCharacter& actor) {
+        SceneRenderer renderer;
+        SceneViewportTarget target;
+        Frames frames;
+        if (!renderer.Initialize(project.geometry,false) || !renderer.SetCharacter(actor,p)) return frames;
+        renderer.SetAnimeProfile(&*project.anime_ramp);
+        renderer.SetAnimeEnabled(true);
+        if (!renderer.SetRampLightDirection({0.32F,0.44F,front*0.82F})) return frames;
+        for (std::size_t i=0; i<frames.size(); ++i)
+        {
+            const auto x = static_cast<float>(i)*0.003F;
+            // A small sideways motion at a minified, front-quarter view makes
+            // sparse cutout detail cross subpixels without panning the whole scene.
+            renderer.SetCamera({{p[0]+0.58F+x,p[1]+1.56F,p[2]+front*2.95F},
+                {p[0]+x,p[1]+1.24F,p[2]},true});
+            frames[i] = Capture(renderer,target);
+        }
+        return frames;
+    };
+    const auto old = render(unmipped), filtered = render(*project.character);
+    const auto old_zone = render(marker), new_zone = render(marker_mipped);
+    std::size_t changed=0, leaked=0, stable_old=0, stable_new=0;
+    for (std::size_t frame=0; frame<old.size(); ++frame)
+    {
+        const auto& a=old[frame]; const auto& b=filtered[frame];
+        if (a.empty() || b.size()!=a.size() || old_zone[frame].size()!=a.size() || new_zone[frame].size()!=a.size()) return false;
+        for (std::size_t px=0; px<a.size(); ++px)
+        {
+            const bool area = old_zone[frame][px]!=a[px] || new_zone[frame][px]!=b[px];
+            if (a[px] != b[px])
+            {
+                ++changed;
+                leaked += !area;
+            }
+            if (frame==0 || !area ||
+                (old_zone[frame-1][px] == old[frame-1][px] && new_zone[frame-1][px] == filtered[frame-1][px])) continue;
+            for (unsigned c=0;c<3;++c)
+            {
+                stable_old += std::abs(int(a[px][c])-int(old[frame-1][px][c]));
+                stable_new += std::abs(int(b[px][c])-int(filtered[frame-1][px][c]));
+            }
+        }
+    }
+    const bool exact_repeat = render(*project.character)==filtered;
+    std::cout << "Masked hair mip comparison: changed=" << changed << ", outside tagged hair=" << leaked
+        << ", subpixel-motion RGB variation before/after=" << stable_old << '/' << stable_new
+        << ", exact repeat=" << exact_repeat << '\n';
+    return changed>40 && leaked==0 && stable_new<stable_old && exact_repeat;
+}
+
 bool Verify(const NativeProject& project)
 {
     if (!project.character) return false;
@@ -311,7 +383,8 @@ bool Verify(const NativeProject& project)
 int main(int argc,char** argv)
 {
     const bool face_fill = argc == 3 && std::string_view(argv[2]) == "--face-fill";
-    if (argc != 2 && !face_fill) return 1;
+    const bool hair_mips = argc == 3 && std::string_view(argv[2]) == "--hair-mips";
+    if (argc != 2 && !face_fill && !hair_mips) return 1;
     std::string error;
     auto project = LoadNativeProject(argv[1],error);
     if (!project) { std::cerr << error << '\n'; return 2; }
@@ -319,7 +392,7 @@ int main(int argc,char** argv)
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 3;
-    const auto ok = bgfx::getRendererType() == init.type && (face_fill ? VerifyFaceFill(*project) : Verify(*project));
+    const auto ok = bgfx::getRendererType() == init.type && (face_fill ? VerifyFaceFill(*project) : (hair_mips ? VerifyHairMips(*project) : Verify(*project)));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::shutdown();
     return ok ? 0 : 4;

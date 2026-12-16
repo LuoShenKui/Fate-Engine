@@ -510,6 +510,12 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_look_capture PROPERTIES TIMEOUT 60 LABELS graphics)
             endif()
+            add_test(NAME fate_native_vulkan_hair_cutout_mips
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-hair-cutout-mips"
+                    "-DHAIR_MIPS=$<TARGET_FILE:fate_native_character_render_test>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_hair_cutout_mips PROPERTIES TIMEOUT 60 LABELS graphics)
             add_test(NAME fate_native_vulkan_face_fill
                 COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                     "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-face-shadow-fill"
