@@ -464,6 +464,14 @@ if(FATE_NATIVE_SHADER_PROFILE)
             COMMAND fate_native_room --smoke-editor-play "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
         set_tests_properties(fate_native_vulkan_editor_play PROPERTIES TIMEOUT 60 LABELS graphics)
         if(FATE_NATIVE_TEST_SHINO_VRM)
+            if(Python3_Interpreter_FOUND)
+                add_test(NAME fate_native_character_import_digests
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-character-import-digests"
+                        "-DVERIFY_DIGESTS=${Python3_EXECUTABLE}" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            endif()
             add_executable(fate_native_character_render_test tests/native_character_render_test.cpp)
             target_link_libraries(fate_native_character_render_test PRIVATE fate_native_scene_renderer fate_native_character_motion)
             add_test(NAME fate_native_vulkan_shino_render

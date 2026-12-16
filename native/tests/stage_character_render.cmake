@@ -43,6 +43,11 @@ if(DEFINED FIDELITY)
     string(JSON project SET "${project}" fidelity "{\"default\":\"classic-cel\",\"presets\":${presets}}")
 endif()
 file(WRITE "${dir}/actor.project.json" "${project}")
+if(DEFINED VERIFY_DIGESTS)
+    execute_process(COMMAND "${VERIFY_DIGESTS}" -B "${SOURCE}/native/tests/character_digest_test.py"
+        "${WORLD_CHECK}" "${dir}/actor.project.json" COMMAND_ERROR_IS_FATAL ANY)
+    return()
+endif()
 if(DEFINED RUNTIME)
     # These three original diagnostic poses are deliberately not a production walk.
     file(WRITE "${dir}/fixture_idle.json"
