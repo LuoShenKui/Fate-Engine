@@ -59,8 +59,8 @@ bool VerifyFaceFill(const NativeProject& project)
         renderer.SetAnimeProfile(&*project.anime_ramp);
         renderer.SetAnimeEnabled(true);
         const std::array lights{
-            std::array{-0.62F,0.18F,front*0.70F},std::array{0.62F,0.18F,front*0.70F},
-            std::array{0.12F,0.15F,-front}
+            std::array{-0.97F,0.12F,-front*0.13F},std::array{0.97F,0.12F,-front*0.13F},
+            std::array{0.12F,0.15F,-front},std::array{0.08F,0.14F,front}
         };
         if (!renderer.SetRampLightDirection(lights[side])) return Image{};
         return Capture(renderer,target);
@@ -91,10 +91,14 @@ bool VerifyFaceFill(const NativeProject& project)
     }
     for (std::size_t i=0; i<side_images[0].size(); ++i)
         direction += side_face[0][i] && side_face[1][i] && side_images[0][i]!=side_images[1][i];
+    const auto front_plain = draw(plain,3);
+    const auto front_filled = draw(*project.character,3);
+    const bool front_unchanged = !front_plain.empty() && front_plain == front_filled;
     std::cout << "Face fill left/right/back " << lit_pixels[0] << '/' << lit_pixels[1] << '/' << lit_pixels[2]
         << "; leaked outside skin slot=" << leaked << "; darker channels=" << reduced
-        << "; Face pixels still change left/right=" << direction << "; legacy restoration exact.\n";
-    return lit_pixels[0]>25 && lit_pixels[1]>25 && lit_pixels[2]>25 && leaked==0 && reduced==0 && direction>50;
+        << "; Face pixels still change left/right=" << direction << "; frontal light unchanged="
+        << front_unchanged << "; legacy restoration exact.\n";
+    return lit_pixels[0]>25 && lit_pixels[1]>25 && lit_pixels[2]>25 && leaked==0 && reduced==0 && direction>50 && front_unchanged;
 }
 
 bool Verify(const NativeProject& project)
