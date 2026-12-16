@@ -86,7 +86,12 @@ bool PickMatchesImage(SceneRenderer& renderer, const SceneGeometry& geometry, co
         const auto y = (i / width + 0.5F) / height;
         const auto slot = renderer.PickViewportDoor(geometry,width,height,(i % width + 0.5F) / width,
             bgfx::getCaps()->originBottomLeft ? 1.F - y : y);
-        if (slot != expected) return false;
+        if (slot != expected)
+        {
+            std::cerr << "pick mismatch at " << i % width << ',' << i / width << " expected " << expected
+                      << ", got " << int(slot.value_or(99)) << '\n';
+            return false;
+        }
         ++hits[expected];
     }
     // Center is the fixed background gap in the original fixture; a click

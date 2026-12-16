@@ -230,7 +230,7 @@ std::optional<std::size_t> SceneRenderer::PickViewportDoor(const SceneGeometry& 
         {
             if (std::abs(directions[axis]) < 1e-7F)
             {
-                if (std::abs(origins[axis]) > 1.F) { hi = -std::numeric_limits<float>::infinity(); break; }
+                if (std::abs(origins[axis]) > 1.F + 1e-6F) { hi = -std::numeric_limits<float>::infinity(); break; }
                 continue;
             }
             const float a = (-1.F - origins[axis]) / directions[axis];
