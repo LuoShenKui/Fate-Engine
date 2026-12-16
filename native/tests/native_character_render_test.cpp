@@ -48,6 +48,18 @@ bool Verify(const NativeProject& project)
     if (before.empty() || !renderer.SetCharacter(*project.character,p)) return false;
     const auto rest = Capture(renderer,target);
     if (rest.size() != before.size()) return false;
+    renderer.SetOutlineEnabled(true);
+    const auto inked_rest = Capture(renderer,target);
+    if (inked_rest.size() != rest.size() || Capture(renderer,target) != inked_rest) return false;
+    renderer.SetOutlineEnabled(false);
+    if (Capture(renderer,target) != rest) return false;
+    std::size_t outline_pixels = 0, new_outside = 0;
+    for (std::size_t i = 0; i < rest.size(); ++i)
+    {
+        if (inked_rest[i] == rest[i]) continue;
+        ++outline_pixels;
+        new_outside += before[i] == rest[i];
+    }
     const CameraPlacement back{{p[0],p[1]+1.35F,p[2]+3.2F},{p[0],p[1]+0.83F,p[2]},true};
     const auto front_sign = project.character->faces_negative_z ? -1.F : 1.F;
     renderer.SetCamera({{p[0],p[1]+1.48F,p[2]+front_sign*0.65F},{p[0],p[1]+1.39F,p[2]},true});
@@ -100,6 +112,12 @@ bool Verify(const NativeProject& project)
     const auto start = Capture(renderer,target);
     if (!motion.SampleLoop(project.character_motion->duration_seconds / 2) || !renderer.SetCharacterPose(motion.WorldPose())) return false;
     const auto altered = Capture(renderer,target);
+    renderer.SetOutlineEnabled(true);
+    const auto inked_motion = Capture(renderer,target);
+    renderer.SetOutlineEnabled(false);
+    if (inked_motion.size() != altered.size()) return false;
+    std::size_t animated_outline = 0;
+    for (std::size_t i = 0; i < altered.size(); ++i) animated_outline += altered[i] != inked_motion[i];
     if (!motion.SampleLoop(project.character_motion->duration_seconds) || !renderer.SetCharacterPose(motion.WorldPose()) ||
         altered.size() != rest.size() || start.size() != rest.size()) return false;
     const auto restored = Capture(renderer,target);
@@ -116,6 +134,17 @@ bool Verify(const NativeProject& project)
     if (!renderer.SetDoorPose(occluder) || !door_only.SetDoorPose(occluder)) return false;
     const auto with_door_actor = Capture(renderer,target);
     const auto with_door_only = Capture(door_only,target);
+    renderer.SetOutlineEnabled(true);
+    door_only.SetOutlineEnabled(true);
+    const auto inked_with_door_actor = Capture(renderer,target);
+    const auto inked_with_door_only = Capture(door_only,target);
+    if (inked_with_door_actor.size() != rest.size() || inked_with_door_only.size() != rest.size()) return false;
+    std::size_t outline_covered = 0;
+    for (std::size_t i = 0; i < rest.size(); ++i)
+    {
+        if (inked_rest[i] != rest[i] && inked_with_door_only[i] != before[i] &&
+            inked_with_door_actor[i] == inked_with_door_only[i]) ++outline_covered;
+    }
     if (with_door_actor.size() != rest.size() || with_door_only.size() != rest.size()) return false;
     std::size_t actor_pixels = 0, pose_pixels = 0, exposed = 0, covered = 0, blend_pixels = 0, eye_pixels = 0, hair_pixels = 0, hair_grazing_pixels = 0, overlap = 0;
     int eye_peak_delta = 0;
@@ -138,7 +167,11 @@ bool Verify(const NativeProject& project)
     }
     std::cout << "Actor changed " << actor_pixels << " pixels, single-joint change " << pose_pixels
         << " pixels, partially occluded=" << covered << ", blend-only=" << blend_pixels << ", eye-only=" << eye_pixels << " peak RGB delta=" << eye_peak_delta << ", hair-only=" << hair_pixels << " (grazing=" << hair_grazing_pixels << "), overlap=" << overlap << ", face-L/R=" << face_pixels[0] << "/" << face_pixels[1] << ", face mirror=" << face_mirror << ", still exposed=" << exposed << "; bind return identical=" << (start == restored) << '\n';
-    return actor_pixels > 300 && pose_pixels > 30 && covered > 100 && blend_pixels > 5 && eye_pixels > 4 && eye_peak_delta >= 4 && hair_grazing_pixels > 12 && overlap == 0 && face_pixels[0] > 30 && face_pixels[1] > 30 && face_mirror > 15 && exposed > 100 && exposed < actor_pixels && start == restored;
+    std::cout << "Posed outline adds " << outline_pixels << " pixels; "
+        << new_outside << " outside base silhouette, moving pose " << animated_outline
+        << ", hidden by original door " << outline_covered << ", fixed-frame repeat/restoration exact.\n";
+    return outline_pixels > 25 && new_outside > 10 && animated_outline > 25 && outline_covered > 5 &&
+        actor_pixels > 300 && pose_pixels > 30 && covered > 100 && blend_pixels > 5 && eye_pixels > 4 && eye_peak_delta >= 4 && hair_grazing_pixels > 12 && overlap == 0 && face_pixels[0] > 30 && face_pixels[1] > 30 && face_mirror > 15 && exposed > 100 && exposed < actor_pixels && start == restored;
 }
 }
 
