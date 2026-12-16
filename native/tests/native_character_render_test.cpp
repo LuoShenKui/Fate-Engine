@@ -66,6 +66,7 @@ bool VerifyFaceFill(const NativeProject& project)
         return Capture(renderer,target);
     };
     std::array<Image,2> side_images;
+    std::array<std::vector<bool>,2> side_face;
     std::array<std::size_t,3> lit_pixels{};
     std::size_t leaked=0, direction=0, reduced=0;
     for (unsigned side=0; side<lit_pixels.size(); ++side)
@@ -75,8 +76,10 @@ bool VerifyFaceFill(const NativeProject& project)
         const auto filled = draw(*project.character,side);
         if (baseline.empty() || mask.size()!=baseline.size() ||
             filled.size()!=baseline.size() || draw(plain,side)!=baseline) return false;
+        if (side<2) side_face[side].resize(baseline.size());
         for (std::size_t i=0; i<baseline.size(); ++i)
         {
+            if (side<2) side_face[side][i] = baseline[i]!=mask[i];
             if (baseline[i]==filled[i]) continue;
             if (baseline[i]==mask[i]) ++leaked;
             for (unsigned c=0; c<3; ++c)
@@ -87,10 +90,10 @@ bool VerifyFaceFill(const NativeProject& project)
         if (side<2) side_images[side]=std::move(filled);
     }
     for (std::size_t i=0; i<side_images[0].size(); ++i)
-        direction += side_images[0][i]!=side_images[1][i];
+        direction += side_face[0][i] && side_face[1][i] && side_images[0][i]!=side_images[1][i];
     std::cout << "Face fill left/right/back " << lit_pixels[0] << '/' << lit_pixels[1] << '/' << lit_pixels[2]
         << "; leaked outside skin slot=" << leaked << "; darker channels=" << reduced
-        << "; lighting directions remain distinct=" << direction << "; legacy restoration exact.\n";
+        << "; Face pixels still change left/right=" << direction << "; legacy restoration exact.\n";
     return lit_pixels[0]>25 && lit_pixels[1]>25 && lit_pixels[2]>25 && leaked==0 && reduced==0 && direction>50;
 }
 

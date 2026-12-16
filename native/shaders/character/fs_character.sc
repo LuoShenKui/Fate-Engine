@@ -46,9 +46,12 @@ void main()
         // authored albedo, alpha and directional field stay independent.
         if (u_characterOptions.w > 0.0 && u_characterFaceRight.w > 0.0)
         {
-            float y = dot(ramp, vec3(0.2126,0.7152,0.0722));
-            float lift = saturate(max(0.0,u_characterFaceRight.w-y) / max(1.0-y,0.001));
-            ramp = mix(ramp,vec3(1.0),lift);
+            const vec3 lumaWeights = vec3(0.2126,0.7152,0.0722);
+            float y = dot(ramp,lumaWeights);
+            const vec3 ceiling = max(ramp,vec3(1.0));
+            float lift = saturate(max(0.0,u_characterFaceRight.w-y) /
+                max(dot(ceiling,lumaWeights)-y,0.001));
+            ramp = mix(ramp,ceiling,lift);
         }
         color.rgb *= ramp;
     }
