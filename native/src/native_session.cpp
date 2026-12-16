@@ -576,7 +576,7 @@ int RunNativeSession(
                 const auto used = world_kernel->Request({{"op","interact"},{"door",1},{"actor","native-smoke-peer"},{"distance_m",0}});
                 const auto after = world_kernel->Request({{"op","snapshot"}});
                 door_ok = used.value("ok",false) && after.value("ok",false) &&
-                    used.at("state").at("open").get<bool>() && apply_door_state(used.at("state"),1) &&
+                    used.at("state").at("open").get<bool>() && apply_use(used,1) && audio.VerifyDoorOutput(true) &&
                     !physics.DoorBlocksPassage(doors[1]->position,1) &&
                     after.at("snapshot").at("doors").at(0) == before.at(0);
             }
