@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 #include <picosha2.h>
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <string_view>
@@ -66,19 +67,28 @@ bool WorldKernel::Start(const NativeProject& project)
     }
     channel_ok_ = true;
     auto doors = json::array();
+    auto layout_doors = json::array();
     for (const auto& brick : project.bricks)
     {
         if (brick.locked.has_value())
         {
             doors.push_back(*brick.locked);
+            layout_doors.push_back({{"id",brick.id},{"version",brick.version},
+                {"hinge",brick.position},{"initially_locked",*brick.locked}});
         }
     }
+    // Runtime state is indexed by Recipe door order. The envelope binds it to
+    // that geometry/layout, not to style choices or the machine's absolute path.
+    const auto canonical_layout = json{{"schema","fate.world.door-layout.v1"},{"recipe",project.recipe_id},
+        {"asset",project.asset_id},{"spawn",project.player_spawn ? json(*project.player_spawn) : json(nullptr)},
+        {"doors",std::move(layout_doors)}}.dump();
     const auto reply = Request({{"op", "initialize"}, {"recipe", project.recipe_id}, {"doors", doors}});
     if (!IsOk(reply))
     {
         std::cerr << "World Kernel initialization failed: " << reply.dump() << '\n';
         return false;
     }
+    layout_identity_ = picosha2::hash256_hex_string(canonical_layout.begin(),canonical_layout.end());
     return true;
 }
 
@@ -165,15 +175,18 @@ bool VerifyWorldKernel(WorldKernel& kernel, bool initially_locked)
 
 bool WorldKernel::Save(const std::filesystem::path& path)
 {
+    if (path.empty() || layout_identity_.empty()) return false;
     const auto response = Request({{"op", "snapshot"}});
-    if (path.empty() || !IsOk(response))
+    if (!IsOk(response))
     {
         return false;
     }
     auto pending = path;
     pending += "." + std::to_string(SDL_GetPerformanceCounter()) + ".pending";
     std::ofstream file(pending, std::ios::binary);
-    file << response.at("snapshot").dump(2) << '\n';
+    const json record{{"format","fate.native.world-save.v1"},{"layout_sha256",layout_identity_},
+        {"snapshot",response.at("snapshot")}};
+    file << record.dump(2) << '\n';
     file.close();
     if (!file)
     {
@@ -186,13 +199,21 @@ bool WorldKernel::Save(const std::filesystem::path& path)
 
 bool WorldKernel::Load(const std::filesystem::path& path)
 {
+    std::error_code io_error;
+    if (layout_identity_.empty() || path.empty() ||
+        std::filesystem::file_size(path,io_error) > 1024U*1024U || io_error) return false;
     std::ifstream file(path, std::ios::binary);
-    if (!file)
+    if (!file) return false;
+    const auto record = json::parse(file, nullptr, false);
+    if (!record.is_object()) return false;
+    const auto format = record.find("format"), layout = record.find("layout_sha256"), body = record.find("snapshot");
+    if (format == record.end() || *format != "fate.native.world-save.v1" ||
+        layout == record.end() || *layout != layout_identity_ || body == record.end() || !body->is_object())
     {
+        std::cerr << "World save is not from this native Recipe layout. It was not applied.\n";
         return false;
     }
-    const auto snapshot = json::parse(file, nullptr, false);
-    return snapshot.is_object() && IsOk(Request({{"op", "restore"}, {"snapshot", snapshot}}));
+    return IsOk(Request({{"op", "restore"}, {"snapshot", *body}}));
 }
 
 bool VerifyWorldSave(const NativeProject& project, const std::filesystem::path& path, bool initially_locked)
@@ -219,7 +240,18 @@ bool VerifyWorldSave(const NativeProject& project, const std::filesystem::path& 
         return false;
     }
     const auto restored = restarted.Request({{"op", "snapshot"}});
-    return restored == expected;
+    if (restored != expected) return false;
+    auto changed = project;
+    const auto door = std::find_if(changed.bricks.begin(),changed.bricks.end(),[](const auto& b){return b.locked.has_value();});
+    if (door == changed.bricks.end()) return false;
+    door->position[0] += 0.5F; // Same Recipe name and door count, but not the same ordered layout.
+    WorldKernel different;
+    if (!different.Start(changed)) return false;
+    const json before = different.Request({{"op","snapshot"}});
+    if (!IsOk(before) || different.Load(path) || different.Request({{"op","snapshot"}}) != before)
+        return false;
+    std::cout << "Same-length but changed layout was rejected without mutating the world.\n";
+    return true;
 }
 
 std::filesystem::path WorldSavePath(const char* project_file)

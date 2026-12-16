@@ -3,6 +3,7 @@
 #include <json.hpp>
 
 #include <filesystem>
+#include <string>
 
 struct SDL_Process;
 struct NativeProject;
@@ -23,6 +24,7 @@ public:
 private:
     SDL_Process* process_ = nullptr;
     bool channel_ok_ = false;
+    std::string layout_identity_;
 };
 
 bool VerifyWorldKernel(WorldKernel& kernel, bool initially_locked);

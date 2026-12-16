@@ -370,6 +370,16 @@ int RunNativeSession(
             {
                 jump = true;
             }
+            if (renderer && project && !project->fidelity_profiles.empty() && event.type == SDL_EVENT_KEY_DOWN &&
+                !event.key.repeat && event.key.key == SDLK_F6)
+            {
+                runtime_fidelity = (runtime_fidelity + 1) % project->fidelity_profiles.size();
+                fidelity = &project->fidelity_profiles[runtime_fidelity];
+                ramp = &fidelity->ramp;
+                renderer->ApplyFidelity(*fidelity);
+                anime_active = true;
+                std::cout << "Fidelity: " << fidelity->label << '\n';
+            }
             if (renderer && ramp && event.type == SDL_EVENT_KEY_DOWN &&
                 !event.key.repeat && event.key.key == SDLK_N)
             {
