@@ -32,6 +32,9 @@ struct CharacterMaterial
     std::uint32_t base_texcoord;
     float alpha_cutoff;
     enum class Alpha { Opaque, Mask, Blend } alpha;
+    std::string semantic = "Generic";
+    std::string region;
+    float eye_catchlight = 0.0F;
 };
 
 struct SkinnedPrimitive

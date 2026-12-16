@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "materials": {
+    "F00_000_00_EyeExtra_01_EYE": {
+      "semantic": "Eye",
+      "region": ""
+    },
+    "F00_000_00_EyeHighlight_00_EYE": {
+      "semantic": "Eye",
+      "region": "",
+      "eye_catchlight": 0.85
+    },
+    "F00_000_00_EyeIris_00_EYE": {
+      "semantic": "Eye",
+      "region": ""
+    },
+    "F00_000_00_EyeWhite_00_EYE": {
+      "semantic": "Eye",
+      "region": ""
+    },
+    "F00_000_00_Face_00_SKIN": {
+      "semantic": "Skin",
+      "region": "Face"
+    },
+    "F00_000_00_FaceBrow_00_FACE": {
+      "semantic": "Generic",
+      "region": "Line"
+    },
+    "F00_000_00_FaceEyelash_00_FACE": {
+      "semantic": "Generic",
+      "region": "Line"
+    },
+    "F00_000_00_FaceEyeline_00_FACE": {
+      "semantic": "Generic",
+      "region": "Line"
+    },
+    "F00_000_00_FaceMouth_00_FACE": {
+      "semantic": "Skin",
+      "region": "Face"
+    },
+    "F00_000_Hair_00_HAIR_01": {
+      "semantic": "Hair",
+      "region": ""
+    },
+    "F00_000_Hair_00_HAIR_02": {
+      "semantic": "Hair",
+      "region": ""
+    },
+    "F00_000_HairBack_00_HAIR": {
+      "semantic": "Hair",
+      "region": ""
+    },
+    "F00_001_01_AccessoryNeck_01_CLOTH": {
+      "semantic": "Cloth",
+      "region": "Accessory"
+    },
+    "F00_001_01_Body_00_SKIN": {
+      "semantic": "Skin",
+      "region": ""
+    },
+    "F00_001_01_Bottoms_01_CLOTH": {
+      "semantic": "Cloth",
+      "region": ""
+    },
+    "F00_001_01_Shoes_01_CLOTH": {
+      "semantic": "Cloth",
+      "region": ""
+    },
+    "F00_001_01_Tops_01_CLOTH": {
+      "semantic": "Cloth",
+      "region": ""
+    }
+  }
+}

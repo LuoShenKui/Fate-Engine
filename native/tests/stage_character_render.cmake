@@ -21,6 +21,9 @@ endif()
 file(SHA256 "${dir}/${motion_file}" motion_sha)
 string(JSON project SET "${project}" character motion
     "{\"path\":\"${motion_file}\",\"sha256\":\"${motion_sha}\"}")
+file(SHA256 "${dir}/shino_material_profile.json" style_sha)
+string(JSON project SET "${project}" character material_profile
+    "{\"path\":\"shino_material_profile.json\",\"sha256\":\"${style_sha}\"}")
 file(WRITE "${dir}/actor.project.json" "${project}")
 if(DEFINED RUNTIME)
     # These three original diagnostic poses are deliberately not a production walk.

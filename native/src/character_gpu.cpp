@@ -135,7 +135,8 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
         if (!bgfx::isValid(index)) return false;
         draws_.push_back({p.vertex_stream, static_cast<std::uint32_t>(p.indices.size()), index, texture,
             m ? m->base_color : std::array{1.F,1.F,1.F,1.F},
-            m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags, m && m->alpha == CharacterMaterial::Alpha::Blend, primitive});
+            m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags, m && m->alpha == CharacterMaterial::Alpha::Blend, primitive,{},
+            m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F});
     }
     return !draws_.empty() && Update(asset.bind_world);
 #endif
@@ -182,8 +183,8 @@ bool CharacterGpu::Update(std::span<const CharacterMatrix> world)
 }
 
 void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position, float yaw,
-    const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent,
-    const std::function<void(const float*)>& bind_ramp) const
+    const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool details,
+    const std::function<void(const float*,const char*,const char*)>& bind_ramp) const
 {
     float model[16];
     bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
@@ -201,13 +202,13 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
     for (const auto* draw : ordered)
     {
         const auto& d = *draw;
-        const float options[4]{d.cutoff,transparent ? 1.0F : 0.0F,0,0};
+        const float options[4]{d.cutoff,transparent ? 1.0F : 0.0F,details ? d.eye_catchlight : 0.F,0};
         bgfx::setTransform(model);
         bgfx::setVertexBuffer(0,streams_[d.stream]);
         bgfx::setIndexBuffer(d.index,0,d.count);
         bgfx::setUniform(options_,options);
         bgfx::setTexture(0,sampler_,d.texture,d.sampler_flags);
-        bind_ramp(d.color.data());
+        bind_ramp(d.color.data(), d.semantic.c_str(), d.region.c_str());
         const auto depth_state = transparent ? BGFX_STATE_BLEND_FUNC_SEPARATE(BGFX_STATE_BLEND_SRC_ALPHA,
             BGFX_STATE_BLEND_INV_SRC_ALPHA,BGFX_STATE_BLEND_ONE,BGFX_STATE_BLEND_INV_SRC_ALPHA) : BGFX_STATE_WRITE_Z;
         bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|depth_state);

@@ -1,6 +1,7 @@
 $input v_normal, v_uv
 #include <bgfx_shader.sh>
 #include "FateRamp.hlsl"
+#include "FateCharacterDetail.hlsl"
 SAMPLER2D(s_characterBase, 0);
 uniform vec4 u_geometryColor;
 uniform vec4 u_characterOptions;
@@ -25,6 +26,14 @@ void main()
             widths[i] = u_rampStops[i].y;
         }
         color.rgb *= FateSampleRamp(d, derivative, int(u_rampOptions.x), u_rampColors, edges, widths, u_rampOptions.y);
+    }
+    if (u_characterOptions.z > 0.0)
+    {
+        // This authored eye overlay is already masked by its own texture alpha.
+        // It contributes independently of the room light and never lights fully transparent texels.
+        float catchlight = FateEyeCatchlight(color.a,u_characterOptions.z);
+        color.rgb = mix(color.rgb,vec3(1.0,1.0,1.0),catchlight);
+        color.a = color.a + (1.0-color.a)*catchlight;
     }
     gl_FragColor = vec4(color.rgb, u_characterOptions.y > 0.0 ? color.a : 1.0);
 }

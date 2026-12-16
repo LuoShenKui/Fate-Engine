@@ -34,6 +34,7 @@ public:
     bool SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player = false);
     void PlaceCharacter(std::array<float,3> position, float yaw);
     bool SetCharacterPose(std::span<const CharacterMatrix> pose);
+    void SetCharacterDetailsEnabled(bool enabled) { character_details_enabled_ = enabled; }
     void SetCharacterTransparencyEnabled(bool enabled) { character_transparency_enabled_ = enabled; }
     bool GapPixelsVerified() const;
     bool DoorPixelsVerified(bool open) const;
@@ -54,7 +55,7 @@ public:
 private:
     void Draw(bgfx::ViewId view, int width, int height) const;
     bool EnsureBoxMesh();
-    void BindColor(const float* color, const char* semantic) const;
+    void BindColor(const float* color, const char* semantic, const char* region = "") const;
     void DrawOutline(bgfx::ViewId view, int width, int height, const DoorPose& pose,
         const std::array<float, 3>& half_size) const;
     void DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPose& pose,
@@ -81,6 +82,7 @@ private:
     CharacterGpu character_;
     bool draw_character_ = false;
     bool character_transparency_enabled_ = true;
+    bool character_details_enabled_ = true;
     bool character_represents_player_ = false;
     float character_yaw_{};
     std::array<float, 3> character_position_{};

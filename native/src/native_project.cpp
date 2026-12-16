@@ -267,6 +267,36 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
             const auto source_utf8 = source_path.u8string();
             auto character = LoadSkinnedCharacter(reinterpret_cast<const char*>(source_utf8.c_str()), error);
             if (!character) return std::nullopt;
+            if (placement.contains("material_profile"))
+            {
+                const auto& link = placement.at("material_profile");
+                const auto profile_path = Resolve(project_path,link.at("path").get<std::string>());
+                if (link.at("sha256") != Sha256(profile_path))
+                    throw std::runtime_error("Character material profile checksum mismatch.");
+                const auto profile = ReadJson(profile_path);
+                RequireVersionOne(profile,"Character material profile");
+                const auto& slots = profile.at("materials");
+                if (!slots.is_object() || slots.size() != character->materials.size())
+                    throw std::runtime_error("Character material profile must explicitly cover the imported slots.");
+                std::vector<std::string> seen;
+                for (auto& material : character->materials)
+                {
+                    if (material.name.empty() || std::ranges::find(seen,material.name) != seen.end())
+                        throw std::runtime_error("Character material slot names are missing or ambiguous.");
+                    seen.push_back(material.name);
+                    const auto& authored = slots.at(material.name);
+                    material.semantic = authored.at("semantic").get<std::string>();
+                    material.region = authored.value("region",std::string{});
+                    material.eye_catchlight = authored.value("eye_catchlight",0.0F);
+                    constexpr std::array<std::string_view, 5> allowed{"Generic","Eye","Skin","Hair","Cloth"};
+                    if (std::ranges::find(allowed,material.semantic) == allowed.end() ||
+                        material.region.size() > 32 || !std::isfinite(material.eye_catchlight) ||
+                        material.eye_catchlight < 0 || material.eye_catchlight > 1 ||
+                        (material.eye_catchlight > 0 && (material.semantic != "Eye" ||
+                            material.alpha != CharacterMaterial::Alpha::Blend || !material.base_texture)))
+                        throw std::runtime_error("Unsupported authored character detail on slot " + material.name);
+                }
+            }
             result.character = std::make_shared<SkinnedCharacter>(std::move(*character));
             result.character_position = ParsePosition(placement.at("position_meters"));
             const auto role = placement.value("binding", std::string("scene"));

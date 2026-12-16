@@ -214,8 +214,8 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height) const
     const auto forward = perspective ? std::array{camera_.target[0]-camera_.eye[0],
         camera_.target[1]-camera_.eye[1],camera_.target[2]-camera_.eye[2]} : std::array{0.F,-1.F,0.F};
     const auto submit_character = [&](bool transparent) {
-        character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent,
-            [this](const float* color) { BindColor(color, "Generic"); });
+        character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent, character_details_enabled_,
+            [this](const float* color,const char* semantic,const char* region) { BindColor(color,semantic,region); });
     };
     if (display_scene && draw_character_) submit_character(false);
     if (player_ && ((display_scene && !character_represents_player_) || (!display_scene && camera_probe_)))
@@ -369,10 +369,10 @@ void SceneRenderer::SetRampLightY(float y)
     light_y_ = y;
 }
 
-void SceneRenderer::BindColor(const float* color, const char* semantic) const
+void SceneRenderer::BindColor(const float* color, const char* semantic, const char* region) const
 {
     static const AnimeRamp neutral;
-    const auto& ramp = anime_enabled_ ? profile_->ForMaterial(semantic) : neutral;
+    const auto& ramp = anime_enabled_ ? profile_->ForMaterial(semantic,region) : neutral;
     const float options[]{static_cast<float>(ramp.count), ramp.antialias ? 1.0F : 0.0F, 0, 0};
     const float light[]{0, light_y_, std::sqrt(1.0F - light_y_ * light_y_), 0};
     bgfx::setUniform(geometry_color_, color);
