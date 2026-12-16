@@ -153,3 +153,9 @@
 保留 glTF 节点/父关系与绑定姿态，将同一角色骨架按稳定节点映射交给现有 Ozz 采样、混合与 LocalToModel，再把矩阵用于原 Native 角色绘制。Project 角色可选带摘要的 motion v1 文件，明确节点名和四元数关键帧；运行循环消费已验证的 clip，原无 motion 的项目不受影响。
 
 隔离 Release 的真实 Shino 软件 Vulkan 实测只用项目原创的单臂测试姿态，不是可交付的步行动画：0.5 秒改变 322 像素，1 秒回到循环起点逐像素一致；原场景门同时保留遮挡。候选测试 SHA-256 前缀 954da90ff324。测到 Ozz→动态蒙皮→同一 Fate GPU 的组合；完整标准编译、玩家运动驱动、真实步态、透明排序及艺术仍分开验收。
+
+### 玩家绑定、三态混合与合法走路片段
+
+- `4c3a72c` 在同一 Project 明确指定角色是 scene 或 player；玩家角色由原 Jolt 实际位移、着地和起跳驱动，Ozz 连续混合 Idle、Moving、Airborne。旧代理仍保留在独立的旧 GPU 测试视图；在正常角色视图由实际角色显示。此提交标准 19/19，9 项图形各连续 10 次。
+- `03e52de` 加 [Mesh2Motion CC0 Walk](https://app.mesh2motion.org/assets/human/animations/walk.glb) 的原作者来源与固定 SHA-256，重新定向到原 Shino 的 22 个关节（1.625 s）；保留原 Jolt 对世界位移的权威。真实房间、门与 132 帧 Play 一并测试，单独保存/重开、带纹理原生角色仍保留。完整 CMake 的首轮 CTest 21/21（含原片重定向的 GPU 像素和实际玩家运动）。第三方 GLB 和生成资产没有进入仓库；README 记录重导步骤。
+- `9f665e0` 按 [VRM 规格的朝向约定](https://vrm.dev/en/vrm/vrm_features/) 修正 VRM 0.x 的前向为 −Z；静态 Project 摆放不重写。运动素材在原生加载链中已跑通，但脚底接触、根速度与步幅匹配、正式 Idle/Jump、透明材质、实时桌面及美术仍待验收，不能把检测用 Idle/Jump 算成完整角色动画。
