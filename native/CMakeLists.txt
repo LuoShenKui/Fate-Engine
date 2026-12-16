@@ -198,6 +198,15 @@ add_dependencies(fate_native_room fate_world_kernel_build)
 
 enable_testing()
 find_package(Python3 COMPONENTS Interpreter QUIET)
+
+option(FATE_NATIVE_CHECK_METAL_SHADER_SOURCE
+    "Enable an isolated Metal shader source probe on a verified Linux host compiler" OFF)
+if(FATE_NATIVE_CHECK_METAL_SHADER_SOURCE)
+    if(NOT CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" OR NOT FATE_NATIVE_SHADER_PROFILE STREQUAL "spirv" OR
+       NOT FATE_NATIVE_HOST_SHADERC OR NOT fate_host_shaderc_expected_sha OR NOT Python3_Interpreter_FOUND)
+        message(FATAL_ERROR "Metal shader source probe requires a Linux Vulkan configuration, pinned host shaderc SHA-256, and Python 3.")
+    endif()
+endif()
 if(Python3_Interpreter_FOUND)
     add_test(NAME fate_native_package_closure
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_native_project_test.py")
@@ -436,47 +445,24 @@ if(FATE_NATIVE_SHADER_PROFILE)
     endif()
 
     set(FATE_SHARED_RAMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../style/rendering/anime")
+    set(FATE_NATIVE_METAL_PROBE_DIR "${CMAKE_CURRENT_BINARY_DIR}/shader-probe/metal")
+    include(native_shader_headers.cmake)
     set(FATE_NATIVE_GEOMETRY_HEADERS)
     foreach(shader IN ITEMS vs_geometry fs_geometry vs_outline fs_outline)
-        if(shader MATCHES "^vs_")
-            set(stage vertex)
-        else()
-            set(stage fragment)
-        endif()
-        set(input "${FATE_NATIVE_SHADER_SOURCE_DIR}/${shader}.sc")
-        set(output "${FATE_NATIVE_SHADER_OUTPUT_DIR}/${shader}.h")
-        add_custom_command(
-            OUTPUT "${output}"
-            COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
-            COMMAND $<TARGET_FILE:shaderc> -f "${input}" -o "${output}"
-                --type "${stage}" --platform "${FATE_NATIVE_SHADER_PLATFORM}"
-                --profile "${FATE_NATIVE_SHADER_PROFILE}" --bin2c "${shader}"
-                --varyingdef "${FATE_NATIVE_SHADER_VARYING}" -i "${FATE_BGFX_SOURCE_DIR}/src" -i "${FATE_SHARED_RAMP_DIR}"
-            DEPENDS shaderc "${input}" "${FATE_NATIVE_SHADER_VARYING}" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
-                "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl"
-            VERBATIM
-        )
+        fate_native_shader_header(output "${shader}" "${FATE_NATIVE_SHADER_SOURCE_DIR}/${shader}.sc"
+            "${FATE_NATIVE_SHADER_VARYING}" INCLUDE_DIRS "${FATE_SHARED_RAMP_DIR}"
+            DEPENDS "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl")
         list(APPEND FATE_NATIVE_GEOMETRY_HEADERS "${output}")
     endforeach()
     add_custom_target(fate_native_geometry_shaders DEPENDS ${FATE_NATIVE_GEOMETRY_HEADERS})
     set(FATE_NATIVE_CHARACTER_HEADERS)
     foreach(shader IN ITEMS vs_character fs_character vs_actor_outline fs_actor_outline)
-        set(stage fragment)
-        if(shader MATCHES "^vs_")
-            set(stage vertex)
-        endif()
-        set(input "${FATE_NATIVE_SHADER_SOURCE_DIR}/character/${shader}.sc")
-        set(varying "${FATE_NATIVE_SHADER_SOURCE_DIR}/character/varying.def.sc")
-        set(output "${FATE_NATIVE_SHADER_OUTPUT_DIR}/${shader}.h")
-        add_custom_command(OUTPUT "${output}"
-            COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
-            COMMAND $<TARGET_FILE:shaderc> -f "${input}" -o "${output}"
-                --type "${stage}" --platform "${FATE_NATIVE_SHADER_PLATFORM}"
-                --profile "${FATE_NATIVE_SHADER_PROFILE}" --bin2c "${shader}" --varyingdef "${varying}"
-                -i "${FATE_BGFX_SOURCE_DIR}/src" -i "${FATE_SHARED_RAMP_DIR}"
-            DEPENDS shaderc "${input}" "${varying}" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh" "${FATE_NATIVE_SHADER_SOURCE_DIR}/character/FateCameraCorrective.sh"
-                "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateCharacterDetail.hlsl" "${FATE_SHARED_RAMP_DIR}/FateFaceSdf.hlsl" "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl"
-            VERBATIM)
+        set(character_shaders "${FATE_NATIVE_SHADER_SOURCE_DIR}/character")
+        fate_native_shader_header(output "${shader}" "${character_shaders}/${shader}.sc"
+            "${character_shaders}/varying.def.sc" INCLUDE_DIRS "${FATE_SHARED_RAMP_DIR}"
+            DEPENDS "${character_shaders}/FateCameraCorrective.sh" "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl"
+                "${FATE_SHARED_RAMP_DIR}/FateCharacterDetail.hlsl" "${FATE_SHARED_RAMP_DIR}/FateFaceSdf.hlsl"
+                "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl")
         list(APPEND FATE_NATIVE_CHARACTER_HEADERS "${output}")
     endforeach()
     target_sources(fate_native_scene_renderer PRIVATE ${FATE_NATIVE_CHARACTER_HEADERS})
@@ -485,6 +471,19 @@ if(FATE_NATIVE_SHADER_PROFILE)
     target_include_directories(fate_native_scene_renderer PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
     target_compile_definitions(fate_native_scene_renderer PRIVATE FATE_NATIVE_GEOMETRY_SHADERS)
     include(editor_imgui.cmake)
+    get_property(embedded_headers GLOBAL PROPERTY FATE_NATIVE_EMBEDDED_SHADER_HEADERS)
+    add_custom_target(fate_native_embedded_shader_headers DEPENDS ${embedded_headers})
+    if(FATE_NATIVE_CHECK_METAL_SHADER_SOURCE)
+        get_property(metal_headers GLOBAL PROPERTY FATE_NATIVE_METAL_PROBE_HEADERS)
+        add_custom_target(fate_native_metal_shader_source_probe
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/metal_shader_probe.py" verify
+                --shaderc "${FATE_NATIVE_HOST_SHADERC}" --sha256 "${fate_host_shaderc_expected_sha}"
+                --minimum 10 --receipt "${FATE_NATIVE_METAL_PROBE_DIR}/receipt.json" ${metal_headers}
+            BYPRODUCTS "${FATE_NATIVE_METAL_PROBE_DIR}/receipt.json"
+            DEPENDS ${metal_headers}
+            VERBATIM)
+    endif()
+
     target_sources(fate_native_room PRIVATE src/native_editor.cpp src/editor_play.cpp)
     target_link_libraries(fate_native_room PRIVATE fate_native_editor_workspace fate_native_editor_input)
     target_compile_definitions(fate_native_room PRIVATE FATE_NATIVE_EDITOR)

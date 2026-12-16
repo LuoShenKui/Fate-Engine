@@ -27,23 +27,8 @@ add_test(NAME fate_native_editor_input COMMAND fate_native_editor_input_test)
 set(editor_shaders "${FATE_NATIVE_SHADER_SOURCE_DIR}/editor")
 set(editor_shader_headers)
 foreach(shader IN ITEMS vs_editor_image fs_editor_image)
-    if(shader MATCHES "^vs_")
-        set(stage vertex)
-    else()
-        set(stage fragment)
-    endif()
-    set(input "${editor_shaders}/${shader}.sc")
-    set(output "${FATE_NATIVE_SHADER_OUTPUT_DIR}/${shader}.h")
-    add_custom_command(
-        OUTPUT "${output}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
-        COMMAND $<TARGET_FILE:shaderc> -f "${input}" -o "${output}"
-            --type "${stage}" --platform "${FATE_NATIVE_SHADER_PLATFORM}"
-            --profile "${FATE_NATIVE_SHADER_PROFILE}" --bin2c "${shader}"
-            --varyingdef "${editor_shaders}/varying.def.sc" -i "${FATE_BGFX_SOURCE_DIR}/src"
-        DEPENDS shaderc "${input}" "${editor_shaders}/varying.def.sc" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
-        VERBATIM
-    )
+    fate_native_shader_header(output "${shader}" "${editor_shaders}/${shader}.sc"
+        "${editor_shaders}/varying.def.sc")
     list(APPEND editor_shader_headers "${output}")
 endforeach()
 add_library(fate_native_editor_renderer STATIC src/editor_imgui_renderer.cpp ${editor_shader_headers})
