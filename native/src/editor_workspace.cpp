@@ -62,6 +62,9 @@ bool EditorWorkspace::ReloadFromDisk(std::string& error)
     editable_doors_ = std::move(doors);
     draft_ = {};
     if (orbit_) orbit_->grabbed_panel.reset();
+    motion_.reset();
+    preview_seconds_=0.F;
+    preview_playing_=false;
     // Bind profile pointers only once their final Project owner is in place.
     ApplyProjectFidelity(edit_.Project(),*scene_);
     RefreshRoutePreview();
@@ -104,6 +107,89 @@ void EditorWorkspace::ToggleObservationCamera()
     }
     else next.center[1]=0.6F;
     orbit_=next;
+}
+
+void EditorWorkspace::DrawMotionPreview()
+{
+    const auto& project=edit_.Project();
+    if (!project.character || !project.character_motion)
+    {
+        motion_.reset();
+        preview_playing_=false;
+        return;
+    }
+    const auto* clip=project.character_motion.get();
+    const float duration=clip->duration_seconds;
+    const float last=std::nextafter(duration,0.F);
+    const bool camera_grab=orbit_ && orbit_->grabbed_panel;
+    const bool locked=drag_.has_value() || camera_grab;
+    const bool toggle=ImGui::Shortcut(ImGuiKey_F11,ImGuiInputFlags_RouteGlobal);
+    const bool back=ImGui::Shortcut(ImGuiMod_Alt|ImGuiKey_LeftArrow,ImGuiInputFlags_RouteGlobal);
+    const bool forward=ImGui::Shortcut(ImGuiMod_Alt|ImGuiKey_RightArrow,ImGuiInputFlags_RouteGlobal);
+    if (toggle && !locked && !ImGui::IsAnyItemActive()) ImGui::SetNextItemOpen(true,ImGuiCond_Always);
+    motion_open_=ImGui::CollapsingHeader("Character motion preview");
+    const bool toggle_shortcut=toggle && !locked && !ImGui::IsAnyItemActive();
+    const auto ensure_motion=[&] {
+        if (motion_) return true;
+        auto start=std::make_unique<NativeCharacterMotion>();
+        if (!start->Initialize(*project.character,*clip))
+        {
+            status_="Character motion could not initialize.";
+            return false;
+        }
+        motion_=std::move(start);
+        return true;
+    };
+    bool changed=false;
+    if (toggle_shortcut && ensure_motion())
+    {
+        preview_playing_=!preview_playing_;
+        changed=true;
+    }
+    if (motion_open_)
+    {
+        ImGui::BeginDisabled(locked);
+        if (ImGui::Button(preview_playing_?"Pause motion":"Play motion") && ensure_motion())
+        {
+            preview_playing_=!preview_playing_;
+            changed=true;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Bind pose") && motion_)
+        {
+            preview_seconds_=0.F;
+            preview_playing_=false;
+            motion_.reset();
+            if (!scene_->SetCharacterPose(project.character->bind_world))
+                status_="Character bind pose could not be restored.";
+        }
+        ImGui::SetNextItemWidth(245.F);
+        if (ImGui::SliderFloat("Seconds",&preview_seconds_,0.F,last,"%.3f s",ImGuiSliderFlags_AlwaysClamp) &&
+            ensure_motion())
+        {
+            preview_playing_=false;
+            changed=true;
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Preview only. Alt+Left/Right steps by 1/30 s; F11 plays or pauses.");
+    }
+    if (motion_ && motion_open_ && !locked && !ImGui::IsAnyItemActive() && back!=forward)
+    {
+        preview_seconds_=std::clamp(preview_seconds_+(forward ? 1.F : -1.F)/30.F,0.F,last);
+        preview_playing_=false;
+        changed=true;
+    }
+    if (motion_ && preview_playing_ && !locked && !changed)
+    {
+        const auto seconds=std::clamp(ImGui::GetIO().DeltaTime,0.F,0.05F);
+        preview_seconds_=std::fmod(preview_seconds_+seconds,duration);
+        changed=true;
+    }
+    if (motion_ && changed && (!motion_->SampleLoop(preview_seconds_) || !scene_->SetCharacterPose(motion_->WorldPose())))
+    {
+        preview_playing_=false;
+        status_="Character motion sample could not be displayed.";
+    }
 }
 
 void EditorWorkspace::Draw()
@@ -265,6 +351,7 @@ void EditorWorkspace::Draw()
             const auto& position = drag_ && drag_->step == step ? drag_->preview : project.bricks[step].position;
             if (!scene_->SetDoorPose(PoseFromDoorHinge(position,false),i)) status_ = "Door geometry upload failed.";
         }
+        if (project.character && project.character_motion) DrawMotionPreview();
         if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
         const auto size = ImGui::GetContentRegionAvail();
         const auto scale = ImGui::GetIO().DisplayFramebufferScale;

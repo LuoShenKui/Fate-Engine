@@ -51,12 +51,12 @@ target_include_directories(fate_native_editor_renderer PUBLIC src PRIVATE "${FAT
 target_link_libraries(fate_native_editor_renderer PUBLIC fate_native_imgui_core bgfx bx)
 add_library(fate_native_editor_workspace STATIC src/editor_workspace.cpp)
 target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_editor_renderer
-    fate_native_project fate_native_scene_renderer fate_native_navigation)
+    fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion)
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     add_executable(fate_native_editor_image_test tests/editor_image_test.cpp)
     target_include_directories(fate_native_editor_image_test PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
     target_link_libraries(fate_native_editor_image_test PRIVATE fate_native_editor_renderer
-        fate_native_project fate_native_scene_renderer fate_native_navigation)
+        fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion)
     add_test(NAME fate_native_vulkan_editor_image
         COMMAND fate_native_editor_image_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
     add_executable(fate_native_editor_workspace_test tests/editor_workspace_test.cpp)

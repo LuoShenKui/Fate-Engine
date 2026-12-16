@@ -555,6 +555,13 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             set(FATE_NATIVE_TEST_SHINO_WALK "" CACHE FILEPATH "Optional offline-retargeted CC0 Mesh2Motion Walk")
             if(FATE_NATIVE_TEST_SHINO_WALK)
+                add_test(NAME fate_native_vulkan_editor_motion_preview
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-editor-motion-preview"
+                        "-DEDITOR_MOTION=$<TARGET_FILE:fate_native_editor_workspace_test>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_editor_motion_preview PROPERTIES TIMEOUT 90 LABELS graphics)
                 add_test(NAME fate_native_vulkan_shino_walk_coverage
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-shino-walk-coverage"

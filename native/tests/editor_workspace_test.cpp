@@ -16,7 +16,7 @@
 
 namespace
 {
-bool VerifyObservationCamera(const char* path)
+bool VerifyObservationCamera(const char* path,bool motion_test=false)
 {
     std::string error;
     auto edit=NativeEditSession::Open(path,error);
@@ -77,11 +77,11 @@ bool VerifyObservationCamera(const char* path)
             bgfx::destroy(copy);
             return ready!=UINT32_MAX;
         };
-        const auto key=[&] (SDL_Scancode code,SDL_Keycode keycode) {
+        const auto key=[&] (SDL_Scancode code,SDL_Keycode keycode,SDL_Keymod mod=SDL_KMOD_NONE) {
             SDL_Event e{};
-            e.type=SDL_EVENT_KEY_DOWN; e.key.windowID=1; e.key.scancode=code; e.key.key=keycode;
+            e.type=SDL_EVENT_KEY_DOWN; e.key.windowID=1; e.key.scancode=code; e.key.key=keycode; e.key.mod=mod;
             if (!QueueEditorInput(e,1) || !draw()) return false;
-            e.type=SDL_EVENT_KEY_UP;
+            e.type=SDL_EVENT_KEY_UP; e.key.mod=SDL_KMOD_NONE;
             return QueueEditorInput(e,1) && draw();
         };
         const auto mouse=[&] (SDL_EventType type, float x,float y,std::uint8_t button=SDL_BUTTON_RIGHT) {
@@ -101,6 +101,43 @@ bool VerifyObservationCamera(const char* path)
             std::cerr << "Observation camera gate failed: " << step << '\n';
             return false;
         };
+        if (motion_test)
+        {
+            if (!edit->Project().character_motion) return reject("test requires authenticated standalone motion");
+            const auto initial_actor=edit->Project().character_runtime_sha256;
+            const auto initial_motion=edit->Project().character_motion_sha256;
+            if (!draw() || !draw() || !key(SDL_SCANCODE_F10,SDLK_F10) ||
+                !workspace.ObservationCamera().follow || workspace.MotionPreviewTime())
+                return reject("camera or initial bind state");
+            if (!key(SDL_SCANCODE_F11,SDLK_F11) || !draw() || !draw() ||
+                !workspace.MotionPreviewTime() || *workspace.MotionPreviewTime()<=0.F ||
+                !key(SDL_SCANCODE_F11,SDLK_F11)) return reject("first play and pause");
+            const auto paused=workspace.MotionPreviewTime();
+            if (!paused || !draw() || paused!=workspace.MotionPreviewTime()) return reject("pause advanced");
+            const auto prev=[&] { return key(SDL_SCANCODE_LEFT,SDLK_LEFT,SDL_KMOD_ALT); };
+            const auto next=[&] { return key(SDL_SCANCODE_RIGHT,SDLK_RIGHT,SDL_KMOD_ALT); };
+            for (unsigned i=0; i<8 && workspace.MotionPreviewTime()!=0.F; ++i)
+                if (!prev()) return reject("backward step event");
+            std::vector<std::uint32_t> zero,one,two,restored;
+            if (workspace.MotionPreviewTime()!=0.F || !draw(&zero) || !next() ||
+                !workspace.MotionPreviewTime() || *workspace.MotionPreviewTime()<0.03F ||
+                !draw(&one) || !next() || !draw(&two)) return reject("time step or raster");
+            if (diff(zero,one)<10 || diff(one,two)<10 || !prev() || !prev() ||
+                workspace.MotionPreviewTime()!=0.F || !draw(&restored) || zero!=restored)
+                return reject("pose differences or exact rewind");
+            if (!key(SDL_SCANCODE_F8,SDLK_F8) || workspace.MotionPreviewTime() ||
+                !workspace.ObservationCamera().follow || edit->IsDirty() ||
+                edit->Project().recipe_sha256!=recipe || edit->Project().scene_runtime_sha256!=room ||
+                edit->Project().character_runtime_sha256!=initial_actor ||
+                edit->Project().character_motion_sha256!=initial_motion ||
+                edit->CreatePlayProject().character_motion_sha256!=initial_motion ||
+                edit->Project().bricks.front().position!=original_door) return reject("F8 or authoring isolation");
+            if (!key(SDL_SCANCODE_F11,SDLK_F11) || !workspace.MotionPreviewTime())
+                return reject("preview cannot restart after F8");
+            std::cout << "SDL motion preview: real signed pose changes " << diff(zero,one) << '/' << diff(one,two)
+                << " scene pixels; exact rewind and pause, F8 clears and restarts, unchanged Recipe and Play motion.\n";
+            return true;
+        }
         std::vector<std::uint32_t> top, initial, rotated, restored;
         if (!draw() || !draw() || !key(SDL_SCANCODE_F8,SDLK_F8) || !draw(&top) || workspace.ObservationCamera().follow ||
             !key(SDL_SCANCODE_F10,SDLK_F10) || !draw(&initial)) return reject("initial F8, viewport or F10");
@@ -614,20 +651,21 @@ int main(int argc, char** argv)
     const bool outline_controls = argc == 3 && std::string_view(argv[2]) == "--outline-controls";
     const bool character_reload=argc==5 && std::string_view(argv[2])=="--character-reload";
     const bool orbit=argc==3 && std::string_view(argv[2])=="--observation-camera";
-    if (!orbit && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
+    const bool motion_preview=argc==3 && std::string_view(argv[2])=="--motion-preview";
+    if (!orbit && !motion_preview && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
     const bool ok = bgfx::getRendererType() == init.type &&
-        (orbit ? VerifyObservationCamera(argv[1]) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
+        (orbit || motion_preview ? VerifyObservationCamera(argv[1],motion_preview) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
             outline_controls ? VerifyOutlineControls(argv[1]) :
             ((route_overlay || route_invalid) ? VerifyRouteOverlay(argv[1],route_overlay) : Verify(argv[1],check_save)));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(4);
     bgfx::resetView(5);
     bgfx::shutdown();
-    if (ok && !orbit && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
+    if (ok && !orbit && !motion_preview && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
         ? "Actual editor workspace: SDL shortcuts undo, redo, save and reopen the staged original Recipe.\n"
         : "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n");
     return ok ? 0 : 3;
