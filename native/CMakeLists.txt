@@ -534,6 +534,15 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             set(FATE_NATIVE_TEST_SHINO_WALK "" CACHE FILEPATH "Optional offline-retargeted CC0 Mesh2Motion Walk")
             if(FATE_NATIVE_TEST_SHINO_WALK)
+                if(Python3_Interpreter_FOUND)
+                    add_test(NAME fate_native_look_motion_review
+                        COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                            "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-look-motion-review"
+                            "-DLOOK_MOTION=${Python3_EXECUTABLE}" "-DWORLD_CHECK=$<TARGET_FILE:fate_native_room>"
+                            "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}" "-DFIDELITY=1"
+                            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                    set_tests_properties(fate_native_look_motion_review PROPERTIES TIMEOUT 90 LABELS review)
+                endif()
                 add_test(NAME fate_native_vulkan_scene_navigator
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-scene-navigator"
