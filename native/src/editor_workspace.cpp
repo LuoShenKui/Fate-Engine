@@ -115,6 +115,23 @@ void EditorWorkspace::Draw()
             }
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Applies to this edit session and its Play run; does not replace the Project default.");
+            if (ImGui::CollapsingHeader("Character outline preview"))
+            {
+                const auto& active = *project.SelectedFidelity();
+                auto style = edit_.ActorOutlinePreview() ? *edit_.ActorOutlinePreview() : active.actor_outline;
+                ImGui::TextUnformatted("Session and Play only. Saved presets are unchanged.");
+                ImGui::BeginDisabled(!active.outlines || drag_.has_value());
+                bool changed = ImGui::SliderFloat("Lit width (px)",&style.lit_pixels,0.F,6.F,"%.2f");
+                changed |= ImGui::SliderFloat("Shadow width (px)",&style.shadow_pixels,0.F,6.F,"%.2f");
+                changed |= ImGui::ColorEdit3("Ink (linear RGB)",style.linear_ink.data(),ImGuiColorEditFlags_Float);
+                if (changed && edit_.PreviewActorOutline(style)) scene_->SetActorOutlinePreview(style);
+                if (ImGui::Button("Reset to preset"))
+                {
+                    edit_.ResetActorOutlinePreview();
+                    scene_->SetActorOutlinePreview(active.actor_outline);
+                }
+                ImGui::EndDisabled();
+            }
         }
         const auto resync = [&] {
             if (const auto selected = edit_.SelectedStep()) draft_ = project.bricks[*selected].position;

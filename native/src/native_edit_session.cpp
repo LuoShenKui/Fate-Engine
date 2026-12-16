@@ -74,7 +74,20 @@ bool NativeEditSession::SelectStep(std::size_t step)
 bool NativeEditSession::PreviewFidelity(std::size_t preset)
 {
     if (preset >= project_.fidelity_profiles.size()) return false;
+    if (project_.active_fidelity != preset) ResetActorOutlinePreview();
     project_.active_fidelity = preset;
+    return true;
+}
+
+bool NativeEditSession::PreviewActorOutline(const ActorOutlineStyle& style)
+{
+    const auto* profile = project_.SelectedFidelity();
+    const auto width = [](float value){ return std::isfinite(value) && value >= 0.F && value <= 6.F; };
+    if (!profile || !profile->outlines || !width(style.shadow_pixels) || !width(style.lit_pixels) ||
+        !std::ranges::all_of(style.linear_ink,[](float value) {
+            return std::isfinite(value) && value >= 0.F && value <= 1.F;
+        })) return false;
+    actor_outline_preview_ = style;
     return true;
 }
 
@@ -158,5 +171,8 @@ bool NativeEditSession::Redo()
 
 NativeProject NativeEditSession::CreatePlayProject() const
 {
-    return project_;
+    auto result = project_;
+    if (actor_outline_preview_ && result.SelectedFidelity())
+        result.fidelity_profiles[*result.active_fidelity].actor_outline = *actor_outline_preview_;
+    return result;
 }

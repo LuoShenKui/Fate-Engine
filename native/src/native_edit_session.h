@@ -25,6 +25,12 @@ public:
     bool SelectStep(std::size_t step);
     // Session preview, copied into Play, not a mutation of the authored Project default.
     bool PreviewFidelity(std::size_t preset);
+    bool PreviewActorOutline(const ActorOutlineStyle& style);
+    void ResetActorOutlinePreview() { actor_outline_preview_.reset(); }
+    const ActorOutlineStyle* ActorOutlinePreview() const
+    {
+        return actor_outline_preview_ ? &*actor_outline_preview_ : nullptr;
+    }
     bool MoveSelected(const std::array<float, 3>& position);
     bool DuplicateSelectedDoor(const std::array<float, 3>& position);
     bool Undo();
@@ -51,6 +57,7 @@ private:
     bool CanCopyStepTemplate(std::size_t step) const;
 
     NativeProject project_;
+    std::optional<ActorOutlineStyle> actor_outline_preview_;
     std::optional<NativeProjectSource> source_;
     std::vector<std::array<float, 3>> persisted_positions_;
     std::optional<std::size_t> selected_;

@@ -57,6 +57,7 @@ public:
     bool PerspectivePixelsVerified() const;
     void SetAnimeProfile(const AnimeRampProfile* profile);
     void ApplyFidelity(const NativeFidelityProfile& profile);
+    void SetActorOutlinePreview(const ActorOutlineStyle& style) { actor_outline_style_ = style; }
     bool SetAnimeEnabled(bool enabled);
     void SetRampLightY(float y);
     bool SetRampLightDirection(const std::array<float,3>& direction);
