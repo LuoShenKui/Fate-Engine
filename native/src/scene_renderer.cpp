@@ -326,7 +326,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
     if (anime_enabled_ && outline_enabled_)
     {
         if (display_scene && draw_character_ && has_stencil)
-            character_.SubmitOutline(view,character_position_,character_yaw_,width,height,light_direction_);
+            character_.SubmitOutline(view,character_position_,character_yaw_,width,height,light_direction_,actor_outline_style_);
         for (std::size_t door = 0; door < visible_doors; ++door) DrawOutline(view, width, height, doors_[door], door_half_size);
         if (player_ && display_scene && !character_represents_player_)
         {
@@ -471,6 +471,7 @@ void SceneRenderer::SetAnimeProfile(const AnimeRampProfile* profile)
 void SceneRenderer::ApplyFidelity(const NativeFidelityProfile& profile)
 {
     SetAnimeProfile(&profile.ramp);
+    actor_outline_style_ = profile.actor_outline;
     SetAnimeEnabled(true);
     SetOutlineEnabled(profile.outlines);
     SetCharacterEyeDetailEnabled(profile.eye);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "actor_outline_style.h"
+
 #include <array>
 #include <filesystem>
 #include <string>
@@ -41,4 +43,5 @@ struct NativeFidelityProfile
     bool eye;
     bool hair;
     bool face;
+    ActorOutlineStyle actor_outline;
 };

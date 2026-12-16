@@ -1,5 +1,6 @@
 #pragma once
 #include "native_skinned_character.h"
+#include "actor_outline_style.h"
 #include <bgfx/bgfx.h>
 #include <functional>
 
@@ -14,7 +15,7 @@ public:
     bool Initialize(const SkinnedCharacter& asset);
     bool Update(std::span<const CharacterMatrix> world);
     void SubmitOutline(bgfx::ViewId view,const std::array<float,3>& position,float yaw,
-        int width,int height,const std::array<float,3>& light) const;
+        int width,int height,const std::array<float,3>& light, const ActorOutlineStyle& style) const;
     void Submit(bgfx::ViewId view, const std::array<float, 3>& position, float yaw,
         const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,
         const std::function<void(const float*,const char*,const char*)>& bind_ramp) const;

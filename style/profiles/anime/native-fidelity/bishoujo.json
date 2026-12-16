@@ -14,5 +14,14 @@
     "hair": true,
     "face": true
   },
-  "ramp_sha256": "4be66f80f924e7de7049a9983e7098c7a92b814e3de463dac66e5a3ed247d0e7"
+  "ramp_sha256": "4be66f80f924e7de7049a9983e7098c7a92b814e3de463dac66e5a3ed247d0e7",
+  "actor_outline": {
+    "shadow_pixels": 1.6,
+    "lit_pixels": 0.9,
+    "linear_ink": [
+      0.115,
+      0.065,
+      0.106
+    ]
+  }
 }

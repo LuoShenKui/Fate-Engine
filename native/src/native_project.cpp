@@ -289,7 +289,22 @@ std::optional<NativeProject> LoadNativeProject(const char* input, std::string& e
                 NativeFidelityProfile profile{preset.at("id").get<std::string>(),
                     preset.at("label").get<std::string>(),std::move(ramp),ParsePosition(preset.at("key_light")),
                     flags.at("outline").get<bool>(),flags.at("eye").get<bool>(),
-                    flags.at("hair").get<bool>(),flags.at("face").get<bool>()};
+                    flags.at("hair").get<bool>(),flags.at("face").get<bool>(),{}};
+                if (preset.contains("actor_outline"))
+                {
+                    const auto& outline = preset.at("actor_outline");
+                    const auto width = [&](const char* role) {
+                        const auto value = outline.at(role).get<float>();
+                        if (!std::isfinite(value) || value < 0.F || value > 6.F)
+                            throw std::runtime_error("Actor outline width must be 0 to 6 target pixels.");
+                        return value;
+                    };
+                    profile.actor_outline = {width("shadow_pixels"),width("lit_pixels"),
+                        ParsePosition(outline.at("linear_ink"))};
+                    if (!std::ranges::all_of(profile.actor_outline.linear_ink,
+                            [](float value){ return value >= 0.F && value <= 1.F; }))
+                        throw std::runtime_error("Actor outline linear RGB must be in the unit range.");
+                }
                 const auto length = std::hypot(profile.key_light[0],profile.key_light[1],profile.key_light[2]);
                 if (profile.id.empty() || profile.label.empty() || !std::isfinite(length) || length < 0.001F ||
                     std::ranges::find(result.fidelity_profiles,profile.id,&NativeFidelityProfile::id) != result.fidelity_profiles.end())

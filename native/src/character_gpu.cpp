@@ -283,13 +283,13 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
 
 
 void CharacterGpu::SubmitOutline(bgfx::ViewId view,const std::array<float,3>& position,float yaw,
-    int width,int height,const std::array<float,3>& light) const
+    int width,int height,const std::array<float,3>& light,const ActorOutlineStyle& style) const
 {
     float model[16];
     bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
-    const float viewport[]{static_cast<float>(width),static_cast<float>(height),1.8F,1.2F};
+    const float viewport[]{static_cast<float>(width),static_cast<float>(height),style.shadow_pixels,style.lit_pixels};
     const float direction[]{light[0],light[1],light[2],0.F};
-    constexpr float ink[]{0.040F,0.023F,0.074F,1.F};
+    const float ink[]{style.linear_ink[0],style.linear_ink[1],style.linear_ink[2],1.F};
     constexpr auto preserve_on_fail = BGFX_STENCIL_OP_FAIL_S_KEEP | BGFX_STENCIL_OP_FAIL_Z_KEEP;
     constexpr auto mark = BGFX_STENCIL_TEST_ALWAYS | BGFX_STENCIL_FUNC_REF(1) |
         BGFX_STENCIL_FUNC_RMASK(0xff) | preserve_on_fail | BGFX_STENCIL_OP_PASS_Z_REPLACE;

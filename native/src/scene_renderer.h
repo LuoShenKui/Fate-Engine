@@ -86,6 +86,7 @@ private:
     const AnimeRampProfile* profile_ = nullptr;
     bool anime_enabled_ = false;
     bool outline_enabled_ = false;
+    ActorOutlineStyle actor_outline_style_;
     float light_y_ = 0.5F;
     std::array<float,3> light_direction_{0.F,0.5F,0.8660254F};
     std::vector<DoorPose> doors_;
