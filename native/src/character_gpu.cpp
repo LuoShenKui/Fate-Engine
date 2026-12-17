@@ -147,7 +147,6 @@ CharacterGpu::~CharacterGpu()
     if (bgfx::isValid(outline_program_)) bgfx::destroy(outline_program_);
     if (bgfx::isValid(sampler_)) bgfx::destroy(sampler_);
     if (bgfx::isValid(options_)) bgfx::destroy(options_);
-    if (bgfx::isValid(camera_correction_)) bgfx::destroy(camera_correction_);
 }
 
 bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
