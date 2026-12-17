@@ -448,6 +448,74 @@ bool VerifyRouteOverlay(const char* path,bool expected)
     ImGui::DestroyContext();
     return ok;
 }
+bool VerifyDoorCreation(const char* path)
+{
+    std::string error;
+    auto edit=NativeEditSession::Open(path,error);
+    if (!edit || edit->Project().bricks.size()!=1 || edit->SelectedStep()) return false;
+    const auto original=edit->Project().bricks.front();
+    ImGui::CreateContext();
+    const bool result=[&] {
+        auto& io=ImGui::GetIO();
+        io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;
+        io.IniFilename=nullptr;
+        io.DisplaySize={720,540};
+        EditorImguiRenderer gui;
+        EditorWorkspace workspace(*edit);
+        SceneViewportTarget surface;
+        if (!gui.Initialize() || !workspace.Initialize() || !surface.Resize(720,540)) return false;
+        const auto draw=[&] {
+            ImGui::NewFrame();
+            workspace.Draw();
+            ImGui::Render();
+            bgfx::setViewFrameBuffer(4,surface.Framebuffer());
+            const bool submitted=gui.Submit(*ImGui::GetDrawData(),4,720,540);
+            bgfx::frame();
+            return submitted;
+        };
+        const auto press=[&](SDL_Scancode code,SDL_Keycode key,bool shift=false) {
+            SDL_Event e{};
+            e.type=SDL_EVENT_KEY_DOWN;
+            e.key.windowID=1;
+            e.key.scancode=code;
+            e.key.key=key;
+#ifdef __APPLE__
+            e.key.mod=SDL_KMOD_GUI;
+#else
+            e.key.mod=SDL_KMOD_CTRL;
+#endif
+            if (shift) e.key.mod|=SDL_KMOD_SHIFT;
+            if (!QueueEditorInput(e,1) || !draw()) return false;
+            e.type=SDL_EVENT_KEY_UP; e.key.mod=SDL_KMOD_NONE;
+            return QueueEditorInput(e,1) && draw();
+        };
+        const auto add=[&] {return press(SDL_SCANCODE_N,SDLK_N,true);};
+        const auto undo=[&] {return press(SDL_SCANCODE_Z,SDLK_Z);};
+        const auto redo=[&] {return press(SDL_SCANCODE_Y,SDLK_Y);};
+        if (!draw() || !draw() || !add() || edit->SelectedStep()!=1 || !undo() ||
+            edit->SelectedStep() || edit->IsDirty() || !redo() || edit->SelectedStep()!=1 ||
+            !add() || edit->SelectedStep()!=2) return false;
+        auto position=edit->Project().bricks.at(2).position;
+        const auto second=position;
+        position[2]+=0.4F;
+        if (!edit->MoveSelected(position) || !draw() || !undo() ||
+            edit->Project().bricks.at(2).position!=second || !redo() ||
+            !press(SDL_SCANCODE_S,SDLK_S) || edit->IsDirty()) return false;
+        const auto saved=NativeEditSession::Open(path,error);
+        const auto play=edit->CreatePlayProject();
+        if (!saved || saved->Project().bricks.size()!=3 || play.bricks.size()!=3) return false;
+        const auto& bricks=saved->Project().bricks;
+        return bricks[0].position==original.position && bricks[0].locked==original.locked &&
+            bricks[1].position!=second && bricks[1].locked==false && bricks[2].locked==false &&
+            bricks[2].position==position && play.bricks[2].position==position &&
+            saved->Project().recipe_sha256==edit->Project().recipe_sha256;
+    }();
+    ImGui::DestroyContext();
+    if (result) std::cout << "Created two unlocked doors via editor input; move, undo/redo, save, reopen, and Play snapshot passed.\n";
+    else std::cerr << "Editor door creation failed: " << error << '\n';
+    return result;
+}
+
 bool VerifyDoorRemoval(const char* path)
 {
     std::string error;
@@ -829,6 +897,7 @@ bool Verify(const char* path, bool check_save)
 
 int main(int argc, char** argv)
 {
+    const bool door_creation=argc==3 && std::string_view(argv[2])=="--create-staged-doors";
     const bool door_removal=argc==3 && std::string_view(argv[2])=="--remove-staged-door";
     const bool check_save = argc == 3 && std::string_view(argv[2]) == "--save-staged-recipe";
     const bool route_overlay = argc == 3 && std::string_view(argv[2]) == "--route-overlay";
@@ -838,20 +907,20 @@ int main(int argc, char** argv)
     const bool orbit=argc==3 && std::string_view(argv[2])=="--observation-camera";
     const bool motion_preview=argc==3 && std::string_view(argv[2])=="--motion-preview";
     const bool light_preview=argc==3 && std::string_view(argv[2])=="--actor-light-preview";
-    if (!door_removal && !orbit && !motion_preview && !light_preview && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
+    if (!door_creation && !door_removal && !orbit && !motion_preview && !light_preview && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
     const bool ok = bgfx::getRendererType() == init.type &&
-        (door_removal ? VerifyDoorRemoval(argv[1]) : orbit || motion_preview || light_preview ? VerifyObservationCamera(argv[1],motion_preview,light_preview) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
+        (door_creation ? VerifyDoorCreation(argv[1]) : door_removal ? VerifyDoorRemoval(argv[1]) : orbit || motion_preview || light_preview ? VerifyObservationCamera(argv[1],motion_preview,light_preview) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
             outline_controls ? VerifyOutlineControls(argv[1]) :
             ((route_overlay || route_invalid) ? VerifyRouteOverlay(argv[1],route_overlay) : Verify(argv[1],check_save)));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(4);
     bgfx::resetView(5);
     bgfx::shutdown();
-    if (ok && !door_removal && !orbit && !motion_preview && !light_preview && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
+    if (ok && !door_creation && !door_removal && !orbit && !motion_preview && !light_preview && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
         ? "Actual editor workspace: SDL shortcuts undo, redo, save and reopen the staged original Recipe.\n"
         : "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n");
     return ok ? 0 : 3;

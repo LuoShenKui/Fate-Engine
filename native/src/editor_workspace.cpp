@@ -335,6 +335,7 @@ void EditorWorkspace::Draw()
         const bool redo = shortcut(shortcut_modifier | ImGuiKey_Y);
         const bool save = shortcut(shortcut_modifier | ImGuiKey_S);
         const bool remove=shortcut(shortcut_modifier | ImGuiKey_Delete);
+        const bool add_door=shortcut(shortcut_modifier | ImGuiMod_Shift | ImGuiKey_N);
         ImGui::BeginDisabled(drag_.has_value());
         if ((ImGui::Button("Undo") || undo) && edit_.Undo()) resync();
         ImGui::SameLine();
@@ -355,6 +356,32 @@ void EditorWorkspace::Draw()
             ImGui::SameLine();
             if (invalid_route) ImGui::TextUnformatted("Route unreachable");
             else ImGui::Checkbox("Show static route",&show_route_);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Add door") || add_door)
+        {
+            const auto first = std::ranges::find(project.bricks, "fate.door.basic", &ProjectBrick::id);
+            bool added=false;
+            if (first!=project.bricks.end() && project.bricks.size()<64)
+            {
+                auto position=first->position;
+                for (std::size_t slot=1;slot<=project.bricks.size();++slot)
+                {
+                    position[0]=first->position[0]-1.6F*static_cast<float>(slot);
+                    if (!std::isfinite(position[0]) || position[0]==first->position[0]) break;
+                    if (std::ranges::none_of(project.bricks,[&](const ProjectBrick& b) {
+                        return b.id=="fate.door.basic" && std::abs(b.position[0]-position[0])<1.5F &&
+                            std::abs(b.position[1]-position[1])<2.F &&
+                            std::abs(b.position[2]-position[2])<1.5F;
+                    }))
+                    {
+                        added=edit_.AddDoor(position);
+                        break;
+                    }
+                }
+            }
+            if (added) resync();
+            status_=added ? "New unlocked door added to the Recipe." : "Could not place a new door.";
         }
         editable_doors_.clear();
         for (std::size_t step = 0; step < project.bricks.size(); ++step)

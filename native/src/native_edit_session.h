@@ -35,6 +35,7 @@ public:
     void ResetActorKeyLightPreview() { actor_light_preview_.reset(); }
     const std::optional<std::array<float,3>>& ActorKeyLightPreview() const { return actor_light_preview_; }
     bool MoveSelected(const std::array<float, 3>& position);
+    bool AddDoor(const std::array<float, 3>& position);
     bool DuplicateSelectedDoor(const std::array<float, 3>& position);
     bool CanRemoveSelectedDoor() const;
     bool RemoveSelectedDoor();
@@ -63,8 +64,9 @@ private:
         ProjectBrick brick;
         StepTemplate original_step;
         std::size_t step;
-        std::size_t previous_selection;
+        std::optional<std::size_t> previous_selection;
     };
+    bool AppendDoor(ProjectBrick brick, StepTemplate authored);
     struct Remove
     {
         ProjectBrick brick;

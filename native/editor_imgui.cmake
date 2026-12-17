@@ -53,6 +53,15 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/editor-gui-save-fixture"
         "-DTEST=$<TARGET_FILE:fate_native_editor_workspace_test>" "-DRUNTIME=$<TARGET_FILE:fate_native_room>"
         "-DTEST_ARGUMENT=--save-staged-recipe" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_edit_save.cmake")
+    add_test(NAME fate_native_vulkan_editor_create_doors
+        COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${PROJECT_SOURCE_DIR}/.."
+            "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/editor-create-fixture"
+            "-DTEST=$<TARGET_FILE:fate_native_editor_workspace_test>" "-DRUNTIME=$<TARGET_FILE:fate_native_room>"
+            "-DCREATE_PACKAGE_PYTHON=${Python3_EXECUTABLE}"
+            "-DCREATE_PACKAGE_KERNEL=$<TARGET_FILE_DIR:fate_native_room>/fate_world_kernel${CMAKE_EXECUTABLE_SUFFIX}"
+            "-DTEST_ARGUMENT=--create-staged-doors" -DANNOTATE_APPEND=ON
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_edit_save.cmake")
+    set_tests_properties(fate_native_vulkan_editor_create_doors PROPERTIES TIMEOUT 75 LABELS graphics)
     add_test(NAME fate_native_vulkan_editor_remove_door
         COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
             "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/editor-remove-fixture"

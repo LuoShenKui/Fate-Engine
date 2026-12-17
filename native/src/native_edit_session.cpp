@@ -134,7 +134,12 @@ bool NativeEditSession::DuplicateSelectedDoor(const std::array<float,3>& positio
     brick.position = position;
     auto authored=step_templates_[selected];
     authored.force_position=true;
-    Append add{std::move(brick),std::move(authored),project_.bricks.size(),selected};
+    return AppendDoor(std::move(brick),std::move(authored));
+}
+
+bool NativeEditSession::AppendDoor(ProjectBrick brick, StepTemplate authored)
+{
+    Append add{std::move(brick),std::move(authored),project_.bricks.size(),selected_};
     project_.bricks.push_back(add.brick);
     step_templates_.push_back(add.original_step);
     selected_ = add.step;

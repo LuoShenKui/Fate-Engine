@@ -4,6 +4,8 @@
 #include <json.hpp>
 #include <picosha2.h>
 
+#include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <stdexcept>
 #include <utility>
@@ -68,6 +70,23 @@ bool NativeEditSession::CanCopyStepTemplate(std::size_t step) const
     const auto item = nlohmann::ordered_json::parse(step_templates_.at(step).json, nullptr, false);
     // Do not silently copy a stable identity from later authoring schemas.
     return item.is_object() && !item.contains("id") && !item.contains("instance_id") && !item.contains("entity_id");
+}
+
+bool NativeEditSession::AddDoor(const std::array<float,3>& position)
+{
+    if (!source_ || step_templates_.size() != project_.bricks.size() || project_.bricks.size() >= 64 ||
+        !std::ranges::all_of(position, [](float v) { return std::isfinite(v); })) return false;
+    const auto found = std::ranges::find(project_.bricks, "fate.door.basic", &ProjectBrick::id);
+    // The room contract already requires a primary door. Use its validated lockfile
+    // binding, not its instance data, to create an independent unlocked door.
+    if (found == project_.bricks.end()) return false;
+    const auto source = nlohmann::ordered_json::parse(step_templates_[found-project_.bricks.begin()].json);
+    const nlohmann::ordered_json step{
+        {"brick",source.at("brick")},
+        {"params",{{"locked",false}}},
+        {"position_meters",position},
+    };
+    return AppendDoor(ProjectBrick{found->id,found->version,false,position},{step.dump(),position});
 }
 
 bool NativeEditSession::Save(std::string& error)
