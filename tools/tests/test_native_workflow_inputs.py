@@ -23,7 +23,7 @@ def event_paths(text, event):
 
 
 def build_inputs():
-    inputs = {".github/workflows/native-runtime.yml", "tools/tests/test_native_workflow_inputs.py",
+    inputs = {".gitattributes", ".github/workflows/native-runtime.yml", "tools/tests/test_native_workflow_inputs.py",
               "tools/check_dependency_compliance.py", "protocol/compliance/dependency_policy.json"}
     # Follow repository references declared in CMake, including external source directories.
     for cmake in (ROOT / "native").rglob("*.cmake"):
@@ -80,6 +80,20 @@ class NativeWorkflowInputs(unittest.TestCase):
                 reduced = [pattern for pattern in patterns if not fnmatchcase(dependency, pattern)]
                 self.assertFalse(any(fnmatchcase(dependency, pattern) for pattern in reduced))
                 self.assertIn(dependency, build_inputs())
+
+    def test_locked_fixture_manifests_are_byte_stable(self):
+        import hashlib
+        for lock in (ROOT / "native/fixtures").glob("*.brick.lock.json"):
+            for package in json.loads(lock.read_bytes())["packages"]:
+                source = package["source"]
+                if source["type"] != "dir" or not source["uri"].startswith("file://"):
+                    continue
+                manifest = (lock.parent / source["uri"][7:] / "manifest.json").resolve()
+                attr = subprocess.check_output(
+                    ["git", "check-attr", "eol", "--", manifest.relative_to(ROOT).as_posix()],
+                    cwd=ROOT, text=True).rstrip()
+                self.assertTrue(attr.endswith(": eol: lf"), attr)
+                self.assertEqual(package["checksum"], "sha256:" + hashlib.sha256(manifest.read_bytes()).hexdigest())
 
     def test_trigger_guard_runs_in_ci(self):
         self.assertIn("python -m unittest discover -s tools/tests -p test_native_workflow_inputs.py", WORKFLOW.read_text())

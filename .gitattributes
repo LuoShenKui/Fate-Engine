@@ -1,0 +1,2 @@
+# Brick lockfiles verify manifest bytes, so working-tree line endings must be portable.
+/systems/brick/packages/**/manifest.json text eol=lf

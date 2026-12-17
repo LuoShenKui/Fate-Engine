@@ -4,9 +4,12 @@
 #include <imgui_internal.h>
 #include <iostream>
 
-int main()
+namespace
+{
+bool VerifyInputPolicy(bool mac_shortcuts)
 {
     ImGui::CreateContext();
+    ImGui::GetIO().ConfigMacOSXBehaviors = mac_shortcuts;
     auto& events = ImGui::GetCurrentContext()->InputEventsQueue;
     constexpr SDL_WindowID editor = 12;
     SDL_Event event{};
@@ -14,7 +17,8 @@ int main()
     event.key.windowID = editor;
     event.key.scancode = SDL_SCANCODE_Y;
     event.key.key = SDLK_Z; // A layout can map the physical Y key to Z.
-    event.key.mod = SDL_KMOD_CTRL;
+    // The platform shortcut reaches ImGui as its logical Ctrl modifier.
+    event.key.mod = mac_shortcuts ? SDL_KMOD_GUI : SDL_KMOD_CTRL;
     const bool accepted_key = QueueEditorInput(event, editor);
 
     event = {};
@@ -45,13 +49,14 @@ int main()
     event.window.windowID = editor;
     const bool accepted_focus = QueueEditorInput(event, editor);
 
-    bool ctrl = false, undo_key = false, wrong_key = false, click = false, point = false, scroll = false, unfocused = false;
+    bool ctrl = false, super = false, undo_key = false, wrong_key = false, click = false, point = false, scroll = false, unfocused = false;
     int characters = 0;
     for (const auto& queued : events)
     {
         if (queued.Type == ImGuiInputEventType_Key && queued.Key.Down)
         {
             ctrl |= queued.Key.Key == ImGuiMod_Ctrl;
+            super |= queued.Key.Key == ImGuiMod_Super;
             undo_key |= queued.Key.Key == ImGuiKey_Z;
             wrong_key |= queued.Key.Key == ImGuiKey_Y;
         }
@@ -65,8 +70,19 @@ int main()
         if (queued.Type == ImGuiInputEventType_Focus) unfocused |= !queued.AppFocused.Focused;
     }
     const bool ok = accepted_key && rejected_other_window && accepted_text && accepted_click && accepted_scroll &&
-        accepted_focus && ctrl && undo_key && !wrong_key && characters == 1 && click && point && scroll && unfocused;
+        accepted_focus && ctrl && !super && undo_key && !wrong_key && characters == 1 && click && point && scroll && unfocused;
     ImGui::DestroyContext();
-    if (ok) std::cout << "SDL editor input: logical Ctrl+Z, UTF-8/window filtering, click, flipped wheel and focus loss passed\n";
-    return ok ? 0 : 1;
+    if (!ok) std::cerr << "SDL editor input failed under "
+                       << (mac_shortcuts ? "macOS Cmd" : "standard Ctrl") << " policy\n";
+    return ok;
+}
+}
+
+int main()
+{
+    const bool standard = VerifyInputPolicy(false);
+    const bool mac = VerifyInputPolicy(true);
+    if (standard && mac)
+        std::cout << "SDL editor input: Ctrl/Cmd+Z, UTF-8/window filtering, click, flipped wheel and focus loss passed\n";
+    return standard && mac ? 0 : 1;
 }

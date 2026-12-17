@@ -2,6 +2,7 @@
 """Offline staging regression; no system executable or outside asset is invoked."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -41,7 +42,8 @@ class ClosureTest(unittest.TestCase):
     def test_exact_closure_without_unrelated_files(self):
         info=self.invoke()
         names={x["path"] for x in info["files"]}
-        self.assertEqual(names, {"bin/fate_native_room","bin/fate_world_kernel","project/room.json",
+        suffix = ".exe" if os.name == "nt" else ""
+        self.assertEqual(names, {f"bin/fate_native_room{suffix}", f"bin/fate_world_kernel{suffix}", "project/room.json",
             "project/asset.json","project/asset.glb","project/recipe.json","project/lock.json"})
         self.assertFalse((self.parent/"bundle"/"project"/"unrelated.txt").exists())
         for record in info["files"]:

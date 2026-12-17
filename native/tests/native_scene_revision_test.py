@@ -25,7 +25,9 @@ def translate_far_tile(glb):
 
 def main(runtime, source):
     with tempfile.TemporaryDirectory(prefix="fate-scene-revision-") as name:
-        stage = Path(name)
+        # macOS may supply a system temp directory under the /var alias.
+        # Resolve only the test sandbox root; the importer still rejects links on input.
+        stage = Path(name).resolve(strict=True)
         fixtures = stage/"native/fixtures"
         shutil.copytree(source/"native/fixtures",fixtures)
         shutil.copytree(source/"systems/brick/packages/door",stage/"systems/brick/packages/door")

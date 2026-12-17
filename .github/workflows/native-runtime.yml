@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - "native/**"
+      - ".gitattributes"
       - "runtime/door_core/**"
       - "style/rendering/anime/**"
       - "style/profiles/**"
@@ -19,6 +20,7 @@ on:
       - master
     paths:
       - "native/**"
+      - ".gitattributes"
       - "runtime/door_core/**"
       - "style/rendering/anime/**"
       - "style/profiles/**"

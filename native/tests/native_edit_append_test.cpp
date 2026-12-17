@@ -23,7 +23,16 @@ int main(int argc,char** argv)
     if (argc != 2) return 1;
     std::string error;
     auto edit = NativeEditSession::Open(argv[1],error);
-    if (!edit || !edit->SelectStep(0) || edit->Project().bricks.size() != 1) return 2;
+    if (!edit)
+    {
+        std::cerr << "Failed to open the staged Recipe: " << error << '\n';
+        return 2;
+    }
+    if (!edit->SelectStep(0) || edit->Project().bricks.size() != 1)
+    {
+        std::cerr << "Expected exactly one selectable original door in the staged Recipe\n";
+        return 2;
+    }
     const auto original = edit->Project().bricks[0].position;
     auto position = original;
     position[0] += 1.6F;
