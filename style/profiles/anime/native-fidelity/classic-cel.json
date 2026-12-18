@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "classic-cel",
+  "label": "Classic Cel",
+  "ramp": "classic-cel.ramp.json",
+  "key_light": [
+    -0.24,
+    0.43,
+    -0.87
+  ],
+  "features": {
+    "outline": true,
+    "eye": false,
+    "hair": false,
+    "face": false
+  },
+  "ramp_sha256": "a66d46365d4c62ee1be97934ad37bfb76d4bf4674c260480d1baed88d32c00ae",
+  "actor_outline": {
+    "shadow_pixels": 2.8,
+    "lit_pixels": 1.9,
+    "linear_ink": [
+      0.025,
+      0.016,
+      0.046
+    ]
+  }
+}

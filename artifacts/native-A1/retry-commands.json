@@ -1,0 +1,19 @@
+[
+  {
+    "name": "build-host",
+    "argv": [
+      "/private/tmp/fate-room-1214/cache/cmake/cmake/data/bin/cmake",
+      "--build",
+      "/private/tmp/fate-native-A1/build",
+      "--parallel",
+      "6"
+    ],
+    "env": {
+      "CARGO_NET_OFFLINE": "true",
+      "RUSTFLAGS": "-C link-arg=-mmacosx-version-min=27.0",
+      "MACOSX_DEPLOYMENT_TARGET": "unset"
+    },
+    "exit": 1,
+    "seconds": 3.59
+  }
+]

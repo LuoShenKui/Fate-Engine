@@ -41,7 +41,7 @@ Brick 是 Fate Engine 的 **3D 场景快速装配子系统**。
 
 - Packages: `systems/brick/packages/`
 - Contract: `systems/brick/docs/BrickContract.md`
-- Legacy compatibility mirror: `packages/`
+- Legacy compatibility snapshot: `packages/`. Add and update packages only under `systems/brick/packages/`.
 
 ## Responsibilities
 

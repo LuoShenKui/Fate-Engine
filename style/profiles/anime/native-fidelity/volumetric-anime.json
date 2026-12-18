@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "volumetric-anime",
+  "label": "Volumetric Anime",
+  "ramp": "volumetric-anime.ramp.json",
+  "key_light": [
+    0.36,
+    0.68,
+    0.64
+  ],
+  "features": {
+    "outline": false,
+    "eye": true,
+    "hair": true,
+    "face": true
+  },
+  "ramp_sha256": "4c811639e111945971f49c3e7758669391770171d243359494e7151130358c1a"
+}

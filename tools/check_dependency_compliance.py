@@ -19,6 +19,8 @@ class PackageRecord:
     version: str
     license: str
     source: str
+    commit_pinned: bool = True
+    license_verified: bool = True
 
 
 class ComplianceChecker:
@@ -164,6 +166,32 @@ def parse_pnpm_lock(pnpm_lock: Path, license_map: dict[str, str]) -> list[Packag
     return records
 
 
+def parse_native_dependency_lock(lock_path: Path) -> list[PackageRecord]:
+    """读取 Native CMake/Git 依赖锁，检查固定 Commit 与 SPDX 许可证。"""
+    if not lock_path.exists():
+        return []
+
+    payload = json.loads(lock_path.read_text(encoding="utf-8"))
+    records: list[PackageRecord] = []
+    for item in payload.get("dependencies", []):
+        if not isinstance(item, dict):
+            continue
+
+        commit = str(item.get("commit", "")).strip()
+        records.append(
+            PackageRecord(
+                ecosystem="native",
+                package=str(item.get("name", "")).strip(),
+                version=commit or "UNPINNED",
+                license=str(item.get("spdx_license", "UNKNOWN")).strip(),
+                source=str(item.get("repository", "")).strip(),
+                commit_pinned=bool(re.fullmatch(r"[0-9a-fA-F]{40}", commit)),
+                license_verified=bool(item.get("license_verified", False)),
+            )
+        )
+    return records
+
+
 def parse_pnpm_direct_dependencies(package_json: Path, pnpm_lock: Path) -> dict[str, tuple[str, str]]:
     package_payload = json.loads(package_json.read_text(encoding="utf-8"))
     declared: dict[str, str] = {}
@@ -233,6 +261,8 @@ def main() -> int:
     parser.add_argument("--pnpm-lock", type=Path, default=Path("editor/app/pnpm-lock.yaml"))
     parser.add_argument("--package-json", type=Path, default=Path("editor/app/package.json"))
     parser.add_argument("--policy", type=Path, default=Path("protocol/compliance/dependency_policy.json"))
+    parser.add_argument("--native-lock", type=Path, default=Path("native/dependencies.lock.json"))
+    parser.add_argument("--native-only", action="store_true", help="Validate only the Native dependency lock")
     parser.add_argument("--report-json", type=Path, default=Path("artifacts/dependency_compliance_report.json"))
     args = parser.parse_args()
 
@@ -240,20 +270,32 @@ def main() -> int:
     checker = ComplianceChecker(policy)
     license_map = policy.get("license", {}).get("metadata", {})
 
-    cargo_packages = parse_cargo_lock(args.cargo_lock, license_map.get("cargo", {}))
-    pnpm_packages = parse_pnpm_lock(args.pnpm_lock, license_map.get("pnpm", {}))
+    if args.native_only:
+        cargo_packages = []
+        pnpm_packages = []
+    else:
+        cargo_packages = parse_cargo_lock(args.cargo_lock, license_map.get("cargo", {}))
+        pnpm_packages = parse_pnpm_lock(args.pnpm_lock, license_map.get("pnpm", {}))
+    native_packages = parse_native_dependency_lock(args.native_lock)
 
-    for record in cargo_packages + pnpm_packages:
+    for record in cargo_packages + pnpm_packages + native_packages:
         if record.license == "UNKNOWN":
             checker.add_violation(record, "LICENSE_UNKNOWN")
         elif not checker.is_license_allowed(record.license):
             checker.add_violation(record, "LICENSE_NOT_ALLOWED")
 
+        if record.ecosystem == "native" and not record.commit_pinned:
+            checker.add_violation(record, "DEPENDENCY_COMMIT_NOT_PINNED")
+        if record.ecosystem == "native" and not record.license_verified:
+            checker.add_violation(record, "LICENSE_NOT_VERIFIED")
+
         if not checker.is_source_allowed(record.ecosystem, record.source):
             checker.add_violation(record, "SOURCE_NOT_ALLOWED")
 
     upgrade_policy = policy.get("upgrade", {})
-    if upgrade_policy.get("mode") == "patch_only":
+    # Native Git dependencies are checked above by commit and license. The
+    # semver policy below belongs to Cargo and pnpm, which native-only skips.
+    if not args.native_only and upgrade_policy.get("mode") == "patch_only":
         exemptions = set(upgrade_policy.get("exemptions", []))
 
         cargo_requirements = parse_cargo_requirements(args.cargo_toml)
@@ -280,6 +322,7 @@ def main() -> int:
         "summary": {
             "cargo_packages": len(cargo_packages),
             "pnpm_packages": len(pnpm_packages),
+            "native_packages": len(native_packages),
             "violation_count": len(checker.violations),
         },
         "violations": checker.violations,

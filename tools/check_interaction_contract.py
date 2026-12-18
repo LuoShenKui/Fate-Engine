@@ -14,7 +14,7 @@ TS_CONTRACT_PATH = ROOT / "editor" / "app" / "src" / "workflow" / "interactionCo
 SCENE_ROUTING_PATH = ROOT / "editor" / "app" / "src" / "workflow" / "sceneRouting.ts"
 RUNTIME_ACTIONS_PATH = ROOT / "editor" / "app" / "src" / "ui" / "app-runtime-actions.ts"
 VISUAL_SCENARIOS_PATH = ROOT / "editor" / "app" / "src" / "ui" / "app-visual-scenarios.ts"
-MANIFEST_GLOB = ROOT / "packages"
+MANIFEST_GLOB = ROOT / "systems" / "brick" / "packages"
 
 
 def load_json(path: Path) -> dict:

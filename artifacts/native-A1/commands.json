@@ -1,0 +1,43 @@
+[
+  {
+    "name": "configure",
+    "argv": [
+      "/private/tmp/fate-room-1214/cache/cmake/cmake/data/bin/cmake",
+      "-S",
+      "/private/tmp/fate-native-A1/source/native",
+      "-B",
+      "/private/tmp/fate-native-A1/build",
+      "-G",
+      "Ninja",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_MAKE_PROGRAM=/private/tmp/fate-room-1214/cache/ninja/ninja-1.11.1.4.data/scripts/ninja",
+      "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+      "-DFETCHCONTENT_SOURCE_DIR_PICOSHA2=/private/tmp/fate-native-A1/dependencies/PicoSHA2-161cb3fc4170fa7a3eca9e582cebd27cc4d1fe29",
+      "-DFETCHCONTENT_SOURCE_DIR_OZZ=/private/tmp/fate-native-A1/dependencies/ozz-animation-744eb9d99f606eda849acb0b1204f7a3dc20bca1",
+      "-DFETCHCONTENT_SOURCE_DIR_CGLTF=/private/tmp/fate-native-A1/dependencies/cgltf-360db1a95480fe102ae9c69b27c5d101167ff5ba",
+      "-DFETCHCONTENT_SOURCE_DIR_RECAST=/private/tmp/fate-native-A1/dependencies/recastnavigation-6dc1667f580357e8a2154c28b7867bea7e8ad3a7",
+      "-DFETCHCONTENT_SOURCE_DIR_MINIAUDIO=/private/tmp/fate-native-A1/dependencies/miniaudio-877ea4a7c2601c7b0f2a44e83dfac42e6470fea6",
+      "-DFETCHCONTENT_SOURCE_DIR_JOLT=/private/tmp/fate-native-A1/dependencies/JoltPhysics-cf16769bb0ede9c45d57d06068ff0689e9702f5c",
+      "-DFETCHCONTENT_SOURCE_DIR_FLECS=/private/tmp/fate-native-A1/dependencies/flecs-fb55f3c25660425cfe1bc4cf5e6bff8b3f18a9b8",
+      "-DFETCHCONTENT_SOURCE_DIR_SDL3=/private/tmp/fate-native-A1/dependencies/SDL-4efb4a0d95e8187a77f2574d197e6843e483c5bf",
+      "-DFETCHCONTENT_SOURCE_DIR_BGFX_CMAKE=/private/tmp/fate-native-A1/dependencies/bgfx.cmake-9784f157d075413b13612c14c26d4c0893ab9f26",
+      "-DFETCHCONTENT_SOURCE_DIR_BGFX=/private/tmp/fate-native-A1/dependencies/bgfx-61b4c8ba29208d443000a970c15680b58a38b6e4",
+      "-DFETCHCONTENT_SOURCE_DIR_BX=/private/tmp/fate-native-A1/dependencies/bx-65b866cbbfca746c6b58ed65e4ca08d1aee90e2d",
+      "-DFETCHCONTENT_SOURCE_DIR_BIMG=/private/tmp/fate-native-A1/dependencies/bimg-8ac8ecf85671fb4923bf8e4ca53c1af38563298a"
+    ],
+    "exit": 0,
+    "seconds": 13.85
+  },
+  {
+    "name": "build",
+    "argv": [
+      "/private/tmp/fate-room-1214/cache/cmake/cmake/data/bin/cmake",
+      "--build",
+      "/private/tmp/fate-native-A1/build",
+      "--parallel",
+      "6"
+    ],
+    "exit": 1,
+    "seconds": 4.08
+  }
+]

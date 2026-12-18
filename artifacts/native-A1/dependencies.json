@@ -1,0 +1,62 @@
+[
+  {
+    "repository": "https://github.com/okdshin/PicoSHA2.git",
+    "commit": "161cb3fc4170fa7a3eca9e582cebd27cc4d1fe29",
+    "archive_sha256": "6cf473a00c98298d3ddee0aed853e3c799791f49dbc01c996ea46cb248e85802"
+  },
+  {
+    "repository": "https://github.com/guillaumeblanc/ozz-animation.git",
+    "commit": "744eb9d99f606eda849acb0b1204f7a3dc20bca1",
+    "archive_sha256": "a29a8a014b571487d9a6dabebeed57627fc19bf1f0ebf531b0c76384840c3b74"
+  },
+  {
+    "repository": "https://github.com/jkuhlmann/cgltf.git",
+    "commit": "360db1a95480fe102ae9c69b27c5d101167ff5ba",
+    "archive_sha256": "445d135cf793232ae6a585ca1404e4ff28d4f4dbca070689034fe780370ac84a"
+  },
+  {
+    "repository": "https://github.com/recastnavigation/recastnavigation.git",
+    "commit": "6dc1667f580357e8a2154c28b7867bea7e8ad3a7",
+    "archive_sha256": "f565cc91b85df95a656cfc672e41c02e8aa44ba2363905aa8277ce20ea87491d"
+  },
+  {
+    "repository": "https://github.com/mackron/miniaudio.git",
+    "commit": "877ea4a7c2601c7b0f2a44e83dfac42e6470fea6",
+    "archive_sha256": "b142cefa199ec27cfe77c5da7514d4a82fdc208444dd0abef947efeada14b60d"
+  },
+  {
+    "repository": "https://github.com/jrouwe/JoltPhysics.git",
+    "commit": "cf16769bb0ede9c45d57d06068ff0689e9702f5c",
+    "archive_sha256": "4a6b3fed152fd0fa3d9a855f0e8ed06e74ecd5fa1021ae2e1fc3249c30d769bd"
+  },
+  {
+    "repository": "https://github.com/SanderMertens/flecs.git",
+    "commit": "fb55f3c25660425cfe1bc4cf5e6bff8b3f18a9b8",
+    "archive_sha256": "acd01a06f439e197d5e9905df5fe0ef5dbf4dca52dfcdfa5fdbd3100fcb0e58f"
+  },
+  {
+    "repository": "https://github.com/libsdl-org/SDL.git",
+    "commit": "4efb4a0d95e8187a77f2574d197e6843e483c5bf",
+    "archive_sha256": "712c9ca459f1becf42fd141c5544f0ddb88050187430716049ea0c5d2cfb375e"
+  },
+  {
+    "repository": "https://github.com/bkaradzic/bgfx.cmake.git",
+    "commit": "9784f157d075413b13612c14c26d4c0893ab9f26",
+    "archive_sha256": "cdfa7b46d6c6255ce50378c3bd5fb1291379813953b21d8eaf63081a0ef839df"
+  },
+  {
+    "repository": "https://github.com/bkaradzic/bgfx.git",
+    "commit": "61b4c8ba29208d443000a970c15680b58a38b6e4",
+    "archive_sha256": "8e838bc28b5c42e3ee2b5e3538aed618c7c54c1eccb266b3e1085452470916db"
+  },
+  {
+    "repository": "https://github.com/bkaradzic/bx.git",
+    "commit": "65b866cbbfca746c6b58ed65e4ca08d1aee90e2d",
+    "archive_sha256": "766e5f378f33b284e4916567cb27a0af9c25ac9276943a51fb51d065c63a4b78"
+  },
+  {
+    "repository": "https://github.com/bkaradzic/bimg.git",
+    "commit": "8ac8ecf85671fb4923bf8e4ca53c1af38563298a",
+    "archive_sha256": "9b294fc76ca5adef5cadb72bc3a8a1b58d333735a2dfd79ef8ff3ec29978e8d6"
+  }
+]

@@ -8,7 +8,7 @@
 int main(int argc, char* argv[]) {
   try {
     const std::string manifest_path =
-        (argc > 1) ? std::string(argv[1]) : "packages/door/manifest.json";
+        (argc > 1) ? std::string(argv[1]) : "systems/brick/packages/door/manifest.json";
     std::cout << "实际使用的 manifest 路径: " << manifest_path << "\n";
 
     auto state = fate_demo::LoadDoorDefaults(manifest_path);

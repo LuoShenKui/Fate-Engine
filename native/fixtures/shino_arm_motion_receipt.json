@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "duration_seconds": 1,
+  "tracks": [
+    {
+      "node": "J_Bip_R_UpperArm",
+      "rotation_xyzw": [
+        [0, 0, 0, 0, 1],
+        [0.5, 0, 0, 0.3007057995, 0.9537169507],
+        [1, 0, 0, 0, 1]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+name: Fate Native Runtime Bootstrap
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "native/**"
+      - ".gitattributes"
+      - "runtime/door_core/**"
+      - "style/rendering/anime/**"
+      - "style/profiles/**"
+      - "systems/brick/packages/**"
+      - ".github/workflows/native-runtime.yml"
+      - "tools/check_dependency_compliance.py"
+      - "tools/tests/test_native_workflow_inputs.py"
+      - "protocol/compliance/**"
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "native/**"
+      - ".gitattributes"
+      - "runtime/door_core/**"
+      - "style/rendering/anime/**"
+      - "style/profiles/**"
+      - "systems/brick/packages/**"
+      - ".github/workflows/native-runtime.yml"
+      - "tools/check_dependency_compliance.py"
+      - "tools/tests/test_native_workflow_inputs.py"
+      - "protocol/compliance/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-runtime-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Native Room (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-latest
+          - windows-latest
+          - ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Native workflow input coverage
+        run: python -m unittest discover -s tools/tests -p test_native_workflow_inputs.py
+
+      - name: Install Linux graphics build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxi-dev \
+            libxss-dev \
+            libgl1-mesa-dev \
+            libvulkan-dev \
+            libasound2-dev \
+            libpulse-dev \
+            libudev-dev \
+            libdbus-1-dev
+
+      - name: Validate dependency policy and pinned Native licenses
+        run: |
+          python -m py_compile tools/check_dependency_compliance.py
+          python tools/check_dependency_compliance.py --native-only --native-lock native/dependencies.lock.json
+
+      - name: Configure Native Room
+        run: cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Native Room
+        run: cmake --build build/native --config Release --parallel 2
+
+      - name: Verify headless asset and project loading
+        run: ctest --test-dir build/native -C Release --output-on-failure

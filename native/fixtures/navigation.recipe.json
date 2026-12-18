@@ -1,0 +1,15 @@
+{
+  "id": "native-navigation-room",
+  "name": "Native navigation room",
+  "version": 1,
+  "player_spawn_meters": [5.25, 0.05, 0.45],
+  "steps": [
+    {
+      "brick": "door",
+      "position_meters": [4.5, 0, 2.4],
+      "params": {
+        "locked": true
+      }
+    }
+  ]
+}

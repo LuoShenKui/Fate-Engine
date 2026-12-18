@@ -1,0 +1,13 @@
+{
+  "name": "Fate.Render.Anime.EditorTests",
+  "references": [
+    "Fate.Render.Anime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

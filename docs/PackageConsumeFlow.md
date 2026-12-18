@@ -6,13 +6,13 @@
 
 ```bash
 # 1) 回放一致性门禁（只读）
-python3 tools/check_replay_determinism.py --recipe fixtures/replay/fixed_recipe.json --seed 123 --lockfile packages/brick.lock.json
+python3 tools/check_replay_determinism.py --recipe fixtures/replay/fixed_recipe.json --seed 123 --lockfile systems/brick/packages/brick.lock.json
 
 # 2) 发布侧生成分发物与 lockfile（有副作用）
 python3 tools/release_local.py
 
 # 3) 消费侧按 lockfile 安装 Door Demo
-python3 tools/publisher_workflow.py install-from-lockfile packages/brick.lock.json fate.door.basic /path/to/project
+python3 tools/publisher_workflow.py install-from-lockfile systems/brick/packages/brick.lock.json fate.door.basic /path/to/project
 ```
 
 > `tools/publisher_workflow.py install ...` 仍可直接安装单个包文件，属于可选/开发者流。
@@ -25,7 +25,7 @@ python3 tools/publisher_workflow.py install-from-lockfile packages/brick.lock.js
 ## 1) 回放一致性校验（只读，无副作用）
 
 ```bash
-python3 tools/check_replay_determinism.py --recipe fixtures/replay/fixed_recipe.json --seed 123 --lockfile packages/brick.lock.json
+python3 tools/check_replay_determinism.py --recipe fixtures/replay/fixed_recipe.json --seed 123 --lockfile systems/brick/packages/brick.lock.json
 ```
 
 说明：该命令只读取 recipe/seed/lockfile，输出标准化快照摘要并做一致性比对（默认二次运行比对，也可通过 `--expected` 对比期望快照）。
@@ -37,12 +37,12 @@ python3 tools/release_local.py
 ```
 
 脚本会先执行 `tools/validate_schemas.py`，并对 `lifecycle.status/release.channel/compat.matrix_ref/announcement_ref` 做治理字段检查；关键字段缺失会阻断发布。然后：
-- 按 `packages/<brick>/publish.json` 读取发布元数据；
+- 按 `systems/brick/packages/<brick>/publish.json` 读取发布元数据；
 - 生成 `dist/<package>-<version>.tar.gz` 与同名 `.sha256` 摘要文件；
 - 回写 `publish.json` 的 `source` 为 `file://dist/...`；
 - 自动产出发布公告 `docs/releases/<date>-<package>-<version>.md` 并回写 `announcement_ref`；
 - 自动生成兼容矩阵 `docs/releases/compat_matrix.json`，并回写 `compat.matrix_ref`；
-- 生成 `packages/brick.lock.json`（锁定版本 + checksum + compat + registry + 治理字段）。
+- 生成 `systems/brick/packages/brick.lock.json`（锁定版本 + checksum + compat + registry + 治理字段）。
 
 CI 只做流程校验时可使用：
 
@@ -55,7 +55,7 @@ python3 tools/release_local.py --dry-run
 ## 3) 消费侧（可选/开发者流）：导入本地包
 
 ### 2.1 file:// 压缩包
-读取 `packages/brick.lock.json` 中的 `source.uri`，例如：
+读取 `systems/brick/packages/brick.lock.json` 中的 `source.uri`，例如：
 
 - `file://dist/fate.door.basic-0.1.1.tar.gz`
 
@@ -67,7 +67,7 @@ python3 tools/release_local.py --dry-run
 5. 若 lockfile 中带有 `announcement_ref`，安装器会输出 release note 路径，便于升级前阅读变更说明。
 
 ### 2.2 目录源（开发态）
-开发态允许 `publish.json.source.type=dir` 且 `source.uri=file://packages/<brick>`。
+开发态允许 `publish.json.source.type=dir` 且 `source.uri=file://systems/brick/packages/<brick>`。
 
 流程：
 1. 读取目录中的 `manifest.json` 和 `publish.json`；
@@ -132,7 +132,7 @@ python3 tools/release_local.py --dry-run
   - slot_id=mesh.main, fallback=builtin:door.mesh.missing, expected_resource_type=mesh, missing_location=/workspace/Fate-Engine/protocol/compliance/builtin_resources.index.json
 ```
 
-最小验证夹具：`packages/door/tests/manifest.invalid.missing_builtin_mesh.json`。
+最小验证夹具：`systems/brick/packages/door/tests/manifest.invalid.missing_builtin_mesh.json`。
 
 ## 包类型矩阵（package_kind）
 
@@ -173,7 +173,7 @@ python3 tools/check_replay_matrix.py --matrix fixtures/replay/matrix_cases.json 
 
 说明：
 - 固定 `seed/recipe/lockfile`，对 `vN-1 / vN / vN+1` 存档样本批量执行迁移回放；
-- 校验 `packages/*/manifest.json` 中 `state_migration.from_previous` 与 `state_version` 声明是否自洽；
+- 校验 `systems/brick/packages/*/manifest.json` 中 `state_migration.from_previous` 与 `state_version` 声明是否自洽；
 - 输出统一 machine-readable 报告，包含每个 case 的 `summary_hash`、`migration_paths`、`failed_diff_fields`。
 
 ### 验收清单（可执行）
@@ -192,9 +192,9 @@ python3 tools/check_replay_matrix.py --matrix fixtures/replay/matrix_cases.json 
 
 第一阶段仅做“计划与元数据贯通”，不涉及真实网格处理算法；发布与复现依赖以下两类信息：
 
-- `packages/*/publish.json.pipeline.plan_id`：标识本次资产流水线计划；
-- `packages/*/publish.json.pipeline.config_hash` 与 `source_hashes`：标识策略配置与输入资源集合；
-- `packages/brick.lock.json`：锁定最终分发包版本、来源与 checksum。
+- `systems/brick/packages/*/publish.json.pipeline.plan_id`：标识本次资产流水线计划；
+- `systems/brick/packages/*/publish.json.pipeline.config_hash` 与 `source_hashes`：标识策略配置与输入资源集合；
+- `systems/brick/packages/brick.lock.json`：锁定最终分发包版本、来源与 checksum。
 
 回滚/追溯建议流程：
 1. 通过 lockfile 定位目标包版本与归档（`source.uri` + `checksum`）；
@@ -261,7 +261,7 @@ python3 tools/check_dependency_compliance.py
    ```bash
    python3 tools/release_local.py <package_dir>
    ```
-   在 `packages/<package_dir>/publish.json` 中设置：
+   在 `systems/brick/packages/<package_dir>/publish.json` 中设置：
    - `release.channel=canary`
    - `lifecycle.status=active`
 
@@ -286,6 +286,6 @@ python3 tools/check_dependency_compliance.py
 
 辅助命令：
 ```bash
-python3 tools/build_compat_matrix.py --lockfile packages/brick.lock.json --out docs/releases/compat_matrix.json
+python3 tools/build_compat_matrix.py --lockfile systems/brick/packages/brick.lock.json --out docs/releases/compat_matrix.json
 ```
 用于在 lockfile 变更后单独重建 machine-readable 兼容矩阵。

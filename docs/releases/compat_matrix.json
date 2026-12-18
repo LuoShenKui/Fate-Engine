@@ -7,21 +7,21 @@
       "package_version": "0.1.1",
       "engine": ">=0.1.0",
       "contract": "0.1",
-      "manifest": "packages/door/manifest.json"
+      "manifest": "systems/brick/packages/door/manifest.json"
     },
     {
       "package": "fate.ladder.basic",
       "package_version": "0.1.0",
       "engine": ">=0.1.0",
       "contract": "0.1",
-      "manifest": "packages/ladder/manifest.json"
+      "manifest": "systems/brick/packages/ladder/manifest.json"
     },
     {
       "package": "fate.trigger_zone.basic",
       "package_version": "0.1.0",
       "engine": ">=0.1.0",
       "contract": "0.1",
-      "manifest": "packages/trigger_zone/manifest.json"
+      "manifest": "systems/brick/packages/trigger_zone/manifest.json"
     }
   ]
 }

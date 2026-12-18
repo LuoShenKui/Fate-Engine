@@ -2,7 +2,7 @@
   "replay": {
     "seed": 123,
     "recipe": "fixtures/replay/fixed_recipe.json",
-    "lockfile": "packages/brick.lock.json"
+    "lockfile": "systems/brick/packages/brick.lock.json"
   },
   "cases": [
     {

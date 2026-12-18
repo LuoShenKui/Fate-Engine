@@ -1,0 +1,37 @@
+{
+  "asset": {
+    "id": "fate.scene.navigation.ring",
+    "version": "0.1.0",
+    "name": "Navigation Ring",
+    "type": "SceneAsset"
+  },
+  "semantic": {
+    "category": "architecture",
+    "subtype": "floor",
+    "tags": [
+      "navigation",
+      "fixture"
+    ]
+  },
+  "runtime": {
+    "format": "glb",
+    "entry": "navigation_ring.glb",
+    "sha256": "8f92e0e9711ca3ba6792c6c88ac28a5e3e3d7524521fc01f06c821a4b408942e"
+  },
+  "compatibility": {
+    "fate_asset_protocol": ">=0.1 <0.2",
+    "engine": ">=0.1.0"
+  },
+  "dependencies": [],
+  "provenance": {
+    "author": "Fate Engine",
+    "source": "fate-official"
+  },
+  "license": {
+    "id": "MIT",
+    "commercial_use": true,
+    "redistribution": true,
+    "derivatives": true,
+    "attribution": "required"
+  }
+}

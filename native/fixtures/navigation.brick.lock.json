@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "packages": [
+    {
+      "package": "fate.door.basic",
+      "version": "0.1.1",
+      "source": {
+        "type": "dir",
+        "uri": "file://../../systems/brick/packages/door"
+      },
+      "checksum": "sha256:fca3706e5dc4de68b14e00561d045d6a415c57c306a1a5fd37062441ab3b1af8",
+      "license": "MIT",
+      "compat": {
+        "engine": ">=0.1.0",
+        "contract": "0.1"
+      }
+    }
+  ]
+}

@@ -16,18 +16,18 @@ REQUIRED_SCHEMA_FILES = [
 ]
 
 REQUIRED_PACKAGE_MANIFESTS = [
-    ROOT / "packages" / "locomotion" / "manifest.json",
-    ROOT / "packages" / "pickup" / "manifest.json",
-    ROOT / "packages" / "throw" / "manifest.json",
+    ROOT / "systems" / "brick" / "packages" / "locomotion" / "manifest.json",
+    ROOT / "systems" / "brick" / "packages" / "pickup" / "manifest.json",
+    ROOT / "systems" / "brick" / "packages" / "throw" / "manifest.json",
 ]
 
 REQUIRED_UNITY_FILES = [
     ROOT / "unity" / "README.md",
-    ROOT / "unity" / "FateUnityImporter" / "Runtime" / "FateRecipeAsset.cs",
-    ROOT / "unity" / "FateUnityImporter" / "Runtime" / "FateUnityImporter.Runtime.asmdef",
-    ROOT / "unity" / "FateUnityImporter" / "Editor" / "FateUnityImporter.Editor.asmdef",
-    ROOT / "unity" / "FateUnityImporter" / "Editor" / "FateRecipeImporter.cs",
-    ROOT / "unity" / "FateUnityImporter" / "Authoring" / "FateRecipeAuthoring.cs",
+    ROOT / "unity" / "Assets" / "FateUnityImporter" / "Runtime" / "FateRecipeAsset.cs",
+    ROOT / "unity" / "Assets" / "FateUnityImporter" / "Runtime" / "FateUnityImporter.Runtime.asmdef",
+    ROOT / "unity" / "Assets" / "FateUnityImporter" / "Editor" / "FateUnityImporter.Editor.asmdef",
+    ROOT / "unity" / "Assets" / "FateUnityImporter" / "Editor" / "FateRecipeImporter.cs",
+    ROOT / "unity" / "Assets" / "FateUnityImporter" / "Authoring" / "FateRecipeAuthoring.cs",
 ]
 
 REQUIRED_METADATA_KEYS = {
@@ -56,7 +56,7 @@ class UnityWhiteboxFoundationTests(unittest.TestCase):
         self.assertEqual([], missing, f"missing unity scaffold files: {missing}")
 
     def test_ladder_manifest_declares_whitebox_metadata(self) -> None:
-        manifest_path = ROOT / "packages" / "ladder" / "manifest.json"
+        manifest_path = ROOT / "systems" / "brick" / "packages" / "ladder" / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         missing = sorted(REQUIRED_METADATA_KEYS.difference(manifest.keys()))
         self.assertEqual([], missing, f"ladder manifest missing whitebox metadata keys: {missing}")

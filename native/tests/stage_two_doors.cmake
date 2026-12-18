@@ -1,0 +1,35 @@
+file(REMOVE_RECURSE "${STAGING}")
+file(COPY "${SOURCE}/native/fixtures" DESTINATION "${STAGING}/native")
+file(COPY "${SOURCE}/systems/brick/packages/door" DESTINATION "${STAGING}/systems/brick/packages")
+file(COPY "${SOURCE}/style/profiles/anime/programmable-cel-v1.json" DESTINATION "${STAGING}/style/profiles/anime")
+set(dir "${STAGING}/native/fixtures")
+file(READ "${dir}/navigation.recipe.json" recipe)
+string(JSON recipe SET "${recipe}" steps 1
+    "{\"brick\":\"door\",\"position_meters\":[0.6,0,2.4],\"params\":{\"locked\":true}}")
+file(WRITE "${dir}/navigation.recipe.json" "${recipe}")
+if(DOOR_FEEDBACK)
+    execute_process(COMMAND "${RUNTIME}" --smoke-project-headless "${dir}/navigation.project.json"
+        RESULT_VARIABLE stock_status OUTPUT_VARIABLE stock ERROR_VARIABLE stock_error)
+    if(NOT stock_status EQUAL 0 OR NOT stock MATCHES "GPU smoke test submitted 132 frames" OR
+            stock MATCHES "Original Rust OnUsed door feedback")
+        message(FATAL_ERROR "Stock project must still run without visual feedback: ${stock}${stock_error}")
+    endif()
+    file(READ "${dir}/navigation.project.json" project)
+    string(JSON opt SET "${project}" door_use_feedback
+        "{\"version\":1,\"open_color\":[0.08,0.90,1.0],\"close_color\":[0.84,0.15,0.8],\"seconds\":0.4}")
+    file(WRITE "${dir}/door-feedback.project.json" "${opt}")
+    execute_process(COMMAND "${RUNTIME}" --smoke-project-headless "${dir}/door-feedback.project.json"
+        COMMAND_ERROR_IS_FATAL ANY)
+    string(JSON bad SET "${opt}" door_use_feedback seconds "0")
+    file(WRITE "${dir}/invalid-feedback.project.json" "${bad}")
+    execute_process(COMMAND "${RUNTIME}" --check-project "${dir}/invalid-feedback.project.json"
+        RESULT_VARIABLE code ERROR_VARIABLE error)
+    if(code EQUAL 0 OR NOT error MATCHES "Door use feedback requires")
+        message(FATAL_ERROR "Invalid feedback duration was not rejected: ${error}")
+    endif()
+    message(STATUS "Invalid feedback duration rejected; non-opted two-door stock gate unchanged.")
+    return()
+endif()
+execute_process(COMMAND "${RUNTIME}" --smoke-project-headless "${dir}/navigation.project.json" COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${TEST}" "${dir}/navigation.project.json" --two-door-staged COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${RUNTIME}" --check-world "${dir}/navigation.project.json" COMMAND_ERROR_IS_FATAL ANY)

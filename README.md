@@ -4,6 +4,10 @@
 
 Fate Engine is an experimental next-generation game engine project.
 
+## Native Runtime
+
+[Architecture and stack](docs/architecture/native-tech-stack.md) · [Build and play](native/README.md) · [Local acceptance](docs/architecture/native-room-acceptance.md)
+
 ## Phase 1 goal
 
 The first goal is intentionally simple:
@@ -62,7 +66,7 @@ See [docs/Vision.md](docs/Vision.md) for the canonical vision.
 - A normal game must be able to ignore Fate / World Will and other advanced systems entirely.
 - Phase 1 focuses on making at least one category's Starter Project genuinely complete.
 - A Starter Project must be playable, editable, and buildable — not merely an engine tech demo.
-- Unity is the current host, not the definition of Fate Engine.
+- Native Room runs independently. Unity remains a compatibility and reference host.
 - World Assets, Anime, AI, and Fate cannot replace basic game-engine capability.
 
 ## Licensing

@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "recipe": "navigation.recipe.json",
+  "brick_lockfile": "navigation.brick.lock.json",
+  "asset_manifest": "navigation.asset.json",
+  "anime_ramp_profile": "../../style/profiles/anime/programmable-cel-v1.json"
+}

@@ -1,0 +1,7 @@
+# Face Lab — Unity verification fixture
+
+1. Create a blank Unity URP project (initial baseline 2022.3 / URP 14.0.11, Linear color space). Add this package from disk using its `package.json`.
+2. Package Manager > Fate Anime Renderer > Samples > Face Lab > Import. Open an empty scene (no existing cameras), create an empty GameObject and add the `FaceLab` component. Enter Play Mode.
+3. Left card uses the generated linear face threshold field; right card uses surface normal lighting. Adjust light yaw/pitch, head yaw, softness and eye protection. Check both +/- yaw, +/- 90 pitch, centered and mirrored directions; no magenta. The planar fallback means protection fades at vertical poles. The demo does not create/edit project assets at runtime. The test cards are not a character quality test.
+4. Real character: assign a material using Fate/Anime/ProgrammableCel, import an authored map per FaceThresholdContract.md, choose Skin/Face in AnimeRampBinding, enable face threshold, assign head or alignment transform and map, and Apply. Test with an animated head, independently controlled key direction and other material slots. For profile or light changes invoke Apply again.
+5. For automated tests, add `"testables": ["com.fate.render.anime"]` to Packages/manifest.json (merge with any existing testables) and install Unity Test Framework if needed; run Edit Mode tests. Report Unity version, URP version, shader error log and screenshots. No Unity execution has been performed by the authoring environment.

@@ -11,7 +11,7 @@ import subprocess
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES_DIR = ROOT / "packages"
+PACKAGES_DIR = ROOT / "systems" / "brick" / "packages"
 DIST_DIR = ROOT / "dist"
 LOCKFILE = PACKAGES_DIR / "brick.lock.json"
 COMPAT_MATRIX_DEFAULT_REF = "docs/releases/compat_matrix.json"

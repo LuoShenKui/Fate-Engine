@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fate Anime Ramp Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "version",
+    "track",
+    "style",
+    "defaultRamp",
+    "materialOverrides"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "track": {
+      "const": "NPR_ARTISTIC"
+    },
+    "style": {
+      "const": "ANIME"
+    },
+    "defaultRamp": {
+      "$ref": "#/$defs/ramp"
+    },
+    "materialOverrides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "semantic",
+          "region",
+          "ramp"
+        ],
+        "properties": {
+          "semantic": {
+            "enum": [
+              "Skin",
+              "Hair",
+              "Eye",
+              "Cloth",
+              "Metal",
+              "Wood",
+              "Stone",
+              "Glass",
+              "Water",
+              "Vegetation",
+              "Generic"
+            ]
+          },
+          "region": {
+            "enum": [
+              "",
+              "Face",
+              "Line",
+              "Accessory"
+            ]
+          },
+          "ramp": {
+            "$ref": "#/$defs/ramp"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ramp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "colors",
+        "thresholds",
+        "softness",
+        "antialias"
+      ],
+      "properties": {
+        "colors": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "r",
+              "g",
+              "b"
+            ],
+            "properties": {
+              "r": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 4
+              },
+              "g": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 4
+              },
+              "b": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 4
+              }
+            }
+          }
+        },
+        "thresholds": {
+          "type": "array",
+          "maxItems": 7,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 1
+          }
+        },
+        "softness": {
+          "type": "array",
+          "maxItems": 7,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.5
+          }
+        },
+        "antialias": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "$comment": "Cross-field length, strictly increasing thresholds, unique semantic+region keys and Face/Skin or Line/Generic association require semantic validation."
+}
