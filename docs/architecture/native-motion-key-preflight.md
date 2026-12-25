@@ -1,0 +1,9 @@
+# Native motion-key validation before opening the runtime
+The signed native JSON motion project previously accepted distinct double-precision key timestamps that collapsed into one float32 time inside Ozz. A real revised-running clip contained 84 duplicate float32 timestamps per affected track; the project checker accepted the signed dependency but Ozz rejected runtime initialization. The repaired authoring data canonicalizes all key times in the native representation and preserves duration, original signed asset, all unrelated animation tracks and all unrelated project fields.
+
+The native project loader now rejects duplicate bone tracks, nonfinite/out-of-range/nonincreasing float32 key times and nonfinite/nonunit rotations using the same 0.002 squared-length tolerance as the runtime. Diagnostics identify the node and key index. The check happens before GPU initialization and before the editor commits an invalid revision. No shader, animation evaluation, collision, renderer, or presentation timing was changed.
+
+- Existing editor save/reopen acceptance expanded for six direct invalid signed projects (float32 collapse, negative, beyond duration, descending, nonunit quaternion, duplicate track), plus valid exact endpoint, original project/Recipe byte equality.
+- Actual previous malformed signed 25% and 50% arm trials now fail check-project with the precise float32 key diagnostic; corrected signed clips and original legal project load.
+- The selected 50% balanced-arm trial already proved 168/336 real motion, 26 independent traces and signed hair dependency safety, no hand residual or topology retreat; real max forward-reach gap reduced 0.12714m to 0.04887m. Parser-only change preserves all actual trace kinds and 56 raw actual images exactly in the original runtime and source-hidden signed independent bundle.
+- All 182 registered Linux Release JUnit passed. No claim of hardware or artist approval.

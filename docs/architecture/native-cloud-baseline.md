@@ -340,7 +340,7 @@ The native editor's character-key panel uses F12 as well as visible yaw/elevatio
 
 ### Bounded camera-dependent cheek correction
 
-A character's existing digest-verified material profile may opt one opaque Skin/Face slot with an authenticated face-field head anchor into `camera_correction`. The author supplies a one-sided bind-space cheek center, three radii, and independent signed negative/positive camera-side displacements limited to 8 mm. The original Ozz skinning is unchanged. The same vertex routine runs in color, stencil and outline, applying a smooth compact support and its normal Jacobian only to the chosen draw. The blend begins after 20 degrees, reaches the selected side by 50 degrees, and fades out near/back of the side limit. Frontal, rear, orthographic, unmarked and zero-offset paths leave the skinned input untouched. This changes neither the head joint transform nor the physics representation.
+A character's existing digest-verified material profile may opt one opaque Skin/Face slot with an authenticated face-field head anchor into `camera_correction`. The author supplies a one-sided bind-space cheek center, three radii, and independent signed negative/positive camera-side displacements limited to 8 mm. The original Ozz skinning is unchanged. The same vertex routine runs in color, stencil and outline, applying a smooth compact support and its normal Jacobian only to the chosen draw. The blend begins after 20 degrees, reaches the selected side by 50 degrees, and fades out near/back of the side limit. Frontal, rear, orthographic, unmarked and zero-offset paths leave the skinned input untouched. This changes neither the head joint transform nor the physics representation. Profiles may additionally author `"pitch": {"above_scale": 0.6, "below_scale": 1.2}`. Scales are relative to the original horizontal strength, retain the same result near level, and smoothly fade out near vertical views. Old profiles have the original exact azimuth-only behavior. Effective displacement remains bounded by 8 mm. On an already-authored facial corrective, the native Scene Hierarchy exposes **Edit camera pitch correction**, with independently bounded strengths for above and below. The action writes a new digest-verified profile next to its source, preserves cheek geometry settings, and supports returning to the original azimuth-only mode.
 
 Against the original Shino in eight perspective views and two authenticated Walk poses, left/right near views changed 279/269 pixels and room views 22/27, with no frontal/rear changes, no leakage beyond the independently marked skin neighborhood, and zero changed eye-marker pixels. Turning off either configured side removed only that side. A real original door proxy placed in front of the visible cheek hid the effect exactly, and disabling the feature restored the original render. This intentionally interior cheek patch did not change ink-only pixels; the three GPU paths use the same corrected input, but no separately visible silhouette improvement is claimed. A re-digested 20 mm displacement was refused. This proves a small authoring primitive on Linux software Vulkan, not finished anime posing or visual acceptance.
 
@@ -367,3 +367,366 @@ In an independent Linux build tree all ten Metal source headers passed. An inten
 The portable strip follows the existing `bin/`, `project/`, `bundle.json` layout. It publishes the completion manifest last. `fate_native_room --check-bundle` first verifies all declared files, including both executables, then uses the original Project decoder with a file-read gate to verify that exactly the declared project dependency set was consumed, and runs the original World Kernel check. A project reference not named in the package is blocked before reading it. The portable ordinary launch uses the same gate; a package whose completion manifest is absent does not silently start a stock room. Explicit source-mode `--check-project`/`--view-project` and the existing macOS Resources path remain separate. Portable headless Vulkan verification is available through `--smoke-bundle-headless`.
 
 The original Shino bundle contained 20 verified paths, including the actor, signed motion/material profiles, and the scene/Recipe closure. Removing or altering a motion, removing its manifest entry alone, declaring a duplicate, injecting an unused project entry, supplying an escaping path, substituting a same-bytes symlink, and removing the completion manifest were all refused with a specific reason. Restoring the bundle preserved the 132-frame native Vulkan smoke and all 18 signed look frames. Unlisted personal notes that the runtime does not read are not prohibited. This is accidental-corruption and authoring-closure verification, not cryptographic signing/authentication of the package against a person who can also modify its manifest or executable.
+
+### NPR-00: authoring character lighting
+
+The Native editor keeps the character key-light slider as a reversible preview.
+**Apply to Recipe** turns a preview into one undo/redo command for the active
+Fidelity preset; **Save** writes that command through the existing Recipe
+writer. Neither the signed Fidelity preset nor the scene key light is changed.
+The optional Recipe v1 field `actor_key_light_overrides` maps declared Fidelity
+preset IDs to finite, nonzero direction vectors. A direction-only entry keeps
+the preset's authored axes; a direction/space object overrides both, as described
+in [character key light spaces](npr-character-key-light.md). Unlisted presets
+inherit their existing values. Runtime and editor use the same loader; unsaved
+preview still flows into the editor's isolated Play copy, not the file on disk.
+
+The targeted test `fate_native_editor_actor_light_save` uses the checked-in
+skinned triangle and two signed presets. It checks dirty state, undo/redo,
+save/reload, unaffected space and preset settings, and Play copy isolation.
+It does not verify desktop input, GPU appearance, or an editor-built export.
+
+### NPR-00: first static environment import core
+
+The native edit session can snapshot a raw, self-contained static GLB (up to
+256 MiB) with explicit credit, source and license metadata. It records the
+content digest in an ordinary Scene Asset manifest and uses the same geometry
+decoder and descriptor commit path as an existing Scene Asset. Bind failure
+removes the new import files and leaves the saved project and Recipe alone.
+Opening the project does not depend on the original input file.
+
+This is the import core for the first environment only. It does not add an
+editor file picker, character import, separate mesh instances, full GLB
+material support, or export-license enforcement. The blank-project integration
+test checks invalid inputs and rollback, byte and metadata retention, and
+editor/runtime reopen after the original GLB has been deleted.
+
+A signed Face Skin slot may opt into `face_field.uv_rect` as `[min_u,min_v,max_u,max_v]` in mesh UV0. The face PNG is still a separate linear texture over the normalized rectangle; the shader mirrors only after remapping UVs, so a face in a packed character atlas can use the same authored field as a dedicated face UV island. The other UV islands use ordinary lighting (with a one-pixel transition) rather than inheriting the edge texels or face fill. Each bound is in [0,1], each extent is at least 1/4096, and omitted rectangles preserve the previous behavior. This does not remap albedo, hair or eyes, or add an authoring UI.
+
+Character inverted-hull coverage reserves stencil bit 0 only. The outline test ignores unrelated bits, and its mark must leave them untouched. The pinned bgfx backend encodes the read mask in the front state and the write mask in the back state; the other fields match for both faces. The Vulkan isolation gate writes intersecting bits in both orders and checks that a new frame clears old marks. This prepares for other effects to share the depth/stencil target; it does not yet expose eyes through bangs, assign per-actor ownership, or verify the Metal/D3D backend on hardware.
+
+The signed character material profile can declare `face_layer: "bangs_occluder"` on a textured, alpha-masked Hair slot, and `face_layer: "reveal_line"` on a textured Eye or Generic/Line alpha-blended slot. These opt-in roles are paired per character asset and require real triangles with finite UV0 for each role. Opaque eyes, full-face skin and blended rear hair are ineligible. Existing profiles still deserialize with no roles and unchanged output. The role contract is only asset metadata at this stage; it does not enable through-hair rendering. A rendering implementation must still prove projected line depth against all non-bang occluders, join only the same character's visible bangs, and keep alpha-cut holes and unrelated stencil passes unchanged.
+
+### NPR-01: opt-in eye lines beneath bangs
+
+The 1× Vulkan native viewport can replay a digest-verified character's marked
+eye/brow lines only where its marked alpha-tested bangs own the visible depth.
+The line must also pass an independent depth comparison against non-bang
+geometry. This lets an intervening wall occlude the line even when bangs remain
+the nearest visible surface. Transparent replay does not write scene depth;
+the eye-line marker and the outline mark use separate stencil bits.
+
+The ordinary Vulkan scene window submits the same prepass before its scene
+view, using a separate size-matched target. An unavailable sampleable depth
+target, unsupported backend, or multisampled editor target keeps ordinary depth
+behavior instead. The two-angle Shino regression checks role-off parity, no
+changes outside visible tagged hair, nearer wall occlusion, and six interposed
+wall depths. This is technical coverage, not approval of artistic quality,
+full-orbit temporal stability, or multiple on-screen actor ownership.
+
+The fixed-pose 360° regression reuses the same window-independent viewport and
+hard-depth attachments for 36 azimuths plus the return sample, with a small
+elevation variation. At each sample it tests the effect off, on, and off again.
+Every changed pixel must correspond to a nearer tagged bang, and the last
+sample must reproduce the first image in both modes. This gate catches stale
+stencil and depth across consecutive views; it does not test animated hair,
+measured temporal aliasing, or an artistic expectation for every angle.
+
+The orbit is repeated with an authenticated Ozz pose sampled from the
+character's motion clip. The same pose drives every depth and color pass;
+the first animated view must differ materially from its bind-pose control,
+and the same zero-leak and exact-restoration gates still apply. When the
+existing Shino Walk input is configured, the gate uses it; the standard
+authenticated Shino motion is the fallback. It does not test root motion or
+a freely controlled game character's speed.
+
+The editor displays **Eye lines through bangs (preview)** for a character with
+both verified material roles. The checkbox and Alt+E compare the same view
+without touching authoring state. Reload restores the default. This is an
+editor viewport switch; saved projects, Play and exported packages keep their
+ordinary authored defaults. The preview does not assign material roles.
+
+For a project with a verified material profile, **Scene Hierarchy** (F6) →
+**Edit eye-line materials** exposes its own eligible named front-bang and
+eye/line slots. Apply explicitly saves a new digest-addressed profile beside
+the previous one and prepares the renderer before publishing the descriptor.
+The previous profile, imported mesh, dependent textures and Recipe are not
+rewritten. Both sets may be cleared together. A project with unsaved Recipe
+edits must save or discard those edits before authoring a material revision.
+This is scoped to existing verified profiles; it does not infer material
+semantics from an arbitrary raw import or turn a mesh into a rig.
+
+### NPR-01: sampled outline continuity gate
+
+With the native test Shino and Walk inputs configured, run
+`fate_native_vulkan_outline_orbit`. It samples a full character orbit every
+2.5° plus the exact return, with linked Ozz pose samples and a small elevation
+variation. Each sample renders the room alone, the actor uninked, and the
+actor inked. The earlier outline area, exterior coverage and deep-interior
+gates apply in every sample. The technical envelope also rejects a greater
+than 20% adjacent area change in this non-occluded fixture and requires exact
+loop closure. It does not replace visual motion review, animated cloth/hair,
+or dense subpixel tests and isn't a visual-quality sign-off.
+
+The developer diagnostic `fate_native_character_render_test PROJECT.json
+--outline-subpixel` holds one authenticated Ozz pose and sweeps the camera
+over 61 tiny steps around a near-frontal close-up. It reports changes in the
+outline contribution alone (color with ink minus color without ink); this
+separates apparent movement in the whole picture from the outline itself.
+With the current Shino/Walk fixture, 4× reduced the worst one-frame RGB
+second difference from 2,118 to 1,553 but raised the aggregate normalized
+second difference from 0.00471 to 0.00521. This is not an overall anti-flicker
+win and does not justify switching the editor's default to 4×.
+
+A display-matched comparison also renders to 2× width and height without
+hardware MSAA and box-resolves the signed outline contribution. Hull widths
+scale with render resolution; output dimensions are unchanged. In the same 61
+micro-pan frames the 2× raster candidate was 0.00420114 normalized second
+difference, 1234.5 peak (1×: 0.00471219 and 2118), and mean RGB ink 177247
+(1×: 176584). This reduces the aggregate and peak but increases isolated impulses
+from 9 to 19. This is a **diagnostic**, not the production render path or an
+approval to change defaults. Next validation must retain face-layer depth,
+test other directions/camera scales and record render cost before an opt-in
+editor preview can be considered.
+
+Use `--outline-subpixel-wide` on the character Vulkan test to repeat the
+same comparison at three-quarter and profile views, varying camera distance
+and pitch as well. The receipt distinguishes how many RGB impulses occur from
+their total amplitude; a higher count does not necessarily mean a larger
+visible disturbance. Timings include readback and CPU analysis and are not
+GPU-frame-time evidence. The separate occluder diagnostic
+`--double-raster` combines matched outline width with 2× raster size and
+checks the original wall, eye-line containment, restoration and wrap gates
+before any box resolve. It is not enabled by default and does not change the
+existing required tests.
+
+### Street sample Idle/Air (NPR-10)
+- Requirement: the playable native street must not freeze in a walking pose at
+  rest, or reuse that pose during a jump. Replace the duplicate single-key
+  fixture with two distinct licensed authored rotations; preserve the original
+  Walk/Sprint bytes, Jolt movement, camera, scene and 12 Hz exposure.
+- Source: Mesh2Motion `idle-subtle.glb` and `jump-air.glb`, pinned CC0 source
+  revision 342da14956893dab0d2a4687588c2ce09f423e01. Reuse the rotation-only
+  VRM 0.x converter and original Shino mesh. The authoring tool changes only
+  the project descriptor and two signed motion files. A mismatched source
+  digest is rejected without creating a destination.
+- Functional gate: run two exact 360-frame native software Vulkan replays
+  through Idle → Move → stop → actual Jolt jump → land. Compare camera,
+  root, grounded state, motion state and published cadence exactly. Measure
+  the same skinned shoe vertices projected onto actor heading; both stable
+  idle intervals must reduce the placeholder's fore/aft toe stagger by at
+  least half. Millimeter-quantized root-relative sole samples distinguish an
+  actual animated idle from floating-point noise. Airborne mesh samples must
+  change; actual rising/landing state is required.
+- Independent delivery: stage the original native runtime and project, remove
+  the source project, verify bundle closure, replay the same test. Cold-open
+  the native editor, Play/Stop, compare original editor view and project hashes.
+- Visual review: real cloud SDL/X11 recording, not a rendered mockup. Balanced
+  standing and a distinct jumping pose are visibly better than the frozen
+  placeholder. Foot placement/contact through transitions, environment art,
+  real hardware performance and final art/product acceptance remain open.
+
+### Street surface finish (NPR-11)
+- Requirement: make the same native street read as an authored location rather
+  than a generic dark road and blank beige blocks, without trading away the
+  established collision or anime presentation.
+- `native/tools/author_street_surface_finish.py` takes the signed dressed
+  street after NPR-10. The licensed Quaternius asphalt is graded to a calmer
+  cool slate in periodic UV space; center, extended roads and junctions share
+  one exact embedded texture. Both original curb meshes share an original
+  painted tactile paving/flagstone/drain atlas, mapped across the physical
+  surfaces with repeating longitudinal UV and clamped cross-section. No
+  floating decals, changed collision shape, added physical body, or scene lamp.
+- `native/tools/verify_street_surface_finish.py` checks an exact 11-file
+  revision, unchanged original binary geometry/indices and transforms, all
+  other 41 files and signed asset references. The center orbit compares every
+  actual root, sole, camera and held-pose record; raw native frame hashes
+  and pixel comparisons verify the appearance changes. Separately run the
+  station/garden native Jolt/Recast route regression, four mood checks,
+  character comparison and relocated package smoke. Preserve source license
+  and actual original project IDs. Use the same editor Play/Stop entry point.
+- Engine binary unchanged; previous full build evidence is not a newly run
+  full suite. Scene-art acceptance remains open: architectural silhouettes,
+  road details, street furniture, signage and environmental composition need
+  further work, followed by physical hardware and product demo review.
+
+### Street shop identities and material finish (NPR-12)
+- Requirement: a coherent native anime street with readable, differentiated
+  commercial frontages, not more isolated shader toggles. The five existing
+  shop material classes receive generated painted material maps (plaster,
+  colored siding and timber). The source albedo atlas is archived in
+  `native/fixtures/street_facade_albedo_source.png`, with a pinned fingerprint
+  and no baked lighting. ImageGen was used for a strictly flat 2x2 set of ivory
+  plaster, warm beige plaster, slate horizontal siding and cedar vertical
+  siding. The authoring tool crops, re-tones and uses mirrored-repeat metre
+  UVs, rather than pasting a whole perspective scene onto a wall. Existing
+  mesh buffer prefix, indices, transforms and detail textures are retained.
+- Nine fictional shop names are rendered using a pinned Noto Sans CJK JP
+  raster font (SIL OFL; the font itself is not shipped). Signs and thin
+  façade brackets, lintels and pipes are attached to verified host elevations
+  as a signed visual-only asset. The initial native screenshot exposed
+  horizontally mirrored Japanese text, so that candidate was rejected;
+  corrected UV sign orientation is checked independently for both north and
+  south and the original fails the new negative control. Actual shallow-angle
+  window captures must show legible text on both sides. Crop/source artwork
+  is project-local generated art, not an additional CC0 dedication.
+- Reproduce the exact fixture on Linux by running
+  `python3 native/tools/author_street_facade_finish.py <surface-project> <new-project> native/fixtures/street_facade_albedo_source.png /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc`.
+  The original font SHA and source art are verified before creation.
+  `verify_street_facade_finish.py` checks the signed source, only five prior
+  files updated, 47 prior files unchanged, one extra visual-only asset,
+  exact collision/scene and a 168-frame real native orbit comparison.
+- Verify station/garden Recast/Jolt routes, the 12 Hz presentation/Idle-Air
+  and emotion-lighting controls in the same relocated package, plus real
+  editor Play/Stop. Engine executable unchanged; earlier 78/78 is not a
+  fresh full-suite result. This is improved actual scene artwork, not a
+  production art sign-off. Street-end building silhouettes, vegetation,
+  road details, camera framing and physical GPU/user acceptance remain open.
+
+### Station and skyline finish (NPR-13)
+- Requirements: the street-end station and its distant elevations must be
+  identifiable native art, not blank building blocks; the station is still
+  visibly and physically closed. No new route or physical obstacle is implied.
+- `author_street_station_finish.py` reuses the pinned generated albedo for
+  station plaster/wood, paints opaque window interiors and reflections, adds
+  original fictional Aoba-cho station, guide and closed-entrance signs, canopy
+  underside finish and wall fixtures, and 63 painted skyline planes mounted on
+  verified existing building faces. Window textures are bound to actual glass
+  primitives; the existing original vertex/index bytes and all placements
+  remain intact. New detail is signed visual-only; no change to physical routes.
+- `verify_street_station_finish.py` checks just 3 prior files changed, 51 prior
+  files unchanged and one extra signed visual-only mesh. Exact 168-frame
+  385-degree center orbit and pixel evidence, actual station/garden navigation,
+  plus a second near-station diagnostic with identical spawn (16.80, .10, 0)
+  and sustained east input, comparing root/camera/pose/grounding frame-for-
+  frame. The player must remain blocked at the original station wall (x≈18.27 m).
+  Check the three west-facing sign UVs independently; real window captures
+  must show readable text.
+- Actual shallow follow-camera captures are evidence of the revised street
+  and separately marked near-station diagnostic. Runtime binary is unchanged;
+  the prior 78/78 is not a fresh suite run. Full scene art, physical hardware,
+  usability and product acceptance remain open. In moving shots the
+  minified lettering/window detail can still alias: existing static scene
+  texture upload currently creates mip level zero even for declared glTF
+  mipmapped samplers. Treat this as a rendering-quality follow-up rather
+  than hiding it with lower-detail art or claiming anti-flicker sign-off.
+
+### Static scene texture minification (NPR-14)
+- Actual issue: in the dressed station view, subpixel lettering/patterns
+  shimmer as the camera moves. Static material upload previously discarded
+  glTF minification mip semantics and allocated only level zero.
+- Follow [Khronos glTF 2.0 sampler sections 3.8.4 and 5.26](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#samplers):
+  six explicit min filters, independent nearest/linear mip choice, unchanged
+  magnification and wrapping. Unspecified filtering retains the prior
+  implementation default (linear level zero); explicit invalid filters are
+  rejected. Static MASK handling remains the prior fallback, character
+  skin/hair sampling and the coverage-preserving hair chain are untouched.
+- Allocate the exact RGBA8 chain size under the existing aggregate scene GPU
+  budget; fail rather than silently substitute a different filter if it cannot
+  fit. Level zero byte-identical. Area-weighted odd/NPOT footprints operate
+  in linear sRGB light; straight-alpha BLEND uses premultiplied area averaging
+  and unpremultiplication, OPAQUE ignores alpha when averaging RGB. Cache
+  separately by encoded shared image and no-mip / opaque-mip / blended-mip
+  policy. Nearest vs linear mip selection stays in the draw sampler.
+- CPU regression: six enum values and malformed filter, exact packed size
+  and budget, odd dimensions, black/white sRGB average of 188, no invisible
+  chroma contamination of alpha blend, correct opaque RGB despite alpha.
+  Vulkan regression: the same embedded image in simultaneous no-mip and mip
+  ranges matches separate control renderers for all 2,704 sampled pixels;
+  eight subpixel camera phases gave temporal RGB delta 105,570 → 0 on the
+  deliberately under-sampled checker. Magnified color texture exact; actual
+  RGBA opaque mip sample (128,128,0) and BLEND sample over blue (128,0,127).
+  The no-mip same-geometry negative shows flicker. This is functional
+  anti-alias verification, not a guarantee about every atlas at every LOD.
+- Compare the real same source street with previous binary and new renderer:
+  full native moving orbit, station entrance/route collision, all mood and
+  animation gates, independent dependency closure and native editor Play/Stop.
+  Review actual signs at walking distance. Do not claim visual or physical
+  hardware/product acceptance from synthetic minification alone.
+
+### Optional authored follow camera lens
+
+A Recipe with a player spawn can specify exactly three numeric fields in
+`follow_camera`: `yaw_degrees` (-180..180), `pitch_degrees` (0.18..1.05
+radians expressed in degrees), and `boom_meters` (0.95..7.2).
+Missing configuration preserves the runtime's original starting lens.
+Invalid or incomplete settings fail normal project loading. The native
+editor's Follow Camera dialog makes a reversible Recipe edit: Apply
+previews the next Play, Save writes the Recipe, and Use engine default
+removes the override. Runtime mouse orbit, wheel zoom, and face inspection
+are transient and do not write the Recipe. Keep the starting lens separate
+from the scene's art and actor lighting; it must not affect Jolt world-space
+movement or pose cadence when given the same world-space input.
+
+The licensed street sample can be copied into a review candidate with
+`native/tools/author_street_follow_camera.py`. Its 90-degree yaw and
+11-degree pitch are authored composition settings, not universal engine defaults.
+
+### Optional player spawn bearing
+
+`player_spawn_facing_degrees` is an optional Recipe scalar in -180..180,
+requiring a player spawn. 0 means world +Z; +90 means world +X.
+The model-local yaw is resolved through the same forward-axis convention
+as actual movement; a camera orbit does not rotate a stationary actor.
+Once speed is greater than the existing locomotion threshold, measured
+world velocity determines facing exactly as before. Snapshot restoration
+continues to restore the checkpoint's facing, rather than reapplying
+the authored starting bearing. The Player Facing dialog is a reversible
+Recipe transaction independent of the authored Follow Camera.
+
+### Street visual-only asset acceptance
+
+The flower shop pass retains the original collision even where its early
+cuboid flower props are no longer visible: the existing unindexed triangles
+are partitioned only at contiguous ranges, using the original POSITION
+bytes and accessor order. Exactly 504 blockout triangles per row are assigned
+a fully transparent BLEND material; shared awning and storefront surfaces
+keep their original materials. New chamfered planters and independently
+oriented modeled petals/leaves are a CC0 GLB `visual_only` instance.
+They are editable in the native scene, not a separate demo or collision
+replacement. The high-detail asset has 31,624 triangles; LOD/performance
+on physical devices remains a separate gate.
+
+For any subsequent presentation-only street revision, opt in to
+`FATE_NATIVE_VISUAL_CONTROL` and `FATE_NATIVE_VISUAL_CANDIDATE` for a
+native collision-equivalence test. It compares decoded collision position,
+triangle and partition arrays, the center path, all four station/garden
+round trips and Recast routes. The paired native Vulkan helper
+`native/tools/verify_street_visual_asset_pair.py` checks identical camera,
+sole, root, pose cadence traces with walk, sprint, all mood cycling and
+F10 A/B/A. Those do not certify final artistic quality or physical GPU
+performance.
+
+### Small-street road dressing
+
+`native/tools/author_street_road_detail.py` adds a separate CC0 visual-only
+native static asset: painted roadside lines (not a center traffic divider),
+three local four-leaf cast-iron manhole motifs, three muted patch repairs
+with the source asphalt UV phase, and four flush drain plates. All overlay
+points and triangle centroids are sampled against the actual original
+imported and extension road triangles; no intersection or curb is touched.
+The final asset uses 498 triangles. An initial layered manhole mesh with
+2,022 total triangles was rejected after low-angle review: small concentric
+details were visibly stippled. The replacement is a single planar disk with
+mipmapped painted albedo instead of stacked submillimetre ring geometry.
+This is deliberately a presentation asset; collisions and navigation are
+validated by the visual-equivalence gate rather than adding a second road.
+
+### Native docked workspace
+
+For a normal desktop viewport the native editor now starts with a real
+dockspace, a searchable Scene Hierarchy and a separate Inspector.
+At 900–1499 px it uses a stacked sidebar to preserve the scene viewport;
+at 1500+ px with adequate height it uses a left hierarchy, central scene
+and right inspector. Narrow startup keeps the compact fallback; an
+untouched default layout adapts when crossing size thresholds. Intentional
+undocking or panel closing stops automatic rearrangement. Reset layout
+explicitly restores the default. These are live ImGui windows, not a static
+preview or a second scene editor. Existing instance transforms, material
+and collision operations continue through NativeEditSession; layout/filter
+are transient UI state, not Recipe data. The inspector opens on original
+asset selection. A new pinned real-street Vulkan test drives SDL filtering,
+selection, dock layout and responsive resizing. The existing compact
+viewport, gizmo, save/reload and gameplay tests remain in the suite.
+Cold start still uses the default workspace; durable per-project window
+layout and a smoother Open Project workflow are subsequent editor work.

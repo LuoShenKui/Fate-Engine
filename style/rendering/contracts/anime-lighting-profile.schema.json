@@ -68,11 +68,9 @@
             ]
           },
           "region": {
-            "enum": [
-              "",
-              "Face",
-              "Line",
-              "Accessory"
+            "oneOf": [
+              {"enum": ["", "Face", "Line", "Accessory"]},
+              {"type": "string", "pattern": "^Artist\\.[A-Za-z][A-Za-z0-9_-]{0,23}(?![\\s\\S])", "maxLength": 31}
             ]
           },
           "response": {

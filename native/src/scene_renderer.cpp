@@ -1,7 +1,9 @@
 #include "scene_renderer.h"
 
 #include "scene_geometry.h"
+#include "native_window.h"
 #include "player_dimensions.h"
+#include "stereo_inspection_camera.h"
 
 #include <bx/math.h>
 
@@ -11,26 +13,89 @@
 #include <span>
 #include <iterator>
 #include <limits>
+#include <iostream>
+#include <unordered_map>
+#include <type_traits>
 
 #ifdef FATE_NATIVE_GEOMETRY_SHADERS
 #include "fs_geometry.h"
 #include "vs_geometry.h"
+#include "fs_static_texture.h"
+#include "vs_static_texture.h"
+#include "vs_scene_shadow_depth.h"
+#include "fs_scene_shadow_depth.h"
+#include "vs_scene_shadow_flat.h"
+#include "fs_scene_shadow_flat.h"
+#include "vs_scene_shadow_texture.h"
+#include "fs_scene_shadow_texture.h"
 #include "fs_outline.h"
 #include "vs_outline.h"
+#include "vs_motion_smear.h"
+#include "fs_motion_smear.h"
+#include "vs_sprint_ribbon.h"
+#include "fs_sprint_ribbon.h"
+#include "vs_scene_resolve.h"
+#include "fs_scene_resolve.h"
 #endif
+
+bgfx::TextureHandle UploadSceneSrgb(std::span<const std::uint8_t>,std::size_t&,bool,bool);
 
 namespace
 {
-constexpr bgfx::ViewId window_view = 0;
-constexpr bgfx::ViewId probe_view = 1;
-constexpr bgfx::ViewId copy_view = 2;
+constexpr bgfx::ViewId viewport_occluder_view = 2;
+// All existing presentation and readback view ids keep their relative order.
+constexpr bgfx::ViewId peer_shadow_view = 29, scene_shadow_view = 30, actor_shadow_view = 31;
+// Keep window occluders/editor/blits in their previous relative order.
+void OrderShadowViews()
+{
+    if (bgfx::getCaps()->limits.maxViews>actor_shadow_view)
+    {
+        std::array<bgfx::ViewId,actor_shadow_view+1> order{};
+        order[0]=scene_shadow_view; order[1]=actor_shadow_view; order[2]=peer_shadow_view;
+        for (bgfx::ViewId i=3;i<=actor_shadow_view;++i) order[i]=i-3;
+        bgfx::setViewOrder(0,static_cast<std::uint16_t>(order.size()),order.data());
+    }
+    else
+    {
+        std::array<bgfx::ViewId,scene_shadow_view+1> order{};
+        order[0]=scene_shadow_view;
+        for (bgfx::ViewId i=1;i<=scene_shadow_view;++i) order[i]=i-1;
+        bgfx::setViewOrder(0,static_cast<std::uint16_t>(order.size()),order.data());
+    }
+}
+constexpr bgfx::ViewId probe_view = 6;
+constexpr bgfx::ViewId copy_view = 7;
+constexpr bgfx::ViewId owned_pair_secondary_view=17,owned_pair_window_secondary_view=18;
+constexpr std::array<bgfx::ViewId,2> stereo_peer_depth_views{19,20};
+void OrderOwnedPairViews()
+{
+    // Preserve original shadow-first and all existing view relative order,
+    // except insert the second hard-depth dependency immediately before color.
+    std::array<bgfx::ViewId,actor_shadow_view+1> order{};
+    std::size_t n=0;order[n++]=scene_shadow_view;order[n++]=actor_shadow_view;order[n++]=peer_shadow_view;
+    for(bgfx::ViewId id=0;id<scene_shadow_view;++id)
+    {
+        if(id==owned_pair_secondary_view||id==owned_pair_window_secondary_view||id==peer_shadow_view||
+            id==stereo_peer_depth_views[0]||id==stereo_peer_depth_views[1])continue;
+        if(id==NativeWindowSceneView)order[n++]=owned_pair_window_secondary_view;
+        if(id==SceneRenderer::viewport_view)order[n++]=owned_pair_secondary_view;
+        if(id==SceneRenderer::stereo_scene_views[0])order[n++]=stereo_peer_depth_views[0];
+        if(id==SceneRenderer::stereo_scene_views[1])order[n++]=stereo_peer_depth_views[1];
+        order[n++]=id;
+    }
+    bgfx::setViewOrder(0,static_cast<std::uint16_t>(n),order.data());
+}
 constexpr std::uint64_t color_writes = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A;
 constexpr std::array<float, 4> outline_color{0.05F, 0.02F, 0.09F, 1.0F};
 constexpr std::array<float, 4> floor_color{0.125F, 0.75F, 0.5F, 1.0F};
 
-bgfx::VertexBufferHandle UploadTriangles(std::span<const float> positions, std::span<const int> indices)
+template<bool Textured=false,class OnTriangle>
+bgfx::VertexBufferHandle UploadTriangles(std::span<const float> positions, std::span<const int> indices,
+    OnTriangle&& on_triangle)
 {
-    struct Vertex { bx::Vec3 position; bx::Vec3 normal; };
+    struct FlatVertex { bx::Vec3 position; bx::Vec3 normal; };
+    struct TexturedVertex { bx::Vec3 position; bx::Vec3 normal; std::array<float,2> uv; };
+    using Vertex=std::conditional_t<Textured,TexturedVertex,FlatVertex>;
     if (indices.size() > std::numeric_limits<std::uint32_t>::max() / sizeof(Vertex))
     {
         return BGFX_INVALID_HANDLE;
@@ -50,8 +115,16 @@ bgfx::VertexBufferHandle UploadTriangles(std::span<const float> positions, std::
         const auto cross = bx::cross(bx::sub(b, a), bx::sub(c, a));
         if (bx::dot(cross, cross) > 1e-12F)
         {
+            const auto* uv=on_triangle(i,static_cast<std::uint32_t>(vertices.size()));
             const auto normal = bx::normalize(cross);
-            vertices.insert(vertices.end(), {{a, normal}, {b, normal}, {c, normal}});
+            if constexpr (Textured)
+            {
+                constexpr std::array<float,2> none{};
+                vertices.insert(vertices.end(), {{a, normal,uv ? uv[0] : none},
+                    {b, normal,uv ? uv[1] : none}, {c, normal,uv ? uv[2] : none}});
+            }
+            else
+                vertices.insert(vertices.end(), {{a, normal},{b, normal},{c, normal}});
         }
     }
     if (vertices.empty())
@@ -60,7 +133,9 @@ bgfx::VertexBufferHandle UploadTriangles(std::span<const float> positions, std::
     }
     bgfx::VertexLayout layout;
     layout.begin().add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float)
-        .add(bgfx::Attrib::Normal, 3, bgfx::AttribType::Float).end();
+        .add(bgfx::Attrib::Normal, 3, bgfx::AttribType::Float);
+    if constexpr (Textured) layout.add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float);
+    layout.end();
     return bgfx::createVertexBuffer(bgfx::copy(vertices.data(),
         static_cast<std::uint32_t>(vertices.size() * sizeof(Vertex))), layout);
 }
@@ -68,15 +143,55 @@ bgfx::VertexBufferHandle UploadTriangles(std::span<const float> positions, std::
 
 SceneRenderer::~SceneRenderer()
 {
+    if (bgfx::isValid(pair_primary_depth_.Framebuffer())) bgfx::resetView(13);
+    if (bgfx::isValid(pair_secondary_depth_.Framebuffer())) bgfx::resetView(14);
+    if (pair_view_submitted_) bgfx::resetView(actor_pair_scene_view);
+    if(owned_pair_view_submitted_)bgfx::resetView(owned_pair_secondary_view);
+    if(owned_pair_window_submitted_)bgfx::resetView(owned_pair_window_secondary_view);
+    if(stereo_owned_pair_submitted_)for(auto v:stereo_peer_depth_views)bgfx::resetView(v);
+    if(owned_pair_view_submitted_||owned_pair_window_submitted_||stereo_owned_pair_submitted_)OrderShadowViews();
+    if (bgfx::isValid(window_character_occlusion_.Framebuffer()))
+        bgfx::resetView(NativeWindowOccluderView);
+    if (bgfx::isValid(character_occlusion_.Framebuffer()))
+        bgfx::resetView(viewport_occluder_view);
+    if(stereo_pair_submitted_)
+        for(unsigned i=0;i<2;++i)
+        {bgfx::resetView(stereo_scene_views[i]);bgfx::resetView(stereo_occluder_views[i]);}
+    if(stereo_composite_submitted_)bgfx::resetView(12);
     // The asynchronous readback must finish before its destination is destroyed.
     while (readback_frame_ != UINT32_MAX && current_frame_ < readback_frame_)
     {
         current_frame_ = bgfx::frame();
     }
+    if (bgfx::isValid(scene_shadow_target_.Framebuffer()))
+    {
+        bgfx::resetView(scene_shadow_view);
+        if (bgfx::isValid(actor_shadow_target_.Framebuffer())) bgfx::resetView(actor_shadow_view);
+        if (bgfx::isValid(peer_shadow_target_.Framebuffer())) bgfx::resetView(peer_shadow_view);
+        bgfx::setViewOrder(0,bgfx::getCaps()->limits.maxViews>actor_shadow_view ?
+            actor_shadow_view+1 : scene_shadow_view+1,nullptr);
+    }
+    for (const auto program : {scene_shadow_depth_program_,scene_shadow_flat_program_,scene_shadow_texture_program_})
+        if (bgfx::isValid(program)) bgfx::destroy(program);
+    for (const auto uniform : {scene_shadow_sampler_,scene_shadow_matrix_,scene_shadow_params_,scene_shadow_tint_,scene_shadow_map_,
+        actor_shadow_sampler_,actor_shadow_matrix_,actor_shadow_map_,peer_shadow_sampler_,peer_shadow_matrix_,peer_shadow_map_})
+        if (bgfx::isValid(uniform)) bgfx::destroy(uniform);
+    if (scene_resolve_submitted_) bgfx::resetView(resolve_view);
+    if (bgfx::isValid(window_supersample_target_.Framebuffer())) bgfx::resetView(viewport_view);
+    if (bgfx::isValid(scene_resolve_program_)) bgfx::destroy(scene_resolve_program_);
+    if (bgfx::isValid(scene_resolve_sampler_)) bgfx::destroy(scene_resolve_sampler_);
+    if (bgfx::isValid(scene_resolve_size_)) bgfx::destroy(scene_resolve_size_);
     if (bgfx::isValid(readback_)) bgfx::destroy(readback_);
     if (bgfx::isValid(program_)) bgfx::destroy(program_);
+    if (bgfx::isValid(static_blend_)) bgfx::destroy(static_blend_);
+    if (bgfx::isValid(static_texture_program_)) bgfx::destroy(static_texture_program_);
+    if (bgfx::isValid(static_albedo_)) bgfx::destroy(static_albedo_);
+    for (auto image : static_images_) if (bgfx::isValid(image)) bgfx::destroy(image);
     if (bgfx::isValid(outline_program_)) bgfx::destroy(outline_program_);
-    for (const auto uniform : {geometry_color_, ramp_colors_, ramp_stops_, ramp_light_, ramp_options_, outline_viewport_, outline_ink_})
+    if (bgfx::isValid(ribbon_program_)) bgfx::destroy(ribbon_program_);
+    if (bgfx::isValid(smear_program_)) bgfx::destroy(smear_program_);
+    for (const auto uniform : {geometry_color_, ramp_colors_, ramp_stops_, ramp_light_, ramp_options_,
+        outline_viewport_, outline_ink_, smear_head_, smear_tail_, smear_side_, smear_paint_})
     {
         if (bgfx::isValid(uniform)) bgfx::destroy(uniform);
     }
@@ -84,11 +199,12 @@ SceneRenderer::~SceneRenderer()
     if (bgfx::isValid(vertices_)) bgfx::destroy(vertices_);
 }
 
-bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels)
+bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels, bool allow_empty)
 {
 #ifndef FATE_NATIVE_GEOMETRY_SHADERS
     (void)geometry;
     (void)verify_pixels;
+    (void)allow_empty;
     return false;
 #else
     const auto create_program = [](const auto& vertex, const auto& fragment)
@@ -104,7 +220,30 @@ bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels
         return bgfx::createProgram(vs, fs, true);
     };
     program_ = create_program(vs_geometry, fs_geometry);
+    scene_shadow_depth_program_=create_program(vs_scene_shadow_depth,fs_scene_shadow_depth);
+    scene_shadow_flat_program_=create_program(vs_scene_shadow_flat,fs_scene_shadow_flat);
+    scene_shadow_texture_program_=create_program(vs_scene_shadow_texture,fs_scene_shadow_texture);
+    scene_shadow_sampler_=bgfx::createUniform("s_sceneShadowDepth",bgfx::UniformType::Sampler);
+    scene_shadow_matrix_=bgfx::createUniform("u_sceneShadowMatrix",bgfx::UniformType::Mat4);
+    scene_shadow_params_=bgfx::createUniform("u_sceneShadowParams",bgfx::UniformType::Vec4);
+    scene_shadow_tint_=bgfx::createUniform("u_sceneShadowTint",bgfx::UniformType::Vec4);
+    scene_shadow_map_=bgfx::createUniform("u_sceneShadowMap",bgfx::UniformType::Vec4);
+    actor_shadow_sampler_=bgfx::createUniform("s_actorShadowDepth",bgfx::UniformType::Sampler);
+    actor_shadow_matrix_=bgfx::createUniform("u_actorShadowMatrix",bgfx::UniformType::Mat4);
+    actor_shadow_map_=bgfx::createUniform("u_actorShadowMap",bgfx::UniformType::Vec4);
+    peer_shadow_sampler_=bgfx::createUniform("s_peerShadowDepth",bgfx::UniformType::Sampler);
+    peer_shadow_matrix_=bgfx::createUniform("u_peerShadowMatrix",bgfx::UniformType::Mat4);
+    peer_shadow_map_=bgfx::createUniform("u_peerShadowMap",bgfx::UniformType::Vec4);
     outline_program_ = create_program(vs_outline, fs_outline);
+    ribbon_program_ = create_program(vs_sprint_ribbon, fs_sprint_ribbon);
+    scene_resolve_program_=create_program(vs_scene_resolve,fs_scene_resolve);
+    scene_resolve_sampler_=bgfx::createUniform("s_sceneResolve",bgfx::UniformType::Sampler);
+    scene_resolve_size_=bgfx::createUniform("u_sceneResolveSize",bgfx::UniformType::Vec4);
+    smear_program_ = create_program(vs_motion_smear, fs_motion_smear);
+    smear_head_=bgfx::createUniform("u_smearHead",bgfx::UniformType::Vec4);
+    smear_tail_=bgfx::createUniform("u_smearTail",bgfx::UniformType::Vec4);
+    smear_side_=bgfx::createUniform("u_smearSide",bgfx::UniformType::Vec4);
+    smear_paint_=bgfx::createUniform("u_smearPaint",bgfx::UniformType::Vec4);
     outline_viewport_ = bgfx::createUniform("u_outlineViewport", bgfx::UniformType::Vec4);
     outline_ink_ = bgfx::createUniform("u_outlineInk", bgfx::UniformType::Vec4);
     geometry_color_ = bgfx::createUniform("u_geometryColor", bgfx::UniformType::Vec4);
@@ -113,8 +252,114 @@ bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels
     ramp_stops_ = bgfx::createUniform("u_rampStops", bgfx::UniformType::Vec4, 7);
     ramp_light_ = bgfx::createUniform("u_rampLight", bgfx::UniformType::Vec4);
     ramp_options_ = bgfx::createUniform("u_rampOptions", bgfx::UniformType::Vec4);
-    vertices_ = UploadTriangles(geometry.positions, geometry.triangles);
-    if (!bgfx::isValid(program_) || !bgfx::isValid(outline_program_) || !bgfx::isValid(vertices_) ||
+    std::size_t shadow_range_end=0;
+    for (const auto& range:geometry.no_scene_shadow)
+    {
+        if (range.first_index<shadow_range_end || range.first_index>=range.end_index ||
+            range.end_index>geometry.triangles.size() || range.first_index%3 || range.end_index%3)
+            return false;
+        shadow_range_end=range.end_index;
+    }
+    const bool blank = allow_empty && !verify_pixels && geometry.positions.empty() && geometry.triangles.empty();
+    if (!blank)
+    {
+        std::array<std::unordered_map<const SceneGeometry::EmbeddedImage*,bgfx::TextureHandle>,3> textures;
+        if (!geometry.texture_ranges.empty())
+        {
+            static_texture_program_=create_program(vs_static_texture,fs_static_texture);
+            static_albedo_=bgfx::createUniform("s_staticAlbedo",bgfx::UniformType::Sampler);
+            static_blend_=bgfx::createUniform("u_staticBlend",bgfx::UniformType::Vec4);
+            if (!bgfx::isValid(static_texture_program_) || !bgfx::isValid(static_albedo_) || !bgfx::isValid(static_blend_)) return false;
+            std::size_t gpu_budget=128U*1024U*1024U;
+            for (const auto& span : geometry.texture_ranges)
+            {
+                if (!span.image || !span.corners || span.paint.first_index>span.paint.end_index ||
+                    span.paint.end_index>geometry.triangles.size() ||
+                    span.paint.first_index%3 || span.paint.end_index%3 ||
+                    span.corners->size()!=span.paint.end_index-span.paint.first_index) return false;
+                auto& cache=textures[span.mipmaps ? (span.paint.blended ? 2 : 1) : 0];
+                if (cache.contains(span.image.get())) continue;
+                if (textures[0].size()+textures[1].size()+textures[2].size()>=1024) return false;
+                const auto uploaded=UploadSceneSrgb(span.image->bytes,gpu_budget,span.mipmaps,span.paint.blended);
+                if (!bgfx::isValid(uploaded)) return false;
+                cache.emplace(span.image.get(),uploaded);
+                static_images_.push_back(uploaded);
+            }
+        }
+        auto range=geometry.color_ranges.begin();
+        auto texture=geometry.texture_ranges.begin();
+        auto noncaster=geometry.no_scene_shadow.begin();
+        const auto paint_triangle=[&](std::size_t index,std::uint32_t vertex) -> const std::array<float,2>* {
+                while (range!=geometry.color_ranges.end() && index>=range->end_index) ++range;
+                while (texture!=geometry.texture_ranges.end() && index>=texture->paint.end_index) ++texture;
+                auto color=floor_color;
+                bgfx::TextureHandle image=BGFX_INVALID_HANDLE;
+                std::uint32_t sampler=0;
+                const std::array<float,2>* uv=nullptr;
+                const SceneGeometry::ColorRange* paint=nullptr;
+                if (texture!=geometry.texture_ranges.end() && index>=texture->paint.first_index)
+                {
+                    paint=&texture->paint;
+                    image=textures[texture->mipmaps ? (texture->paint.blended ? 2 : 1) : 0].at(texture->image.get());
+                    uv=texture->corners->data()+(index-texture->paint.first_index);
+                    using Wrap=SceneGeometry::Wrap;
+                    if (texture->u==Wrap::Clamp) sampler|=BGFX_SAMPLER_U_CLAMP;
+                    if (texture->u==Wrap::Mirror) sampler|=BGFX_SAMPLER_U_MIRROR;
+                    if (texture->v==Wrap::Clamp) sampler|=BGFX_SAMPLER_V_CLAMP;
+                    if (texture->v==Wrap::Mirror) sampler|=BGFX_SAMPLER_V_MIRROR;
+                    if (texture->nearest_min) sampler|=BGFX_SAMPLER_MIN_POINT;
+                    if (texture->nearest_mag) sampler|=BGFX_SAMPLER_MAG_POINT;
+                    if (texture->nearest_mip) sampler|=BGFX_SAMPLER_MIP_POINT;
+                }
+                else if (range!=geometry.color_ranges.end() && index>=range->first_index)
+                    paint=&*range;
+                const bool background=geometry.background && geometry.background->ContainsTriangle(index);
+                const bool blend=paint && paint->blended;
+                while (noncaster!=geometry.no_scene_shadow.end() && index>=noncaster->end_index) ++noncaster;
+                const bool casts_scene_shadow=noncaster==geometry.no_scene_shadow.end() ||
+                    index<noncaster->first_index;
+                if (!blend && !background && casts_scene_shadow)
+                    for (std::size_t c=0;c<3;++c)
+                    {
+                        const auto p=static_cast<std::size_t>(geometry.triangles[index+c])*3;
+                        if (!scene_shadow_bounds_) scene_shadow_bounds_={
+                            geometry.positions[p],geometry.positions[p+1],geometry.positions[p+2],
+                            geometry.positions[p],geometry.positions[p+1],geometry.positions[p+2]};
+                        for (std::size_t axis=0;axis<3;++axis)
+                        {
+                            (*scene_shadow_bounds_)[axis]=std::min((*scene_shadow_bounds_)[axis],geometry.positions[p+axis]);
+                            (*scene_shadow_bounds_)[axis+3]=std::max((*scene_shadow_bounds_)[axis+3],geometry.positions[p+axis]);
+                        }
+                    }
+                if (paint)
+                {
+                    std::ranges::copy(paint->linear_rgb,color.begin());
+                    color[3]=paint->alpha;
+                }
+                const bool start=static_color_draws_.empty() || static_color_draws_.back().color!=color ||
+                    static_color_draws_.back().texture.idx!=image.idx || static_color_draws_.back().sampler!=sampler ||
+                    static_color_draws_.back().blended!=blend || static_color_draws_.back().background!=background ||
+                    static_color_draws_.back().casts_scene_shadow!=casts_scene_shadow ||
+                    (blend && index==paint->first_index);
+                if (start)
+                    static_color_draws_.push_back({vertex,0,color,image,sampler,blend,background,casts_scene_shadow});
+                auto& batch=static_color_draws_.back();
+                if (blend)
+                    for (std::size_t c=0;c<3;++c)
+                    {
+                        const auto point=static_cast<std::size_t>(geometry.triangles[index+c])*3;
+                        for (std::size_t a=0;a<3;++a) batch.centroid[a]+=geometry.positions[point+a];
+                    }
+                batch.count+=3;
+                return uv;
+        };
+        vertices_=textures.empty() ? UploadTriangles(geometry.positions,geometry.triangles,paint_triangle)
+            : UploadTriangles<true>(geometry.positions,geometry.triangles,paint_triangle);
+        for (auto& batch:static_color_draws_)
+            if (batch.blended)
+                for (auto& axis:batch.centroid) axis/=batch.count;
+    }
+    if (!bgfx::isValid(program_) || !bgfx::isValid(outline_program_) || (!blank && !bgfx::isValid(vertices_)) ||
         !bgfx::isValid(outline_viewport_) || !bgfx::isValid(outline_ink_) ||
         !bgfx::isValid(geometry_color_) || !bgfx::isValid(ramp_colors_) ||
         !bgfx::isValid(ramp_stops_) || !bgfx::isValid(ramp_light_) || !bgfx::isValid(ramp_options_))
@@ -122,10 +367,12 @@ bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels
         return false;
     }
 
-    std::array<float, 3> minimum{geometry.positions[0], geometry.positions[1], geometry.positions[2]};
-    auto maximum = minimum;
+    std::array<float, 3> minimum = blank ? std::array{-5.F,0.F,-5.F} :
+        std::array{geometry.positions[0],geometry.positions[1],geometry.positions[2]};
+    auto maximum = blank ? std::array{5.F,0.F,5.F} : minimum;
     for (std::size_t i = 0; i < geometry.positions.size(); ++i)
     {
+        if (geometry.background && geometry.background->ContainsComponent(i)) continue;
         auto& low = minimum[i % 3];
         auto& high = maximum[i % 3];
         low = std::min(low, geometry.positions[i]);
@@ -136,7 +383,7 @@ bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels
     far_plane_ = (maximum[1] - minimum[1]) + 2.0F * half_extent_;
     bx::mtxLookAt(view_, {center.x, maximum[1] + half_extent_, center.z}, center, {0, 0, 1});
 
-    bgfx::setViewMode(window_view, bgfx::ViewMode::Sequential);
+    bgfx::setViewMode(NativeWindowSceneView, bgfx::ViewMode::Sequential);
     if (!verify_pixels)
     {
         return true;
@@ -161,10 +408,46 @@ bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels
 
 bool SceneRenderer::SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player)
 {
+    motion_smear_.reset();
     character_position_ = position;
     character_represents_player_ = represents_player;
     draw_character_ = character_.Initialize(asset);
     return draw_character_;
+}
+
+bool SceneRenderer::SetAdditionalActor(const SkinnedCharacter& asset,std::array<float,3> position,float yaw)
+{
+    if(!draw_character_||additional_actor_||!std::isfinite(yaw)||
+        !std::ranges::all_of(position,[](float v){return std::isfinite(v);}))return false;
+    auto actor=std::make_unique<CharacterGpu>();
+    if(!actor->Initialize(asset))return false;
+    additional_actor_=std::move(actor);
+    additional_binding_={additional_actor_.get(),position,yaw,true,true};
+    return true;
+}
+bool SceneRenderer::SetAdditionalActorPose(std::span<const CharacterMatrix> pose)
+{
+    return additional_actor_&&additional_actor_->Update(pose);
+}
+bool SceneRenderer::SetAdditionalActorPoseExpression(std::span<const CharacterMatrix> pose,
+    std::span<const CharacterExpressionAmount> mix)
+{
+    return additional_actor_&&additional_actor_->UpdatePoseExpression(pose,mix);
+}
+bool SceneRenderer::SetAdditionalActorGarmentSimulation(std::size_t contact,std::span<const std::array<float,3>> positions)
+{
+    return additional_actor_&&additional_actor_->SetGarmentSimulation(contact,positions);
+}
+bool SceneRenderer::PlaceAdditionalActor(std::array<float,3> position,float yaw)
+{
+    if(!additional_actor_||!std::isfinite(yaw)||!std::ranges::all_of(position,[](float v){return std::isfinite(v);}))
+        return false;
+    additional_binding_.position=position;additional_binding_.yaw=yaw;return true;
+}
+void SceneRenderer::SetAdditionalActorExposure(std::array<float,3> rgb)
+{
+    if(additional_actor_&&std::ranges::all_of(rgb,[](float v){return std::isfinite(v)&&v>=0.F&&v<=2.F;}))
+        additional_actor_->SetExposure(rgb);
 }
 
 void SceneRenderer::PlaceCharacter(std::array<float,3> position, float yaw)
@@ -173,9 +456,109 @@ void SceneRenderer::PlaceCharacter(std::array<float,3> position, float yaw)
     character_yaw_ = yaw;
 }
 
-bool SceneRenderer::SetCharacterPose(std::span<const CharacterMatrix> pose)
+bool SceneRenderer::SetCharacterPose(std::span<const CharacterMatrix> pose,bool preserve_garment_exposure,bool ordinary_garment_hem)
 {
-    return draw_character_ && character_.Update(pose);
+    return draw_character_ && character_.Update(pose,preserve_garment_exposure,ordinary_garment_hem,plain_character_presentation_);
+}
+
+bool SceneRenderer::SetCharacterExpressionMix(std::span<const CharacterExpressionAmount> mix)
+{
+    return draw_character_ && character_.SetExpressionMix(mix);
+}
+
+bool SceneRenderer::SetCharacterPoseExpression(std::span<const CharacterMatrix> pose,std::span<const CharacterExpressionAmount> mix,
+    bool preserve_garment_exposure,bool ordinary_garment_hem)
+{
+    return draw_character_ && character_.UpdatePoseExpression(pose,mix,preserve_garment_exposure,ordinary_garment_hem,plain_character_presentation_);
+}
+
+bool SceneRenderer::SetMotionSmear(std::optional<NativeSmearExposure::Sample> sample,float half_width,
+    std::array<float,4> paint)
+{
+    motion_smear_.reset();
+    if (!sample) return true;
+    if (!draw_character_ || !bgfx::isValid(smear_program_) || !bgfx::isValid(smear_head_) ||
+        !bgfx::isValid(smear_tail_) || !bgfx::isValid(smear_side_) || !bgfx::isValid(smear_paint_) ||
+        !std::isfinite(half_width) || half_width<.002F || half_width>.15F ||
+        !std::ranges::all_of(paint,[](float t){ return std::isfinite(t) && t>=0.F && t<=1.F; })) return false;
+    const auto& [a,b]=*sample;
+    if (!std::ranges::all_of(a,[](float t){ return std::isfinite(t); }) ||
+        !std::ranges::all_of(b,[](float t){ return std::isfinite(t); })) return false;
+    const auto span=std::hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+    if (!std::isfinite(span) || span<.001F || span>.751F) return false;
+    motion_smear_=sample;
+    smear_width_=half_width;
+    smear_color_=paint;
+    return true;
+}
+
+bool SceneRenderer::SetSprintRibbon(std::span<const NativeRibbonHistory::Vertex> strip)
+{
+    ribbon_size_=0;
+    if (strip.empty()) return true;
+    if (!bgfx::isValid(ribbon_program_) || strip.size()<4 || strip.size()>ribbon_.size() || strip.size()%2)
+        return false;
+    const auto unit=[](float v) { return std::isfinite(v) && v>=0.F && v<=1.F; };
+    for (const auto& v:strip)
+        if (!std::ranges::all_of(v.position,[](float p){return std::isfinite(p);}) ||
+            !unit(v.across) || !unit(v.along) || !unit(v.opacity)) return false;
+    std::ranges::copy(strip,ribbon_.begin());
+    ribbon_size_=static_cast<std::uint32_t>(strip.size());
+    return true;
+}
+
+void SceneRenderer::SubmitSprintRibbon(bgfx::ViewId view) const
+{
+    if (!ribbon_size_) return;
+    bgfx::VertexLayout layout;
+    layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
+        .add(bgfx::Attrib::TexCoord0,3,bgfx::AttribType::Float).end();
+    if (bgfx::getAvailTransientVertexBuffer(ribbon_size_,layout)<ribbon_size_) return;
+    bgfx::TransientVertexBuffer buffer;
+    bgfx::allocTransientVertexBuffer(&buffer,ribbon_size_,layout);
+    for (std::uint32_t i=0;i<ribbon_size_;++i)
+    {
+        const auto& v=ribbon_[i];
+        const float packed[]{v.position[0],v.position[1],v.position[2],v.along,v.across,v.opacity};
+        std::copy_n(reinterpret_cast<const std::uint8_t*>(packed),sizeof(packed),buffer.data+i*layout.getStride());
+    }
+    bgfx::setVertexBuffer(0,&buffer);
+    // After opaque depth in a sequential view. Double-sided, no depth or stencil writes.
+    bgfx::setState(color_writes | BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_BLEND_ALPHA |
+        BGFX_STATE_MSAA | BGFX_STATE_PT_TRISTRIP);
+    bgfx::submit(view,ribbon_program_);
+}
+
+void SceneRenderer::SubmitMotionSmear(bgfx::ViewId view,const std::array<float,3>& eye,bool perspective) const
+{
+    if (!motion_smear_) return;
+    const auto& [a,b]=*motion_smear_;
+    const auto axis=bx::Vec3{b[0]-a[0],b[1]-a[1],b[2]-a[2]};
+    const auto sight=perspective ? bx::Vec3{eye[0]-a[0],eye[1]-a[1],eye[2]-a[2]} :
+        bx::Vec3{0.F,1.F,0.F}; // same top-down direction as the orthographic room view
+    const auto across=bx::cross(axis,sight);
+    const auto square=bx::dot(across,across);
+    // An end-on streak has no area. Do not normalize a near-zero camera cross.
+    if (!std::isfinite(square) || square<1.e-9F) return;
+    const auto unit=bx::normalize(across);
+    bgfx::VertexLayout layout;
+    layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float).end();
+    constexpr float profile[][3]={{0.F,-1.F,0.F},{0.F,1.F,0.F},{1.F,0.F,0.F}};
+    if (bgfx::getAvailTransientVertexBuffer(3,layout)<3) return;
+    bgfx::TransientVertexBuffer buffer;
+    bgfx::allocTransientVertexBuffer(&buffer,3,layout);
+    std::copy_n(reinterpret_cast<const std::uint8_t*>(profile),sizeof(profile),buffer.data);
+    const float head[]{a[0],a[1],a[2],smear_width_},tail[]{b[0],b[1],b[2],0.F};
+    const float side[]{unit.x,unit.y,unit.z,0.F};
+    bgfx::setVertexBuffer(0,&buffer);
+    bgfx::setUniform(smear_head_,head);
+    bgfx::setUniform(smear_tail_,tail);
+    bgfx::setUniform(smear_side_,side);
+    bgfx::setUniform(smear_paint_,smear_color_.data());
+    // Depth-tested against scene and actor. This effect never modifies depth or stencil.
+    bgfx::setState(color_writes | (smear_probe_depth_disabled_ ? BGFX_STATE_DEPTH_TEST_ALWAYS : BGFX_STATE_DEPTH_TEST_LESS) |
+        BGFX_STATE_BLEND_ALPHA | BGFX_STATE_MSAA);
+    bgfx::submit(view,smear_program_);
 }
 
 void SceneRenderer::ViewMatrices(int width, int height, bool perspective, float* view, float* projection) const
@@ -185,7 +568,17 @@ void SceneRenderer::ViewMatrices(int width, int height, bool perspective, float*
     {
         bx::mtxLookAt(view, {camera_.eye[0], camera_.eye[1], camera_.eye[2]},
             {camera_.target[0], camera_.target[1], camera_.target[2]});
-        bx::mtxProj(projection, 55.0F, aspect, 0.05F, 120.0F, bgfx::getCaps()->homogeneousDepth);
+        if(camera_.stereo && std::isfinite(camera_.stereo->horizontal_shift_tangent) &&
+           std::abs(camera_.stereo->horizontal_shift_tangent)<=.2F &&
+           std::isfinite(camera_.stereo->vertical_fov_degrees) &&
+           camera_.stereo->vertical_fov_degrees>=35.F && camera_.stereo->vertical_fov_degrees<=90.F)
+        {
+            constexpr float near=.05F;
+            const auto hh=near*std::tan(camera_.stereo->vertical_fov_degrees*.00872664625997F);
+            const auto hw=hh*aspect,shift=near*camera_.stereo->horizontal_shift_tangent;
+            bx::mtxProj(projection,hh,-hh,-hw+shift,hw+shift,near,120.F,bgfx::getCaps()->homogeneousDepth);
+        }
+        else bx::mtxProj(projection, 55.0F, aspect, 0.05F, 120.0F, bgfx::getCaps()->homogeneousDepth);
     }
     else
     {
@@ -216,8 +609,17 @@ std::optional<std::array<float,2>> SceneRenderer::ProjectViewport(std::uint16_t 
 std::optional<std::size_t> SceneRenderer::PickViewportDoor(const SceneGeometry& geometry,
     std::uint16_t width, std::uint16_t height, float x, float y) const
 {
+    const auto target=PickViewportObject(geometry,{},width,height,x,y);
+    return target && target->kind==ViewportPick::Kind::Door ? std::optional{target->index} : std::nullopt;
+}
+
+std::optional<SceneRenderer::ViewportPick> SceneRenderer::PickViewportObject(const SceneGeometry& geometry,
+    std::span<const std::size_t> static_triangle_starts,
+    std::uint16_t width, std::uint16_t height, float x, float y) const
+{
     if (!width || !height || !(x >= 0 && x < 1 && y >= 0 && y < 1) ||
-        doors_.empty() || !bgfx::isValid(program_)) return std::nullopt;
+        (doors_.empty() && static_triangle_starts.empty()) || !bgfx::isValid(program_))
+        return std::nullopt;
     float view[16], projection[16], combined[16], inverse[16];
     ViewMatrices(width, height, camera_.follow, view, projection);
     bx::mtxMul(combined, view, projection);
@@ -229,7 +631,7 @@ std::optional<std::size_t> SceneRenderer::PickViewportDoor(const SceneGeometry& 
     // Test a finite near-to-far segment in each box's local space. The rigid
     // model matrix is the same transform used by DrawBox.
     float nearest = 1.F;
-    std::optional<std::size_t> picked;
+    std::optional<ViewportPick> picked;
     for (std::size_t i = 0; i < doors_.size(); ++i)
     {
         const auto& pose = doors_[i];
@@ -258,10 +660,10 @@ std::optional<std::size_t> SceneRenderer::PickViewportDoor(const SceneGeometry& 
         if (hi >= std::max(lo, 0.F))
         {
             const auto hit = lo < 0.F ? hi : lo;
-            if (hit < nearest) { nearest = hit; picked = i; }
+            if (hit < nearest) { nearest = hit; picked = ViewportPick{ViewportPick::Kind::Door,i}; }
         }
     }
-    if (!picked) return std::nullopt;
+    if (!picked && static_triangle_starts.empty()) return std::nullopt;
 
     // GLB triangles use two-sided rendering and draw before the doors. An
     // equal-depth static surface therefore also hides the authoring proxy.
@@ -270,8 +672,11 @@ std::optional<std::size_t> SceneRenderer::PickViewportDoor(const SceneGeometry& 
         return bx::Vec3{geometry.positions[offset], geometry.positions[offset+1], geometry.positions[offset+2]};
     };
     const auto& triangles = geometry.triangles;
+    float nearest_triangle=1.F;
+    std::optional<std::size_t> triangle_index;
     for (std::size_t i = 0; i + 2 < triangles.size(); i += 3)
     {
+        if (geometry.background && geometry.background->ContainsTriangle(i)) continue;
         const auto a = point(triangles[i]);
         const auto ab = bx::sub(point(triangles[i+1]), a);
         const auto ac = bx::sub(point(triangles[i+2]), a);
@@ -286,23 +691,58 @@ std::optional<std::size_t> SceneRenderer::PickViewportDoor(const SceneGeometry& 
         const float v = bx::dot(segment,q) / det;
         if (v < 0 || u + v > 1) continue;
         const float t = bx::dot(ac,q) / det;
-        if (t >= 0 && t <= nearest + 1e-6F) return std::nullopt;
+        if (t >= 0 && t <= 1.F && (!triangle_index || t < nearest_triangle))
+        {
+            nearest_triangle=t;
+            triangle_index=i;
+        }
     }
-    return picked;
+    if (!triangle_index || (picked && nearest_triangle > nearest + 1e-6F)) return picked;
+    const auto after=std::ranges::upper_bound(static_triangle_starts,*triangle_index);
+    if (after==static_triangle_starts.begin()) return std::nullopt;
+    return ViewportPick{ViewportPick::Kind::StaticInstance,
+        static_cast<std::size_t>(after-static_triangle_starts.begin()-1)};
+
 }
 
-void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_stencil) const
+void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_stencil,bool hard_depth_only,bgfx::TextureHandle hard_depth,float outline_raster_scale,
+    const CharacterGpu::CameraGeometry* geometry,bool include_actor_bangs,const PairDrawContext* pair) const
 {
-    constexpr auto state = color_writes | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_MSAA;
-    const bool display_scene = view == window_view || view == viewport_view;
+    const auto state = (hard_depth_only ? 0 : color_writes) | BGFX_STATE_WRITE_Z |
+        BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_MSAA;
+    const bool display_scene = hard_depth_only || view == NativeWindowSceneView || view == viewport_view ||
+        view==stereo_scene_views[0]||view==stereo_scene_views[1]||(pair&&view==actor_pair_scene_view);
     const bool perspective = camera_.follow && (display_scene || camera_probe_);
     float camera_view[16], projection[16];
     ViewMatrices(width, height, perspective, camera_view, projection);
     bgfx::setViewTransform(view, camera_view, projection);
-    bgfx::setVertexBuffer(0, vertices_);
-    BindColor(floor_color.data(), "Stone");
-    bgfx::setState(state);
-    bgfx::submit(view, program_);
+    const auto submit_static=[&](const StaticColorDrawRange& batch) {
+        bgfx::setVertexBuffer(0,vertices_,batch.first,batch.count);
+        BindColor(batch.color.data(),"Stone","",nullptr,batch.background);
+        const bool textured=!hard_depth_only && bgfx::isValid(batch.texture);
+        const bool receive_shadow=scene_shadow_active_ && !hard_depth_only && !batch.blended && !batch.background;
+        if (receive_shadow) BindSceneShadow();
+        if (textured)
+        {
+            const std::array blend{batch.blended?1.F:0.F,0.F,0.F,0.F};
+            bgfx::setUniform(static_blend_,blend.data());
+            bgfx::setTexture(0,static_albedo_,batch.texture,batch.sampler);
+        }
+        bgfx::setState(batch.blended ? color_writes | BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_MSAA |
+            BGFX_STATE_BLEND_FUNC_SEPARATE(BGFX_STATE_BLEND_SRC_ALPHA,BGFX_STATE_BLEND_INV_SRC_ALPHA,
+                BGFX_STATE_BLEND_ONE,BGFX_STATE_BLEND_INV_SRC_ALPHA)
+            : batch.background ? color_writes | BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_MSAA : state);
+        bgfx::submit(view,receive_shadow ? (textured ? scene_shadow_texture_program_ : scene_shadow_flat_program_)
+            : (textured ? static_texture_program_ : program_));
+    };
+    if (bgfx::isValid(vertices_))
+    {
+        if (perspective && !hard_depth_only)
+            for (const auto& batch : static_color_draws_)
+                if (batch.background) submit_static(batch);
+        for (const auto& batch : static_color_draws_)
+            if (!batch.blended && !batch.background) submit_static(batch);
+    }
     // Keep the original fixed pixel probe scoped to door 0; presented scene draws each door.
     const auto visible_doors = display_scene ? doors_.size() : std::min<std::size_t>(doors_.size(),1);
     for (std::size_t door = 0; door < visible_doors; ++door)
@@ -320,30 +760,145 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
         }
         DrawBox(view, state, doors_[door], door_half_size, door_color, "Wood");
     }
-    const auto eye = perspective ? camera_.eye : std::array{0.F,1.F,0.F};
+    // Eye projection remains independent; artistic camera-dependent shape and
+    // material decisions use one observer origin to avoid binocular rivalry.
+    const auto eye = perspective ? (camera_.stereo?camera_.stereo->observer_eye:camera_.eye) : std::array{0.F,1.F,0.F};
     const auto forward = perspective ? std::array{camera_.target[0]-camera_.eye[0],
         camera_.target[1]-camera_.eye[1],camera_.target[2]-camera_.eye[2]} : std::array{0.F,-1.F,0.F};
-    const auto submit_character = [&](bool transparent) {
-        character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent, character_eye_detail_enabled_,character_hair_detail_enabled_,character_face_detail_enabled_,perspective,
-            [this](const float* color,const char* semantic,const char* region) { BindColor(color,semantic,region,true); });
+    auto actor_direction=plain_character_presentation_ ? light_direction_ :
+        actor_light_direction_.value_or(light_direction_);
+    if (display_scene && draw_character_ && !plain_character_presentation_ &&
+        actor_light_direction_ && actor_light_space_!=ActorKeySpace::World)
+    {
+        float model[16];
+        bx::mtxSRT(model,1,1,1,0,character_yaw_,0,0,0,0);
+        actor_direction=ResolveActorKeyDirection(actor_light_space_,actor_direction,camera_view,model);
+    }
+    std::optional<std::array<float,3>> face_direction;
+    if (display_scene && draw_character_ && !plain_character_presentation_ && face_key_)
+    {
+        float model[16];
+        bx::mtxSRT(model,1,1,1,0,character_yaw_,0,0,0,0);
+        face_direction=ResolveActorKeyDirection(face_key_->space,face_key_->direction,camera_view,model);
+    }
+    const auto submit_character = [&](bool transparent,CharacterGpu::Pass pass) {
+        const std::array settings{1.F/width,1.F/height,bgfx::getCaps()->originBottomLeft ? 1.F : 0.F,1.F};
+        const bool styled=!plain_character_presentation_;
+        character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent,
+            styled && character_eye_detail_enabled_,styled && character_hair_detail_enabled_,
+            styled && character_face_detail_enabled_,perspective,
+            [this,&actor_direction,&face_direction](const float* color,const char* semantic,const char* region) {
+                const bool face=face_direction && std::string_view(semantic)=="Skin" && std::string_view(region)=="Face";
+                if (face && face_key_->tint_linear)
+                {
+                    const auto& tint=*face_key_->tint_linear;
+                    const float graded[]{color[0]*tint[0],color[1]*tint[1],color[2]*tint[2],color[3]};
+                    BindColor(graded,semantic,region,&*face_direction);
+                }
+                else BindColor(color,semantic,region,face ? &*face_direction : &actor_direction);
+            },pass,hard_depth,settings,geometry,styled,1,styled);
     };
-    if (display_scene && draw_character_) submit_character(false);
+    auto other_direction=plain_character_presentation_ ? light_direction_ : actor_light_direction_.value_or(light_direction_);
+    std::optional<std::array<float,3>> other_face;
+    if (pair && !plain_character_presentation_)
+    {
+        float model[16];
+        bx::mtxSRT(model,1,1,1,0,pair->second->yaw,0,0,0,0);
+        if(actor_light_direction_ && actor_light_space_!=ActorKeySpace::World)
+            other_direction=ResolveActorKeyDirection(actor_light_space_,other_direction,camera_view,model);
+        if(face_key_)other_face=ResolveActorKeyDirection(face_key_->space,face_key_->direction,camera_view,model);
+    }
+    const auto submit_second=[&](bool transparent,CharacterGpu::Pass pass) {
+        if(!pair)return;
+        const std::array settings{1.F/width,1.F/height,bgfx::getCaps()->originBottomLeft ? 1.F : 0.F,1.F};
+        const bool styled=!plain_character_presentation_;
+        pair->second->actor->Submit(view,pair->second->position,pair->second->yaw,eye,forward,transparent,
+            styled&&character_eye_detail_enabled_,styled&&character_hair_detail_enabled_,
+            styled&&character_face_detail_enabled_,perspective,
+            [this,&other_direction,&other_face](const float* color,const char* semantic,const char* region) {
+                const bool face=other_face && std::string_view(semantic)=="Skin" && std::string_view(region)=="Face";
+                if(face&&face_key_->tint_linear)
+                {
+                    const auto& t=*face_key_->tint_linear;
+                    const float graded[]{color[0]*t[0],color[1]*t[1],color[2]*t[2],color[3]};
+                    BindColor(graded,semantic,region,&*other_face);
+                }
+                else BindColor(color,semantic,region,face ? &*other_face : &other_direction);
+            },pass,pair->hard_depth,settings,pair->geometry,styled,2,styled);
+    };
+    if (display_scene && draw_character_)
+        submit_character(false,hard_depth_only ? (include_actor_bangs ? CharacterGpu::Pass::HardDepthAll : CharacterGpu::Pass::HardDepth) : CharacterGpu::Pass::Color);
+    if(display_scene&&pair)
+        submit_second(false,hard_depth_only ? (include_actor_bangs ? CharacterGpu::Pass::HardDepth : CharacterGpu::Pass::HardDepthAll) : CharacterGpu::Pass::Color);
     if (player_ && ((display_scene && !character_represents_player_) || (!display_scene && camera_probe_)))
     {
         constexpr float player_color[]{0.85F, 0.32F, 0.88F, 1.0F};
         DrawBox(view, state, *player_, {player_radius, player_half_height, player_radius}, player_color, "Cloth");
     }
+    if (hard_depth_only) return;
     if (anime_enabled_ && outline_enabled_)
     {
-        if (display_scene && draw_character_ && has_stencil)
-            character_.SubmitOutline(view,character_position_,character_yaw_,width,height,ActorLightDirection(),actor_outline_style_,eye,perspective);
-        for (std::size_t door = 0; door < visible_doors; ++door) DrawOutline(view, width, height, doors_[door], door_half_size);
+        if (display_scene && draw_character_ && has_stencil && !plain_character_presentation_)
+        {
+            if(pair)
+            {
+                for(const auto pass:{CharacterGpu::OutlinePass::Coverage,CharacterGpu::OutlinePass::Hull})
+                {
+                    character_.SubmitOutline(view,character_position_,character_yaw_,width,height,actor_direction,
+                        actor_outline_style_,eye,perspective,outline_raster_scale,geometry,pass);
+                    pair->second->actor->SubmitOutline(view,pair->second->position,pair->second->yaw,width,height,other_direction,
+                        actor_outline_style_,eye,perspective,outline_raster_scale,pair->geometry,pass);
+                }
+            }
+            else character_.SubmitOutline(view,character_position_,character_yaw_,width,height,actor_direction,
+                actor_outline_style_,eye,perspective,outline_raster_scale,geometry);
+        }
+        for (std::size_t door = 0; door < visible_doors; ++door)
+            DrawOutline(view, width, height, doors_[door], door_half_size,outline_raster_scale);
         if (player_ && display_scene && !character_represents_player_)
         {
-            DrawOutline(view, width, height, *player_, {player_radius, player_half_height, player_radius});
+            DrawOutline(view, width, height, *player_, {player_radius, player_half_height, player_radius},outline_raster_scale);
         }
     }
-    if (display_scene && draw_character_ && character_transparency_enabled_) submit_character(true);
+    if (display_scene && draw_character_ && character_transparency_enabled_)
+    {
+        if(!pair)
+        {
+            if (bgfx::isValid(hard_depth)) submit_character(false,CharacterGpu::Pass::BangsStencil);
+            submit_character(true,CharacterGpu::Pass::Color);
+            if (bgfx::isValid(hard_depth)) submit_character(true,CharacterGpu::Pass::Reveal);
+        }
+        else
+        {
+            // Both actors' opaque geometry already contributed to main depth.
+            // Owner marking is global before either transparent/reveal pass.
+            if(bgfx::isValid(hard_depth))submit_character(false,CharacterGpu::Pass::BangsStencil);
+            if(bgfx::isValid(pair->hard_depth))submit_second(false,CharacterGpu::Pass::BangsStencil);
+            const auto depth=[&](const auto& p){return p[0]*camera_view[2]+p[1]*camera_view[6]+p[2]*camera_view[10];};
+            if(depth(pair->second->position)>depth(character_position_))
+            {submit_second(true,CharacterGpu::Pass::Color);submit_character(true,CharacterGpu::Pass::Color);}
+            else {submit_character(true,CharacterGpu::Pass::Color);submit_second(true,CharacterGpu::Pass::Color);}
+            if(pair->primary_reveal&&bgfx::isValid(hard_depth))submit_character(true,CharacterGpu::Pass::Reveal);
+            if(pair->second->reveal&&bgfx::isValid(pair->hard_depth))submit_second(true,CharacterGpu::Pass::Reveal);
+        }
+    }
+    if (bgfx::isValid(vertices_))
+    {
+        std::vector<const StaticColorDrawRange*> blended;
+        for (const auto& batch:static_color_draws_)
+            if (batch.blended && batch.color[3]>0.F) blended.push_back(&batch);
+        const auto depth=[&](const auto* batch) {
+            const auto& p=batch->centroid;
+            return p[0]*camera_view[2]+p[1]*camera_view[6]+p[2]*camera_view[10];
+        };
+        std::stable_sort(blended.begin(),blended.end(),[&](const auto* a,const auto* b) {return depth(a)>depth(b);});
+        for (const auto* batch:blended) submit_static(*batch);
+    }
+    if (display_scene && anime_enabled_ && draw_character_ && !plain_character_presentation_)
+    {
+        SubmitMotionSmear(view,eye,perspective);
+        SubmitSprintRibbon(view);
+    }
 }
 
 void SceneRenderer::DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPose& pose,
@@ -359,9 +914,69 @@ void SceneRenderer::DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPo
     bgfx::submit(view, program_);
 }
 
+bool SceneRenderer::SupportsCharacterFaceLayerPreview() const
+{
+    return viewport_samples_==1U && bgfx::getRendererType()==bgfx::RendererType::Vulkan &&
+        anime_enabled_ && character_transparency_enabled_ && HasCharacterFaceLayers();
+}
+
+bool SceneRenderer::CanRevealFaceLayers() const
+{
+    // Fail closed on backends without the validated stencil + sampled depth path.
+    return bgfx::getRendererType()==bgfx::RendererType::Vulkan && anime_enabled_ && !plain_character_presentation_ &&
+        character_face_layers_enabled_ && character_transparency_enabled_ && HasCharacterFaceLayers();
+}
+
+CharacterGpu::CameraGeometry SceneRenderer::BuildCharacterCameraGeometry(
+    std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations) const
+{
+    if (!character_camera_morph_enabled_ || plain_character_presentation_) return {};
+    return character_.BuildCameraGeometry(character_position_,character_yaw_,camera_.stereo?camera_.stereo->observer_eye:camera_.eye,camera_.follow,evaluations);
+}
+
 void SceneRenderer::Submit(int width, int height, bool draw_window)
 {
-    if (draw_window) Draw(window_view, width, height, true);
+    additional_submission_failed_=false;
+    SubmitSceneShadow(additional_actor_?&additional_binding_:nullptr);
+    bool resolved_window=false;
+    if (draw_window && runtime_supersample_ && width>0 && height>0 &&
+        width<=65535 && height<=65535 && SupportsRuntimeSupersampling())
+    {
+        const auto texture=SubmitViewport(window_supersample_target_,width,height,true,nullptr,true);
+        resolved_window=window_supersample_target_.Width()==unsigned(width)*2 &&
+            window_supersample_target_.Height()==unsigned(height)*2 &&
+            ResolveScene(texture,BGFX_INVALID_HANDLE,static_cast<std::uint16_t>(width),static_cast<std::uint16_t>(height));
+    }
+    if (draw_window)
+    {
+        if (resolved_window && (!runtime_supersample_active_ || runtime_resolved_width_!=unsigned(width) ||
+            runtime_resolved_height_!=unsigned(height)))
+        {
+            runtime_supersample_warned_=false;
+            runtime_resolved_width_=static_cast<unsigned>(width);
+            runtime_resolved_height_=static_cast<unsigned>(height);
+            std::cout << "Native runtime 2x linear resolve active: " << width << 'x' << height << '\n';
+        }
+        runtime_supersample_active_=resolved_window;
+    }
+    if (draw_window && runtime_supersample_ && !resolved_window && !runtime_supersample_warned_)
+    {
+        std::cerr << "Runtime 2x resolve unavailable for this viewport; using ordinary stencil scene.\n";
+        runtime_supersample_warned_=true;
+    }
+    if(draw_window&&!resolved_window&&additional_actor_)
+    {
+        additional_submission_failed_=!SubmitOwnedActorWindow(width,height);
+    }
+    else if (draw_window && !resolved_window)
+    {
+        const auto geometry=BuildCharacterCameraGeometry();
+        const auto hard=width>0 && height>0 && CanRevealFaceLayers() ?
+            SubmitCharacterOccluderDepth(NativeWindowOccluderView,window_character_occlusion_,
+                static_cast<std::uint32_t>(width),static_cast<std::uint32_t>(height),&geometry) :
+            bgfx::TextureHandle BGFX_INVALID_HANDLE;
+        Draw(NativeWindowSceneView,width,height,true,false,hard,1.F,&geometry);
+    }
     if (bgfx::isValid(probe_target_.Framebuffer()) && !probe_submitted_)
     {
         Draw(probe_view, probe_size, probe_size);
@@ -370,21 +985,377 @@ void SceneRenderer::Submit(int width, int height, bool draw_window)
     }
 }
 
-bgfx::TextureHandle SceneRenderer::SubmitViewport(SceneViewportTarget& target,
-    std::uint32_t width, std::uint32_t height)
+bgfx::TextureHandle SceneRenderer::SubmitCharacterOccluderDepth(bgfx::ViewId earlier_view,
+    SceneViewportTarget& target,std::uint32_t width,std::uint32_t height,const CharacterGpu::CameraGeometry* geometry,bool include_actor_bangs)
 {
-    if (!bgfx::isValid(program_) || !target.Resize(width,height,draw_character_,viewport_samples_))
+    if (!bgfx::isValid(program_) || !draw_character_ || !target.Resize(width,height)) return BGFX_INVALID_HANDLE;
+    const auto depth=target.SampledDepth();
+    if (!bgfx::isValid(depth)) return BGFX_INVALID_HANDLE;
+    bgfx::setViewName(earlier_view,"Fate hard occluder depth");
+    bgfx::setViewMode(earlier_view,bgfx::ViewMode::Sequential);
+    bgfx::setViewFrameBuffer(earlier_view,target.Framebuffer());
+    bgfx::setViewRect(earlier_view,0,0,target.Width(),target.Height());
+    bgfx::setViewClear(earlier_view,BGFX_CLEAR_DEPTH,0,1.F);
+    bgfx::touch(earlier_view);
+    const auto independent=geometry ? CharacterGpu::CameraGeometry{} :
+        BuildCharacterCameraGeometry();
+    Draw(earlier_view,target.Width(),target.Height(),false,true,BGFX_INVALID_HANDLE,1.F,geometry ? geometry : &independent,include_actor_bangs);
+    return depth;
+}
+
+bool SceneRenderer::SupportsRuntimeSupersampling() const
+{
+    return viewport_samples_==1U && bgfx::getRendererType()==bgfx::RendererType::Vulkan && anime_enabled_;
+}
+bool SceneRenderer::SupportsSupersampledViewport() const
+{
+    return SupportsRuntimeSupersampling() && outline_enabled_;
+}
+
+bgfx::TextureHandle SceneRenderer::SubmitViewport(SceneViewportTarget& target,
+    std::uint32_t width, std::uint32_t height,bool supersample_preview,
+    std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations,bool runtime_request)
+{
+    if (!bgfx::isValid(program_)) return BGFX_INVALID_HANDLE;
+    const auto cap=bgfx::getCaps()->limits.maxTextureSize;
+    if(additional_actor_)
     {
-        return BGFX_INVALID_HANDLE;
+        const auto caps=bgfx::getCaps();
+        if(!caps||caps->limits.maxViews<=actor_shadow_view||!width||!height||width>65535||height>65535)
+            return BGFX_INVALID_HANDLE;
+        const bool doubled=supersample_preview&&(runtime_request?SupportsRuntimeSupersampling():SupportsSupersampledViewport())&&
+            width<=cap/2U&&height<=cap/2U&&std::uint64_t(width)*height<=1280ULL*800;
+        const auto texture=SubmitActorPairViewportViews(target,static_cast<std::uint16_t>(doubled?width*2:width),
+            static_cast<std::uint16_t>(doubled?height*2:height),additional_binding_,true,viewport_occluder_view,
+            owned_pair_secondary_view,viewport_view,doubled?2.F:1.F,evaluations);
+        additional_submission_failed_=!bgfx::isValid(texture);
+        return texture;
     }
+    // This is a bounded editor preview, not a global device MSAA setting.
+    // Reject oversized requests before multiplication and fall back to 1x.
+    constexpr std::uint64_t preview_pixel_budget=1280ULL*800;
+    const bool doubled=supersample_preview && (runtime_request ? SupportsRuntimeSupersampling() : SupportsSupersampledViewport()) &&
+        width && height && width<=cap/2U && height<=cap/2U &&
+        std::uint64_t(width)*height<=preview_pixel_budget &&
+        target.Resize(width*2,height*2,draw_character_,1) && (!draw_character_ || target.HasStencil()) &&
+        (!CanRevealFaceLayers() || (character_occlusion_.Resize(width*2,height*2) &&
+            bgfx::isValid(character_occlusion_.SampledDepth())));
+    if (!doubled && !target.Resize(width,height,draw_character_,viewport_samples_)) return BGFX_INVALID_HANDLE;
+    SubmitSceneShadow();
     bgfx::setViewName(viewport_view, "Fate scene viewport");
     bgfx::setViewMode(viewport_view, bgfx::ViewMode::Sequential);
     bgfx::setViewFrameBuffer(viewport_view, target.Framebuffer());
     bgfx::setViewRect(viewport_view, 0, 0, target.Width(), target.Height());
     const auto clear = BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH | (target.HasStencil() ? BGFX_CLEAR_STENCIL : 0);
     bgfx::setViewClear(viewport_view,clear,scene_clear_color,1.F,0);
-    Draw(viewport_view,target.Width(),target.Height(),target.HasStencil());
+    bgfx::touch(viewport_view); // A truly empty scene still needs a cleared frame.
+    const auto geometry=BuildCharacterCameraGeometry(evaluations);
+    const bool use_layers=CanRevealFaceLayers() && target.HasStencil() && viewport_samples_==1U;
+    const auto hard_depth=use_layers ? SubmitCharacterOccluderDepth(viewport_occluder_view,character_occlusion_,
+        target.Width(),target.Height(),&geometry) : bgfx::TextureHandle BGFX_INVALID_HANDLE;
+    Draw(viewport_view,target.Width(),target.Height(),target.HasStencil(),false,hard_depth,doubled ? 2.F : 1.F,&geometry);
     return target.Color();
+}
+
+bool SceneRenderer::SubmitOwnedActorWindow(int width,int height)
+{
+    const auto caps=bgfx::getCaps();
+    if(!caps||caps->limits.maxViews<=actor_shadow_view||!additional_actor_||width<=0||height<=0||
+       width>65535||height>65535||viewport_samples_!=1U||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||
+       std::uint64_t(width)*height>4ULL*1280*800)
+        return false;
+    const bool layers=anime_enabled_&&!plain_character_presentation_&&character_face_layers_enabled_&&
+        character_transparency_enabled_&&(character_.HasFaceLayers()||additional_actor_->HasFaceLayers());
+    if(layers&&(!window_character_occlusion_.Resize(width,height)||!owned_pair_window_secondary_depth_.Resize(width,height)||
+        !bgfx::isValid(window_character_occlusion_.SampledDepth())||
+        !bgfx::isValid(owned_pair_window_secondary_depth_.SampledDepth())))return false;
+    SubmitSceneShadow(&additional_binding_);
+    if(scene_shadow_style_&&scene_shadow_style_->actor_cast&&!actor_shadow_active_)return false;
+    OrderOwnedPairViews();
+    const auto a=BuildCharacterCameraGeometry();
+    const auto b=character_camera_morph_enabled_&&!plain_character_presentation_?
+        additional_actor_->BuildCameraGeometry(additional_binding_.position,additional_binding_.yaw,camera_.stereo?camera_.stereo->observer_eye:camera_.eye,camera_.follow):
+        CharacterGpu::CameraGeometry{};
+    PairDrawContext pair{&additional_binding_,&b,BGFX_INVALID_HANDLE,true};
+    auto setup=[&](bgfx::ViewId view,SceneViewportTarget& depth){
+        bgfx::setViewMode(view,bgfx::ViewMode::Sequential);
+        bgfx::setViewFrameBuffer(view,depth.Framebuffer());
+        bgfx::setViewRect(view,0,0,static_cast<std::uint16_t>(width),static_cast<std::uint16_t>(height));
+        bgfx::setViewClear(view,BGFX_CLEAR_DEPTH,0,1.F);bgfx::touch(view);
+    };
+    if(layers)
+    {
+        setup(NativeWindowOccluderView,window_character_occlusion_);
+        Draw(NativeWindowOccluderView,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,false,&pair);
+        setup(owned_pair_window_secondary_view,owned_pair_window_secondary_depth_);
+        Draw(owned_pair_window_secondary_view,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,true,&pair);
+        pair.hard_depth=owned_pair_window_secondary_depth_.SampledDepth();
+    }
+    owned_pair_window_submitted_=true;
+    Draw(NativeWindowSceneView,width,height,true,false,layers?window_character_occlusion_.SampledDepth():
+        bgfx::TextureHandle BGFX_INVALID_HANDLE,1.F,&a,false,&pair);
+    return true;
+}
+
+bgfx::TextureHandle SceneRenderer::SubmitActorPairViewport(SceneViewportTarget& target,
+    std::uint16_t width,std::uint16_t height,const ActorPairSubmission& secondary,bool primary_reveal)
+{
+    return SubmitActorPairViewportViews(target,width,height,secondary,primary_reveal,13,14,actor_pair_scene_view);
+}
+
+bgfx::TextureHandle SceneRenderer::SubmitActorPairViewportViews(SceneViewportTarget& target,
+    std::uint16_t width,std::uint16_t height,const ActorPairSubmission& secondary,bool primary_reveal,
+    bgfx::ViewId primary_view,bgfx::ViewId secondary_view,bgfx::ViewId scene_view,float raster_scale,
+    std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations)
+{
+    // Bounded paired mono viewport; unsupported stereo or MSAA behavior is not silently omitted.
+    const bool owned=scene_view==viewport_view;
+    auto& primary_depth=owned?owned_pair_primary_depth_:pair_primary_depth_;
+    auto& secondary_depth=owned?owned_pair_secondary_depth_:pair_secondary_depth_;
+    const auto caps=bgfx::getCaps();
+    if(!caps||caps->limits.maxViews<=actor_pair_scene_view||!draw_character_||
+        !secondary.actor||secondary.actor==&character_||!std::isfinite(secondary.yaw)||
+        !std::ranges::all_of(secondary.position,[](float v){return std::isfinite(v);})||
+        !width||!height||viewport_samples_!=1U||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||
+        !bgfx::isValid(program_)||
+        (raster_scale!=1.F&&raster_scale!=2.F)||
+        std::uint64_t(width)*height>(raster_scale==2.F?4ULL:1ULL)*1280*800||
+        !target.Resize(width,height,true,1)||!target.HasStencil())
+        return BGFX_INVALID_HANDLE;
+    const bool layers=anime_enabled_&&!plain_character_presentation_&&character_face_layers_enabled_&&
+        character_transparency_enabled_&&(character_.HasFaceLayers()||secondary.actor->HasFaceLayers());
+    if(layers&&(!primary_depth.Resize(width,height)||!secondary_depth.Resize(width,height)||
+        !bgfx::isValid(primary_depth.SampledDepth())||!bgfx::isValid(secondary_depth.SampledDepth())))
+        return BGFX_INVALID_HANDLE;
+    SubmitSceneShadow(&secondary);
+    if(scene_shadow_style_&&scene_shadow_style_->actor_cast&&!actor_shadow_active_)
+        return BGFX_INVALID_HANDLE;
+    if(owned)OrderOwnedPairViews();
+    const auto a=BuildCharacterCameraGeometry(evaluations);
+    const auto b=character_camera_morph_enabled_&&!plain_character_presentation_ ?
+        secondary.actor->BuildCameraGeometry(secondary.position,secondary.yaw,camera_.stereo?camera_.stereo->observer_eye:camera_.eye,camera_.follow) :
+        CharacterGpu::CameraGeometry{};
+    PairDrawContext pair{&secondary,&b,BGFX_INVALID_HANDLE,primary_reveal};
+    const auto setup=[&](bgfx::ViewId id,SceneViewportTarget& surface,bool color) {
+        bgfx::setViewMode(id,bgfx::ViewMode::Sequential);
+        bgfx::setViewFrameBuffer(id,surface.Framebuffer());
+        bgfx::setViewRect(id,0,0,width,height);
+        bgfx::setViewClear(id,color?(BGFX_CLEAR_COLOR|BGFX_CLEAR_DEPTH|BGFX_CLEAR_STENCIL):BGFX_CLEAR_DEPTH,
+            scene_clear_color,1.F,0);
+        bgfx::touch(id);
+    };
+    if(layers)
+    {
+        setup(primary_view,primary_depth,false);
+        Draw(primary_view,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,false,&pair);
+        setup(secondary_view,secondary_depth,false);
+        Draw(secondary_view,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,true,&pair);
+        pair.hard_depth=secondary_depth.SampledDepth();
+    }
+    setup(scene_view,target,true);
+    if(owned)owned_pair_view_submitted_=true;else pair_view_submitted_=true;
+    Draw(scene_view,width,height,true,false,layers?primary_depth.SampledDepth():
+        bgfx::TextureHandle BGFX_INVALID_HANDLE,raster_scale,&a,false,&pair);
+    return target.Color();
+}
+
+std::optional<std::array<bgfx::TextureHandle,2>> SceneRenderer::SubmitStereoInspectionPair(
+    std::array<SceneViewportTarget,2>& targets,const CameraPlacement& observer,
+    std::uint16_t width,std::uint16_t height,float ipd,float raster_scale)
+{
+    const bool owned=bool(additional_actor_);
+    const auto eyes=BuildStereoInspectionEyes(observer,ipd);
+    const auto caps=bgfx::getCaps();
+    if(!eyes||!caps||caps->limits.maxViews<=stereo_scene_views[1]||!width||!height||
+        (raster_scale!=1.F&&raster_scale!=2.F)||!bgfx::isValid(program_)||
+        width>caps->limits.maxTextureSize||height>caps->limits.maxTextureSize||
+        std::uint64_t(width)*height>4ULL*1280*800)
+        return std::nullopt;
+    // Allocate both targets and any eye-depth dependencies before enqueuing
+    // either eye. The failed request never publishes a partial stereo pair.
+    if(owned&&(caps->limits.maxViews<=actor_shadow_view||viewport_samples_!=1U||
+        bgfx::getRendererType()!=bgfx::RendererType::Vulkan))return std::nullopt;
+    const bool layers=owned ? anime_enabled_&&!plain_character_presentation_&&character_face_layers_enabled_&&
+        character_transparency_enabled_&&(character_.HasFaceLayers()||additional_actor_->HasFaceLayers()) :
+        CanRevealFaceLayers()&&viewport_samples_==1U;
+    for(unsigned i=0;i<2;++i)
+    {
+        if(!targets[i].Resize(width,height,draw_character_,viewport_samples_))return std::nullopt;
+        if(owned&&!targets[i].HasStencil())return std::nullopt;
+        if(layers&&(!targets[i].HasStencil()||!stereo_character_occlusion_[i].Resize(width,height)||
+            !bgfx::isValid(stereo_character_occlusion_[i].SampledDepth())||
+            (owned&&(!stereo_peer_occlusion_[i].Resize(width,height)||
+                !bgfx::isValid(stereo_peer_occlusion_[i].SampledDepth())))))return std::nullopt;
+    }
+    const auto original=camera_;
+    camera_=observer;
+    SubmitSceneShadow(owned?&additional_binding_:nullptr);
+    if(owned&&scene_shadow_style_&&scene_shadow_style_->actor_cast&&!actor_shadow_active_)
+    {camera_=original;return std::nullopt;}
+    if(owned)OrderOwnedPairViews();
+    // Both eyes use the single common observer's artistic corrective mesh.
+    // The vertex streams are transient and shared in this one graphics frame.
+    const auto geometry=BuildCharacterCameraGeometry();
+    // Both roles use the center observer's same corrective geometry for
+    // both eyes, just as the existing single-role stereo path does.
+    const auto peer_geometry=owned&&character_camera_morph_enabled_&&!plain_character_presentation_?
+        additional_actor_->BuildCameraGeometry(additional_binding_.position,additional_binding_.yaw,observer.eye,observer.follow):
+        CharacterGpu::CameraGeometry{};
+    std::array<bgfx::TextureHandle,2> colors{};
+    for(unsigned i=0;i<2;++i)
+    {
+        camera_=(*eyes)[i];
+        const auto view=stereo_scene_views[i];
+        auto& target=targets[i];
+        bgfx::setViewName(view,i?"Fate stereo right eye":"Fate stereo left eye");
+        bgfx::setViewMode(view,bgfx::ViewMode::Sequential);
+        bgfx::setViewFrameBuffer(view,target.Framebuffer());
+        bgfx::setViewRect(view,0,0,width,height);
+        bgfx::setViewClear(view,BGFX_CLEAR_COLOR|BGFX_CLEAR_DEPTH|(target.HasStencil()?BGFX_CLEAR_STENCIL:0),scene_clear_color,1.F,0);
+        bgfx::touch(view);
+        if(owned)
+        {
+            PairDrawContext context{&additional_binding_,&peer_geometry,BGFX_INVALID_HANDLE,true};
+            auto setup=[&](bgfx::ViewId depth_view,SceneViewportTarget& depth){
+                bgfx::setViewMode(depth_view,bgfx::ViewMode::Sequential);
+                bgfx::setViewFrameBuffer(depth_view,depth.Framebuffer());
+                bgfx::setViewRect(depth_view,0,0,width,height);
+                bgfx::setViewClear(depth_view,BGFX_CLEAR_DEPTH,0,1.F);
+                bgfx::touch(depth_view);
+            };
+            if(layers)
+            {
+                setup(stereo_occluder_views[i],stereo_character_occlusion_[i]);
+                Draw(stereo_occluder_views[i],width,height,false,true,BGFX_INVALID_HANDLE,1.F,&geometry,false,&context);
+                setup(stereo_peer_depth_views[i],stereo_peer_occlusion_[i]);
+                Draw(stereo_peer_depth_views[i],width,height,false,true,BGFX_INVALID_HANDLE,1.F,&geometry,true,&context);
+                context.hard_depth=stereo_peer_occlusion_[i].SampledDepth();
+            }
+            Draw(view,width,height,target.HasStencil(),false,layers?stereo_character_occlusion_[i].SampledDepth():
+                bgfx::TextureHandle BGFX_INVALID_HANDLE,raster_scale,&geometry,false,&context);
+        }
+        else
+        {
+            const auto hard_depth=layers?SubmitCharacterOccluderDepth(stereo_occluder_views[i],
+                stereo_character_occlusion_[i],width,height,&geometry):bgfx::TextureHandle BGFX_INVALID_HANDLE;
+            Draw(view,width,height,target.HasStencil(),false,hard_depth,raster_scale,&geometry);
+        }
+        colors[i]=target.Color();
+    }
+    camera_=original;
+    stereo_pair_submitted_=true;
+    stereo_owned_pair_submitted_|=owned;
+    return colors;
+}
+
+bool SceneRenderer::SubmitStereoInspectionWindow(int width,int height,const CameraPlacement& observer)
+{
+    // This is an inspection preview: two matching 16:9 display panels,
+    // bounded independently of desktop dimensions. Use the existing linear
+    // 2x resolve shader; no separate material path, readback or CPU copy.
+    const auto caps=bgfx::getCaps();
+    if(!caps||caps->limits.maxViews<=12||width<64||height<64||width>65535||height>65535||
+        !SupportsRuntimeSupersampling()||!bgfx::isValid(scene_resolve_program_)||
+        !bgfx::isValid(scene_resolve_sampler_)||!bgfx::isValid(scene_resolve_size_))return false;
+    const int eye_width=std::min({width/2,height*16/9,1280});
+    const int eye_height=eye_width*9/16;
+    if(eye_width<32||eye_height<18)return false;
+    struct Vertex {float x,y,z,u,v;};
+    bgfx::VertexLayout layout;
+    layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
+        .add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float).end();
+    if(bgfx::getAvailTransientVertexBuffer(12,layout)<12)return false;
+    // Allocate common composition geometry before queuing the eyes. If the
+    // pair fails, no backbuffer draw was submitted and the mono fallback
+    // remains available.
+    bgfx::TransientVertexBuffer buffer;
+    bgfx::allocTransientVertexBuffer(&buffer,12,layout);
+    const auto pair=SubmitStereoInspectionPair(stereo_window_targets_,observer,
+        static_cast<std::uint16_t>(eye_width*2),static_cast<std::uint16_t>(eye_height*2),.064F,2.F);
+    if(!pair)return false;
+    const float top=caps->originBottomLeft?1.F:0.F,bot=caps->originBottomLeft?0.F:1.F;
+    const float w=static_cast<float>(eye_width),h=static_cast<float>(eye_height);
+    const float origin_x=static_cast<float>((width-2*eye_width)/2),y=static_cast<float>((height-eye_height)/2);
+    std::array<Vertex,12> verts{};
+    for(unsigned eye=0;eye<2;++eye)
+    {
+        const float x=origin_x+static_cast<float>(eye)*w;
+        const std::array<Vertex,6> quad{{{x,y,0,0,top},{x+w,y,0,1,top},{x+w,y+h,0,1,bot},
+            {x,y,0,0,top},{x+w,y+h,0,1,bot},{x,y+h,0,0,bot}}};
+        std::copy(quad.begin(),quad.end(),verts.begin()+eye*6);
+    }
+    std::copy_n(reinterpret_cast<const std::uint8_t*>(verts.data()),sizeof(verts),buffer.data);
+    constexpr bgfx::ViewId composite=12;
+    float projection[16];
+    bx::mtxOrtho(projection,0,static_cast<float>(width),static_cast<float>(height),0,0,1,0,caps->homogeneousDepth);
+    bgfx::setViewName(composite,"Fate binocular inspection composition");
+    bgfx::setViewMode(composite,bgfx::ViewMode::Sequential);
+    bgfx::setViewFrameBuffer(composite,BGFX_INVALID_HANDLE);
+    bgfx::setViewRect(composite,0,0,static_cast<std::uint16_t>(width),static_cast<std::uint16_t>(height));
+    bgfx::setViewClear(composite,BGFX_CLEAR_COLOR,0x101014ff,1.F);
+    bgfx::setViewTransform(composite,nullptr,projection);
+    bgfx::touch(composite);
+    const float dims[]{w,h,0.F,0.F};
+    for(unsigned eye=0;eye<2;++eye)
+    {
+        bgfx::setUniform(scene_resolve_size_,dims);
+        bgfx::setTexture(0,scene_resolve_sampler_,(*pair)[eye],BGFX_SAMPLER_U_CLAMP|BGFX_SAMPLER_V_CLAMP|
+            BGFX_SAMPLER_MIN_POINT|BGFX_SAMPLER_MAG_POINT);
+        bgfx::setVertexBuffer(0,&buffer,eye*6,6);
+        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A);
+        bgfx::submit(composite,scene_resolve_program_);
+    }
+    stereo_composite_submitted_=true;
+    return true;
+}
+
+bool SceneRenderer::ResolveScene(bgfx::TextureHandle source,bgfx::FrameBufferHandle output,
+    std::uint16_t width,std::uint16_t height)
+{
+    if (!width || !height || !bgfx::isValid(source) || !bgfx::isValid(scene_resolve_program_) ||
+        !bgfx::isValid(scene_resolve_sampler_) || !bgfx::isValid(scene_resolve_size_) ||
+        bgfx::getRendererType()!=bgfx::RendererType::Vulkan) return false;
+    // Same top-left orthographic convention as the existing editor image.
+    struct Vertex { float x,y,z,u,v; };
+    const float w=width,h=height;
+    const bool bottom=bgfx::getCaps()->originBottomLeft;
+    const float top=bottom?1.F:0.F, bot=bottom?0.F:1.F;
+    const Vertex verts[]{{0,0,0,0,top},{w,0,0,1,top},{w,h,0,1,bot},
+        {0,0,0,0,top},{w,h,0,1,bot},{0,h,0,0,bot}};
+    bgfx::VertexLayout layout;
+    layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
+        .add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float).end();
+    if (bgfx::getAvailTransientVertexBuffer(6,layout)<6) return false;
+    bgfx::TransientVertexBuffer buffer;
+    bgfx::allocTransientVertexBuffer(&buffer,6,layout);
+    std::copy_n(reinterpret_cast<const std::uint8_t*>(verts),sizeof(verts),buffer.data);
+    float projection[16];
+    bx::mtxOrtho(projection,0,w,h,0,0,1,0,bgfx::getCaps()->homogeneousDepth);
+    bgfx::setViewName(resolve_view,"Fate native 2x linear resolve");
+    bgfx::setViewMode(resolve_view,bgfx::ViewMode::Sequential);
+    bgfx::setViewFrameBuffer(resolve_view,output);
+    bgfx::setViewRect(resolve_view,0,0,width,height);
+    bgfx::setViewClear(resolve_view,BGFX_CLEAR_NONE);
+    bgfx::setViewTransform(resolve_view,nullptr,projection);
+    const float dims[]{w,h,0.F,0.F};
+    bgfx::setUniform(scene_resolve_size_,dims);
+    bgfx::setTexture(0,scene_resolve_sampler_,source,BGFX_SAMPLER_U_CLAMP|BGFX_SAMPLER_V_CLAMP|
+        BGFX_SAMPLER_MIN_POINT|BGFX_SAMPLER_MAG_POINT);
+    bgfx::setVertexBuffer(0,&buffer);
+    bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A);
+    bgfx::submit(resolve_view,scene_resolve_program_);
+    scene_resolve_submitted_=true;
+    return true;
+}
+
+bgfx::TextureHandle SceneRenderer::SubmitResolvedViewport(SceneViewportTarget& raster,SceneViewportTarget& output,
+    std::uint16_t width,std::uint16_t height,std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations)
+{
+    const auto texture=SubmitViewport(raster,width,height,true,evaluations,true);
+    if (raster.Width()!=unsigned(width)*2 || raster.Height()!=unsigned(height)*2 ||
+        !output.Resize(width,height,false,1) ||
+        !ResolveScene(texture,output.Framebuffer(),width,height)) return BGFX_INVALID_HANDLE;
+    return output.Color();
 }
 
 void SceneRenderer::EndFrame(std::uint32_t frame)
@@ -417,7 +1388,7 @@ bool SceneRenderer::EnsureBoxMesh()
             -1,-1,1, 1,-1,1, 1,1,1, -1,1,1};
         static constexpr int triangles[] = {0,2,1, 0,3,2, 4,5,6, 4,6,7,
             0,7,3, 0,4,7, 1,6,5, 1,2,6, 0,5,4, 0,1,5, 3,6,2, 3,7,6};
-        box_vertices_ = UploadTriangles(box, triangles);
+        box_vertices_ = UploadTriangles(box,triangles,[](auto,auto) -> const std::array<float,2>* {return nullptr;});
     }
     return bgfx::isValid(box_vertices_);
 }
@@ -503,14 +1474,113 @@ void SceneRenderer::ApplyFidelity(const NativeFidelityProfile& profile)
     SetAnimeProfile(&profile.ramp);
     actor_outline_style_ = profile.actor_outline;
     SetViewportSamples(profile.viewport_samples);
+    runtime_supersample_=profile.runtime_supersample;
+    runtime_supersample_warned_=false;
     SetAnimeEnabled(true);
     SetOutlineEnabled(profile.outlines);
     SetCharacterEyeDetailEnabled(profile.eye);
     SetCharacterHairDetailEnabled(profile.hair);
     SetCharacterFaceDetailEnabled(profile.face);
-    SetRampLightDirection(profile.key_light);
-    actor_light_direction_.reset();
-    SetActorKeyLight(profile.actor_key_light);
+    environment_tint_linear_=sky_tint_linear_={1.F,1.F,1.F};
+    SetRampLightDirection(profile.SceneKeyLight());
+    if (!SetSceneShadowStyle(profile.EffectiveSceneShadows()))
+    {
+        SetSceneShadowStyle(std::nullopt);
+        std::cerr << "Requested independent scene shadows are unavailable on this renderer.\n";
+    }
+    ApplyActorMood(profile,{});
+}
+
+namespace
+{
+bool ValidActorExposure(const std::array<float,3>& exposure)
+{
+    return std::ranges::all_of(exposure,[](float v){return std::isfinite(v)&&v>=0.F&&v<=2.F;});
+}
+bool ValidFaceKey(const std::optional<NativeFaceKey>& key)
+{
+    return !key || key->Valid();
+}
+std::optional<NativeFaceKey> NormalizedFaceKey(std::optional<NativeFaceKey> key)
+{
+    if (key)
+    {
+        auto& d=key->direction;
+        const auto length=std::hypot(d[0],d[1],d[2]);
+        for(auto& v:d)v/=length;
+    }
+    return key;
+}
+}
+
+bool SceneRenderer::SetFaceKeyLight(std::optional<NativeFaceKey> key)
+{
+    if(!ValidFaceKey(key))return false;
+    face_key_=NormalizedFaceKey(key);
+    return true;
+}
+
+bool SceneRenderer::ApplyActorMood(const NativeFidelityProfile& profile,std::string_view id)
+{
+    if (id.empty())
+    {
+        if (!ValidFaceKey(profile.face_key) || !ValidActorExposure(profile.actor_exposure_linear) || !SetActorKeyLight(profile.IndependentActorKeyLight(),profile.actor_key_space)) return false;
+        actor_shadow_tint_linear_=profile.actor_shadow_tint_linear;
+        character_.SetExposure(profile.actor_exposure_linear);
+        SetAdditionalActorExposure(profile.actor_exposure_linear);
+        face_key_=NormalizedFaceKey(profile.face_key);
+        return true;
+    }
+    const auto mood=std::ranges::find(profile.actor_moods,id,&NativeActorMood::id);
+    if (mood==profile.actor_moods.end()) return false;
+    const auto face=mood->face_key ? mood->face_key : profile.face_key;
+    if (!ValidFaceKey(face) || !ValidActorExposure(mood->exposure_linear) ||
+        !std::ranges::all_of(mood->shadow_tint_linear,[](float v) { return std::isfinite(v) && v>=0.F && v<=2.F; }) ||
+        !SetActorKeyLight(mood->key,mood->space)) return false;
+    actor_shadow_tint_linear_=mood->shadow_tint_linear;
+    character_.SetExposure(mood->exposure_linear);
+    SetAdditionalActorExposure(mood->exposure_linear);
+    face_key_=NormalizedFaceKey(face);
+    return true;
+}
+
+bool SceneRenderer::ApplySceneMood(const NativeFidelityProfile& profile,std::string_view id)
+{
+    if (!id.empty() && std::ranges::find(profile.actor_moods,id,&NativeActorMood::id)==profile.actor_moods.end())
+        return false;
+    const auto mood=std::ranges::find(profile.scene_moods,id,&NativeSceneMood::id);
+    const bool authored=mood!=profile.scene_moods.end();
+    const auto key=authored ? mood->key : profile.SceneKeyLight();
+    const auto shadows=authored ? std::optional{mood->shadows} : profile.EffectiveSceneShadows();
+    const auto length=std::hypot(key[0],key[1],key[2]);
+    if ((authored && !mood->Valid()) || !std::isfinite(length) || length<.001F ||
+        !SetSceneShadowStyle(shadows)) return false;
+    SetRampLightDirection(key);
+    environment_tint_linear_=authored ? mood->environment_tint_linear : std::array{1.F,1.F,1.F};
+    sky_tint_linear_=authored ? mood->sky_tint_linear : std::array{1.F,1.F,1.F};
+    return true;
+}
+
+bool SceneRenderer::ApplyPresentationMood(const NativeFidelityProfile& profile,std::string_view id)
+{
+    // Prevalidate both channels before committing scene and actor state.
+    const auto mood=std::ranges::find(profile.actor_moods,id,&NativeActorMood::id);
+    if (!id.empty() && mood==profile.actor_moods.end()) return false;
+    const auto key=id.empty() ? profile.IndependentActorKeyLight() : std::optional{mood->key};
+    const auto tint=id.empty() ? profile.actor_shadow_tint_linear : std::optional{mood->shadow_tint_linear};
+    const auto face=id.empty() || !mood->face_key ? profile.face_key : mood->face_key;
+    if (!ValidFaceKey(face) || !ValidActorExposure(id.empty()?profile.actor_exposure_linear:mood->exposure_linear)) return false;
+    if (key)
+    {
+        const auto length=std::hypot((*key)[0],(*key)[1],(*key)[2]);
+        if (!std::isfinite(length) || length<.001F) return false;
+    }
+    if (tint && !std::ranges::all_of(*tint,[](float v){return std::isfinite(v) && v>=0.F && v<=2.F;}))
+        return false;
+    // Legacy actor-only presets are not allowed to redirect a manually
+    // chosen scene key; only paired scene presets own environmental mood.
+    if (!profile.scene_moods.empty() && !ApplySceneMood(profile,id)) return false;
+    return ApplyActorMood(profile,id);
 }
 
 bool SceneRenderer::SetAnimeEnabled(bool enabled)
@@ -534,27 +1604,303 @@ bool SceneRenderer::SetRampLightDirection(const std::array<float,3>& direction)
     return true;
 }
 
-bool SceneRenderer::SetActorKeyLight(std::optional<std::array<float,3>> direction)
+bool SceneRenderer::SetSceneShadowStyle(std::optional<NativeSceneShadowStyle> style)
 {
-    if (!direction) { actor_light_direction_.reset(); return true; }
+    if (!style || style->strength==0.F)
+    {
+        if (style && !style->Valid()) return false;
+        scene_shadow_style_.reset();
+        scene_shadow_active_=false;
+        actor_shadow_active_=false;peer_shadow_active_=false;
+        return true;
+    }
+    if (!style->Valid()) return false;
+    const auto* caps=bgfx::getCaps();
+    if (!caps || caps->limits.maxViews<=scene_shadow_view ||
+        !bgfx::isValid(scene_shadow_depth_program_) ||
+        !bgfx::isValid(scene_shadow_flat_program_) ||
+        !bgfx::isValid(scene_shadow_texture_program_) ||
+        !bgfx::isValid(scene_shadow_sampler_) || !bgfx::isValid(scene_shadow_matrix_) ||
+        !bgfx::isValid(scene_shadow_params_) || !bgfx::isValid(scene_shadow_tint_) ||
+        !bgfx::isValid(scene_shadow_map_) || !bgfx::isValid(actor_shadow_sampler_) ||
+        !bgfx::isValid(actor_shadow_matrix_) || !bgfx::isValid(actor_shadow_map_) ||
+        !bgfx::isValid(peer_shadow_sampler_) || !bgfx::isValid(peer_shadow_matrix_) || !bgfx::isValid(peer_shadow_map_)) return false;
+    constexpr std::uint32_t desired=2048;
+    const auto size=std::min<std::uint32_t>(desired,caps->limits.maxTextureSize);
+    if (size<512 || !scene_shadow_target_.Resize(size,size) ||
+        !bgfx::isValid(scene_shadow_target_.SampledDepth())) return false;
+    if (style->actor_cast)
+    {
+        constexpr std::uint32_t local_size=512;
+        if (caps->limits.maxViews<=actor_shadow_view || caps->limits.maxTextureSize<local_size ||
+            (draw_character_ && !character_.SupportsCastShadow()) ||
+            !actor_shadow_target_.Resize(local_size,local_size) ||
+            !bgfx::isValid(actor_shadow_target_.SampledDepth())) return false;
+    }
+    scene_shadow_style_=style;
+    return true;
+}
+
+void SceneRenderer::SubmitSceneShadow(const ActorPairSubmission* second)
+{
+    SubmitStaticSceneShadow();
+    SubmitActorShadow(second);
+}
+
+void SceneRenderer::SubmitStaticSceneShadow()
+{
+    scene_shadow_active_=false;
+    if (!scene_shadow_style_ || !scene_shadow_bounds_ || !bgfx::isValid(vertices_)) return;
+    // Static render geometry is immutable for this renderer instance. Do
+    // not redraw a 2048-square map every camera/pose frame: only the scene
+    // directional key can invalidate this light-space depth cache.
+    if (scene_shadow_cached_direction_==light_direction_)
+    {
+        scene_shadow_active_=true;
+        return;
+    }
+    auto& b=*scene_shadow_bounds_;
+    const bx::Vec3 center{(b[0]+b[3])*.5F,(b[1]+b[4])*.5F,(b[2]+b[5])*.5F};
+    const float radius=std::max(.5F,std::hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])*.53F);
+    if (!std::isfinite(radius)) return;
+    const bx::Vec3 toward{light_direction_[0],light_direction_[1],light_direction_[2]};
+    const auto eye=bx::add(center,bx::mul(toward,radius+.5F));
+    const bx::Vec3 up=std::abs(toward.y)>.95F ? bx::Vec3{0.F,0.F,1.F} : bx::Vec3{0.F,1.F,0.F};
+    float lv[16],lp[16];
+    const float far_depth=2.F*radius+1.F;
+    bx::mtxLookAt(lv,eye,center,up);
+    bx::mtxOrtho(lp,-radius,radius,-radius,radius,.1F,far_depth,0.F,bgfx::getCaps()->homogeneousDepth);
+    bx::mtxMul(scene_shadow_transform_.data(),lv,lp);
+    scene_shadow_bias_=(.018F+radius*.0015F)/(far_depth-.1F);
+
+    // Render this reserved view ahead of the existing window/viewport passes,
+    // leaving their normal relative order (including the editor and blit)
+    // intact. The framebuffer is never sampled while attached.
+    OrderShadowViews();
+    bgfx::setViewName(scene_shadow_view,"Fate independent scene shadow depth");
+    bgfx::setViewFrameBuffer(scene_shadow_view,scene_shadow_target_.Framebuffer());
+    bgfx::setViewRect(scene_shadow_view,0,0,scene_shadow_target_.Width(),scene_shadow_target_.Height());
+    bgfx::setViewTransform(scene_shadow_view,lv,lp);
+    bgfx::setViewClear(scene_shadow_view,BGFX_CLEAR_DEPTH,0,1.F);
+    bgfx::touch(scene_shadow_view);
+    for (const auto& batch:static_color_draws_)
+    {
+        if (batch.background || batch.blended || !batch.casts_scene_shadow) continue;
+        bgfx::setVertexBuffer(0,vertices_,batch.first,batch.count);
+        bgfx::setState(BGFX_STATE_WRITE_Z|BGFX_STATE_DEPTH_TEST_LESS);
+        bgfx::submit(scene_shadow_view,scene_shadow_depth_program_);
+    }
+    scene_shadow_cached_direction_=light_direction_;
+    ++static_shadow_builds_;
+    scene_shadow_active_=true;
+}
+
+void SceneRenderer::SubmitActorShadow(const ActorPairSubmission* second)
+{
+    actor_shadow_active_=false;peer_shadow_active_=false;
+    if (!scene_shadow_active_ || !scene_shadow_style_->actor_cast || !draw_character_ ||
+        !character_.CastBounds()) return;
+    if (!character_.SupportsCastShadow() || !bgfx::isValid(actor_shadow_target_.SampledDepth()))
+    {
+        if (!actor_shadow_warned_)
+            std::cerr << "Requested character cast shadow is unavailable for this renderer.\n";
+        actor_shadow_warned_=true;
+        return;
+    }
+    std::optional<ActorShadowPeerKey> peer;
+    if(second)
+    {
+        if(!second->actor->CastBounds()||!second->actor->SupportsCastShadow())return;
+        peer=ActorShadowPeerKey{second->actor,second->position,second->yaw,
+            second->actor->PoseRevision(),*second->actor->CastBounds(),second->casts_shadow};
+    }
+    const auto& b=*character_.CastBounds();
+    const bx::Vec3 local_center{(b[0]+b[3])*.5F,(b[1]+b[4])*.5F,(b[2]+b[5])*.5F};
+    const float span=std::hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2]);
+    if (!std::isfinite(span) || span>100.F) return;
+    // Fit a bounded local light volume to the actual posed silhouette.
+    // Quantize radius, and snap the x/y light-space center to the texel grid.
+    // The cache depends on root, published pose and scene key, not the camera.
+    float radius=std::max(1.5F,std::ceil((span*.54F+.08F)*4.F)/4.F);
+    float model[16], lv[16], lp[16];
+    bx::mtxSRT(model,1,1,1,0,character_yaw_,0,
+        character_position_[0],character_position_[1],character_position_[2]);
+    auto center=bx::mul(local_center,model);
+    // Prefer the existing shared map for nearby actors. For distant
+    // casters keep a separate local volume and independent pose cache.
+    if(peer)
+    {
+        const auto& v=peer->bounds;
+        const bx::Vec3 local_peer{(v[0]+v[3])*.5F,(v[1]+v[4])*.5F,(v[2]+v[5])*.5F};
+        const float peer_span=std::hypot(v[3]-v[0],v[4]-v[1],v[5]-v[2]);
+        bx::mtxSRT(model,1,1,1,0,peer->yaw,0,peer->root[0],peer->root[1],peer->root[2]);
+        const auto world_peer=bx::mul(local_peer,model);
+        const auto delta=bx::sub(world_peer,center);
+        const float separation=bx::length(delta);
+        if(!std::isfinite(peer_span)||peer_span>100.F||!std::isfinite(separation))return;
+        const auto shared_radius=std::max(1.5F,std::ceil((separation*.5F+std::max(span,peer_span)*.54F+.08F)*4.F)/4.F);
+        if(separation<=8.F&&shared_radius<=8.F)
+        {
+            center=bx::add(center,bx::mul(delta,.5F));
+            radius=shared_radius;
+        }
+        else
+        {
+            if(peer->casts)
+            {
+                constexpr std::uint32_t size=512;
+                if(!peer_shadow_target_.Resize(size,size)||!bgfx::isValid(peer_shadow_target_.SampledDepth()))return;
+                const PeerShadowCacheKey peer_key{light_direction_,*peer};
+                if(peer_shadow_cached_!=peer_key)
+                {
+                    const float pr=std::max(1.5F,std::ceil((peer_span*.54F+.08F)*4.F)/4.F);
+                    bx::Vec3 pc=world_peer;
+                    const bx::Vec3 dir{light_direction_[0],light_direction_[1],light_direction_[2]};
+                    const bx::Vec3 up=std::abs(dir.y)>.95F ? bx::Vec3{0.F,0.F,1.F} : bx::Vec3{0.F,1.F,0.F};
+                    const auto right=bx::normalize(bx::cross(up,dir));
+                    const auto vertical=bx::normalize(bx::cross(dir,right));
+                    const float texel=2.F*pr/peer_shadow_target_.Width();
+                    for(const auto& axis:{right,vertical})
+                    {
+                        const float v=bx::dot(pc,axis);
+                        pc=bx::add(pc,bx::mul(axis,std::round(v/texel)*texel-v));
+                    }
+                    const auto eye=bx::add(pc,bx::mul(dir,pr+.5F));
+                    const float far_depth=2.F*pr+24.F;
+                    bx::mtxLookAt(lv,eye,pc,up);
+                    bx::mtxOrtho(lp,-pr,pr,-pr,pr,.1F,far_depth,0.F,bgfx::getCaps()->homogeneousDepth);
+                    bx::mtxMul(peer_shadow_transform_.data(),lv,lp);
+                    peer_shadow_bias_=(.006F+pr*.001F)/(far_depth-.1F);
+                    OrderShadowViews();
+                    bgfx::setViewName(peer_shadow_view,"Fate distant posed peer cast depth");
+                    bgfx::setViewFrameBuffer(peer_shadow_view,peer_shadow_target_.Framebuffer());
+                    bgfx::setViewRect(peer_shadow_view,0,0,peer_shadow_target_.Width(),peer_shadow_target_.Height());
+                    bgfx::setViewTransform(peer_shadow_view,lv,lp);
+                    bgfx::setViewClear(peer_shadow_view,BGFX_CLEAR_DEPTH,0,1.F);
+                    bgfx::touch(peer_shadow_view);
+                    if(!peer->instance->SubmitCastShadow(peer_shadow_view,peer->root,peer->yaw))return;
+                    peer_shadow_cached_=peer_key;
+                    ++peer_shadow_builds_;
+                }
+                peer_shadow_active_=true;
+            }
+            // First map is the original single-caster path. Changing peer
+            // pose/position cannot invalidate the primary map.
+            peer.reset();
+        }
+    }
+    const ActorShadowKey key{light_direction_,character_position_,character_yaw_,character_.PoseRevision(),peer};
+    if (actor_shadow_cached_==key)
+    {
+        actor_shadow_active_=true;
+        return;
+    }
+    const bx::Vec3 toward{light_direction_[0],light_direction_[1],light_direction_[2]};
+    const bx::Vec3 up=std::abs(toward.y)>.95F ? bx::Vec3{0.F,0.F,1.F} : bx::Vec3{0.F,1.F,0.F};
+    const auto right=bx::normalize(bx::cross(up,toward));
+    const auto vertical=bx::normalize(bx::cross(toward,right));
+    const float texel=2.F*radius/actor_shadow_target_.Width();
+    const auto snap=[&](const bx::Vec3& axis) {
+        const float v=bx::dot(center,axis);
+        center=bx::add(center,bx::mul(axis,std::round(v/texel)*texel-v));
+    };
+    snap(right);snap(vertical);
+    const auto eye=bx::add(center,bx::mul(toward,radius+.5F));
+    // A parallel light ray can reach the environment below or downstream of
+    // the caster. A conservative 24 m reach keeps local depth precision:
+    // do not claim infinite horizon or giant-world cascades.
+    const float far_depth=2.F*radius+24.F;
+    bx::mtxLookAt(lv,eye,center,up);
+    bx::mtxOrtho(lp,-radius,radius,-radius,radius,.1F,far_depth,0.F,bgfx::getCaps()->homogeneousDepth);
+    bx::mtxMul(actor_shadow_transform_.data(),lv,lp);
+    actor_shadow_bias_=(.006F+radius*.001F)/(far_depth-.1F);
+    OrderShadowViews();
+    bgfx::setViewName(actor_shadow_view,"Fate local posed actor cast depth");
+    bgfx::setViewFrameBuffer(actor_shadow_view,actor_shadow_target_.Framebuffer());
+    bgfx::setViewRect(actor_shadow_view,0,0,actor_shadow_target_.Width(),actor_shadow_target_.Height());
+    bgfx::setViewTransform(actor_shadow_view,lv,lp);
+    bgfx::setViewClear(actor_shadow_view,BGFX_CLEAR_DEPTH,0,1.F);
+    bgfx::touch(actor_shadow_view);
+    if (!character_.SubmitCastShadow(actor_shadow_view,character_position_,character_yaw_)) return;
+    if(peer&&peer->casts&&!peer->instance->SubmitCastShadow(actor_shadow_view,peer->root,peer->yaw))return;
+    actor_shadow_cached_=key;
+    ++actor_shadow_builds_;
+    actor_shadow_active_=true;
+}
+
+void SceneRenderer::BindSceneShadow() const
+{
+    const auto& style=*scene_shadow_style_;
+    const auto* caps=bgfx::getCaps();
+    const float params[]={style.strength,scene_shadow_bias_,caps->homogeneousDepth?1.F:0.F,
+        caps->originBottomLeft?1.F:0.F};
+    const float tint[]={style.tint_linear[0],style.tint_linear[1],style.tint_linear[2],style.softness_texels};
+    const float map[]={1.F/scene_shadow_target_.Width(),0.F,0.F,0.F};
+    bgfx::setUniform(scene_shadow_matrix_,scene_shadow_transform_.data());
+    bgfx::setUniform(scene_shadow_params_,params);
+    bgfx::setUniform(scene_shadow_tint_,tint);
+    bgfx::setUniform(scene_shadow_map_,map);
+    const float local_map[]={actor_shadow_active_ ? 1.F/actor_shadow_target_.Width() : 0.F,
+        actor_shadow_active_?1.F:0.F,actor_shadow_bias_,0.F};
+    bgfx::setUniform(actor_shadow_matrix_,actor_shadow_transform_.data());
+    bgfx::setUniform(actor_shadow_map_,local_map);
+    // Disabled actor path still binds a valid read-only texture, but the
+    // shader never samples this unit when the actor flag is false.
+    bgfx::setTexture(2,actor_shadow_sampler_,actor_shadow_active_ ? actor_shadow_target_.SampledDepth()
+        : scene_shadow_target_.SampledDepth(),BGFX_SAMPLER_U_CLAMP|BGFX_SAMPLER_V_CLAMP|
+        BGFX_SAMPLER_MIN_POINT|BGFX_SAMPLER_MAG_POINT);
+    const float peer_map[]={peer_shadow_active_?1.F/peer_shadow_target_.Width():0.F,
+        peer_shadow_active_?1.F:0.F,peer_shadow_bias_,0.F};
+    bgfx::setUniform(peer_shadow_matrix_,peer_shadow_transform_.data());
+    bgfx::setUniform(peer_shadow_map_,peer_map);
+    bgfx::setTexture(3,peer_shadow_sampler_,peer_shadow_active_?peer_shadow_target_.SampledDepth()
+        :scene_shadow_target_.SampledDepth(),BGFX_SAMPLER_U_CLAMP|BGFX_SAMPLER_V_CLAMP|
+        BGFX_SAMPLER_MIN_POINT|BGFX_SAMPLER_MAG_POINT);
+    bgfx::setTexture(1,scene_shadow_sampler_,scene_shadow_target_.SampledDepth(),
+        BGFX_SAMPLER_U_CLAMP|BGFX_SAMPLER_V_CLAMP|BGFX_SAMPLER_MIN_POINT|BGFX_SAMPLER_MAG_POINT);
+}
+
+bool SceneRenderer::SetActorKeyLight(std::optional<std::array<float,3>> direction,ActorKeySpace space)
+{
+    if (!direction) { actor_light_direction_.reset(); actor_light_space_=ActorKeySpace::World; return true; }
     const auto [x,y,z]=*direction;
     const auto length=std::hypot(x,y,z);
     if (!std::isfinite(length) || length<0.001F) return false;
     actor_light_direction_=std::array{x/length,y/length,z/length};
+    actor_light_space_=space;
     return true;
 }
 
-void SceneRenderer::BindColor(const float* color, const char* semantic,const char* region,bool actor) const
+void SceneRenderer::BindColor(const float* color,const char* semantic,const char* region,
+    const std::array<float,3>* actor_direction,bool unlit) const
 {
     static const AnimeRamp neutral;
-    const auto& ramp = anime_enabled_ ? profile_->ForMaterial(semantic,region) : neutral;
-    const float options[]{static_cast<float>(ramp.count), ramp.antialias ? 1.0F : 0.0F, 0, 0};
-    const auto& direction=actor ? ActorLightDirection() : light_direction_;
+    // The plain character gets a continuous scene-lit diffuse response, not an
+    // unlit silhouette or a claim that Fate has switched to a full PBR renderer.
+    static const auto smooth=[] {
+        AnimeRamp out; out.count=2;
+        out.colors[0]={.38F,.38F,.38F,1.F}; out.colors[1]={1.F,1.F,1.F,1.F};
+        out.stops[0]={.5F,.5F,0.F,0.F};
+        return out;
+    }();
+    const bool plain_actor=plain_character_presentation_ && actor_direction;
+    const auto& ramp = plain_actor ? smooth : anime_enabled_ ? profile_->ForMaterial(semantic,region) : neutral;
+    const float options[]{unlit ? 0.F : static_cast<float>(ramp.count), ramp.antialias ? 1.0F : 0.0F, 0, 0};
+    const auto& direction=actor_direction ? *actor_direction : light_direction_;
     const float light[]{direction[0],direction[1],direction[2],0};
-    bgfx::setUniform(geometry_color_, color);
+    // Grade the authored linear base color, not the actor material or alpha.
+    // Sky is independently graded because it is an unlit background surface.
+    const auto& tint=unlit ? sky_tint_linear_ : environment_tint_linear_;
+    const float environment_color[]{color[0]*tint[0],color[1]*tint[1],color[2]*tint[2],color[3]};
+    bgfx::setUniform(geometry_color_,actor_direction ? color : environment_color);
     bgfx::setUniform(ramp_light_, light);
     bgfx::setUniform(ramp_options_, options);
-    bgfx::setUniform(ramp_colors_, ramp.colors.data(), 8);
+    if (actor_direction && !plain_actor && actor_shadow_tint_linear_ && ramp.count>1)
+    {
+        const auto colors=TintedCharacterShadowBands(ramp,*actor_shadow_tint_linear_);
+        bgfx::setUniform(ramp_colors_,colors.data(),8);
+    }
+    else bgfx::setUniform(ramp_colors_, ramp.colors.data(), 8);
     bgfx::setUniform(ramp_stops_, ramp.stops.data(), 7);
 }
 
@@ -606,12 +1952,13 @@ bool SceneRenderer::OutlineEnabled() const
 }
 
 void SceneRenderer::DrawOutline(bgfx::ViewId view, int width, int height, const DoorPose& pose,
-    const std::array<float, 3>& half_size) const
+    const std::array<float, 3>& half_size,float outline_raster_scale) const
 {
     float model[16];
     bx::mtxSRT(model, half_size[0], half_size[1], half_size[2], 0, pose.yaw, 0,
         pose.center[0], pose.center[1], pose.center[2]);
-    const float viewport[]{static_cast<float>(width), static_cast<float>(height), 2.5F, 1.75F};
+    const float viewport[]{static_cast<float>(width), static_cast<float>(height),
+        2.5F*outline_raster_scale, 1.75F*outline_raster_scale};
     const float light[]{light_direction_[0],light_direction_[1],light_direction_[2],0};
     bgfx::setTransform(model);
     bgfx::setVertexBuffer(0, box_vertices_);

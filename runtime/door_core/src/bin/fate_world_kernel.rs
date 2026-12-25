@@ -60,8 +60,8 @@ impl Session {
         }
         match request {
             Request::Initialize { recipe, doors } => {
-                if recipe.is_empty() || doors.is_empty() || !self.recipe.is_empty() {
-                    return Err("expected one initialization with a recipe and doors");
+                if recipe.is_empty() || !self.recipe.is_empty() {
+                    return Err("expected one initialization with a nonempty recipe");
                 }
                 self.recipe = recipe;
                 self.doors = doors
@@ -144,4 +144,40 @@ fn main() -> io::Result<()> {
         output.flush()?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn initialized_recipe_can_have_no_door_bricks() {
+        let mut session = Session::default();
+        assert!(session.dispatch(Request::Snapshot).is_err());
+        assert!(session.dispatch(Request::Initialize {
+            recipe: String::new(),
+            doors: vec![],
+        }).is_err());
+        let initialized = session.dispatch(Request::Initialize {
+            recipe: "ordinary-scene".into(),
+            doors: vec![],
+        }).unwrap();
+        assert_eq!(initialized["ok"], true);
+        let snapshot = session.dispatch(Request::Snapshot).unwrap();
+        assert_eq!(snapshot["snapshot"]["recipe"], "ordinary-scene");
+        assert_eq!(snapshot["snapshot"]["doors"], json!([]));
+        assert!(session.dispatch(Request::ToggleLock { door: 0 }).is_err());
+        assert!(session.dispatch(Request::Interact {
+            door: 0,
+            actor: "player".into(),
+            distance_m: None,
+        }).is_err());
+        assert!(session.dispatch(Request::Restore {
+            snapshot: serde_json::from_value(snapshot["snapshot"].clone()).unwrap(),
+        }).is_ok());
+        assert!(session.dispatch(Request::Initialize {
+            recipe: "second-scene".into(),
+            doors: vec![false],
+        }).is_err());
+    }
 }

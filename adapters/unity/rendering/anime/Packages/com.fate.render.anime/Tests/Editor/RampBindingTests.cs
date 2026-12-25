@@ -30,6 +30,19 @@ namespace Fate.Rendering.Anime.Tests
             Assert.AreEqual(0.2f,p.Resolve("Metal").colors[0].r);
             Assert.Throws<ArgumentException>(()=>p.Resolve("Hair","Face"));
         }
+        [Test] public void ExplicitArtistRegionAndFallback()
+        {
+            var p=Profile(.2f);
+            p.materialOverrides=new[] {
+                new RampOverride {semantic="Cloth",region="",ramp=Ramp(.4f)},
+                new RampOverride {semantic="Cloth",region="Artist.DarkFabric",ramp=Ramp(.8f)}
+            };
+            Assert.AreEqual(.8f,p.Resolve("Cloth","Artist.DarkFabric").colors[0].r);
+            Assert.AreEqual(.4f,p.Resolve("Cloth","Artist.Other").colors[0].r);
+            Assert.AreEqual(.2f,p.Resolve("Skin","Artist.DarkFabric").colors[0].r);
+            foreach(var bad in new[]{"Artist.","Artist.1fabric","Artist.Dark/Fabric","Artist.Dark\n","Artist.暗布","artist.DarkFabric","Artist."+new string('A',25)})
+                Assert.Throws<ArgumentException>(()=>AnimeRampProfile.ValidateKey("Cloth",bad));
+        }
         [Test] public void RejectInvalidProfile()
         {
             var p=Profile(0.2f); p.defaultRamp.thresholds=new[]{0.5f};

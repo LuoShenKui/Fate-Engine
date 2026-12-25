@@ -1,5 +1,18 @@
+#include "native_stop_swing_clearance.h"
+#include "native_surface_ink_png.h"
+#include "native_heading_turn.h"
+#include "native_impact_frame.h"
+#include "actor_hitstop.h"
+#include "character_pose_exposure.h"
+#include "native_smear_attachment.h"
+#include "native_sprint_ribbon_json.h"
 #include "native_project.h"
+#include "artist_material_region.h"
+#include "native_authored_garment_proxy.h"
+#include "native_garment_proxy.h"
+#include "native_character_spring_pose.h"
 #include "native_project_files.h"
+#include "locomotion_surface_probe.h"
 
 #include <json.hpp>
 #include <picosha2.h>
@@ -9,8 +22,13 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <numeric>
+#include <ranges>
+#include <set>
 #include <stdexcept>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 
 std::string ReadNativeSourceFile(const std::filesystem::path& file)
 {
@@ -76,6 +94,45 @@ std::array<float, 3> ParsePosition(const json& position)
     return result;
 }
 
+NativeFaceKey ParseNativeFaceKey(const json& value)
+{
+    if (!value.is_object() || value.size()!=(value.contains("tint_linear")?3U:2U) || !value.contains("direction") || !value.contains("space"))
+        throw std::runtime_error("Fidelity face_key must contain direction and space, with optional tint_linear.");
+    const auto& vector=value.at("direction");
+    if (!vector.is_array() || vector.size()!=3 || !std::ranges::all_of(vector,[](const auto& x){return x.is_number();}))
+        throw std::runtime_error("Fidelity face_key direction requires three numeric components.");
+    const auto direction=ParsePosition(vector);
+    const auto length=std::hypot(direction[0],direction[1],direction[2]);
+    if (!std::isfinite(length) || length<.001F)
+        throw std::runtime_error("Fidelity face_key requires a finite nonzero direction.");
+    NativeFaceKey key{direction,ParseActorKeySpace(value.at("space").get<std::string>())};
+    if (value.contains("tint_linear"))
+    {
+        const auto& tint=value.at("tint_linear");
+        if (!tint.is_array() || tint.size()!=3 || !std::ranges::all_of(tint,[](const auto& x){return x.is_number();}))
+            throw std::runtime_error("Fidelity face_key tint_linear requires three numeric components.");
+        const auto grade=ParsePosition(tint);
+        if (!std::ranges::all_of(grade,[](float v){return v>=0.F && v<=2.F;}))
+            throw std::runtime_error("Fidelity face_key tint_linear must be in [0,2].");
+        key.tint_linear=grade;
+    }
+    return key;
+}
+
+NativeSceneShadowStyle ParseSceneShadowStyle(const json& spec)
+{
+    if (!spec.is_object() || (spec.size()!=3 && spec.size()!=4) || !spec.contains("strength") || !spec.contains("softness_texels") || !spec.contains("tint_linear") || !spec.at("strength").is_number() ||
+        !spec.at("softness_texels").is_number() || !spec.at("tint_linear").is_array() ||
+        spec.at("tint_linear").size()!=3 || !std::ranges::all_of(spec.at("tint_linear"),[](const auto& v){ return v.is_number(); }) ||
+        (spec.size()==4 && (!spec.contains("actor_cast") || !spec.at("actor_cast").is_boolean())))
+        throw std::runtime_error("Native scene_shadows requires strength, softness_texels and tint_linear.");
+    const NativeSceneShadowStyle style{spec.at("strength").get<float>(),spec.at("softness_texels").get<float>(),
+        ParsePosition(spec.at("tint_linear")),spec.value("actor_cast",false)};
+    if (!style.Valid()) throw std::runtime_error("Invalid scene shadow strength, softness or linear tint.");
+    return style;
+}
+
+
 std::string ReadVerified(const path& file, const json& claimed, std::size_t budget, const char* role, NativeProjectFileAccess* gate)
 {
     const auto fail = [&](const char* reason) {
@@ -98,6 +155,269 @@ std::string ReadVerified(const path& file, const json& claimed, std::size_t budg
         throw fail("checksum mismatch");
     if (gate) gate->AfterRead(file,bytes);
     return bytes;
+}
+
+path ResolveStaticInstanceFile(const path& root,const path& document,const std::string& reference)
+{
+    const auto resolved=std::filesystem::canonical(Resolve(document,reference));
+    const auto relative=resolved.lexically_relative(root);
+    if (relative.empty() || *relative.begin()==".." || !std::filesystem::is_regular_file(resolved))
+        throw std::runtime_error("Static instance asset must be a regular file inside the project.");
+    return resolved;
+}
+
+void LoadStaticInstances(const json& entries,const path& project_path,NativeProject& result,
+    NativeProjectFileAccess* gate)
+{
+    constexpr std::size_t max_instances=64;
+    constexpr std::size_t vertex_components=3'000'000;
+    constexpr std::size_t indices=3'000'000;
+    std::size_t remaining_encoded=128U*1024U*1024U;
+    // glTF toolchains commonly embed the same atlas in several distinct GLBs.
+    // Intern identical encoded images per project so both the input accounting
+    // and the renderer's identity-based upload cache see one shared resource.
+    using Image = std::shared_ptr<const SceneGeometry::EmbeddedImage>;
+    std::unordered_map<std::string,std::vector<Image>> scene_images;
+    const auto intern_materials=[&](SceneGeometry& geometry) {
+        std::unordered_map<Image,Image> local;
+        for (auto& range : geometry.texture_ranges)
+        {
+            if (!range.image) throw std::runtime_error("Static scene texture is missing its embedded image.");
+            if (const auto known=local.find(range.image); known!=local.end())
+            {
+                range.image=known->second;
+                continue;
+            }
+            const auto& bytes=range.image->bytes;
+            const auto digest=picosha2::hash256_hex_string(bytes.begin(),bytes.end());
+            auto& bucket=scene_images[digest];
+            const auto existing=std::ranges::find_if(bucket,[&](const Image& image) {
+                return image->bytes==bytes;
+            });
+            if (existing==bucket.end())
+            {
+                if (bytes.size()>remaining_encoded)
+                    throw std::runtime_error("Scene exceeds the embedded static texture input budget.");
+                remaining_encoded-=bytes.size();
+                bucket.push_back(range.image);
+                local.emplace(range.image,range.image);
+            }
+            else
+            {
+                local.emplace(range.image,*existing);
+                range.image=*existing;
+            }
+        }
+    };
+    if (!entries.is_array() || entries.size()>max_instances)
+        throw std::runtime_error("Expected at most 64 Recipe static instances.");
+    if (entries.empty()) return;
+    if (result.empty_scene)
+        throw std::runtime_error("Static instances require a bound base environment.");
+    const auto root=std::filesystem::canonical(project_path.parent_path());
+    const auto descriptor=root/project_path.filename();
+    intern_materials(result.geometry);
+    struct CachedStatic
+    {
+        std::string digest;
+        SceneGeometry geometry;
+        std::optional<StaticCollisionBox> local_bounds;
+    };
+    const auto bounds=[](const SceneGeometry& geometry) -> std::optional<StaticCollisionBox> {
+        const auto vertex=static_cast<std::size_t>(geometry.triangles.front())*3;
+        std::array<float,3> low{geometry.positions[vertex],geometry.positions[vertex+1],geometry.positions[vertex+2]};
+        auto high=low;
+        for (const int index : geometry.triangles)
+            for (std::size_t axis=0;axis<3;++axis)
+            {
+                const auto component=geometry.positions[static_cast<std::size_t>(index)*3+axis];
+                low[axis]=std::min(low[axis],component);
+                high[axis]=std::max(high[axis],component);
+            }
+        StaticCollisionBox box;
+        for (std::size_t axis=0;axis<3;++axis)
+        {
+            const double lo=low[axis],hi=high[axis];
+            if (std::abs(lo)>12'048 || std::abs(hi)>12'048) return std::nullopt;
+            box.center[axis]=static_cast<float>((lo+hi)*.5);
+            // Enclose referenced corners even when the float center rounds.
+            const auto half=std::max(static_cast<double>(box.center[axis])-lo,
+                hi-static_cast<double>(box.center[axis]));
+            box.half_extents[axis]=static_cast<float>(half);
+            if (box.half_extents[axis]<half)
+                box.half_extents[axis]=std::nextafter(box.half_extents[axis],std::numeric_limits<float>::infinity());
+        }
+        return box;
+    };
+    std::map<path,CachedStatic> assets;
+    SceneGeometry collision;
+    std::vector<std::size_t> collision_partitions;
+    bool split_collision=false;
+    for (const auto& entry : entries)
+    {
+        NativeStaticInstance instance{
+            entry.at("id").get<std::string>(),entry.at("asset_manifest").get<std::string>(),
+            entry.at("runtime_sha256").get<std::string>(),ParsePosition(entry.at("position_meters")),
+            entry.value("yaw_degrees",0.F),entry.value("uniform_scale",1.F)};
+        const auto collision_mode=entry.value("collision_mode",std::string{"mesh"});
+        if (collision_mode!="mesh" && collision_mode!="visual_only" && collision_mode!="box")
+            throw std::runtime_error("Static collision mode must be mesh, box or visual_only.");
+        instance.mesh_collision=collision_mode!="visual_only";
+        instance.presentation_background=entry.value("presentation_background",false);
+        instance.collision_partition=entry.value("collision_partition",false);
+        if (entry.contains("casts_scene_shadow") && !entry.at("casts_scene_shadow").is_boolean())
+            throw std::runtime_error("Static casts_scene_shadow must be boolean.");
+        instance.casts_scene_shadow=entry.value("casts_scene_shadow",true);
+        if (instance.collision_partition && collision_mode!="mesh")
+            throw std::runtime_error("An independent collision partition requires mesh collision.");
+        if (instance.presentation_background && (instance.mesh_collision || result.geometry.background))
+            throw std::runtime_error("A scene may have one visual-only presentation background.");
+        if (collision_mode=="box")
+        {
+            const auto& box=entry.at("collision_box");
+            instance.collision_box=StaticCollisionBox{ParsePosition(box.at("center_meters")),
+                ParsePosition(box.at("half_extents_meters"))};
+        }
+        else if (entry.contains("collision_box"))
+            throw std::runtime_error("A static collision box requires collision mode box.");
+        if (!IsStaticTransformValid(instance.position,instance.yaw_degrees,instance.uniform_scale))
+            throw std::runtime_error("Static transform must use finite coordinates, yaw -180..180 and uniform scale 0.01..100.");
+        if (entry.contains("base_color_linear"))
+        {
+            auto linear=ParsePosition(entry.at("base_color_linear"));
+            if (!IsStaticLinearColorValid(linear))
+                throw std::runtime_error("Static base color requires finite RGB channels in 0..1.");
+            instance.base_color_linear=linear;
+        }
+        if (instance.id.empty() || instance.id.size()>96 || std::ranges::any_of(instance.id,[](unsigned char c) {
+            return c<=32 || c==127;
+        }) || std::ranges::any_of(result.static_instances,[&](const auto& old) {return old.id==instance.id;}))
+            throw std::runtime_error("Expected a unique, nonempty static instance ID.");
+        const auto manifest_path=ResolveStaticInstanceFile(root,descriptor,instance.manifest);
+        auto asset=assets.find(manifest_path);
+        if (asset==assets.end())
+        {
+            const auto manifest=ReadJson(manifest_path,gate);
+            const auto& runtime=manifest.at("runtime");
+            const auto& compatibility=manifest.at("compatibility");
+            if (manifest.at("asset").at("type")!="SceneAsset" || runtime.at("format")!="glb" ||
+                manifest.at("license").at("id").get<std::string>().empty() ||
+                compatibility.at("engine")!=">=0.1.0" || compatibility.at("fate_asset_protocol")!=">=0.1 <0.2" ||
+                !manifest.at("dependencies").is_array() || !manifest.at("dependencies").empty())
+                throw std::runtime_error("Unsupported static instance Scene Asset metadata.");
+            if (runtime.at("sha256")!=instance.runtime_sha256)
+                throw std::runtime_error("Static instance manifest does not match the Recipe's asset revision.");
+            const auto glb_path=ResolveStaticInstanceFile(root,manifest_path,runtime.at("entry").get<std::string>());
+            const auto bytes=ReadVerified(glb_path,runtime.at("sha256"),64U*1024U*1024U,"Static instance GLB",gate);
+            std::string error;
+            auto geometry=LoadGlbGeometryBytes(bytes,error);
+            if (!geometry) throw std::runtime_error("Invalid static instance GLB: " + error);
+            intern_materials(*geometry);
+            const auto local_bounds=bounds(*geometry);
+            asset=assets.emplace(manifest_path,CachedStatic{instance.runtime_sha256,std::move(*geometry),local_bounds}).first;
+        }
+        if (asset->second.digest!=instance.runtime_sha256)
+            throw std::runtime_error("Static instance manifest does not match the Recipe's asset revision.");
+        const auto& geometry=asset->second.geometry;
+        if ((!instance.mesh_collision || instance.collision_box || instance.collision_partition) && !split_collision)
+        {
+            split_collision=true;
+            collision.positions=result.geometry.positions;
+            collision.triangles=result.geometry.triangles;
+        }
+        if (instance.presentation_background && (
+            std::ranges::any_of(geometry.color_ranges,[](const auto& r) {return r.blended;}) ||
+            std::ranges::any_of(geometry.texture_ranges,[](const auto& r) {return r.paint.blended;})))
+            throw std::runtime_error("Presentation background must use opaque materials.");
+        const auto first_index=result.geometry.triangles.size();
+        const auto first_component=result.geometry.positions.size();
+        if (result.geometry.positions.size()>vertex_components || result.geometry.triangles.size()>indices ||
+            geometry.positions.size()>vertex_components-result.geometry.positions.size() ||
+            geometry.triangles.size()>indices-result.geometry.triangles.size() ||
+            !AppendTransformedStaticGeometry(result.geometry,geometry,instance.position,
+                instance.yaw_degrees,instance.uniform_scale))
+            throw std::runtime_error("Static instances exceed the geometry budget or produce invalid coordinates.");
+        if (instance.presentation_background)
+            result.geometry.background=SceneGeometry::Background{first_index,result.geometry.triangles.size(),
+                first_component,result.geometry.positions.size()};
+        if (!instance.casts_scene_shadow)
+            result.geometry.no_scene_shadow.push_back({first_index,result.geometry.triangles.size()});
+        // A color override replaces opaque paint, not authored transparency.
+        // Fill opaque gaps explicitly so the override never makes glass opaque.
+        if (instance.base_color_linear)
+        {
+            std::vector<SceneGeometry::ColorRange> blend;
+            for (const auto& paint : geometry.color_ranges) if (paint.blended) blend.push_back(paint);
+            for (const auto& texture : geometry.texture_ranges) if (texture.paint.blended) blend.push_back(texture.paint);
+            std::ranges::sort(blend,{},&SceneGeometry::ColorRange::first_index);
+            auto last=first_index;
+            for (const auto& range : blend)
+            {
+                if (last<first_index+range.first_index)
+                    result.geometry.color_ranges.push_back({last,first_index+range.first_index,*instance.base_color_linear});
+                last=first_index+range.end_index;
+            }
+            if (last<result.geometry.triangles.size())
+                result.geometry.color_ranges.push_back({last,result.geometry.triangles.size(),*instance.base_color_linear});
+        }
+        const auto offset=[&](SceneGeometry::ColorRange& paint) {
+            paint.first_index+=first_index;
+            paint.end_index+=first_index;
+        };
+        for (auto paint : geometry.color_ranges)
+            if (!instance.base_color_linear || paint.blended)
+            {
+                offset(paint);
+                result.geometry.color_ranges.push_back(paint);
+            }
+        for (auto texture : geometry.texture_ranges)
+            if (!instance.base_color_linear || texture.paint.blended)
+            {
+                offset(texture.paint);
+                result.geometry.texture_ranges.push_back(std::move(texture));
+            }
+        if (instance.base_color_linear)
+            std::ranges::sort(result.geometry.color_ranges,{},&SceneGeometry::ColorRange::first_index);
+        const auto collision_start=collision.triangles.size();
+        if (instance.collision_box)
+        {
+            const auto box=BuildStaticCollisionBoxGeometry(*instance.collision_box,instance.position,
+                instance.yaw_degrees,instance.uniform_scale);
+            if (!box || collision.positions.size()>vertex_components-box->positions.size() ||
+                collision.triangles.size()>indices-box->triangles.size() ||
+                !AppendTranslatedStaticGeometry(collision,*box,{0.F,0.F,0.F}))
+                throw std::runtime_error("Invalid or out-of-budget static collision box.");
+        }
+        else if (split_collision && instance.mesh_collision &&
+            (collision.positions.size()>vertex_components-geometry.positions.size() ||
+             collision.triangles.size()>indices-geometry.triangles.size() ||
+             !AppendTransformedStaticGeometry(collision,geometry,instance.position,
+                instance.yaw_degrees,instance.uniform_scale)))
+            throw std::runtime_error("Static instance could not be added to collision geometry.");
+        if (instance.collision_partition)
+        {
+            // Adjacent independent assets may share a boundary.
+            if (collision_partitions.empty() || collision_partitions.back()!=collision_start)
+                collision_partitions.push_back(collision_start);
+            collision_partitions.push_back(collision.triangles.size());
+        }
+        auto fit=asset->second.local_bounds;
+        // Give planar render meshes a usable minimum collider thickness. Do
+        // not shrink large assets to make a proxy pass the supported limits.
+        if (fit)
+        {
+            for (auto& half : fit->half_extents)
+                half=std::max(half,std::max(.025F,.011F/instance.uniform_scale));
+            if (!BuildStaticCollisionBoxGeometry(*fit,instance.position,instance.yaw_degrees,instance.uniform_scale))
+                fit.reset();
+        }
+        result.static_box_fits.push_back(fit);
+        result.static_triangle_starts.push_back(first_index);
+        result.static_instances.push_back(std::move(instance));
+    }
+    if (split_collision)
+        result.geometry.collision=SceneGeometry::CollisionGeometry{
+            std::move(collision.positions),std::move(collision.triangles),std::move(collision_partitions)};
 }
 
 void RequireVersionOne(const json& document, const char* label)
@@ -203,23 +523,39 @@ CharacterMotionClip ReadNativeMotion(const std::filesystem::path& project_path, 
         tracks.size() > character.node_names.size())
         throw std::runtime_error("Invalid native character motion duration or track count.");
     const auto& names = character.node_names;
+    std::unordered_set<std::uint32_t> seen_nodes;
     for (const auto& item : tracks)
     {
         const auto name = item.at("node").get<std::string>();
         const auto it = std::ranges::find(names, name);
         if (name.empty() || it == names.end() || std::find(it+1,names.end(),name) != names.end())
             throw std::runtime_error("Character motion node must resolve uniquely: " + name);
-        CharacterRotationTrack assembled{static_cast<std::uint32_t>(it-names.begin()), {}};
+        const auto node=static_cast<std::uint32_t>(it-names.begin());
+        if (!seen_nodes.emplace(node).second)
+            throw std::runtime_error("Duplicate native character motion track: " + name);
+        CharacterRotationTrack assembled{node, {}};
         const auto& keys = item.at("rotation_xyzw");
         if (!keys.is_array() || keys.empty() || keys.size() > 240)
             throw std::runtime_error("Character motion key count is out of bounds.");
+        float previous=-1.F;
         for (const auto& key : keys)
         {
             if (!key.is_array() || key.size() != 5 ||
                 !std::ranges::all_of(key, [](const auto& value) { return value.is_number(); }))
                 throw std::runtime_error("Character motion key must be [seconds,x,y,z,w].");
-            assembled.keys.push_back({key.at(0).get<float>(),
-                {key.at(1).get<float>(),key.at(2).get<float>(),key.at(3).get<float>(),key.at(4).get<float>()}});
+            // Ozz consumes float32 key times, so validate AFTER conversion.
+            // Two different JSON doubles may collapse to the same native time.
+            const auto seconds=key.at(0).get<float>();
+            if (!std::isfinite(seconds) || seconds<0.F || seconds>clip.duration_seconds || seconds<=previous)
+                throw std::runtime_error("Character motion key time must be strictly increasing within the native float32 duration: " + name +
+                    " key " + std::to_string(assembled.keys.size()));
+            previous=seconds;
+            const std::array<float,4> rotation{key.at(1).get<float>(),key.at(2).get<float>(),key.at(3).get<float>(),key.at(4).get<float>()};
+            const auto length=std::inner_product(rotation.begin(),rotation.end(),rotation.begin(),0.F);
+            if (!std::isfinite(length) || std::abs(length-1.F)>0.002F)
+                throw std::runtime_error("Character motion key rotation must be a finite unit quaternion: " + name +
+                    " key " + std::to_string(assembled.keys.size()));
+            assembled.keys.push_back({seconds,rotation});
         }
         clip.tracks.push_back(std::move(assembled));
     }
@@ -234,17 +570,1530 @@ const NativeFidelityProfile* NativeProject::SelectedFidelity() const
         &fidelity_profiles[*active_fidelity] : nullptr;
 }
 
+// Parse exactly one signed authored actor binding. Scene/environment and
+// Brick state remain owned by the calling project. This extraction does not
+// admit a second actor, change the schema, or adjust any validation rules.
+static bool LoadCharacterBinding(const json& placement,const path& project_path,
+    NativeActorBinding& result,bool has_player_spawn,std::string& error,NativeProjectFileAccess* gate, bool routed_surface_support=false)
+{
+            const auto manifest_path = Resolve(project_path, placement.at("asset_manifest").get<std::string>());
+            const auto manifest = ReadJson(manifest_path,gate);
+            const auto& compatibility = manifest.at("compatibility");
+            const auto& runtime = manifest.at("runtime");
+            if (runtime.at("format") != "glb" || manifest.at("license").at("id").get<std::string>().empty() ||
+                compatibility.at("engine") != ">=0.1.0" || compatibility.at("fate_asset_protocol") != ">=0.1 <0.2" ||
+                !manifest.at("dependencies").empty())
+                throw std::runtime_error("Unsupported native character metadata or compatibility.");
+            const auto source_path = Resolve(manifest_path, runtime.at("entry").get<std::string>());
+            const auto source = ReadVerified(source_path,runtime.at("sha256"),128U*1024U*1024U,"Character GLB",gate);
+            auto character = LoadSkinnedCharacterBytes(source,error);
+            if (!character) return false;
+            result.character_runtime_sha256 = runtime.at("sha256").get<std::string>();
+            // Optional authoring contract for a topology-guarded camera morph
+            // asset. Legacy manifests remain compatible. This is a binding
+            // limit, not a claim that unreviewed expressions/animations pass.
+            const json* camera_guard_limits=nullptr;
+            if (manifest.contains("camera_morph_guard"))
+            {
+                const auto& guard=manifest.at("camera_morph_guard");
+                if (!guard.is_object() || guard.size()!=3 ||
+                    !guard.contains("version") || !guard.at("version").is_number_integer() ||
+                    guard.at("version")!=1 || !guard.contains("asset_sha256") ||
+                    guard.at("asset_sha256")!=result.character_runtime_sha256 || !guard.contains("slots"))
+                    throw std::runtime_error("Invalid camera morph guard asset identity or version.");
+                const auto& limits=guard.at("slots");
+                if (!limits.is_object() || limits.empty() || limits.size()>character->materials.size())
+                    throw std::runtime_error("Invalid camera morph guard material slots.");
+                for (auto slot=limits.begin();slot!=limits.end();++slot)
+                {
+                    if (std::ranges::find(character->materials,slot.key(),&CharacterMaterial::name)==character->materials.end() ||
+                        !slot.value().is_object() || slot.value().empty() || slot.value().size()>MaxCameraMorphsPerMaterial)
+                        throw std::runtime_error("Unknown or invalid camera morph guard material slot: "+slot.key());
+                    for (auto limit=slot.value().begin();limit!=slot.value().end();++limit)
+                    {
+                        if (limit.key().empty() || limit.key().size()>1024 || !limit.value().is_number())
+                            throw std::runtime_error("Invalid camera morph guard target or peak.");
+                        const float peak=limit.value().get<float>();
+                        if (!std::isfinite(peak) || !(peak>0.F && peak<=1.F))
+                            throw std::runtime_error("Camera morph guard peak must be in (0,1].");
+                    }
+                }
+                camera_guard_limits=&limits;
+            }
+            if (placement.contains("material_profile"))
+            {
+                const auto& link = placement.at("material_profile");
+                const auto profile_path = Resolve(project_path,link.at("path").get<std::string>());
+                const auto profile = ParseSource(ReadVerified(profile_path,link.at("sha256"),8U*1024U*1024U,
+                    "Character material profile",gate),profile_path);
+                result.character_material_sha256 = link.at("sha256").get<std::string>();
+                RequireVersionOne(profile,"Character material profile");
+                const auto& slots = profile.at("materials");
+                if (!slots.is_object() || slots.size() != character->materials.size())
+                    throw std::runtime_error("Character material profile must explicitly cover the imported slots.");
+                bool has_bangs_layer=false, has_reveal_layer=false;
+                std::vector<std::string> seen;
+                for (auto& material : character->materials)
+                {
+                    if (material.name.empty() || std::ranges::find(seen,material.name) != seen.end())
+                        throw std::runtime_error("Character material slot names are missing or ambiguous.");
+                    seen.push_back(material.name);
+                    const auto& authored = slots.at(material.name);
+                    material.semantic = authored.at("semantic").get<std::string>();
+                    material.region = authored.value("region",std::string{});
+                    if(material.region.starts_with("Artist.")&&!ValidArtistMaterialRegion(material.region))
+                        throw std::runtime_error("Invalid explicit artist material region on slot "+material.name);
+                    if (authored.contains("base_color_rgb"))
+                    {
+                        const auto& value=authored.at("base_color_rgb");
+                        if (!value.is_array() || value.size()!=3 ||
+                            !std::ranges::all_of(value,[](const json& v){return v.is_number();}))
+                            throw std::runtime_error("Character base color requires three numeric linear RGB channels: "+material.name);
+                        const auto rgb=value.get<std::array<float,3>>();
+                        if (!std::ranges::all_of(rgb,[](float v){return std::isfinite(v) && v>=0.F && v<=1.F;}))
+                            throw std::runtime_error("Character base color channels must be finite and in [0,1]: "+material.name);
+                        material.authored_base_rgb=rgb;
+                        std::ranges::copy(rgb,material.base_color.begin());
+                    }
+                    material.eye_catchlight = authored.value("eye_catchlight",0.0F);
+                    material.outline_width_scale = authored.value("outline_width_scale",1.0F);
+                    material.use_outline_vertex_alpha = authored.value("use_outline_vertex_alpha",false);
+                    if (authored.contains("vertex_shadow_bias_strength"))
+                    {
+                        const auto& v=authored.at("vertex_shadow_bias_strength");
+                        if (!v.is_number()) throw std::runtime_error("Vertex shadow bias strength must be numeric.");
+                        material.vertex_shadow_bias_strength=v.get<float>();
+                        if (!(material.vertex_shadow_bias_strength>=0.F && material.vertex_shadow_bias_strength<=.5F))
+                            throw std::runtime_error("Vertex shadow bias strength outside [0,.5].");
+                        if (material.vertex_shadow_bias_strength>0.F)
+                        {
+                            const auto slot=static_cast<std::uint32_t>(&material-character->materials.data());
+                            bool assigned=false;
+                            for (const auto& primitive:character->primitives)
+                            {
+                                if (primitive.material!=slot) continue;
+                                assigned=true;
+                                if (!primitive.has_shadow_bias)
+                                    throw std::runtime_error("Enabled vertex shadow bias requires explicit stream on every primitive: "+material.name);
+                            }
+                            // Protect special facial/eye lines and independent SDF arbitration.
+                            if (!assigned || material.semantic=="Eye" || material.region=="Face" ||
+                                authored.contains("face_field") || authored.contains("face_layer") ||
+                                material.alpha==CharacterMaterial::Alpha::Blend)
+                                throw std::runtime_error("Vertex shadow bias requires an ordinary opaque/masked surface: "+material.name);
+                        }
+                    }
+                    material.hair_cutout_mips = authored.value("hair_cutout_mips",false);
+                    if (material.hair_cutout_mips && (material.semantic != "Hair" ||
+                            material.alpha != CharacterMaterial::Alpha::Mask || !material.base_texture ||
+                            !(material.alpha_cutoff > 0 && material.alpha_cutoff < material.base_color[3])))
+                        throw std::runtime_error("Hair cutout mips require a textured masked Hair slot with a valid cutoff: " + material.name);
+                    if (!std::isfinite(material.outline_width_scale) || material.outline_width_scale < 0.F ||
+                        material.outline_width_scale > 2.F)
+                        throw std::runtime_error("Invalid outline scale on character material slot " + material.name);
+                    constexpr std::array<std::string_view, 5> allowed{"Generic","Eye","Skin","Hair","Cloth"};
+                    if (std::ranges::find(allowed,material.semantic) == allowed.end() ||
+                        material.region.size() > 32 || !std::isfinite(material.eye_catchlight) ||
+                        material.eye_catchlight < 0 || material.eye_catchlight > 1 ||
+                        (material.eye_catchlight > 0 && (material.semantic != "Eye" ||
+                            material.alpha != CharacterMaterial::Alpha::Blend || !material.base_texture)))
+                        throw std::runtime_error("Unsupported authored character detail on slot " + material.name);
+                    if (authored.contains("face_layer"))
+                    {
+                        const auto& role=authored.at("face_layer");
+                        const auto parsed=role=="bangs_occluder" ? FaceLayerRole::BangsOccluder :
+                            role=="reveal_line" ? FaceLayerRole::RevealLine : FaceLayerRole::None;
+                        if (parsed==FaceLayerRole::None || !CanUseCharacterFaceLayerRole(material,parsed))
+                            throw std::runtime_error("Invalid face layering role on character material slot " + material.name);
+                        material.face_layer=parsed;
+                        has_bangs_layer|=parsed==FaceLayerRole::BangsOccluder;
+                        has_reveal_layer|=parsed==FaceLayerRole::RevealLine;
+                    }
+                    if (authored.contains("internal_ink_distance"))
+                    {
+                        const auto& input=authored.at("internal_ink_distance");
+                        constexpr std::array<std::string_view,7> fields{"png","sha256","resolution",
+                            "max_distance_texels","half_width_texels","strength","tint_linear_rgb"};
+                        if(!input.is_object()||input.size()!=fields.size()||
+                            !std::ranges::all_of(fields,[&](auto k){return input.contains(k);}))
+                            throw std::runtime_error("Invalid surface ink schema: "+material.name);
+                        if((material.semantic!="Cloth"&&material.semantic!="Hair"&&material.semantic!="Skin")||
+                            material.region=="Face"||material.alpha==CharacterMaterial::Alpha::Blend||
+                            !material.base_texture||material.base_texcoord!=0U||
+                            authored.contains("face_field")||authored.contains("face_layer"))
+                            throw std::runtime_error("Surface ink requires ordinary textured opaque/masked UV0 surface: "+material.name);
+                        const auto slot=static_cast<std::uint32_t>(&material-character->materials.data());
+                        bool assigned=false;
+                        for(const auto& primitive:character->primitives)
+                        {
+                            if(primitive.material!=slot) continue;
+                            assigned=true;
+                            const auto& vertices=character->vertex_streams.at(primitive.vertex_stream);
+                            for(auto index:primitive.indices)
+                            {
+                                const auto& uv=vertices.at(index).uv0;
+                                if(!uv||!std::ranges::all_of(*uv,[](float v){return std::isfinite(v)&&v>=0.F&&v<=1.F;}))
+                                    throw std::runtime_error("Surface ink requires bounded signed UV0: "+material.name);
+                            }
+                        }
+                        if(!assigned) throw std::runtime_error("Unassigned surface ink material: "+material.name);
+                        CharacterSurfaceInk field{};
+                        const auto number=[&](const char* key){
+                            const auto& v=input.at(key);
+                            if(!v.is_number()) throw std::runtime_error("Surface ink numerical parameters required.");
+                            const float n=v.get<float>();
+                            if(!std::isfinite(n)) throw std::runtime_error("Nonfinite surface ink parameter.");
+                            return n;
+                        };
+                        if(!input.at("resolution").is_number_unsigned()&&!input.at("resolution").is_number_integer())
+                            throw std::runtime_error("Surface ink resolution must be an integer.");
+                        const auto resolution=number("resolution");
+                        if(resolution<64.F||resolution>4096.F||std::floor(resolution)!=resolution)
+                            throw std::runtime_error("Surface ink resolution outside [64,4096].");
+                        field.resolution=static_cast<std::uint32_t>(resolution);
+                        field.max_distance_texels=number("max_distance_texels");
+                        field.half_width_texels=number("half_width_texels");
+                        field.strength=number("strength");
+                        const auto& tint=input.at("tint_linear_rgb");
+                        if(!tint.is_array()||tint.size()!=3||
+                            !std::ranges::all_of(tint,[](const auto& v){return v.is_number();}))
+                            throw std::runtime_error("Surface ink tint requires three numeric linear RGB channels.");
+                        field.tint_linear_rgb=tint.get<std::array<float,3>>();
+                        if(field.max_distance_texels<8.F||field.max_distance_texels>64.F||
+                            field.half_width_texels<.5F||field.half_width_texels>field.max_distance_texels*.25F||
+                            field.strength<0.F||field.strength>1.F||
+                            !std::ranges::all_of(field.tint_linear_rgb,[](float v){return std::isfinite(v)&&v>=0.F&&v<=1.F;}))
+                            throw std::runtime_error("Surface ink parameters out of bounds.");
+                        const auto png_path=Resolve(profile_path,input.at("png").get<std::string>());
+                        const auto bytes=ReadVerified(png_path,input.at("sha256"),4U*1024U*1024U,"Surface ink image",gate);
+                        if(!ValidSurfaceInkPng(bytes,field.resolution))
+                            throw std::runtime_error("Surface ink must be a square linear 8-bit grayscale distance PNG at the declared resolution with valid chunks and no extra metadata.");
+                        field.image=static_cast<std::uint32_t>(character->images.size());
+                        character->images.push_back({png_path.filename().string(),"image/png",{bytes.begin(),bytes.end()}});
+                        material.surface_ink=field;
+                    }
+                    if (authored.contains("hair_band"))
+                    {
+                        const auto& hair = authored.at("hair_band");
+                        const auto name = hair.at("image").get<std::string>();
+                        const auto& images = character->images;
+                        const auto image = std::ranges::find(images, name, &CharacterImage::name);
+                        auto& band = material.hair_band;
+                        constexpr std::array<std::string_view,4> keys{"center","width","softness","strength"};
+                        for (std::size_t channel=0;channel<keys.size();++channel)
+                        {
+                            const auto& value=hair.at(std::string(keys[channel]));
+                            if (!value.is_number())
+                                throw std::runtime_error("Hair band channels must be numeric: "+material.name);
+                            band[channel]=value.get<float>();
+                        }
+                        if (material.semantic != "Hair" || name.empty() || image == images.end() ||
+                            std::find_if(image+1,images.end(),[&](const auto& v) { return v.name == name; }) != images.end() ||
+                            !std::ranges::all_of(band,[](float v){ return std::isfinite(v) && v >= 0 && v <= 1; }) ||
+                            band[1] <= 0 || band[2] > band[1])
+                            throw std::runtime_error("Invalid authored hair band on slot " + material.name);
+                        material.hair_image = static_cast<std::uint32_t>(image - images.begin());
+                        if (hair.contains("mask_mips"))
+                        {
+                            if (!hair.at("mask_mips").is_boolean())
+                                throw std::runtime_error("Hair mask mips must be boolean.");
+                            material.hair_mask_mips=hair.at("mask_mips").get<bool>();
+                        }
+                        if (hair.contains("view_response"))
+                        {
+                            const auto& response=hair.at("view_response");
+                            if (!response.is_number()) throw std::runtime_error("Hair view response must be numeric.");
+                            material.hair_view_response=response.get<float>();
+                            if (!std::isfinite(material.hair_view_response) || material.hair_view_response<0.F ||
+                                material.hair_view_response>1.F)
+                                throw std::runtime_error("Hair view response must be in [0,1].");
+                        }
+                        if (hair.contains("highlight_tint"))
+                        {
+                            const auto& tint=hair.at("highlight_tint");
+                            if (!tint.is_array() || tint.size()!=3)
+                                throw std::runtime_error("Hair highlight tint requires three linear RGB components.");
+                            for (std::size_t channel=0;channel<3;++channel)
+                            {
+                                if (!tint[channel].is_number()) throw std::runtime_error("Hair highlight tint must be numeric.");
+                                const float value=tint[channel].get<float>();
+                                if (!std::isfinite(value) || value<0.F || value>1.F)
+                                    throw std::runtime_error("Hair highlight tint must be in [0,1].");
+                                material.hair_highlight_tint[channel]=value;
+                            }
+                        }
+                    }
+                    if (authored.contains("face_field"))
+                    {
+                        const auto& input = authored.at("face_field");
+                        const auto& names = character->node_names;
+                        const auto head_name = input.at("head").get<std::string>();
+                        const auto head = std::ranges::find(names,head_name);
+                        CharacterFaceField field{};
+                        field.shadow_fill_luma = input.value("shadow_fill_luma",0.F);
+                        if (!std::isfinite(field.shadow_fill_luma) || field.shadow_fill_luma < 0.F ||
+                            field.shadow_fill_luma > 0.85F)
+                            throw std::runtime_error("Invalid face shadow fill luminance.");
+                        if (input.contains("painted_shadow"))
+                        {
+                            const auto& paint=input.at("painted_shadow");
+                            if(!paint.is_object()||paint.size()!=2||!paint.contains("strength")||
+                                !paint.at("strength").is_number()||!paint.contains("tint_linear"))
+                                throw std::runtime_error("Invalid painted face shadow schema.");
+                            const auto& tint=paint.at("tint_linear");
+                            if(!tint.is_array()||tint.size()!=3||
+                                !std::ranges::all_of(tint,[](const auto& v){return v.is_number();}))
+                                throw std::runtime_error("Painted face shadow tint requires three numeric linear channels.");
+                            CharacterFacePaintedShadow value{paint.at("strength").get<float>(),tint.get<std::array<float,3>>()};
+                            if(!std::isfinite(value.strength)||value.strength<0.F||value.strength>1.F||
+                                !std::ranges::all_of(value.tint_linear,[](float v){return std::isfinite(v)&&v>=0.F&&v<=1.F;}))
+                                throw std::runtime_error("Painted face shadow parameters must be finite and in [0,1].");
+                            field.painted_shadow=value;
+                        }
+                        field.parameters = {input.at("softness").get<float>(),input.at("seam").get<float>(),
+                            input.at("shadow").get<float>(),input.at("light").get<float>()};
+                        if (material.semantic != "Skin" || material.region != "Face" || head_name.empty() ||
+                            head == names.end() || std::find(head+1,names.end(),head_name) != names.end() ||
+                            !std::ranges::all_of(field.parameters,[](float v){return std::isfinite(v)&&v>=0&&v<=1;}) ||
+                            field.parameters[1] <= 0 || field.parameters[2] >= field.parameters[3])
+                            throw std::runtime_error("Invalid authored character face field.");
+                        if (input.contains("uv_rect"))
+                        {
+                            const auto& rect = input.at("uv_rect");
+                            if (!rect.is_array() || rect.size()!=4 ||
+                                !std::ranges::all_of(rect,[](const auto& entry){return entry.is_number();}))
+                                throw std::runtime_error("Invalid face field UV rectangle.");
+                            const auto bounds = rect.get<std::array<float,4>>();
+                            constexpr float min_extent = 1.F/4096.F;
+                            if (!std::ranges::all_of(bounds,[](float v){return std::isfinite(v) && v>=0.F && v<=1.F;}) ||
+                                bounds[2]-bounds[0]<min_extent || bounds[3]-bounds[1]<min_extent)
+                                throw std::runtime_error("Invalid face field UV rectangle.");
+                            field.uv_rect = bounds;
+                        }
+                        field.head = static_cast<std::uint32_t>(head - names.begin());
+                        const auto png_path = Resolve(profile_path,input.at("png").get<std::string>());
+                        const auto bytes = ReadVerified(png_path,input.at("sha256"),1024U*1024U,"Face field image",gate);
+                        constexpr std::array<unsigned char,8> signature{137,80,78,71,13,10,26,10};
+                        if (bytes.size() < signature.size() || !std::equal(signature.begin(),signature.end(),bytes.begin(),
+                            [](unsigned char a, char b){return a==static_cast<unsigned char>(b);}))
+                            throw std::runtime_error("Face field must be a linear PNG.");
+                        field.image = static_cast<std::uint32_t>(character->images.size());
+                        character->images.push_back({png_path.filename().string(),"image/png",{bytes.begin(),bytes.end()}});
+                        material.face_field = field;
+                    }
+                    const bool legacy_morph = authored.contains("camera_morph");
+                    const bool multiple_morphs = authored.contains("camera_morphs");
+                    if (legacy_morph && multiple_morphs)
+                        throw std::runtime_error("Use one camera morph schema, not both, on slot " + material.name);
+                    const auto morphs = legacy_morph ? nlohmann::json::array({authored.at("camera_morph")}) :
+                        multiple_morphs ? authored.at("camera_morphs") : nlohmann::json::array();
+                    if (multiple_morphs && (!morphs.is_array() || morphs.empty() || morphs.size()>MaxCameraMorphsPerMaterial))
+                        throw std::runtime_error("Expected one to four camera morph bindings on slot " + material.name);
+                    for (const auto& morph : morphs)
+                    {
+                        if (!morph.is_object() || morph.size()<7 || morph.size()>9)
+                            throw std::runtime_error("Expected seven camera morph fields and optional angular core on slot " + material.name);
+                        constexpr std::array<std::string_view,9> allowed_morph_fields{
+                            "target","head","yaw_degrees","pitch_degrees","yaw_radius_degrees",
+                            "pitch_radius_degrees","peak_weight","yaw_core_degrees","pitch_core_degrees"};
+                        for (auto it=morph.begin();it!=morph.end();++it)
+                            if (std::ranges::find(allowed_morph_fields,it.key())==allowed_morph_fields.end())
+                                throw std::runtime_error("Unknown camera morph field on slot " + material.name);
+                        const auto name = morph.at("target").get<std::string>();
+                        const auto head_name = morph.at("head").get<std::string>();
+                        const auto& names = character->node_names;
+                        const auto head = std::ranges::find(names,head_name);
+                        CharacterCameraMorph binding{};
+                        const auto number = [&](const char* field) {
+                            const auto& entry = morph.at(field);
+                            if (!entry.is_number()) throw std::runtime_error("Camera morph parameters must be numeric.");
+                            return entry.get<float>();
+                        };
+                        binding.yaw_degrees = number("yaw_degrees");
+                        binding.pitch_degrees = number("pitch_degrees");
+                        binding.yaw_radius_degrees = number("yaw_radius_degrees");
+                        binding.pitch_radius_degrees = number("pitch_radius_degrees");
+                        binding.peak_weight = number("peak_weight");
+                        if (camera_guard_limits)
+                        {
+                            if (!camera_guard_limits->contains(material.name) ||
+                                !camera_guard_limits->at(material.name).contains(name) ||
+                                !std::isfinite(binding.peak_weight) ||
+                                binding.peak_weight>camera_guard_limits->at(material.name).at(name).get<float>())
+                                throw std::runtime_error("Camera morph target or peak exceeds topology guard limits on slot "+material.name+
+                                    ". Re-run the authored topology guard before increasing the permitted weight.");
+                        }
+                        if (morph.contains("yaw_core_degrees")) binding.yaw_core_degrees=number("yaw_core_degrees");
+                        if (morph.contains("pitch_core_degrees")) binding.pitch_core_degrees=number("pitch_core_degrees");
+                        if (name.empty() || name.size()>1024 || head_name.empty() || head == names.end() ||
+                            std::ranges::find(std::ranges::subrange(head+1,names.end()),head_name)!=names.end() ||
+                            !std::isfinite(binding.yaw_degrees) ||
+                            std::abs(binding.yaw_degrees)>180.F ||
+                            !std::isfinite(binding.pitch_degrees) ||
+                            std::abs(binding.pitch_degrees)>90.F ||
+                            !(binding.yaw_radius_degrees>=1.F && binding.yaw_radius_degrees<=90.F) ||
+                            !(binding.pitch_radius_degrees>=1.F && binding.pitch_radius_degrees<=90.F) ||
+                            !(binding.peak_weight>0.F && binding.peak_weight<=1.F) ||
+                            !(binding.yaw_core_degrees>=0.F && binding.yaw_core_degrees<=binding.yaw_radius_degrees-1.F) ||
+                            !(binding.pitch_core_degrees>=0.F && binding.pitch_core_degrees<=binding.pitch_radius_degrees-1.F))
+                            throw std::runtime_error("Invalid camera morph center, extent, core, weight or head on slot " + material.name);
+                        binding.head = static_cast<std::uint32_t>(head-names.begin());
+                        const auto slot = static_cast<std::uint32_t>(&material-character->materials.data());
+                        bool assigned = false;
+                        for (auto& primitive : character->primitives)
+                        {
+                            if (primitive.material != slot) continue;
+                            const auto& targets = primitive.morph_targets;
+                            const auto target = std::ranges::find(targets,name,&CharacterMorphTarget::name);
+                            if (target == targets.end() ||
+                                std::ranges::find(std::ranges::subrange(target+1,targets.end()),name,
+                                    &CharacterMorphTarget::name)!=targets.end() ||
+                                !target->position)
+                                throw std::runtime_error("Camera morph requires a unique named position target on each primitive of slot " + material.name);
+                            if (target->normal)
+                            {
+                                const auto& vertices = character->vertex_streams.at(primitive.vertex_stream);
+                                if (!std::ranges::all_of(vertices,[](const auto& vertex){return vertex.normal.has_value();}))
+                                    throw std::runtime_error("Camera morph normal deltas require mesh normals on slot " + material.name);
+                            }
+                            binding.target = static_cast<std::uint32_t>(target-targets.begin());
+                            auto& bindings=primitive.camera_morphs;
+                            if (std::ranges::find(bindings,binding.target,&CharacterCameraMorph::target)!=bindings.end())
+                                throw std::runtime_error("Duplicate camera morph target on slot " + material.name);
+                            bindings.push_back(binding);
+                            std::ranges::sort(bindings,{},&CharacterCameraMorph::target);
+                            assigned = true;
+                        }
+                        if (!assigned)
+                            throw std::runtime_error("Camera morph slot has no geometry: " + material.name);
+                    }
+                    if (authored.contains("camera_correction"))
+                    {
+                        const auto& source=authored.at("camera_correction");
+                        auto center=ParsePosition(source.at("center"));
+                        auto radii=ParsePosition(source.at("radii"));
+                        const float negative=source.at("negative_metres").get<float>();
+                        const float positive=source.at("positive_metres").get<float>();
+                        const auto displacement=[](float x){ return std::isfinite(x) && std::abs(x)<=0.008F; };
+                        if (!material.face_field || material.alpha!=CharacterMaterial::Alpha::Opaque ||
+                            !(center[0]>=0.03F && center[0]<=0.20F) || !displacement(negative) || !displacement(positive) ||
+                            !std::ranges::all_of(radii,[](float v){return v>=0.025F && v<=0.10F;}))
+                            throw std::runtime_error("Camera correction requires an opaque Face slot with a verified face field, bounded radii and at most 8 mm displacement.");
+                        std::optional<CharacterCorrectionPitch> pitch;
+                        if (source.contains("pitch"))
+                        {
+                            const auto& input=source.at("pitch");
+                            const auto above=input.at("above_scale").get<float>(), below=input.at("below_scale").get<float>();
+                            const auto valid=[](float x){ return std::isfinite(x) && x>=0.F && x<=1.5F; };
+                            if (!input.is_object() || input.size()!=2 || !valid(above) || !valid(below) ||
+                                !displacement(std::max({above,below,1.F})*std::max(std::abs(negative),std::abs(positive))))
+                                throw std::runtime_error("Camera correction pitch scales must be 0–1.5 without exceeding 8 mm.");
+                            pitch=CharacterCorrectionPitch{above,below};
+                        }
+                        material.camera_correction=CharacterCameraCorrection{material.face_field->head,
+                            center,radii,negative,positive,pitch};
+                    }
+                }
+                // Opt-in, signed garment surface clearance. Resolve only after
+                // all material semantics are known. This initial contract supports
+                // a shared, static four-weight body/garment vertex stream; reject
+                // morph-bearing or shared garment indices rather than moving skin.
+                for (std::size_t slot=0;slot<character->materials.size();++slot)
+                {
+                    const auto& material=character->materials[slot];
+                    const auto& authored=slots.at(material.name);
+                    if (!authored.contains("garment_contact")) continue;
+                    const auto& config=authored.at("garment_contact");
+                    if (!config.is_object() || config.size()!=9U+unsigned(config.contains("hem_max_drop_metres"))+unsigned(config.contains("jolt_cloth"))+unsigned(config.contains("jolt_max_skin_distance_metres"))+unsigned(config.contains("jolt_vertex_radius_metres"))+unsigned(config.contains("jolt_follow_presented_pose"))+unsigned(config.contains("jolt_waist_follow_nodes"))+unsigned(config.contains("jolt_authored_cage"))+unsigned(config.contains("jolt_fabric_material"))+unsigned(config.contains("under_layer")) || material.semantic!="Cloth" ||
+                        material.alpha==CharacterMaterial::Alpha::Blend || character->garment_contacts.size()>=2)
+                        throw std::runtime_error("Garment contact needs a bounded Cloth slot and known explicit fields.");
+                    const auto number=[&](const char* name,float low,float high) {
+                        const auto& v=config.at(name);
+                        if (!v.is_number()) throw std::runtime_error("Garment contact fields must be numeric.");
+                        const auto x=v.get<float>();
+                        if (!(x>=low&&x<=high)) throw std::runtime_error("Garment contact field outside bounds.");
+                        return x;
+                    };
+                    const auto node=[&](const json& name) {
+                        const auto text=name.get<std::string>();
+                        const auto& names=character->node_names;
+                        const auto it=std::ranges::find(names,text);
+                        if (text.empty() || it==names.end() ||
+                            std::ranges::find(std::ranges::subrange(it+1,names.end()),text)!=names.end())
+                            throw std::runtime_error("Garment contact needs unique rig nodes.");
+                        return static_cast<std::uint32_t>(it-names.begin());
+                    };
+                    const auto body_name=config.at("body_slot").get<std::string>();
+                    const auto body=std::ranges::find(character->materials,body_name,&CharacterMaterial::name);
+                    if (body==character->materials.end() || body->semantic!="Skin" ||
+                        body->alpha!=CharacterMaterial::Alpha::Mask || !body->base_texture ||
+                        body->base_texcoord!=0 || !(body->alpha_cutoff>0.F&&body->alpha_cutoff<=body->base_color[3]))
+                        throw std::runtime_error("Garment contact needs a textured masked Skin collision source.");
+                    const auto& texture=character->textures.at(*body->base_texture);
+                    if (texture.wrap_s!=10497 || texture.wrap_t!=10497)
+                        throw std::runtime_error("Garment contact initial alpha contract requires repeat UV wrapping.");
+                    CharacterGarmentContact binding{};
+                    binding.jolt_cloth=config.value("jolt_cloth",false);
+                    if(config.contains("jolt_follow_presented_pose"))
+                    {
+                        const auto& value=config.at("jolt_follow_presented_pose");
+                        if(!value.is_boolean()||!binding.jolt_cloth)
+                            throw std::runtime_error("Presented collision pose requires a bool and opt-in physical cloth.");
+                        binding.jolt_follow_presented_pose=value.get<bool>();
+                    }
+                    if(config.contains("jolt_fabric_material"))
+                    {
+                        const auto& authored=config.at("jolt_fabric_material");
+                        if(!authored.is_object()||authored.size()!=5)
+                            throw std::runtime_error("Jolt fabric material requires five named physical values.");
+                        const auto get=[&](const char* name){
+                            const auto& v=authored.at(name);
+                            if(!v.is_number())throw std::runtime_error("Jolt fabric values must be numeric.");
+                            return v.get<float>();
+                        };
+                        binding.jolt_fabric_material={get("stretch_compliance"),get("shear_compliance"),
+                            get("bend_compliance"),get("friction"),get("damping")};
+                        if(!ValidJoltFabricMaterial(binding.jolt_fabric_material))
+                            throw std::runtime_error("Jolt fabric material outside validated solver bounds.");
+                    }
+                    if(config.contains("jolt_vertex_radius_metres"))
+                    {
+                        if(!binding.jolt_cloth)throw std::runtime_error("Jolt collision radius requires opt-in physical cloth.");
+                        binding.jolt_vertex_radius_metres=number("jolt_vertex_radius_metres",.001F,.04F);
+                    }
+                    if(config.contains("jolt_max_skin_distance_metres"))
+                        binding.jolt_max_skin_distance_metres=number("jolt_max_skin_distance_metres",.04F,.25F);
+                    binding.material_slot=static_cast<std::uint32_t>(slot);
+                    binding.mask_image=texture.image;
+                    binding.mask_cutoff=static_cast<std::uint8_t>(std::clamp(std::ceil(255.F*body->alpha_cutoff/body->base_color[3]),1.F,255.F));
+                    binding.pelvis=node(config.at("pelvis"));
+                    if (config.contains("jolt_waist_follow_nodes"))
+                    {
+                        const auto& guide=config.at("jolt_waist_follow_nodes");
+                        if (!guide.is_array()||guide.empty()||guide.size()>8)
+                            throw std::runtime_error("Jolt waist guide requires one to eight explicit body bone names.");
+                        std::set<std::uint32_t> seen_guide;
+                        const auto descends=[&](std::uint32_t child,std::uint32_t root){
+                            for(std::size_t hop=0;hop<character->node_parents.size();++hop){
+                                if(child==root)return true;
+                                if(!character->node_parents[child])return false;
+                                child=*character->node_parents[child];
+                            }
+                            return false;
+                        };
+                        for (const auto& name:guide)
+                        {
+                            const auto n=node(name);
+                            if (!seen_guide.insert(n).second||!descends(n,binding.pelvis))
+                                throw std::runtime_error("Jolt waist guide requires unique bones at or below the authored pelvis.");
+                            if(character->authored_vrm0_springs)
+                                for(const auto& group:character->authored_vrm0_springs->bone_groups)
+                                    for(auto root:group.roots)if(descends(n,root))
+                                        throw std::runtime_error("Jolt waist guide cannot use secondary spring chains.");
+                            binding.jolt_waist_follow_nodes.push_back(n);
+                        }
+                        if (!seen_guide.contains(binding.pelvis))
+                            throw std::runtime_error("Jolt waist guide must include the authored pelvis.");
+                    }
+                    const auto& thighs=config.at("thighs");
+                    if (!thighs.is_array()||thighs.size()!=2)
+                        throw std::runtime_error("Garment contact needs exactly two thigh segments.");
+                    std::set<std::uint32_t> used_nodes{binding.pelvis};
+                    for (std::size_t side=0;side<2;++side)
+                    {
+                        const auto& segment=thighs.at(side);
+                        if (!segment.is_array()||segment.size()!=2)
+                            throw std::runtime_error("Garment contact thigh requires upper/lower nodes.");
+                        auto upper=node(segment.at(0)),lower=node(segment.at(1));
+                        if (!used_nodes.insert(upper).second||!used_nodes.insert(lower).second||
+                            character->node_parents.at(lower)!=upper)
+                            throw std::runtime_error("Garment contact thigh needs distinct direct rig segments.");
+                        binding.thighs[side]={upper,lower};
+                    }
+                    if(config.contains("hem_max_drop_metres")) binding.hem_max_drop_metres=number("hem_max_drop_metres",.001F,.06F);
+                    binding.settings.waist_height=number("waist_height",-.5F,3.F);
+                    binding.settings.waist_taper=number("waist_taper",.01F,.5F);
+                    binding.settings.step_metres=number("step_metres",.0005F,.01F);
+                    binding.settings.max_displacement=number("max_displacement",binding.settings.step_metres,.12F);
+                    const auto& iterations=config.at("iterations");
+                    if (!iterations.is_number_unsigned() || iterations<1 || iterations>40)
+                        throw std::runtime_error("Garment contact iteration bound must be 1–40.");
+                    binding.settings.max_iterations=iterations.get<unsigned>();
+                    const auto& bounds=config.at("body_bounds");
+                    if (!bounds.is_array()||bounds.size()!=3||
+                        !std::ranges::all_of(bounds,[](const json& v){return v.is_number();}))
+                        throw std::runtime_error("Garment body bounds require min/max bind Y and absolute bind X.");
+                    const auto range=bounds.get<std::array<float,3>>();
+                    if (!(range[0]>=-.5F && range[0]<range[1] && range[1]<=3.F && range[2]>=.03F && range[2]<=1.F))
+                        throw std::runtime_error("Garment body bounds are invalid.");
+                    std::optional<std::uint32_t> stream,skin;
+                    for (const auto& p:character->primitives)
+                        if (p.material==slot)
+                        {
+                            if (stream && (*stream!=p.vertex_stream||*skin!=p.skin))
+                                throw std::runtime_error("Garment contact needs one shared vertex stream and skin.");
+                            if (!p.morph_targets.empty() || !p.camera_morphs.empty())
+                                throw std::runtime_error("Garment contact cannot share a morph-bearing primitive.");
+                            stream=p.vertex_stream;skin=p.skin;
+                            binding.garment_indices.insert(binding.garment_indices.end(),p.indices.begin(),p.indices.end());
+                        }
+                    if (!stream||binding.garment_indices.empty()) throw std::runtime_error("Garment contact needs triangles.");
+                    binding.stream=*stream;
+                    if (std::ranges::any_of(character->garment_contacts,[&](const auto& other){return other.stream==*stream;}))
+                        throw std::runtime_error("Only one garment collision binding per stream.");
+                    const auto& vertices=character->vertex_streams.at(*stream);
+                    std::set<std::uint32_t> garment_vertices(binding.garment_indices.begin(),binding.garment_indices.end());
+                    if(config.contains("jolt_authored_cage"))
+                    {
+                        // Existing automatic waist guide remains serialized so
+                        // clearing an imported cage can restore the old profile.
+                        // Runtime uses explicit pins exclusively while imported.
+                        const auto& authored_cage=config.at("jolt_authored_cage");
+                        if(!authored_cage.is_object()||authored_cage.size()!=4U+unsigned(authored_cage.contains("excursion_fraction"))+unsigned(authored_cage.contains("periodic_grid"))+unsigned(authored_cage.contains("authored_mapping")))
+                            throw std::runtime_error("Jolt authored cage requires vertices, triangles, pins, and max_binding_distance_metres.");
+                        const auto& points=authored_cage.at("vertices");const auto& faces=authored_cage.at("triangles");
+                        const auto& pins=authored_cage.at("pins");const auto& limit=authored_cage.at("max_binding_distance_metres");
+                        if(!points.is_array()||points.size()<4||points.size()>1024||!faces.is_array()||
+                           faces.size()<6||faces.size()>6144||faces.size()%3||!pins.is_array()||
+                           pins.empty()||pins.size()>=points.size()||!limit.is_number())
+                            throw std::runtime_error("Jolt authored cage topology or pin budget is invalid.");
+                        CharacterClothCage cage;
+                        cage.max_binding_distance_metres=limit.get<float>();
+                        if(!(cage.max_binding_distance_metres>=.005F&&cage.max_binding_distance_metres<=.3F))
+                            throw std::runtime_error("Jolt authored cage binding distance must be 0.005 to 0.3 metres.");
+                        for(const auto& v:points)
+                        {
+                            if(!v.is_array()||v.size()!=3||!std::ranges::all_of(v,[](const json& x){return x.is_number();}))
+                                throw std::runtime_error("Jolt authored cage vertex must be model-space numeric XYZ.");
+                            cage.vertices.push_back(ParsePosition(v));
+                        }
+                        for(const auto& v:faces)
+                        {
+                            if(!v.is_number_unsigned()||v>=points.size())
+                                throw std::runtime_error("Jolt authored cage triangle index outside cage.");
+                            cage.triangles.push_back(v.get<std::uint32_t>());
+                        }
+                        std::set<std::uint32_t> seen_pins;
+                        const auto descends=[&](std::uint32_t child,std::uint32_t root){
+                            for(std::size_t hop=0;hop<character->node_parents.size();++hop){
+                                if(child==root)return true;
+                                if(child>=character->node_parents.size()||!character->node_parents[child])return false;
+                                child=*character->node_parents[child];
+                            }
+                            return false;
+                        };
+                        const auto& palette=character->skins.at(*skin);
+                        std::vector<fate::npr::ContactVec3> rest;
+                        rest.reserve(vertices.size());
+                        for(const auto& v:vertices)
+                        {
+                            const auto point=SkinPosition(v,palette,character->bind_world);
+                            if(!point)throw std::runtime_error("Jolt authored cage cannot evaluate bind skin.");
+                            rest.push_back(*point);
+                        }
+                        if(authored_cage.contains("excursion_fraction"))
+                        {
+                            const auto& values=authored_cage.at("excursion_fraction");
+                            if(!values.is_array()||values.size()!=points.size())
+                                throw std::runtime_error("Authored cage excursion requires one paint value per cage vertex.");
+                            for(const auto& value:values)
+                            {
+                                if(!value.is_number())throw std::runtime_error("Authored cage excursion paint must be numeric.");
+                                const auto v=value.get<float>();
+                                if(!(v>=0.F&&v<=1.F))throw std::runtime_error("Authored cage excursion paint must be in [0,1].");
+                                cage.excursion_fraction.push_back(v);
+                            }
+                        }
+                        for(const auto& pair:pins)
+                        {
+                            if(!pair.is_array()||pair.size()!=2||!pair[0].is_number_unsigned()||pair[0]>=points.size())
+                                throw std::runtime_error("Jolt authored cage pin requires [cage vertex, source or weighted sources].");
+                            const auto cv=pair[0].get<std::uint32_t>();
+                            if(!seen_pins.insert(cv).second)
+                                throw std::runtime_error("Jolt authored cage pin is duplicate.");
+                            CharacterClothCage::Pin pin{cv,{}};
+                            std::set<std::uint32_t> seen_sources;double total=0.,squared_distance=0.;
+                            auto add=[&](const json& source,double weight)
+                            {
+                                if(!source.is_number_unsigned()||source>=vertices.size()||!(weight>0.&&weight<=1.)||!std::isfinite(weight))
+                                    throw std::runtime_error("Jolt authored cage pin source or weight is invalid.");
+                                const auto sv=source.get<std::uint32_t>();
+                                if(!seen_sources.insert(sv).second||!garment_vertices.contains(sv))
+                                    throw std::runtime_error("Jolt authored cage pin source is duplicate or not garment-owned.");
+                                const auto& a=cage.vertices[cv];const auto& b=rest[sv];
+                                const double dx=a[0]-b[0],dy=a[1]-b[1],dz=a[2]-b[2];
+                                squared_distance+=weight*(dx*dx+dy*dy+dz*dz);total+=weight;
+                                const auto& v=vertices[sv];
+                                for(unsigned j=0;j<4;++j)if(v.weights[j]>0.F)
+                                {
+                                    const auto bone=palette.at(v.joints[j]).node;
+                                    if(!descends(bone,binding.pelvis))throw std::runtime_error("Jolt authored cage pin uses a bone outside the anchor tree.");
+                                    if(character->authored_vrm0_springs)
+                                        for(const auto& group:character->authored_vrm0_springs->bone_groups)
+                                            for(auto root:group.roots)if(descends(bone,root))
+                                                throw std::runtime_error("Jolt authored cage pin cannot use secondary spring chains.");
+                                }
+                                pin.sources.emplace_back(sv,weight);
+                            };
+                            if(pair[1].is_number_unsigned())add(pair[1],1.);
+                            else
+                            {
+                                if(!pair[1].is_array()||pair[1].empty()||pair[1].size()>128)
+                                    throw std::runtime_error("Weighted cage pin requires 1 to 128 source weights.");
+                                for(const auto& v:pair[1])
+                                {
+                                    if(!v.is_array()||v.size()!=2||!v[1].is_number())
+                                        throw std::runtime_error("Weighted cage pin entry is [source, weight].");
+                                    add(v[0],v[1].get<double>());
+                                }
+                            }
+                            if(!(total>1.e-8)||std::sqrt(squared_distance/total)>cage.max_binding_distance_metres)
+                                throw std::runtime_error("Jolt authored cage weighted pin is too far from its sources.");
+                            cage.pins.push_back(std::move(pin));
+                        }
+                        if(authored_cage.contains("periodic_grid"))
+                        {
+                            const auto& grid=authored_cage.at("periodic_grid");
+                            if(!grid.is_array()||grid.size()!=2||!grid[0].is_number_unsigned()||!grid[1].is_number_unsigned()||
+                               grid[0]<3||grid[0]>16||grid[1]<12||grid[1]>64)
+                                throw std::runtime_error("Authored periodic grid requires [rings 3–16, sectors 12–64].");
+                            cage.periodic_grid=grid.get<std::array<std::uint32_t,2>>();
+                            const auto& o=character->bind_world[binding.pelvis];
+                            if(!fate::npr::GarmentProxy::BuildAuthoredGrid(rest,binding.garment_indices,{o[12],o[13],o[14]},
+                               cage.vertices,cage.triangles,(*cage.periodic_grid)[0],(*cage.periodic_grid)[1],cage.max_binding_distance_metres))
+                                throw std::runtime_error("Authored periodic grid topology/order or binding-distance gate failed.");
+                        }
+                        if(authored_cage.contains("authored_mapping"))
+                        {
+                            if(cage.periodic_grid)throw std::runtime_error("Choose periodic grid or explicit DCC correspondence, not both.");
+                            const auto& mapping=authored_cage.at("authored_mapping");
+                            if(!mapping.is_object()||mapping.size()!=2)
+                                throw std::runtime_error("Authored correspondence needs patches and coordinates.");
+                            const auto& patches=mapping.at("patches");const auto& coords=mapping.at("coordinates");
+                            if(!patches.is_array()||patches.empty()||patches.size()>2048||!coords.is_array()||
+                               coords.empty()||coords.size()>16000)
+                                throw std::runtime_error("Authored correspondence budget exceeded.");
+                            CharacterClothCage::Mapping data;
+                            const auto cage_index=[&](const json& j){
+                                if(!j.is_number_unsigned()||j>=cage.vertices.size())
+                                    throw std::runtime_error("Authored patch index outside cage.");
+                                return j.get<std::uint32_t>();
+                            };
+                            for(const auto& p:patches)
+                            {
+                                if(!p.is_array()||p.size()!=4||!p[0].is_number_unsigned()||(p[0]!=3&&p[0]!=4))
+                                    throw std::runtime_error("Authored patch is [3/4, corners, tangent pairs, vertical pairs].");
+                                const auto n=p[0].get<unsigned>();
+                                if(!p[1].is_array()||!p[2].is_array()||!p[3].is_array()||
+                                   p[1].size()!=n||p[2].size()!=n||p[3].size()!=n)
+                                    throw std::runtime_error("Authored patch derivative count does not match its corners.");
+                                fate::npr::AuthoredClothPatch patch;patch.quad=n==4;
+                                for(unsigned i=0;i<n;++i)
+                                {
+                                    patch.corners[i]=cage_index(p[1][i]);
+                                    if(!p[2][i].is_array()||p[2][i].size()!=2||!p[3][i].is_array()||p[3][i].size()!=2)
+                                        throw std::runtime_error("Authored patch derivative needs an explicit cage vertex pair.");
+                                    patch.tangent[i]={cage_index(p[2][i][0]),cage_index(p[2][i][1])};
+                                    patch.vertical[i]={cage_index(p[3][i][0]),cage_index(p[3][i][1])};
+                                }
+                                data.patches.push_back(patch);
+                            }
+                            for(const auto& c:coords)
+                            {
+                                if(!c.is_array()||c.size()!=4||!c[0].is_number_unsigned()||c[0]>=vertices.size()||
+                                   !c[1].is_number_unsigned()||c[1]>=patches.size()||!c[2].is_number()||!c[3].is_number())
+                                    throw std::runtime_error("Authored coordinate requires [source vertex, patch, u, v].");
+                                data.coordinates.push_back({c[0].get<std::uint32_t>(),c[1].get<std::uint32_t>(),c[2].get<float>(),c[3].get<float>()});
+                            }
+                            if(!fate::npr::AuthoredPatchProxy::Build(rest,binding.garment_indices,cage.vertices,cage.triangles,
+                                data.patches,data.coordinates,cage.max_binding_distance_metres))
+                                throw std::runtime_error("Authored patch topology, seam continuity, source ownership or rest-distance validation failed.");
+                            cage.authored_mapping=std::move(data);
+                        }
+                        if(!fate::npr::AuthoredGarmentProxy::Build(rest,binding.garment_indices,cage.vertices,cage.triangles,cage.max_binding_distance_metres))
+                            throw std::runtime_error("Jolt authored cage is not a valid welded surface or cannot bind all garment vertices.");
+                        binding.jolt_authored_cage=std::move(cage);
+                    }
+                    const auto body_slot=static_cast<std::uint32_t>(body-character->materials.begin());
+                    binding.body_slot=body_slot;
+                    for (const auto& p:character->primitives)
+                    {
+                        if (p.material==slot) continue;
+                        if (p.vertex_stream==*stream && std::ranges::any_of(p.indices,[&](auto i){return garment_vertices.contains(i);}))
+                            throw std::runtime_error("Garment contact would move indices shared with another primitive.");
+                        if (p.material!=body_slot) continue;
+                        if (p.vertex_stream!=*stream||p.skin!=*skin||!p.morph_targets.empty()||p.indices.size()%3)
+                            throw std::runtime_error("Garment body needs the same un-morphed skin stream.");
+                        for (std::size_t k=0;k<p.indices.size();k+=3)
+                        {
+                            const auto a=vertices.at(p.indices[k]).position,b=vertices.at(p.indices[k+1]).position,c=vertices.at(p.indices[k+2]).position;
+                            if (std::max({a[1],b[1],c[1]})>range[0] && std::min({a[1],b[1],c[1]})<range[1] &&
+                                std::min({std::abs(a[0]),std::abs(b[0]),std::abs(c[0])})<range[2])
+                                binding.body_indices.insert(binding.body_indices.end(),p.indices.begin()+k,p.indices.begin()+k+3);
+                        }
+                    }
+                    const auto has_uv=[&](auto i){return vertices.at(i).uv0.has_value();};
+                    if (vertices.size()>65536||binding.body_indices.empty()||binding.body_indices.size()>24000||
+                        binding.garment_indices.size()>12000||!std::ranges::all_of(binding.body_indices,has_uv)||
+                        !std::ranges::all_of(binding.garment_indices,has_uv))
+                        throw std::runtime_error("Garment contact requires bounded collision triangles with UV0.");
+                    if(config.contains("under_layer"))
+                    {
+                        const auto& authored=config.at("under_layer");
+                        if(!binding.jolt_cloth||!authored.is_object()||authored.size()!=4U+unsigned(authored.contains("transition_metres"))+unsigned(authored.contains("max_gradient"))+unsigned(authored.contains("max_outward_metres"))||
+                            !authored.contains("outer_slot")||!authored.contains("rest_min_height")||
+                            !authored.contains("clearance_metres")||!authored.contains("max_inward_metres"))
+                            throw std::runtime_error("Under garment layer needs physical cloth and four explicit fields.");
+                        const auto name=authored.at("outer_slot").get<std::string>();
+                        const auto outer=std::ranges::find(character->materials,name,&CharacterMaterial::name);
+                        if(outer==character->materials.end()||outer==character->materials.begin()+slot||outer->semantic!="Cloth"||
+                            outer->alpha!=CharacterMaterial::Alpha::Mask||!outer->base_texture||
+                            !(outer->alpha_cutoff>0.F&&outer->alpha_cutoff<outer->base_color[3])||
+                            slots.at(name).contains("garment_contact"))
+                            throw std::runtime_error("Under garment layer needs a distinct static masked outer Cloth slot.");
+                        const auto& texture=character->textures.at(*outer->base_texture);
+                        if(texture.wrap_s!=10497||texture.wrap_t!=10497)
+                            throw std::runtime_error("Under garment layer requires signed repeat UV mask.");
+                        CharacterGarmentContact::UnderLayer layer{};
+                        layer.outer_slot=static_cast<std::uint32_t>(outer-character->materials.begin());
+                        layer.mask_image=texture.image;
+                        layer.mask_cutoff=static_cast<std::uint8_t>(std::clamp(std::ceil(255.F*outer->alpha_cutoff/outer->base_color[3]),1.F,255.F));
+                        for(const char* k:{"rest_min_height","clearance_metres","max_inward_metres"})
+                            if(!authored.at(k).is_number())throw std::runtime_error("Under garment layer bounds must be numeric.");
+                        layer.settings={authored.at("rest_min_height").get<float>(),authored.at("clearance_metres").get<float>(),authored.at("max_inward_metres").get<float>()};
+                        if(authored.contains("transition_metres"))
+                        {
+                            if(!authored.at("transition_metres").is_number())throw std::runtime_error("Under garment layer transition must be numeric.");
+                            layer.settings.transition_metres=authored.at("transition_metres").get<float>();
+                        }
+                        if(authored.contains("max_gradient"))
+                        {
+                            if(!authored.at("max_gradient").is_number())throw std::runtime_error("Under garment layer gradient must be numeric.");
+                            layer.settings.max_gradient=authored.at("max_gradient").get<float>();
+                        }
+                        if(authored.contains("max_outward_metres"))
+                        {
+                            if(!authored.at("max_outward_metres").is_number())throw std::runtime_error("Under garment layer outward compliance must be numeric.");
+                            layer.settings.max_outward=authored.at("max_outward_metres").get<float>();
+                        }
+                        if(!fate::npr::ValidUnderGarmentLayerSettings(layer.settings))
+                            throw std::runtime_error("Under garment layer bounds outside validated range.");
+                        for(const auto& p:character->primitives)
+                        {
+                            if(p.material!=layer.outer_slot)continue;
+                            if(p.vertex_stream!=*stream||p.skin!=*skin||!p.morph_targets.empty()||!p.camera_morphs.empty()||
+                                !std::ranges::all_of(p.indices,has_uv))
+                                throw std::runtime_error("Under garment layer needs matching static skin stream and UV0.");
+                            layer.outer_indices.insert(layer.outer_indices.end(),p.indices.begin(),p.indices.end());
+                        }
+                        if(layer.outer_indices.empty()||layer.outer_indices.size()>12000||
+                            !std::ranges::any_of(binding.garment_indices,[&](auto id){return vertices[id].position[1]>=layer.settings.rest_min_height;}))
+                            throw std::runtime_error("Under garment layer needs bounded outer triangles and explicit inner waist geometry.");
+                        if(layer.settings.max_outward>0.F)
+                        {
+                            std::set<std::uint32_t> owned(layer.outer_indices.begin(),layer.outer_indices.end());
+                            for(const auto& p:character->primitives)
+                                if(p.vertex_stream==*stream&&p.material!=layer.outer_slot&&
+                                    std::ranges::any_of(p.indices,[&](auto i){return owned.contains(i);}))
+                                    throw std::runtime_error("Compliant outer layer must own exclusive vertices.");
+                        }
+                        binding.under_layer=std::move(layer);
+                    }
+                    character->garment_contacts.push_back(std::move(binding));
+                }
+                if (has_bangs_layer!=has_reveal_layer)
+                    throw std::runtime_error("Face layering requires both an authored bangs occluder and a reveal line.");
+                if (has_bangs_layer)
+                {
+                    bool bangs_geometry=false, line_geometry=false;
+                    for (const auto& primitive : character->primitives)
+                    {
+                        if (!primitive.material) continue;
+                        const auto role=character->materials.at(*primitive.material).face_layer;
+                        if (role==FaceLayerRole::None) continue;
+                        const auto& vertices=character->vertex_streams.at(primitive.vertex_stream);
+                        if (!std::ranges::all_of(primitive.indices,[&](const auto index) {
+                            const auto& uv=vertices.at(index).uv0;
+                            return uv && std::isfinite((*uv)[0]) && std::isfinite((*uv)[1]);
+                        }))
+                            throw std::runtime_error("Face layering requires valid UV0 for every tagged triangle.");
+                        bangs_geometry |= role==FaceLayerRole::BangsOccluder && !primitive.indices.empty();
+                        line_geometry |= role==FaceLayerRole::RevealLine && !primitive.indices.empty();
+                    }
+                    if (!bangs_geometry || !line_geometry)
+                        throw std::runtime_error("Face layering requires triangles for both material roles.");
+                }
+            }
+            result.character = std::make_shared<SkinnedCharacter>(std::move(*character));
+            result.character_position = ParsePosition(placement.at("position_meters"));
+            if (placement.contains("presentation_pose_hz"))
+            {
+                const auto& exposure=placement.at("presentation_pose_hz");
+                // Compare before narrowing so oversized or fractional JSON numbers cannot wrap.
+                if (!exposure.is_number_integer() ||
+                    !std::ranges::any_of(CharacterPoseExposure::Rates,[&](int rate){return exposure==rate;}))
+                    throw std::runtime_error("Character presentation_pose_hz must be 0, 8, 12, 24, or 30.");
+                result.character_pose_hz=exposure.get<int>();
+            }
+            if (placement.contains("presentation_pose_hz_by_state"))
+            {
+                const auto& authored=placement.at("presentation_pose_hz_by_state");
+                if(!result.character_pose_hz||!authored.is_object()||authored.size()!=4)
+                    throw std::runtime_error("Per-state pose cadence requires a nonzero base and four named states.");
+                std::array<int,4> rates{};
+                const std::array labels{"idle","move","air","sprint"};
+                for(unsigned i=0;i<rates.size();++i)
+                {
+                    if(!authored.contains(labels[i]))throw std::runtime_error("Per-state pose cadence missing a state.");
+                    const auto& value=authored.at(labels[i]);
+                    if(!value.is_number_integer()||!std::ranges::any_of(CharacterPoseExposure::Rates,[&](int rate){return value==rate;}))
+                        throw std::runtime_error("Per-state pose cadence accepts only 0,8,12,24,30.");
+                    rates[i]=value.get<int>();
+                }
+                result.character_pose_hz_by_state=rates;
+            }
+            if (placement.contains("facial_presentation"))
+            {
+                const auto& facial=placement.at("facial_presentation");
+                const bool base=facial.contains("expression"), blink=facial.contains("blink"), moving=facial.contains("motion_expressions");
+                if (!facial.is_object() || (!base && !blink) ||
+                    facial.size()!=std::size_t(base)+std::size_t(blink)+std::size_t(moving))
+                    throw std::runtime_error("Facial presentation requires expression and/or blink, with optional motion_expressions.");
+                const auto id=[&](const auto& entry) {
+                    const auto value=entry.at("id").template get<std::string>();
+                    if (std::ranges::find(result.character->expressions,value,&CharacterExpression::id)==
+                        result.character->expressions.end())
+                        throw std::runtime_error("Facial presentation refers to an unavailable authored expression: "+value);
+                    return value;
+                };
+                const auto number=[](const auto& source,const char* field,double lo,double hi) {
+                    const auto& value=source.at(field);
+                    if (!value.is_number()) throw std::runtime_error("Facial presentation requires numeric values.");
+                    const auto n=value.template get<double>();
+                    if (!std::isfinite(n) || n<lo || n>hi)
+                        throw std::runtime_error("Facial presentation value out of range.");
+                    return n;
+                };
+                CharacterFacialPresentation profile;
+                if (base)
+                {
+                    const auto& entry=facial.at("expression");
+                    if (!entry.is_object() || entry.size()!=2)
+                        throw std::runtime_error("Expression requires explicit id and weight.");
+                    profile.expression=CharacterExpressionSetting{id(entry),
+                        static_cast<float>(number(entry,"weight",0.,1.))};
+                }
+                if (blink)
+                {
+                    const auto& entry=facial.at("blink");
+                    const bool preserve=entry.contains("preserve_expression");
+                    const bool transfer=entry.contains("preserve_transfer_end");
+                    if (!entry.is_object() || entry.size()!=3U+std::size_t(preserve)+std::size_t(transfer))
+                        throw std::runtime_error("Blink requires id, period, duration and optional preserve_expression and preserve_transfer_end.");
+                    if (transfer && !preserve)
+                        throw std::runtime_error("Blink early preservation transfer requires an exact independent preserve_expression.");
+                    const auto period=number(entry,"period_seconds",.7,30.);
+                    const auto duration=number(entry,"duration_seconds",.1,.45);
+                    const auto blink_id=id(entry);
+                    const auto authored=std::ranges::find(result.character->expressions,blink_id,&CharacterExpression::id);
+                    profile.blink=CharacterBlinkSetting{blink_id,period,duration,authored->binary,{}};
+                    if (duration>period*.5 || (profile.expression && profile.expression->id==profile.blink->id))
+                        throw std::runtime_error("Blink must be a distinct expression and shorter than half its period.");
+                    if (preserve)
+                    {
+                        const auto& keep=entry.at("preserve_expression");
+                        if (!profile.expression || !keep.is_string())
+                            throw std::runtime_error("Blink preserve_expression needs a continuous base and an authored subset id.");
+                        const auto keep_id=keep.get<std::string>();
+                        if (!ValidateCharacterExpressionPreservation(*result.character,profile.expression->id,blink_id,keep_id))
+                            throw std::runtime_error("Blink preserve_expression is not an exact, independent authored base subset.");
+                        profile.blink->preserve_expression=keep_id;
+                    }
+                    if (transfer)
+                    {
+                        const auto end=number(entry,"preserve_transfer_end",.25,1.);
+                        if (end<1. && profile.blink->binary)
+                            throw std::runtime_error("Early blink preservation transfer requires continuous blink.");
+                        profile.blink->preserve_transfer_end=static_cast<float>(end);
+                    }
+                }
+                if (moving)
+                {
+                    const auto& states=facial.at("motion_expressions");
+                    if (!profile.expression || !states.is_object() || states.empty() || states.size()>3)
+                        throw std::runtime_error("Motion expressions require a base expression and explicit moving, airborne or sprinting fields.");
+                    const auto base_authored=std::ranges::find(result.character->expressions,profile.expression->id,&CharacterExpression::id);
+                    if (base_authored->binary)
+                        throw std::runtime_error("Motion expression blending needs a continuous base.");
+                    std::set<std::string> all_ids{profile.expression->id};
+                    if (profile.blink)
+                    {
+                        all_ids.insert(profile.blink->id);
+                        if (profile.blink->preserve_expression) all_ids.insert(*profile.blink->preserve_expression);
+                    }
+                    for (const auto& [key,entry]:states.items())
+                    {
+                        const unsigned index=key=="moving" ? 0U : key=="airborne" ? 1U : key=="sprinting" ? 2U : 3U;
+                        const bool preserve=entry.contains("preserve_expression");
+                        if (index==3 || !entry.is_object() || entry.size()!=2U+std::size_t(preserve))
+                            throw std::runtime_error("Motion expression needs a supported state, id, weight and optional preserve_expression.");
+                        const auto expr_id=id(entry);
+                        const auto authored=std::ranges::find(result.character->expressions,expr_id,&CharacterExpression::id);
+                        if (authored->binary || (profile.blink && profile.blink->id==expr_id))
+                            throw std::runtime_error("Motion expressions must be continuous and distinct from blink.");
+                        CharacterMotionFacialExpression setting{{expr_id,static_cast<float>(number(entry,"weight",0.,1.))},{}};
+                        all_ids.insert(expr_id);
+                        if (preserve)
+                        {
+                            const auto& keep=entry.at("preserve_expression");
+                            if (!profile.blink || !keep.is_string() ||
+                                !ValidateCharacterExpressionPreservation(*result.character,expr_id,profile.blink->id,keep.get<std::string>()))
+                                throw std::runtime_error("Motion expression blink preservation must be an exact, independent authored subset.");
+                            setting.preserve_expression=keep.get<std::string>();
+                            all_ids.insert(*setting.preserve_expression);
+                        }
+                        profile.motion_expressions[index]=std::move(setting);
+                    }
+                    // Bound the worst possible set of active morph targets.
+                    // GPU blending is evaluated on the actual publish clock.
+                    if (all_ids.size()>8U) throw std::runtime_error("Too many distinct motion expression groups.");
+                    std::vector<CharacterExpressionAmount> worst;
+                    for (const auto& group:all_ids) worst.push_back({group,1.F});
+                    std::size_t vertex_budget=0;
+                    for (const auto& primitive:result.character->primitives)
+                    {
+                        const auto weights=CharacterExpressionWeights(*result.character,primitive,worst);
+                        if (!weights)
+                            throw std::runtime_error("Motion expression has invalid authored morph weights.");
+                        const auto terms=std::ranges::count_if(*weights,[](float v){return v>0.F;});
+                        if (terms>12)
+                            throw std::runtime_error("Motion expression exceeds bounded primitive morph budget.");
+                        if (terms)
+                        {
+                            // Conservative sum: the GPU may additionally share
+                            // identical deformed streams, but never needs more.
+                            const auto count=result.character->vertex_streams.at(primitive.vertex_stream).size();
+                            if (count>65'536U-vertex_budget)
+                                throw std::runtime_error("Motion expression exceeds bounded vertex budget.");
+                            vertex_budget+=count;
+                        }
+                    }
+                }
+                result.character_facial_presentation=std::move(profile);
+            }
+            if (placement.contains("secondary_spring_root_motion_scale"))
+            {
+                const auto& v=placement.at("secondary_spring_root_motion_scale");
+                if (!v.is_number() || !placement.contains("secondary_spring_roots"))
+                    throw std::runtime_error("Secondary spring root motion scale requires explicit authored roots and a number.");
+                const float amount=v.get<float>();
+                if (!(amount>=0.F && amount<=1.F))
+                    throw std::runtime_error("Secondary spring root motion scale must be between 0 and 1.");
+                result.character_spring_root_motion_scale=amount;
+            }
+            if (placement.contains("secondary_spring_bend_preference_degrees"))
+            {
+                const auto& v=placement.at("secondary_spring_bend_preference_degrees");
+                if (!v.is_number() || !placement.contains("secondary_spring_roots"))
+                    throw std::runtime_error("Secondary spring bend preference requires explicit authored roots and a number.");
+                const float amount=v.get<float>();
+                if (!(amount>=1.F && amount<=180.F))
+                    throw std::runtime_error("Secondary spring bend preference must be between 1 and 180 degrees.");
+                result.character_spring_bend_preference_degrees=amount;
+            }
+            if (placement.contains("secondary_spring_roots"))
+            {
+                const auto& names=placement.at("secondary_spring_roots");
+                if (!names.is_array() || names.empty() || names.size()>128)
+                    throw std::runtime_error("Character secondary_spring_roots needs 1–128 explicit VRM0 root names.");
+                for (const auto& value : names)
+                {
+                    const auto& name=value.get_ref<const std::string&>();
+                    if (name.empty() || name.size()>256)
+                        throw std::runtime_error("Character secondary spring root name is invalid.");
+                    const auto& nodes=result.character->node_names;
+                    const auto found=std::ranges::find(nodes,name);
+                    if (found==nodes.end() || std::find(std::next(found),nodes.end(),name)!=nodes.end())
+                        throw std::runtime_error("Character secondary spring root is missing or ambiguous: " + name);
+                    result.character_spring_roots.push_back(static_cast<std::uint32_t>(found-nodes.begin()));
+                }
+                NativeCharacterSpringPose validated;
+                if (!validated.Bind(*result.character,result.character_spring_roots,result.character_spring_root_motion_scale,result.character_spring_bend_preference_degrees))
+                    throw std::runtime_error("Character spring roots must be distinct authored linear VRM0 chains with supported colliders.");
+            }
+            const auto role = placement.value("binding", std::string("scene"));
+            if (role != "scene" && role != "player")
+                throw std::runtime_error("Character binding must be scene or player.");
+            result.character_binds_player = role == "player";
+            if (placement.contains("route_goal_meters"))
+            {
+                if (result.character_binds_player)
+                    throw std::runtime_error("Authored navigation expects a scene-bound character, not player control.");
+                result.character_route_goal = ParsePosition(placement.at("route_goal_meters"));
+            }
+            if (result.character_binds_player && !has_player_spawn)
+                throw std::runtime_error("Player-bound character needs a Recipe player spawn.");
+            if (placement.contains("motion"))
+            {
+                result.character_motion = std::make_shared<CharacterMotionClip>(
+                    ReadNativeMotion(project_path, placement.at("motion"), *result.character,gate));
+                result.character_motion_sha256 = placement.at("motion").at("sha256").get<std::string>();
+            }
+            if (placement.contains("clip_hitstop"))
+            {
+                if (!result.character_motion || result.character_binds_player || result.character_route_goal)
+                    throw std::runtime_error("Character clip_hitstop requires a scene-bound standalone motion.");
+                const auto& cue=placement.at("clip_hitstop");
+                if (!cue.is_object() || cue.size()!=2 || !cue.contains("at_seconds") ||
+                    !cue.contains("duration_ticks") || !cue.at("at_seconds").is_number() ||
+                    !cue.at("duration_ticks").is_number_integer())
+                    throw std::runtime_error("Character clip_hitstop expects at_seconds and integer duration_ticks.");
+                const auto phase=cue.at("at_seconds").get<double>();
+                const auto ticks=cue.at("duration_ticks").get<double>();
+                if (!std::isfinite(phase) || phase<=0 || phase>=result.character_motion->duration_seconds ||
+                    ticks<1 || ticks>ActorHitstop::max_ticks)
+                    throw std::runtime_error("Character clip_hitstop time or duration is out of bounds.");
+                result.character_clip_hitstop=NativeClipHitstop{phase,static_cast<unsigned>(ticks)};
+            }
+            if (placement.contains("clip_smear"))
+            {
+                if (!result.character_motion || result.character_binds_player || result.character_route_goal)
+                    throw std::runtime_error("Character clip_smear requires a scene-bound standalone motion.");
+                const auto& cue=placement.at("clip_smear");
+                NativeClipSmear value;
+                value.attachment_node=cue.at("node").get<std::string>();
+                value.offset=ParsePosition(cue.at("offset_meters"));
+                value.phase_seconds=cue.at("at_seconds").get<double>();
+                value.action={cue.at("duration_seconds").get<float>(),cue.at("min_speed_mps").get<float>(),
+                    cue.at("shutter_seconds").get<float>(),cue.at("max_stretch_meters").get<float>(),
+                    cue.at("teleport_meters").get<float>()};
+                NativeSmearAttachment attachment;
+                NativeMotionSmear gate;
+                if (value.attachment_node.size()>256 ||
+                    !std::ranges::all_of(value.offset,[](float x){ return std::isfinite(x) && std::abs(x)<=2.F; }) ||
+                    !std::isfinite(value.phase_seconds) || value.phase_seconds<=0 ||
+                    value.phase_seconds>=result.character_motion->duration_seconds ||
+                    value.action.duration_seconds>=result.character_motion->duration_seconds ||
+                    !attachment.Bind(*result.character,value.attachment_node,value.offset) ||
+                    !gate.BeginAction(value.phase_seconds,value.action))
+                    throw std::runtime_error("Character clip_smear has an invalid attachment, time or action profile.");
+                result.character_clip_smear=std::move(value);
+            }
+            if (placement.contains("locomotion"))
+            {
+                if ((!result.character_binds_player && !result.character_route_goal) || result.character_motion)
+                    throw std::runtime_error("Locomotion needs a player or routed scene character, without a standalone motion.");
+                const auto& modes = placement.at("locomotion");
+                if (modes.contains("player_speed_mps"))
+                {
+                    const auto& value=modes.at("player_speed_mps");
+                    if (!result.character_binds_player || !value.is_number())
+                        throw std::runtime_error("Authored player speed requires player-bound locomotion and a number.");
+                    const auto speed=value.get<float>();
+                    if (!(speed>=.1F && speed<=20.F))
+                        throw std::runtime_error("Authored player speed must be between 0.1 and 20 m/s.");
+                    result.player_move_speed_mps=speed;
+                }
+                auto locomotion = std::make_shared<CharacterLocomotion>();
+                locomotion->move_speed_mps = modes.at("move_speed_mps").get<float>();
+                locomotion->blend_seconds = modes.at("blend_seconds").get<float>();
+                if (!std::isfinite(locomotion->move_speed_mps) || locomotion->move_speed_mps < 0.1F ||
+                    locomotion->move_speed_mps > 20.F || !std::isfinite(locomotion->blend_seconds) ||
+                    locomotion->blend_seconds < 0.025F || locomotion->blend_seconds > 2.F)
+                    throw std::runtime_error("Locomotion speed or blend duration is out of bounds.");
+                const auto optional_blend=[&](const char* name)->std::optional<float> {
+                    if (!modes.contains(name)) return std::nullopt;
+                    if (!modes.at(name).is_number())
+                        throw std::runtime_error(std::string("Locomotion ")+name+" must be numeric.");
+                    return modes.at(name).get<float>();
+                };
+                locomotion->transition_blend={optional_blend("idle_to_move_blend_seconds"),
+                    optional_blend("move_to_idle_blend_seconds"),optional_blend("idle_to_move_phase")};
+                if (!ValidLocomotionTransitionBlend(locomotion->transition_blend))
+                    throw std::runtime_error("Locomotion transition blend seconds must be 0.025–2; entry phase must be [0,1).");
+                const std::array labels{"idle","move","air"};
+                for (std::size_t i = 0; i < labels.size(); ++i)
+                    locomotion->clips[i] = ReadNativeMotion(project_path,modes.at(labels[i]),*result.character,gate);
+                if(modes.contains("turn_positive")||modes.contains("turn_negative"))
+                {
+                    if(!result.character_binds_player || !modes.contains("turn_positive") || !modes.contains("turn_negative") ||
+                        !placement.contains("locomotion_turn_drive"))
+                        throw std::runtime_error("Turn step requires player turn drive and both signed directional clips.");
+                    std::array turns{ReadNativeMotion(project_path,modes.at("turn_positive"),*result.character,gate),
+                        ReadNativeMotion(project_path,modes.at("turn_negative"),*result.character,gate)};
+                    if(turns[0].duration_seconds<.15F||turns[0].duration_seconds>.8F||
+                        std::abs(turns[0].duration_seconds-turns[1].duration_seconds)>1e-6F)
+                        throw std::runtime_error("Turn step clips require the same bounded one-shot duration (.15–.8s).");
+                    locomotion->turn_steps=std::move(turns);
+                }
+                if (modes.contains("air_playback"))
+                {
+                    const auto& mode=modes.at("air_playback");
+                    if (!mode.is_string() || (mode!="loop" && mode!="one_shot"))
+                        throw std::runtime_error("Locomotion air_playback must be loop or one_shot.");
+                    locomotion->air_one_shot=mode=="one_shot";
+                }
+                if (modes.contains("walk_cycle_meters"))
+                {
+                    const auto distance=modes.at("walk_cycle_meters").get<float>();
+                    if (!(distance>=CharacterLocomotion::min_walk_cycle_meters &&
+                        distance<=CharacterLocomotion::max_walk_cycle_meters))
+                        throw std::runtime_error("Locomotion walk_cycle_meters must be between 0.25 and 8.");
+                    locomotion->walk_cycle_meters=distance;
+                }
+                if (modes.contains("move_visual_root_y_curve"))
+                {
+                    const auto& keys=modes.at("move_visual_root_y_curve");
+                    if (!keys.is_array() || keys.size()<2 || keys.size()>32)
+                        throw std::runtime_error("Move visual root height curve expects 2–32 authored phase/height keys.");
+                    for (const auto& key:keys)
+                    {
+                        if (!key.is_array() || key.size()!=2 || !key[0].is_number() || !key[1].is_number())
+                            throw std::runtime_error("Move visual root height keys must be numeric [phase,meters].");
+                        locomotion->move_visual_root_y_curve.push_back({key[0].get<float>(),key[1].get<float>()});
+                    }
+                    if (!ValidMoveVisualRootYCurve(locomotion->move_visual_root_y_curve))
+                        throw std::runtime_error("Move visual root height curve requires increasing phase 0..1, periodic endpoints and bounded height.");
+                }
+                if (modes.contains("walk_support"))
+                {
+                    const auto& settings=modes.at("walk_support");
+                    if ((!result.character_binds_player && !routed_surface_support) || !settings.is_object() || settings.size()!=2)
+                        throw std::runtime_error("Walk support expects two authored chains on player locomotion or explicitly routed surface support.");
+                    std::array<SupportSkinChain,2> chains;
+                    std::array<NativeSupportSkin,2> validation;
+                    for (std::size_t side=0;side<chains.size();++side)
+                    {
+                        const auto& source=settings.at(side==0 ? "left" : "right");
+                        const auto& names=source.at("nodes");
+                        const auto& phase=source.at("phase");
+                        if (!source.is_object() || source.size()!=3U+static_cast<unsigned>(source.contains("contact_offset_m"))+static_cast<unsigned>(source.contains("max_knee_swivel_degrees"))+static_cast<unsigned>(source.contains("reproject_springs_on_publication"))+static_cast<unsigned>(source.contains("max_planted_slip_mps"))+static_cast<unsigned>(source.contains("max_support_edge_slip_mps")) || !names.is_array() || names.size()!=3 ||
+                            !phase.is_array() || phase.size()!=3)
+                            throw std::runtime_error("Walk support needs three direct nodes, three phase values and max_correction_m.");
+                        auto& chain=chains[side];
+                        const auto& nodes=result.character->node_names;
+                        for (std::size_t i=0;i<chain.nodes.size();++i)
+                        {
+                            const auto& name=names.at(i).get_ref<const std::string&>();
+                            const auto found=std::ranges::find(nodes,name);
+                            if (name.empty() || name.size()>256 || found==nodes.end() ||
+                                std::find(std::next(found),nodes.end(),name)!=nodes.end())
+                                throw std::runtime_error("Walk support node is missing or ambiguous.");
+                            chain.nodes[i]=static_cast<std::uint32_t>(found-nodes.begin());
+                        }
+                        chain.window={phase.at(0).get<float>(),phase.at(1).get<float>(),phase.at(2).get<float>()};
+                        chain.max_correction_m=source.at("max_correction_m").get<float>();
+                        if (source.contains("contact_offset_m"))
+                        {
+                            const auto& offset=source.at("contact_offset_m");
+                            if (!offset.is_array() || offset.size()!=3 || !std::ranges::all_of(offset,[](const auto& v) { return v.is_number(); }))
+                                throw std::runtime_error("Walk support contact_offset_m expects numeric ankle-local XYZ.");
+                            chain.contact_offset_m=ParsePosition(offset);
+                        }
+                        if (source.contains("max_knee_swivel_degrees"))
+                        {
+                            const auto& limit=source.at("max_knee_swivel_degrees");
+                            if (!limit.is_number()) throw std::runtime_error("Knee swivel limit must be numeric.");
+                            chain.max_knee_swivel_degrees=limit.get<float>();
+                        }
+                        if (source.contains("reproject_springs_on_publication"))
+                        {
+                            const auto& flag=source.at("reproject_springs_on_publication");
+                            if (!flag.is_boolean()) throw std::runtime_error("Spring publication reprojection must be boolean.");
+                            chain.reproject_springs_on_publication=flag.get<bool>();
+                        }
+                        if (source.contains("max_planted_slip_mps"))
+                        {
+                            const auto& slip=source.at("max_planted_slip_mps");
+                            if (!slip.is_number()) throw std::runtime_error("Planted slip limit must be numeric.");
+                            chain.max_planted_slip_mps=slip.get<float>();
+                        }
+                        if (source.contains("max_support_edge_slip_mps"))
+                        {
+                            const auto& slip=source.at("max_support_edge_slip_mps");
+                            if (!slip.is_number()) throw std::runtime_error("Support edge slip limit must be numeric.");
+                            chain.max_support_edge_slip_mps=slip.get<float>();
+                        }
+                        if (!validation[side].Bind(result.character->node_parents,chain,result.character_spring_roots))
+                            throw std::runtime_error("Walk support has an invalid chain, phase window or correction limit.");
+                    }
+                    if (!NativeSupportSkin::Disjoint(validation[0],validation[1]))
+                        throw std::runtime_error("Walk support chains must not overlap.");
+                    result.character_walk_support=chains;
+                }
+                if (modes.contains("move_visual_swing_arc"))
+                {
+                    const auto& style=modes.at("move_visual_swing_arc");
+                    if (!result.character_walk_support || !result.character_pose_hz ||
+                        !style.is_object() || style.size()!=2U+unsigned(style.contains("backward_onset_degrees"))+unsigned(style.contains("backward_cap_degrees")) || !style.at("onset_degrees").is_number() ||
+                        !style.at("cap_degrees").is_number())
+                        throw std::runtime_error("Visual swing arc requires authored pose cadence and support chains with numeric onset/cap.");
+                    VisualSwingArcStyle setting{style.at("onset_degrees").get<float>(),style.at("cap_degrees").get<float>()};
+                    if(style.contains("backward_onset_degrees")||style.contains("backward_cap_degrees"))
+                    {
+                        if(!style.contains("backward_onset_degrees")||!style.contains("backward_cap_degrees")||
+                           !style.at("backward_onset_degrees").is_number()||!style.at("backward_cap_degrees").is_number())
+                            throw std::runtime_error("Backward visual swing arc requires numeric onset and cap together.");
+                        setting.backward_onset_degrees=style.at("backward_onset_degrees").get<float>();
+                        setting.backward_cap_degrees=style.at("backward_cap_degrees").get<float>();
+                        if(setting.backward_onset_degrees<=0.F||setting.backward_cap_degrees<=0.F)
+                            throw std::runtime_error("Backward visual swing arc enabled values must be positive.");
+                    }
+                    std::array<NativeVisualSwingArc,2> validation;
+                    for (std::size_t side=0;side<2;++side)
+                    {
+                        const auto& chain=(*result.character_walk_support)[side];
+                        if (!validation[side].Bind(result.character->node_parents,chain.nodes[0],chain.nodes[1],
+                            result.character->faces_negative_z,setting))
+                            throw std::runtime_error("Visual swing arc rig or angles invalid.");
+                    }
+                    if (!NativeVisualSwingArc::Disjoint(validation[0],validation[1]))
+                        throw std::runtime_error("Visual swing arc thighs must share a pelvis and be disjoint.");
+                    result.character_visual_swing_arc=setting;
+                }
+                result.character_locomotion = std::move(locomotion);
+            }
+            if(placement.contains("presentation_turn_rate_degrees_per_second"))
+            {
+                const auto& value=placement.at("presentation_turn_rate_degrees_per_second");
+                if(!result.character_binds_player||!result.character_locomotion||!value.is_number()||
+                   value<NativeHeadingTurn::min_rate_degrees||value>NativeHeadingTurn::max_rate_degrees)
+                    throw std::runtime_error("Presentation turn rate needs player locomotion and a finite rate between 180 and 1800 degrees per second.");
+                const auto rate=value.get<float>();
+                if(!NativeHeadingTurn::ValidRate(rate))
+                    throw std::runtime_error("Presentation turn rate is invalid.");
+                result.character_turn_rate_degrees_per_second=rate;
+            }
+            if(placement.contains("locomotion_turn_drive"))
+            {
+                const auto& drive=placement.at("locomotion_turn_drive");
+                if(!result.character_turn_rate_degrees_per_second || !result.character_binds_player ||
+                    !result.character_locomotion || !drive.is_object() || drive.size()!=2 ||
+                    !drive.contains("hold_angle_degrees") || !drive.contains("release_angle_degrees") ||
+                    !drive.at("hold_angle_degrees").is_number() || !drive.at("release_angle_degrees").is_number())
+                    throw std::runtime_error("Locomotion turn drive needs player locomotion, explicit turn rate and two numeric angle gates.");
+                const NativePlayerTurnDriveProfile profile{*result.character_turn_rate_degrees_per_second,
+                    drive.at("hold_angle_degrees").get<float>(),drive.at("release_angle_degrees").get<float>()};
+                if(!profile.Valid())throw std::runtime_error("Locomotion turn drive hold/release angles are out of range.");
+                result.character_turn_drive=profile;
+            }
+            if(result.character_pose_hz_by_state&&!result.character_locomotion)
+                throw std::runtime_error("Per-state pose cadence requires native locomotion, not a standalone clip.");
+            if(placement.contains("presentation_move_swing_refinement"))
+            {
+                const auto& value=placement.at("presentation_move_swing_refinement");
+                if(!value.is_boolean())throw std::runtime_error("Move swing refinement requires a boolean.");
+                result.character_move_swing_refinement=value.get<bool>();
+                if(result.character_move_swing_refinement&&(!result.character_binds_player||
+                    !result.character_pose_hz_by_state||(*result.character_pose_hz_by_state)[1]!=30||
+                    !result.character_locomotion||!result.character_walk_support||
+                    !result.character_locomotion->walk_cycle_meters))
+                    throw std::runtime_error("Move swing refinement needs player locomotion, Move 30Hz, calibrated stride and both authored foot windows.");
+            }
+            if(placement.contains("presentation_stop_transition_refinement"))
+            {
+                const auto& value=placement.at("presentation_stop_transition_refinement");
+                if(!value.is_boolean())throw std::runtime_error("Stop transition refinement requires a boolean.");
+                result.character_stop_transition_refinement=value.get<bool>();
+                if(result.character_stop_transition_refinement&&(!result.character_binds_player||
+                    result.character_pose_hz_by_state!=std::optional{std::array<int,4>{12,30,24,30}}||
+                    !result.character_locomotion||!result.character_walk_support||
+                    !result.character_locomotion->walk_cycle_meters))
+                    throw std::runtime_error("Stop transition refinement needs player locomotion, 12/30/24/30 state cadence, calibrated stride and both authored foot windows.");
+            }
+            if(placement.contains("presentation_stop_swing_clearance_m"))
+            {
+                const auto& value=placement.at("presentation_stop_swing_clearance_m");
+                if(!value.is_number()||!NativeStopSwingClearance::ValidAmplitude(value.get<float>())||
+                    !result.character_stop_transition_refinement||!result.character_binds_player||
+                    !result.character_locomotion||!result.character_walk_support)
+                    throw std::runtime_error("Stop swing clearance requires calibrated player stop refinement and 0.01–0.06 meters.");
+                result.character_stop_swing_clearance_m=value.get<float>();
+            }
+            if(placement.contains("presentation_move_exposure_refinement"))
+            {
+                const auto& value=placement.at("presentation_move_exposure_refinement");
+                if(!value.is_object()||value.size()!=1U+unsigned(value.contains("settled_windows"))||
+                    !value.contains("startup")||!value.at("startup").is_boolean())
+                    throw std::runtime_error("Move exposure refinement requires a startup boolean and optional two settled windows.");
+                auto& profile=result.character_move_exposure_refinement;
+                profile.startup=value.at("startup").get<bool>();
+                if(value.contains("settled_windows"))
+                {
+                    const auto& windows=value.at("settled_windows");
+                    if(!windows.is_array()||windows.size()!=2U)
+                        throw std::runtime_error("Move settled refinement requires two authored phase windows.");
+                    std::array<std::array<float,2>,2> parsed{};
+                    for(unsigned i=0;i<2;++i)
+                    {
+                        const auto& range=windows.at(i);
+                        if(!range.is_array()||range.size()!=2U||!range.at(0).is_number()||!range.at(1).is_number())
+                            throw std::runtime_error("Move settled windows require two numeric bounds each.");
+                        parsed[i]=range.get<std::array<float,2>>();
+                    }
+                    profile.settled_windows=parsed;
+                }
+                if(!ValidMoveExposureRefinement(profile)||
+                    (profile.Enabled()&&(!result.character_binds_player||
+                    result.character_pose_hz_by_state!=std::optional{std::array<int,4>{12,30,24,30}}||
+                    !result.character_locomotion||!result.character_walk_support||
+                    !result.character_locomotion->walk_cycle_meters)))
+                    throw std::runtime_error("Move exposure refinement requires valid ordered phase windows, calibrated player and 12/30/24/30 cadence.");
+            }
+            if (placement.contains("presentation_art_pose_scale"))
+            {
+                const auto& profile=placement.at("presentation_art_pose_scale");
+                if(!result.character_binds_player||!result.character_locomotion||!result.character_walk_support||
+                    !result.character_locomotion->walk_cycle_meters||!profile.is_array()||profile.empty()||profile.size()>4||
+                    result.character->garment_contacts.empty()||
+                    !std::ranges::all_of(result.character->garment_contacts,[](const auto& g){return g.jolt_cloth;}))
+                    throw std::runtime_error("Art pose scale needs authored player Move support and a physical garment.");
+                auto node=[&](std::string_view name) -> std::uint32_t {
+                    const auto& names=result.character->node_names;
+                    const auto found=std::ranges::find(names,name);
+                    if(found==names.end()||std::ranges::count(names,name)!=1)
+                        throw std::runtime_error("Art pose needs unique named rig nodes.");
+                    return static_cast<std::uint32_t>(found-names.begin());
+                };
+                std::set<std::uint32_t> protect(result.character_spring_roots.begin(),result.character_spring_roots.end());
+                for(const auto& g:result.character->garment_contacts)
+                {
+                    protect.insert(g.pelvis);
+                    for(const auto& thigh:g.thighs)protect.insert(thigh.begin(),thigh.end());
+                    protect.insert(g.jolt_waist_follow_nodes.begin(),g.jolt_waist_follow_nodes.end());
+                }
+                for(const auto& foot:*result.character_walk_support)protect.insert(foot.nodes.begin(),foot.nodes.end());
+                result.character_art_pose_protected_nodes.assign(protect.begin(),protect.end());
+                for(const auto& value:profile)
+                {
+                    if(!value.is_object()||value.size()!=3||!value.contains("node")||!value.contains("interpolation")||!value.contains("keys"))
+                        throw std::runtime_error("Art pose track requires node, interpolation and normalized keys.");
+                    const auto name=value.at("node").get<std::string>();
+                    // First accepted integration scope: named canonical forearm/hand
+                    // branches; do not assume arbitrary rig nodes are safe.
+                    if(name!="J_Bip_L_LowerArm"&&name!="J_Bip_R_LowerArm"&&name!="J_Bip_L_Hand"&&name!="J_Bip_R_Hand")
+                        throw std::runtime_error("Art pose scale first scope is a canonical forearm or hand branch.");
+                    ArtPoseScaleTrack track{};
+                    track.node=node(name);
+                    const auto interpolation=value.at("interpolation").get<std::string>();
+                    if(interpolation=="hold")track.interpolation=ArtPoseScaleInterpolation::Hold;
+                    else if(interpolation=="linear")track.interpolation=ArtPoseScaleInterpolation::Linear;
+                    else throw std::runtime_error("Art pose interpolation must be hold or linear.");
+                    const auto& keys=value.at("keys");
+                    if(!keys.is_array()||keys.size()<2||keys.size()>256)
+                        throw std::runtime_error("Art pose scale needs two to 256 bounded keys.");
+                    for(const auto& key:keys)
+                    {
+                        if(!key.is_array()||key.size()!=4||!std::ranges::all_of(key,[](const auto& x){return x.is_number();}))
+                            throw std::runtime_error("Art pose scale key is [phase,x,y,z].");
+                        track.keys.push_back({key.at(0).get<float>(),{key.at(1).get<float>(),key.at(2).get<float>(),key.at(3).get<float>()}});
+                    }
+                    result.character_art_pose_scale.push_back(std::move(track));
+                }
+                NativeArtPoseScale preflight;
+                if(!preflight.Bind(result.character->node_parents,result.character_art_pose_scale,result.character_art_pose_protected_nodes))
+                    throw std::runtime_error("Art pose scale invalid key bounds, ordering, branch overlap or protected contact.");
+            }
+            if(placement.contains("presentation_art_pose_scale_guarded_retreat"))
+            {
+                const auto& value=placement.at("presentation_art_pose_scale_guarded_retreat");
+                if(!value.is_boolean()||result.character_art_pose_scale.empty()||!result.character_binds_player)
+                    throw std::runtime_error("Guarded artistic scale retreat needs an authored player art-pose scale profile.");
+                result.character_art_pose_scale_guarded_retreat=value.get<bool>();
+            }
+            if (placement.contains("practice_hitstop"))
+            {
+                if (!result.character_binds_player || !result.character_locomotion)
+                    throw std::runtime_error("Character practice_hitstop requires player-bound locomotion.");
+                const auto& cue=placement.at("practice_hitstop");
+                if (!cue.is_object() || cue.size()!=(cue.contains("impact_strength") ? 3U : 2U) ||
+                    !cue.contains("target_center_meters") ||
+                    !cue.contains("duration_ticks") || !cue.at("duration_ticks").is_number_integer())
+                    throw std::runtime_error("Character practice_hitstop expects a target point and integer duration_ticks.");
+                const auto ticks=cue.at("duration_ticks").get<double>();
+                if (ticks<0 || ticks>ActorHitstop::max_ticks)
+                    throw std::runtime_error("Character practice_hitstop duration is out of bounds.");
+                const auto strength=cue.value("impact_strength",0.F);
+                if (!std::isfinite(strength) || strength<0.F || strength>NativeImpactFrame::max_strength)
+                    throw std::runtime_error("Character practice_hitstop impact_strength is out of bounds.");
+                result.character_practice_hitstop=NativePracticeHitstop{
+                    ParsePosition(cue.at("target_center_meters")),static_cast<unsigned>(ticks),strength};
+            }
+            if (placement.contains("sprint"))
+            {
+                if (!result.character_binds_player || !result.character_locomotion)
+                    throw std::runtime_error("Character sprint requires player-bound locomotion.");
+                const auto& sprint=placement.at("sprint");
+                const auto duration=sprint.at("active_ticks"), recovery=sprint.at("recovery_ticks");
+                if (!duration.is_number_integer() || duration.get<double>()<2 || duration.get<double>()>24 ||
+                    !recovery.is_number_integer() || recovery.get<double>()<6 || recovery.get<double>()>180)
+                    throw std::runtime_error("Character sprint timings must be bounded integer simulation ticks.");
+                const NativeSprintProfile profile{duration.get<unsigned>(),recovery.get<unsigned>(),
+                    sprint.at("speed_mps").get<float>()};
+                NativeSprintBurst validator;
+                if (!validator.Configure(profile)) throw std::runtime_error("Character sprint speed is outside supported bounds.");
+                result.character_sprint=profile;
+                if (sprint.contains("motion"))
+                {
+                    auto locomotion = std::make_shared<CharacterLocomotion>(*result.character_locomotion);
+                    locomotion->sprint_clip = ReadNativeMotion(project_path,sprint.at("motion"),*result.character,gate);
+                    result.character_locomotion = std::move(locomotion);
+                }
+                if (sprint.contains("ribbon"))
+                {
+                    try { result.character_sprint_ribbon=ReadSprintRibbon(sprint.at("ribbon"),*result.character); }
+                    catch (const std::exception& ex)
+                    {
+                        throw std::runtime_error(std::string("Character sprint.ribbon: ")+ex.what());
+                    }
+                }
+                if (sprint.contains("smear"))
+                {
+                    const auto& cue=sprint.at("smear");
+                    NativeActionSmear effect;
+                    effect.attachment_node=cue.at("node").get<std::string>();
+                    effect.offset=ParsePosition(cue.at("offset_meters"));
+                    effect.action={cue.at("duration_seconds").get<float>(),cue.at("min_speed_mps").get<float>(),
+                        cue.at("shutter_seconds").get<float>(),cue.at("max_stretch_meters").get<float>(),
+                        cue.at("teleport_meters").get<float>()};
+                    NativeSmearAttachment attachment;
+                    NativeMotionSmear gate;
+                    if (effect.attachment_node.size()>256 ||
+                        !std::ranges::all_of(effect.offset,[](float x){ return std::isfinite(x) && std::abs(x)<=2.F; }) ||
+                        !attachment.Bind(*result.character,effect.attachment_node,effect.offset) ||
+                        !gate.BeginAction(0.0,effect.action))
+                        throw std::runtime_error("Character sprint.smear has an invalid attachment or action profile.");
+                    result.character_sprint_smear=std::move(effect);
+                }
+            }
+            const auto physical_garments=std::ranges::count(result.character->garment_contacts,true,&CharacterGarmentContact::jolt_cloth);
+            if (physical_garments>1 || (physical_garments && ((!result.character_binds_player && !result.character_route_goal) || !result.character_locomotion)))
+                throw std::runtime_error("Jolt garment requires one player or routed scene locomotion cloth.");
+            if(std::ranges::any_of(result.character->garment_contacts,[](const auto& g){return g.jolt_follow_presented_pose;})&&
+                (!result.character_binds_player||!result.character_locomotion||!result.character_walk_support))
+                throw std::runtime_error("Presented cloth collision pose currently requires the supported player locomotion composition.");
+            if (result.character_facial_presentation && result.character_facial_presentation->UsesMotionExpressions())
+            {
+                if (!result.character_binds_player || !result.character_locomotion)
+                    throw std::runtime_error("Motion expressions require player-bound locomotion.");
+                if (result.character_facial_presentation->motion_expressions[2] && !result.character_locomotion->sprint_clip)
+                    throw std::runtime_error("Sprinting expression requires an authored Sprint clip.");
+            }
+    return true;
+}
+
 static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std::string& error,NativeProjectSource* source,
-    NativeProjectFileAccess* gate)
+    NativeProjectFileAccess* gate,bool allow_empty = false,const std::string* proposed_project = nullptr,
+    const std::string* proposed_recipe = nullptr)
 {
     try
     {
         const auto project_path = std::filesystem::absolute(std::filesystem::u8path(input));
-        const auto project_bytes = ReadSource(project_path,gate);
+        const auto project_bytes = proposed_project ? *proposed_project : ReadSource(project_path,gate);
         const auto project = ParseSource(project_bytes, project_path);
         RequireVersionOne(project, "Fate Project");
         const auto recipe_path = Resolve(project_path, project.at("recipe").get<std::string>());
-        const auto recipe_bytes = ReadSource(recipe_path,gate);
+        const auto recipe_bytes = proposed_recipe ? *proposed_recipe : ReadSource(recipe_path,gate);
         const auto recipe = ParseSource(recipe_bytes, recipe_path);
         RequireVersionOne(recipe, "Recipe");
         const auto lockfile_path = Resolve(project_path, project.at("brick_lockfile").get<std::string>());
@@ -285,6 +2134,7 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                     flags.at("outline").get<bool>(),flags.at("eye").get<bool>(),
                     flags.at("hair").get<bool>(),flags.at("face").get<bool>(),{},
                     ref.at("sha256").get<std::string>(),preset.at("ramp_sha256").get<std::string>()};
+                if (preset.contains("face_key")) profile.face_key=ParseNativeFaceKey(preset.at("face_key"));
                 if (preset.contains("actor_key_light"))
                 {
                     const auto direction=ParsePosition(preset.at("actor_key_light"));
@@ -293,12 +2143,92 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                         throw std::runtime_error("Native Fidelity actor key light must have a finite nonzero direction.");
                     profile.actor_key_light=direction;
                 }
+                if (preset.contains("actor_key_space"))
+                {
+                    if (!profile.actor_key_light)
+                        throw std::runtime_error("Fidelity actor_key_space requires an independent actor_key_light.");
+                    profile.actor_key_space=ParseActorKeySpace(preset.at("actor_key_space").get<std::string>());
+                }
+                if (preset.contains("actor_shadow_tint_linear"))
+                {
+                    const auto tint=ParsePosition(preset.at("actor_shadow_tint_linear"));
+                    if (!std::ranges::all_of(tint,[](float v) { return std::isfinite(v) && v>=0.F && v<=2.F; }))
+                        throw std::runtime_error("Fidelity actor shadow tint must have finite linear RGB multipliers in [0,2].");
+                    profile.actor_shadow_tint_linear=tint;
+                }
+                if(preset.contains("actor_exposure_linear"))
+                {
+                    const auto exposure=ParsePosition(preset.at("actor_exposure_linear"));
+                    if(!std::ranges::all_of(exposure,[](float v){return std::isfinite(v)&&v>=0.F&&v<=2.F;}))
+                        throw std::runtime_error("Invalid Fidelity character exposure.");
+                    profile.actor_exposure_linear=exposure;
+                }
+                if (preset.contains("actor_moods"))
+                {
+                    const auto& moods=preset.at("actor_moods");
+                    if (!moods.is_array() || moods.empty() || moods.size()>12)
+                        throw std::runtime_error("Fidelity actor_moods must have one to twelve entries.");
+                    for (const auto& mood : moods)
+                    {
+                        NativeActorMood entry{mood.at("id").get<std::string>(),mood.at("label").get<std::string>(),
+                            ParsePosition(mood.at("key")),ParseActorKeySpace(mood.at("key_space").get<std::string>()),
+                            ParsePosition(mood.at("shadow_tint_linear"))};
+                        const auto length=std::hypot(entry.key[0],entry.key[1],entry.key[2]);
+                        const auto id_char=[](char c) { return (c>='a' && c<='z') || (c>='0' && c<='9') || c=='-'; };
+                        if (mood.contains("face_key")) entry.face_key=ParseNativeFaceKey(mood.at("face_key"));
+                        entry.exposure_linear=profile.actor_exposure_linear;
+                        if(mood.contains("exposure_linear"))entry.exposure_linear=ParsePosition(mood.at("exposure_linear"));
+                        if(!std::ranges::all_of(entry.exposure_linear,[](float v){return std::isfinite(v)&&v>=0.F&&v<=2.F;}))
+                            throw std::runtime_error("Invalid Fidelity character mood exposure.");
+                        if (mood.size()!=5U+unsigned(entry.face_key.has_value())+unsigned(mood.contains("exposure_linear")) || entry.id.empty() || entry.id=="base" || entry.id.size()>32 || entry.label.empty() ||
+                            entry.label.size()>100 || !std::ranges::all_of(entry.id,id_char) ||
+                            !std::isfinite(length) || length<0.001F ||
+                            !std::ranges::all_of(entry.shadow_tint_linear,[](float v) { return std::isfinite(v) && v>=0.F && v<=2.F; }) ||
+                            std::ranges::find(profile.actor_moods,entry.id,&NativeActorMood::id)!=profile.actor_moods.end())
+                            throw std::runtime_error("Invalid or duplicate Fidelity character mood.");
+                        profile.actor_moods.push_back(std::move(entry));
+                    }
+                }
+                if (preset.contains("scene_moods"))
+                {
+                    const auto& moods=preset.at("scene_moods");
+                    if (!moods.is_object() || moods.empty() || moods.size()>profile.actor_moods.size())
+                        throw std::runtime_error("Fidelity scene_moods must be a nonempty object keyed by declared actor moods.");
+                    const auto vector=[](const json& v) {
+                        if (!v.is_array() || v.size()!=3 || !std::ranges::all_of(v,[](const auto& x){return x.is_number();}))
+                            throw std::runtime_error("Fidelity scene mood requires numeric vector components.");
+                        return ParsePosition(v);
+                    };
+                    for (const auto& [id,spec] : moods.items())
+                    {
+                        if (std::ranges::find(profile.actor_moods,id,&NativeActorMood::id)==profile.actor_moods.end() ||
+                            !spec.is_object() || spec.size()!=4 || !spec.contains("key") || !spec.contains("environment_tint_linear") ||
+                            !spec.contains("sky_tint_linear") || !spec.contains("shadows"))
+                            throw std::runtime_error("Unknown or malformed Fidelity scene mood.");
+                        NativeSceneMood entry{id,vector(spec.at("key")),vector(spec.at("environment_tint_linear")),
+                            vector(spec.at("sky_tint_linear")),ParseSceneShadowStyle(spec.at("shadows"))};
+                        if (!entry.Valid()) throw std::runtime_error("Invalid Fidelity scene mood parameters.");
+                        profile.scene_moods.push_back(std::move(entry));
+                    }
+                }
                 if (preset.contains("viewport_samples"))
                 {
                     const auto& samples = preset.at("viewport_samples");
                     if (!samples.is_number_integer() || (samples!=1 && samples!=4))
                         throw std::runtime_error("Native viewport samples must be 1 or 4.");
                     profile.viewport_samples = samples.get<unsigned>();
+                }
+                if (preset.contains("runtime_supersample"))
+                {
+                    const auto& enabled=preset.at("runtime_supersample");
+                    if (!enabled.is_boolean() || (enabled.get<bool>() && profile.viewport_samples!=1))
+                        throw std::runtime_error("Runtime supersampling requires a boolean and single-sample depth.");
+                    profile.runtime_supersample=enabled.get<bool>();
+                }
+                if (preset.contains("scene_shadows"))
+                {
+                    const auto& spec=preset.at("scene_shadows");
+                    profile.scene_shadows=ParseSceneShadowStyle(spec);
                 }
                 if (preset.contains("actor_outline"))
                 {
@@ -324,194 +2254,266 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
             }
             if (!result.active_fidelity) throw std::runtime_error("Default fidelity preset is not declared.");
         }
+        if (recipe.contains("scene_key_light_overrides"))
+        {
+            const auto& overrides=recipe.at("scene_key_light_overrides");
+            if (!overrides.is_object() || overrides.size()>result.fidelity_profiles.size())
+                throw std::runtime_error("Invalid Recipe scene key light overrides.");
+            for (const auto& [id,value] : overrides.items())
+            {
+                const auto profile=std::ranges::find(result.fidelity_profiles,id,&NativeFidelityProfile::id);
+                const auto direction=ParsePosition(value);
+                const auto length=std::hypot(direction[0],direction[1],direction[2]);
+                if (profile==result.fidelity_profiles.end() || !std::isfinite(length) || length<0.001F)
+                    throw std::runtime_error("Unknown Fidelity preset or invalid Recipe scene key light.");
+                profile->scene_key_light_override=direction;
+                result.scene_key_light_overrides.emplace(id,direction);
+            }
+        }
+        if (recipe.contains("scene_shadow_overrides"))
+        {
+            const auto& overrides=recipe.at("scene_shadow_overrides");
+            if (!overrides.is_object() || overrides.size()>result.fidelity_profiles.size())
+                throw std::runtime_error("Invalid Recipe scene shadow overrides.");
+            for (const auto& [id,value] : overrides.items())
+            {
+                const auto profile=std::ranges::find(result.fidelity_profiles,id,&NativeFidelityProfile::id);
+                if (profile==result.fidelity_profiles.end())
+                    throw std::runtime_error("Unknown Fidelity preset for Recipe scene shadow override.");
+                const auto style=ParseSceneShadowStyle(value);
+                profile->scene_shadow_override=style;
+                result.scene_shadow_overrides.emplace(id,style);
+            }
+        }
+        for (const auto& profile:result.fidelity_profiles)
+        {
+            if(profile.face_key)result.signed_face_keys[profile.id]["base"]=*profile.face_key;
+            for(const auto& mood:profile.actor_moods)if(mood.face_key)result.signed_face_keys[profile.id][mood.id]=*mood.face_key;
+        }
+        if (recipe.contains("face_key_overrides"))
+        {
+            const auto& overrides=recipe.at("face_key_overrides");
+            if(!overrides.is_object() || overrides.empty() || overrides.size()>result.fidelity_profiles.size())
+                throw std::runtime_error("Invalid Recipe face key overrides.");
+            for(const auto& [id,settings]:overrides.items())
+            {
+                const auto profile=std::ranges::find(result.fidelity_profiles,id,&NativeFidelityProfile::id);
+                if(profile==result.fidelity_profiles.end() || !profile->face || !settings.is_object() ||
+                    settings.empty() || settings.size()>profile->actor_moods.size()+1)
+                    throw std::runtime_error("Unknown face-enabled Fidelity or invalid Recipe face key settings.");
+                for(const auto& [mood_id,value]:settings.items())
+                {
+                    const auto key=ParseNativeFaceKey(value);
+                    if(mood_id=="base")profile->face_key=key;
+                    else
+                    {
+                        const auto mood=std::ranges::find(profile->actor_moods,mood_id,&NativeActorMood::id);
+                        if(mood==profile->actor_moods.end())throw std::runtime_error("Unknown Recipe face-key mood.");
+                        mood->face_key=key;
+                    }
+                    result.face_key_overrides[id][mood_id]=key;
+                }
+            }
+        }
+        if (recipe.contains("actor_key_light_overrides"))
+        {
+            const auto& overrides = recipe.at("actor_key_light_overrides");
+            if (!overrides.is_object() || overrides.size() > result.fidelity_profiles.size())
+                throw std::runtime_error("Invalid Recipe actor key light overrides.");
+            for (const auto& [id, value] : overrides.items())
+            {
+                const auto profile = std::ranges::find(result.fidelity_profiles,id,&NativeFidelityProfile::id);
+                std::optional<ActorKeySpace> space;
+                if (value.is_object())
+                {
+                    if (value.size()!=2 || !value.contains("direction") || !value.contains("space"))
+                        throw std::runtime_error("Recipe character key object must contain only direction and space.");
+                    space=ParseActorKeySpace(value.at("space").get<std::string>());
+                }
+                const auto direction = ParsePosition(space ? value.at("direction") : value);
+                const auto length = std::hypot(direction[0],direction[1],direction[2]);
+                if (profile == result.fidelity_profiles.end() || !std::isfinite(length) || length < 0.001F)
+                    throw std::runtime_error("Unknown Fidelity preset or invalid Recipe actor key light.");
+                profile->actor_key_light = direction;
+                if (space) profile->actor_key_space=*space;
+                result.actor_key_light_overrides.emplace(id,NativeActorKeyOverride{direction,space});
+            }
+        }
+        if (recipe.contains("scene_wind_acceleration_mps2"))
+        {
+            const auto& value=recipe.at("scene_wind_acceleration_mps2");
+            if(!value.is_array()||value.size()!=3||!std::ranges::all_of(value,[](const auto& x){return x.is_number();}))
+                throw std::runtime_error("Recipe scene wind must contain three finite numeric world acceleration components.");
+            const auto wind=ParsePosition(value);
+            if(!fate::npr::ValidSceneWind(wind))throw std::runtime_error("Recipe scene wind acceleration exceeds 4 m/s2.");
+            result.scene_wind_acceleration=wind;
+        }
         if (recipe.contains("player_spawn_meters"))
         {
             result.player_spawn = ParsePosition(recipe.at("player_spawn_meters"));
+        }
+        if (recipe.contains("player_spawn_facing_degrees"))
+        {
+            const auto& facing=recipe.at("player_spawn_facing_degrees");
+            if (!result.player_spawn || !facing.is_number())
+                throw std::runtime_error("Recipe player_spawn_facing_degrees requires a player spawn and numeric heading.");
+            const auto degrees=facing.get<double>();
+            if (!std::isfinite(degrees) || degrees < -180. || degrees > 180.)
+                throw std::runtime_error("Recipe player_spawn_facing_degrees must be in -180..180.");
+            result.player_spawn_facing_degrees=static_cast<float>(degrees);
+        }
+        if (recipe.contains("follow_camera"))
+        {
+            const auto& lens=recipe.at("follow_camera");
+            if (!result.player_spawn || !lens.is_object() ||
+                lens.size()!=3U+static_cast<unsigned>(lens.contains("face_focus_height_meters"))+
+                    static_cast<unsigned>(lens.contains("body_framing"))+
+                    static_cast<unsigned>(lens.contains("avoid_peer_obstruction")) ||
+                !lens.contains("yaw_degrees") || !lens.contains("pitch_degrees") || !lens.contains("boom_meters") ||
+                !lens.at("yaw_degrees").is_number() || !lens.at("pitch_degrees").is_number() ||
+                !lens.at("boom_meters").is_number() ||
+                (lens.contains("face_focus_height_meters") && !lens.at("face_focus_height_meters").is_number()) ||
+                (lens.contains("avoid_peer_obstruction") && !lens.at("avoid_peer_obstruction").is_boolean()))
+                throw std::runtime_error("Recipe follow_camera needs a player spawn and three numeric lens settings, plus optional face focus height and body framing.");
+            FollowCameraSettings settings{lens.at("yaw_degrees").get<float>(),
+                lens.at("pitch_degrees").get<float>(),lens.at("boom_meters").get<float>(),
+                lens.value("face_focus_height_meters",FollowCameraSettings::default_face_focus_height)};
+            if (lens.contains("body_framing"))
+            {
+                const auto& body=lens.at("body_framing");
+                if (!body.is_object() || body.size()!=2U || !body.contains("focus_height_meters") ||
+                    !body.contains("lead_meters") || !body.at("focus_height_meters").is_number() ||
+                    !body.at("lead_meters").is_number())
+                    throw std::runtime_error("Recipe body_framing needs numeric focus height and lead.");
+                settings.body_framing=FollowCameraSettings::BodyFraming{
+                    body.at("focus_height_meters").get<float>(),body.at("lead_meters").get<float>()};
+            }
+            settings.avoid_peer_obstruction=lens.value("avoid_peer_obstruction",false);
+            if (!settings.Valid()) throw std::runtime_error("Recipe follow_camera settings outside supported bounds.");
+            result.follow_camera=settings;
         }
         for (const auto& step : recipe.at("steps"))
         {
             result.bricks.push_back(LoadBrick(step, lockfile.at("packages"), lockfile_path,gate));
         }
 
-        if (project.contains("character"))
+        if (project.contains("character") &&
+            !LoadCharacterBinding(project.at("character"),project_path,result,bool(result.player_spawn),error,gate))
+            return std::nullopt;
+        if (project.contains("additional_actors"))
         {
-            const auto& placement = project.at("character");
-            const auto manifest_path = Resolve(project_path, placement.at("asset_manifest").get<std::string>());
-            const auto manifest = ReadJson(manifest_path,gate);
-            const auto& compatibility = manifest.at("compatibility");
-            const auto& runtime = manifest.at("runtime");
-            if (runtime.at("format") != "glb" || manifest.at("license").at("id").get<std::string>().empty() ||
-                compatibility.at("engine") != ">=0.1.0" || compatibility.at("fate_asset_protocol") != ">=0.1 <0.2" ||
-                !manifest.at("dependencies").empty())
-                throw std::runtime_error("Unsupported native character metadata or compatibility.");
-            const auto source_path = Resolve(manifest_path, runtime.at("entry").get<std::string>());
-            const auto source = ReadVerified(source_path,runtime.at("sha256"),128U*1024U*1024U,"Character GLB",gate);
-            auto character = LoadSkinnedCharacterBytes(source,error);
-            if (!character) return std::nullopt;
-            result.character_runtime_sha256 = runtime.at("sha256").get<std::string>();
-            if (placement.contains("material_profile"))
+            const auto& actors=project.at("additional_actors");
+            if(!result.character||!actors.is_array()||actors.empty()||actors.size()>1)
+                throw std::runtime_error("Additional actors require a primary character and one supported scene instance.");
+            for(const auto& entry:actors)
             {
-                const auto& link = placement.at("material_profile");
-                const auto profile_path = Resolve(project_path,link.at("path").get<std::string>());
-                const auto profile = ParseSource(ReadVerified(profile_path,link.at("sha256"),8U*1024U*1024U,
-                    "Character material profile",gate),profile_path);
-                result.character_material_sha256 = link.at("sha256").get<std::string>();
-                RequireVersionOne(profile,"Character material profile");
-                const auto& slots = profile.at("materials");
-                if (!slots.is_object() || slots.size() != character->materials.size())
-                    throw std::runtime_error("Character material profile must explicitly cover the imported slots.");
-                std::vector<std::string> seen;
-                for (auto& material : character->materials)
+                if(!entry.is_object()||entry.size()!=2U+std::size_t(entry.contains("yaw_degrees"))+std::size_t(entry.contains("support_sole_material"))||!entry.contains("id")||!entry.at("id").is_string()||
+                    !entry.contains("character")||!entry.at("character").is_object())
+                    throw std::runtime_error("Additional actor requires id and character binding.");
+                NativeActorInstance actor;
+                actor.id=entry.at("id").get<std::string>();
+                if(actor.id.empty()||actor.id.size()>64||actor.id=="primary"||
+                    !std::ranges::all_of(actor.id,[](unsigned char c){
+                        return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_';}))
+                    throw std::runtime_error("Invalid additional actor identity.");
+                if(entry.contains("yaw_degrees"))
                 {
-                    if (material.name.empty() || std::ranges::find(seen,material.name) != seen.end())
-                        throw std::runtime_error("Character material slot names are missing or ambiguous.");
-                    seen.push_back(material.name);
-                    const auto& authored = slots.at(material.name);
-                    material.semantic = authored.at("semantic").get<std::string>();
-                    material.region = authored.value("region",std::string{});
-                    material.eye_catchlight = authored.value("eye_catchlight",0.0F);
-                    material.outline_width_scale = authored.value("outline_width_scale",1.0F);
-                    material.hair_cutout_mips = authored.value("hair_cutout_mips",false);
-                    if (material.hair_cutout_mips && (material.semantic != "Hair" ||
-                            material.alpha != CharacterMaterial::Alpha::Mask || !material.base_texture ||
-                            !(material.alpha_cutoff > 0 && material.alpha_cutoff < material.base_color[3])))
-                        throw std::runtime_error("Hair cutout mips require a textured masked Hair slot with a valid cutoff: " + material.name);
-                    if (!std::isfinite(material.outline_width_scale) || material.outline_width_scale < 0.F ||
-                        material.outline_width_scale > 2.F)
-                        throw std::runtime_error("Invalid outline scale on character material slot " + material.name);
-                    constexpr std::array<std::string_view, 5> allowed{"Generic","Eye","Skin","Hair","Cloth"};
-                    if (std::ranges::find(allowed,material.semantic) == allowed.end() ||
-                        material.region.size() > 32 || !std::isfinite(material.eye_catchlight) ||
-                        material.eye_catchlight < 0 || material.eye_catchlight > 1 ||
-                        (material.eye_catchlight > 0 && (material.semantic != "Eye" ||
-                            material.alpha != CharacterMaterial::Alpha::Blend || !material.base_texture)))
-                        throw std::runtime_error("Unsupported authored character detail on slot " + material.name);
-                    if (authored.contains("hair_band"))
-                    {
-                        const auto& hair = authored.at("hair_band");
-                        const auto name = hair.at("image").get<std::string>();
-                        const auto& images = character->images;
-                        const auto image = std::ranges::find(images, name, &CharacterImage::name);
-                        auto& band = material.hair_band;
-                        band = {hair.at("center").get<float>(),hair.at("width").get<float>(),
-                            hair.at("softness").get<float>(),hair.at("strength").get<float>()};
-                        if (material.semantic != "Hair" || name.empty() || image == images.end() ||
-                            std::find_if(image+1,images.end(),[&](const auto& v) { return v.name == name; }) != images.end() ||
-                            !std::ranges::all_of(band,[](float v){ return std::isfinite(v) && v >= 0 && v <= 1; }) ||
-                            band[1] <= 0 || band[2] > band[1])
-                            throw std::runtime_error("Invalid authored hair band on slot " + material.name);
-                        material.hair_image = static_cast<std::uint32_t>(image - images.begin());
-                    }
-                    if (authored.contains("face_field"))
-                    {
-                        const auto& input = authored.at("face_field");
-                        const auto& names = character->node_names;
-                        const auto head_name = input.at("head").get<std::string>();
-                        const auto head = std::ranges::find(names,head_name);
-                        CharacterFaceField field{};
-                        field.shadow_fill_luma = input.value("shadow_fill_luma",0.F);
-                        if (!std::isfinite(field.shadow_fill_luma) || field.shadow_fill_luma < 0.F ||
-                            field.shadow_fill_luma > 0.85F)
-                            throw std::runtime_error("Invalid face shadow fill luminance.");
-                        field.parameters = {input.at("softness").get<float>(),input.at("seam").get<float>(),
-                            input.at("shadow").get<float>(),input.at("light").get<float>()};
-                        if (material.semantic != "Skin" || material.region != "Face" || head_name.empty() ||
-                            head == names.end() || std::find(head+1,names.end(),head_name) != names.end() ||
-                            !std::ranges::all_of(field.parameters,[](float v){return std::isfinite(v)&&v>=0&&v<=1;}) ||
-                            field.parameters[1] <= 0 || field.parameters[2] >= field.parameters[3])
-                            throw std::runtime_error("Invalid authored character face field.");
-                        field.head = static_cast<std::uint32_t>(head - names.begin());
-                        const auto png_path = Resolve(profile_path,input.at("png").get<std::string>());
-                        const auto bytes = ReadVerified(png_path,input.at("sha256"),1024U*1024U,"Face field image",gate);
-                        constexpr std::array<unsigned char,8> signature{137,80,78,71,13,10,26,10};
-                        if (bytes.size() < signature.size() || !std::equal(signature.begin(),signature.end(),bytes.begin(),
-                            [](unsigned char a, char b){return a==static_cast<unsigned char>(b);}))
-                            throw std::runtime_error("Face field must be a linear PNG.");
-                        field.image = static_cast<std::uint32_t>(character->images.size());
-                        character->images.push_back({png_path.filename().string(),"image/png",{bytes.begin(),bytes.end()}});
-                        material.face_field = field;
-                    }
-                    if (authored.contains("camera_correction"))
-                    {
-                        const auto& source=authored.at("camera_correction");
-                        auto center=ParsePosition(source.at("center"));
-                        auto radii=ParsePosition(source.at("radii"));
-                        const float negative=source.at("negative_metres").get<float>();
-                        const float positive=source.at("positive_metres").get<float>();
-                        const auto displacement=[](float x){ return std::isfinite(x) && std::abs(x)<=0.008F; };
-                        if (!material.face_field || material.alpha!=CharacterMaterial::Alpha::Opaque ||
-                            !(center[0]>=0.03F && center[0]<=0.20F) || !displacement(negative) || !displacement(positive) ||
-                            !std::ranges::all_of(radii,[](float v){return v>=0.025F && v<=0.10F;}))
-                            throw std::runtime_error("Camera correction requires an opaque Face slot with a verified face field, bounded radii and at most 8 mm displacement.");
-                        material.camera_correction=CharacterCameraCorrection{material.face_field->head,
-                            center,radii,negative,positive};
-                    }
+                    const auto& yaw=entry.at("yaw_degrees");
+                    if(!yaw.is_number())throw std::runtime_error("Additional actor yaw requires finite degrees.");
+                    actor.yaw_degrees=yaw.get<float>();
+                    if(!std::isfinite(actor.yaw_degrees)||actor.yaw_degrees<-180.F||actor.yaw_degrees>180.F)
+                        throw std::runtime_error("Additional actor yaw outside [-180,180].");
                 }
-            }
-            result.character = std::make_shared<SkinnedCharacter>(std::move(*character));
-            result.character_position = ParsePosition(placement.at("position_meters"));
-            const auto role = placement.value("binding", std::string("scene"));
-            if (role != "scene" && role != "player")
-                throw std::runtime_error("Character binding must be scene or player.");
-            result.character_binds_player = role == "player";
-            if (placement.contains("route_goal_meters"))
-            {
-                if (result.character_binds_player)
-                    throw std::runtime_error("Authored navigation expects a scene-bound character, not player control.");
-                result.character_route_goal = ParsePosition(placement.at("route_goal_meters"));
-            }
-            if (result.character_binds_player && !result.player_spawn)
-                throw std::runtime_error("Player-bound character needs a Recipe player spawn.");
-            if (placement.contains("motion"))
-            {
-                result.character_motion = std::make_shared<CharacterMotionClip>(
-                    ReadNativeMotion(project_path, placement.at("motion"), *result.character,gate));
-                result.character_motion_sha256 = placement.at("motion").at("sha256").get<std::string>();
-            }
-            if (placement.contains("locomotion"))
-            {
-                if ((!result.character_binds_player && !result.character_route_goal) || result.character_motion)
-                    throw std::runtime_error("Locomotion needs a player or routed scene character, without a standalone motion.");
-                const auto& modes = placement.at("locomotion");
-                auto locomotion = std::make_shared<CharacterLocomotion>();
-                locomotion->move_speed_mps = modes.at("move_speed_mps").get<float>();
-                locomotion->blend_seconds = modes.at("blend_seconds").get<float>();
-                if (!std::isfinite(locomotion->move_speed_mps) || locomotion->move_speed_mps < 0.1F ||
-                    locomotion->move_speed_mps > 20.F || !std::isfinite(locomotion->blend_seconds) ||
-                    locomotion->blend_seconds < 0.025F || locomotion->blend_seconds > 2.F)
-                    throw std::runtime_error("Locomotion speed or blend duration is out of bounds.");
-                const std::array labels{"idle","move","air"};
-                for (std::size_t i = 0; i < labels.size(); ++i)
-                    locomotion->clips[i] = ReadNativeMotion(project_path,modes.at(labels[i]),*result.character,gate);
-                result.character_locomotion = std::move(locomotion);
+                const auto& placement=entry.at("character");
+                for(auto member=placement.begin();member!=placement.end();++member)
+                {
+                    if(member.key()!="asset_manifest"&&member.key()!="position_meters"&&member.key()!="binding"&&
+                        member.key()!="material_profile"&&member.key()!="motion"&&
+                        member.key()!="route_goal_meters"&&member.key()!="locomotion"&&
+                        member.key()!="presentation_pose_hz"&&member.key()!="secondary_spring_roots"&&
+                        member.key()!="secondary_spring_root_motion_scale"&&member.key()!="secondary_spring_bend_preference_degrees"&&
+                        member.key()!="facial_presentation")
+                        throw std::runtime_error("Additional actor field not yet supported: "+member.key());
+                }
+                if(placement.value("binding",std::string("scene"))!="scene")
+                    throw std::runtime_error("Additional actor must be scene-bound, not a second player.");
+                const bool routed=placement.contains("route_goal_meters");
+                if(!routed&&(placement.contains("presentation_pose_hz")||placement.contains("secondary_spring_roots")||
+                    placement.contains("facial_presentation")))
+                    throw std::runtime_error("Independent additional cadence, springs and facial publication require routed locomotion.");
+                if(routed&&(result.character_route_goal||!placement.contains("locomotion")||placement.contains("motion")))
+                    throw std::runtime_error("Additional routed actor requires the one free navigator and locomotion, not standalone motion.");
+                if(entry.contains("support_sole_material"))
+                {
+                    if(!entry.at("support_sole_material").is_string())
+                        throw std::runtime_error("Routed support sole material must identify one signed shoe material.");
+                    actor.support_sole_material=entry.at("support_sole_material").get<std::string>();
+                    if(actor.support_sole_material.empty()||actor.support_sole_material.size()>256)
+                        throw std::runtime_error("Invalid routed support sole material.");
+                }
+                if(!LoadCharacterBinding(placement,project_path,actor.binding,false,error,gate,routed&&!actor.support_sole_material.empty()))
+                    return std::nullopt;
+                if(actor.binding.character_walk_support)
+                {
+                    const auto& b=actor.binding;
+                    if(actor.support_sole_material.empty()||!routed||!b.character_locomotion||!b.character_locomotion->walk_cycle_meters||
+                        !b.character_pose_hz||b.character_pose_hz_by_state||b.character_visual_swing_arc||
+                        !b.character_spring_roots.empty()||
+                        std::ranges::any_of(b.character->garment_contacts,[](const auto& g){return g.jolt_cloth;})||
+                        std::ranges::any_of(*b.character_walk_support,[](const auto& s){return s.reproject_springs_on_publication;}))
+                        throw std::runtime_error("Routed support requires a signed shoe, fixed exposure rate and stride; secondary physics and swing composition are not yet supported.");
+                    LocomotionSurfaceProbe probe;
+                    const auto& chains=*b.character_walk_support;
+                    const std::array<std::string_view,2> feet{b.character->node_names[chains[0].nodes[2]],b.character->node_names[chains[1].nodes[2]]};
+                    if(std::count_if(b.character->materials.begin(),b.character->materials.end(),
+                        [&](const auto& m){return m.name==actor.support_sole_material;})!=1||
+                        !probe.Bind(*b.character,feet,actor.support_sole_material))
+                        throw std::runtime_error("Routed support cannot identify distinct signed heel/toe surface markers.");
+                }
+                else if(!actor.support_sole_material.empty())
+                {
+                    throw std::runtime_error("Routed support sole material requires authored walk support.");
+                }
+                result.additional_actors.push_back(std::move(actor));
             }
         }
-        const auto asset_path = Resolve(project_path, project.at("asset_manifest").get<std::string>());
-        const auto asset = ReadJson(asset_path,gate);
-        result.asset_id = asset.at("asset").at("id").get<std::string>();
-        const auto& runtime = asset.at("runtime");
-        const auto& compatibility = asset.at("compatibility");
-        if (runtime.at("format") != "glb" || asset.at("license").at("id").get<std::string>().empty() ||
-            compatibility.at("engine") != ">=0.1.0" ||
-            compatibility.at("fate_asset_protocol") != ">=0.1 <0.2" || !asset.at("dependencies").empty())
+        if (!project.contains("asset_manifest"))
         {
-            throw std::runtime_error(asset_path.string() + ": unsupported GLB asset metadata or compatibility");
+            if (!allow_empty || !project.value("allow_empty_scene",false))
+                throw std::runtime_error("Project has no environment asset manifest.");
+            result.empty_scene = true;
         }
-        const auto glb_path = Resolve(asset_path, runtime.at("entry").get<std::string>());
-        // Keep a single immutable runtime snapshot: the bytes that pass the
-        // asset digest gate must be the bytes cgltf decodes into room geometry.
-        const auto glb_bytes = ReadSource(glb_path,gate);
-        result.scene_runtime_sha256 = picosha2::hash256_hex_string(glb_bytes.begin(),glb_bytes.end());
-        if (runtime.at("sha256") != result.scene_runtime_sha256)
+        else
         {
-            throw std::runtime_error(glb_path.string() + ": GLB checksum mismatch; import a new verified asset revision");
+            const auto asset_path = Resolve(project_path, project.at("asset_manifest").get<std::string>());
+            const auto asset = ReadJson(asset_path,gate);
+            result.asset_id = asset.at("asset").at("id").get<std::string>();
+            const auto& runtime = asset.at("runtime");
+            const auto& compatibility = asset.at("compatibility");
+            if (runtime.at("format") != "glb" || asset.at("license").at("id").get<std::string>().empty() ||
+                compatibility.at("engine") != ">=0.1.0" ||
+                compatibility.at("fate_asset_protocol") != ">=0.1 <0.2" || !asset.at("dependencies").empty())
+            {
+                throw std::runtime_error(asset_path.string() + ": unsupported GLB asset metadata or compatibility");
+            }
+            const auto glb_path = Resolve(asset_path, runtime.at("entry").get<std::string>());
+            // Keep a single immutable runtime snapshot: the bytes that pass the
+            // asset digest gate must be the bytes cgltf decodes into room geometry.
+            const auto glb_bytes = ReadSource(glb_path,gate);
+            result.scene_runtime_sha256 = picosha2::hash256_hex_string(glb_bytes.begin(),glb_bytes.end());
+            if (runtime.at("sha256") != result.scene_runtime_sha256)
+            {
+                throw std::runtime_error(glb_path.string() + ": GLB checksum mismatch; import a new verified asset revision");
+            }
+            auto geometry = LoadGlbGeometryBytes(glb_bytes,error);
+            if (!geometry)
+            {
+                throw std::runtime_error(glb_path.string() + ": " + error);
+            }
+            result.geometry = std::move(*geometry);
         }
-        auto geometry = LoadGlbGeometryBytes(glb_bytes,error);
-        if (!geometry)
-        {
-            throw std::runtime_error(glb_path.string() + ": " + error);
-        }
-        result.geometry = std::move(*geometry);
+        if (recipe.contains("static_instances"))
+            LoadStaticInstances(recipe.at("static_instances"),project_path,result,gate);
         if (project.contains("door_use_feedback"))
         {
             const auto& style=project.at("door_use_feedback");
@@ -545,8 +2547,36 @@ std::optional<NativeProject> LoadNativeProject(const char* path,std::string& err
     return LoadNativeProjectImpl(path,error,source,nullptr);
 }
 
+std::optional<NativeProject> LoadNativeProjectForEdit(const char* path,std::string& error,NativeProjectSource& source)
+{
+    return LoadNativeProjectImpl(path,error,&source,nullptr,true);
+}
+
+std::optional<NativeProject> ValidateNativeProjectDescriptor(const char* path,const std::string& proposed,
+    std::string& error,NativeProjectSource& source)
+{
+    return LoadNativeProjectImpl(path,error,&source,nullptr,false,&proposed);
+}
+
 std::optional<NativeProject> LoadNativeProjectWithFileAccess(const char* path,std::string& error,
     NativeProjectFileAccess& gate)
 {
     return LoadNativeProjectImpl(path,error,nullptr,&gate);
+}
+
+
+std::optional<NativeProject> ValidateNativeProjectRecipe(const NativeProjectSource& source,
+    const std::string& recipe,std::string& error)
+{
+    const auto path=source.project_path.u8string();
+    return LoadNativeProjectImpl(reinterpret_cast<const char*>(path.c_str()),error,nullptr,nullptr,
+        false,&source.project_bytes,&recipe);
+}
+
+std::string ReadNativeStaticManifestRevision(const std::filesystem::path& project,
+    const std::string& relative_manifest)
+{
+    const auto root=std::filesystem::canonical(project.parent_path());
+    const auto file=ResolveStaticInstanceFile(root,root/project.filename(),relative_manifest);
+    return ReadJson(file,nullptr).at("runtime").at("sha256").get<std::string>();
 }

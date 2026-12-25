@@ -1,0 +1,10 @@
+# Independent authored expression preservation — native street candidate
+
+Source implementation: fff4be655209f70d30170766da73e54a445b29d2. Runtime SHA-256: ae0f6136fe4511a43780eff5a9c1f7918c6c20fb8172f5f03e7c980c8d3a9f31. Selected Shino asset SHA-256: aabae3de5e27e5d76d2cfca4a2e4a8b8bec5064b2bf0b301c049d3e741066b04. Cloud Linux, software Vulkan; no remote push.
+
+- Source: strict exact subset validation of authored expression channels, including POSITION/NORMAL and disjoint active blink support; optional preserve expression leaves legacy mixing unchanged. No new expression deformation is invented by the runtime.
+- Build: compiled native runner and full Release regression. Initial concurrent full run suffered resource termination (83 passed, two interrupted); serial rerun of the same compiled implementation passed **85/85**, including 32 graphics tests, in 210.92 seconds.
+- Functional: the first broad authored exclusive subset was rejected because 1,297 pixels changed in the preselected upper-eye region during closure. Restricted lower-mouth authoring retains 692 original exclusive vertices, excludes upper eye material vertices and preserves all actual mouth support, with boundary halfway between original mouth peak and lowest eye vertex. Original binary prefix unchanged.
+- Real native HD closed frame 71: 0 changed display pixels in preselected eye ROI and 3,328 in mouth ROI. Legacy 96/96 raw frames exact; near, sprint, and low-angle mood cases each 96 frames, identical physics, camera and pose trace; open frames pixel-identical. Closed changes remain time-gated. Six wall runs preserve occlusion: clear/blocked/away affected pixels 42/0/42, 49/0/49, 37/0/37; post-obstruction returns.
+- Independent package: 49 staged file hashes verified, real source moved aside, relocated runtime 168 frames; 506 camera, expression, sole and sprint trace lines match source exactly.
+- Visual: technical eye/mouth separation shown at actual native resolution; neither artistic acceptance nor physical hardware acceptance signed off. Body movement/secondary motion composition in the same street remains next, not a separate shader demo.

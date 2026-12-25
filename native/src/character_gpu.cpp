@@ -1,22 +1,41 @@
+#include "native_peer_garment_audit.h"
 #include "character_gpu.h"
+#include "static_texture_mips.h"
+#include "character_normal_palette.h"
+#include "native_art_pose_topology.h"
+#include "npr_stencil.h"
 #include <bimg/decode.h>
 #include <bx/allocator.h>
 #include <bx/math.h>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cstdio>
 #include <limits>
+#include <utility>
 
 #ifdef FATE_NATIVE_CHARACTER_SHADERS
 #include "fs_character.h"
 #include "vs_character.h"
 #include "vs_actor_outline.h"
 #include "fs_actor_outline.h"
+#include "vs_actor_cast_shadow.h"
+#include "fs_actor_cast_shadow.h"
 #endif
 
 namespace
 {
-struct Vertex { std::array<float,3> position, normal; std::array<float,2> uv; };
+struct Vertex { std::array<float,3> position, normal; std::array<float,2> uv; float outline_vertex_alpha, shadow_bias; };
+
+bgfx::VertexLayout CharacterVertexLayout()
+{
+    bgfx::VertexLayout layout;
+    layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
+        .add(bgfx::Attrib::Normal,3,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float)
+        .add(bgfx::Attrib::TexCoord1,1,bgfx::AttribType::Float)
+        .add(bgfx::Attrib::TexCoord2,1,bgfx::AttribType::Float).end();
+    return layout;
+}
 
 // Build a linear-light downsampled sRGB chain, then preserve the level-zero
 // alpha-test coverage approximately at each coarser level. Never touch mip 0.
@@ -68,23 +87,48 @@ std::vector<std::uint8_t> HairCutoutMips(const void* rgba,int w,int h,std::uint8
     return bytes;
 }
 
-bgfx::TextureHandle UploadImage(const CharacterImage& image, std::size_t& budget, bool srgb = true,
-    std::uint8_t cutout_mip_threshold = 0)
+bgfx::TextureHandle UploadImage(std::span<const std::uint8_t> encoded, std::size_t& budget, bool srgb = true,
+    std::uint8_t cutout_mip_threshold = 0, bool static_mips = false, bool alpha_weighted = false, bool linear_mask_mips = false)
 {
     bx::DefaultAllocator allocator;
     bimg::ImageContainer info{};
-    const auto bytes = static_cast<std::uint32_t>(image.encoded.size());
-    if (!bimg::imageParseInfo(&allocator, info, image.encoded.data(), bytes) ||
+    const auto bytes = static_cast<std::uint32_t>(encoded.size());
+    if (!bimg::imageParseInfo(&allocator, info, encoded.data(), bytes) ||
         !info.m_width || !info.m_height || info.m_width > 4096 || info.m_height > 4096) return BGFX_INVALID_HANDLE;
     const auto size = static_cast<std::size_t>(info.m_width) * info.m_height * 4;
     if (size > budget) return BGFX_INVALID_HANDLE;
-    auto* rgba = bimg::imageParse(&allocator, image.encoded.data(), bytes, bimg::TextureFormat::RGBA8);
+    auto* rgba = bimg::imageParse(&allocator, encoded.data(), bytes, bimg::TextureFormat::RGBA8);
     if (!rgba) return BGFX_INVALID_HANDLE;
     bgfx::TextureHandle result = BGFX_INVALID_HANDLE;
     if (rgba->m_size == size && rgba->m_width == info.m_width && rgba->m_height == info.m_height)
     {
         const auto flags = srgb ? BGFX_TEXTURE_SRGB : BGFX_TEXTURE_NONE;
-        if (cutout_mip_threshold && (rgba->m_width>1 || rgba->m_height>1))
+        if (linear_mask_mips && (rgba->m_width>1 || rgba->m_height>1))
+        {
+            if (!srgb)
+            {
+                const auto chain=LinearMaskMips({static_cast<const std::uint8_t*>(rgba->m_data),size},
+                    rgba->m_width,rgba->m_height,budget);
+                if (chain)
+                {
+                    result=bgfx::createTexture2D(rgba->m_width,rgba->m_height,true,1,bgfx::TextureFormat::RGBA8,flags,
+                        bgfx::copy(chain->data(),static_cast<std::uint32_t>(chain->size())));
+                    if (bgfx::isValid(result)) budget-=chain->size();
+                }
+            }
+        }
+        else if (static_mips && (rgba->m_width>1 || rgba->m_height>1))
+        {
+            const auto chain=StaticSrgbMips({static_cast<const std::uint8_t*>(rgba->m_data),size},
+                rgba->m_width,rgba->m_height,budget,alpha_weighted);
+            if (chain)
+            {
+                result=bgfx::createTexture2D(rgba->m_width,rgba->m_height,true,1,bgfx::TextureFormat::RGBA8,flags,
+                    bgfx::copy(chain->data(),static_cast<std::uint32_t>(chain->size())));
+                if (bgfx::isValid(result)) budget-=chain->size();
+            }
+        }
+        else if (cutout_mip_threshold && (rgba->m_width>1 || rgba->m_height>1))
         {
             // Full mip chains use under twice the source footprint.
             if (size <= budget/2)
@@ -106,45 +150,73 @@ bgfx::TextureHandle UploadImage(const CharacterImage& image, std::size_t& budget
     return result;
 }
 
-// Weighted joint normals use the cofactor of each combined linear transform.
-bool Normal(const SkinVertex& v, std::span<const SkinJoint> skin,
-    std::span<const CharacterMatrix> world, std::array<float, 3>& out)
+// Morph keys use decoded delta identity and weight, not the material split.
+// The same source stream can legitimately have different primitive deltas.
+struct DeformedTerm
 {
-    bx::Vec3 normal{0,0,0};
-    if (!v.normal) return false;
-    for (std::size_t i = 0; i < 4; ++i)
-    {
-        if (v.weights[i] == 0) continue;
-        const auto& joint = skin[v.joints[i]];
-        float matrix[16];
-        bx::mtxMul(matrix, joint.inverse_bind.data(), world[joint.node].data());
-        const bx::Vec3 x{matrix[0],matrix[1],matrix[2]}, y{matrix[4],matrix[5],matrix[6]}, z{matrix[8],matrix[9],matrix[10]};
-        const auto cx = bx::cross(y,z), cy = bx::cross(z,x), cz = bx::cross(x,y);
-        const auto determinant = bx::dot(x,cx);
-        if (!std::isfinite(determinant) || std::abs(determinant) < 1.0e-10F) return false;
-        const auto n = *v.normal;
-        auto value = bx::add(bx::add(bx::mul(cx,n[0]),bx::mul(cy,n[1])),bx::mul(cz,n[2]));
-        normal = bx::add(normal,bx::mul(value,v.weights[i]/determinant));
-    }
-    const auto length = bx::dot(normal,normal);
-    if (!std::isfinite(length) || length < 1.0e-10F) return false;
-    normal = bx::normalize(normal);
-    out = {normal.x,normal.y,normal.z};
-    return true;
+    std::optional<std::uint32_t> position,normal;
+    float weight;
+    bool operator==(const DeformedTerm&) const = default;
+};
+struct DeformedKey
+{
+    std::uint32_t base,skin;
+    std::vector<DeformedTerm> terms;
+    bool operator==(const DeformedKey&) const = default;
+};
+constexpr std::size_t max_expression_terms=12, max_deformed_vertices=65'536;
+DeformedKey MakeDeformedKey(const SkinnedPrimitive& p,std::span<const float> weights)
+{
+    DeformedKey key{p.vertex_stream,p.skin,{}};
+    for (std::size_t i=0;i<weights.size();++i)
+        if (weights[i]!=0.F)
+        {
+            const auto& target=p.morph_targets[i];
+            key.terms.push_back({target.position,target.normal,weights[i]});
+        }
+    return key;
 }
+std::optional<std::vector<Vertex>> DeformedVertices(const SkinnedCharacter& asset,
+    const SkinnedPrimitive& p,std::span<const float> weights,std::span<const CharacterMatrix> world,
+    std::span<const CharacterJointNormalBasis> normal_palette)
+{
+    std::vector<Vertex> buffer(asset.vertex_streams[p.vertex_stream].size());
+    for (std::size_t i=0;i<buffer.size();++i)
+    {
+        const auto in=BlendCharacterVertex(asset,p,i,weights);
+        if (!in) return std::nullopt;
+        const auto posed=SkinPosition(*in,asset.skins[p.skin],world);
+        if (!posed || !SkinCharacterNormal(*in,normal_palette,buffer[i].normal)) return std::nullopt;
+        buffer[i].position=*posed;
+        buffer[i].uv=in->uv0.value_or(std::array{0.F,0.F});
+        buffer[i].outline_vertex_alpha=in->outline_vertex_alpha;
+        buffer[i].shadow_bias=in->shadow_bias;
+    }
+    return buffer;
+}
+
+}
+
+bgfx::TextureHandle UploadSceneSrgb(std::span<const std::uint8_t> encoded,std::size_t& budget,bool mipmaps,bool alpha_weighted)
+{
+    return UploadImage(encoded,budget,true,0,mipmaps,alpha_weighted);
 }
 
 CharacterGpu::~CharacterGpu()
 {
     for (const auto& d : draws_) if (bgfx::isValid(d.index)) bgfx::destroy(d.index);
     for (auto h : streams_) if (bgfx::isValid(h)) bgfx::destroy(h);
+    for (auto h : expression_streams_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : images_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (const auto& m : hair_cutout_textures_) if (bgfx::isValid(m.handle)) bgfx::destroy(m.handle);
     for (auto h : mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
-    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_}) if (bgfx::isValid(u)) bgfx::destroy(u);
+    for (auto h : mip_hair_mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
+    for (auto u : {hair_sampler_,hair_band_,hair_art_,view_,hard_depth_sampler_,face_reveal_,face_sampler_,face_field_,face_paint_,face_uv_rect_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_,impact_,shadow_bias_,ink_sampler_,ink_params_,ink_tint_}) if (bgfx::isValid(u)) bgfx::destroy(u);
     if (bgfx::isValid(white_)) bgfx::destroy(white_);
     if (bgfx::isValid(program_)) bgfx::destroy(program_);
     if (bgfx::isValid(outline_program_)) bgfx::destroy(outline_program_);
+    if (bgfx::isValid(cast_program_)) bgfx::destroy(cast_program_);
+    if (bgfx::isValid(cast_options_)) bgfx::destroy(cast_options_);
     if (bgfx::isValid(sampler_)) bgfx::destroy(sampler_);
     if (bgfx::isValid(options_)) bgfx::destroy(options_);
 }
@@ -179,30 +251,53 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
         return false;
     }
     program_ = bgfx::createProgram(vs, fs, true);
+    const auto cvs=bgfx::createShader(bgfx::makeRef(vs_actor_cast_shadow,sizeof(vs_actor_cast_shadow)));
+    const auto cfs=bgfx::createShader(bgfx::makeRef(fs_actor_cast_shadow,sizeof(fs_actor_cast_shadow)));
+    // An unsupported optional cast pass must not invalidate old character color.
+    if (bgfx::isValid(cvs) && bgfx::isValid(cfs))
+        cast_program_=bgfx::createProgram(cvs,cfs,true);
+    else
+    {
+        if (bgfx::isValid(cvs)) bgfx::destroy(cvs);
+        if (bgfx::isValid(cfs)) bgfx::destroy(cfs);
+    }
+    cast_options_=bgfx::createUniform("u_actorCastOptions",bgfx::UniformType::Vec4);
     sampler_ = bgfx::createUniform("s_characterBase",bgfx::UniformType::Sampler);
+    impact_ = bgfx::createUniform("u_characterImpact",bgfx::UniformType::Vec4);
+    shadow_bias_ = bgfx::createUniform("u_characterShadowBias",bgfx::UniformType::Vec4);
     options_ = bgfx::createUniform("u_characterOptions",bgfx::UniformType::Vec4);
     camera_correction_ = bgfx::createUniform("u_cameraCorrection",bgfx::UniformType::Vec4,4);
     hair_sampler_ = bgfx::createUniform("s_characterHair",bgfx::UniformType::Sampler);
     hair_band_ = bgfx::createUniform("u_characterHairBand",bgfx::UniformType::Vec4);
+    hair_art_ = bgfx::createUniform("u_characterHairArt",bgfx::UniformType::Vec4);
     view_ = bgfx::createUniform("u_characterView",bgfx::UniformType::Vec4);
+    hard_depth_sampler_ = bgfx::createUniform("s_characterHardDepth",bgfx::UniformType::Sampler);
+    face_reveal_ = bgfx::createUniform("u_characterReveal",bgfx::UniformType::Vec4);
     face_sampler_ = bgfx::createUniform("s_characterFace",bgfx::UniformType::Sampler);
     face_field_ = bgfx::createUniform("u_characterFaceField",bgfx::UniformType::Vec4);
+    face_paint_ = bgfx::createUniform("u_characterFacePaint",bgfx::UniformType::Vec4);
+    face_uv_rect_ = bgfx::createUniform("u_characterFaceUvRect",bgfx::UniformType::Vec4);
     face_right_ = bgfx::createUniform("u_characterFaceRight",bgfx::UniformType::Vec4);
     face_forward_ = bgfx::createUniform("u_characterFaceForward",bgfx::UniformType::Vec4);
+    ink_sampler_=bgfx::createUniform("s_characterInkDistance",bgfx::UniformType::Sampler);
+    ink_params_=bgfx::createUniform("u_characterInkParams",bgfx::UniformType::Vec4);
+    ink_tint_=bgfx::createUniform("u_characterInkTint",bgfx::UniformType::Vec4);
     constexpr std::uint32_t white = 0xffffffff;
     white_ = bgfx::createTexture2D(1,1,false,1,bgfx::TextureFormat::RGBA8,0,bgfx::copy(&white,4));
     if (!bgfx::isValid(program_) || !bgfx::isValid(sampler_) || !bgfx::isValid(options_) || !bgfx::isValid(white_)) return false;
-    for (auto u : {hair_sampler_,hair_band_,view_,face_sampler_,face_field_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_}) if (!bgfx::isValid(u)) return false;
+    for (auto u : {hair_sampler_,hair_band_,hair_art_,view_,hard_depth_sampler_,face_reveal_,face_sampler_,face_field_,face_paint_,face_uv_rect_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_,impact_,shadow_bias_,ink_sampler_,ink_params_,ink_tint_}) if (!bgfx::isValid(u)) return false;
     images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
+    mip_hair_mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     streams_.resize(asset.vertex_streams.size(), BGFX_INVALID_HANDLE);
-    bgfx::VertexLayout layout;
-    layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
-        .add(bgfx::Attrib::Normal,3,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float).end();
+    bind_points_.resize(asset.vertex_streams.size());
+    std::size_t bind_budget=32U*1024U*1024U;
+    const auto layout=CharacterVertexLayout();
     std::size_t budget = 256U*1024U*1024U;
     for (std::size_t primitive = 0; primitive < asset.primitives.size(); ++primitive)
     {
         const auto& p = asset.primitives[primitive];
+        has_camera_morph_ |= !p.camera_morphs.empty();
         const auto* m = p.material ? &asset.materials[*p.material] : nullptr;
         auto texture = white_;
         std::uint32_t sampler_flags = 0;
@@ -228,7 +323,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
                 if (found != hair_cutout_textures_.end()) texture = found->handle;
                 else
                 {
-                    texture = UploadImage(asset.images[image],budget,true,cutoff);
+                    texture = UploadImage(asset.images[image].encoded,budget,true,cutoff);
                     if (!bgfx::isValid(texture)) return false;
                     hair_cutout_textures_.push_back({image,cutoff,texture});
                 }
@@ -236,7 +331,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
             }
             else
             {
-                if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(asset.images[image],budget);
+                if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(asset.images[image].encoded,budget);
                 if (!bgfx::isValid(images_[image])) return false;
                 texture = images_[image];
             }
@@ -245,20 +340,46 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
         if (m && m->hair_image)
         {
             const auto index = *m->hair_image;
-            if (!bgfx::isValid(mask_images_[index])) mask_images_[index] = UploadImage(asset.images[index],budget,false);
-            if (!bgfx::isValid(mask_images_[index])) return false;
-            hair_texture = mask_images_[index];
+            auto& cache=m->hair_mask_mips ? mip_hair_mask_images_[index] : mask_images_[index];
+            if (!bgfx::isValid(cache)) cache=UploadImage(asset.images[index].encoded,budget,false,0,false,false,m->hair_mask_mips);
+            if (!bgfx::isValid(cache)) return false;
+            hair_texture=cache;
         }
         auto face_texture = white_;
         if (m && m->face_field)
         {
             const auto image = m->face_field->image;
-            if (!bgfx::isValid(mask_images_[image])) mask_images_[image] = UploadImage(asset.images[image],budget,false);
+            if (!bgfx::isValid(mask_images_[image])) mask_images_[image] = UploadImage(asset.images[image].encoded,budget,false);
             if (!bgfx::isValid(mask_images_[image])) return false;
             face_texture = mask_images_[image];
         }
+        auto ink_texture=white_;
+        if(m&&m->surface_ink)
+        {
+            const auto image=m->surface_ink->image;
+            // A dedicated linear data texture, without color-space and mip transforms.
+            if(!bgfx::isValid(mask_images_.at(image)))
+                mask_images_[image]=UploadImage(asset.images.at(image).encoded,budget,false);
+            if(!bgfx::isValid(mask_images_.at(image))) return false;
+            ink_texture=mask_images_[image];
+        }
         if (!bgfx::isValid(streams_[p.vertex_stream]))
-            streams_[p.vertex_stream] = bgfx::createDynamicVertexBuffer(asset.vertex_streams[p.vertex_stream].size(),layout);
+        {
+            const auto& stream=asset.vertex_streams[p.vertex_stream];
+            streams_[p.vertex_stream] = bgfx::createDynamicVertexBuffer(stream.size(),layout);
+            if(stream.size()<=bind_budget/sizeof(CharacterBindPoint))
+            {
+                auto& points=bind_points_[p.vertex_stream];
+                points.reserve(stream.size());
+                for(const auto& v:stream)
+                {
+                    const auto point=MakeCharacterBindPoint(v,asset.skins[p.skin]);
+                    if(!point){std::vector<CharacterBindPoint>().swap(points);break;}
+                    points.push_back(*point);
+                }
+                bind_budget-=points.size()*sizeof(CharacterBindPoint);
+            }
+        }
         if (!bgfx::isValid(streams_[p.vertex_stream])) return false;
         const auto index = bgfx::createIndexBuffer(bgfx::copy(p.indices.data(),
             static_cast<std::uint32_t>(p.indices.size()*sizeof(std::uint32_t))),BGFX_BUFFER_INDEX32);
@@ -266,16 +387,305 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
         draws_.push_back({p.vertex_stream, static_cast<std::uint32_t>(p.indices.size()), index, texture,
             m ? m->base_color : std::array{1.F,1.F,1.F,1.F},
             m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags, m && m->alpha == CharacterMaterial::Alpha::Blend, primitive,{},
-            m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F,hair_texture,m ? m->hair_band : std::array<float,4>{},face_texture,m ? m->face_field : std::nullopt, m ? m->outline_width_scale : 1.F, m ? m->camera_correction : std::nullopt});
+            m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F,hair_texture,m ? m->hair_band : std::array<float,4>{},face_texture,m ? m->face_field : std::nullopt, m ? m->outline_width_scale : 1.F, m && m->use_outline_vertex_alpha, m ? m->camera_correction : std::nullopt, m ? m->face_layer : FaceLayerRole::None,{},
+            m ? std::array{m->hair_highlight_tint[0],m->hair_highlight_tint[1],
+                m->hair_highlight_tint[2],m->hair_view_response} : std::array{.21F,.33F,.53F,1.F},m && m->hair_mask_mips,m ? m->vertex_shadow_bias_strength : 0.F,ink_texture,m ? m->surface_ink : std::nullopt});
     }
+    auto has_role=[&](FaceLayerRole role) {
+        return std::ranges::any_of(draws_,[&](const Draw& draw){return draw.face_layer==role;});
+    };
+    face_layers_=has_role(FaceLayerRole::BangsOccluder) && has_role(FaceLayerRole::RevealLine);
+    expression_weights_.resize(asset.primitives.size());
+    expression_streams_.resize(asset.primitives.size(),BGFX_INVALID_HANDLE);
+    // Decode the same authored cutout image once. The collision query samples
+    // its level-zero alpha, with the explicitly validated repeat UV convention.
+    for (const auto& binding:asset.garment_contacts)
+    {
+        bx::DefaultAllocator allocator;
+        const auto& image=asset.images.at(binding.mask_image);
+        bimg::ImageContainer info{};
+        if (!bimg::imageParseInfo(&allocator,info,image.encoded.data(),static_cast<std::uint32_t>(image.encoded.size())) ||
+            !info.m_width||!info.m_height||info.m_width>4096||info.m_height>4096) return false;
+        auto* rgba=bimg::imageParse(&allocator,image.encoded.data(),static_cast<std::uint32_t>(image.encoded.size()),bimg::TextureFormat::RGBA8);
+        if (!rgba) return false;
+        const std::size_t pixels=std::size_t(info.m_width)*info.m_height;
+        const bool valid=rgba->m_size==pixels*4 && rgba->m_width==info.m_width && rgba->m_height==info.m_height;
+        if (valid)
+        {
+            auto& cache=garment_masks_.emplace_back();
+            cache.width=info.m_width;cache.height=info.m_height;
+            cache.alpha.resize(pixels);
+            const auto* bytes=static_cast<const std::uint8_t*>(rgba->m_data);
+            for (std::size_t i=0;i<pixels;++i) cache.alpha[i]=bytes[i*4+3];
+        }
+        bimg::imageFree(rgba);
+        if (!valid) return false;
+        if(binding.under_layer)
+        {
+            const auto& outer=asset.images.at(binding.under_layer->mask_image);
+            bimg::ImageContainer outer_info{};
+            if(!bimg::imageParseInfo(&allocator,outer_info,outer.encoded.data(),static_cast<std::uint32_t>(outer.encoded.size()))||
+                !outer_info.m_width||!outer_info.m_height||outer_info.m_width>4096||outer_info.m_height>4096)return false;
+            auto* pixels=bimg::imageParse(&allocator,outer.encoded.data(),static_cast<std::uint32_t>(outer.encoded.size()),bimg::TextureFormat::RGBA8);
+            if(!pixels)return false;
+            auto& cache=garment_masks_.back();
+            const std::size_t count=std::size_t(outer_info.m_width)*outer_info.m_height;
+            const bool valid_outer=pixels->m_size==count*4&&pixels->m_width==outer_info.m_width&&pixels->m_height==outer_info.m_height;
+            if(valid_outer)
+            {
+                cache.outer_width=outer_info.m_width;cache.outer_height=outer_info.m_height;cache.outer_alpha.resize(count);
+                const auto* bytes=static_cast<const std::uint8_t*>(pixels->m_data);
+                for(std::size_t i=0;i<count;++i)cache.outer_alpha[i]=bytes[4*i+3];
+            }
+            bimg::imageFree(pixels);
+            if(!valid_outer)return false;
+        }
+    }
+    garment_results_.resize(asset.garment_contacts.size());
+    garment_layer_results_.resize(asset.garment_contacts.size());
+    garment_hem_results_.resize(asset.garment_contacts.size());
     return !draws_.empty() && Update(asset.bind_world);
 #endif
 }
 
-bool CharacterGpu::Update(std::span<const CharacterMatrix> world)
+bool CharacterGpu::SetGarmentSimulation(std::size_t contact,std::span<const std::array<float,3>> positions)
+{
+    if(!asset_||contact>=asset_->garment_contacts.size()||contact>=garment_masks_.size())return false;
+    const auto& binding=asset_->garment_contacts[contact];
+    if(!positions.empty())
+    {
+        if(positions.size()!=asset_->vertex_streams[binding.stream].size())return false;
+        for(auto id:binding.garment_indices)
+            if(id>=positions.size()||!std::ranges::all_of(positions[id],[](float v){return std::isfinite(v)&&std::abs(v)<100.F;}))return false;
+    }
+    auto& cache=garment_masks_[contact];
+    if(!std::ranges::equal(cache.simulated,positions))
+    {
+        cache.simulated.assign(positions.begin(),positions.end());++cache.simulation_revision;
+    }
+    return true;
+}
+
+std::optional<std::vector<CharacterGpu::HemPoint>> CharacterGpu::MeasureGarmentHem(std::size_t contact) const
+{
+    if(!asset_||contact>=asset_->garment_contacts.size()||contact>=garment_masks_.size())return {};
+    const auto& g=asset_->garment_contacts[contact];
+    const auto& points=garment_masks_[contact].positions;
+    const auto& rest=asset_->vertex_streams[g.stream];
+    if(points.size()!=rest.size()||g.garment_indices.empty())return {};
+    auto ids=g.garment_indices;
+    std::ranges::sort(ids);ids.erase(std::unique(ids.begin(),ids.end()),ids.end());
+    float lo=std::numeric_limits<float>::max(),hi=-lo;
+    for(auto id:ids)
+    {
+        if(id>=rest.size()||!std::isfinite(rest[id].position[1]))return {};
+        lo=std::min(lo,rest[id].position[1]);hi=std::max(hi,rest[id].position[1]);
+    }
+    if(hi-lo<1e-4F)return {};
+    std::array<double,3> waist{};
+    std::size_t count=0;
+    // Immutable rest-band IDs, never selected by current motion.
+    for(auto id:ids)if(rest[id].position[1]>=hi-.2F*(hi-lo))
+    {
+        for(unsigned a=0;a<3;++a)waist[a]+=points[id][a];
+        ++count;
+    }
+    if(!count)return {};
+    for(auto& x:waist)x/=double(count);
+    std::vector<HemPoint> out;
+    for(auto id:ids)if(rest[id].position[1]<=lo+.2F*(hi-lo))
+    {
+        HemPoint point{id,{}};
+        for(unsigned a=0;a<3;++a)
+        {
+            point.waist_relative[a]=float(double(points[id][a])-waist[a]);
+            if(!std::isfinite(point.waist_relative[a]))return {};
+        }
+        out.push_back(point);
+    }
+    if(out.empty())return {};
+    return out;
+}
+
+std::optional<std::vector<CharacterGpu::GarmentLimbContactMeasurement>> CharacterGpu::MeasureGarmentLimbContacts(
+    std::span<const std::uint32_t> roots) const
+{
+    if(!asset_||roots.empty()||roots.size()>8||asset_->garment_contacts.empty()||
+        !std::ranges::all_of(roots,[&](auto n){return n<asset_->node_parents.size();}))return {};
+    for(const auto n:roots)if(std::ranges::count(roots,n)!=1)return {};
+    const auto belongs=[&](std::uint32_t node){
+        for(std::size_t hop=0;hop<asset_->node_parents.size();++hop){
+            if(std::ranges::find(roots,node)!=roots.end())return true;
+            if(node>=asset_->node_parents.size()||!asset_->node_parents[node])return false;
+            node=*asset_->node_parents[node];
+        }
+        return false;
+    };
+    std::vector<GarmentLimbContactMeasurement> measured;
+    for(std::size_t contact=0;contact<asset_->garment_contacts.size();++contact){
+        const auto& g=asset_->garment_contacts[contact];const auto& cache=garment_masks_[contact];
+        const auto& source=asset_->vertex_streams[g.stream];
+        if(cache.positions.size()!=source.size())return {};
+        const auto p=std::ranges::find_if(asset_->primitives,[&](const auto& q){return q.vertex_stream==g.stream&&q.material==g.body_slot;});
+        if(p==asset_->primitives.end())return {};
+        const auto& palette=asset_->skins[p->skin];std::vector<bool> limb(source.size());
+        std::vector<fate::npr::ContactUv> uv(source.size());
+        for(std::size_t i=0;i<source.size();++i){
+            const auto& v=source[i];uv[i]=v.uv0.value_or(fate::npr::ContactUv{});float weight=0.F;
+            for(std::size_t j=0;j<4;++j)if(v.weights[j]>0.F&&v.joints[j]<palette.size()&&belongs(palette[v.joints[j]].node))weight+=v.weights[j];
+            limb[i]=weight>=.5F;
+        }
+        std::vector<std::uint32_t> triangles;
+        for(const auto& body:asset_->primitives){
+            if(body.vertex_stream!=g.stream||body.skin!=p->skin||body.material!=g.body_slot)continue;
+            for(std::size_t k=0;k<body.indices.size();k+=3){
+                const auto a=body.indices[k],b=body.indices[k+1],c=body.indices[k+2];
+                if(limb[a]||limb[b]||limb[c])triangles.insert(triangles.end(),{a,b,c});
+            }
+        }
+        if(triangles.empty())return {};
+        const auto result=fate::npr::MeasureGarmentSurfaceContacts(cache.positions,uv,triangles,g.garment_indices,
+            {cache.alpha,cache.width,cache.height,g.mask_cutoff});
+        if(!result)return {};
+        measured.push_back({contact,triangles.size()/3,*result});
+    }
+    return measured;
+}
+
+bool CharacterGpu::AcceptArtPoseScale(std::span<const CharacterMatrix> original,std::span<const CharacterMatrix> candidate,
+    std::span<const std::uint32_t> roots,std::string_view* reason,std::span<const std::array<float,3>> canonical_cloth_exposure) const
+{
+    const auto reject=[&](std::string_view code){if(reason)*reason=code;return false;};
+    if(reason)*reason="accepted";
+    if(!asset_||roots.empty()||roots.size()>4||asset_->garment_contacts.empty()||
+        original.size()!=asset_->node_parents.size()||candidate.size()!=original.size())return reject("invalid-input");
+    if(!canonical_cloth_exposure.empty()&&(asset_->garment_contacts.size()!=1||
+        !asset_->garment_contacts.front().jolt_follow_presented_pose))return reject("cloth-exposure");
+    const auto topology=MeasureArtPoseSkinTopology(*asset_,original,candidate);
+    if(!topology)return reject("topology-invalid");
+    if(topology->flipped)return reject("topology-flipped");
+    if(topology->area_outside)return reject("topology-area");
+    if(topology->degenerate_changed)return reject("topology-degenerate");
+    if(!topology->Accepted())return reject("topology-no-change");
+    const auto belongs=[&](std::uint32_t node){
+        for(std::size_t hop=0;hop<asset_->node_parents.size();++hop){
+            if(std::ranges::find(roots,node)!=roots.end())return true;
+            if(node>=asset_->node_parents.size()||!asset_->node_parents[node])return false;
+            node=*asset_->node_parents[node];
+        }
+        return false;
+    };
+    for(std::size_t i=0;i<asset_->garment_contacts.size();++i)
+    {
+        const auto& g=asset_->garment_contacts[i];const auto& cache=garment_masks_[i];
+        const auto& source=asset_->vertex_streams[g.stream];
+        const auto physical_exposure=canonical_cloth_exposure.empty()?std::span<const std::array<float,3>>(cache.simulated):canonical_cloth_exposure;
+        if(!g.jolt_cloth||physical_exposure.size()!=source.size())return reject("cloth-exposure");
+        const auto p=std::ranges::find_if(asset_->primitives,[&](const auto& q){return q.vertex_stream==g.stream&&q.material==g.body_slot;});
+        if(p==asset_->primitives.end())return reject("cloth-body-stream");
+        const auto& palette=asset_->skins[p->skin];const auto& bind=bind_points_[g.stream];
+        using V=fate::npr::ContactVec3;
+        std::vector<V> before(source.size()),after(source.size());
+        std::vector<fate::npr::ContactUv> uv(source.size());std::vector<bool> limb(source.size());
+        for(std::size_t k=0;k<source.size();++k)
+        {
+            const auto& v=source[k];uv[k]=v.uv0.value_or(fate::npr::ContactUv{});float weight=0.F;
+            for(std::size_t j=0;j<4;++j)if(v.weights[j]>0.F&&v.joints[j]<palette.size()&&belongs(palette[v.joints[j]].node))weight+=v.weights[j];
+            limb[k]=weight>0.F; // any influence; contact gate stricter than debug .5 threshold
+            const auto a=bind.size()==source.size()?SkinCharacterBindPoint(bind[k],v.weights,original):SkinPosition(v,palette,original);
+            const auto b=bind.size()==source.size()?SkinCharacterBindPoint(bind[k],v.weights,candidate):SkinPosition(v,palette,candidate);
+            if(!a||!b)return reject("skin-invalid");
+            before[k]=*a;after[k]=*b;
+        }
+        // Never change any physical garment source or collision-body vertex
+        // used by the resolver. Never substitute a new physical exposure.
+        for(auto id:g.body_indices)if(before[id]!=after[id])return reject("protected-body-vertex");
+        for(auto id:g.garment_indices)
+        {
+            if(before[id]!=after[id])return reject("protected-garment-vertex");
+            if(!std::ranges::all_of(physical_exposure[id],[](float v){return std::isfinite(v)&&std::abs(v)<100.F;}))
+                return reject("cloth-exposure");
+            before[id]=after[id]=physical_exposure[id];
+        }
+        std::vector<std::uint32_t> triangles;
+        for(const auto& body:asset_->primitives)
+        {
+            if(body.vertex_stream!=g.stream||body.skin!=p->skin||body.material!=g.body_slot)continue;
+            for(std::size_t k=0;k<body.indices.size();k+=3)
+            {
+                const auto a=body.indices[k],b=body.indices[k+1],c=body.indices[k+2];
+                if(limb[a]||limb[b]||limb[c])triangles.insert(triangles.end(),{a,b,c});
+            }
+        }
+        if(triangles.empty())return reject("limb-no-triangles");
+        const auto a=fate::npr::MeasureGarmentSurfaceContacts(before,uv,triangles,g.garment_indices,{cache.alpha,cache.width,cache.height,g.mask_cutoff});
+        const auto b=fate::npr::MeasureGarmentSurfaceContacts(after,uv,triangles,g.garment_indices,{cache.alpha,cache.width,cache.height,g.mask_cutoff});
+        if(!a||!b)return reject("limb-contact-invalid");
+        if(*a)return reject("original-limb-contact");
+        if(*b)return reject("candidate-limb-contact");
+    }
+    return true;
+}
+
+std::optional<std::vector<CharacterGpu::PeerGarmentContact>> CharacterGpu::MeasurePeerGarmentContacts(
+    const CharacterGpu& peer,const std::array<float,3>& position,float yaw,
+    const std::array<float,3>& peer_position,float peer_yaw) const
+{
+    using U=fate::npr::ContactUv;
+    if(!asset_||!peer.asset_||asset_->garment_contacts.empty()||peer.asset_->garment_contacts.empty()||
+       !std::isfinite(yaw)||!std::isfinite(peer_yaw)||
+       !std::ranges::all_of(position,[](float v){return std::isfinite(v);})||
+       !std::ranges::all_of(peer_position,[](float v){return std::isfinite(v);}))return {};
+    std::vector<PeerGarmentContact> result;
+    for(std::size_t i=0;i<asset_->garment_contacts.size();++i)
+    {
+        const auto& garment=asset_->garment_contacts[i];const auto& own=garment_masks_[i];
+        const auto& own_source=asset_->vertex_streams[garment.stream];
+        if(own.positions.size()!=own_source.size())return {};
+        for(std::size_t j=0;j<peer.asset_->garment_contacts.size();++j)
+        {
+            const auto& pg=peer.asset_->garment_contacts[j];const auto& pc=peer.garment_masks_[j];
+            const auto& ps=peer.asset_->vertex_streams[pg.stream];
+            if(pc.positions.size()!=ps.size()||own.positions.size()+ps.size()>65536)return {};
+            const auto first=std::ranges::find_if(peer.asset_->primitives,[&](const auto& p){return p.vertex_stream==pg.stream&&p.material==pg.body_slot;});
+            if(first==peer.asset_->primitives.end())return {};
+            std::vector<std::uint32_t> body;
+            for(const auto& p:peer.asset_->primitives)
+                if(p.vertex_stream==pg.stream&&p.skin==first->skin&&p.material==pg.body_slot)
+                    for(auto id:p.indices) {if(id>=ps.size())return {};body.push_back(id);}
+            std::vector<U> uv;uv.reserve(ps.size());
+            for(const auto& v:ps)uv.push_back(v.uv0.value_or(U{}));
+            const auto pairs=fate::npr::MeasurePeerGarmentSurfaceContacts(own.positions,garment.garment_indices,
+                {position,yaw},pc.positions,uv,body,{peer_position,peer_yaw},
+                {pc.alpha,pc.width,pc.height,pg.mask_cutoff});
+            if(!pairs)return {};
+            result.push_back({i,j,body.size()/3,*pairs});
+        }
+    }
+    return result;
+}
+
+bool CharacterGpu::Update(std::span<const CharacterMatrix> world,bool preserve_garment_exposure,bool ordinary_garment_hem,bool plain_geometry)
 {
     if (!asset_ || world.size() != asset_->bind_world.size()) return false;
+    const bool pose_changed=!std::ranges::equal(current_pose_,world);
+    bool cloth_changed=false;
+    current_ordinary_hem_=ordinary_garment_hem;
+    current_plain_geometry_=plain_geometry;
     current_pose_.assign(world.begin(),world.end());
+    std::optional<std::array<float,6>> bounds;
+    const auto active=[&](const Draw& d) {return !expression_weights_[d.primitive].empty();};
+    for (auto& d:draws_) d.expression_stream.reset();
+    const auto expand_bounds=[&](const std::array<float,3>& v) {
+        if (!bounds) bounds={v[0],v[1],v[2],v[0],v[1],v[2]};
+        for (std::size_t a=0;a<3;++a)
+        {
+            (*bounds)[a]=std::min((*bounds)[a],v[a]);
+            (*bounds)[a+3]=std::max((*bounds)[a+3],v[a]);
+        }
+    };
+    std::vector<std::vector<CharacterJointNormalBasis>> normal_palettes(asset_->skins.size());
+    for(std::size_t i=0;i<asset_->skins.size();++i)normal_palettes[i]=BuildCharacterNormalPalette(asset_->skins[i],world);
     std::vector<bool> updated(streams_.size());
     for (const auto& p : asset_->primitives)
     {
@@ -288,15 +698,148 @@ bool CharacterGpu::Update(std::span<const CharacterMatrix> world)
         {
             const auto& in = source[i];
             auto& out = buffer[i];
-            const auto position = SkinPosition(in, asset_->skins[p.skin], world);
-            if (!position || !Normal(in, asset_->skins[p.skin], world, out.normal)) return false;
+            const auto& cached=bind_points_[stream];
+            const auto position = cached.size()==source.size() ?
+                SkinCharacterBindPoint(cached[i],in.weights,world) : SkinPosition(in,asset_->skins[p.skin],world);
+            if (!position || !SkinCharacterNormal(in,normal_palettes[p.skin],out.normal)) return false;
             out.position = *position;
+            out.outline_vertex_alpha = in.outline_vertex_alpha;
+            out.shadow_bias = in.shadow_bias;
             out.uv = in.uv0.value_or(std::array{0.0F,0.0F});
+        }
+        // The garment owns exclusive vertices in this shared stream. Resolve
+        // before any color, stencil, outline or shadow submission, and reuse the
+        // cached result for held animation exposures. Do not alter the skeleton.
+        for (std::size_t contact=0;contact<asset_->garment_contacts.size();++contact)
+        {
+            const auto& g=asset_->garment_contacts[contact];
+            if (g.stream!=stream) continue;
+            auto& cache=garment_masks_[contact];
+            const bool simulated=!cache.simulated.empty();
+            const bool hem_requested=!simulated && ordinary_garment_hem && g.hem_max_drop_metres>0.F;
+            const bool simulation_changed=cache.simulation_revision!=cache.applied_revision;
+            const bool layer_requested=!g.under_layer || fate::npr::ResolveSignedUnderLayerForExposure(
+                g.jolt_follow_presented_pose,simulated,plain_geometry);
+            const bool layer_changed=layer_requested!=cache.layer_requested;
+            cloth_changed|=simulation_changed||layer_changed;
+            if (pose_changed || simulation_changed || layer_changed || cache.positions.empty() || hem_requested!=cache.hem_requested)
+            {
+                using V=fate::npr::ContactVec3;
+                std::vector<V> posed(source.size()), rest(source.size());
+                std::vector<fate::npr::ContactUv> uv(source.size());
+                for (std::size_t i=0;i<source.size();++i)
+                {posed[i]=buffer[i].position;rest[i]=source[i].position;uv[i]=buffer[i].uv;}
+                const auto origin=[](const CharacterMatrix& m)->V{return {m[12],m[13],m[14]};};
+                const auto& pelvis=world[g.pelvis];
+                const std::array<V,3> axes{{{pelvis[0],pelvis[1],pelvis[2]},
+                    {pelvis[4],pelvis[5],pelvis[6]},{pelvis[8],pelvis[9],pelvis[10]}}};
+                std::array<fate::npr::GarmentContactAxis,2> segments{};
+                for (std::size_t i=0;i<2;++i)
+                    segments[i]={origin(world[g.thighs[i][0]]),origin(world[g.thighs[i][1]])};
+                if(simulated)for(auto id:g.garment_indices)posed[id]=cache.simulated[id];
+                // Optional layer-aware geometric correction preserves the
+                // unmodified physical garment exposure for body-seam smoothing.
+                const auto raw_layer_pose=g.under_layer&&layer_requested ? posed : std::vector<V>{};
+                const auto result=fate::npr::ResolveGarmentContacts(posed,rest,uv,g.body_indices,g.garment_indices,
+                    {cache.alpha,cache.width,cache.height,g.mask_cutoff},origin(asset_->bind_world[g.pelvis]),axes,segments,g.settings,
+                    preserve_garment_exposure && !simulated ? std::span<const V>(cache.displacements) : std::span<const V>{});
+                if (!result) return false;
+                garment_results_[contact]=*result;
+                cache.displacements.assign(source.size(),V{});
+                for (auto id:g.garment_indices)
+                    for (std::size_t axis=0;axis<3;++axis)
+                        cache.displacements[id][axis]=posed[id][axis]-buffer[id].position[axis];
+                auto& hem_result=garment_hem_results_[contact];
+                hem_result={};
+                if (hem_requested && !result->remaining_pairs)
+                {
+                    std::vector<V> raw_pose(source.size());
+                    for (std::size_t i=0;i<source.size();++i) raw_pose[i]=buffer[i].position;
+                    const auto art=fate::npr::ResolveGarmentHemArt(posed,raw_pose,rest,uv,g.body_indices,g.garment_indices,
+                        {cache.alpha,cache.width,cache.height,g.mask_cutoff},origin(asset_->bind_world[g.pelvis]),
+                        origin(pelvis),axes,segments,g.settings,g.hem_max_drop_metres,
+                        preserve_garment_exposure && cache.hem_requested,cache.hem_displacements);
+                    if (!art) return false;
+                    hem_result=*art;
+                }
+                else cache.hem_displacements.clear();
+                // Physical Jolt body solve is complete; apply signed directional
+                // layer geometry (not stencil or color). Never mutate simulation.
+                auto& layer_result=garment_layer_results_[contact];
+                layer_result.reset();
+                if(g.under_layer&&layer_requested)
+                {
+                    const auto& layer=*g.under_layer;
+                    const auto smoothed=fate::npr::SmoothUnderLayerBodyCorrection(posed,raw_layer_pose,rest,uv,g.body_indices,g.garment_indices,
+                        {cache.alpha,cache.width,cache.height,g.mask_cutoff},g.settings,layer.settings.max_gradient);
+                    if(!smoothed)return false;
+                    if(smoothed->edge_before>=.45F && !smoothed->accepted)
+                        std::fprintf(stderr,"GarmentBodySmoothRejected,%.7g,%.7g,%zu\n",smoothed->edge_before,smoothed->edge_after,smoothed->body_pairs);
+                    const fate::npr::UnderLayerBodyRepair repair{origin(asset_->bind_world[g.pelvis]),segments,g.settings};
+                    std::string_view reason;
+                    layer_result=fate::npr::ResolveUnderGarmentLayer(posed,rest,uv,layer.outer_indices,g.body_indices,g.garment_indices,
+                        {cache.outer_alpha,cache.outer_width,cache.outer_height,layer.mask_cutoff},
+                        {cache.alpha,cache.width,cache.height,g.mask_cutoff},origin(pelvis),axes,layer.settings,&reason,&repair);
+                    if(!layer_result){std::fprintf(stderr,"GarmentLayerInvalid,%.*s\n",int(reason.size()),reason.data());return false;}
+                }
+                cache.hem_requested=hem_requested;
+                cache.layer_requested=layer_requested;
+                cache.applied_revision=cache.simulation_revision;
+                cache.positions=std::move(posed);
+                cache.normals.resize(source.size());
+                for (std::size_t i=0;i<source.size();++i) cache.normals[i]=buffer[i].normal;
+                if (simulated || result->moved_vertices || hem_result.moved_vertices || (layer_result && layer_result->accepted && (layer_result->moved || layer_result->outer_moved)))
+                {
+                    // Preserve the authored rest normals while correcting the
+                    // local change of geometric normal after surface clearance.
+                    std::vector<V> old_sum(source.size()),new_sum(source.size());
+                    const auto vec=[](V v){return bx::Vec3{v[0],v[1],v[2]};};
+                    const auto sum=[](V& a,bx::Vec3 b){a[0]+=b.x;a[1]+=b.y;a[2]+=b.z;};
+                    std::vector<std::uint32_t> adjusted_indices=g.garment_indices;
+                    if(g.under_layer&&layer_result&&layer_result->accepted&&layer_result->outer_moved)
+                        adjusted_indices.insert(adjusted_indices.end(),g.under_layer->outer_indices.begin(),g.under_layer->outer_indices.end());
+                    for (std::size_t k=0;k<adjusted_indices.size();k+=3)
+                    {
+                        const auto a=adjusted_indices[k],b=adjusted_indices[k+1],c=adjusted_indices[k+2];
+                        const auto old=bx::cross(bx::sub(vec(buffer[b].position),vec(buffer[a].position)),bx::sub(vec(buffer[c].position),vec(buffer[a].position)));
+                        const auto now=bx::cross(bx::sub(vec(cache.positions[b]),vec(cache.positions[a])),bx::sub(vec(cache.positions[c]),vec(cache.positions[a])));
+                        for (auto id:{a,b,c}) {sum(old_sum[id],old);sum(new_sum[id],now);}
+                    }
+                    std::vector<bool> adjusted(source.size());
+                    for (auto id:adjusted_indices)
+                    {
+                        if (adjusted[id]) continue;
+                        adjusted[id]=true;
+                        if (old_sum[id]==new_sum[id]) continue;
+                        const auto a=vec(old_sum[id]),b=vec(new_sum[id]);
+                        if (bx::dot(a,a)<=1e-12F||bx::dot(b,b)<=1e-12F) continue;
+                        const auto delta=bx::sub(bx::normalize(b),bx::normalize(a));
+                        const auto n=bx::add(vec(buffer[id].normal),delta);
+                        if (bx::dot(n,n)>1e-10F)
+                        {const auto v=bx::normalize(n);cache.normals[id]={v.x,v.y,v.z};}
+                    }
+                }
+            }
+            for (auto id:g.garment_indices)
+            {buffer[id].position=cache.positions[id];buffer[id].normal=cache.normals[id];}
+            if(g.under_layer&&g.under_layer->settings.max_outward>0.F)
+                for(auto id:g.under_layer->outer_indices)
+                {buffer[id].position=cache.positions[id];buffer[id].normal=cache.normals[id];}
+        }
+        // Caster uses exactly the referenced posed mesh (expression draws below). No
+        // unreferenced vertices from a shared stream can enlarge the light volume.
+        for (const auto& draw:draws_)
+        {
+            if (draw.transparent || draw.face_layer==FaceLayerRole::RevealLine || draw.stream!=stream || active(draw)) continue;
+            for (auto index:asset_->primitives[draw.primitive].indices)
+            {
+                expand_bounds(buffer[index].position);
+            }
         }
         // Sort whole primitives in view depth using their current posed bounds.
         for (auto& draw : draws_)
         {
-            if (!draw.transparent || draw.stream != stream) continue;
+            if (!draw.transparent || draw.stream != stream || active(draw)) continue;
             auto min = buffer[asset_->primitives[draw.primitive].indices.front()].position;
             auto max = min;
             for (auto index : asset_->primitives[draw.primitive].indices)
@@ -310,7 +853,258 @@ bool CharacterGpu::Update(std::span<const CharacterMatrix> world)
         }
         bgfx::update(streams_[stream], 0, bgfx::copy(buffer.data(),static_cast<std::uint32_t>(buffer.size()*sizeof(Vertex))));
     }
+    // The camera-independent expression skin is shared by all draw passes.
+    // Use the first matching primitive's fixed-capacity buffer; material
+    // splits sharing identical streams and deltas never duplicate skin work.
+    struct ExpressionWork { DeformedKey key; std::size_t slot; std::vector<Vertex> vertices; };
+    std::vector<ExpressionWork> work;
+    std::size_t vertices=0;
+    const auto layout=CharacterVertexLayout();
+    for (auto& draw:draws_)
+    {
+        if (!active(draw)) continue;
+        const auto& p=asset_->primitives[draw.primitive];
+        const auto& weights=expression_weights_[draw.primitive];
+        auto key=MakeDeformedKey(p,weights);
+        auto found=std::ranges::find(work,key,&ExpressionWork::key);
+        if (found==work.end())
+        {
+            const auto count=asset_->vertex_streams[p.vertex_stream].size();
+            if (count>max_deformed_vertices-vertices) return false;
+            vertices+=count;
+            auto buffer=DeformedVertices(*asset_,p,weights,world,normal_palettes[p.skin]);
+            if (!buffer) return false;
+            const auto slot=draw.primitive;
+            if (!bgfx::isValid(expression_streams_[slot]))
+            {
+                auto capacity=[&](std::size_t i) {return asset_->vertex_streams[asset_->primitives[i].vertex_stream].size();};
+                std::size_t allocated=0;
+                for (std::size_t i=0;i<expression_streams_.size();++i)
+                    if (bgfx::isValid(expression_streams_[i])) allocated+=capacity(i);
+                for (std::size_t i=0;i<expression_streams_.size() && count>max_deformed_vertices-allocated;++i)
+                    if (bgfx::isValid(expression_streams_[i]) &&
+                        std::ranges::none_of(work,[&](const auto& w){return w.slot==i;}))
+                    {
+                        bgfx::destroy(expression_streams_[i]);
+                        expression_streams_[i]=BGFX_INVALID_HANDLE;
+                        allocated-=capacity(i);
+                    }
+                if (count>max_deformed_vertices-allocated) return false;
+                expression_streams_[slot]=bgfx::createDynamicVertexBuffer(static_cast<std::uint32_t>(count),layout);
+            }
+            if (!bgfx::isValid(expression_streams_[slot])) return false;
+            bgfx::update(expression_streams_[slot],0,bgfx::copy(buffer->data(),
+                static_cast<std::uint32_t>(count*sizeof(Vertex))));
+            work.push_back({std::move(key),slot,std::move(*buffer)});
+            found=work.end()-1;
+        }
+        draw.expression_stream=found->slot;
+        const auto& buffer=found->vertices;
+        auto low=buffer[p.indices.front()].position, high=low;
+        for (auto index:p.indices)
+        {
+            if (!draw.transparent && draw.face_layer!=FaceLayerRole::RevealLine)
+                expand_bounds(buffer[index].position);
+            for (std::size_t a=0;a<3;++a)
+            {
+                low[a]=std::min(low[a],buffer[index].position[a]);
+                high[a]=std::max(high[a],buffer[index].position[a]);
+            }
+        }
+        for (std::size_t a=0;a<3;++a) draw.center[a]=std::lerp(low[a],high[a],.5F);
+    }
+    cast_bounds_=bounds;
+    if (pose_changed || cloth_changed) ++pose_revision_;
     return true;
+}
+
+std::optional<std::vector<std::vector<float>>> CharacterGpu::BuildExpressionMix(std::span<const CharacterExpressionAmount> mix) const
+{
+    if (!asset_) return std::nullopt;
+    std::vector<std::vector<float>> next(asset_->primitives.size());
+    std::vector<DeformedKey> keys;
+    std::size_t total_vertices=0;
+    if (!mix.empty())
+        for (std::size_t i=0;i<asset_->primitives.size();++i)
+        {
+            const auto& p=asset_->primitives[i];
+            auto weights=CharacterExpressionWeights(*asset_,p,mix);
+            if (!weights) return std::nullopt;
+            auto key=MakeDeformedKey(p,*weights);
+            if (key.terms.empty()) continue;
+            if (key.terms.size()>max_expression_terms) return std::nullopt;
+            if (std::ranges::find(keys,key)==keys.end())
+            {
+                const auto count=asset_->vertex_streams[p.vertex_stream].size();
+                if (count>max_deformed_vertices-total_vertices) return std::nullopt;
+                total_vertices+=count;
+                keys.push_back(std::move(key));
+            }
+            next[i]=std::move(*weights);
+        }
+    return next;
+}
+
+bool CharacterGpu::UpdatePreparedExpression(std::span<const CharacterMatrix> world,std::vector<std::vector<float>> next,
+    bool preserve_garment_exposure,bool ordinary_garment_hem,bool plain_geometry)
+{
+    if (next==expression_weights_) return Update(world,preserve_garment_exposure,ordinary_garment_hem,plain_geometry);
+    const auto old_pose=current_pose_;
+    const bool old_hem=current_ordinary_hem_,old_plain=current_plain_geometry_;
+    auto previous=std::exchange(expression_weights_,std::move(next));
+    if (!Update(world,preserve_garment_exposure,ordinary_garment_hem,plain_geometry))
+    {
+        expression_weights_=std::move(previous);
+        (void)Update(old_pose,true,old_hem,old_plain);
+        return false;
+    }
+    ++pose_revision_; // every changed expression invalidates the shadow cache
+    return true;
+}
+
+bool CharacterGpu::SetExpressionMix(std::span<const CharacterExpressionAmount> mix)
+{
+    auto next=BuildExpressionMix(mix);
+    if (!next) return false;
+    if (*next==expression_weights_) return true; // retain original no-op
+    const auto world=current_pose_; // Update owns and replaces current_pose_
+    return UpdatePreparedExpression(world,std::move(*next),true,current_ordinary_hem_,current_plain_geometry_);
+}
+
+bool CharacterGpu::UpdatePoseExpression(std::span<const CharacterMatrix> world,
+    std::span<const CharacterExpressionAmount> mix,bool preserve_garment_exposure,bool ordinary_garment_hem,bool plain_geometry)
+{
+    if (!asset_ || world.size()!=asset_->bind_world.size()) return false;
+    auto next=BuildExpressionMix(mix);
+    return next && UpdatePreparedExpression(world,std::move(*next),preserve_garment_exposure,ordinary_garment_hem,plain_geometry);
+}
+
+bool CharacterGpu::SubmitCastShadow(bgfx::ViewId view,const std::array<float,3>& position,float yaw) const
+{
+    if (!SupportsCastShadow() || !cast_bounds_) return false;
+    float model[16];
+    bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
+    for (const auto& d:draws_)
+    {
+        if (d.transparent || d.face_layer==FaceLayerRole::RevealLine) continue;
+        bgfx::setTransform(model);
+        BindGeometry(d,nullptr);
+        bgfx::setIndexBuffer(d.index,0,d.count);
+        bgfx::setTexture(0,sampler_,d.texture,d.sampler_flags);
+        const float options[]{d.cutoff,d.color[3],0.F,0.F};
+        bgfx::setUniform(cast_options_,options);
+        bgfx::setState(BGFX_STATE_WRITE_Z|BGFX_STATE_DEPTH_TEST_LESS);
+        bgfx::submit(view,cast_program_);
+    }
+    return true;
+}
+
+CharacterGpu::CameraGeometry CharacterGpu::BuildCameraGeometry(const std::array<float,3>& position,
+    float yaw,const std::array<float,3>& eye,bool perspective,
+    std::vector<CameraMorphEvaluation>* evaluations) const
+{
+    if (!perspective || !has_camera_morph_ || !asset_ || current_pose_.size()!=asset_->bind_world.size()) return {};
+    float model[16];
+    bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
+    const auto normalized=[](const float* axis)->std::optional<bx::Vec3> {
+        const auto length=std::hypot(axis[0],axis[1],axis[2]);
+        if (!std::isfinite(length) || length<1e-6F) return std::nullopt;
+        return bx::Vec3{axis[0]/length,axis[1]/length,axis[2]/length};
+    };
+    // GLB material splits often reference one mesh-wide vertex/delta stream.
+    // Bound vertex work counts unique deformations, not material draws.
+    struct Pending { DeformedKey key; std::vector<Vertex> vertices; bgfx::TransientVertexBuffer gpu{}; };
+    struct Binding { std::size_t primitive, stream; std::array<float,3> center; };
+    std::vector<std::vector<CharacterJointNormalBasis>> normal_palettes(asset_->skins.size());
+    std::vector<bool> palette_ready(asset_->skins.size());
+    std::vector<Pending> pending;
+    std::vector<Binding> bindings;
+    std::uint32_t count=0;
+    constexpr std::uint32_t vertex_budget=static_cast<std::uint32_t>(max_deformed_vertices);
+    for (const auto& d : draws_)
+    {
+        const auto& p=asset_->primitives[d.primitive];
+        if (p.camera_morphs.empty()) continue;
+        if (p.camera_morphs.size()>MaxCameraMorphsPerMaterial) return {};
+        auto weights=expression_weights_[d.primitive];
+        if (weights.empty()) weights.resize(p.morph_targets.size());
+        bool corrected=false;
+        // The loader sorts by target; BlendCharacterVertex accumulates in exactly this order.
+        for (const auto& morph : p.camera_morphs)
+        {
+            if (morph.head>=current_pose_.size() || morph.target>=p.morph_targets.size()) return {};
+            float head[16];
+            bx::mtxMul(head,current_pose_[morph.head].data(),model);
+            const auto right=normalized(head), up=normalized(head+4), forward=normalized(head+8);
+            if (!right || !up || !forward) return {};
+            const auto ray=bx::sub(bx::Vec3{eye[0],eye[1],eye[2]},{head[12],head[13],head[14]});
+            const float sign=asset_->faces_negative_z ? -1.F : 1.F;
+            const std::array<float,3> direction{bx::dot(*right,ray),bx::dot(*up,ray),sign*bx::dot(*forward,ray)};
+            const auto weight=CameraMorphWeight(morph,direction);
+            if (evaluations) evaluations->push_back({d.primitive,direction,weight,morph.target});
+            if (weight==0.F) continue;
+            weights[morph.target]=std::min(1.F,weights[morph.target]+weight);
+            corrected=true;
+        }
+        // No camera correction: the persistent expression skin (if any)
+        // is already bound by BindGeometry, including for orthogonal views.
+        if (!corrected) continue;
+        auto key=MakeDeformedKey(p,weights);
+        auto found=std::ranges::find(pending,key,&Pending::key);
+        if (found==pending.end())
+        {
+            const auto& source=asset_->vertex_streams[p.vertex_stream];
+            if (source.size()>vertex_budget-count) return {};
+            count+=static_cast<std::uint32_t>(source.size());
+            if(!palette_ready[p.skin])
+            {
+                normal_palettes[p.skin]=BuildCharacterNormalPalette(asset_->skins[p.skin],current_pose_);
+                palette_ready[p.skin]=true;
+            }
+            auto buffer=DeformedVertices(*asset_,p,weights,current_pose_,normal_palettes[p.skin]);
+            if (!buffer) return {};
+            pending.push_back({std::move(key),std::move(*buffer)});
+            found=pending.end()-1;
+        }
+        const auto& buffer=found->vertices;
+        auto low=buffer[p.indices.front()].position, high=low;
+        for (auto i : p.indices)
+            for (std::size_t axis=0;axis<3;++axis)
+            {
+                low[axis]=std::min(low[axis],buffer[i].position[axis]);
+                high[axis]=std::max(high[axis],buffer[i].position[axis]);
+            }
+        auto& binding=bindings.emplace_back(Binding{d.primitive,static_cast<std::size_t>(found-pending.begin()),{}});
+        for (std::size_t axis=0;axis<3;++axis) binding.center[axis]=std::lerp(low[axis],high[axis],.5F);
+    }
+    if (pending.empty()) return {};
+    const auto layout=CharacterVertexLayout();
+    if (bgfx::getAvailTransientVertexBuffer(count,layout)!=count) return {};
+    CameraGeometry geometry(asset_->primitives.size());
+    for (auto& work : pending)
+    {
+        bgfx::allocTransientVertexBuffer(&work.gpu,static_cast<std::uint32_t>(work.vertices.size()),layout);
+        std::memcpy(work.gpu.data,work.vertices.data(),work.vertices.size()*sizeof(Vertex));
+    }
+    for (const auto& binding : bindings)
+        geometry[binding.primitive].emplace(pending[binding.stream].gpu,binding.center);
+    return geometry;
+}
+
+void CharacterGpu::BindGeometry(const Draw& draw,const CameraGeometry* geometry) const
+{
+    if (geometry && draw.primitive<geometry->size())
+        if (const auto& stream=(*geometry)[draw.primitive])
+        {
+            bgfx::setVertexBuffer(0,&stream->vertices);
+            return;
+        }
+    if (draw.expression_stream)
+    {
+        bgfx::setVertexBuffer(0,expression_streams_[*draw.expression_stream]);
+        return;
+    }
+    bgfx::setVertexBuffer(0,streams_[draw.stream]);
 }
 
 void CharacterGpu::BindCameraCorrection(const Draw& draw,const float* model,const std::array<float,3>& eye,bool perspective) const
@@ -339,7 +1133,22 @@ void CharacterGpu::BindCameraCorrection(const Draw& draw,const float* model,cons
                 return t*t*(3.F-2.F*t);
             };
             const float influence=eased((angle-0.34906585F)/0.52359878F)*(1.F-eased((angle-1.30899694F)/0.29670597F));
-            const auto amount=influence*(side<0 ? -c.negative_metres : c.positive_metres);
+            auto amount=influence*(side<0 ? -c.negative_metres : c.positive_metres);
+            if (c.pitch)
+            {
+                const auto axis_y=bx::normalize(bx::Vec3{world_head[4],world_head[5],world_head[6]});
+                const float up=bx::dot(axis_y,to_view);
+                const float pitch=std::atan2(std::abs(up),std::hypot(side,forward));
+                const float direction=up<0.F ? c.pitch->below_scale : c.pitch->above_scale;
+                // Keep the level view exact and fade out before azimuth is
+                // undefined overhead. Smoothstep has zero slope at each join.
+                if (pitch>0.08726646F)
+                {
+                    const auto blend=eased((pitch-0.08726646F)/0.52359878F);
+                    const auto pole=1.F-eased((pitch-1.04719755F)/0.34906585F);
+                    amount*=((1.F-blend)+direction*blend)*pole;
+                }
+            }
             if (std::isfinite(amount) && amount!=0.F)
             {
                 const auto center=bx::mul(bx::Vec3{side<0 ? -c.center[0] : c.center[0],c.center[1],c.center[2]},delta);
@@ -362,18 +1171,74 @@ void CharacterGpu::BindCameraCorrection(const Draw& draw,const float* model,cons
     bgfx::setUniform(camera_correction_,uniforms,4);
 }
 
+namespace
+{
+float FaceRevealViewWeight(const SkinnedCharacter& asset,std::span<const CharacterMatrix> pose,
+    const float* model,const std::array<float,3>& eye,const std::array<float,3>& forward,bool perspective)
+{
+    // This is the signed face field's posed front, not the movement direction
+    // or the direction the camera is pointing. Fall back to model front for
+    // legacy profiles without a face field. Ambiguous anchors fail closed.
+    std::optional<std::uint32_t> head;
+    for (const auto& material : asset.materials)
+    {
+        if (!material.face_field) continue;
+        if (head && *head!=material.face_field->head) return 0.F;
+        head=material.face_field->head;
+    }
+    const float facing=asset.faces_negative_z ? -1.F : 1.F;
+    bx::Vec3 normal{model[8]*facing,model[9]*facing,model[10]*facing};
+    bx::Vec3 pivot{model[12],model[13],model[14]};
+    if (head)
+    {
+        if (*head>=pose.size() || *head>=asset.bind_world.size()) return 0.F;
+        float inverse[16],delta[16],posed_model[16];
+        bx::mtxInverse(inverse,asset.bind_world[*head].data());
+        bx::mtxMul(delta,inverse,pose[*head].data());
+        bx::mtxMul(posed_model,delta,model);
+        normal={posed_model[8]*facing,posed_model[9]*facing,posed_model[10]*facing};
+        const auto& h=pose[*head];
+        pivot=bx::mul(bx::Vec3{h[12],h[13],h[14]},model);
+    }
+    const auto toward_camera=perspective ? bx::sub(bx::Vec3{eye[0],eye[1],eye[2]},pivot) :
+        bx::Vec3{-forward[0],-forward[1],-forward[2]};
+    const auto denominator=std::sqrt(bx::dot(normal,normal)*bx::dot(toward_camera,toward_camera));
+    if (!(denominator>1e-6F) || !std::isfinite(denominator)) return 0.F;
+    const auto cosine=bx::dot(normal,toward_camera)/denominator;
+    if (!std::isfinite(cosine)) return 0.F;
+    // Smoothly restore opacity over the first ~12 degrees into the front.
+    // Color, authored hair, the depth prepass and all outlines stay intact.
+    const float t=std::clamp(cosine/0.20F,0.F,1.F);
+    return t*t*(3.F-2.F*t);
+}
+}
+
 void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position, float yaw,
     const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,
-    const std::function<void(const float*,const char*,const char*)>& bind_ramp) const
+    const std::function<void(const float*,const char*,const char*)>& bind_ramp,Pass pass,
+    bgfx::TextureHandle hard_depth,const std::array<float,4>& depth_uv,const CameraGeometry* geometry,
+    bool camera_correction,unsigned bangs_owner,bool styled_ink) const
 {
+    const bool hard=pass==Pass::HardDepth || pass==Pass::HardDepthAll, mark=pass==Pass::BangsStencil, reveal=pass==Pass::Reveal;
+    const auto owner=NprStencil::BangsOwner(bangs_owner);
+    if ((mark || reveal) && !owner) return; // Invalid or unassigned owner must not reveal.
+    if ((hard || mark) && transparent) return;
+    if ((mark || reveal) && (!face_layers_ || (reveal && (!transparent || !bgfx::isValid(hard_depth))))) return;
     float model[16];
     bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
+    const float reveal_weight=reveal && asset_ ? FaceRevealViewWeight(*asset_,current_pose_,model,eye,forward,perspective) : 0.F;
+    if (reveal && reveal_weight<=0.F) return;
     std::vector<const Draw*> ordered;
-    for (const auto& draw : draws_) if (draw.transparent == transparent) ordered.push_back(&draw);
+    for (const auto& draw : draws_)
+        if (draw.transparent == transparent && (pass!=Pass::HardDepth || draw.face_layer!=FaceLayerRole::BangsOccluder) &&
+            (!mark || draw.face_layer==FaceLayerRole::BangsOccluder) &&
+            (!reveal || draw.face_layer==FaceLayerRole::RevealLine))
+            ordered.push_back(&draw);
     if (transparent)
     {
         const auto depth = [&](const Draw* draw) {
-            const auto& p = draw->center;
+            const auto& p = geometry && draw->primitive<geometry->size() && (*geometry)[draw->primitive] ?
+                (*geometry)[draw->primitive]->center : draw->center;
             const auto placed = bx::mul(bx::Vec3{p[0],p[1],p[2]},model);
             return bx::dot(bx::sub(placed,{eye[0],eye[1],eye[2]}),{forward[0],forward[1],forward[2]});
         };
@@ -382,18 +1247,28 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
     for (const auto* draw : ordered)
     {
         const auto& d = *draw;
-        const float options[4]{d.cutoff,transparent ? 1.0F : 0.0F,eye_detail ? d.eye_catchlight : 0.F,face_detail && d.face_field ? 1.F : 0.F};
+        const float options[4]{reveal ? 0.001F : d.cutoff,transparent ? 1.0F : 0.0F,eye_detail ? d.eye_catchlight : 0.F,face_detail && d.face_field ? 1.F : 0.F};
         bgfx::setTransform(model);
-        bgfx::setVertexBuffer(0,streams_[d.stream]);
+        BindGeometry(d,geometry);
         bgfx::setIndexBuffer(d.index,0,d.count);
         bgfx::setUniform(options_,options);
-        BindCameraCorrection(d,model,eye,perspective);
+        const float bias[]{d.shadow_bias_strength,0.F,0.F,0.F};
+        bgfx::setUniform(shadow_bias_,bias);
+        const float impact[]{impact_amount_,exposure_linear_[0],exposure_linear_[1],exposure_linear_[2]};
+        bgfx::setUniform(impact_,impact);
+        BindCameraCorrection(d,model,eye,perspective && camera_correction);
         const float lighting_view[4]{perspective ? eye[0] : -forward[0],
             perspective ? eye[1] : -forward[1],perspective ? eye[2] : -forward[2],perspective ? 1.F : 0.F};
         bgfx::setUniform(view_,lighting_view);
         const auto band = hair_detail ? d.hair_band : std::array<float,4>{};
         bgfx::setUniform(hair_band_,band.data());
-        bgfx::setTexture(1,hair_sampler_,d.hair_texture,d.sampler_flags);
+        bgfx::setUniform(hair_art_,d.hair_art.data());
+        const auto hair_flags=d.hair_mask_mips ? d.sampler_flags & ~(BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MIP_POINT) : d.sampler_flags;
+        bgfx::setTexture(1,hair_sampler_,d.hair_texture,hair_flags);
+        const auto paint=(face_detail&&d.face_field&&d.face_field->painted_shadow)
+            ? *d.face_field->painted_shadow : CharacterFacePaintedShadow{};
+        const float paint_uniform[]{paint.tint_linear[0],paint.tint_linear[1],paint.tint_linear[2],paint.strength};
+        bgfx::setUniform(face_paint_,paint_uniform);
         if (d.face_field && face_detail)
         {
             const auto head = d.face_field->head;
@@ -402,7 +1277,10 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
             bx::mtxMul(delta,inverse,current_pose_[head].data());
             bx::mtxMul(world_head,delta,model);
             const float facing = asset_->faces_negative_z ? -1.F : 1.F;
-            const float front[4]{world_head[8]*facing,world_head[9]*facing,world_head[10]*facing,0};
+            const float front[4]{world_head[8]*facing,world_head[9]*facing,world_head[10]*facing,
+                d.face_field->uv_rect ? 1.F : 0.F};
+            const auto rect = d.face_field->uv_rect.value_or(std::array{0.F,0.F,1.F,1.F});
+            bgfx::setUniform(face_uv_rect_,rect.data());
             const float right[4]{-world_head[0]*facing,-world_head[1]*facing,-world_head[2]*facing,
                 d.face_field->shadow_fill_luma};
             bgfx::setUniform(face_field_,d.face_field->parameters.data());
@@ -410,11 +1288,30 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
             bgfx::setUniform(face_right_,right);
             bgfx::setTexture(2,face_sampler_,d.face_texture,BGFX_SAMPLER_U_CLAMP|BGFX_SAMPLER_V_CLAMP);
         }
+        // Always explicitly reset both uniforms and sampler, including uninked actors/slots,
+        // plain 3D comparison, depth/stencil/reveal. No alpha/depth changes.
+        const bool ink=styled_ink&&pass==Pass::Color&&!transparent&&d.surface_ink.has_value();
+        const auto field=ink ? *d.surface_ink : CharacterSurfaceInk{};
+        const float ink_params[]{field.half_width_texels,field.max_distance_texels,field.strength,static_cast<float>(field.resolution)};
+        const float ink_tint[]{field.tint_linear_rgb[0],field.tint_linear_rgb[1],field.tint_linear_rgb[2],1.F};
+        bgfx::setUniform(ink_params_,ink_params);
+        bgfx::setUniform(ink_tint_,ink_tint);
+        bgfx::setTexture(4,ink_sampler_,ink ? d.ink_texture : white_,BGFX_SAMPLER_U_CLAMP|BGFX_SAMPLER_V_CLAMP);
         bgfx::setTexture(0,sampler_,d.texture,d.sampler_flags);
         bind_ramp(d.color.data(), d.semantic.c_str(), d.region.c_str());
         const auto depth_state = transparent ? BGFX_STATE_BLEND_FUNC_SEPARATE(BGFX_STATE_BLEND_SRC_ALPHA,
             BGFX_STATE_BLEND_INV_SRC_ALPHA,BGFX_STATE_BLEND_ONE,BGFX_STATE_BLEND_INV_SRC_ALPHA) : BGFX_STATE_WRITE_Z;
-        bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|BGFX_STATE_MSAA|depth_state);
+        const auto color_writes=hard || mark ? 0 : BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A;
+        const auto depth_test=mark ? BGFX_STATE_DEPTH_TEST_EQUAL :
+            reveal ? BGFX_STATE_DEPTH_TEST_GREATER : BGFX_STATE_DEPTH_TEST_LESS;
+        if (mark) NprStencil::MarkValue(NprStencil::bangs_owner_mask,*owner);
+        if (reveal) NprStencil::Compare(NprStencil::bangs_owner_mask,*owner);
+        auto uniforms=reveal ? depth_uv : std::array<float,4>{};
+        uniforms[3]=reveal_weight;
+        bgfx::setUniform(face_reveal_,uniforms.data());
+        bgfx::setTexture(3,hard_depth_sampler_,reveal ? hard_depth : white_,
+            BGFX_SAMPLER_POINT|BGFX_SAMPLER_U_CLAMP|BGFX_SAMPLER_V_CLAMP);
+        bgfx::setState(color_writes|depth_test|BGFX_STATE_MSAA|(mark ? 0 : depth_state));
         bgfx::submit(view,program_);
     }
 }
@@ -422,51 +1319,49 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
 
 void CharacterGpu::SubmitOutline(bgfx::ViewId view,const std::array<float,3>& position,float yaw,
     int width,int height,const std::array<float,3>& light,const ActorOutlineStyle& style,
-    const std::array<float,3>& eye,bool perspective) const
+    const std::array<float,3>& eye,bool perspective,float raster_scale,const CameraGeometry* geometry,OutlinePass pass) const
 {
     float model[16];
     bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
-    const float direction[]{light[0],light[1],light[2],0.F};
     const float ink[]{style.linear_ink[0],style.linear_ink[1],style.linear_ink[2],1.F};
-    constexpr auto preserve_on_fail = BGFX_STENCIL_OP_FAIL_S_KEEP | BGFX_STENCIL_OP_FAIL_Z_KEEP;
-    constexpr auto mark = BGFX_STENCIL_TEST_ALWAYS | BGFX_STENCIL_FUNC_REF(1) |
-        BGFX_STENCIL_FUNC_RMASK(0xff) | preserve_on_fail | BGFX_STENCIL_OP_PASS_Z_REPLACE;
-    constexpr auto outside = BGFX_STENCIL_TEST_EQUAL | BGFX_STENCIL_FUNC_REF(0) |
-        BGFX_STENCIL_FUNC_RMASK(0xff) | preserve_on_fail | BGFX_STENCIL_OP_PASS_Z_KEEP;
     const float exact[]{static_cast<float>(width),static_cast<float>(height),0.F,0.F};
     const auto bind = [&](const Draw& d,const float* pixels,float cutoff)
     {
         const float options[]{cutoff,d.color[3],0.F,0.F};
         bgfx::setTransform(model);
-        bgfx::setVertexBuffer(0,streams_[d.stream]);
+        BindGeometry(d,geometry);
         bgfx::setIndexBuffer(d.index,0,d.count);
         bgfx::setTexture(0,sampler_,d.texture,d.sampler_flags);
         bgfx::setUniform(options_,options);
+        const float impact[]{impact_amount_,exposure_linear_[0],exposure_linear_[1],exposure_linear_[2]};
+        bgfx::setUniform(impact_,impact);
         bgfx::setUniform(outline_viewport_,pixels);
+        const float direction[]{light[0],light[1],light[2],d.use_outline_vertex_alpha ? 1.F : 0.F};
         bgfx::setUniform(outline_light_,direction);
         bgfx::setUniform(outline_ink_,ink);
         BindCameraCorrection(d,model,eye,perspective);
     };
     // Stencil the visible character coverage, including meaningful alpha
     // coverage from transparent materials, using the same posed streams.
-    for (const auto& d : draws_)
+    // Multiple actor submissions must complete every Coverage pass before any Hull.
+    if (pass!=OutlinePass::Hull) for (const auto& d : draws_)
     {
         bind(d,exact,d.transparent ? 0.12F : d.cutoff);
         bgfx::setState(BGFX_STATE_DEPTH_TEST_LEQUAL|BGFX_STATE_MSAA);
-        bgfx::setStencil(mark);
+        NprStencil::Mark(NprStencil::outline);
         bgfx::submit(view,outline_program_);
     }
     // The hull cannot paint through real foreground props or inside the actor.
     // Blended cards help mask the interior but do not generate their own hull.
-    for (const auto& d : draws_)
+    if (pass!=OutlinePass::Coverage) for (const auto& d : draws_)
     {
         if (d.transparent || d.outline_width_scale <= 0.F) continue;
         const float viewport[]{static_cast<float>(width),static_cast<float>(height),
-            std::min(6.F,style.shadow_pixels*d.outline_width_scale),
-            std::min(6.F,style.lit_pixels*d.outline_width_scale)};
+            std::min(6.F,style.shadow_pixels*d.outline_width_scale)*raster_scale,
+            std::min(6.F,style.lit_pixels*d.outline_width_scale)*raster_scale};
         bind(d,viewport,d.cutoff);
         bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|BGFX_STATE_CULL_CW|BGFX_STATE_MSAA);
-        bgfx::setStencil(outside);
+        NprStencil::Compare(NprStencil::outline,0);
         bgfx::submit(view,outline_program_);
     }
 }

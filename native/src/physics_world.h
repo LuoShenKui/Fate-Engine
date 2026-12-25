@@ -16,6 +16,9 @@
 #include "player_dimensions.h"
 #include "player_checkpoint.h"
 #include "navigation_follower.h"
+#include "native_sprint_burst.h"
+#include "native_player_turn_drive.h"
+#include "native_practice_contact.h"
 
 struct SceneGeometry;
 
@@ -38,16 +41,31 @@ public:
     bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);
     bool AddPlayer(const SceneGeometry& geometry, const std::array<float, 3>& spawn);
     bool AddNavigator(const SceneGeometry& geometry, const NavigationMesh& mesh,
-        const std::array<float,3>& start,const std::array<float,3>& goal);
+        const std::array<float,3>& start,const std::array<float,3>& goal,bool avoid_stationary_player=false);
     std::array<float,3> NavigatorFeet() const;
     PlayerMotion ReadNavigatorMotion() const { return navigator_motion_; }
     bool NavigatorArrived() const { return navigator_route_.Arrived(); }
+    std::uint64_t NavigatorDetours() const {return navigator_detours_;}
     void SetPlayerInput(float x, float z, bool jump);
+    bool ConfigurePlayerMoveSpeed(float meters_per_second);
+    bool ConfigurePlayerTurnDrive(NativePlayerTurnDriveProfile profile,float initial_world_yaw);
+    std::optional<NativePlayerTurnDriveSample> ReadPlayerTurnDrive() const
+    { return player_turn_drive_ ? std::optional{player_turn_drive_->Sample()} : std::nullopt; }
+    void ResetPlayerTurnDrive(float world_yaw){if(player_turn_drive_)player_turn_drive_->Reset(world_yaw);}
+    bool ConfigurePlayerSprint(const NativeSprintProfile& profile) { return player_ && player_sprint_.Configure(profile); }
+    bool PlayerSprintApplied() const { return player_sprint_applied_; }
+    void RequestPlayerSprint() { player_sprint_.Request(); }
+    bool ConfigurePracticeTarget(const NativePracticeTarget& target);
+    void RequestPracticeContact();
+    std::optional<NativePracticeImpact> TakePracticeImpact();
+    std::uint64_t PlayerSprintSequence() const { return player_sprint_sequence_; }
     std::array<float, 3> PlayerFeet() const;
     PlayerCheckpoint CapturePlayerCheckpoint(float facing) const;
     void ApplyPlayerCheckpoint(const PlayerCheckpoint& state);
     PlayerMotion ReadPlayerMotion() const { return player_motion_; }
     float CameraBoomFraction(const std::array<float, 3>& focus, const std::array<float, 3>& boom) const;
+    float CameraPeerFraction(const std::array<float,3>& focus,const std::array<float,3>& boom) const;
+    bool HasCameraPeer() const { return player_ && navigator_; }
     bool DoorBlocksPassage(const std::array<float, 3>& hinge, std::size_t door = 0) const;
 
 private:
@@ -67,12 +85,30 @@ private:
     JPH::TempAllocatorImpl scratch_{4 * 1024 * 1024};
     JPH::JobSystemSingleThreaded jobs_{JPH::cMaxPhysicsJobs};
     JPH::PhysicsSystem system_;
-    void AdvancePlayer(float seconds);
+    bool AdvancePlayer(float seconds);
     void AdvanceNavigator(float seconds);
     bool LoadStaticRoom(const SceneGeometry& geometry);
     JPH::Ref<JPH::CharacterVirtual> MakeCapsule(const JPH::RVec3& position);
+    void BindCharacterPair();
+    JPH::CharacterVsCharacterCollisionSimple character_pair_;
+    // Two agents block one another without imposing the other agent's
+    // desired velocity. Gameplay pushes require an explicit action later.
+    struct CharacterPairContact : JPH::CharacterContactListener
+    {
+        void OnCharacterContactAdded(const JPH::CharacterVirtual*, const JPH::CharacterContact&,JPH::CharacterContactSettings& settings) override
+        {settings.mCanPushCharacter=false;}
+        void OnCharacterContactPersisted(const JPH::CharacterVirtual*, const JPH::CharacterContact&,JPH::CharacterContactSettings& settings) override
+        {settings.mCanPushCharacter=false;}
+    } character_pair_contact_;
     bool static_room_loaded_ = false;
     NavigationFollower navigator_route_;
+    // AddNavigator's caller owns the baked mesh for the lifetime of
+    // navigation updates. Never used after the last simulation step.
+    const NavigationMesh* navigator_mesh_{};
+    bool navigator_avoids_stationary_player_{};
+    unsigned navigator_blocked_ticks_{},navigator_detour_cooldown_{};
+    std::uint64_t navigator_detours_{};
+
     JPH::Ref<JPH::CharacterVirtual> navigator_;
     PlayerMotion navigator_motion_;
 
@@ -81,7 +117,20 @@ private:
     JPH::RVec3 player_spawn_ = JPH::RVec3::sZero();
     JPH::Vec3 player_input_ = JPH::Vec3::sZero();
     bool player_jump_ = false;
+    float player_move_speed_mps_=2.2F;
+    std::optional<NativePlayerTurnDrive> player_turn_drive_;
+    NativeSprintBurst player_sprint_;
+    bool player_sprint_applied_{};
+    std::uint64_t player_sprint_sequence_{};
     PlayerMotion player_motion_;
+    std::optional<NativePracticeTarget> practice_target_;
+    std::optional<NativePracticeImpact> practice_impact_;
+    NativePracticeContact practice_contact_;
+    std::uint64_t simulation_tick_{};
+    bool practice_requested_{};
+    std::array<float,2> practice_heading_{0.F,1.F};
+    void AdvancePracticeContact();
+    void ResetPracticeContact();
     JPH::BodyID probe_sphere_;
     std::vector<JPH::BodyID> doors_;
     double accumulator_ = 0.0;

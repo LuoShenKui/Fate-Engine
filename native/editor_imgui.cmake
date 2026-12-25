@@ -34,9 +34,10 @@ endforeach()
 add_library(fate_native_editor_renderer STATIC src/editor_imgui_renderer.cpp ${editor_shader_headers})
 target_include_directories(fate_native_editor_renderer PUBLIC src PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
 target_link_libraries(fate_native_editor_renderer PUBLIC fate_native_imgui_core bgfx bx)
-add_library(fate_native_editor_workspace STATIC src/editor_workspace.cpp)
+add_library(fate_native_editor_workspace STATIC src/editor_workspace.cpp src/editor_export.cpp src/editor_layout_preferences.cpp)
+target_include_directories(fate_native_editor_workspace SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_editor_renderer
-    fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion)
+    fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion SDL3::SDL3)
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     add_executable(fate_native_editor_image_test tests/editor_image_test.cpp)
     target_include_directories(fate_native_editor_image_test PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
@@ -44,10 +45,23 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
         fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion)
     add_test(NAME fate_native_vulkan_editor_image
         COMMAND fate_native_editor_image_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+    add_executable(fate_native_editor_layout_preferences_test tests/editor_layout_preferences_test.cpp)
+    target_link_libraries(fate_native_editor_layout_preferences_test PRIVATE fate_native_editor_workspace)
+    add_test(NAME fate_native_editor_layout_preferences
+        COMMAND fate_native_editor_layout_preferences_test "${CMAKE_CURRENT_BINARY_DIR}/editor-layout-preference-test")
     add_executable(fate_native_editor_workspace_test tests/editor_workspace_test.cpp)
     target_link_libraries(fate_native_editor_workspace_test PRIVATE fate_native_editor_workspace fate_native_editor_input)
     add_test(NAME fate_native_vulkan_editor_workspace
         COMMAND fate_native_editor_workspace_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+    if(FATE_NATIVE_VISUAL_CANDIDATE)
+        add_test(NAME fate_native_vulkan_editor_dock_workspace
+            COMMAND fate_native_editor_workspace_test "${FATE_NATIVE_VISUAL_CANDIDATE}" --dock-workspace)
+        set_tests_properties(fate_native_vulkan_editor_dock_workspace PROPERTIES TIMEOUT 90 LABELS graphics)
+        add_test(NAME fate_native_vulkan_editor_open_project
+            COMMAND fate_native_editor_workspace_test "${FATE_NATIVE_VISUAL_CANDIDATE}" --open-project
+            "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+        set_tests_properties(fate_native_vulkan_editor_open_project PROPERTIES TIMEOUT 90 LABELS graphics)
+    endif()
     add_test(NAME fate_native_vulkan_editor_workspace_save
         COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${PROJECT_SOURCE_DIR}/.."
         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/editor-gui-save-fixture"

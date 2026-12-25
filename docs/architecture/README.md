@@ -15,6 +15,8 @@ This folder contains the current migration and Native Runtime planning records.
 - [独立房间验收记录](./native-room-acceptance.md)
 - [Native Runtime Demo vertical slice](./native-runtime-demo.md)
 - [Native RHI selection record](./native-rhi-selection.md)
+- [Native authored facial expression and blink](./npr-facial-presentation.md)
+- [Native artist-directed hair light and silhouette](./npr-hair-art.md)
 
 ## Working rules
 

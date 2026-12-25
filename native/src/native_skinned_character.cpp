@@ -1,5 +1,9 @@
 #include "native_skinned_character.h"
 #include <cgltf.h>
+#include <json.hpp>
+#include <set>
+#include <stdexcept>
+#include <tuple>
 
 #include <algorithm>
 #include <cmath>
@@ -37,9 +41,102 @@ std::array<float, 3> TransformPoint(const CharacterMatrix& m, const std::array<f
 struct VertexStreams
 {
     // Pointer identity is used only for the lifetime of the cgltf document.
-    using Key = std::array<std::size_t, 6>;
+    using Key = std::array<std::size_t, 8>;
     std::map<Key, std::uint32_t> ids;
 };
+// Keep targets primitive-local: two primitives may share their base positions
+// and still have completely different author-authored blendshape deltas.
+struct MorphStreams
+{
+    std::map<std::size_t,std::uint32_t> ids;
+    std::size_t remaining_vectors = 8'000'000; // <= 96 MB decoded VEC3 payload per asset.
+    std::size_t remaining_targets = 16'384;
+    std::size_t remaining_name_bytes = 1U << 20;
+};
+
+bool ReadMorphStream(const cgltf_data& data, const cgltf_accessor& accessor, std::size_t vertices,
+    SkinnedCharacter& model, MorphStreams& streams, std::optional<std::uint32_t>& destination)
+{
+    if (destination || accessor.count != vertices || accessor.type != cgltf_type_vec3 ||
+        accessor.component_type != cgltf_component_type_r_32f || accessor.normalized ||
+        (!accessor.buffer_view && !accessor.is_sparse)) return false;
+    const auto [entry, inserted] = streams.ids.try_emplace(static_cast<std::size_t>(&accessor - data.accessors),
+        static_cast<std::uint32_t>(model.morph_delta_streams.size()));
+    destination = entry->second;
+    if (!inserted) return true;
+    if (vertices > streams.remaining_vectors) return false;
+    streams.remaining_vectors -= vertices;
+    auto& result = model.morph_delta_streams.emplace_back(vertices);
+    auto base = accessor;
+    base.is_sparse = false;
+    if (base.buffer_view)
+    {
+        for (std::size_t i = 0; i < vertices; ++i)
+            if (!cgltf_accessor_read_float(&base, i, result[i].data(), result[i].size()) || !Finite(result[i]))
+                return false;
+    }
+    if (!accessor.is_sparse) return true;
+    const auto& sparse = accessor.sparse;
+    if (!sparse.count || sparse.count > vertices) return false;
+    cgltf_accessor indices{}, values = base;
+    indices.type = cgltf_type_scalar;
+    indices.component_type = sparse.indices_component_type;
+    indices.buffer_view = sparse.indices_buffer_view;
+    indices.offset = sparse.indices_byte_offset;
+    indices.stride = cgltf_component_size(indices.component_type);
+    indices.count = sparse.count;
+    // glTF sparse values are tightly packed even with an interleaved base.
+    values.buffer_view = sparse.values_buffer_view;
+    values.offset = sparse.values_byte_offset;
+    values.stride = 3 * sizeof(float);
+    values.count = sparse.count;
+    std::size_t prior = 0;
+    for (std::size_t i = 0; i < sparse.count; ++i)
+    {
+        const auto vertex = cgltf_accessor_read_index(&indices, i);
+        if (vertex >= vertices || (i && vertex <= prior) ||
+            !cgltf_accessor_read_float(&values, i, result[vertex].data(), result[vertex].size()) ||
+            !Finite(result[vertex])) return false;
+        prior = vertex;
+    }
+    return true;
+}
+
+bool AppendMorphTargets(const cgltf_data& data, const cgltf_node& node, const cgltf_primitive& source,
+    std::size_t vertices, SkinnedCharacter& model, MorphStreams& streams, SkinnedPrimitive& result)
+{
+    if (source.targets_count > 256 || source.targets_count > streams.remaining_targets) return false;
+    streams.remaining_targets -= source.targets_count;
+    result.morph_targets.reserve(source.targets_count);
+    for (std::size_t i = 0; i < source.targets_count; ++i)
+    {
+        auto& target = result.morph_targets.emplace_back();
+        target.default_weight = node.weights ? node.weights[i] : node.mesh->weights ? node.mesh->weights[i] : 0.F;
+        if (!std::isfinite(target.default_weight)) return false;
+        if (node.mesh->target_names)
+        {
+            const auto* name = node.mesh->target_names[i];
+            if (name && std::string_view(name).size() > 1024) return false;
+            target.name = DecodeGltfText(name);
+            if (target.name.size() > streams.remaining_name_bytes) return false;
+            streams.remaining_name_bytes -= target.name.size();
+        }
+        const auto& authored = source.targets[i];
+        if (!authored.attributes_count) return false;
+        for (std::size_t j = 0; j < authored.attributes_count; ++j)
+        {
+            const auto& attribute = authored.attributes[j];
+            if (!attribute.data || attribute.index != 0) return false;
+            auto* dest = attribute.type == cgltf_attribute_type_position ? &target.position :
+                attribute.type == cgltf_attribute_type_normal ? &target.normal :
+                attribute.type == cgltf_attribute_type_tangent ? &target.tangent : nullptr;
+            if (!dest || !ReadMorphStream(data, *attribute.data, vertices, model, streams, *dest))
+                return false;
+        }
+    }
+    return true;
+}
+
 bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf_primitive& source,
     SkinnedCharacter& model, VertexStreams& streams, std::size_t& remaining_vertices, std::size_t& remaining_indices,
     SkinnedPrimitive& result)
@@ -47,6 +144,22 @@ bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf
     const auto* pos = cgltf_find_accessor(&source, cgltf_attribute_type_position, 0);
     const auto* normal = cgltf_find_accessor(&source, cgltf_attribute_type_normal, 0);
     const auto* uv = cgltf_find_accessor(&source, cgltf_attribute_type_texcoord, 0);
+    const auto* color = cgltf_find_accessor(&source, cgltf_attribute_type_color, 0);
+    const cgltf_accessor* shadow_bias=nullptr;
+    for (std::size_t i=0;i<source.attributes_count;++i)
+    {
+        const auto& attr=source.attributes[i];
+        if (!attr.name || std::string_view(attr.name)!="_FATE_SHADOW_BIAS") continue;
+        if (shadow_bias || attr.type!=cgltf_attribute_type_custom || !attr.data) return false;
+        shadow_bias=attr.data;
+    }
+    // Dense scalar float only; fail closed on ambiguous or unsupported encoding.
+    if (shadow_bias && (!pos || shadow_bias->count!=pos->count ||
+        shadow_bias->type!=cgltf_type_scalar || shadow_bias->component_type!=cgltf_component_type_r_32f ||
+        shadow_bias->normalized || shadow_bias->is_sparse || !shadow_bias->buffer_view)) return false;
+    result.has_shadow_bias=shadow_bias!=nullptr;
+    // RGB-only vertex colors have implicit alpha = 1 in glTF.
+    if (color && color->type == cgltf_type_vec3) color = nullptr;
     const auto* joints = cgltf_find_accessor(&source, cgltf_attribute_type_joints, 0);
     const auto* weights = cgltf_find_accessor(&source, cgltf_attribute_type_weights, 0);
     if (source.type != cgltf_primitive_type_triangles || !source.indices || !pos || !joints || !weights ||
@@ -59,6 +172,10 @@ bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf
         (weights->component_type != cgltf_component_type_r_32f &&
             (!weights->normalized || (weights->component_type != cgltf_component_type_r_8u &&
                 weights->component_type != cgltf_component_type_r_16u))) ||
+        (color && (color->type != cgltf_type_vec4 || color->count != pos->count ||
+            (color->component_type == cgltf_component_type_r_32f ? color->normalized :
+                (!color->normalized || (color->component_type != cgltf_component_type_r_8u &&
+                    color->component_type != cgltf_component_type_r_16u))))) ||
         (normal && (normal->count != pos->count || normal->type != cgltf_type_vec3)) ||
         (uv && (uv->count != pos->count || uv->type != cgltf_type_vec2)) ||
         !pos->count || pos->count != joints->count || pos->count != weights->count ||
@@ -78,12 +195,41 @@ bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf
     const VertexStreams::Key key{static_cast<std::size_t>(pos - data.accessors),
         static_cast<std::size_t>(joints - data.accessors), static_cast<std::size_t>(weights - data.accessors), result.skin,
         normal ? static_cast<std::size_t>(normal - data.accessors) : SIZE_MAX,
-        uv ? static_cast<std::size_t>(uv - data.accessors) : SIZE_MAX};
+        uv ? static_cast<std::size_t>(uv - data.accessors) : SIZE_MAX,
+        color ? static_cast<std::size_t>(color - data.accessors) : SIZE_MAX,
+        shadow_bias ? static_cast<std::size_t>(shadow_bias - data.accessors) : SIZE_MAX};
     const auto [stream, inserted] = streams.ids.try_emplace(key, static_cast<std::uint32_t>(model.vertex_streams.size()));
     result.vertex_stream = stream->second;
     if (inserted)
     {
         if (pos->count > remaining_vertices) return false;
+        cgltf_accessor base_color{}, sparse_indices{}, sparse_values{};
+        std::size_t next_sparse = SIZE_MAX, sparse_cursor = 0;
+        if (color)
+        {
+            base_color = *color;
+            base_color.is_sparse = false;
+            if (color->is_sparse && color->sparse.count)
+            {
+                const auto& sparse = color->sparse;
+                if (sparse.count > color->count) return false;
+                // Sparse indices and values are packed even when the base
+                // accessor is interleaved. Read them as separate streams.
+                sparse_indices.type = cgltf_type_scalar;
+                sparse_indices.component_type = sparse.indices_component_type;
+                sparse_indices.buffer_view = sparse.indices_buffer_view;
+                sparse_indices.offset = sparse.indices_byte_offset;
+                sparse_indices.stride = cgltf_component_size(sparse_indices.component_type);
+                sparse_indices.count = sparse.count;
+                sparse_values = base_color;
+                sparse_values.buffer_view = sparse.values_buffer_view;
+                sparse_values.offset = sparse.values_byte_offset;
+                sparse_values.stride = 4 * cgltf_component_size(color->component_type);
+                sparse_values.count = sparse.count;
+                next_sparse = cgltf_accessor_read_index(&sparse_indices, 0);
+                if (next_sparse >= color->count) return false;
+            }
+        }
         auto& vertices = model.vertex_streams.emplace_back(pos->count);
         for (std::size_t i = 0; i < pos->count; ++i)
         {
@@ -96,6 +242,23 @@ bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf
                 return false;
             if (uv && (!cgltf_accessor_read_float(uv, i, v.uv0.emplace().data(), 2) || !Finite(*v.uv0)))
                 return false;
+            if (color)
+            {
+                std::array<float, 4> value{};
+                const bool sparse = i == next_sparse;
+                if (!cgltf_accessor_read_float(sparse ? &sparse_values : &base_color,
+                    sparse ? sparse_cursor : i, value.data(), value.size())) return false;
+                v.outline_vertex_alpha = value[3];
+                if (sparse && ++sparse_cursor < sparse_indices.count)
+                {
+                    next_sparse = cgltf_accessor_read_index(&sparse_indices, sparse_cursor);
+                    if (next_sparse <= i || next_sparse >= color->count) return false;
+                }
+                if (!std::isfinite(v.outline_vertex_alpha) || v.outline_vertex_alpha < 0.F ||
+                    v.outline_vertex_alpha > 1.F) return false;
+            }
+            if (shadow_bias && (!cgltf_accessor_read_float(shadow_bias,i,&v.shadow_bias,1) ||
+                !std::isfinite(v.shadow_bias) || v.shadow_bias < -1.F || v.shadow_bias > 1.F)) return false;
             const auto total = std::accumulate(v.weights.begin(), v.weights.end(), 0.0F);
             if (!std::isfinite(total) || total <= 0.0F || std::abs(total - 1.0F) > 0.02F) return false;
             for (std::size_t k = 0; k < 4; ++k)
@@ -121,6 +284,84 @@ bool AppendPrimitive(const cgltf_data& data, const cgltf_node& node, const cgltf
 
 namespace
 {
+// Optional metadata is all-or-nothing for safety. Malformed or unsupported
+// binds cannot accidentally index a different mesh. Geometry-only expressions
+// are exposed; authored material animation is deliberately not approximated.
+std::optional<std::vector<CharacterExpression>> DecodeVrmExpressions(std::string_view extension,
+    const cgltf_data& data,const SkinnedCharacter& model)
+{
+    using Json=nlohmann::json;
+    try
+    {
+        const auto json=Json::parse(extension,[](int depth,Json::parse_event_t,const Json&) {
+            if (depth>32) throw std::runtime_error("Expression metadata nested too deeply.");
+            return true;
+        });
+        if (!json.contains("blendShapeMaster")) return std::nullopt;
+        const auto& groups=json.at("blendShapeMaster").at("blendShapeGroups");
+        if (!groups.is_array() || groups.size()>128) return std::nullopt;
+        const auto index=[](const Json& v,std::size_t upper)->std::uint32_t {
+            if (!v.is_number_integer() || (v.is_number_unsigned() && v.get<std::uint64_t>()>=upper))
+                throw std::runtime_error("Invalid expression index.");
+            const auto value=v.get<std::int64_t>();
+            if (value<0 || static_cast<std::uint64_t>(value)>=upper)
+                throw std::runtime_error("Invalid expression index.");
+            return static_cast<std::uint32_t>(value);
+        };
+        std::set<std::string> ids;
+        std::vector<CharacterExpression> result;
+        std::size_t remaining=1024;
+        for (const auto& g:groups)
+        {
+            const auto preset=g.at("presetName").get<std::string>();
+            const auto name=g.at("name").get<std::string>();
+            if (name.empty() || name.size()>128 || preset.empty() || preset.size()>32) return std::nullopt;
+            const bool custom=preset=="unknown";
+            const auto id=custom ? "custom:"+name : preset;
+            if (!ids.insert(id).second) return std::nullopt;
+            const auto& values=g.at("binds");
+            if (!values.is_array() || values.size()>remaining || values.size()>128) return std::nullopt;
+            remaining-=values.size();
+            const bool binary=g.contains("isBinary") ? g.at("isBinary").get<bool>() : false;
+            CharacterExpression expression{id,binary,{}};
+            std::set<std::pair<std::uint32_t,std::uint32_t>> seen;
+            bool supported=true;
+            if (g.contains("materialValues"))
+            {
+                const auto& materials=g.at("materialValues");
+                if (!materials.is_array()) return std::nullopt;
+                supported=materials.empty();
+            }
+            for (const auto& b:values)
+            {
+                const auto mesh=index(b.at("mesh"),data.meshes_count);
+                const auto& source=data.meshes[mesh];
+                if (!source.primitives_count) return std::nullopt;
+                const auto target=index(b.at("index"),source.primitives[0].targets_count);
+                if (!seen.emplace(mesh,target).second || !b.at("weight").is_number()) return std::nullopt;
+                const auto weight=b.at("weight").get<double>();
+                if (!std::isfinite(weight) || weight<0 || weight>100) return std::nullopt;
+                for (std::size_t p=0;p<source.primitives_count;++p)
+                    if (target>=source.primitives[p].targets_count) return std::nullopt;
+                // A non-skinned mesh is not represented by this character importer.
+                bool represented=false;
+                for (const auto& p:model.primitives)
+                    if (p.mesh==mesh)
+                    {
+                        if (target>=p.morph_targets.size()) return std::nullopt;
+                        represented=true;
+                    }
+                if (!represented) supported=false;
+                expression.binds.push_back({mesh,target,static_cast<float>(weight/100.)});
+            }
+            if (supported && !expression.binds.empty()) result.push_back(std::move(expression));
+        }
+        return result;
+    }
+    catch (const Json::exception&) { return std::nullopt; }
+    catch (const std::runtime_error&) { return std::nullopt; }
+}
+
 std::optional<SkinnedCharacter> DecodeCharacter(const cgltf_options& options, cgltf_data* raw, std::string& error)
 {
     const auto reject = [&](const char* reason) -> std::optional<SkinnedCharacter> {
@@ -134,10 +375,24 @@ std::optional<SkinnedCharacter> DecodeCharacter(const cgltf_options& options, cg
         cgltf_load_buffers(&options, raw, nullptr) != cgltf_result_success ||
         cgltf_validate(raw) != cgltf_result_success) return reject("Unsupported embedded GLB or invalid glTF references.");
     SkinnedCharacter model;
+    std::string_view vrm_extension;
     // VRM 0.x (extension "VRM") faces -Z, unlike VRM 1.0 and the glTF default.
     for (std::size_t i = 0; i < data->data_extensions_count; ++i)
         if (const auto* name = data->data_extensions[i].name; name && std::string_view(name) == "VRM")
+        {
             model.faces_negative_z = true;
+            if (const auto* extension=data->data_extensions[i].data)
+            {
+                constexpr std::size_t limit=512U*1024U;
+                std::size_t length=0;
+                while (length<=limit && extension[length]!='\0') ++length;
+                if (length<=limit)
+                {
+                    vrm_extension={extension,length};
+                    model.authored_vrm0_springs=DecodeNativeVrmSpring(vrm_extension,data->nodes_count);
+                }
+            }
+        }
     model.node_names.reserve(data->nodes_count);
     model.node_parents.resize(data->nodes_count);
     model.bind_local.resize(data->nodes_count);
@@ -224,6 +479,7 @@ std::optional<SkinnedCharacter> DecodeCharacter(const cgltf_options& options, cg
         model.materials.push_back(std::move(result));
     }
     VertexStreams streams;
+    MorphStreams morphs;
     std::size_t remaining_vertices = max_vertices, remaining_indices = max_indices;
     for (std::size_t n = 0; n < data->nodes_count; ++n)
     {
@@ -239,10 +495,21 @@ std::optional<SkinnedCharacter> DecodeCharacter(const cgltf_options& options, cg
                     " at node " + std::to_string(n) + ".";
                 return std::nullopt;
             }
+            if (!AppendMorphTargets(*data, node, node.mesh->primitives[p],
+                model.vertex_streams[primitive.vertex_stream].size(), model, morphs, primitive))
+            {
+                error = "Unsupported, invalid or over-budget morph targets at primitive " + std::to_string(p) +
+                    " and node " + std::to_string(n) + ".";
+                return std::nullopt;
+            }
+            primitive.mesh=static_cast<std::uint32_t>(node.mesh-data->meshes);
             model.primitives.push_back(std::move(primitive));
         }
     }
     if (model.primitives.empty()) return reject("No skinned mesh.");
+    if (!vrm_extension.empty())
+        if (auto expressions=DecodeVrmExpressions(vrm_extension,*data,model))
+            model.expressions=std::move(*expressions);
     error.clear();
     return model;
 }
@@ -284,6 +551,186 @@ std::optional<SkinnedCharacter> LoadSkinnedCharacterBytes(std::string_view bytes
     return DecodeCharacter(options,raw,error);
 }
 
+float CameraMorphWeight(const CharacterCameraMorph& binding, const std::array<float,3>& direction)
+{
+    if (!Finite(direction) || !std::isfinite(binding.yaw_degrees) || !std::isfinite(binding.pitch_degrees) ||
+        std::abs(binding.yaw_degrees)>180.F || std::abs(binding.pitch_degrees)>90.F ||
+        !(binding.yaw_radius_degrees>=1.F && binding.yaw_radius_degrees<=90.F) ||
+        !(binding.pitch_radius_degrees>=1.F && binding.pitch_radius_degrees<=90.F) ||
+        !(binding.peak_weight>0.F && binding.peak_weight<=1.F) ||
+        !(binding.yaw_core_degrees>=0.F && binding.yaw_core_degrees<=binding.yaw_radius_degrees-1.F) ||
+        !(binding.pitch_core_degrees>=0.F && binding.pitch_core_degrees<=binding.pitch_radius_degrees-1.F)) return 0.F;
+    constexpr float degrees = 180.F / std::numbers::pi_v<float>;
+    // Scale before measuring angles so a finite distant or close camera is
+    // equivalent to a unit ray and cannot overflow the horizontal length.
+    const float scale = std::max({std::abs(direction[0]),std::abs(direction[1]),std::abs(direction[2])});
+    if (scale==0.F) return 0.F;
+    const float x=direction[0]/scale, y=direction[1]/scale, z=direction[2]/scale;
+    const float horizontal=std::hypot(x,z);
+    if (horizontal==0.F) return 0.F;
+    const float yaw=std::atan2(x,z)*degrees;
+    const float pitch=std::atan2(y,horizontal)*degrees;
+    const float yaw_distance=std::abs(std::remainder(yaw-binding.yaw_degrees,360.F));
+    const auto smooth=[](float t){ return t*t*(3.F-2.F*t); };
+    const auto support=[&](float distance,float radius,float core) {
+        // Preserve the legacy path bit-for-bit when no full-weight core is authored.
+        if (core==0.F) return smooth(std::clamp(1.F-distance/radius,0.F,1.F));
+        if (distance<=core) return 1.F;
+        return smooth(std::clamp(1.F-(distance-core)/(radius-core),0.F,1.F));
+    };
+    // The azimuth of a vertical ray is undefined. Fade its contribution at
+    // the poles so a tiny sideways movement cannot swap authored face shapes.
+    const float pole=smooth(std::clamp((90.F-std::abs(pitch))/10.F,0.F,1.F));
+    return binding.peak_weight * support(yaw_distance,binding.yaw_radius_degrees,binding.yaw_core_degrees) *
+        support(std::abs(pitch-binding.pitch_degrees),binding.pitch_radius_degrees,binding.pitch_core_degrees) * pole;
+}
+
+
+std::optional<std::vector<float>> CharacterExpressionWeights(const SkinnedCharacter& asset,
+    const SkinnedPrimitive& primitive,std::span<const CharacterExpressionAmount> mix)
+{
+    // Keep runtime work bounded independently of optional import metadata.
+    if (mix.size()>8) return std::nullopt;
+    std::vector<float> weights(primitive.morph_targets.size());
+    std::set<std::string_view> used;
+    for (const auto& sample:mix)
+    {
+        if (sample.id.empty() || !used.insert(sample.id).second ||
+            !std::isfinite(sample.weight) || sample.weight<0.F || sample.weight>1.F) return std::nullopt;
+        const auto expression=std::ranges::find(asset.expressions,sample.id,&CharacterExpression::id);
+        if (expression==asset.expressions.end()) return std::nullopt;
+        const float amount=expression->binary ? (sample.weight>=.5F ? 1.F : 0.F) : sample.weight;
+        for (const auto& b:expression->binds)
+            if (b.mesh==primitive.mesh)
+            {
+                if (b.target>=weights.size() || !std::isfinite(b.weight) || b.weight<0.F || b.weight>1.F)
+                    return std::nullopt;
+                weights[b.target]=std::min(1.F,weights[b.target]+b.weight*amount);
+            }
+    }
+    return weights;
+}
+
+bool ValidateCharacterExpressionPreservation(const SkinnedCharacter& asset,
+    std::string_view base,std::string_view blink,std::string_view preserve)
+{
+    if (base==blink || base==preserve || blink==preserve) return false;
+    const auto find=[&](std::string_view id) {return std::ranges::find(asset.expressions,id,&CharacterExpression::id);};
+    const auto b=find(base), e=find(blink), p=find(preserve);
+    // A continuous base and preserve group are necessary for the exact
+    // crossfade identity. A binary blink itself remains supported.
+    if (b==asset.expressions.end() || e==asset.expressions.end() || p==asset.expressions.end() ||
+        b->binary || p->binary) return false;
+    using Term=std::tuple<std::optional<std::uint32_t>,std::optional<std::uint32_t>,float>;
+    using Terms=std::vector<Term>;
+    using Key=std::tuple<std::uint32_t,std::uint32_t,Terms,Terms,Terms>;
+    std::set<Key> seen;
+    constexpr std::size_t max_vertices=65'536, max_terms=12;
+    std::size_t vertices=0;
+    bool visible_preserve=false, visible_blink=false;
+    for (const auto& primitive:asset.primitives)
+    {
+        const auto bw=CharacterExpressionWeights(asset,primitive,std::array{CharacterExpressionAmount{base,1.F}});
+        const auto ew=CharacterExpressionWeights(asset,primitive,std::array{CharacterExpressionAmount{blink,1.F}});
+        const auto pw=CharacterExpressionWeights(asset,primitive,std::array{CharacterExpressionAmount{preserve,1.F}});
+        if (!bw || !ew || !pw || primitive.vertex_stream>=asset.vertex_streams.size()) return false;
+        const auto count=asset.vertex_streams[primitive.vertex_stream].size();
+        Terms bt,et,pt;
+        std::size_t active=0;
+        for (std::size_t t=0;t<primitive.morph_targets.size();++t)
+        {
+            const auto& m=primitive.morph_targets[t];
+            if ((*bw)[t]!=0.F || (*ew)[t]!=0.F || (*pw)[t]!=0.F) ++active;
+            // Preserve uses an independent authored target, not an alias
+            // of either expression that could be saturated by the mixer.
+            if ((*pw)[t]!=0.F && ((*bw)[t]!=0.F || (*ew)[t]!=0.F)) return false;
+            if ((*bw)[t]!=0.F) bt.emplace_back(m.position,m.normal,(*bw)[t]);
+            if ((*ew)[t]!=0.F) et.emplace_back(m.position,m.normal,(*ew)[t]);
+            if ((*pw)[t]!=0.F) pt.emplace_back(m.position,m.normal,(*pw)[t]);
+        }
+        if (!active) continue;
+        // The preservation path accepts a single base/preserve term on
+        // each affected primitive, avoiding a cancellation-based subset
+        // that would not remain an identity at fractional weights.
+        if (active>max_terms || pt.size()>1 || (!pt.empty() && bt.size()!=1)) return false;
+        // Match runtime stream sharing; count unique deformations, not
+        // material splits with the same underlying authored delta data.
+        auto [it, inserted]=seen.emplace(primitive.vertex_stream,primitive.skin,
+            std::move(bt),std::move(et),std::move(pt));
+        if (!inserted) continue;
+        if (count>max_vertices-vertices) return false;
+        vertices+=count;
+        const auto& [stream,skin,base_terms,blink_terms,preserve_terms]=*it;
+        struct Delta {std::array<float,6> value{}; bool support{};};
+        const auto evaluate=[&](const Terms& terms,std::size_t v)->std::optional<Delta> {
+            Delta out;
+            for (const auto& [position,normal,weight]:terms)
+            {
+                const auto accumulate=[&](std::optional<std::uint32_t> ref,std::size_t off) {
+                    if (!ref) return true;
+                    if (*ref>=asset.morph_delta_streams.size()) return false;
+                    const auto& data=asset.morph_delta_streams[*ref];
+                    if (data.size()!=count || !Finite(data[v]) ||
+                        (off==3 && !asset.vertex_streams[stream][v].normal)) return false;
+                    for (std::size_t c=0;c<3;++c)
+                    {
+                        // Any authored support counts, even if two blink
+                        // targets could cancel in the full-weight sum.
+                        out.support|=data[v][c]!=0.F;
+                        out.value[off+c]+=weight*data[v][c];
+                    }
+                    return Finite(out.value);
+                };
+                if (!accumulate(position,0) || !accumulate(normal,3)) return std::nullopt;
+            }
+            return out;
+        };
+        for (std::size_t v=0;v<count;++v)
+        {
+            const auto a=evaluate(base_terms,v), z=evaluate(blink_terms,v), keep=evaluate(preserve_terms,v);
+            if (!a || !z || !keep) return false;
+            visible_blink|=std::ranges::any_of(z->value,[](float x){return x!=0.F;});
+            if (!keep->support) continue;
+            // Full-vector equality is deliberate: accept an actual authored
+            // subset, not an arbitrary new shape or individually cancelled
+            // overlap, including normals. The target is continuous.
+            if (z->support || keep->value!=a->value ||
+                std::ranges::all_of(keep->value,[](float x){return x==0.F;})) return false;
+            visible_preserve=true;
+        }
+    }
+    return visible_preserve && visible_blink;
+}
+
+std::optional<SkinVertex> BlendCharacterVertex(const SkinnedCharacter& asset,
+    const SkinnedPrimitive& primitive, std::size_t index, std::span<const float> weights)
+{
+    if (primitive.vertex_stream >= asset.vertex_streams.size() ||
+        weights.size() != primitive.morph_targets.size()) return std::nullopt;
+    const auto& base = asset.vertex_streams[primitive.vertex_stream];
+    if (index >= base.size()) return std::nullopt;
+    auto result = base[index];
+    const auto accumulate = [&](std::optional<std::uint32_t> stream, std::array<float,3>& value, float weight) {
+        if (!stream) return true;
+        if (*stream >= asset.morph_delta_streams.size()) return false;
+        const auto& deltas = asset.morph_delta_streams[*stream];
+        if (deltas.size() != base.size()) return false;
+        for (std::size_t c = 0; c < value.size(); ++c) value[c] += weight * deltas[index][c];
+        return Finite(value);
+    };
+    for (std::size_t j = 0; j < weights.size(); ++j)
+    {
+        const auto weight = weights[j];
+        if (!std::isfinite(weight)) return std::nullopt;
+        if (weight == 0.0F) continue;
+        const auto& target = primitive.morph_targets[j];
+        if (!accumulate(target.position, result.position, weight) ||
+            (target.normal && (!result.normal || !accumulate(target.normal, *result.normal, weight))))
+            return std::nullopt;
+    }
+    return result;
+}
+
 std::optional<std::array<float, 3>> SkinPosition(const SkinVertex& vertex,
     std::span<const SkinJoint> palette, std::span<const CharacterMatrix> pose_world)
 {
@@ -302,5 +749,16 @@ std::optional<std::array<float, 3>> SkinPosition(const SkinVertex& vertex,
 
 float CharacterFacingYaw(bool faces_negative_z, float world_x, float world_z)
 {
-    return std::atan2(world_x,world_z) + (faces_negative_z ? std::numbers::pi_v<float> : 0.0F);
+    // The rendered bx::mtxSRT yaw maps model +Z to (-sin(yaw),0,cos(yaw)).
+    // Invert that projection; atan2(+X,Z) instead mirrors the heading for
+    // every move with a lateral component (including both diagonals).
+    return std::atan2(-world_x,world_z) + (faces_negative_z ? std::numbers::pi_v<float> : 0.0F);
+}
+
+
+float CharacterSpawnFacingYaw(bool faces_negative_z, std::optional<float> world_degrees)
+{
+    if (!world_degrees) return CharacterFacingYaw(faces_negative_z,0.F,1.F);
+    const float angle=*world_degrees*(std::numbers::pi_v<float>/180.F);
+    return CharacterFacingYaw(faces_negative_z,std::sin(angle),std::cos(angle));
 }

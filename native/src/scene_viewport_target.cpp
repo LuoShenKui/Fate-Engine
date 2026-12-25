@@ -71,3 +71,15 @@ bgfx::TextureHandle SceneViewportTarget::Color() const
 {
     return bgfx::isValid(framebuffer_) ? bgfx::getTexture(framebuffer_) : bgfx::TextureHandle BGFX_INVALID_HANDLE;
 }
+
+
+bgfx::TextureHandle SceneViewportTarget::SampledDepth() const
+{
+    if (!bgfx::isValid(framebuffer_) || samples_!=1) return BGFX_INVALID_HANDLE;
+    // Matches the attachment selected by Resize. Stencil formats are not
+    // exposed here: the occluder prepass does not require stencil.
+    if (has_stencil_ ||
+        !(bgfx::getCaps()->formats[bgfx::TextureFormat::D32F]&BGFX_CAPS_FORMAT_TEXTURE_2D))
+        return BGFX_INVALID_HANDLE;
+    return bgfx::getTexture(framebuffer_,1);
+}

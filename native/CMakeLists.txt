@@ -215,6 +215,14 @@ if(Python3_Interpreter_FOUND)
         add_test(NAME fate_native_scene_reimport
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_revision_test.py"
                 "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+        add_test(NAME fate_native_static_placement_bundle
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_placement_bundle_test.py"
+                "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+        set_tests_properties(fate_native_static_placement_bundle PROPERTIES TIMEOUT 120)
+        add_test(NAME fate_native_doorless_bundle
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_doorless_bundle_test.py"
+                "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+        set_tests_properties(fate_native_doorless_bundle PROPERTIES TIMEOUT 120)
     endif()
 endif()
 add_test(NAME fate_native_glb_import
@@ -224,6 +232,11 @@ add_executable(fate_native_window_policy_test tests/native_window_policy_test.cp
 target_include_directories(fate_native_window_policy_test PRIVATE src)
 target_link_libraries(fate_native_window_policy_test PRIVATE bgfx)
 add_test(NAME fate_native_window_policy COMMAND fate_native_window_policy_test)
+
+add_executable(fate_native_actor_key_space_test tests/actor_key_space_test.cpp)
+target_include_directories(fate_native_actor_key_space_test PRIVATE src)
+target_link_libraries(fate_native_actor_key_space_test PRIVATE bx)
+add_test(NAME fate_native_actor_key_space COMMAND fate_native_actor_key_space_test)
 
 add_test(NAME fate_native_project_load
     COMMAND fate_native_room --check-project "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
@@ -241,13 +254,34 @@ add_test(NAME fate_native_disk_snapshot
 add_library(fate_native_viewport STATIC src/scene_viewport_target.cpp)
 target_include_directories(fate_native_viewport PUBLIC src)
 target_link_libraries(fate_native_viewport PUBLIC bgfx)
-add_library(fate_native_character_motion STATIC src/native_character_motion.cpp src/animation_pose.cpp)
+add_library(fate_native_character_motion STATIC src/native_character_motion.cpp src/animation_pose.cpp src/native_support_foot.cpp src/native_support_skin.cpp src/native_visual_swing_arc.cpp src/native_art_pose_scale.cpp)
 target_include_directories(fate_native_character_motion PUBLIC src)
 target_link_libraries(fate_native_character_motion PUBLIC ozz_animation ozz_animation_offline)
 target_link_libraries(fate_native_room PRIVATE fate_native_character_motion)
+add_executable(fate_native_sprint_pose_test tests/native_sprint_pose_test.cpp)
+target_link_libraries(fate_native_sprint_pose_test PRIVATE fate_native_character_motion)
+add_test(NAME fate_native_sprint_pose COMMAND fate_native_sprint_pose_test)
+
+
+add_library(fate_native_garment_contacts STATIC src/native_garment_contacts.cpp src/native_garment_layers.cpp)
+add_executable(fate_native_garment_layers_test tests/native_garment_layers_test.cpp)
+target_link_libraries(fate_native_garment_layers_test PRIVATE fate_native_garment_contacts)
+add_test(NAME fate_native_under_garment_layer COMMAND fate_native_garment_layers_test)
+target_include_directories(fate_native_garment_contacts PUBLIC src)
+add_executable(fate_native_garment_contacts_test tests/native_garment_contacts_test.cpp)
+target_link_libraries(fate_native_garment_contacts_test PRIVATE fate_native_garment_contacts)
+add_test(NAME fate_native_garment_contacts COMMAND fate_native_garment_contacts_test)
+add_executable(fate_native_peer_garment_audit_test tests/native_peer_garment_audit_test.cpp)
+target_link_libraries(fate_native_peer_garment_audit_test PRIVATE fate_native_garment_contacts bx)
+add_test(NAME fate_native_peer_garment_audit COMMAND fate_native_peer_garment_audit_test)
+# The flag is explicitly rejected by the real native smoke entry before a world is created.
+add_test(NAME fate_native_peer_garment_audit_invalid_mode
+    COMMAND "${CMAKE_COMMAND}" -E env FATE_NATIVE_PEER_GARMENT_AUDIT=invalid
+        $<TARGET_FILE:fate_native_room> --smoke-project-headless "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+set_tests_properties(fate_native_peer_garment_audit_invalid_mode PROPERTIES WILL_FAIL TRUE)
 
 add_library(fate_native_scene_renderer STATIC src/scene_renderer.cpp src/character_gpu.cpp)
-target_link_libraries(fate_native_scene_renderer PUBLIC fate_native_viewport fate_native_project bx PRIVATE bimg_decode)
+target_link_libraries(fate_native_scene_renderer PUBLIC fate_native_viewport fate_native_project fate_native_garment_contacts bx PRIVATE bimg_decode)
 
 option(FATE_NATIVE_TEST_VULKAN_OFFSCREEN "Run the Native Room pixel smoke using the host Vulkan driver" OFF)
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
@@ -266,7 +300,10 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
         COMMAND fate_native_scene_viewport_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
     add_test(NAME fate_native_vulkan_viewport_coverage
         COMMAND fate_native_scene_viewport_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json" --coverage)
-    set_tests_properties(fate_native_vulkan_viewport_coverage PROPERTIES TIMEOUT 60 LABELS graphics)
+    add_test(NAME fate_native_vulkan_empty_editor_viewport
+        COMMAND fate_native_scene_viewport_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json" --empty)
+    set_tests_properties(fate_native_vulkan_viewport_coverage fate_native_vulkan_empty_editor_viewport
+        PROPERTIES TIMEOUT 60 LABELS graphics)
     add_test(NAME fate_native_vulkan_door_feedback
         COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-door-feedback-fixture"
@@ -278,34 +315,293 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-two-door-fixture"
         "-DTEST=$<TARGET_FILE:fate_native_scene_viewport_test>" "-DRUNTIME=$<TARGET_FILE:fate_native_room>"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_two_doors.cmake")
+    set(FATE_NATIVE_TEST_AUTHORED_FACADE_GLB "" CACHE FILEPATH "Optional pinned CC0 Quaternius facade normalized to GLB")
+    if(FATE_NATIVE_TEST_AUTHORED_FACADE_GLB)
+        file(SHA256 "${FATE_NATIVE_TEST_AUTHORED_FACADE_GLB}" fate_facade_hash)
+        if(NOT fate_facade_hash STREQUAL "80fd1f11deb55d62878be5e434cbba9bdd4f1b4183145c446d2560317ca2cfd5")
+            message(FATAL_ERROR "The supplied authored facade does not match the pinned CC0 GLB fixture.")
+        endif()
+        add_test(NAME fate_native_vulkan_authored_facade_glass
+            COMMAND "$<TARGET_FILE:fate_native_scene_viewport_test>" "${FATE_NATIVE_TEST_AUTHORED_FACADE_GLB}"
+                --authored-facade-glass)
+        set_tests_properties(fate_native_vulkan_authored_facade_glass PROPERTIES TIMEOUT 30 LABELS graphics)
+    endif()
+    add_test(NAME fate_native_vulkan_static_scene_blend
+        COMMAND "$<TARGET_FILE:fate_native_scene_viewport_test>" --static-blend)
+    set_tests_properties(fate_native_vulkan_static_scene_blend PROPERTIES TIMEOUT 30 LABELS graphics)
     if(Python3_Interpreter_FOUND AND UNIX)
+        add_test(NAME fate_native_vulkan_static_scene_texture_blend
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/static_scene_texture_test.py"
+                "$<TARGET_FILE:fate_native_scene_viewport_test>" --graphics-blend)
+        set_tests_properties(fate_native_vulkan_static_scene_texture_blend PROPERTIES TIMEOUT 30 LABELS graphics)
+        add_test(NAME fate_native_vulkan_static_scene_texture
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/static_scene_texture_test.py"
+                "$<TARGET_FILE:fate_native_scene_viewport_test>" --graphics)
+        set_tests_properties(fate_native_vulkan_static_scene_texture PROPERTIES TIMEOUT 30 LABELS graphics)
+        add_test(NAME fate_native_vulkan_static_texture_mips
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/static_scene_texture_test.py"
+                "$<TARGET_FILE:fate_native_scene_viewport_test>" --graphics-mips)
+        set_tests_properties(fate_native_vulkan_static_texture_mips PROPERTIES TIMEOUT 60 LABELS graphics)
         add_test(NAME fate_native_vulkan_cooked_scene_bundle
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_revision_test.py"
                 "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --graphics)
         set_tests_properties(fate_native_vulkan_cooked_scene_bundle PROPERTIES TIMEOUT 60 LABELS graphics)
+        add_test(NAME fate_native_vulkan_doorless_bundle
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_doorless_bundle_test.py"
+                "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --graphics)
+        set_tests_properties(fate_native_vulkan_doorless_bundle PROPERTIES TIMEOUT 120 LABELS graphics)
     endif()
     set_tests_properties(fate_native_vulkan_offscreen fate_native_vulkan_viewport_target fate_native_vulkan_scene_viewport fate_native_vulkan_two_doors
         PROPERTIES TIMEOUT 60 LABELS graphics)
 endif()
 
+# Use the canonical preset files as exact bytes. The editor can initialize
+# a new project even when launched outside a source checkout.
+set(FATE_BUILTIN_FIDELITY_BYTES "")
+foreach(preset IN ITEMS classic-cel bishoujo volumetric-anime)
+    string(REPLACE "-" "_" var "${preset}")
+    foreach(kind IN ITEMS preset ramp)
+        if(kind STREQUAL "preset")
+            set(suffix ".json")
+        else()
+            set(suffix ".ramp.json")
+        endif()
+        set(input "${CMAKE_CURRENT_SOURCE_DIR}/../style/profiles/anime/native-fidelity/${preset}${suffix}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${input}")
+        file(READ "${input}" bytes HEX)
+        string(REGEX REPLACE "(..)" "0x\\1," bytes "${bytes}")
+        string(APPEND FATE_BUILTIN_FIDELITY_BYTES "inline constexpr unsigned char ${var}_${kind}[]{${bytes}};\n")
+    endforeach()
+endforeach()
+configure_file(cmake/native_builtin_fidelity.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/native_builtin_fidelity.h" @ONLY)
+unset(FATE_BUILTIN_FIDELITY_BYTES)
+
 add_library(fate_native_project STATIC
     src/anime_ramp.cpp
     src/native_project.cpp
+    src/native_glb_motion.cpp
     src/native_edit_session.cpp
     src/native_recipe_save.cpp
     src/native_skinned_character.cpp
+    src/native_art_pose_topology.cpp
+    src/native_vrm_spring.cpp
+    src/native_character_spring_pose.cpp
+    src/spring_tip_step.cpp
+    src/native_motion_smear.cpp
+    src/native_smear_attachment.cpp
+    src/native_sprint_burst.cpp
     src/scene_geometry.cpp
 )
-target_include_directories(fate_native_project PUBLIC src)
+target_include_directories(fate_native_project PUBLIC src PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_include_directories(fate_native_project SYSTEM PRIVATE
     "${cgltf_SOURCE_DIR}" "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
-target_link_libraries(fate_native_project PRIVATE picosha2)
+target_link_libraries(fate_native_project PRIVATE picosha2 fate_native_character_motion fate_native_navigation fate_native_garment_contacts)
+add_executable(fate_native_artist_region_test tests/native_artist_region_test.cpp)
+target_include_directories(fate_native_artist_region_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+target_link_libraries(fate_native_artist_region_test PRIVATE fate_native_project)
+add_test(NAME fate_native_artist_region COMMAND fate_native_artist_region_test)
+
+
+if(Python3_Interpreter_FOUND)
+    add_test(NAME fate_native_profile_cadence
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_profile_cadence_test.py")
+    add_test(NAME fate_native_swing_retime_authoring_tool
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/../tools/native_motion/test_retime_swing_phase.py")
+    set_tests_properties(fate_native_swing_retime_authoring_tool PROPERTIES TIMEOUT 15)
+    add_test(NAME fate_native_flight_arc_authoring_tool
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/../tools/native_motion/test_author_flight_arc.py")
+    set_tests_properties(fate_native_flight_arc_authoring_tool PROPERTIES TIMEOUT 15)
+    add_test(NAME fate_native_scene_shadow_profile
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_shadow_profile_test.py"
+            "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    set_tests_properties(fate_native_scene_shadow_profile PROPERTIES TIMEOUT 35)
+    add_executable(fate_native_glb_motion_test tests/native_glb_motion_test.cpp)
+    target_link_libraries(fate_native_glb_motion_test PRIVATE fate_native_project)
+    target_include_directories(fate_native_glb_motion_test SYSTEM PRIVATE
+        "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+    add_test(NAME fate_native_same_rig_glb_motion
+        COMMAND "${CMAKE_COMMAND}" "-DPYTHON=${Python3_EXECUTABLE}"
+        "-DMAKE_FIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/tests/make_same_rig_motion_fixture.py"
+        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/same-rig-motion-fixture"
+        "-DTEST=$<TARGET_FILE:fate_native_glb_motion_test>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_same_rig_motion.cmake")
+endif()
+
+add_executable(fate_native_character_pose_exposure_test tests/character_pose_exposure_test.cpp)
+target_include_directories(fate_native_character_pose_exposure_test PRIVATE src)
+add_test(NAME fate_native_character_pose_exposure COMMAND fate_native_character_pose_exposure_test)
+add_executable(fate_native_actor_hitstop_test tests/actor_hitstop_test.cpp)
+target_include_directories(fate_native_actor_hitstop_test PRIVATE src)
+add_test(NAME fate_native_actor_hitstop COMMAND fate_native_actor_hitstop_test)
+add_executable(fate_native_ribbon_history_test tests/native_ribbon_history_test.cpp)
+target_include_directories(fate_native_ribbon_history_test PRIVATE src)
+add_test(NAME fate_native_ribbon_history COMMAND fate_native_ribbon_history_test)
+add_executable(fate_native_ribbon_exposure_test tests/native_ribbon_exposure_test.cpp)
+target_link_libraries(fate_native_ribbon_exposure_test PRIVATE fate_native_project)
+add_test(NAME fate_native_ribbon_exposure COMMAND fate_native_ribbon_exposure_test)
+add_executable(fate_native_sprint_ribbon_test tests/native_sprint_ribbon_test.cpp)
+target_include_directories(fate_native_sprint_ribbon_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+target_link_libraries(fate_native_sprint_ribbon_test PRIVATE fate_native_project)
+add_test(NAME fate_native_sprint_ribbon COMMAND fate_native_sprint_ribbon_test)
+add_executable(fate_native_impact_frame_test tests/native_impact_frame_test.cpp)
+target_include_directories(fate_native_impact_frame_test PRIVATE src)
+add_test(NAME fate_native_impact_frame COMMAND fate_native_impact_frame_test)
+add_executable(fate_native_practice_contact_test tests/native_practice_contact_test.cpp)
+target_include_directories(fate_native_practice_contact_test PRIVATE src)
+add_test(NAME fate_native_practice_contact COMMAND fate_native_practice_contact_test)
+
+add_executable(fate_native_static_texture_mip_cpu_test tests/static_texture_mips_test.cpp)
+target_include_directories(fate_native_static_texture_mip_cpu_test PRIVATE src)
+add_test(NAME fate_native_static_texture_mip_cpu COMMAND fate_native_static_texture_mip_cpu_test)
+add_executable(fate_native_character_normal_palette_test tests/character_normal_palette_test.cpp)
+target_include_directories(fate_native_character_normal_palette_test PRIVATE src)
+target_link_libraries(fate_native_character_normal_palette_test PRIVATE bx)
+add_test(NAME fate_native_character_normal_palette COMMAND fate_native_character_normal_palette_test)
+add_executable(fate_native_character_bind_position_cache_test tests/character_bind_position_cache_test.cpp)
+target_link_libraries(fate_native_character_bind_position_cache_test PRIVATE fate_native_project)
+add_test(NAME fate_native_character_bind_position_cache COMMAND fate_native_character_bind_position_cache_test)
+
+add_executable(fate_native_sprint_physics_test tests/native_sprint_physics_test.cpp src/physics_world.cpp)
+target_link_libraries(fate_native_sprint_physics_test PRIVATE fate_native_project fate_native_navigation Jolt)
+add_test(NAME fate_native_sprint_physics COMMAND fate_native_sprint_physics_test)
+add_executable(fate_native_player_turn_drive_physics_test tests/native_player_turn_drive_physics_test.cpp src/physics_world.cpp)
+target_link_libraries(fate_native_player_turn_drive_physics_test PRIVATE fate_native_project fate_native_navigation Jolt)
+add_test(NAME fate_native_player_turn_drive_physics COMMAND fate_native_player_turn_drive_physics_test)
+add_executable(fate_native_character_pair_physics_test tests/native_character_pair_physics_test.cpp src/physics_world.cpp)
+target_link_libraries(fate_native_character_pair_physics_test PRIVATE fate_native_project fate_native_navigation Jolt)
+add_test(NAME fate_native_character_pair_physics COMMAND fate_native_character_pair_physics_test)
+add_executable(fate_native_peer_camera_clearance_test tests/native_peer_camera_clearance_test.cpp)
+target_include_directories(fate_native_peer_camera_clearance_test PRIVATE src)
+add_test(NAME fate_native_peer_camera_clearance COMMAND fate_native_peer_camera_clearance_test)
+
+if(Python3_Interpreter_FOUND)
+    add_executable(fate_native_static_scene_texture_test tests/static_scene_texture_test.cpp)
+    target_link_libraries(fate_native_static_scene_texture_test PRIVATE fate_native_project)
+    add_test(NAME fate_native_static_scene_texture
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/static_scene_texture_test.py"
+            "$<TARGET_FILE:fate_native_static_scene_texture_test>")
+    set_tests_properties(fate_native_static_scene_texture PROPERTIES TIMEOUT 20)
+    add_executable(fate_native_prop_collision_test tests/native_prop_collision_test.cpp src/physics_world.cpp)
+    target_link_libraries(fate_native_prop_collision_test PRIVATE fate_native_project fate_native_navigation Jolt)
+    add_test(NAME fate_native_prop_collision
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_prop_collision_test.py"
+            "$<TARGET_FILE:fate_native_prop_collision_test>")
+    set_tests_properties(fate_native_prop_collision PROPERTIES TIMEOUT 25)
+endif()
+# Opt-in real-street fixture (authored CC0 character and locally staged assets).
+add_executable(fate_native_station_crossing_test tests/native_station_crossing_test.cpp src/physics_world.cpp)
+target_link_libraries(fate_native_station_crossing_test PRIVATE fate_native_project fate_native_navigation Jolt)
+set(FATE_NATIVE_STATION_CONTROL "" CACHE FILEPATH "Baseline native project descriptor with visual-only station")
+set(FATE_NATIVE_STATION_TRAVERSABLE "" CACHE FILEPATH "Candidate native project descriptor with station support")
+if(FATE_NATIVE_STATION_CONTROL AND FATE_NATIVE_STATION_TRAVERSABLE)
+    add_test(NAME fate_native_station_crossing COMMAND fate_native_station_crossing_test
+        "${FATE_NATIVE_STATION_CONTROL}" "${FATE_NATIVE_STATION_TRAVERSABLE}")
+    set_tests_properties(fate_native_station_crossing PROPERTIES TIMEOUT 25)
+endif()
+set(FATE_NATIVE_GARDEN_CONTROL "" CACHE FILEPATH "Station project with visual-only garden crossings")
+set(FATE_NATIVE_GARDEN_TRAVERSABLE "" CACHE FILEPATH "Candidate native project descriptor with garden support")
+if(FATE_NATIVE_GARDEN_CONTROL AND FATE_NATIVE_GARDEN_TRAVERSABLE)
+    add_test(NAME fate_native_garden_crossing COMMAND fate_native_station_crossing_test
+        "${FATE_NATIVE_GARDEN_CONTROL}" "${FATE_NATIVE_GARDEN_TRAVERSABLE}" garden)
+    set_tests_properties(fate_native_garden_crossing PROPERTIES TIMEOUT 25)
+endif()
+set(FATE_NATIVE_VISUAL_CONTROL "" CACHE FILEPATH "Verified playable street before a presentation-only asset edit")
+set(FATE_NATIVE_VISUAL_CANDIDATE "" CACHE FILEPATH "Candidate native street with presentation-only asset edits")
+if(FATE_NATIVE_VISUAL_CONTROL AND FATE_NATIVE_VISUAL_CANDIDATE)
+    add_test(NAME fate_native_visual_collision_equivalence COMMAND fate_native_station_crossing_test
+        "${FATE_NATIVE_VISUAL_CONTROL}" "${FATE_NATIVE_VISUAL_CANDIDATE}" visual-equivalent)
+    set_tests_properties(fate_native_visual_collision_equivalence PROPERTIES TIMEOUT 25)
+endif()
+add_executable(fate_native_practice_physics_test tests/native_practice_physics_test.cpp src/physics_world.cpp)
+target_link_libraries(fate_native_practice_physics_test PRIVATE fate_native_project fate_native_navigation Jolt)
+add_test(NAME fate_native_practice_physics COMMAND fate_native_practice_physics_test)
+add_executable(fate_native_player_camera_test tests/native_player_camera_test.cpp src/player_camera.cpp src/physics_world.cpp)
+target_link_libraries(fate_native_player_camera_test PRIVATE fate_native_project fate_native_navigation Jolt SDL3::SDL3)
+add_test(NAME fate_native_player_camera COMMAND fate_native_player_camera_test)
+add_executable(fate_native_sprint_burst_test tests/native_sprint_burst_test.cpp)
+target_link_libraries(fate_native_sprint_burst_test PRIVATE fate_native_project)
+add_test(NAME fate_native_sprint_burst COMMAND fate_native_sprint_burst_test)
+add_executable(fate_native_motion_smear_test tests/native_motion_smear_test.cpp)
+target_link_libraries(fate_native_motion_smear_test PRIVATE fate_native_project)
+add_test(NAME fate_native_motion_smear COMMAND fate_native_motion_smear_test)
+
+add_executable(fate_native_character_secondary_clock_test tests/character_secondary_clock_test.cpp)
+target_include_directories(fate_native_character_secondary_clock_test PRIVATE src)
+add_test(NAME fate_native_character_secondary_clock COMMAND fate_native_character_secondary_clock_test)
+
+add_executable(fate_native_character_spring_pose_test tests/native_character_spring_pose_test.cpp)
+target_link_libraries(fate_native_character_spring_pose_test PRIVATE fate_native_project)
+add_test(NAME fate_native_character_spring_pose COMMAND fate_native_character_spring_pose_test)
+
+add_executable(fate_native_spring_tip_test tests/native_spring_tip_test.cpp)
+target_link_libraries(fate_native_spring_tip_test PRIVATE fate_native_project)
+add_test(NAME fate_native_spring_tip COMMAND fate_native_spring_tip_test)
+add_executable(fate_native_support_foot_test tests/native_support_foot_test.cpp)
+target_link_libraries(fate_native_support_foot_test PRIVATE fate_native_character_motion)
+add_test(NAME fate_native_support_foot COMMAND fate_native_support_foot_test)
+add_executable(fate_native_support_skin_test tests/native_support_skin_test.cpp)
+target_link_libraries(fate_native_support_skin_test PRIVATE fate_native_character_motion)
+add_test(NAME fate_native_support_skin COMMAND fate_native_support_skin_test)
+add_executable(fate_native_stop_swing_clearance_test tests/native_stop_swing_clearance_test.cpp)
+target_link_libraries(fate_native_stop_swing_clearance_test PRIVATE fate_native_character_motion)
+add_test(NAME fate_native_stop_swing_clearance COMMAND fate_native_stop_swing_clearance_test)
+add_executable(fate_native_visual_swing_arc_test tests/native_visual_swing_arc_test.cpp)
+target_link_libraries(fate_native_visual_swing_arc_test PRIVATE fate_native_character_motion)
+add_test(NAME fate_native_visual_swing_arc COMMAND fate_native_visual_swing_arc_test)
+
+add_executable(fate_native_vrm_spring_test tests/native_vrm_spring_test.cpp)
+target_link_libraries(fate_native_vrm_spring_test PRIVATE fate_native_project)
+add_test(NAME fate_native_vrm_spring_import
+    COMMAND fate_native_vrm_spring_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/skinned_triangle.glb")
+
+add_executable(fate_native_art_pose_scale_test tests/native_art_pose_scale_test.cpp)
+target_link_libraries(fate_native_art_pose_scale_test PRIVATE fate_native_character_motion)
+add_test(NAME fate_native_art_pose_scale COMMAND fate_native_art_pose_scale_test)
+add_executable(fate_native_art_scale_guard_test tests/native_art_scale_guard_test.cpp)
+target_link_libraries(fate_native_art_scale_guard_test PRIVATE fate_native_character_motion)
+add_test(NAME fate_native_art_scale_guard COMMAND fate_native_art_scale_guard_test)
+
+add_executable(fate_native_vertex_shadow_bias_test tests/native_vertex_shadow_bias_test.cpp)
+target_link_libraries(fate_native_vertex_shadow_bias_test PRIVATE fate_native_project)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME fate_native_vertex_shadow_bias_import
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_vertex_shadow_bias_test.py"
+            "$<TARGET_FILE:fate_native_vertex_shadow_bias_test>" "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/skinned_triangle.glb")
+endif()
+
+add_executable(fate_native_heading_turn_test tests/native_heading_turn_test.cpp)
+target_include_directories(fate_native_heading_turn_test PRIVATE src)
+add_test(NAME fate_native_heading_turn COMMAND fate_native_heading_turn_test)
+
+add_executable(fate_native_player_turn_drive_test tests/native_player_turn_drive_test.cpp)
+target_include_directories(fate_native_player_turn_drive_test PRIVATE src)
+add_test(NAME fate_native_player_turn_drive COMMAND fate_native_player_turn_drive_test)
+add_executable(fate_native_turn_step_test tests/native_turn_step_test.cpp)
+target_include_directories(fate_native_turn_step_test PRIVATE src)
+add_test(NAME fate_native_turn_step COMMAND fate_native_turn_step_test)
+add_executable(fate_native_turn_layer_test tests/native_turn_layer_test.cpp)
+target_link_libraries(fate_native_turn_layer_test PRIVATE fate_native_character_motion)
+add_test(NAME fate_native_turn_layer COMMAND fate_native_turn_layer_test)
 
 add_executable(fate_native_skinned_character_test tests/skinned_character_test.cpp)
 target_link_libraries(fate_native_skinned_character_test PRIVATE fate_native_project)
 add_test(NAME fate_native_skinned_character_weights COMMAND fate_native_skinned_character_test)
 add_test(NAME fate_native_skinned_character_import
     COMMAND fate_native_skinned_character_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/skinned_triangle.glb")
+if(Python3_Interpreter_FOUND)
+    add_test(NAME fate_native_skinned_character_morph_import
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_character_morph_import_test.py"
+            "$<TARGET_FILE:fate_native_skinned_character_test>" "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/skinned_triangle.glb")
+    add_test(NAME fate_native_vrm_expression_import
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_character_expression_import_test.py"
+            "$<TARGET_FILE:fate_native_skinned_character_test>" "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/skinned_triangle.glb")
+    add_test(NAME fate_native_signed_camera_morph_binding
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_character_camera_morph_test.py"
+            "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    add_test(NAME fate_native_signed_surface_ink
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_surface_ink_project_test.py"
+            "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+endif()
 set(FATE_NATIVE_TEST_SHINO_VRM "" CACHE FILEPATH "Optional pinned CC0 Shino native character acceptance fixture")
 if(FATE_NATIVE_TEST_SHINO_VRM)
     file(SHA256 "${FATE_NATIVE_TEST_SHINO_VRM}" fate_shino_actual)
@@ -315,6 +611,15 @@ if(FATE_NATIVE_TEST_SHINO_VRM)
     add_test(NAME fate_native_skinned_character_shino
         COMMAND fate_native_skinned_character_test "${FATE_NATIVE_TEST_SHINO_VRM}" --pinned-shino)
 endif()
+
+add_executable(fate_native_static_geometry_placement_test tests/static_geometry_placement_test.cpp)
+target_link_libraries(fate_native_static_geometry_placement_test PRIVATE fate_native_project)
+add_test(NAME fate_native_static_geometry_placement_test COMMAND fate_native_static_geometry_placement_test)
+
+add_executable(fate_native_empty_project_test tests/empty_project_test.cpp)
+target_link_libraries(fate_native_empty_project_test PRIVATE fate_native_project)
+add_test(NAME fate_native_editor_empty_project
+    COMMAND fate_native_empty_project_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 add_executable(fate_native_editor_test tests/edit_session_test.cpp)
 target_link_libraries(fate_native_editor_test PRIVATE fate_native_project)
@@ -341,11 +646,32 @@ add_test(NAME fate_native_editor_save
         "-DTEST=$<TARGET_FILE:fate_native_editor_save_test>" "-DRUNTIME=$<TARGET_FILE:fate_native_room>"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_edit_save.cmake")
 
+find_package(Threads REQUIRED)
+add_executable(fate_native_actor_prepare_policy_test tests/native_actor_prepare_policy_test.cpp)
+target_include_directories(fate_native_actor_prepare_policy_test PRIVATE src)
+add_test(NAME fate_native_actor_prepare_policy COMMAND $<TARGET_FILE:fate_native_actor_prepare_policy_test>)
+
+add_executable(fate_native_frame_cost_test tests/native_frame_cost_test.cpp)
+target_include_directories(fate_native_frame_cost_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+add_test(NAME fate_native_frame_cost COMMAND $<TARGET_FILE:fate_native_frame_cost_test>)
+add_executable(fate_native_stereo_inspection_camera_test tests/stereo_inspection_camera_test.cpp)
+target_include_directories(fate_native_stereo_inspection_camera_test PRIVATE src)
+add_test(NAME fate_native_stereo_inspection_camera COMMAND fate_native_stereo_inspection_camera_test)
+
+add_executable(fate_native_editor_light_test tests/edit_actor_light_test.cpp)
+target_link_libraries(fate_native_editor_light_test PRIVATE fate_native_project)
+add_test(NAME fate_native_editor_actor_light_save
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/editor-light-save-fixture"
+    "-DTEST=$<TARGET_FILE:fate_native_editor_light_test>" "-DRUNTIME=$<TARGET_FILE:fate_native_room>"
+    "-DVERIFY_ACTOR_LIGHT=ON" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_edit_save.cmake")
+
 target_include_directories(fate_native_room SYSTEM PRIVATE
     "${cgltf_SOURCE_DIR}" "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 
 target_link_libraries(fate_native_room
     PRIVATE
+        Threads::Threads
         SDL3::SDL3
         bgfx
         bimg
@@ -449,21 +775,22 @@ if(FATE_NATIVE_SHADER_PROFILE)
     set(FATE_NATIVE_METAL_PROBE_DIR "${CMAKE_CURRENT_BINARY_DIR}/shader-probe/metal")
     include(native_shader_headers.cmake)
     set(FATE_NATIVE_GEOMETRY_HEADERS)
-    foreach(shader IN ITEMS vs_geometry fs_geometry vs_outline fs_outline)
+    foreach(shader IN ITEMS vs_geometry fs_geometry vs_static_texture fs_static_texture vs_scene_shadow_depth fs_scene_shadow_depth vs_scene_shadow_flat fs_scene_shadow_flat vs_scene_shadow_texture fs_scene_shadow_texture vs_outline fs_outline vs_motion_smear fs_motion_smear vs_sprint_ribbon fs_sprint_ribbon vs_scene_resolve fs_scene_resolve)
         fate_native_shader_header(output "${shader}" "${FATE_NATIVE_SHADER_SOURCE_DIR}/${shader}.sc"
-            "${FATE_NATIVE_SHADER_VARYING}" INCLUDE_DIRS "${FATE_SHARED_RAMP_DIR}"
-            DEPENDS "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl")
+            "${FATE_NATIVE_SHADER_VARYING}" INCLUDE_DIRS "${FATE_SHARED_RAMP_DIR}" "${FATE_NATIVE_SHADER_SOURCE_DIR}"
+            DEPENDS "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl"
+                "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateStaticLight.sh" "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateSceneShadow.sh")
         list(APPEND FATE_NATIVE_GEOMETRY_HEADERS "${output}")
     endforeach()
     add_custom_target(fate_native_geometry_shaders DEPENDS ${FATE_NATIVE_GEOMETRY_HEADERS})
     set(FATE_NATIVE_CHARACTER_HEADERS)
-    foreach(shader IN ITEMS vs_character fs_character vs_actor_outline fs_actor_outline)
+    foreach(shader IN ITEMS vs_character fs_character vs_actor_outline fs_actor_outline vs_actor_cast_shadow fs_actor_cast_shadow)
         set(character_shaders "${FATE_NATIVE_SHADER_SOURCE_DIR}/character")
         fate_native_shader_header(output "${shader}" "${character_shaders}/${shader}.sc"
             "${character_shaders}/varying.def.sc" INCLUDE_DIRS "${FATE_SHARED_RAMP_DIR}"
             DEPENDS "${character_shaders}/FateCameraCorrective.sh" "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl"
                 "${FATE_SHARED_RAMP_DIR}/FateCharacterDetail.hlsl" "${FATE_SHARED_RAMP_DIR}/FateFaceSdf.hlsl"
-                "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl")
+                "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl" "${FATE_SHARED_RAMP_DIR}/FateSurfaceInk.hlsl")
         list(APPEND FATE_NATIVE_CHARACTER_HEADERS "${output}")
     endforeach()
     target_sources(fate_native_scene_renderer PRIVATE ${FATE_NATIVE_CHARACTER_HEADERS})
@@ -485,13 +812,128 @@ if(FATE_NATIVE_SHADER_PROFILE)
             VERBATIM)
     endif()
 
+    add_executable(fate_native_presentation_overlay_test tests/native_presentation_overlay_test.cpp)
+    target_include_directories(fate_native_presentation_overlay_test PRIVATE src)
+    add_test(NAME fate_native_presentation_overlay COMMAND fate_native_presentation_overlay_test)
     target_sources(fate_native_room PRIVATE src/native_editor.cpp src/editor_play.cpp)
     target_link_libraries(fate_native_room PRIVATE fate_native_editor_workspace fate_native_editor_input)
     target_compile_definitions(fate_native_room PRIVATE FATE_NATIVE_EDITOR)
+    add_custom_target(fate_native_export_tool
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:fate_native_room>"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/stage_native_project.py"
+            "$<TARGET_FILE_DIR:fate_native_room>/stage_native_project.py"
+        VERBATIM)
+    add_dependencies(fate_native_room fate_native_export_tool)
+    if(Python3_Interpreter_FOUND AND UNIX)
+        add_executable(fate_native_editor_export_test tests/editor_export_test.cpp)
+        target_link_libraries(fate_native_editor_export_test PRIVATE fate_native_editor_workspace)
+        add_dependencies(fate_native_editor_export_test fate_native_room)
+        add_test(NAME fate_native_editor_export
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_editor_export_test.py"
+                "$<TARGET_FILE:fate_native_editor_export_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+        set_tests_properties(fate_native_editor_export PROPERTIES TIMEOUT 120)
+    endif()
     if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
+        fate_native_shader_header(depth_probe "fs_npr_depth_probe"
+            "${FATE_NATIVE_SHADER_SOURCE_DIR}/fs_npr_depth_probe.sc" "${FATE_NATIVE_SHADER_VARYING}")
+        add_executable(fate_native_npr_occluder_depth_test tests/native_npr_occluder_depth_test.cpp ${depth_probe})
+        add_dependencies(fate_native_npr_occluder_depth_test fate_native_geometry_shaders)
+        target_include_directories(fate_native_npr_occluder_depth_test PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
+        target_link_libraries(fate_native_npr_occluder_depth_test PRIVATE fate_native_scene_renderer)
+        add_test(NAME fate_native_vulkan_npr_occluder_depth COMMAND fate_native_npr_occluder_depth_test)
+        set_tests_properties(fate_native_vulkan_npr_occluder_depth PROPERTIES TIMEOUT 30 LABELS graphics)
+        add_executable(fate_native_scene_shadow_test tests/native_scene_shadow_test.cpp)
+        target_link_libraries(fate_native_scene_shadow_test PRIVATE fate_native_scene_renderer)
+        add_test(NAME fate_native_vulkan_scene_shadow COMMAND fate_native_scene_shadow_test)
+        add_test(NAME fate_native_vulkan_receiver_plane COMMAND fate_native_scene_shadow_test --receiver-plane)
+        set_tests_properties(fate_native_vulkan_receiver_plane PROPERTIES TIMEOUT 60 LABELS graphics)
+        add_test(NAME fate_native_vulkan_actor_cast_shadow COMMAND fate_native_scene_shadow_test --actor-fixture)
+        add_test(NAME fate_native_vulkan_far_actor_cast_shadow COMMAND fate_native_scene_shadow_test --far-actor-fixture)
+        set_tests_properties(fate_native_vulkan_far_actor_cast_shadow PROPERTIES TIMEOUT 60 LABELS graphics)
+        set(FATE_NATIVE_MOOD_PROJECT "" CACHE FILEPATH "Licensed dressed street with signed actor and scene moods")
+        if(FATE_NATIVE_MOOD_PROJECT)
+            add_test(NAME fate_native_vulkan_street_mood_pixels COMMAND fate_native_scene_shadow_test
+                --scene-moods "${FATE_NATIVE_MOOD_PROJECT}" "${CMAKE_CURRENT_BINARY_DIR}/street-mood-pixels")
+            set_tests_properties(fate_native_vulkan_street_mood_pixels PROPERTIES TIMEOUT 120 LABELS graphics)
+            add_test(NAME fate_native_vulkan_street_mood_orbit COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_street_moods_test.py" "$<TARGET_FILE:fate_native_room>"
+                "${FATE_NATIVE_MOOD_PROJECT}")
+            set_tests_properties(fate_native_vulkan_street_mood_orbit PROPERTIES TIMEOUT 360 LABELS graphics)
+        endif()
+
+        set(FATE_NATIVE_IDLE_AIR_CONTROL "" CACHE FILEPATH "Street project with original duplicate Idle/Air placeholder")
+        set(FATE_NATIVE_IDLE_AIR_CANDIDATE "" CACHE FILEPATH "Same project with CC0 authored Idle/Air")
+        if(FATE_NATIVE_IDLE_AIR_CONTROL AND FATE_NATIVE_IDLE_AIR_CANDIDATE)
+            add_test(NAME fate_native_vulkan_street_idle_air COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/verify_street_idle_air.py" "$<TARGET_FILE:fate_native_room>"
+                "${FATE_NATIVE_IDLE_AIR_CONTROL}" "${FATE_NATIVE_IDLE_AIR_CANDIDATE}" "-")
+            set_tests_properties(fate_native_vulkan_street_idle_air PROPERTIES TIMEOUT 480 LABELS graphics)
+        endif()
+        set_tests_properties(fate_native_vulkan_actor_cast_shadow PROPERTIES TIMEOUT 60 LABELS graphics)
+        set_tests_properties(fate_native_vulkan_scene_shadow PROPERTIES TIMEOUT 60 LABELS graphics)
+        add_executable(fate_native_npr_stencil_test tests/native_npr_stencil_test.cpp)
+        add_dependencies(fate_native_npr_stencil_test fate_native_geometry_shaders)
+        target_include_directories(fate_native_npr_stencil_test PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
+        target_link_libraries(fate_native_npr_stencil_test PRIVATE fate_native_scene_renderer)
+        add_test(NAME fate_native_vulkan_npr_stencil_isolation COMMAND fate_native_npr_stencil_test)
+        set_tests_properties(fate_native_vulkan_npr_stencil_isolation PROPERTIES TIMEOUT 30 LABELS graphics)
         add_test(NAME fate_native_vulkan_editor_play
             COMMAND fate_native_room --smoke-editor-play "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
         set_tests_properties(fate_native_vulkan_editor_play PROPERTIES TIMEOUT 60 LABELS graphics)
+        if(Python3_Interpreter_FOUND)
+            add_executable(fate_native_editor_bind_character_test tests/editor_bind_character_test.cpp)
+            target_link_libraries(fate_native_editor_bind_character_test PRIVATE fate_native_project)
+            add_test(NAME fate_native_vulkan_editor_bind_character
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_editor_bind_character_test.py"
+                    "$<TARGET_FILE:fate_native_editor_bind_character_test>" "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+            set_tests_properties(fate_native_vulkan_editor_bind_character PROPERTIES TIMEOUT 90 LABELS graphics)
+            add_test(NAME fate_native_vulkan_editor_import_character
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_editor_raw_character_test.py"
+                    "$<TARGET_FILE:fate_native_editor_bind_character_test>" "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+            set_tests_properties(fate_native_vulkan_editor_import_character PROPERTIES TIMEOUT 90 LABELS graphics)
+            set(FATE_NATIVE_TEST_FUMIRIYA_VRM "" CACHE FILEPATH "Pinned CC0 second VRM rig")
+            set(FATE_NATIVE_TEST_RETARGET_WALK "" CACHE FILEPATH "Pinned CC0 Mesh2Motion source Walk GLB")
+            set(FATE_NATIVE_TEST_MESHOPT_DECODER "" CACHE FILEPATH "Local meshoptimizer decoder shared library")
+            if(FATE_NATIVE_TEST_FUMIRIYA_VRM AND FATE_NATIVE_TEST_RETARGET_WALK AND FATE_NATIVE_TEST_MESHOPT_DECODER)
+                if(NOT FATE_NATIVE_TEST_SHINO_VRM OR NOT FATE_NATIVE_TEST_SHINO_WALK)
+                    message(FATAL_ERROR "Motion reuse acceptance requires the pinned Shino rig and reference Walk")
+                endif()
+                add_test(NAME fate_native_vulkan_editor_motion_reuse
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_editor_motion_reuse_test.py"
+                        "$<TARGET_FILE:fate_native_editor_bind_character_test>" "$<TARGET_FILE:fate_native_room>"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/.." "${FATE_NATIVE_TEST_SHINO_VRM}" "${FATE_NATIVE_TEST_FUMIRIYA_VRM}"
+                        "${FATE_NATIVE_TEST_RETARGET_WALK}" "${FATE_NATIVE_TEST_MESHOPT_DECODER}" "${FATE_NATIVE_TEST_SHINO_WALK}")
+                set_tests_properties(fate_native_vulkan_editor_motion_reuse PROPERTIES TIMEOUT 240 LABELS graphics)
+                add_test(NAME fate_native_vulkan_player_sole_trace
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_editor_motion_reuse_test.py"
+                        "$<TARGET_FILE:fate_native_editor_bind_character_test>" "$<TARGET_FILE:fate_native_room>"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/.." "${FATE_NATIVE_TEST_SHINO_VRM}" "${FATE_NATIVE_TEST_FUMIRIYA_VRM}"
+                        "${FATE_NATIVE_TEST_RETARGET_WALK}" "${FATE_NATIVE_TEST_MESHOPT_DECODER}" "${FATE_NATIVE_TEST_SHINO_WALK}" --sole-trace)
+                set_tests_properties(fate_native_vulkan_player_sole_trace PROPERTIES TIMEOUT 240 LABELS graphics)
+                add_test(NAME fate_native_vulkan_support_skin_ab
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_editor_motion_reuse_test.py"
+                        "$<TARGET_FILE:fate_native_editor_bind_character_test>" "$<TARGET_FILE:fate_native_room>"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/.." "${FATE_NATIVE_TEST_SHINO_VRM}" "${FATE_NATIVE_TEST_FUMIRIYA_VRM}"
+                        "${FATE_NATIVE_TEST_RETARGET_WALK}" "${FATE_NATIVE_TEST_MESHOPT_DECODER}" "${FATE_NATIVE_TEST_SHINO_WALK}" --support-trace)
+                set_tests_properties(fate_native_vulkan_support_skin_ab PROPERTIES TIMEOUT 360 LABELS graphics)
+                add_test(NAME fate_native_vulkan_held_support_skin_ab
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_editor_motion_reuse_test.py"
+                        "$<TARGET_FILE:fate_native_editor_bind_character_test>" "$<TARGET_FILE:fate_native_room>"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/.." "${FATE_NATIVE_TEST_SHINO_VRM}" "${FATE_NATIVE_TEST_FUMIRIYA_VRM}"
+                        "${FATE_NATIVE_TEST_RETARGET_WALK}" "${FATE_NATIVE_TEST_MESHOPT_DECODER}" "${FATE_NATIVE_TEST_SHINO_WALK}" --held-support-trace)
+                set_tests_properties(fate_native_vulkan_held_support_skin_ab PROPERTIES TIMEOUT 360 LABELS graphics)
+                add_test(NAME fate_native_vulkan_visual_walk_stride_ab
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_editor_motion_reuse_test.py"
+                        "$<TARGET_FILE:fate_native_editor_bind_character_test>" "$<TARGET_FILE:fate_native_room>"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/.." "${FATE_NATIVE_TEST_SHINO_VRM}" "${FATE_NATIVE_TEST_FUMIRIYA_VRM}"
+                        "${FATE_NATIVE_TEST_RETARGET_WALK}" "${FATE_NATIVE_TEST_MESHOPT_DECODER}" "${FATE_NATIVE_TEST_SHINO_WALK}" --stride-trace)
+                set_tests_properties(fate_native_vulkan_visual_walk_stride_ab PROPERTIES TIMEOUT 360 LABELS graphics)
+            endif()
+            add_test(NAME fate_native_vulkan_editor_doorless_play
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_editor_doorless_play_test.py"
+                    "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+            set_tests_properties(fate_native_vulkan_editor_doorless_play PROPERTIES TIMEOUT 60 LABELS graphics)
+        endif()
         if(FATE_NATIVE_TEST_SHINO_VRM)
             add_test(NAME fate_native_vulkan_editor_actor_light
                 COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
@@ -535,6 +977,43 @@ if(FATE_NATIVE_SHADER_PROFILE)
             endif()
             add_executable(fate_native_character_render_test tests/native_character_render_test.cpp)
             target_link_libraries(fate_native_character_render_test PRIVATE fate_native_scene_renderer fate_native_character_motion)
+            add_executable(fate_native_edit_clip_smear_test tests/edit_clip_smear_test.cpp)
+            target_link_libraries(fate_native_edit_clip_smear_test PRIVATE fate_native_project)
+            add_test(NAME fate_native_clip_smear_authoring
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-clip-smear-authoring"
+                    "-DCLIP_SMEAR_AUTHOR=$<TARGET_FILE:fate_native_edit_clip_smear_test>"
+                    "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_clip_smear_authoring PROPERTIES TIMEOUT 60)
+            add_test(NAME fate_native_vulkan_clip_smear
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-clip-smear"
+                    "-DCLIP_SMEAR_RUNTIME=$<TARGET_FILE:fate_native_room>"
+                    "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_clip_smear PROPERTIES TIMEOUT 75 LABELS graphics)
+            add_test(NAME fate_native_vulkan_authored_clip_hitstop
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-authored-clip-hitstop"
+                    "-DCLIP_HITSTOP_RUNTIME=$<TARGET_FILE:fate_native_room>"
+                    "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_authored_clip_hitstop PROPERTIES TIMEOUT 90 LABELS graphics)
+            add_test(NAME fate_native_vulkan_motion_smear
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-motion-smear"
+                    "-DMOTION_SMEAR_IMAGE=$<TARGET_FILE:fate_native_character_render_test>"
+                    "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_motion_smear PROPERTIES TIMEOUT 60 LABELS graphics)
+            add_test(NAME fate_native_vulkan_sprint_ribbon
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-sprint-ribbon"
+                    "-DSPRINT_RIBBON_IMAGE=$<TARGET_FILE:fate_native_character_render_test>"
+                    "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_sprint_ribbon PROPERTIES TIMEOUT 60 LABELS graphics)
             if(Python3_Interpreter_FOUND)
                 add_test(NAME fate_native_vulkan_look_capture
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
@@ -556,6 +1035,147 @@ if(FATE_NATIVE_SHADER_PROFILE)
                     "-DFACE_FILL=$<TARGET_FILE:fate_native_character_render_test>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             set_tests_properties(fate_native_vulkan_face_fill PROPERTIES TIMEOUT 60 LABELS graphics)
+            if(Python3_Interpreter_FOUND)
+                add_test(NAME fate_native_vulkan_painted_face_shadow
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-painted-face-shadow"
+                        "-DFACE_PAINTED=$<TARGET_FILE:fate_native_character_render_test>"
+                        "-DPYTHON=${Python3_EXECUTABLE}" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_painted_face_shadow PROPERTIES TIMEOUT 90 LABELS graphics)
+            endif()
+
+            add_test(NAME fate_native_character_face_layer_contract
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-face-layer-contract"
+                    "-DFACE_LAYERS=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_character_face_layer_contract PROPERTIES TIMEOUT 60)
+            add_executable(fate_native_edit_face_layers_test tests/edit_face_layers_test.cpp)
+            target_link_libraries(fate_native_edit_face_layers_test PRIVATE fate_native_project)
+            target_include_directories(fate_native_edit_face_layers_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+            add_test(NAME fate_native_character_face_role_authoring
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-face-role-authoring"
+                    "-DFACE_LAYERS=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                    "-DFACE_ROLE_AUTHORING=$<TARGET_FILE:fate_native_edit_face_layers_test>"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_character_face_role_authoring PROPERTIES TIMEOUT 60)
+            add_executable(fate_native_edit_hair_style_test tests/edit_hair_style_test.cpp)
+            target_include_directories(fate_native_edit_hair_style_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+            target_link_libraries(fate_native_edit_hair_style_test PRIVATE fate_native_project)
+            add_test(NAME fate_native_character_hair_style_authoring
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-hair-style-authoring"
+                    "-DHAIR_STYLE_AUTHORING=$<TARGET_FILE:fate_native_edit_hair_style_test>" "-DHAIR_STYLE_RUNTIME=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_character_hair_style_authoring PROPERTIES TIMEOUT 60)
+            add_test(NAME fate_native_vulkan_character_occluder_depth
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-character-occluder-depth"
+                    "-DFACE_LAYERS=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                    "-DFACE_OCCLUDER=$<TARGET_FILE:fate_native_npr_occluder_depth_test>"
+                    "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_character_occluder_depth PROPERTIES TIMEOUT 90 LABELS graphics)
+            add_test(NAME fate_native_vulkan_actor_pair_occlusion
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-pair-occlusion"
+                    "-DFACE_LAYERS=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                    "-DFACE_OCCLUDER=$<TARGET_FILE:fate_native_npr_occluder_depth_test>"
+                    "-DFACE_OCCLUDER_ACTOR_PAIR=ON" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_actor_pair_occlusion PROPERTIES TIMEOUT 90 LABELS graphics)
+            if(FATE_NATIVE_TEST_SHINO_WALK)
+                add_test(NAME fate_native_vulkan_owned_pair_stereo
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-owned-pair-stereo"
+                        "-DFACE_LAYERS=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DFACE_OCCLUDER=$<TARGET_FILE:fate_native_npr_occluder_depth_test>"
+                        "-DFACE_OCCLUDER_ACTOR_STEREO=ON" "-DFIDELITY=1" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_owned_pair_stereo PROPERTIES TIMEOUT 150 LABELS graphics)
+            endif()
+            if(Python3_Interpreter_FOUND)
+                add_test(NAME fate_native_signed_actor_pair_schema
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-pair-schema"
+                        "-DFACE_LAYERS=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DFACE_OCCLUDER=$<TARGET_FILE:fate_native_npr_occluder_depth_test>"
+                        "-DFACE_OCCLUDER_ACTOR_SCHEMA=ON" "-DFACE_SCHEMA_PYTHON=${Python3_EXECUTABLE}"
+                        "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_signed_actor_pair_schema PROPERTIES TIMEOUT 90)
+                add_executable(fate_native_additional_actor_route_test tests/native_additional_actor_route_test.cpp)
+                target_include_directories(fate_native_additional_actor_route_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+                target_link_libraries(fate_native_additional_actor_route_test PRIVATE fate_native_project)
+                add_test(NAME fate_native_additional_actor_route_authoring
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-route-authoring"
+                        "-DFACE_LAYERS=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DFACE_OCCLUDER=$<TARGET_FILE:fate_native_npr_occluder_depth_test>"
+                        "-DFACE_OCCLUDER_ACTOR_ROUTE=ON" "-DFACE_SCHEMA_PYTHON=${Python3_EXECUTABLE}"
+                        "-DFACE_ROUTE_AUTHOR=$<TARGET_FILE:fate_native_additional_actor_route_test>"
+                        "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_additional_actor_route_authoring PROPERTIES TIMEOUT 150)
+                add_executable(fate_native_routed_actor_placement_test tests/native_routed_actor_placement_test.cpp)
+                target_include_directories(fate_native_routed_actor_placement_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+                target_link_libraries(fate_native_routed_actor_placement_test PRIVATE fate_native_project)
+                add_test(NAME fate_native_routed_actor_placement_authoring
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-routed-actor-placement"
+                        "-DFACE_LAYERS=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DFACE_OCCLUDER=$<TARGET_FILE:fate_native_npr_occluder_depth_test>"
+                        "-DFACE_OCCLUDER_ACTOR_ROUTE=ON" "-DFACE_SCHEMA_PYTHON=${Python3_EXECUTABLE}"
+                        "-DFACE_ROUTE_AUTHOR=$<TARGET_FILE:fate_native_routed_actor_placement_test>"
+                        "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_routed_actor_placement_authoring PROPERTIES TIMEOUT 150)
+                add_executable(fate_native_additional_actor_placement_test tests/native_additional_actor_placement_test.cpp)
+                target_link_libraries(fate_native_additional_actor_placement_test PRIVATE fate_native_project)
+                add_test(NAME fate_native_additional_actor_placement_authoring
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-pair-placement"
+                        "-DFACE_LAYERS=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DFACE_OCCLUDER=$<TARGET_FILE:fate_native_npr_occluder_depth_test>"
+                        "-DFACE_OCCLUDER_ACTOR_SCHEMA=ON" "-DFACE_SCHEMA_PYTHON=${Python3_EXECUTABLE}"
+                        "-DFACE_SCHEMA_AUTHOR=$<TARGET_FILE:fate_native_additional_actor_placement_test>"
+                        "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_additional_actor_placement_authoring PROPERTIES TIMEOUT 120)
+            endif()
+            add_test(NAME fate_native_vulkan_face_atlas
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-face-atlas"
+                    "-DFACE_ATLAS=$<TARGET_FILE:fate_native_character_render_test>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_face_atlas PROPERTIES TIMEOUT 60 LABELS graphics)
+            if(FATE_NATIVE_TEST_SHINO_WALK)
+                add_test(NAME fate_native_vulkan_outline_orbit
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-outline-orbit"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DOUTLINE_ORBIT=$<TARGET_FILE:fate_native_character_render_test>"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_outline_orbit PROPERTIES TIMEOUT 120 LABELS graphics)
+                add_test(NAME fate_native_vulkan_outline_preview_eye_depth
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-outline-preview-eye-depth"
+                        "-DFACE_LAYERS=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DFACE_OCCLUDER=$<TARGET_FILE:fate_native_npr_occluder_depth_test>"
+                        "-DFACE_OCCLUDER_DOUBLE_RASTER=ON" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_outline_preview_eye_depth PROPERTIES TIMEOUT 120 LABELS graphics)
+                add_test(NAME fate_native_vulkan_camera_morph_face_composition
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-camera-morph-face-composition"
+                        "-DFACE_LAYERS=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DFACE_OCCLUDER=$<TARGET_FILE:fate_native_npr_occluder_depth_test>"
+                        "-DFACE_OCCLUDER_MORPH_ORBIT=ON" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_camera_morph_face_composition PROPERTIES TIMEOUT 180 LABELS graphics)
+            endif()
             add_test(NAME fate_native_vulkan_shino_render
                 COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                 "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-render-fixture"
@@ -568,6 +1188,13 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             set(FATE_NATIVE_TEST_SHINO_WALK "" CACHE FILEPATH "Optional offline-retargeted CC0 Mesh2Motion Walk")
             if(FATE_NATIVE_TEST_SHINO_WALK)
+                add_test(NAME fate_native_vulkan_stereo_same_frame
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-stereo-same-frame"
+                        "-DCAMERA_CORRECTIVE=$<TARGET_FILE:fate_native_character_render_test>" "-DSTEREO_PAIR=1"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_stereo_same_frame PROPERTIES TIMEOUT 150 LABELS graphics)
                 add_test(NAME fate_native_camera_corrective_sweep
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-camera-corrective-sweep"
@@ -582,6 +1209,30 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
                         "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_camera_corrective PROPERTIES TIMEOUT 90 LABELS graphics)
+                add_executable(fate_native_camera_guard_authoring_test tests/edit_camera_guard_test.cpp)
+                target_link_libraries(fate_native_camera_guard_authoring_test PRIVATE fate_native_project)
+                add_test(NAME fate_native_camera_guard_authoring
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-camera-guard-authoring"
+                        "-DCAMERA_GUARD_AUTHOR=$<TARGET_FILE:fate_native_camera_guard_authoring_test>"
+                        "-DCAMERA_GUARD_RUNTIME=$<TARGET_FILE:fate_native_room>"
+                        "-DPYTHON=${Python3_EXECUTABLE}" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_camera_guard_authoring PROPERTIES TIMEOUT 90)
+                add_test(NAME fate_native_vulkan_camera_morph_render
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-camera-morph-render"
+                        "-DCAMERA_MORPH_RENDER=$<TARGET_FILE:fate_native_character_render_test>"
+                        "-DPYTHON=${Python3_EXECUTABLE}" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_camera_morph_render PROPERTIES TIMEOUT 90 LABELS graphics)
+                add_test(NAME fate_native_vulkan_camera_corrective_pitch
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-camera-corrective-pitch"
+                        "-DCAMERA_CORRECTIVE=$<TARGET_FILE:fate_native_character_render_test>" "-DCORRECTIVE_PITCH=1"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_camera_corrective_pitch PROPERTIES TIMEOUT 90 LABELS graphics)
                 add_test(NAME fate_native_vulkan_actor_key_light
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-key-light"
@@ -589,6 +1240,13 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
                         "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_actor_key_light PROPERTIES TIMEOUT 75 LABELS graphics)
+                add_test(NAME fate_native_vulkan_editor_spring_preview
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-editor-spring-preview"
+                        "-DEDITOR_SPRING_PREVIEW=$<TARGET_FILE:fate_native_editor_workspace_test>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_editor_spring_preview PROPERTIES TIMEOUT 90 LABELS graphics)
                 add_test(NAME fate_native_vulkan_editor_motion_preview
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-editor-motion-preview"
@@ -604,6 +1262,14 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_shino_walk_coverage PROPERTIES TIMEOUT 60 LABELS graphics)
                 if(Python3_Interpreter_FOUND AND UNIX)
+                    add_executable(fate_native_editor_project_workflow_test tests/editor_project_workflow_test.cpp)
+                    target_link_libraries(fate_native_editor_project_workflow_test PRIVATE fate_native_editor_workspace)
+                    add_dependencies(fate_native_editor_project_workflow_test fate_native_room)
+                    add_test(NAME fate_native_vulkan_editor_project_workflow
+                        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_editor_project_workflow_test.py"
+                            "$<TARGET_FILE:fate_native_editor_project_workflow_test>" "${CMAKE_CURRENT_SOURCE_DIR}/.."
+                            "${FATE_NATIVE_TEST_SHINO_VRM}" "${FATE_NATIVE_TEST_SHINO_WALK}")
+                    set_tests_properties(fate_native_vulkan_editor_project_workflow PROPERTIES TIMEOUT 150 LABELS graphics)
                     add_test(NAME fate_native_bundle_integrity
                         COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                             "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-bundle-integrity"
@@ -665,6 +1331,132 @@ if(FATE_NATIVE_SHADER_PROFILE)
                     "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_shino_walk fate_native_vulkan_player_walk
                     PROPERTIES TIMEOUT 120 LABELS graphics)
+                add_executable(fate_native_edit_player_sprint_test tests/edit_player_sprint_test.cpp)
+                target_include_directories(fate_native_edit_player_sprint_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+                target_link_libraries(fate_native_edit_player_sprint_test PRIVATE fate_native_project)
+                add_test(NAME fate_native_player_sprint_authoring
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-sprint-authoring"
+                        "-DPLAYER_SPRINT_AUTHOR=$<TARGET_FILE:fate_native_edit_player_sprint_test>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_player_sprint_authoring PROPERTIES TIMEOUT 60)
+                add_executable(fate_native_edit_player_turn_test tests/edit_player_turn_test.cpp)
+                target_include_directories(fate_native_edit_player_turn_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+                target_link_libraries(fate_native_edit_player_turn_test PRIVATE fate_native_project)
+                add_test(NAME fate_native_player_turn_authoring
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-turn-authoring"
+                        "-DPLAYER_TURN_AUTHOR=$<TARGET_FILE:fate_native_edit_player_turn_test>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_player_turn_authoring PROPERTIES TIMEOUT 60)
+
+                add_test(NAME fate_native_vulkan_player_sprint_smear
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-sprint-smear"
+                        "-DRUNTIME=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}" "-DPLAYER_SPRINT=1"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_player_sprint_smear PROPERTIES TIMEOUT 150 LABELS graphics)
+                add_test(NAME fate_native_vulkan_player_ribbon
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-ribbon"
+                        "-DRUNTIME=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}" "-DPLAYER_RIBBON=1" "-DFIDELITY=1"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_player_ribbon PROPERTIES TIMEOUT 150 LABELS graphics)
+                add_test(NAME fate_native_vulkan_player_sprint_pose
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-sprint-pose"
+                        "-DRUNTIME=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}" "-DPLAYER_SPRINT=1" "-DPLAYER_SPRINT_POSE=1"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_player_sprint_pose PROPERTIES TIMEOUT 150 LABELS graphics)
+                add_executable(fate_native_edit_practice_target_test tests/edit_practice_target_test.cpp)
+                target_link_libraries(fate_native_edit_practice_target_test PRIVATE fate_native_project)
+                add_test(NAME fate_native_practice_authoring
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-practice-authoring"
+                        "-DPRACTICE_AUTHOR=$<TARGET_FILE:fate_native_edit_practice_target_test>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_practice_authoring PROPERTIES TIMEOUT 60)
+                add_test(NAME fate_native_vulkan_practice_contact
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-practice-contact"
+                        "-DRUNTIME=$<TARGET_FILE:fate_native_room>" "-DPRACTICE_CONTACT=1"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_practice_contact PROPERTIES TIMEOUT 150 LABELS graphics)
+                add_test(NAME fate_native_vulkan_practice_impact
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-practice-impact"
+                        "-DRUNTIME=$<TARGET_FILE:fate_native_room>" "-DPRACTICE_CONTACT=1" "-DPRACTICE_IMPACT=1"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_practice_impact PROPERTIES TIMEOUT 150 LABELS graphics)
+                add_test(NAME fate_native_vulkan_actor_hitstop
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-hitstop"
+                        "-DRUNTIME=$<TARGET_FILE:fate_native_room>" "-DACTOR_HITSTOP=1"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_actor_hitstop PROPERTIES TIMEOUT 120 LABELS graphics)
+                add_test(NAME fate_native_vulkan_actor_hitstop_springs
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-hitstop-springs"
+                        "-DRUNTIME=$<TARGET_FILE:fate_native_room>" "-DACTOR_HITSTOP=1" "-DHITSTOP_SPRINGS=1"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_actor_hitstop_springs PROPERTIES TIMEOUT 120 LABELS graphics)
+                add_test(NAME fate_native_vulkan_character_pose_exposure_in_scene
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-pose-exposure"
+                        "-DRUNTIME=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}" "-DPOSE_EXPOSURE=1"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_character_pose_exposure_in_scene PROPERTIES TIMEOUT 120 LABELS graphics)
+                add_test(NAME fate_native_vulkan_character_secondary_springs_in_scene
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-spring-exposure"
+                        "-DRUNTIME=$<TARGET_FILE:fate_native_room>" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}"
+                        "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}" "-DSPRING_EXPOSURE=1"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_character_secondary_springs_in_scene PROPERTIES TIMEOUT 150 LABELS graphics)
+                add_executable(fate_native_spring_roots_authoring_test tests/edit_spring_roots_test.cpp)
+                target_link_libraries(fate_native_spring_roots_authoring_test PRIVATE fate_native_project)
+                add_test(NAME fate_native_character_spring_roots_authoring
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-spring-roots-authoring"
+                        "-DSPRING_ROOTS_AUTHOR=$<TARGET_FILE:fate_native_spring_roots_authoring_test>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_character_spring_roots_authoring PROPERTIES TIMEOUT 90)
+                add_executable(fate_native_pose_exposure_authoring_test tests/edit_pose_exposure_test.cpp)
+                target_include_directories(fate_native_pose_exposure_authoring_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+                target_link_libraries(fate_native_pose_exposure_authoring_test PRIVATE fate_native_project)
+                add_test(NAME fate_native_pose_exposure_authoring
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-pose-exposure-authoring"
+                        "-DPOSE_EXPOSURE_AUTHOR=$<TARGET_FILE:fate_native_pose_exposure_authoring_test>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_pose_exposure_authoring PROPERTIES TIMEOUT 90)
+                add_test(NAME fate_native_vulkan_character_secondary_springs_image
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-secondary-springs-image"
+                        "-DSPRING_EXPOSURE_IMAGE=$<TARGET_FILE:fate_native_character_render_test>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_character_secondary_springs_image PROPERTIES TIMEOUT 90 LABELS graphics)
+                add_test(NAME fate_native_vulkan_character_pose_exposure_image
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-pose-exposure-image"
+                        "-DPOSE_EXPOSURE_IMAGE=$<TARGET_FILE:fate_native_character_render_test>"
+                        "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                        "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_character_pose_exposure_image PROPERTIES TIMEOUT 90 LABELS graphics)
             endif()
             add_executable(fate_native_fidelity_switch_test tests/native_fidelity_switch_test.cpp)
             target_link_libraries(fate_native_fidelity_switch_test PRIVATE fate_native_scene_renderer)
@@ -689,6 +1481,13 @@ if(FATE_NATIVE_SHADER_PROFILE)
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             set_tests_properties(fate_native_vulkan_character_outline_slots PROPERTIES TIMEOUT 60 LABELS graphics)
             if(Python3_Interpreter_FOUND)
+                add_test(NAME fate_native_vulkan_character_outline_vertex_alpha
+                    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-character-outline-vertex-alpha"
+                        "-DVERTEX_LINES=$<TARGET_FILE:fate_native_fidelity_switch_test>"
+                        "-DPYTHON=${Python3_EXECUTABLE}" "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                set_tests_properties(fate_native_vulkan_character_outline_vertex_alpha PROPERTIES TIMEOUT 60 LABELS graphics)
                 add_test(NAME fate_native_vulkan_relocated_package
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                     "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-relocated-package-fixture"
@@ -716,3 +1515,17 @@ else()
     target_compile_options(fate_native_room PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(fate_native_scene_renderer PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+# Native garment solver integration preflight (uses the existing Jolt target).
+add_library(fate_native_jolt_garment STATIC src/native_jolt_garment.cpp src/native_character_cloth.cpp)
+target_link_libraries(fate_native_jolt_garment PUBLIC fate_native_project Jolt PRIVATE bimg_decode bimg bx)
+target_link_libraries(fate_native_room PRIVATE fate_native_jolt_garment)
+if(TARGET fate_native_editor_workspace)
+    target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_jolt_garment)
+endif()
+add_executable(fate_native_garment_authoring_test tests/native_garment_authoring_test.cpp)
+target_link_libraries(fate_native_garment_authoring_test PRIVATE fate_native_jolt_garment)
+add_test(NAME fate_native_garment_authoring_reject_unknown COMMAND fate_native_garment_authoring_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json" --unsupported)
+add_executable(fate_native_jolt_garment_test tests/native_jolt_garment_test.cpp)
+target_link_libraries(fate_native_jolt_garment_test PRIVATE fate_native_jolt_garment fate_native_character_motion bimg_decode bimg bx fate_native_garment_contacts)
+add_test(NAME fate_native_jolt_garment_cpu COMMAND fate_native_jolt_garment_test --self-test)

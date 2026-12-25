@@ -5,6 +5,8 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <memory>
+#include <span>
 
 #include "door_pose.h"
 #include "character_gpu.h"
@@ -12,6 +14,8 @@
 #include "door_use_feedback.h"
 #include "player_camera.h"
 #include "scene_viewport_target.h"
+#include "native_smear_attachment.h"
+#include "native_ribbon_history.h"
 
 struct SceneGeometry;
 
@@ -23,13 +27,105 @@ public:
     SceneRenderer(const SceneRenderer&) = delete;
     SceneRenderer& operator=(const SceneRenderer&) = delete;
 
-    bool Initialize(const SceneGeometry& geometry, bool verify_pixels);
+    bool Initialize(const SceneGeometry& geometry, bool verify_pixels, bool allow_empty = false);
     void Submit(int width, int height, bool draw_window);
     // Submit the same scene to a panel-owned render target. Sample the returned
     // borrowed color in a later view, once per frame; do not resize/destroy the
     // target between scene submission and the consumer's submission.
     static constexpr bgfx::ViewId viewport_view = 3;
-    bgfx::TextureHandle SubmitViewport(SceneViewportTarget& target, std::uint32_t width, std::uint32_t height);
+    // The editor can request 2x rasterization while keeping single-sample depth.
+    // The caller resolves to the original logical size only if the target is 2x.
+    bgfx::TextureHandle SubmitViewport(SceneViewportTarget& target, std::uint32_t width, std::uint32_t height,
+        bool supersample_preview = false,
+        std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations = nullptr,
+        bool runtime_request = false);
+    // Explicit bounded two-instance preview. Caller owns the independent second
+    // GPU instance and its immutable asset/pose for this frame; no project binding yet.
+    struct ActorPairSubmission
+    {
+        CharacterGpu* actor{};
+        std::array<float,3> position{};
+        float yaw{};
+        bool reveal=true;
+        bool casts_shadow=true;
+    };
+    static constexpr bgfx::ViewId actor_pair_scene_view=15;
+    // Owned instance for original scene viewport. Asset lifetime remains with
+    // the project, and its pose/exposure are independent of the primary.
+    bool SetAdditionalActor(const SkinnedCharacter& asset,std::array<float,3> position,float yaw);
+    bool SetAdditionalActorPose(std::span<const CharacterMatrix> pose);
+    bool SetAdditionalActorPoseExpression(std::span<const CharacterMatrix> pose,std::span<const CharacterExpressionAmount> mix);
+    bool SetAdditionalActorGarmentSimulation(std::size_t contact,std::span<const std::array<float,3>> positions);
+    const auto& AdditionalActorGarmentContactResults() const {return additional_actor_->GarmentContactResults();}
+    bool PlaceAdditionalActor(std::array<float,3> position,float yaw);
+    std::optional<std::array<std::vector<CharacterGpu::PeerGarmentContact>,2>> MeasurePairGarmentContacts() const
+    {
+        if(!draw_character_||!additional_actor_)return {};
+        auto a=character_.MeasurePeerGarmentContacts(*additional_actor_,character_position_,character_yaw_,
+            additional_binding_.position,additional_binding_.yaw);
+        auto b=additional_actor_->MeasurePeerGarmentContacts(character_,additional_binding_.position,additional_binding_.yaw,
+            character_position_,character_yaw_);
+        if(!a||!b)return {};
+        return std::array{std::move(*a),std::move(*b)};
+    }
+    // Synthetic placement of the actual published geometry used only to prove
+    // sensitivity of the audit. No scene, renderer or physics state changes.
+    std::optional<std::array<std::vector<CharacterGpu::PeerGarmentContact>,2>>
+    MeasurePairGarmentPositiveControl(float relative_x,float relative_z,float relative_yaw) const
+    {
+        if(!draw_character_||!additional_actor_)return {};
+        auto position=character_position_;
+        position[0]+=relative_x;position[2]+=relative_z;
+        const auto yaw=character_yaw_+relative_yaw;
+        auto a=character_.MeasurePeerGarmentContacts(*additional_actor_,character_position_,character_yaw_,position,yaw);
+        auto b=additional_actor_->MeasurePeerGarmentContacts(character_,position,yaw,character_position_,character_yaw_);
+        if(!a||!b)return {};
+        return std::array{std::move(*a),std::move(*b)};
+    }
+    bool AdditionalActorSubmissionFailed() const {return additional_submission_failed_;}
+    void SetAdditionalActorExposure(std::array<float,3> rgb);
+    bool HasAdditionalActor() const {return bool(additional_actor_);}
+    bgfx::TextureHandle SubmitActorPairViewport(SceneViewportTarget& target,
+        std::uint16_t width,std::uint16_t height,const ActorPairSubmission& secondary,
+        bool primary_reveal=true);
+    // Two eyes submitted to distinct views in the SAME graphics frame.
+    // Pose, camera-derived deformation center and static/actor shadows are
+    // shared; each eye owns separate color/stencil/hard-depth attachments.
+    static constexpr std::array<bgfx::ViewId,2> stereo_scene_views{9,11};
+    static constexpr std::array<bgfx::ViewId,2> stereo_occluder_views{8,10};
+    std::optional<std::array<bgfx::TextureHandle,2>> SubmitStereoInspectionPair(
+        std::array<SceneViewportTarget,2>& targets,const CameraPlacement& observer,
+        std::uint16_t width,std::uint16_t height,float ipd=.064F,float raster_scale=1.F);
+    // GPU-composited side-by-side observer preview, not an XR headset API.
+    // Uses the same pose and shared correction in one graphics frame.
+    bool SubmitStereoInspectionWindow(int width,int height,const CameraPlacement& observer);
+    bool SupportsSupersampledViewport() const;
+    bool RuntimeSupersampling() const { return runtime_supersample_; }
+    // Native 2x raster + single-sample stencil, GPU-resolved to linear RGBA.
+    // Returns invalid on any unsupported or allocation failure; never mislabels 1x.
+    bgfx::TextureHandle SubmitResolvedViewport(SceneViewportTarget& raster,SceneViewportTarget& output,
+        std::uint16_t width,std::uint16_t height,
+        std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations=nullptr);
+    static constexpr bgfx::ViewId resolve_view=4;
+    // Render only hard participants of the current pose and camera: opaque
+    // world and actor, alpha-tested hair except explicitly tagged front bangs.
+    // A foreign actor is a full occluder, including its own tagged bangs.
+    // Reserved for a caller-owned earlier view and 1x matching dimensions.
+    // A subsequent view must sample the borrowed depth, not attach it.
+    bgfx::TextureHandle SubmitCharacterOccluderDepth(bgfx::ViewId earlier_view,
+        SceneViewportTarget& target,std::uint32_t width,std::uint32_t height,
+        const CharacterGpu::CameraGeometry* geometry = nullptr, bool include_actor_bangs = false);
+    struct ViewportPick
+    {
+        enum class Kind { Door, StaticInstance };
+        Kind kind;
+        std::size_t index;
+    };
+    // One finite top-left-normalized viewport ray. A nearer environment face
+    // occludes selectable geometry. Skinned meshes/outlines are not in this query.
+    std::optional<ViewportPick> PickViewportObject(const SceneGeometry& geometry,
+        std::span<const std::size_t> static_triangle_starts,
+        std::uint16_t width, std::uint16_t height, float x, float y) const;
     // Top-left normalized coordinates in the displayed viewport image.
     // Authoring pick tests rigid room triangles and rendered door boxes, not skinned meshes or outlines.
     std::optional<std::size_t> PickViewportDoor(const SceneGeometry& geometry,
@@ -42,10 +138,42 @@ public:
     // The project owns the immutable character until the scene is released.
     bool SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player = false);
     void PlaceCharacter(std::array<float,3> position, float yaw);
-    bool SetCharacterPose(std::span<const CharacterMatrix> pose);
+    // Non-persistent comparison overlay; leaves all authored style selections intact.
+    void SetPlainCharacterPresentation(bool enabled) { plain_character_presentation_ = enabled; }
+    void SetCharacterImpact(float amount) { character_.SetImpactFrame(amount); }
+    bool SetCharacterPose(std::span<const CharacterMatrix> pose,bool preserve_garment_exposure=false,bool ordinary_garment_hem=false);
+    bool SetCharacterGarmentSimulation(std::size_t contact,std::span<const std::array<float,3>> positions)
+    {return draw_character_ && character_.SetGarmentSimulation(contact,positions);}
+    const auto& CharacterGarmentContactResults() const {return character_.GarmentContactResults();}
+    const auto& CharacterGarmentHemResults() const {return character_.GarmentHemResults();}
+    const auto& CharacterGarmentLayerResults() const {return character_.GarmentLayerResults();}
+    auto MeasureCharacterGarmentLimbContacts(std::span<const std::uint32_t> roots) const
+    {return character_.MeasureGarmentLimbContacts(roots);}
+    bool AcceptCharacterArtPoseScale(std::span<const CharacterMatrix> original,std::span<const CharacterMatrix> candidate,
+        std::span<const std::uint32_t> roots,std::string_view* reason=nullptr,
+        std::span<const std::array<float,3>> canonical_cloth_exposure={}) const
+    {return draw_character_&&character_.AcceptArtPoseScale(original,candidate,roots,reason,canonical_cloth_exposure);}
+    auto MeasureCharacterGarmentHem(std::size_t contact) const {return character_.MeasureGarmentHem(contact);}
+    bool SetCharacterExpressionMix(std::span<const CharacterExpressionAmount> mix);
+    bool SetCharacterPoseExpression(std::span<const CharacterMatrix> pose,std::span<const CharacterExpressionAmount> mix,
+        bool preserve_garment_exposure=false,bool ordinary_garment_hem=false);
+    // The effects producer submits only a valid current presentation sample.
+    // Passing no sample clears it; this API never derives motion from a camera.
+    bool SetMotionSmear(std::optional<NativeSmearExposure::Sample> sample,float half_width=0.035F,
+        std::array<float,4> paint={0.82F,0.86F,1.F,0.8F});
+    // Headless evidence only: render the same effect without depth to prove
+    // that a zero-pixel production result is genuinely occluded. The native
+    // smoke harness restores this flag before the next actual render.
+    void SetMotionSmearProbeDepthDisabled(bool disabled) { smear_probe_depth_disabled_=disabled; }
+    bool SetSprintRibbon(std::span<const NativeRibbonHistory::Vertex> strip);
     void SetCharacterEyeDetailEnabled(bool enabled) { character_eye_detail_enabled_ = enabled; }
     void SetCharacterFaceDetailEnabled(bool enabled) { character_face_detail_enabled_ = enabled; }
     void SetCharacterHairDetailEnabled(bool enabled) { character_hair_detail_enabled_ = enabled; }
+    // Isolates only authored camera morphs (not legacy camera correction or stencil).
+    void SetCharacterCameraMorphEnabled(bool enabled) { character_camera_morph_enabled_ = enabled; }
+    void SetCharacterFaceLayersEnabled(bool enabled) { character_face_layers_enabled_ = enabled; }
+    bool HasCharacterFaceLayers() const { return draw_character_ && (character_.HasFaceLayers() || (additional_actor_ && additional_actor_->HasFaceLayers())); }
+    bool SupportsCharacterFaceLayerPreview() const;
     void SetCharacterTransparencyEnabled(bool enabled) { character_transparency_enabled_ = enabled; }
     bool GapPixelsVerified() const;
     bool DoorPixelsVerified(bool open) const;
@@ -58,36 +186,144 @@ public:
     bool SetPlayerFeet(const std::array<float, 3>& feet);
     void RestartProbe();
     void SetCamera(CameraPlacement camera);
+    const CameraPlacement& CurrentCamera() const {return camera_;}
     void StartPerspectiveProbe();
     bool PerspectivePixelsVerified() const;
     void SetAnimeProfile(const AnimeRampProfile* profile);
     void ApplyFidelity(const NativeFidelityProfile& profile);
+    // Reversible state-machine/cutscene hook. Empty id restores the base character key.
+    bool ApplyActorMood(const NativeFidelityProfile& profile,std::string_view id);
+    // Independent scene-only state and synchronized story mood. An unknown
+    // ID is rejected without changing either light channel.
+    bool ApplySceneMood(const NativeFidelityProfile& profile,std::string_view id);
+    bool ApplyPresentationMood(const NativeFidelityProfile& profile,std::string_view id);
     void SetViewportSamples(unsigned samples) { viewport_samples_ = samples; }
     void SetActorOutlinePreview(const ActorOutlineStyle& style) { actor_outline_style_ = style; }
     bool SetAnimeEnabled(bool enabled);
     void SetRampLightY(float y);
     bool SetRampLightDirection(const std::array<float,3>& direction);
-    bool SetActorKeyLight(std::optional<std::array<float,3>> direction);
+    bool SetActorKeyLight(std::optional<std::array<float,3>> direction,ActorKeySpace space=ActorKeySpace::World);
+    bool SetFaceKeyLight(std::optional<NativeFaceKey> key);
+    // The signed environment profile may request this independently. A
+    // false return reports invalid/unsupported parameters; old presets stay off.
+    bool SetSceneShadowStyle(std::optional<NativeSceneShadowStyle> style);
+    bool SceneShadowsActive() const { return scene_shadow_active_; }
+    bool ActorShadowActive() const { return actor_shadow_active_; }
+    std::uint64_t StaticShadowBuildCount() const {return static_shadow_builds_;}
+    std::uint64_t ActorShadowBuildCount() const {return actor_shadow_builds_;}
+    std::uint64_t PeerShadowBuildCount() const {return peer_shadow_builds_;}
     bool AnimePixelsVerified() const;
     void SetOutlineEnabled(bool enabled);
     bool OutlinePixelsVerified(bool visible) const;
     bool OutlineEnabled() const;
 
 private:
-    void Draw(bgfx::ViewId view, int width, int height, bool has_stencil = false) const;
+    CharacterGpu::CameraGeometry BuildCharacterCameraGeometry(
+        std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations = nullptr) const;
+    bgfx::TextureHandle SubmitActorPairViewportViews(SceneViewportTarget& target,
+        std::uint16_t width,std::uint16_t height,const ActorPairSubmission& secondary,bool primary_reveal,
+        bgfx::ViewId primary_view,bgfx::ViewId secondary_view,bgfx::ViewId scene_view,float raster_scale=1.F,
+        std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations=nullptr);
+    bool SubmitOwnedActorWindow(int width,int height);
+    struct PairDrawContext
+    {
+        const ActorPairSubmission* second{};
+        const CharacterGpu::CameraGeometry* geometry{};
+        bgfx::TextureHandle hard_depth=BGFX_INVALID_HANDLE;
+        bool primary_reveal=true;
+    };
+    void Draw(bgfx::ViewId view, int width, int height, bool has_stencil = false,bool hard_depth_only = false,
+        bgfx::TextureHandle hard_depth = BGFX_INVALID_HANDLE,float outline_raster_scale = 1.F,
+        const CharacterGpu::CameraGeometry* geometry = nullptr, bool include_actor_bangs = false,
+        const PairDrawContext* pair = nullptr) const;
     void ViewMatrices(int width, int height, bool perspective, float* view, float* projection) const;
     bool EnsureBoxMesh();
-    void BindColor(const float* color, const char* semantic, const char* region = "",bool actor = false) const;
-    const std::array<float,3>& ActorLightDirection() const
-    {
-        return actor_light_direction_ ? *actor_light_direction_ : light_direction_;
-    }
+    bool SupportsRuntimeSupersampling() const;
+    bool ResolveScene(bgfx::TextureHandle source,bgfx::FrameBufferHandle output,
+        std::uint16_t width,std::uint16_t height);
+    void SubmitSceneShadow(const ActorPairSubmission* second=nullptr);
+    void SubmitStaticSceneShadow();
+    void SubmitActorShadow(const ActorPairSubmission* second=nullptr);
+    void BindSceneShadow() const;
+    void SubmitSprintRibbon(bgfx::ViewId view) const;
+    void SubmitMotionSmear(bgfx::ViewId view,const std::array<float,3>& eye,bool perspective) const;
+    void BindColor(const float* color,const char* semantic,const char* region="",
+        const std::array<float,3>* actor_direction=nullptr,bool unlit=false) const;
     void DrawOutline(bgfx::ViewId view, int width, int height, const DoorPose& pose,
-        const std::array<float, 3>& half_size) const;
+        const std::array<float, 3>& half_size,float outline_raster_scale) const;
     void DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPose& pose,
         const std::array<float, 3>& half_size, const float* color, const char* semantic) const;
 
     static constexpr std::uint16_t probe_size = 64;
+    struct StaticColorDrawRange
+    {
+        std::uint32_t first{}, count{};
+        std::array<float,4> color{};
+        bgfx::TextureHandle texture=BGFX_INVALID_HANDLE;
+        std::uint32_t sampler{};
+        bool blended=false;
+        bool background=false;
+        bool casts_scene_shadow=true;
+        std::array<float,3> centroid{};
+    };
+    bgfx::ProgramHandle static_texture_program_=BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle scene_shadow_depth_program_=BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle scene_shadow_flat_program_=BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle scene_shadow_texture_program_=BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle scene_shadow_sampler_=BGFX_INVALID_HANDLE, scene_shadow_matrix_=BGFX_INVALID_HANDLE,
+        scene_shadow_params_=BGFX_INVALID_HANDLE,scene_shadow_tint_=BGFX_INVALID_HANDLE,scene_shadow_map_=BGFX_INVALID_HANDLE;
+    SceneViewportTarget scene_shadow_target_;
+    std::optional<NativeSceneShadowStyle> scene_shadow_style_;
+    std::optional<std::array<float,6>> scene_shadow_bounds_;
+    std::array<float,16> scene_shadow_transform_{};
+    float scene_shadow_bias_=0.F;
+    std::optional<std::array<float,3>> scene_shadow_cached_direction_;
+    bool scene_shadow_active_=false;
+    std::uint64_t static_shadow_builds_{};
+    bgfx::UniformHandle actor_shadow_sampler_=BGFX_INVALID_HANDLE,actor_shadow_matrix_=BGFX_INVALID_HANDLE,
+        actor_shadow_map_=BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle peer_shadow_sampler_=BGFX_INVALID_HANDLE,peer_shadow_matrix_=BGFX_INVALID_HANDLE,
+        peer_shadow_map_=BGFX_INVALID_HANDLE;
+    SceneViewportTarget peer_shadow_target_;
+    std::array<float,16> peer_shadow_transform_{};
+    float peer_shadow_bias_{};
+    bool peer_shadow_active_{};
+    SceneViewportTarget actor_shadow_target_;
+    std::array<float,16> actor_shadow_transform_{};
+    float actor_shadow_bias_{};
+    bool actor_shadow_active_{},actor_shadow_warned_{};
+    struct ActorShadowPeerKey
+    {
+        const CharacterGpu* instance;
+        std::array<float,3> root;
+        float yaw;
+        std::uint64_t pose;
+        std::array<float,6> bounds;
+        bool casts;
+        bool operator==(const ActorShadowPeerKey&) const = default;
+    };
+    struct ActorShadowKey
+    {
+        std::array<float,3> light, root;
+        float yaw;
+        std::uint64_t pose;
+        std::optional<ActorShadowPeerKey> peer;
+        bool operator==(const ActorShadowKey&) const = default;
+    };
+    std::optional<ActorShadowKey> actor_shadow_cached_;
+    std::uint64_t actor_shadow_builds_{};
+    struct PeerShadowCacheKey
+    {
+        std::array<float,3> light;
+        ActorShadowPeerKey actor;
+        bool operator==(const PeerShadowCacheKey&) const = default;
+    };
+    std::optional<PeerShadowCacheKey> peer_shadow_cached_;
+    std::uint64_t peer_shadow_builds_{};
+    bgfx::UniformHandle static_albedo_=BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle static_blend_=BGFX_INVALID_HANDLE;
+    std::vector<bgfx::TextureHandle> static_images_;
+    std::vector<StaticColorDrawRange> static_color_draws_;
     bgfx::VertexBufferHandle vertices_ = BGFX_INVALID_HANDLE;
     bgfx::VertexBufferHandle box_vertices_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle geometry_color_ = BGFX_INVALID_HANDLE;
@@ -100,9 +336,19 @@ private:
     bool outline_enabled_ = false;
     ActorOutlineStyle actor_outline_style_;
     unsigned viewport_samples_ = 1;
+    bool runtime_supersample_=false;
+    bool runtime_supersample_warned_=false, runtime_supersample_active_=false, scene_resolve_submitted_=false;
+    bgfx::ProgramHandle scene_resolve_program_=BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle scene_resolve_sampler_=BGFX_INVALID_HANDLE, scene_resolve_size_=BGFX_INVALID_HANDLE;
+    SceneViewportTarget window_supersample_target_;
+    unsigned runtime_resolved_width_{},runtime_resolved_height_{};
     float light_y_ = 0.5F;
     std::array<float,3> light_direction_{0.F,0.5F,0.8660254F};
     std::optional<std::array<float,3>> actor_light_direction_;
+    std::optional<NativeFaceKey> face_key_;
+    std::array<float,3> environment_tint_linear_{1.F,1.F,1.F},sky_tint_linear_{1.F,1.F,1.F};
+    ActorKeySpace actor_light_space_ = ActorKeySpace::World;
+    std::optional<std::array<float,3>> actor_shadow_tint_linear_;
     std::vector<DoorPose> doors_;
     struct DoorPulse
     {
@@ -115,9 +361,36 @@ private:
     bgfx::ProgramHandle outline_program_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle outline_viewport_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle outline_ink_ = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle smear_program_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle smear_head_=BGFX_INVALID_HANDLE, smear_tail_=BGFX_INVALID_HANDLE,
+        smear_side_=BGFX_INVALID_HANDLE, smear_paint_=BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle ribbon_program_ = BGFX_INVALID_HANDLE;
+    std::array<NativeRibbonHistory::Vertex,NativeRibbonHistory::max_vertices> ribbon_;
+    std::uint32_t ribbon_size_{};
+    std::optional<NativeSmearExposure::Sample> motion_smear_;
+    float smear_width_{};
+    bool smear_probe_depth_disabled_{};
+    std::array<float,4> smear_color_{};
     CharacterGpu character_;
     bool draw_character_ = false;
+    bool CanRevealFaceLayers() const;
+    SceneViewportTarget character_occlusion_,window_character_occlusion_;
+    SceneViewportTarget pair_primary_depth_,pair_secondary_depth_;
+    // Explicit owned viewport has separate immutable-for-frame depth attachments.
+    SceneViewportTarget owned_pair_primary_depth_,owned_pair_secondary_depth_;
+    std::unique_ptr<CharacterGpu> additional_actor_;
+    ActorPairSubmission additional_binding_;
+    SceneViewportTarget owned_pair_window_secondary_depth_;
+    bool owned_pair_view_submitted_=false,owned_pair_window_submitted_=false,additional_submission_failed_=false;
+    bool pair_view_submitted_=false;
+    std::array<SceneViewportTarget,2> stereo_character_occlusion_,stereo_peer_occlusion_;
+    bool stereo_owned_pair_submitted_=false;
+    bool stereo_pair_submitted_=false,stereo_composite_submitted_=false;
+    std::array<SceneViewportTarget,2> stereo_window_targets_;
+    bool character_face_layers_enabled_=true;
+    bool character_camera_morph_enabled_=true;
     bool character_transparency_enabled_ = true;
+    bool plain_character_presentation_ = false;
     bool character_eye_detail_enabled_ = true;
     bool character_hair_detail_enabled_ = true;
     bool character_face_detail_enabled_ = true;

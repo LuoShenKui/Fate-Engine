@@ -1,6 +1,12 @@
 #pragma once
 
+#include "native_glb_motion.h"
 #include "native_edit_session.h"
+#include "editor_export.h"
+#include "editor_layout_preferences.h"
+#include "character_pose_exposure.h"
+#include "character_secondary_clock.h"
+#include "native_character_spring_pose.h"
 #include "scene_renderer.h"
 #include "navigation_mesh.h"
 
@@ -11,30 +17,216 @@ class EditorWorkspace
 public:
     explicit EditorWorkspace(NativeEditSession& edit);
     bool Initialize();
+    // Read-only transaction: preserve the current session and viewport on failure.
+    bool OpenProject(const std::filesystem::path& path,std::string& error);
+    // Editor-only state retained across a Play/Stop renderer and window lifetime.
+    // No runtime world data, temporary GPU handles, or in-flight input is copied.
+    struct PresentationState : EditorDockState
+    {
+        struct Orbit { std::array<float,3> center{}; float yaw{},elevation{},range{}; };
+        std::filesystem::path project;
+        std::optional<Orbit> orbit;
+        std::string selected_static;
+        std::array<char,129> hierarchy_filter{};
+        bool route=true,face_layers=true,outline_supersample=false;
+    };
+    PresentationState CapturePresentation() const;
+    bool RestorePresentation(const PresentationState& state);
+    void RestoreDockState(const EditorDockState& state);
     void Draw();
-    bool MayClose() const { return !edit_.IsDirty() || discard_; }
+    bool MayClose() const { return !export_.Running() && (!edit_.IsDirty() || discard_); }
     void RequestClose() { close_requested_ = true; }
     bool PlayRequested() const { return play_; }
     bool CanPlay() const
     {
-        return !editable_doors_.empty() && (!edit_.Project().character_route_goal || !route_preview_.empty());
+        return !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
     CameraPlacement ObservationCamera() const;
+    const std::string& SelectedStaticId() const { return static_selection_; }
     std::optional<float> MotionPreviewTime() const { return motion_ ? std::optional(preview_seconds_) : std::nullopt; }
 private:
+    const NativeActorBinding* RoutedActor() const;
     bool ReloadFromDisk(std::string& error);
+    bool ReplaceProject(NativeEditSession next, std::string& error);
+    void AdoptPreparedProject(NativeEditSession next,std::unique_ptr<SceneRenderer> renderer,
+        std::vector<std::size_t> doors);
+    void DrawNewProject(bool show_button,bool requested);
+    void DrawOpenProject(bool show_button,bool requested);
+    void DrawFirstEnvironment();
+    void DrawSceneAssetPicker();
+    void DrawFirstCharacter();
+    void DrawPlayerSpawn();
+    void DrawFollowCamera();
+    void DrawPlayerFacing();
+    void DrawAssignPlayer();
+    void DrawCookedAssetPicker(std::array<char,1024>& manifest,std::vector<std::string>& choices,
+        const char* hint,const char* browse,const char* popup,bool characters_only);
+    std::array<char,1024> character_manifest_{};
+    std::vector<std::string> character_choices_;
+    std::array<float,3> character_position_{};
+    std::string character_binding_error_;
+    void DrawStaticPlacement();
+    bool SyncStaticGeometry();
+    std::size_t rendered_geometry_revision_{};
+    void DrawSceneHierarchy();
+    void DrawInspector();
+    void ConfigureWorkspaceDock(unsigned int dock);
+    bool dock_initialized_=false;
+    bool dock_layout_wide_=false;
+    bool responsive_layout_=false;
+    int dock_layout_mode_=0;
+    unsigned int scene_dock_=0,hierarchy_dock_=0,inspector_dock_=0;
+    bool hierarchy_open_=false;
+    bool inspector_open_=false,inspector_focus_=false;
+    std::array<char,129> hierarchy_filter_{};
+    bool request_layout_reset_=false;
+    bool preserved_dock_layout_=false;
+    bool restore_panel_states_=false;
+    bool presentation_open_=false,presentation_focus_=false,presentation_restore_headers_=false;
+    bool pending_outline_panel_=false,pending_actor_panel_=false;
+    int restore_side_tab_=0;
+    void DrawExport(bool show_button,bool requested);
+    EditorExport export_;
+    std::array<char,4096> export_root_{}, export_destination_{};
+    std::string export_status_;
+    std::array<float,3> placement_position_{};
+    std::array<float,3> player_spawn_draft_{};
+    FollowCameraSettings follow_camera_draft_{};
+    float player_facing_draft_{};
+    std::string static_selection_;
+    std::string additional_selection_;
+    std::array<float,3> additional_position_draft_{},additional_route_goal_draft_{};
+    float additional_yaw_draft_{};
+    std::string additional_support_actor_;
+    float additional_support_stride_{};
+    std::optional<std::array<SupportSkinChain,2>> additional_support_draft_;
+    std::array<float,3> static_edit_position_{};
+    float static_edit_yaw_{},static_edit_scale_{1.F};
+    std::array<float,3> static_edit_color_{};
+    StaticCollisionBox static_edit_box_{};
+    void FillStaticTransformDraft(const NativeStaticInstance& instance);
+    std::size_t static_inspector_revision_{};
+    enum class ImportRole { Environment, Character, StaticProp };
+    void DrawRawAssetImport(ImportRole role);
+    struct ImportDirectory
+    {
+        struct Choice { std::filesystem::path path; std::string label; bool directory; };
+        std::filesystem::path directory;
+        std::vector<Choice> choices;
+        std::array<char,4096> folder{};
+        std::string error;
+    };
+    static bool ReadImportDirectory(ImportDirectory& form,const std::filesystem::path& directory,bool character,bool project_files=false);
+    static std::optional<std::filesystem::path> DrawImportDirectory(ImportDirectory& form,
+        const std::filesystem::path& selected,bool character,bool project_files=false);
+    struct RawAssetImport
+    {
+        ImportDirectory browser;
+        std::filesystem::path selected;
+        std::array<char,513> name{}, author{}, source{}, license{};
+        std::array<float,3> position{};
+        std::string error;
+        bool commercial{}, redistribution{}, derivatives{}, attribution{true};
+        void SelectFile(const std::filesystem::path& path);
+    };
+    RawAssetImport raw_import_;
+    ImportDirectory project_browser_;
+    std::filesystem::path project_browse_selection_;
+    std::array<char,4096> open_project_path_{};
+    std::string open_project_error_;
+    std::array<char,1024> environment_manifest_{};
+    std::vector<std::string> environment_choices_;
+    std::array<char,1024> new_project_directory_{};
     void RefreshRoutePreview();
     void ToggleObservationCamera();
     void DrawMotionPreview();
-    void DrawActorKeyPreview(const NativeFidelityProfile& active);
+    void ResetMotionSpringPreview();
+    void DrawLocomotionBinding();
+    void DrawPlayerTurnAuthoring();
+    std::array<std::array<char,1024>,2> turn_motion_paths_{};
+    std::vector<std::string> turn_motion_choices_;
+    bool turn_rate_enabled_=false,turn_drive_enabled_=false,turn_pair_enabled_=false;
+    float turn_rate_=900.F,turn_hold_=90.F,turn_release_=15.F;
+    std::string turn_authoring_error_;
+
+    std::array<std::array<char,1024>,3> locomotion_paths_{};
+    std::vector<std::string> locomotion_choices_;
+    std::array<char,1024> sprint_motion_path_{};
+    float locomotion_speed_=2.2F, locomotion_blend_=0.15F;
+    bool locomotion_air_one_shot_=false;
+    std::array<bool,2> locomotion_transition_override_{};
+    std::array<float,2> locomotion_transition_seconds_{.15F,.15F};
+    bool locomotion_entry_phase_override_=false;
+    float locomotion_entry_phase_=0.F;
+    std::string locomotion_error_;
+    void DrawLocalMotionImport(bool blocked, bool allow_sprint);
+    void DrawLocalMotionFilePicker(bool blocked);
+    void ClearLocalMotionCatalog();
+    ImportDirectory local_motion_browser_;
+    std::filesystem::path local_motion_browse_selection_;
+    std::array<char,4096> local_motion_file_{};
+    std::optional<NativeGlbMotionSource> local_motion_source_;
+    int local_motion_clip_=-1, local_motion_slot_=-1;
+    std::string local_motion_status_;
+    int motion_preview_role_=1;
+    void DrawPresentationSettings(bool detached);
+    void DrawActorKeyPreview(const NativeFidelityProfile& active,bool detached);
+    void DrawFaceKeyPreview(const NativeFidelityProfile& active,bool detached);
+    void DrawSceneKeyPreview(const NativeFidelityProfile& active,bool detached);
+    void DrawSceneShadowPreview(const NativeFidelityProfile& active,bool detached);
+    void DrawSceneWind(bool detached);
+    void DrawFaceLayerMaterialEditor();
+    void DrawOutlineMaterialEditor();
+    void DrawCharacterBaseColorEditor();
+    void DrawCharacterFacePaintedShadowEditor();
+    std::string face_paint_slot_,face_paint_error_;
+    bool face_paint_enabled_{};
+    CharacterFacePaintedShadow face_paint_draft_;
+    void DrawCharacterGarmentSolverEditor();
+    std::string garment_solver_slot_,garment_solver_error_;
+    bool garment_solver_physical_{};
+    float garment_solver_excursion_=.22F;
+    JoltFabricMaterial garment_fabric_{};
+    bool garment_waist_guide_{};
+    std::optional<std::vector<std::string>> garment_waist_suggestion_;
+    std::array<char,512> garment_cage_path_{};
+    void DrawCharacterHairStyleEditor();
+    std::string hair_style_slot_,hair_style_error_;
+    NativeEditSession::HairBandStyle hair_style_draft_;
+    std::string color_material_slot_, color_material_error_;
+    bool color_material_enabled_{};
+    std::array<float,3> color_material_draft_{};
+    std::array<char,32> artist_region_draft_{};
+    void DrawCorrectivePitchEditor();
+    void DrawCameraMorphEditor();
+    std::vector<std::pair<std::string,std::vector<std::string>>> camera_morph_slots_;
+    std::vector<std::string> camera_morph_heads_;
+    std::size_t camera_morph_slot_{};
+    std::string camera_morph_error_;
+    bool camera_morph_enabled_{};
+    NativeEditSession::CameraMorphSetting camera_morph_draft_;
+    std::vector<NativeEditSession::CameraMorphSetting> camera_morph_original_;
+    std::size_t camera_morph_binding_{};
+    std::string corrective_pitch_slot_, corrective_pitch_error_;
+    bool corrective_pitch_enabled_{};
+    CharacterCorrectionPitch corrective_pitch_draft_{1.F,1.F};
+    std::vector<std::string> outline_slots_, outline_slots_draft_, outline_slots_original_;
+    std::string outline_material_error_;
+    NativeEditSession::FaceLayerSelection face_layer_draft_;
+    std::string face_layer_error_;
+    std::array<char,512> character_profile_path_{};
+    std::vector<std::string> character_profile_choices_;
+    std::string character_profile_error_;
     struct AxisDrag
     {
         std::size_t step{}, axis{};
         std::array<float,3> original{}, preview{};
         std::array<float,2> mouse_start{}, pixels_per_metre{};
         std::array<float,4> panel{};
+        std::string static_id;
+        std::size_t geometry_revision{};
     };
     std::optional<AxisDrag> drag_;
     struct OrbitPreview
@@ -45,7 +237,32 @@ private:
     };
     std::optional<OrbitPreview> orbit_;
     std::unique_ptr<NativeCharacterMotion> motion_;
+    std::unique_ptr<NativeCharacterSpringPose> motion_preview_springs_;
+    CharacterSecondaryClock motion_preview_spring_clock_;
+    std::optional<CharacterPoseExposure> motion_preview_spring_exposure_;
+    float motion_preview_spring_seconds_=0.F;
     float preview_seconds_=0.F;
+    std::optional<std::vector<std::uint32_t>> pending_spring_roots_;
+    std::optional<NativeClipSmear> draft_clip_smear_;
+    std::optional<NativeClipHitstop> draft_clip_hitstop_;
+    std::optional<NativePracticeHitstop> draft_practice_hitstop_;
+    std::optional<NativeSprintSettings> draft_sprint_;
+    std::optional<NativeActionSmear> unassigned_sprint_smear_;
+    std::array<char,97> smear_node_filter_{};
+    std::vector<std::pair<std::uint32_t,bool>> spring_ui_choices_;
+    std::optional<int> preview_pose_hz_;
+    bool adaptive_pose_draft_loaded_=false,adaptive_pose_enabled_=false,adaptive_pose_swing_refinement_=false,adaptive_pose_stop_refinement_=false;
+    bool adaptive_pose_start_refinement_=false,adaptive_pose_settled_refinement_=false;
+    std::array<std::array<float,2>,2> adaptive_pose_settled_windows_{{{.10F,.20F},{.6F,.7F}}};
+    std::array<int,4> adaptive_pose_rates_{};
+    std::optional<float> pending_base_face_strength_;
+    std::optional<std::array<std::optional<CharacterMotionFacialExpression>,3>> pending_motion_expressions_;
+    std::optional<std::optional<float>> pending_walk_cycle_meters_;
+    std::optional<std::vector<std::array<float,2>>> pending_move_height_curve_;
+    std::optional<std::optional<VisualSwingArcStyle>> pending_move_swing_arc_;
+    std::optional<std::optional<std::array<SupportSkinChain,2>>> pending_walk_support_;
+    std::array<std::array<char,97>,2> walk_contact_node_filters_{};
+    std::optional<float> last_motion_sample_;
     bool preview_playing_=false;
     bool motion_open_=false;
 
@@ -53,6 +270,9 @@ private:
     bool show_route_ = true;
     bool outline_inspector_open_ = false;
     bool actor_light_open_ = false;
+    bool scene_light_open_=false,scene_shadow_open_=false;
+    bool preview_face_layers_ = true;
+    bool preview_outline_supersample_ = false;
     NativeEditSession& edit_;
     SceneViewportTarget viewport_;
     std::unique_ptr<SceneRenderer> scene_;

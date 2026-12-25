@@ -26,15 +26,17 @@ bool AnimationPose::SampleBlend(const ozz::animation::Animation& first, float fi
 {
     if (first.num_tracks() != skeleton_.num_joints() || second.num_tracks() != skeleton_.num_joints()) return false;
     second_weight = std::clamp(second_weight, 0.0F, 1.0F);
-    return SampleWeighted({&first,&second,nullptr},{first_ratio,second_ratio,0},{1.F-second_weight,second_weight,0});
+    return SampleWeighted({&first,&second,nullptr,nullptr},{first_ratio,second_ratio,0,0},{1.F-second_weight,second_weight,0,0});
 }
 
-bool AnimationPose::SampleWeighted(const std::array<const ozz::animation::Animation*, 3>& animations,
-    const std::array<float, 3>& ratios, const std::array<float, 3>& weights)
+bool AnimationPose::SampleWeighted(const std::array<const ozz::animation::Animation*, 4>& animations,
+    const std::array<float, 4>& ratios, const std::array<float, 4>& weights,
+    const ozz::animation::Animation* extra,float extra_ratio,float extra_weight)
 {
-    std::array<ozz::animation::BlendingJob::Layer, 3> layers;
+    if(!std::isfinite(extra_weight)||extra_weight<0||extra_weight>1) return false;
+    std::array<ozz::animation::BlendingJob::Layer, 5> layers;
     std::size_t count = 0;
-    for (std::size_t i = 0; i < layers.size(); ++i)
+    for (std::size_t i = 0; i < animations.size(); ++i)
     {
         if (!std::isfinite(weights[i]) || weights[i] < 0) return false;
         if (weights[i] == 0) continue;
@@ -47,7 +49,17 @@ bool AnimationPose::SampleWeighted(const std::array<const ozz::animation::Animat
         sampler.output = {poses_[i].data(), poses_[i].size()};
         if (!sampler.Run()) return false;
         layers[count].transform = sampler.output;
-        layers[count++].weight = weights[i];
+        layers[count++].weight = extra_weight>0?weights[i]*(1.F-extra_weight):weights[i];
+    }
+    if(extra_weight>0)
+    {
+        if(!extra||extra->num_tracks()!=skeleton_.num_joints()||
+            !std::isfinite(extra_ratio)||extra_ratio<0||extra_ratio>1)return false;
+        ozz::animation::SamplingJob sampler;
+        sampler.animation=extra;sampler.ratio=extra_ratio;
+        sampler.context=&contexts_[4];sampler.output={poses_[4].data(),poses_[4].size()};
+        if(!sampler.Run())return false;
+        layers[count].transform=sampler.output;layers[count++].weight=extra_weight;
     }
     if (!count) return false;
     ozz::animation::BlendingJob blend;

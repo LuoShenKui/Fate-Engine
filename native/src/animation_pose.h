@@ -20,14 +20,15 @@ public:
     explicit AnimationPose(const ozz::animation::Skeleton& skeleton);
     bool SampleBlend(const ozz::animation::Animation& first, float first_ratio,
         const ozz::animation::Animation& second, float second_ratio, float second_weight);
-    bool SampleWeighted(const std::array<const ozz::animation::Animation*, 3>& animations,
-        const std::array<float, 3>& ratios, const std::array<float, 3>& weights);
+    bool SampleWeighted(const std::array<const ozz::animation::Animation*, 4>& animations,
+        const std::array<float, 4>& ratios, const std::array<float, 4>& weights,
+        const ozz::animation::Animation* extra=nullptr,float extra_ratio=0.F,float extra_weight=0.F);
     std::span<const ozz::math::Float4x4> ModelTransforms() const;
 
 private:
     const ozz::animation::Skeleton& skeleton_;
-    std::array<ozz::animation::SamplingJob::Context, 3> contexts_;
-    std::array<std::vector<ozz::math::SoaTransform>, 3> poses_;
+    std::array<ozz::animation::SamplingJob::Context, 5> contexts_;
+    std::array<std::vector<ozz::math::SoaTransform>, 5> poses_;
     std::vector<ozz::math::SoaTransform> blended_pose_;
     std::vector<ozz::math::Float4x4> model_transforms_;
 };

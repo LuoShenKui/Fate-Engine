@@ -19,6 +19,9 @@ public:
     bool HasStencil() const { return has_stencil_; }
     bgfx::FrameBufferHandle Framebuffer() const { return framebuffer_; }
     bgfx::TextureHandle Color() const;
+    // Borrowed non-MSAA depth for a later view's occlusion test. Never sample
+    // the attachment from a view currently writing this framebuffer.
+    bgfx::TextureHandle SampledDepth() const;
     std::uint16_t Width() const { return width_; }
     std::uint16_t Height() const { return height_; }
 

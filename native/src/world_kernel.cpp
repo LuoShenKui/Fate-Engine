@@ -81,9 +81,44 @@ bool WorldKernel::Start(const NativeProject& project)
     }
     // Runtime state is indexed by Recipe door order. The envelope binds it to
     // that geometry/layout, not to style choices or the machine's absolute path.
-    const auto canonical_layout = json{{"schema","fate.world.door-layout.v2"},{"recipe",project.recipe_id},
+    auto layout = json{{"schema","fate.world.door-layout.v2"},{"recipe",project.recipe_id},
         {"asset",project.asset_id},{"scene_runtime_sha256",project.scene_runtime_sha256},{"spawn",project.player_spawn ? json(*project.player_spawn) : json(nullptr)},
-        {"doors",std::move(layout_doors)}}.dump();
+        {"doors",std::move(layout_doors)}};
+    // Projects without instances keep their existing save identity. With
+    // instances, collision-changing edits must not reopen an old layout save.
+    if (!project.static_instances.empty())
+    {
+        auto placed=json::array();
+        // Old placement identities did not bind yaw/scale and cannot establish
+        // which collision geometry a checkpoint came from. Fail closed for
+        // those records while retaining the legacy identity of unplaced scenes.
+        const auto has_box=std::ranges::any_of(project.static_instances,[](const auto& instance) {
+            return instance.collision_box.has_value();
+        });
+        layout["schema"]=has_box ? "fate.world.door-layout.v5" : "fate.world.door-layout.v3";
+        for (const auto& instance : project.static_instances)
+        {
+            if (!instance.mesh_collision)
+            {
+                if (!has_box) layout["schema"]="fate.world.door-layout.v4";
+                placed.push_back({{"id",instance.id},{"collision_mode","visual_only"}});
+                continue;
+            }
+            json record={{"id",instance.id},{"revision",instance.runtime_sha256},
+                {"position",instance.position},{"yaw_degrees",instance.yaw_degrees},
+                {"uniform_scale",instance.uniform_scale}};
+            if (instance.collision_box)
+            {
+                record["collision_mode"]="box";
+                record["center_meters"]=instance.collision_box->center;
+                record["half_extents_meters"]=instance.collision_box->half_extents;
+            }
+            if (instance.collision_partition) record["collision_partition"]=true;
+            placed.push_back(std::move(record));
+        }
+        layout["static_instances"]=std::move(placed);
+    }
+    const auto canonical_layout=layout.dump();
     const auto reply = Request({{"op", "initialize"}, {"recipe", project.recipe_id}, {"doors", doors}});
     if (!IsOk(reply))
     {
@@ -173,6 +208,20 @@ bool VerifyWorldKernel(WorldKernel& kernel, bool initially_locked)
         return false;
     }
     return IsOk(kernel.Request({{"op", "restore"}, {"snapshot", initial.at("snapshot")}}));
+}
+
+bool VerifyDoorlessWorldKernel(WorldKernel& kernel, std::string_view recipe)
+{
+    const json snapshot{{"op","snapshot"}};
+    const json expected{{"version",1},{"recipe",recipe},{"doors",json::array()}};
+    const auto initial=kernel.Request(snapshot);
+    if (!IsOk(initial) || !initial.contains("snapshot") || initial.at("snapshot")!=expected)
+        return false;
+    auto different=expected;
+    different["recipe"]=std::string(recipe)+".wrong";
+    return !IsOk(kernel.Request({{"op","restore"},{"snapshot",different}})) &&
+        kernel.Request(snapshot)==initial &&
+        IsOk(kernel.Request({{"op","restore"},{"snapshot",expected}})) && kernel.Request(snapshot)==initial;
 }
 
 bool WorldKernel::Save(const std::filesystem::path& path, const PlayerCheckpoint* player)
@@ -363,7 +412,90 @@ bool VerifyWorldSave(const NativeProject& project, const std::filesystem::path& 
     if (!IsOk(same_asset_new_revision) || different_scene.Load(path) ||
         different_scene.Request({{"op","snapshot"}}) != same_asset_new_revision) return false;
     std::cout << "Different door layout or a different scene revision was rejected without mutating the world.\n";
-    return VerifyPlayerCheckpoint(project,path,initially_locked);
+    if (!VerifyPlayerCheckpoint(project,path,initially_locked)) return false;
+    auto placed=project;
+    placed.static_instances.push_back({"test-placement","props/test.asset.json",std::string(64,'b'),{3,0,1}});
+    auto placement_checkpoint=path;
+    placement_checkpoint+=".placement";
+    struct RemovePlacementCheckpoint
+    {
+        std::filesystem::path file;
+        ~RemovePlacementCheckpoint() { std::error_code ignored; std::filesystem::remove(file,ignored); }
+    } cleanup{placement_checkpoint};
+    json placement_expected;
+    {
+        WorldKernel placement;
+        if (!placement.Start(placed) ||
+            (initially_locked && !IsOk(placement.Request({{"op","toggle_lock"},{"door",0}}))) ||
+            !IsOk(placement.Request({{"op","interact"},{"door",0},{"actor","placement-save-test"}}))) return false;
+        placement_expected=placement.Request({{"op","snapshot"}});
+        if (!IsOk(placement_expected) || !placement.Save(placement_checkpoint)) return false;
+    }
+    const auto reads_placement_checkpoint=[&](const NativeProject& candidate,bool accept)
+    {
+        WorldKernel reader;
+        if (!reader.Start(candidate)) return false;
+        const json request{{"op","snapshot"}};
+        const auto idle=reader.Request(request);
+        return IsOk(idle) && idle!=placement_expected && reader.Load(placement_checkpoint)==accept &&
+            reader.Request(request)==(accept ? placement_expected : idle);
+    };
+    auto recolored=placed;
+    recolored.static_instances.back().base_color_linear=std::array{0.2F,0.4F,0.6F};
+    if (!reads_placement_checkpoint(placed,true) || !reads_placement_checkpoint(recolored,true))
+        return false;
+    auto moved=placed;
+    moved.static_instances.back().position[0]+=1.F;
+    auto rotated=placed;
+    rotated.static_instances.back().yaw_degrees=45.F;
+    auto scaled=placed;
+    scaled.static_instances.back().uniform_scale=1.5F;
+    auto decorative=placed;
+    decorative.static_instances.back().mesh_collision=false;
+    if (!reads_placement_checkpoint(moved,false) || !reads_placement_checkpoint(rotated,false) ||
+        !reads_placement_checkpoint(scaled,false) || !reads_placement_checkpoint(decorative,false)) return false;
+    auto proxy=placed;
+    proxy.static_instances.back().collision_box=StaticCollisionBox{{0.F,1.F,0.F},{.25F,.5F,1.F}};
+    if (!reads_placement_checkpoint(proxy,false)) return false;
+    auto proxy_path=path;
+    proxy_path+=".proxy";
+    {
+        WorldKernel proxy_author;
+        if (!proxy_author.Start(proxy) || !proxy_author.Save(proxy_path)) return false;
+    }
+    auto resized=proxy;
+    resized.static_instances.back().collision_box->half_extents[0]=.75F;
+    auto offset=proxy;
+    offset.static_instances.back().collision_box->center[0]=.5F;
+    const auto accepts_proxy=[&](const NativeProject& candidate,bool expected) {
+        WorldKernel reader;
+        return reader.Start(candidate) && reader.Load(proxy_path)==expected;
+    };
+    if (!accepts_proxy(proxy,true) || !accepts_proxy(resized,false) || !accepts_proxy(offset,false)) return false;
+    std::cout << "Static translation, yaw and scale invalidate the checkpoint; unchanged and recolored layouts restore.\n";
+    return true;
+}
+
+bool VerifyDoorlessWorldSave(const NativeProject& project, const std::filesystem::path& path)
+{
+    const json snapshot{{"op","snapshot"}};
+    json expected;
+    {
+        WorldKernel first;
+        if (!first.Start(project) || !VerifyDoorlessWorldKernel(first,project.recipe_id)) return false;
+        expected=first.Request(snapshot);
+        if (!IsOk(expected) || !first.Save(path)) return false;
+    }
+    WorldKernel restarted;
+    if (!restarted.Start(project) || !restarted.Load(path) || restarted.Request(snapshot)!=expected)
+        return false;
+    auto changed=project;
+    if (!changed.static_instances.empty()) changed.static_instances.front().position[0]+=1.F;
+    else changed.scene_runtime_sha256 += ".different";
+    WorldKernel different;
+    if (!different.Start(changed)) return false;
+    const auto before=different.Request(snapshot);
+    return IsOk(before) && !different.Load(path) && different.Request(snapshot)==before;
 }
 
 std::filesystem::path WorldSavePath(const char* project_file)

@@ -16,15 +16,57 @@
 struct NativeCharacterMotion::Backend
 {
     ozz::unique_ptr<ozz::animation::Skeleton> rig;
-    std::array<ozz::unique_ptr<ozz::animation::Animation>, 3> animations;
+    std::array<ozz::unique_ptr<ozz::animation::Animation>, 4> animations;
+    std::array<ozz::unique_ptr<ozz::animation::Animation>,2> turn_animations;
     std::unique_ptr<AnimationPose> pose;
     std::vector<std::uint32_t> joint_to_node;
     std::vector<CharacterMatrix> world;
-    std::array<float,3> durations{}, clocks{};
-    std::array<float,3> weights{1,0,0};
+    std::array<float,4> durations{}, clocks{};
+    std::array<float,4> weights{1,0,0};
     CharacterMotionState state = CharacterMotionState::Idle;
-    float move_speed{}, blend_seconds{};
+    float move_speed{}, blend_seconds{}, active_blend_seconds{};
+    CharacterLocomotionTransitionBlend transition_blend;
+    std::optional<float> walk_cycle_meters;
+    std::vector<std::array<float,2>> move_visual_root_y_curve;
+    std::optional<CharacterWalkPoseSample> walk_pose;
+    bool air_one_shot=false;
+    std::optional<CharacterAirPoseSample> air_pose;
 };
+
+bool ValidLocomotionTransitionBlend(const CharacterLocomotionTransitionBlend& blend)
+{
+    const auto valid=[](const std::optional<float>& value) {
+        return !value || (std::isfinite(*value) && *value>=.025F && *value<=2.F);
+    };
+    return valid(blend.idle_to_move_seconds) && valid(blend.move_to_idle_seconds) &&
+        (!blend.idle_to_move_phase || (std::isfinite(*blend.idle_to_move_phase) &&
+            *blend.idle_to_move_phase>=0.F && *blend.idle_to_move_phase<1.F));
+}
+
+bool ValidMoveVisualRootYCurve(std::span<const std::array<float,2>> keys)
+{
+    if (keys.empty()) return true; // Legacy.
+    if (keys.size()<2 || keys.size()>32 || keys.front()[0]!=0.F || keys.back()[0]!=1.F ||
+        keys.front()[1]!=keys.back()[1]) return false;
+    float prior=-1.F;
+    for (const auto& key:keys)
+    {
+        if (!std::isfinite(key[0]) || !std::isfinite(key[1]) || key[0]<=prior ||
+            key[0]<0.F || key[0]>1.F || std::abs(key[1])>.25F) return false;
+        prior=key[0];
+    }
+    return true;
+}
+
+float SampleMoveVisualRootYCurve(std::span<const std::array<float,2>> keys,float phase)
+{
+    if (keys.empty()) return 0.F;
+    for (std::size_t i=1;i<keys.size();++i)
+        if (phase<=keys[i][0])
+            return std::lerp(keys[i-1][1],keys[i][1],
+                std::clamp((phase-keys[i-1][0])/(keys[i][0]-keys[i-1][0]),0.F,1.F));
+    return keys.back()[1];
+}
 
 NativeCharacterMotion::NativeCharacterMotion() = default;
 NativeCharacterMotion::~NativeCharacterMotion() = default;
@@ -37,16 +79,35 @@ bool NativeCharacterMotion::Initialize(const SkinnedCharacter& character, const 
 bool NativeCharacterMotion::InitializeLocomotion(const SkinnedCharacter& character, const CharacterLocomotion& locomotion)
 {
     if (!std::isfinite(locomotion.move_speed_mps) || locomotion.move_speed_mps <= 0 ||
-        !std::isfinite(locomotion.blend_seconds) || locomotion.blend_seconds <= 0) return false;
-    if (!InitializeClips(character,locomotion.clips)) return false;
+        !std::isfinite(locomotion.blend_seconds) || locomotion.blend_seconds <= 0 ||
+        !ValidMoveVisualRootYCurve(locomotion.move_visual_root_y_curve) ||
+        !ValidLocomotionTransitionBlend(locomotion.transition_blend)) return false;
+    if (locomotion.walk_cycle_meters &&
+        !(*locomotion.walk_cycle_meters>=CharacterLocomotion::min_walk_cycle_meters &&
+          *locomotion.walk_cycle_meters<=CharacterLocomotion::max_walk_cycle_meters)) return false;
+    if(locomotion.turn_steps&&(!std::isfinite((*locomotion.turn_steps)[0].duration_seconds)||
+        !std::isfinite((*locomotion.turn_steps)[1].duration_seconds)||
+        (*locomotion.turn_steps)[0].duration_seconds<.15F||(*locomotion.turn_steps)[0].duration_seconds>.8F||
+        std::abs((*locomotion.turn_steps)[0].duration_seconds-(*locomotion.turn_steps)[1].duration_seconds)>1e-6F))return false;
+    if (locomotion.sprint_clip)
+    {
+        const std::array clips{locomotion.clips[0],locomotion.clips[1],locomotion.clips[2],*locomotion.sprint_clip};
+        if (!InitializeClips(character,clips,locomotion.turn_steps?&*locomotion.turn_steps:nullptr)) return false;
+    }
+    else if (!InitializeClips(character,locomotion.clips,locomotion.turn_steps?&*locomotion.turn_steps:nullptr)) return false;
     backend_->move_speed = locomotion.move_speed_mps;
-    backend_->blend_seconds = locomotion.blend_seconds;
+    backend_->blend_seconds = backend_->active_blend_seconds = locomotion.blend_seconds;
+    backend_->transition_blend=locomotion.transition_blend;
+    backend_->walk_cycle_meters=locomotion.walk_cycle_meters;
+    backend_->move_visual_root_y_curve=locomotion.move_visual_root_y_curve;
+    backend_->air_one_shot=locomotion.air_one_shot;
     return AdvanceLocomotion(0,0,true);
 }
 
-bool NativeCharacterMotion::InitializeClips(const SkinnedCharacter& character, std::span<const CharacterMotionClip> clips)
+bool NativeCharacterMotion::InitializeClips(const SkinnedCharacter& character, std::span<const CharacterMotionClip> clips,
+    const std::array<CharacterMotionClip,2>* turns)
 {
-    if ((clips.size() != 1 && clips.size() != 3) || character.bind_local.empty() || character.bind_local.size() != character.node_parents.size() ||
+    if ((clips.size() != 1 && clips.size() != 3 && clips.size() != 4) || character.bind_local.empty() || character.bind_local.size() != character.node_parents.size() ||
         character.bind_local.size() > ozz::animation::Skeleton::kMaxJoints) return false;
     const auto count = character.bind_local.size();
     std::vector<std::vector<std::uint32_t>> children(count);
@@ -79,9 +140,8 @@ bool NativeCharacterMotion::InitializeClips(const SkinnedCharacter& character, s
     if (candidate->joint_to_node.size() != count) return false; // missing roots / cycle
     candidate->rig = ozz::animation::offline::SkeletonBuilder{}(source);
     if (!candidate->rig) return false;
-    for (std::size_t index = 0; index < clips.size(); ++index)
+    const auto build_animation=[&](const CharacterMotionClip& clip,ozz::unique_ptr<ozz::animation::Animation>& output)->bool
     {
-        const auto& clip = clips[index];
         if (!std::isfinite(clip.duration_seconds) || clip.duration_seconds <= 0) return false;
         std::vector<int> node_to_track(count,-1);
         for (std::size_t i = 0; i < clip.tracks.size(); ++i)
@@ -118,10 +178,17 @@ bool NativeCharacterMotion::InitializeClips(const SkinnedCharacter& character, s
             }
         }
         if (!raw.Validate()) return false;
-        candidate->animations[index] = ozz::animation::offline::AnimationBuilder{}(raw);
-        if (!candidate->animations[index]) return false;
-        candidate->durations[index] = clip.duration_seconds;
+        output=ozz::animation::offline::AnimationBuilder{}(raw);
+        return bool(output);
+    };
+    for(std::size_t index=0;index<clips.size();++index)
+    {
+        if(!build_animation(clips[index],candidate->animations[index]))return false;
+        candidate->durations[index]=clips[index].duration_seconds;
     }
+    if(turns)
+        for(std::size_t i=0;i<turns->size();++i)
+            if(!build_animation((*turns)[i],candidate->turn_animations[i]))return false;
     candidate->pose = std::make_unique<AnimationPose>(*candidate->rig);
     candidate->world.resize(count);
     backend_ = std::move(candidate);
@@ -132,30 +199,79 @@ bool NativeCharacterMotion::SampleLoop(float seconds)
 {
     if (!backend_ || !std::isfinite(seconds) || seconds < 0) return false;
     const auto ratio = std::fmod(seconds,backend_->durations[0])/backend_->durations[0];
-    return backend_->pose->SampleWeighted({backend_->animations[0].get(),nullptr,nullptr},{ratio,0,0},{1,0,0}) &&
-        CopyWorldPose();
+    if (!backend_->pose->SampleWeighted({backend_->animations[0].get(),nullptr,nullptr,nullptr},
+        {ratio,0,0,0},{1,0,0,0}) || !CopyWorldPose()) return false;
+    backend_->walk_pose.reset();
+    backend_->air_pose.reset();
+    return true;
 }
 
-bool NativeCharacterMotion::AdvanceLocomotion(float dt, float speed, bool grounded)
+bool NativeCharacterMotion::AdvanceLocomotion(float dt, float speed, bool grounded, bool sprint_active,
+    NativeTurnStepSample turn_step)
 {
     if (!backend_ || backend_->blend_seconds <= 0 || !std::isfinite(dt) || dt < 0 || dt > 0.25F ||
         !std::isfinite(speed) || speed < 0) return false;
     auto& b = *backend_;
-    b.state = !grounded ? CharacterMotionState::Airborne :
-        speed >= (b.state == CharacterMotionState::Moving ? 0.08F : 0.16F) ?
-        CharacterMotionState::Moving : CharacterMotionState::Idle;
+    const auto previous = b.state;
+    b.state=SelectCharacterMotionState(previous,speed,grounded,sprint_active,bool(b.animations[3]));
     const auto target = static_cast<std::size_t>(b.state);
-    const float step = std::clamp(dt / b.blend_seconds, 0.0F, 1.0F);
-    const std::array rates{1.0F,std::clamp(speed / b.move_speed,0.0F,2.0F),1.0F};
-    std::array<float,3> ratios{};
-    for (std::size_t i = 0; i < 3; ++i)
+    if (previous!=b.state)
+    {
+        b.active_blend_seconds=b.blend_seconds;
+        if (previous==CharacterMotionState::Idle && b.state==CharacterMotionState::Moving)
+        {
+            b.active_blend_seconds=b.transition_blend.idle_to_move_seconds.value_or(b.blend_seconds);
+            if (b.transition_blend.idle_to_move_phase)
+                b.clocks[1]=*b.transition_blend.idle_to_move_phase*b.durations[1];
+        }
+        else if (previous==CharacterMotionState::Moving && b.state==CharacterMotionState::Idle)
+            b.active_blend_seconds=b.transition_blend.move_to_idle_seconds.value_or(b.blend_seconds);
+    }
+    const float step = std::clamp(dt / b.active_blend_seconds, 0.0F, 1.0F);
+    const float walk_rate=b.walk_cycle_meters ?
+        std::min(speed / *b.walk_cycle_meters,CharacterLocomotion::max_walk_cycles_per_second)*b.durations[1] :
+        std::clamp(speed / b.move_speed,0.0F,2.0F);
+    const std::array rates{1.0F,walk_rate,1.0F};
+    if (b.state == CharacterMotionState::Sprinting && previous != b.state) b.clocks[3] = 0;
+    if (b.air_one_shot && b.state==CharacterMotionState::Airborne && previous!=b.state) b.clocks[2]=0;
+    std::array<float,4> ratios{};
+    for (std::size_t i = 0; i < b.animations.size() && b.animations[i]; ++i)
     {
         b.weights[i] += ((i == target ? 1.0F : 0.0F) - b.weights[i])*step;
-        b.clocks[i] = std::fmod(b.clocks[i] + dt*rates[i],b.durations[i]);
+        if (i == 3)
+        {
+            // One-shot action: do not loop in the middle of a long burst.
+            if (previous == CharacterMotionState::Sprinting && b.state == previous)
+                b.clocks[i] = std::min(b.clocks[i] + dt,b.durations[i]);
+        }
+        else if (i==2 && b.air_one_shot)
+        {
+            // A new airborne episode always starts at the first authored key.
+            // While blending out after landing, do not advance the air pose.
+            if (previous==CharacterMotionState::Airborne && b.state==previous)
+                b.clocks[i]=std::min(b.clocks[i]+dt,b.durations[i]);
+        }
+        else b.clocks[i] = std::fmod(b.clocks[i] + dt*rates[i],b.durations[i]);
         ratios[i] = b.clocks[i]/b.durations[i];
     }
-    return b.pose->SampleWeighted({b.animations[0].get(),b.animations[1].get(),b.animations[2].get()},
-        ratios,b.weights) && CopyWorldPose();
+    const ozz::animation::Animation* turn_animation=nullptr;
+    if(turn_step.weight>0)
+    {
+        if(turn_step.direction!=1&&turn_step.direction!=-1)return false;
+        turn_animation=b.turn_animations[turn_step.direction>0?0:1].get();
+        if(!turn_animation)return false;
+    }
+    if (!b.pose->SampleWeighted({b.animations[0].get(),b.animations[1].get(),b.animations[2].get(),b.animations[3].get()},
+        ratios,b.weights,turn_animation,turn_step.ratio,turn_step.weight) || !CopyWorldPose()) return false;
+    if (!b.move_visual_root_y_curve.empty())
+    {
+        const auto y=SampleMoveVisualRootYCurve(b.move_visual_root_y_curve,ratios[1])*b.weights[1];
+        if (y!=0.F)
+            for (auto& matrix:b.world) matrix[13]+=y;
+    }
+    b.walk_pose = CharacterWalkPoseSample{ratios[1],b.weights[1],b.state};
+    b.air_pose = CharacterAirPoseSample{ratios[2],b.weights[2],b.state};
+    return true;
 }
 
 CharacterMotionState NativeCharacterMotion::State() const
@@ -163,9 +279,14 @@ CharacterMotionState NativeCharacterMotion::State() const
     return backend_ ? backend_->state : CharacterMotionState::Idle;
 }
 
-std::array<float, 3> NativeCharacterMotion::BlendWeights() const
+std::array<float, 4> NativeCharacterMotion::BlendWeights() const
 {
-    return backend_ ? backend_->weights : std::array{1.F,0.F,0.F};
+    return backend_ ? backend_->weights : std::array{1.F,0.F,0.F,0.F};
+}
+
+float NativeCharacterMotion::ActiveBlendSeconds() const
+{
+    return backend_ ? backend_->active_blend_seconds : 0.F;
 }
 
 bool NativeCharacterMotion::CopyWorldPose()
@@ -182,4 +303,14 @@ bool NativeCharacterMotion::CopyWorldPose()
 std::span<const CharacterMatrix> NativeCharacterMotion::WorldPose() const
 {
     return backend_ ? std::span<const CharacterMatrix>(backend_->world) : std::span<const CharacterMatrix>{};
+}
+
+std::optional<CharacterWalkPoseSample> NativeCharacterMotion::WalkPoseSample() const
+{
+    return backend_ ? backend_->walk_pose : std::nullopt;
+}
+
+std::optional<CharacterAirPoseSample> NativeCharacterMotion::AirPoseSample() const
+{
+    return backend_ ? backend_->air_pose : std::nullopt;
 }

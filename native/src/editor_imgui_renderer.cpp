@@ -11,12 +11,23 @@ namespace
 {
 constexpr ImTextureID linear_scene_bit = ImTextureID{1} << 16;
 constexpr ImTextureID handle_bits = linear_scene_bit - 1;
+constexpr unsigned width_shift=17,height_shift=33;
+constexpr ImTextureID allowed_bits=(ImTextureID{1}<<49)-1;
+static_assert(sizeof(ImTextureID)>=sizeof(std::uint64_t));
 }
 
 ImTextureID EditorImguiRenderer::TextureId(bgfx::TextureHandle texture,bool linear_scene)
 {
     return bgfx::isValid(texture) ?
         (static_cast<ImTextureID>(texture.idx) + 1) | (linear_scene ? linear_scene_bit : 0) : ImTextureID_Invalid;
+}
+
+ImTextureID EditorImguiRenderer::SupersampledSceneTextureId(bgfx::TextureHandle texture,
+    std::uint16_t display_width,std::uint16_t display_height)
+{
+    if (!bgfx::isValid(texture) || !display_width || !display_height) return ImTextureID_Invalid;
+    return TextureId(texture,true) | (ImTextureID{display_width}<<width_shift) |
+        (ImTextureID{display_height}<<height_shift);
 }
 
 EditorImguiRenderer::~EditorImguiRenderer()
@@ -86,7 +97,10 @@ bool EditorImguiRenderer::Submit(const ImDrawData& data, bgfx::ViewId view, std:
             if (cmd.UserCallback || !cmd.ElemCount) continue;
             const auto tag = cmd.GetTexID();
             const auto id = tag & handle_bits;
-            if (!id || (tag & ~(handle_bits | linear_scene_bit)) ||
+            const auto resolved_w=(tag >> width_shift)&handle_bits;
+            const auto resolved_h=(tag >> height_shift)&handle_bits;
+            if (!id || (tag & ~allowed_bits) ||
+                ((resolved_w!=0)!=(resolved_h!=0)) || (resolved_w && !(tag & linear_scene_bit)) ||
                 cmd.VtxOffset >= static_cast<unsigned>(list->VtxBuffer.Size) ||
                 cmd.IdxOffset > static_cast<unsigned>(list->IdxBuffer.Size) ||
                 cmd.ElemCount > static_cast<unsigned>(list->IdxBuffer.Size) - cmd.IdxOffset) return false;
@@ -98,7 +112,8 @@ bool EditorImguiRenderer::Submit(const ImDrawData& data, bgfx::ViewId view, std:
             bgfx::setScissor(left, top, right - left, bottom - top);
             bgfx::setVertexBuffer(0, &vb, cmd.VtxOffset, list->VtxBuffer.Size - cmd.VtxOffset);
             bgfx::setIndexBuffer(&ib, cmd.IdxOffset, cmd.ElemCount);
-            const float transfer[]{(tag & linear_scene_bit) ? 1.F : 0.F,0.F,0.F,0.F};
+            const float transfer[]{(tag & linear_scene_bit) ? 1.F : 0.F,
+                static_cast<float>(resolved_w),static_cast<float>(resolved_h),0.F};
             bgfx::setUniform(display_transfer_,transfer);
             bgfx::setTexture(0, sampler_, bgfx::TextureHandle{static_cast<std::uint16_t>(id - 1)},
                 BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT);

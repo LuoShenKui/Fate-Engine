@@ -1,4 +1,5 @@
 #include "anime_ramp.h"
+#include "artist_material_region.h"
 
 #include <json.hpp>
 
@@ -125,7 +126,7 @@ AnimeRampProfile ParseAnimeRampProfile(std::string_view bytes,const std::filesys
             if (std::ranges::find(semantics, semantic) == semantics.end() ||
                 (region == "Face" && semantic != "Skin") ||
                 (region == "Line" && semantic != "Generic") ||
-                (!region.empty() && region != "Face" && region != "Line" && region != "Accessory") ||
+                (!region.empty() && region != "Face" && region != "Line" && region != "Accessory" && !ValidArtistMaterialRegion(region)) ||
                 !keys.emplace(semantic, region).second)
             {
                 throw std::runtime_error("invalid or duplicate Ramp material override");
@@ -138,4 +139,22 @@ AnimeRampProfile ParseAnimeRampProfile(std::string_view bytes,const std::filesys
     {
         throw std::runtime_error(file.string() + ": " + error.what());
     }
+}
+
+
+bool NativeSceneShadowStyle::Valid() const
+{
+    return std::isfinite(strength) && strength>=0.F && strength<=1.F &&
+        std::isfinite(softness_texels) && softness_texels>=0.F && softness_texels<=3.F &&
+        std::ranges::all_of(tint_linear,[](float x) {return std::isfinite(x) && x>=0.F && x<=1.F;});
+}
+
+bool NativeSceneMood::Valid() const
+{
+    const auto length=std::hypot(key[0],key[1],key[2]);
+    const auto valid_tint=[](const auto& tint) {
+        return std::ranges::all_of(tint,[](float v){ return std::isfinite(v) && v>=0.F && v<=2.F; });
+    };
+    return !id.empty() && std::isfinite(length) && length>=.001F &&
+        valid_tint(environment_tint_linear) && valid_tint(sky_tint_linear) && shadows.Valid();
 }

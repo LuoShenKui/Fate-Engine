@@ -9,21 +9,27 @@
 #include <iostream>
 #include <utility>
 
-int RunEditorPlay(const NativeEditSession& edit, bool headless_smoke)
+int RunEditorPlay(const NativeEditSession& edit, bool headless_smoke, NativeSmokeEvidence* evidence)
 {
+    if (edit.Project().empty_scene)
+    {
+        std::cerr << "Bind an environment before entering Play.\n";
+        return EXIT_FAILURE;
+    }
     std::optional<NativeProject> play(edit.CreatePlayProject());
     std::optional<SceneGeometry> geometry(std::move(play->geometry));
     const auto door = std::ranges::find_if(play->bricks, [](const auto& brick) { return brick.locked.has_value(); });
-    if (door == play->bricks.end())
-    {
-        std::cerr << "This Play mode requires a supported door Brick.\n";
-        return EXIT_FAILURE;
-    }
+    const auto* door_brick=door==play->bricks.end() ? nullptr : &*door;
     auto kernel = std::make_unique<WorldKernel>();
     if (!kernel->Start(*play)) return EXIT_FAILURE;
-    std::cout << "Editor Play uses an isolated Recipe instance; door hinge at "
-              << door->position[0] << ", " << door->position[1] << ", " << door->position[2] << '\n';
-    return RunNativeSession(play, geometry, &*door, std::move(kernel), nullptr, headless_smoke, headless_smoke);
+    std::cout << "Editor Play uses an isolated Recipe instance";
+    if (door_brick)
+        std::cout << "; door hinge at " << door->position[0] << ", " << door->position[1] << ", " << door->position[2];
+    else
+        std::cout << "; no door Brick";
+    std::cout << "." << std::endl;
+    return RunNativeSession(play,geometry,door_brick,std::move(kernel),nullptr,
+        headless_smoke && door_brick,headless_smoke,evidence,NativeSessionPurpose::EditorPreview);
 }
 
 namespace
@@ -47,7 +53,7 @@ bool SubmitEditorBeforeOrAfterPlay(NativeEditSession& edit)
         EditorWorkspace workspace(edit);
         SceneViewportTarget surface;
         ok = bgfx::getRendererType() == init.type && gui.Initialize() &&
-            workspace.Initialize() && surface.Resize(640, 400);
+            workspace.Initialize() && workspace.CanPlay() && surface.Resize(640, 400);
         for (int i = 0; ok && i < 3; ++i)
         {
             ImGui::NewFrame();
@@ -70,7 +76,36 @@ int VerifyEditorPlay(const char* path)
 {
     std::string error;
     auto edit = NativeEditSession::Open(path, error);
-    if (!edit || edit->Project().bricks.empty() || !edit->SelectStep(0)) return EXIT_FAILURE;
+    if (!edit) { std::cerr << error << '\n'; return EXIT_FAILURE; }
+    if (edit->Project().bricks.empty())
+    {
+        NativeSmokeEvidence before, after;
+        const auto original=edit->Project().static_instances;
+        const auto original_geometry=edit->Project().geometry.positions;
+        if (original.empty() || !SubmitEditorBeforeOrAfterPlay(*edit) ||
+            RunEditorPlay(*edit,true,&before)!=EXIT_SUCCESS) return EXIT_FAILURE;
+        const auto id=original.front().id;
+        auto position=original.front().position;
+        position[0]+=8.F;
+        if (!edit->MoveStaticInstance(id,position,error) || !SubmitEditorBeforeOrAfterPlay(*edit) ||
+            RunEditorPlay(*edit,true,&after)!=EXIT_SUCCESS || !SubmitEditorBeforeOrAfterPlay(*edit))
+        {
+            std::cerr << "Could not play the edited doorless Recipe: " << error << '\n';
+            return EXIT_FAILURE;
+        }
+        const auto on_disk=NativeEditSession::Open(path,error);
+        if (before.preview_digest.empty() || before.preview_digest==after.preview_digest ||
+            before.frames==0 || after.frames==0 || !on_disk || on_disk->Project().static_instances!=original ||
+            !edit->IsDirty() || edit->Project().static_instances.front().position!=position ||
+            !edit->Undo(&error) || edit->IsDirty() || edit->Project().geometry.positions!=original_geometry)
+        {
+            std::cerr << "Doorless Play did not preserve editable history, disk Recipe or the rendered edit.\n";
+            return EXIT_FAILURE;
+        }
+        std::cout << "Doorless Play rendered a different frame for an unsaved placement, then returned with Recipe and undo intact.\n";
+        return EXIT_SUCCESS;
+    }
+    if (!edit->SelectStep(0)) return EXIT_FAILURE;
     const auto original = edit->Project().bricks[0].position;
     auto altered = original;
     altered[0] += 0.1F;

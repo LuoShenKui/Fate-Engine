@@ -25,10 +25,10 @@ using Receipt = NativeBundleReceipt;
 int Run(int argc, char** argv, Receipt* receipt)
 {
     std::string_view mode = argc > 1 ? argv[1] : "";
-    if (mode == "--edit-project" && argc == 3)
+    if ((mode == "--edit-project" && argc == 3) || (mode == "--editor" && argc == 2))
     {
 #ifdef FATE_NATIVE_EDITOR
-        return RunNativeEditor(argv[2]);
+        return RunNativeEditor(argc == 3 ? argv[2] : nullptr);
 #else
         std::cerr << "The native editor has no shader backend on this platform.\n";
         return EXIT_FAILURE;
@@ -94,7 +94,7 @@ int Run(int argc, char** argv, Receipt* receipt)
         std::cerr << "Headless project smoke requires the Vulkan backend.\n";
         return EXIT_FAILURE;
     }
-    if (argc == 4 && (mode == "--capture-looks" || mode == "--capture-look-motion" || mode == "--capture-look-orbit"))
+    if (argc == 4 && (mode == "--capture-looks" || mode == "--capture-look-motion" || mode == "--capture-look-orbit" || mode == "--capture-face-layers"))
     {
         if (GetRequestedRenderer() != bgfx::RendererType::Vulkan)
         {
@@ -104,7 +104,8 @@ int Run(int argc, char** argv, Receipt* receipt)
         std::string error;
         const auto review = LoadNativeProject(project_file,error);
         if (!review) { std::cerr << error << '\n'; return EXIT_FAILURE; }
-        const auto capture=mode=="--capture-look-orbit" ? NativeLookCapture::Orbit :
+        const auto capture=mode=="--capture-face-layers" ? NativeLookCapture::FaceLayers :
+            mode=="--capture-look-orbit" ? NativeLookCapture::Orbit :
             mode=="--capture-look-motion" ? NativeLookCapture::Motion : NativeLookCapture::Still;
         return CaptureNativeLooks(*review,argv[3],capture);
     }
@@ -150,6 +151,16 @@ int Run(int argc, char** argv, Receipt* receipt)
         }
         std::cout << "Fate Recipe " << project->recipe_id << " loaded asset " << project->asset_id
                   << " and " << project->bricks.size() << " verified Brick instance(s).\n";
+        if (mode == "--check-project")
+            for(const auto& actor:project->additional_actors)
+                std::cout<<"Additional actor "<<actor.id<<" motion "<<actor.binding.character_motion_sha256
+                    <<" clip "<<bool(actor.binding.character_motion)<<'\n';
+        if (mode == "--check-project" && project->character)
+        {
+            std::size_t count=0;
+            for (const auto& primitive:project->character->primitives) count+=primitive.camera_morphs.size();
+            if (count) std::cout << count << " verified camera morph primitive binding(s).\n";
+        }
         for (const auto& brick : project->bricks)
         {
             std::cout << "Brick " << brick.id << '@' << brick.version;
@@ -191,11 +202,11 @@ int Run(int argc, char** argv, Receipt* receipt)
         std::cerr << "Usage: fate_native_room [--smoke-test [navigation-fixture.glb] | --inspect-glb FILE.glb | --view-glb FILE.glb]\n"
                      "       fate_native_room [--check-project | --check-world | --check-navigator | --view-project | --smoke-project] PROJECT.json\n"
                      "       fate_native_room --smoke-project-headless PROJECT.json  (Vulkan)\n"
-                     "       fate_native_room --edit-project PROJECT.json\n"
+                     "       fate_native_room --editor | --edit-project PROJECT.json\n"
                      "       fate_native_room --check-save PROJECT.json SNAPSHOT.json\n"
                      "       fate_native_room [--check-bundle | --smoke-bundle | --smoke-bundle-headless]\n"
                      "       fate_native_room [--check-bundle | --smoke-bundle-headless] --receipt NEW_FILE.json\n"
-                     "       fate_native_room [--capture-looks | --capture-look-motion | --capture-look-orbit] PROJECT.json NEW_DIRECTORY (Vulkan)\n";
+                     "       fate_native_room [--capture-looks | --capture-look-motion | --capture-look-orbit | --capture-face-layers] PROJECT.json NEW_DIRECTORY (Vulkan)\n";
         return EXIT_FAILURE;
     }
 
@@ -205,47 +216,41 @@ int Run(int argc, char** argv, Receipt* receipt)
     {
         const auto first_door = std::ranges::find_if(project->bricks,
             [](const auto& brick) { return brick.locked.has_value(); });
-        if (first_door != project->bricks.end())
+        if (first_door != project->bricks.end()) door_brick = &*first_door;
+        if (check_save)
         {
-            door_brick = &*first_door;
-            if (check_save)
+            const auto path=std::filesystem::u8path(argv[3]);
+            const bool verified=door_brick ? VerifyWorldSave(*project,path,*door_brick->locked) :
+                VerifyDoorlessWorldSave(*project,path);
+            if (!verified)
             {
-                if (!VerifyWorldSave(*project, std::filesystem::u8path(argv[3]), *door_brick->locked))
-                {
-                    std::cerr << "Rust World Kernel disk snapshot could not be restored across processes.\n";
-                    return EXIT_FAILURE;
-                }
-                std::cout << "Rust World Kernel restored a disk snapshot in a new process.\n";
-                return EXIT_SUCCESS;
-            }
-            if (receipt) receipt->Begin(Receipt::WorldKernel,"Rust World Kernel could not start");
-            world_kernel = std::make_unique<WorldKernel>();
-            if (!world_kernel->Start(*project))
-            {
+                std::cerr << "Rust World Kernel disk snapshot could not be restored across processes.\n";
                 return EXIT_FAILURE;
             }
-            if (smoke_test || check_world)
+            std::cout << "Rust World Kernel restored a disk snapshot in a new process.\n";
+            return EXIT_SUCCESS;
+        }
+        if (receipt) receipt->Begin(Receipt::WorldKernel,"Rust World Kernel could not start");
+        world_kernel = std::make_unique<WorldKernel>();
+        if (!world_kernel->Start(*project)) return EXIT_FAILURE;
+        if (smoke_test || check_world)
+        {
+            const auto failure=door_brick ? "Rust World Kernel door or snapshot verification failed" :
+                "Rust World Kernel doorless Recipe snapshot verification failed";
+            if (receipt) receipt->Begin(Receipt::WorldKernel,failure);
+            const bool verified=door_brick ? VerifyWorldKernel(*world_kernel,*door_brick->locked) :
+                VerifyDoorlessWorldKernel(*world_kernel,project->recipe_id);
+            if (!verified)
             {
-                if (receipt) receipt->Begin(Receipt::WorldKernel,"Rust World Kernel door or snapshot verification failed");
-                if (!VerifyWorldKernel(*world_kernel, *first_door->locked))
-                {
-                    std::cerr << "Rust World Kernel door or snapshot verification failed.\n";
-                    return EXIT_FAILURE;
-                }
-                if (receipt) receipt->Pass(Receipt::WorldKernel);
-                std::cout << "Rust World Kernel verified denial, unlock, interaction, and snapshot replay.\n";
+                std::cerr << failure << ".\n";
+                return EXIT_FAILURE;
             }
+            if (receipt) receipt->Pass(Receipt::WorldKernel);
+            std::cout << (door_brick ?
+                "Rust World Kernel verified denial, unlock, interaction, and snapshot replay.\n" :
+                "Rust World Kernel verified the exact doorless Recipe snapshot and restore.\n");
         }
-        if (!world_kernel && receipt)
-        {
-            receipt->diagnostic="packaged project has no World Kernel door to verify";
-            std::cerr << receipt->diagnostic << '\n';
-            return EXIT_FAILURE;
-        }
-        if (check_world || check_save)
-        {
-            return world_kernel ? EXIT_SUCCESS : EXIT_FAILURE;
-        }
+        if (check_world) return EXIT_SUCCESS;
     }
 
     if (project) geometry = std::move(project->geometry);

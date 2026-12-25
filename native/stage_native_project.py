@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -19,6 +20,7 @@ class Closure:
     def __init__(self, root):
         self.root = root.resolve(strict=True)
         self.inputs = {}
+        self.project_recipe = None
 
     def add(self, file):
         # Preserve the same lexical path behavior as NativeProject's Resolve.
@@ -39,7 +41,11 @@ class Closure:
         return self.add(parent.parent / relative)
 
     def read(self, file):
-        return json.loads(self.add(file).read_text(encoding="utf-8"))
+        logical = self.add(file)
+        raw = logical.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != self.inputs[logical.relative_to(self.root)]:
+            raise ValueError(f"Input changed while reading: {logical.name}")
+        return json.loads(raw.decode("utf-8"))
 
     def checked(self, parent, relative, checksum):
         path = self.ref(parent, relative)
@@ -54,7 +60,7 @@ class Closure:
         if data["license"].get("redistribution") is False:
             raise ValueError("Asset explicitly disallows redistribution")
         target = data["runtime"]
-        self.checked(path,target["entry"],target["sha256"])
+        return self.checked(path,target["entry"],target["sha256"]), target["sha256"]
 
     def motion(self, path, binding):
         self.checked(path,binding["path"],binding["sha256"])
@@ -62,7 +68,8 @@ class Closure:
     def collect(self, source):
         project = self.add(source)
         data = self.read(project)
-        recipe = self.read(self.ref(project,data["recipe"]))
+        self.project_recipe = self.ref(project,data["recipe"]).relative_to(self.root)
+        recipe = self.read(self.root / self.project_recipe)
         lock = self.ref(project,data["brick_lockfile"])
         packages = self.read(lock)["packages"]
         selected = {step["brick"] for step in recipe["steps"]}
@@ -90,6 +97,15 @@ class Closure:
         if found != selected:
             raise ValueError("A selected Recipe Brick is missing")
         self.asset(self.ref(project,data["asset_manifest"]))
+        for instance in recipe.get("static_instances", []):
+            manifest = self.ref(project, instance["asset_manifest"])
+            if not manifest.is_relative_to(project.parent):
+                raise ValueError("A static asset manifest is outside the Project")
+            payload, revision = self.asset(manifest)
+            if revision != instance["runtime_sha256"]:
+                raise ValueError(f"Static placement revision mismatch: {instance['id']}")
+            if not payload.is_relative_to(project.parent):
+                raise ValueError("A static asset payload is outside the Project")
         if data.get("anime_ramp_profile"):
             self.ref(project,data["anime_ramp_profile"])
         if "fidelity" in data:
@@ -97,25 +113,73 @@ class Closure:
                 preset = self.checked(project,binding["path"],binding["sha256"])
                 authored = self.read(preset)
                 self.checked(preset,authored["ramp"],authored["ramp_sha256"])
-        if "character" in data:
-            actor = data["character"]
+        actors = [data["character"]] if "character" in data else []
+        if "additional_actors" in data:
+            additional = data["additional_actors"]
+            if not actors or not isinstance(additional,list) or len(additional)!=1:
+                raise ValueError("Additional actors require one supported scene instance and a primary character")
+            for entry in additional:
+                if not isinstance(entry,dict) or set(entry)-{"id","character","yaw_degrees","support_sole_material"} or not {"id","character"}<=set(entry) or not isinstance(entry["character"],dict):
+                    raise ValueError("Additional actor requires id and character binding")
+                ident=entry["id"]
+                if not isinstance(ident,str) or not 1<=len(ident)<=64 or ident=="primary" or any(
+                    c not in "abcdefghijklmnopqrstuvwxyz0123456789-_" for c in ident):
+                    raise ValueError("Invalid additional actor identity")
+                yaw=entry.get("yaw_degrees",0)
+                if isinstance(yaw,bool) or not isinstance(yaw,(int,float)) or not math.isfinite(yaw) or not -180<=yaw<=180:
+                    raise ValueError("Additional actor yaw outside [-180,180]")
+                actor=entry["character"]
+                if (set(actor)-{"asset_manifest","position_meters","binding","material_profile","motion","route_goal_meters","locomotion",
+                                   "presentation_pose_hz","secondary_spring_roots","secondary_spring_root_motion_scale",
+                                   "secondary_spring_bend_preference_degrees","facial_presentation"}
+                    or actor.get("binding","scene")!="scene"):
+                    raise ValueError("Unsupported additional actor binding")
+                # The selector identifies a material inside the signed character
+                # GLB, not a filesystem reference. Preserve its value, reject
+                # unsupported/orphan selectors, and let native verification
+                # resolve the actual signed heel/toe geometry.
+                if "support_sole_material" in entry:
+                    selector=entry["support_sole_material"]
+                    loc=actor.get("locomotion",{})
+                    if not isinstance(selector,str) or not 1<=len(selector)<=256:
+                        raise ValueError("Invalid routed support sole material")
+                    if "route_goal_meters" not in actor or not isinstance(loc,dict) or "walk_support" not in loc or "walk_cycle_meters" not in loc:
+                        raise ValueError("Routed support sole material requires authored routed walk support and stride")
+                elif isinstance(actor.get("locomotion"),dict) and "walk_support" in actor["locomotion"]:
+                    raise ValueError("Routed walk support requires signed sole material")
+                actors.append(actor)
+        for actor in actors:
             self.asset(self.ref(project,actor["asset_manifest"]))
             if "motion" in actor:
                 self.motion(project,actor["motion"])
             if "locomotion" in actor:
                 for role in ("idle","move","air"):
                     self.motion(project,actor["locomotion"][role])
+                loc=actor["locomotion"]
+                if "turn_positive" in loc or "turn_negative" in loc:
+                    if actor.get("binding")!="player" or "locomotion_turn_drive" not in actor or not {"turn_positive","turn_negative"}<=set(loc):
+                        raise ValueError("Turn step requires player turn drive and both signed directional clips")
+                    for role in ("turn_positive","turn_negative"):
+                        self.motion(project,loc[role])
+            if "sprint" in actor and "motion" in actor["sprint"]:
+                self.motion(project,actor["sprint"]["motion"])
             if "material_profile" in actor:
                 profile = self.checked(project,actor["material_profile"]["path"],actor["material_profile"]["sha256"])
                 for slot in self.read(profile)["materials"].values():
                     if field := slot.get("face_field"):
                         self.checked(profile,field["png"],field["sha256"])
+                    if ink := slot.get("internal_ink_distance"):
+                        self.checked(profile,ink["png"],ink["sha256"])
         return project.relative_to(self.root)
 
 
-def stage(root, project, runtime, kernel, output, *, verify):
+def stage(root, project, runtime, kernel, output, *, verify, expected_project=None, expected_recipe=None):
     deps = Closure(root)
     entry = deps.collect(project)
+    if expected_project is not None and deps.inputs[entry] != expected_project:
+        raise ValueError("Project changed on disk. Reload it before exporting.")
+    if expected_recipe is not None and deps.inputs[deps.project_recipe] != expected_recipe:
+        raise ValueError("Recipe changed on disk. Reload it before exporting.")
     if output.exists() or output.is_symlink():
         raise ValueError("A staging bundle must have a new destination")
     parent = output.parent.resolve(strict=True)
@@ -158,8 +222,14 @@ def main():
     for key in ("root","project","runtime","kernel","output"):
         parser.add_argument(f"--{key}",type=Path,required=True)
     parser.add_argument("--verify",action="store_true",help="Run the relocated engine's --check-bundle gate")
+    parser.add_argument("--expected-project-sha256", help="Reject changed Project bytes for an editor session")
+    parser.add_argument("--expected-recipe-sha256", help="Reject changed Recipe bytes for an editor session")
     args = parser.parse_args()
-    manifest = stage(args.root,args.project,args.runtime,args.kernel,args.output,verify=args.verify)
+    try:
+        manifest = stage(args.root,args.project,args.runtime,args.kernel,args.output,verify=args.verify,
+                         expected_project=args.expected_project_sha256, expected_recipe=args.expected_recipe_sha256)
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+        parser.exit(1, f"Export failed: {error}\n")
     print(f"Staged {len(manifest['files'])} verified entries; project={manifest['project']}")
 
 

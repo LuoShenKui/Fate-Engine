@@ -1,0 +1,6 @@
+#pragma once
+
+namespace fate::builtin_fidelity
+{
+@FATE_BUILTIN_FIDELITY_BYTES@
+}

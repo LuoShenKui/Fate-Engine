@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 struct SDL_Process;
 struct NativeProject;
@@ -30,7 +31,10 @@ private:
 };
 
 bool VerifyWorldKernel(WorldKernel& kernel, bool initially_locked);
+bool VerifyDoorlessWorldKernel(WorldKernel& kernel, std::string_view recipe);
 
 bool VerifyWorldSave(const NativeProject& project, const std::filesystem::path& path, bool initially_locked);
+
+bool VerifyDoorlessWorldSave(const NativeProject& project, const std::filesystem::path& path);
 
 std::filesystem::path WorldSavePath(const char* project_file);

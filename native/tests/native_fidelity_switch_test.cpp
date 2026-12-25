@@ -2,6 +2,9 @@
 #include "scene_renderer.h"
 
 #include <array>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <iostream>
 #include <string_view>
 #include <vector>
@@ -76,6 +79,111 @@ bool VerifySlotLines(const NativeProject& p)
     std::cout << "Authored slot silhouette: face only " << face_pixels << " pixels; all defaults "
         << full_pixels << "; zero weights exactly no-line=" << (!plain.empty() && plain == all_off) << '\n';
     return !plain.empty() && plain == all_off && face_pixels > 10 && full_pixels > face_pixels + 100;
+}
+
+bool VerifyOutlineAuthoring(const char* path,const NativeProject& painted)
+{
+    namespace fs=std::filesystem;
+    const auto bytes=[](const fs::path& file) {
+        std::ifstream stream(file,std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(stream),{});
+    };
+    const auto folder=fs::path(path).parent_path();
+    const auto revision_count=[&]() {
+        std::size_t count=0;
+        for (const auto& entry : fs::directory_iterator(folder))
+            if (entry.path().filename().string().starts_with("outline-weights-")) ++count;
+        return count;
+    };
+    const std::string bangs="F00_000_Hair_00_HAIR_01";
+    const std::vector<std::string> use{bangs};
+    const auto before=bytes(path), unchanged_profile=bytes(folder/"shino_material_profile.json");
+    const auto unchanged_mesh=bytes(folder/"actor-vertex-alpha.vrm");
+    std::string error;
+    const auto edit=NativeEditSession::Open(path,error);
+    if (!edit || before.empty() || unchanged_profile.empty() || unchanged_mesh.empty() ||
+        edit->PaintedOutlineMaterialSlots()!=use || revision_count()!=0) return false;
+    for (const auto& invalid : {std::vector<std::string>{"missing"},
+        std::vector<std::string>{bangs,bangs},std::vector<std::string>{"F00_000_Hair_00_HAIR_02"}})
+        if (edit->ConfigureCharacterOutlineWeights(invalid,error)) return false;
+    if (edit->ConfigureCharacterOutlineWeights(use,error,
+        [](const NativeProject&,std::string& e) { e="test renderer refusal"; return false; }) ||
+        bytes(path)!=before || revision_count()!=0) return false;
+    const auto written=edit->ConfigureCharacterOutlineWeights(use,error);
+    if (!written) { std::cerr << error << '\n'; return false; }
+    const auto reopened=NativeEditSession::Open(path,error);
+    if (!reopened || !reopened->Project().character || reopened->PaintedOutlineMaterialSlots()!=use)
+        return false;
+    const auto& project=reopened->Project();
+    const auto saved=bytes(path);
+    bool all_correct=true;
+    for (const auto& slot : project.character->materials)
+        all_correct &= slot.use_outline_vertex_alpha==(slot.name==bangs);
+    if (!all_correct || saved==before || revision_count()!=1 ||
+        project.character_runtime_sha256!=painted.character_runtime_sha256 ||
+        project.character_material_sha256==edit->Project().character_material_sha256 ||
+        bytes(folder/"shino_material_profile.json")!=unchanged_profile ||
+        bytes(folder/"actor-vertex-alpha.vrm")!=unchanged_mesh ||
+        reopened->ConfigureCharacterOutlineWeights(use,error) || bytes(path)!=saved ||
+        !reopened->SavedExportRevision()) return false;
+    std::cout << "Native material authoring: three invalid selections and preflight refusal left no files; "
+        "only painted bangs are active after cold reopen; source mesh and previous profile unchanged.\n";
+    return true;
+}
+
+bool VerifyVertexLines(const NativeProject& original,const NativeProject& painted)
+{
+    if (!original.character || !painted.character || !painted.SelectedFidelity()) return false;
+    constexpr std::string_view bangs = "F00_000_Hair_00_HAIR_01", side = "F00_000_Hair_00_HAIR_02";
+    const auto& asset = *painted.character;
+    auto keep = asset;
+    auto width_zero = asset;
+    std::size_t bang_primitives = 0, side_primitives = 0, unpainted_primitives = 0;
+    for (const auto& p : asset.primitives)
+    {
+        if (!p.material) continue;
+        const auto& slot = asset.materials[*p.material];
+        if (slot.use_outline_vertex_alpha != (slot.name == bangs || slot.name == side)) return false;
+        if (slot.name == bangs) ++bang_primitives;
+        else if (slot.name == side) ++side_primitives;
+        else ++unpainted_primitives;
+        const float expected = slot.name == bangs ? 0.F : 1.F;
+        for (const auto& vertex : asset.vertex_streams[p.vertex_stream])
+            if (vertex.outline_vertex_alpha != expected) return false;
+    }
+    if (!bang_primitives || !side_primitives || !unpainted_primitives) return false;
+    for (auto& m : keep.materials) m.use_outline_vertex_alpha = false;
+    for (auto& m : width_zero.materials)
+    {
+        m.use_outline_vertex_alpha = false;
+        if (m.name == bangs) m.outline_width_scale = 0.F;
+    }
+    const auto center = painted.character_position;
+    const auto facing = asset.faces_negative_z ? -1.F : 1.F;
+    const auto render = [&](const SkinnedCharacter& actor,bool outline) {
+        SceneRenderer renderer;
+        SceneViewportTarget target;
+        if (!renderer.Initialize(painted.geometry,false) || !renderer.SetCharacter(actor,center)) return Image{};
+        renderer.ApplyFidelity(*painted.SelectedFidelity());
+        renderer.SetCamera({{center[0]+.42F,center[1]+1.53F,center[2]+1.82F*facing},
+            {center[0],center[1]+1.34F,center[2]},true});
+        renderer.SetOutlineEnabled(outline);
+        return Capture(renderer,target);
+    };
+    const auto bare = render(*original.character,false);
+    const auto base = render(*original.character,true);
+    const auto normal = render(keep,true);
+    const auto weighted = render(asset,true);
+    const auto uniform = render(width_zero,true);
+    const auto weighted_bare = render(asset,false);
+    const auto removed = Changes(base,weighted);
+    const auto left = Changes(bare,weighted);
+    std::cout << "Distinct alpha streams including packed sparse on interleaved base: " << bang_primitives
+        << " bang / " << side_primitives << " side primitives. Removed " << removed << ", retaining " << left
+        << " outline pixels; opt-out exact=" << (base == normal) << ", zero-width exact=" << (weighted == uniform)
+        << ", skin/scene exact without outline=" << (bare == weighted_bare) << '\n';
+    return !bare.empty() && !base.empty() && base == normal && weighted == uniform &&
+        bare == weighted_bare && removed > 12 && left > 25;
 }
 
 bool Verify(NativeEditSession& edit, const char* path)
@@ -173,7 +281,8 @@ bool Verify(NativeEditSession& edit, const char* path)
 int main(int argc, char** argv)
 {
     const bool slots = argc == 3 && std::string_view(argv[2]) == "--slot-lines";
-    if (argc != 2 && !slots) return 1;
+    const bool vertex_lines = argc == 5 && std::string_view(argv[3]) == "--vertex-lines";
+    if (argc != 2 && !slots && !vertex_lines) return 1;
     std::string error;
     auto edit = NativeEditSession::Open(argv[1],error);
     if (!edit) { std::cerr << error << '\n'; return 2; }
@@ -181,7 +290,16 @@ int main(int argc, char** argv)
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 3;
-    const bool ok = bgfx::getRendererType() == init.type && (slots ? VerifySlotLines(edit->Project()) : Verify(*edit,argv[1]));
+    bool verified = false;
+    if (vertex_lines)
+    {
+        const auto painted = NativeEditSession::Open(argv[2],error);
+        if (!painted) std::cerr << error << '\n';
+        verified = painted && VerifyVertexLines(edit->Project(),painted->Project()) &&
+            VerifyOutlineAuthoring(argv[4],painted->Project());
+    }
+    else verified = slots ? VerifySlotLines(edit->Project()) : Verify(*edit,argv[1]);
+    const bool ok = bgfx::getRendererType() == init.type && verified;
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::shutdown();
     return ok ? 0 : 4;

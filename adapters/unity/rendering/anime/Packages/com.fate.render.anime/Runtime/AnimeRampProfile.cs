@@ -38,6 +38,7 @@ namespace Fate.Rendering.Anime
             if (region == "Face" && semantic == "Skin") return;
             if (region == "Line" && semantic == "Generic") return;
             if (region == "Accessory") return;
+            if (region != null && region.Length <= 31 && Regex.IsMatch(region,@"\AArtist\.[A-Za-z][A-Za-z0-9_-]{0,23}\z")) return;
             throw new ArgumentException("Invalid semantic/region pair: " + semantic + "/" + region);
         }
         public static void ValidateRamp(RampDefinition ramp)

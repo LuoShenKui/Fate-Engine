@@ -36,3 +36,13 @@ for mutate in [lambda p:p.update(track='PBR_PHYSICAL'),lambda p:p['scene']['key'
     except (ValueError,jsonschema.ValidationError):checks+=1
     else:raise AssertionError('Invalid data accepted')
 print(f'{checks} lighting profile checks passed')
+
+valid=copy.deepcopy(p)
+valid["materialOverrides"].append({"semantic":"Cloth","region":"Artist.DarkFabric","response":copy.deepcopy(valid["defaultResponse"])})
+validate(valid)
+for bad in ["Artist.", "Artist.1fabric", "Artist.Dark/Fabric", "Artist.A"+24*"a", "Artist.Dark\n", "Artist.暗布", "artist.DarkFabric"]:
+    q=copy.deepcopy(valid);q["materialOverrides"][-1]["region"]=bad
+    try:validate(q)
+    except (jsonschema.ValidationError, ValueError):continue
+    raise AssertionError(f"Malformed lighting artist region accepted: {bad!r}")
+print("Lighting artist region: one valid and seven malformed cases passed")

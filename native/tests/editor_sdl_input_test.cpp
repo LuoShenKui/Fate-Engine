@@ -21,6 +21,11 @@ bool VerifyInputPolicy(bool mac_shortcuts)
     event.key.mod = mac_shortcuts ? SDL_KMOD_GUI : SDL_KMOD_CTRL;
     const bool accepted_key = QueueEditorInput(event, editor);
 
+    event.key.scancode = SDL_SCANCODE_F6;
+    event.key.key = SDLK_F6;
+    event.key.mod = SDL_KMOD_NONE;
+    const bool accepted_hierarchy = QueueEditorInput(event, editor);
+
     event = {};
     event.type = SDL_EVENT_TEXT_INPUT;
     event.text.windowID = editor + 1;
@@ -49,7 +54,7 @@ bool VerifyInputPolicy(bool mac_shortcuts)
     event.window.windowID = editor;
     const bool accepted_focus = QueueEditorInput(event, editor);
 
-    bool ctrl = false, super = false, undo_key = false, wrong_key = false, click = false, point = false, scroll = false, unfocused = false;
+    bool ctrl = false, super = false, undo_key = false, wrong_key = false, hierarchy = false, click = false, point = false, scroll = false, unfocused = false;
     int characters = 0;
     for (const auto& queued : events)
     {
@@ -59,6 +64,7 @@ bool VerifyInputPolicy(bool mac_shortcuts)
             super |= queued.Key.Key == ImGuiMod_Super;
             undo_key |= queued.Key.Key == ImGuiKey_Z;
             wrong_key |= queued.Key.Key == ImGuiKey_Y;
+            hierarchy |= queued.Key.Key == ImGuiKey_F6;
         }
         if (queued.Type == ImGuiInputEventType_Text && queued.Text.Char == 0x67e5) ++characters;
         if (queued.Type == ImGuiInputEventType_MousePos)
@@ -70,7 +76,7 @@ bool VerifyInputPolicy(bool mac_shortcuts)
         if (queued.Type == ImGuiInputEventType_Focus) unfocused |= !queued.AppFocused.Focused;
     }
     const bool ok = accepted_key && rejected_other_window && accepted_text && accepted_click && accepted_scroll &&
-        accepted_focus && ctrl && !super && undo_key && !wrong_key && characters == 1 && click && point && scroll && unfocused;
+        accepted_focus && accepted_hierarchy && hierarchy && ctrl && !super && undo_key && !wrong_key && characters == 1 && click && point && scroll && unfocused;
     ImGui::DestroyContext();
     if (!ok) std::cerr << "SDL editor input failed under "
                        << (mac_shortcuts ? "macOS Cmd" : "standard Ctrl") << " policy\n";
@@ -83,6 +89,6 @@ int main()
     const bool standard = VerifyInputPolicy(false);
     const bool mac = VerifyInputPolicy(true);
     if (standard && mac)
-        std::cout << "SDL editor input: Ctrl/Cmd+Z, UTF-8/window filtering, click, flipped wheel and focus loss passed\n";
+        std::cout << "SDL editor input: Ctrl/Cmd+Z, F6, UTF-8/window filtering, click, flipped wheel and focus loss passed\n";
     return standard && mac ? 0 : 1;
 }

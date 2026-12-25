@@ -15,6 +15,12 @@
     "face": true
   },
   "ramp_sha256": "4be66f80f924e7de7049a9983e7098c7a92b814e3de463dac66e5a3ed247d0e7",
+  "actor_moods": [
+    {"id": "sunny-afternoon", "label": "Sunny Afternoon", "key": [0.42, 0.68, -0.62], "key_space": "camera", "shadow_tint_linear": [1.05, 0.99, 0.92]},
+    {"id": "sunset-backlight", "label": "Sunset Backlight", "key": [-0.44, 0.28, 0.86], "key_space": "camera", "shadow_tint_linear": [1.26, 0.83, 0.77]},
+    {"id": "oppressive-overcast", "label": "Oppressive Overcast", "key": [0.1, 0.86, -0.50], "key_space": "camera", "shadow_tint_linear": [0.76, 0.85, 0.98]},
+    {"id": "extreme-dramatic", "label": "Extreme Dramatic", "key": [0.81, -0.39, -0.43], "key_space": "camera", "shadow_tint_linear": [0.67, 0.55, 1.19]}
+  ],
   "actor_outline": {
     "shadow_pixels": 1.6,
     "lit_pixels": 0.9,

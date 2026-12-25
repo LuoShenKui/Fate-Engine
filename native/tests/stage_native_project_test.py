@@ -49,6 +49,51 @@ class ClosureTest(unittest.TestCase):
         for record in info["files"]:
             self.assertEqual(record["sha256"],module.digest(self.parent/"bundle"/record["path"]))
 
+    def test_sprint_motion_is_a_verified_bundle_dependency(self):
+        clip=self.root/"sprint-motion.json"
+        clip.write_text('{"version":1,"tracks":[]}')
+        motion={"path":clip.name,"sha256":module.digest(clip)}
+        self.store("room.json",dict(self.base,character={
+            "asset_manifest":"asset.json","sprint":{"motion":motion}}))
+        info=self.invoke()
+        self.assertIn("project/sprint-motion.json",{x["path"] for x in info["files"]})
+        clip.write_text("{}")
+        with self.assertRaisesRegex(ValueError,"checksum mismatch"):
+            self.invoke("modified")
+        clip.unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.invoke("missing")
+
+    def test_routed_signed_surface_material_is_not_a_path_dependency(self):
+        clip=self.root/"motion.json"
+        clip.write_text('{"version":1,"tracks":[]}')
+        signed={"path":clip.name,"sha256":module.digest(clip)}
+        actor={"id":"peer","support_sole_material":"Shoe_Material","character":{
+            "asset_manifest":"asset.json","binding":"scene","route_goal_meters":[1,0,0],
+            "locomotion":{"walk_cycle_meters":1.4,"walk_support":{},
+                          **{role:signed for role in ("idle","move","air")}}}}
+        doc=dict(self.base,character={"asset_manifest":"asset.json"},additional_actors=[actor])
+        self.store("room.json",doc)
+        info=self.invoke()
+        files={r["path"] for r in info["files"]}
+        self.assertIn("project/motion.json",files)
+        self.assertNotIn("project/Shoe_Material",files)
+        self.assertEqual(json.loads((self.parent/"bundle/project/room.json").read_text()),doc)
+        actor["support_sole_material"]=7
+        self.store("room.json",doc)
+        with self.assertRaisesRegex(ValueError,"Invalid routed support sole material"):
+            self.invoke("bad")
+        actor["support_sole_material"]="Shoe_Material"
+        actor["character"]["locomotion"].pop("walk_support")
+        self.store("room.json",doc)
+        with self.assertRaisesRegex(ValueError,"requires authored routed walk support"):
+            self.invoke("orphan")
+        actor["character"]["locomotion"]["walk_support"]={}
+        del actor["support_sole_material"]
+        self.store("room.json",doc)
+        with self.assertRaisesRegex(ValueError,"requires signed sole material"):
+            self.invoke("missing_selector")
+
     def test_never_replaces_an_existing_destination(self):
         (self.parent/"bundle").mkdir()
         with self.assertRaisesRegex(ValueError,"new destination"):

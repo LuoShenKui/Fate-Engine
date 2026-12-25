@@ -42,6 +42,59 @@ The fixture uses one indexed floor tile instanced under a translated parent. Eig
 
 The CMake target and this smoke test have been verified on macOS ARM64 with Metal. The same build generated both Metal shader binaries. A normal launch also opened the macOS default playback device.
 
+## Start an empty native project
+
+Run `fate_native_room --editor` on a platform with the native editor shader backend.
+Use **New Project** to create a new folder beneath an existing directory. The
+editor creates the standard Project, Recipe, and Brick lockfile with no actors,
+world geometry, or Brick instances. Open the same project later with
+`--edit-project path/to/fate.project.json`.
+
+To bind the first environment, place an already cooked Fate Scene Asset
+manifest (`.asset.json`) and its GLB inside the project folder. From the empty
+editor, choose it in **Browse Scene Assets** and click **Bind First Environment**.
+The editor validates it through the normal runtime loader, then atomically
+writes the binding to the Project descriptor; it does not replace the Recipe.
+An invalid binding does not write the descriptor. The editor can open a truly
+empty project, but the runtime and bundle loaders still require an environment.
+For raw environment GLB files, use **Import GLB** and fill in provenance and
+license details. Use **Place Static Asset** to place more cooked Scene Assets
+and edit them in **Static Instances**. A saved project with a player spawn can
+also run without a door Brick. Use **Player Spawn** with any bound environment,
+enter the world-space feet position in metres on walkable ground, and apply it.
+Play uses the current edit, **Undo** and **Redo** include spawn edits, and
+**Save** persists the spawn in the existing Recipe. A spawn does not by itself
+assign a character model to the player.
+
+With a saved environment and no character, copy a cooked **CharacterAsset**
+manifest and its embedded skinned GLB into the project. Open **Add Character**,
+click **Browse Character Assets**, choose the manifest, set **Position XYZ
+(metres)** and click **Bind Character**. The runtime verifies the rig and payload
+before the editor saves the scene binding to the Project descriptor. The Recipe
+is not rewritten. To start with raw files instead, choose **Import Character**
+and select a self-contained skinned GLB or VRM with authored normals. Fill in
+the provenance, license and position. The editor copies the exact bytes under
+the project and writes the normal CharacterAsset manifest before binding;
+the original file is no longer needed. It does not convert external textures,
+retarget animations or replace an actor. To control the placed actor, set and
+save a Player Spawn, then use **Assign Player Avatar** and confirm
+**Assign and Save Project**. This moves the actor to that spawn in the viewport
+and in Play, retaining the same model and its project-local assets. An actor
+with an authored route is intentionally not converted. Runtime movement does
+not create idle, walk or jump animations automatically. To bind existing cooked
+native motion files, copy them into the Project folder, name them
+`*.motion.json` for browsing, and use **Player Motions**. Select the Idle, Move
+and Air clips and **Validate and Save Motions**. The editor verifies each file
+against the assigned skeleton and saves all three slots together; an invalid
+slot leaves the entire saved setup intact. Under **Character motion preview**,
+choose a role to scrub or play a clip without editing any source file. Use
+only assets that permit the intended distribution: cooked motion filenames
+and digests do not grant those rights.
+
+Use **Export Project** after saving to build a relocatable native package.
+The licensed project dependency closure is checked by the bundled Python 3.11+
+export tool. The exported runtime itself does not require Python.
+
 ## Fate Project
 
     ./build/native/fate_native_room --check-project native/fixtures/navigation.project.json
@@ -56,7 +109,7 @@ The loader checks Brick identity, version, license and compatibility, and resolv
 
 CMake builds the Rust `fate_world_kernel` process beside the executable. It owns the door state and executes the existing `DoorBrick` rules. The Recipe's `position_meters` places the first door hinge. The viewer uses the resulting state for both the visible door panel and its Jolt collider.
 
-In the project window, **WASD** moves and **Space** jumps. **E** interacts with the first door within reach, **L** toggles its lock for development, **F5** saves, and **F9** reloads the snapshot. The viewer stores a separate save for each project path under the OS preference directory. The headless save check opens the door, persists its state, starts a new Rust process, and verifies restoration. The Metal project smoke check also verifies the closed and open panel orientations through GPU pixels and queries the same passage in Jolt before and after opening. The Recipe can define a player spawn in meters. The smoke project uses a Jolt capsule against the GLB triangle mesh and the door collider, and checks rejection from outside the trigger, a jump, and passage after opening. The viewer tracks the character marker with a third-person camera. Hold the right mouse button and drag to orbit, use **C** to switch to an overhead view, and move relative to the camera with **WASD**. A Jolt ray adjusts the camera boom when scenery blocks it. Falling below the level returns the character to the Recipe spawn. The project smoke test uses Metal readback to check the tracked character in perspective.
+In the project window, **WASD** moves and **Space** jumps. **E** interacts with the first door within reach, **L** toggles its lock for development, **F5** saves, and **F9** reloads the snapshot. The viewer stores a separate save for each project path under the OS preference directory. The headless save check opens the door, persists its state, starts a new Rust process, and verifies restoration. The Metal project smoke check also verifies the closed and open panel orientations through GPU pixels and queries the same passage in Jolt before and after opening. The Recipe can define a player spawn in meters. The smoke project uses a Jolt capsule against the GLB triangle mesh and the door collider, and checks rejection from outside the trigger, a jump, and passage after opening. The viewer tracks the character marker with a third-person camera. Hold the right mouse button and drag to orbit, scroll to move between a full-body and upper-body shot, use **C** to switch to an overhead view, and move relative to the camera with **WASD**. A Jolt ray adjusts the camera boom when scenery blocks it. Zoom follows the existing Jolt collision checks and does not alter the character movement controls. Falling below the level returns the character to the Recipe spawn. The project smoke test uses Metal readback to check the tracked character in perspective.
 
 ## Fate Anime Ramp
 
@@ -113,3 +166,124 @@ The check requires Vulkan and compares offscreen pixels; it never substitutes
 the Noop renderer. It does not check the desktop swap chain, editor input, or
 art direction. A software Vulkan ICD can provide the functional evidence
 without proving hardware performance.
+
+
+### Moving street camera acceptance
+
+The native camera CTest covers wheel framing, collision shortening, a measured
+close orbit of more than one turn, and equal Jolt motion with and without orbit.
+It does not validate how the pose or outline looks. With the authored street and
+the real Shino Walk configured at 12 Hz, exercise the same placed cameras and
+grounded movement through the native Vulkan runtime:
+
+```sh
+python3 native/tools/verify_street_camera.py BUILD/fate_native_room   STREET/fate.project.json OUT/street-camera
+```
+
+Add `--sprint` only for a street configured with sprint and smear. The script
+compares fixed close, orbiting close and orbiting wide views on identical world
+input. It measures actual eye and target positions, not commanded mouse delta,
+and checks for camera motion during held poses, exact movement and cadence
+equality, and unchanged project bytes. Sprint also checks a fixed full-body
+view as a visible positive control. This fixture's closest fixed camera crops
+the sprint hand. It must produce zero effect pixels with all three vertices
+projected below the viewport on every drawable frame. Both moving views and
+the fixed full-body view must show a repeatable effect. This coverage does not
+require drawing the streak over the actor or overriding scene depth. Use a separate SDL window review for
+near-face framing, deformation, eye/eyebrow visibility and outline stability;
+software Vulkan timing is not a frame-rate or presentation sign-off.
+
+### Bind a character material profile in the editor
+
+For an imported character, use **Bind character material profile** in the
+inspector. Put the authored JSON and any referenced face-field PNG inside the
+project; the file browser lists `.material.json` candidates and the path box
+also accepts other project-relative JSON names. The profile must cover the
+imported slots, and a validated viewport must be ready before the descriptor
+changes. The profile and its images are never rewritten by binding. Eye-line,
+outline and camera-corrective tools then work on new revisions of the bound
+profile. Binding is not an automatic material classifier or a quality sign-off.
+
+### Compare signed face layers on an authored street
+
+With signed bangs and eye-line roles, a unique face anchor, a selected 1x
+Fidelity preset, and authored walk and sprint clips, run the Linux Vulkan
+runtime with:
+
+```sh
+build/native/fate_native_room --capture-face-layers STREET/fate.project.json OUT/new-review
+```
+
+This diagnostic captures two phases of each clip, near and wide framing, and
+seven actor-relative angles per phase. Every camera and pose is rendered
+off / on / off without changing the project. The receipt records the raw
+linear pixel hashes and per-case changed RGB counts. It fails if no front
+samples change, the straight rear view changes, or an off replay differs.
+A passing receipt is not a live 360° gameplay test, an authored corrective
+shape, a scene-occlusion stress test, or an artistic sign-off.
+
+For the authored Shino street used by NPR-07, a separate moving occlusion
+regression uses the original 12 Hz walk and sprint with an opaque, visual-only
+test wall. It compares the clear path, a foreground wall, and the same wall
+moved aside. Face samples, camera and pose cadence are checked together.
+
+```sh
+python3 -B native/tools/verify_street_face_wall.py build/native/fate_native_room STREET OUT/new-wall-check
+```
+
+The fixture is intentionally placed for this street's recorded orbit, not for
+arbitrary projects. It is written only to inspection copies. The test rejects a
+negative control unless the unobstructed face actually showed eye-layer pixels
+at the corresponding frame. This is a shader/scene integration regression,
+not a hardware or artistic acceptance check.
+
+### Scene shadow authoring
+In the Fate Scene inspector, open **Scene shadows** under the selected Fidelity.
+Strength (zero disables shadows), softness in shadow-map texels, linear RGB tint
+and character casting preview the environment only. Apply authors one undoable
+Recipe change; Discard returns to the applied value. Restore preset removes the
+override and restores the signed Fidelity default, rather than writing zero.
+Save persists `scene_shadow_overrides` by Fidelity ID, without editing signed
+Fidelity profiles. Play copies the live draft; exported bundles use the saved
+Recipe. An unsupported renderer reports that the requested shadow cannot be
+displayed; a saved override remains portable and is not silently rewritten.
+
+### Independent emotion lighting
+Fidelity profiles may pair a declared `actor_moods` ID with a `scene_moods`
+entry containing a scene world-space `key`, independent linear
+`environment_tint_linear`, `sky_tint_linear`, and a complete `shadows` style.
+Missing scene moods preserve legacy actor-only behavior; Base restores the
+signed/Recipe base key and shadow configuration. In Play, F7 cycles Base and
+the authored moods; F6 clears the previous style's mood. F10 compares plain
+character presentation under the same scene lighting (not a full PBR renderer).
+
+The inspector's Emotion preview is session-only and is copied to Play, not
+Save or Export. Return to Base before editing its underlying light/shadow
+parameters. An authored mood overrides the base scene values only while active.
+The licensed street's signed four-mood variants can be produced via
+`tools/author_street_moods.py`; set CMake's `FATE_NATIVE_MOOD_PROJECT` to that
+descriptor to include the real street pixel/isolation and orbit regression.
+
+### Author a separate painted Face shadow
+
+The existing signed Face SDF atlas keeps its R/G directional field. An optional
+blue-channel grayscale mask drives a separate painted shadow multiplier after
+the Face ramp and fill, before final exposure. No mask is implicitly enabled.
+
+Use a grayscale (mode L) PNG matching the existing Face atlas dimensions, and
+a local project on which the signed Face/Skin slot already has a Face field.
+The authoring tool requires Python and Pillow:
+
+    python3 native/tools/author_face_painted_shadow.py /project/original.project.json /art/bangs-shadow.png /project/painted.project.json --slot F00_000_00_Face_00_SKIN --strength .18 --tint .55 .08 0
+
+It packs B while preserving the source atlas R/G/A values, signs the new atlas
+and material profile, and creates a separate local project descriptor without
+overwriting the inputs. The original directional controls are unchanged.
+Open the derived project in Fate's native Editor; **Edit painted face shadow**
+edits or clears the optional strength and linear RGB multiplier through the
+existing signed material revision transaction. Zero strength or no authored
+style disables it. The art and all combined motion/camera/occlusion/mood
+routes still require actual review.
+
+    cd native/tools
+    python3 -B -m unittest -v test_author_face_painted_shadow

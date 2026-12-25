@@ -7,6 +7,8 @@
 #include <json.hpp>
 #include <picosha2.h>
 
+#include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <cmath>
 #include <fstream>
@@ -20,7 +22,8 @@ using nlohmann::json;
 constexpr std::uint16_t width = 640, height = 480;
 
 bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
-    const std::filesystem::path& file,std::string& digest,std::string& linear_digest)
+    const std::filesystem::path& file,std::string& digest,std::string& linear_digest,
+    std::vector<std::uint8_t>* raw=nullptr)
 {
     const auto color = scene.SubmitViewport(viewport,width,height);
     if (!bgfx::isValid(color)) return false;
@@ -38,6 +41,7 @@ bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
     // The native RGBA8 scene target stores linear light values. A PNG viewer
     // expects sRGB: encode the transfer curve for review, retaining raw evidence.
     linear_digest = picosha2::hash256_hex_string(pixels.begin(),pixels.end());
+    if (raw) *raw=pixels;
     for (std::size_t i=0; i<pixels.size(); ++i)
     {
         if (i%4 == 3) continue;
@@ -59,12 +63,98 @@ bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
     digest = picosha2::hash256_hex_string(std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>());
     return !input.bad();
 }
+
+bool CaptureFaceLayerPairs(const NativeProject& project,SceneRenderer& renderer,SceneViewportTarget& viewport,
+    std::uint32_t head,const std::filesystem::path& output)
+{
+    const auto& motion=*project.character_locomotion;
+    const auto* fidelity=project.SelectedFidelity();
+    if (!fidelity || fidelity->viewport_samples!=1U)
+    {
+        std::cerr << "Face-layer comparison requires a selected 1x Fidelity preset.\n";
+        return false;
+    }
+    renderer.ApplyFidelity(*fidelity);
+    if (!renderer.SupportsCharacterFaceLayerPreview()) return false;
+
+    const auto p=project.character_position;
+    const float forward=project.character->faces_negative_z ? -1.F : 1.F;
+    json report{{"schema","fate.native.face-layer-compare.v1"},
+        {"scene_sha256",project.scene_runtime_sha256},{"recipe_sha256",project.recipe_sha256},
+        {"character_sha256",project.character_runtime_sha256},{"material_sha256",project.character_material_sha256},
+        {"fidelity",fidelity->id},{"viewport_samples",fidelity->viewport_samples},{"outlines",fidelity->outlines},
+        {"resolution",{width,height}},{"renderer","Vulkan offscreen"},
+        {"scope","Isolated face-layer switch; sampled authored poses, not live player timing or art acceptance"},
+        {"cases",json::array()}};
+    std::size_t front_pixels=0,rear_pixels=0;
+    bool exact_replay=true;
+    const CharacterMotionClip* clips[]{&motion.clips[1],&*motion.sprint_clip};
+    constexpr const char* clip_names[]{"walk","sprint"};
+    constexpr std::array<int,7> angles{-90,-45,0,45,90,135,180};
+    constexpr std::array<float,2> distances{0.79F,2.90F};
+    for (std::size_t clip=0; clip<std::size(clips); ++clip)
+    {
+        NativeCharacterMotion pose;
+        if (!pose.Initialize(*project.character,*clips[clip])) return false;
+        for (const float phase : {0.12F,0.56F})
+        {
+            const float at=clips[clip]->duration_seconds*phase;
+            if (!pose.SampleLoop(at) || !renderer.SetCharacterPose(pose.WorldPose())) return false;
+            const auto& m=pose.WorldPose()[head];
+            for (std::size_t distance=0; distance<distances.size(); ++distance)
+            for (const int angle : angles)
+            {
+                const bool near=distance==0;
+                const auto yaw=angle*0.01745329252F;
+                const auto radius=distances[distance];
+                const std::array target{p[0]+m[12],near ? p[1]+m[13]+0.010F : p[1]+0.89F,p[2]+m[14]};
+                const CameraPlacement camera{{target[0]+radius*std::sin(yaw),target[1]+(near ? 0.018F : 0.61F),
+                    target[2]+forward*radius*std::cos(yaw)},target,true};
+                renderer.SetCamera(camera);
+                const auto stem=std::string(clip_names[clip])+"-"+(phase<.5F ? "a" : "b")+"-"+
+                    (near ? "near-" : "wide-")+std::to_string(angle);
+                std::array<std::vector<std::uint8_t>,3> samples;
+                json images=json::array();
+                constexpr const char* states[]{"off","on","off-repeat"};
+                for (std::size_t i=0; i<samples.size(); ++i)
+                {
+                    renderer.SetCharacterFaceLayersEnabled(i==1);
+                    std::string digest,linear;
+                    const auto name=stem+"-"+states[i]+".png";
+                    if (!WriteLook(renderer,viewport,output/name,digest,linear,&samples[i])) return false;
+                    images.push_back({{"file",name},{"sha256",digest},{"linear_rgba_sha256",linear}});
+                }
+                std::size_t changed=0;
+                for (std::size_t i=0; i<samples[0].size(); i+=4)
+                    if (!std::equal(samples[0].begin()+i,samples[0].begin()+i+3,samples[1].begin()+i))
+                        ++changed;
+                const bool replay=samples[0]==samples[2];
+                exact_replay &= replay;
+                if (std::abs(angle)<90) front_pixels+=changed;
+                if (std::abs(angle)==180) rear_pixels+=changed;
+                report["cases"].push_back({{"clip",clip_names[clip]},{"pose_seconds",at},{"distance_m",radius},
+                    {"angle_degrees",angle},{"eye",camera.eye},{"target",camera.target},
+                    {"changed_rgb_pixels",changed},{"off_replay_exact",replay},{"images",std::move(images)}});
+            }
+        }
+    }
+    const bool pass=front_pixels>0 && rear_pixels==0 && exact_replay;
+    report["result"]=pass ? "passed" : "failed";
+    report["front_changed_rgb_pixels"]=front_pixels;
+    report["rear_changed_rgb_pixels"]=rear_pixels;
+    report["all_off_replays_exact"]=exact_replay;
+    std::ofstream receipt(output/"face-layer-comparison.json",std::ios::binary);
+    receipt << report.dump(2) << '\n';
+    receipt.close();
+    return pass && static_cast<bool>(receipt);
+}
 }
 
 int CaptureNativeLooks(const NativeProject& project,const char* output_directory,NativeLookCapture mode)
 {
     const bool sample_motion=mode==NativeLookCapture::Motion;
     const bool orbit=mode==NativeLookCapture::Orbit;
+    const bool face_layers=mode==NativeLookCapture::FaceLayers;
     if (!project.character || project.fidelity_profiles.empty())
     {
         std::cerr << "Look review needs a verified Project character and authored Fidelity presets.\n";
@@ -75,8 +165,13 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
         std::cerr << "Motion review needs a declared and verified standalone Ozz motion.\n";
         return EXIT_FAILURE;
     }
+    if (face_layers && (!project.character_locomotion || !project.character_locomotion->sprint_clip))
+    {
+        std::cerr << "Face-layer comparison requires verified Walk and authored Sprint clips.\n";
+        return EXIT_FAILURE;
+    }
     std::optional<std::uint32_t> orbit_head;
-    if (orbit)
+    if (orbit || face_layers)
     {
         for (const auto& material : project.character->materials)
         {
@@ -117,6 +212,7 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
             if (brick.id == "fate.door.basic" && !renderer.SetDoorPose(PoseFromDoorHinge(brick.position,false),door++))
                 return false;
         }
+        if (face_layers) return CaptureFaceLayerPairs(project,renderer,viewport,*orbit_head,native_output);
         std::vector<float> sample_times;
         NativeCharacterMotion motion;
         if (project.character_motion)
@@ -190,8 +286,11 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
                         {"preset_sha256",style.signed_preset_sha256},{"ramp_sha256",style.signed_ramp_sha256},
                         {"camera_eye",placement.eye},{"camera_target",placement.target},
                         {"frame",frame},{"pose_seconds",actual_pose},{"viewport_samples",style.viewport_samples},
-                        {"scene_key_light",style.key_light},{"actor_key_light",style.actor_key_light
-                            ? json(*style.actor_key_light) : json(nullptr)},
+                        {"scene_key_light",style.SceneKeyLight()},{"actor_key_light",style.IndependentActorKeyLight()
+                            ? json(*style.IndependentActorKeyLight()) : json(nullptr)},
+                        {"actor_key_space",ActorKeySpaceName(style.actor_key_space)},
+                        {"actor_shadow_tint_linear",style.actor_shadow_tint_linear
+                            ? json(*style.actor_shadow_tint_linear) : json(nullptr)},
                         {"pixels",{width,height}},{"linear_rgba_sha256",std::move(linear_digest)},
                         {"sha256",std::move(digest)}});
                     if (orbit) evidence["images"].back()["azimuth_degrees"]=orbit_degrees[angle];
@@ -207,6 +306,8 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(SceneRenderer::viewport_view+1);
     bgfx::shutdown();
-    if (!ok) std::cerr << "Look review did not finish; do not use a directory without look-review.json.\n";
+    if (!ok) std::cerr << (face_layers ?
+        "Face-layer comparison failed; inspect the JSON receipt if it was completed.\n" :
+        "Look review did not finish; do not use a directory without look-review.json.\n");
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

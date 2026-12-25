@@ -32,3 +32,14 @@ for mutate in mutations:
     except (jsonschema.ValidationError, ValueError): continue
     raise AssertionError('Invalid profile accepted')
 print(f'{1+len(mutations)} profile cases passed')
+
+# Explicit artist regions are exact, bounded ASCII names with semantic fallback.
+valid=copy.deepcopy(profile)
+valid["materialOverrides"].append({"semantic":"Cloth","region":"Artist.DarkFabric","ramp":copy.deepcopy(valid["defaultRamp"])})
+validate(valid)
+for bad in ["Artist.", "Artist.1fabric", "Artist.Dark/Fabric", "Artist.A"+24*"a", "Artist.Dark\n", "Artist.暗布", "artist.DarkFabric"]:
+    p=copy.deepcopy(valid);p["materialOverrides"][-1]["region"]=bad
+    try:validate(p)
+    except (jsonschema.ValidationError, ValueError):continue
+    raise AssertionError(f"Malformed artist region accepted: {bad!r}")
+print("Artist region: one valid and seven malformed cases passed")

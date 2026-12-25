@@ -3,20 +3,272 @@
 #include "native_project.h"
 
 #include <cstddef>
+#include <functional>
+#include <string_view>
 #include <variant>
 
-// Edits the loaded Recipe's projected Brick instances, not the live world or a
-// second scene schema. Step indices are valid only for this open session.
+class NativeGlbMotionSource;
+
+// Edits the loaded Recipe's instances, not the live world or a second scene
+// schema. Brick step indices are valid only in this open session.
 class NativeEditSession
 {
 public:
     explicit NativeEditSession(NativeProject project);
     static std::optional<NativeEditSession> Open(const char* path, std::string& error);
 
+    // Creates a new project folder, never replaces an existing file or folder.
+    static std::optional<NativeEditSession> CreateEmpty(const std::filesystem::path& directory,
+        std::string& error);
+    static NativeEditSession StartScreen();
+    // Commits the first cooked Scene Asset binding, preserving the existing Recipe.
+    // Failure leaves this session and the saved descriptor unchanged.
+    std::optional<NativeEditSession> BindFirstEnvironment(const std::filesystem::path& manifest,
+        std::string& error) const;
+
+    // Bind an already cooked CharacterAsset through the existing project
+    // descriptor. Refuse to replace an existing actor or pending Recipe edits.
+    using DescriptorPreflight=std::function<bool(const NativeProject&,std::string&)>;
+    std::optional<NativeEditSession> BindFirstCharacter(const std::filesystem::path& manifest,
+        const std::array<float,3>& position, std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Position/yaw revision for an existing additional scene actor; retain
+    // original primary, both signed assets and all unrelated descriptor data.
+    std::optional<NativeEditSession> ConfigureAdditionalActorPlacement(std::string_view id,
+        const std::array<float,3>& position,float yaw_degrees,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+
+    // Edit only the goal of an existing routed signed actor. The original
+    // Recast/Detour route must be valid on the committed collision scene
+    // before atomic descriptor publication, even without a GUI preflight.
+    std::optional<NativeEditSession> ConfigureAdditionalActorRouteGoal(std::string_view id,
+        const std::array<float,3>& goal,std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Tune an already signed routed surface-support profile. The authored
+    // material, rig, contact offsets and node identity cannot change here.
+    std::optional<NativeEditSession> ConfigureAdditionalActorSupportTuning(std::string_view id,
+        float stride,const std::array<SupportSkinChain,2>& chains,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+
+    // Explicitly moves the placed actor to the committed Recipe spawn.
+    // Never discards an authored route or silently saves pending Recipe edits.
+    std::optional<NativeEditSession> AssignCharacterToPlayer(std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+
+    struct SavedPlayerMotionPaths
+    {
+        std::array<std::string,3> locomotion;
+        std::string sprint;
+    };
+    // Display the already verified descriptor snapshot, without rereading disk.
+    std::optional<SavedPlayerMotionPaths> PlayerMotionPaths() const;
+
+    // Stage an explicit clip for the currently saved player. Binding is a separate action.
+    std::optional<std::filesystem::path> StagePlayerGlbMotion(const NativeGlbMotionSource& source,
+        std::size_t clip_index, std::string& error) const;
+
+    // Publish three cooked project-local motion clips together or leave the
+    // saved descriptor unchanged. The source clips themselves are read-only.
+    std::optional<NativeEditSession> ConfigurePlayerLocomotion(
+        const std::array<std::filesystem::path,3>& clips,float speed,float blend,
+        std::string& error,const DescriptorPreflight& prepare={},
+        std::optional<bool> air_one_shot=std::nullopt,
+        std::optional<CharacterLocomotionTransitionBlend> transition_blend=std::nullopt) const;
+
+    struct PlayerTurnSettings
+    {
+        std::optional<float> rate;
+        std::optional<NativePlayerTurnDriveProfile> drive;
+        std::optional<std::array<std::filesystem::path,2>> clips;
+    };
+    std::optional<PlayerTurnSettings> PlayerTurnAuthoring() const;
+    // Atomically author heading policy, fixed-step drive and both direction
+    // clips. No asset, Recipe or unrelated descriptor fields are rewritten.
+    std::optional<NativeEditSession> ConfigurePlayerTurn(const PlayerTurnSettings& settings,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Bind or clear the optional scene-motion cue without editing the clip.
+    std::optional<NativeEditSession> ConfigureClipHitstop(const std::optional<NativeClipHitstop>& marker,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Save an opt-in world-space practice target; no assets are rewritten.
+    std::optional<NativeEditSession> ConfigurePracticeHitstop(const std::optional<NativePracticeHitstop>& settings,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    std::optional<NativeEditSession> ConfigurePlayerSprintMotion(
+        const std::optional<std::filesystem::path>& clip,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+
+    // Bind a project-local, already authored material profile. Its textures
+    // stay relative to the profile; the source data is never rewritten.
+    std::optional<NativeEditSession> BindCharacterMaterialProfile(const std::filesystem::path& profile,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Replace the complete role selection on an existing verified material
+    // profile without mutating the previous profile, Recipe or imported mesh.
+    struct FaceLayerSelection
+    {
+        std::vector<std::string> bangs, lines;
+    };
+    std::optional<NativeEditSession> ConfigureCharacterFaceLayers(const FaceLayerSelection& selection,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Change the signed material profile only (not the imported GLB, texture or alpha).
+    // Explicit artist cohorts can be assigned or cleared without rewriting
+    // built-in Face, Line or Accessory regions, or any texture/alpha field.
+    std::optional<NativeEditSession> ConfigureCharacterArtistRegion(std::string_view slot,
+        std::string_view region,std::string& error,const DescriptorPreflight& prepare={}) const;
+    std::optional<NativeEditSession> ConfigureCharacterBaseColor(std::string_view slot,
+        std::optional<std::array<float,3>> rgb,std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Author the independent painted shadow in the blue channel of an existing signed Face field.
+    std::optional<NativeEditSession> ConfigureCharacterFacePaintedShadow(std::string_view slot,
+        std::optional<CharacterFacePaintedShadow> paint,std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Switch only an already-signed garment binding. No runtime rig or texture replacement.
+    std::optional<NativeEditSession> ConfigureCharacterGarmentSolver(std::string_view slot,
+        bool physical,std::string& error,const DescriptorPreflight& prepare={},
+        std::optional<float> max_skin_distance=std::nullopt,
+        const std::optional<std::vector<std::string>>& waist_nodes=std::nullopt,
+        std::optional<JoltFabricMaterial> fabric=std::nullopt) const;
+
+    // Import a bounded project-local authored triangle cage into a signed
+    // material revision, or clear it to recover the automatic cage.
+    // A preview/Jolt preflight is required for this new geometry.
+    std::optional<NativeEditSession> ConfigureCharacterGarmentCage(std::string_view slot,
+        const std::optional<std::filesystem::path>& source,std::string& error,
+        const DescriptorPreflight& prepare) const;
+
+    // Author the existing painted hair band, never replace its image binding.
+    struct HairBandStyle
+    {
+        std::array<float,4> band{}; // center, width, softness, strength
+        float view_response=1.F;
+        std::array<float,3> tint{.21F,.33F,.53F};
+        bool mask_mips=false;
+        bool operator==(const HairBandStyle&) const = default;
+    };
+    static HairBandStyle CurrentHairBandStyle(const CharacterMaterial& material)
+    {
+        return {material.hair_band,material.hair_view_response,material.hair_highlight_tint,material.hair_mask_mips};
+    }
+    std::optional<NativeEditSession> ConfigureCharacterHairStyle(std::string_view slot,
+        const HairBandStyle& style,std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    std::vector<std::string> PaintedOutlineMaterialSlots() const;
+    std::optional<NativeEditSession> ConfigureCharacterOutlineWeights(const std::vector<std::string>& slots,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Changes only the optional angle strengths of an existing signed face corrective.
+    std::optional<NativeEditSession> ConfigureCharacterCorrectivePitch(std::string_view slot,
+        std::optional<CharacterCorrectionPitch> pitch,std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    struct CameraMorphSetting
+    {
+        std::string target, head;
+        float yaw_degrees{}, pitch_degrees{}, yaw_radius_degrees{30.F}, pitch_radius_degrees{30.F}, peak_weight{1.F};
+        float yaw_core_degrees{},pitch_core_degrees{};
+        bool operator==(const CameraMorphSetting&) const = default;
+    };
+    std::vector<std::string> CharacterCameraMorphTargets(std::string_view slot) const;
+    std::vector<CameraMorphSetting> CurrentCharacterCameraMorphs(std::string_view slot) const;
+    std::optional<NativeEditSession> ConfigureCharacterCameraMorphs(std::string_view slot,
+        const std::vector<CameraMorphSetting>& morphs,std::string& error,const DescriptorPreflight& prepare={}) const;
+    std::optional<CameraMorphSetting> CurrentCharacterCameraMorph(std::string_view slot) const;
+    std::optional<NativeEditSession> ConfigureCharacterCameraMorph(std::string_view slot,
+        const std::optional<CameraMorphSetting>& morph,std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Update the presentation cadence without rewriting the Recipe, material or motion.
+    std::optional<NativeEditSession> ConfigureCharacterPoseExposure(int hz,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+
+    // Save or clear data-driven native locomotion pose rates; no change to physics or motion assets.
+    std::optional<NativeEditSession> ConfigureCharacterStatePoseExposure(const std::optional<std::array<int,4>>& rates,
+        std::string& error,const DescriptorPreflight& prepare={},std::optional<bool> swing_refinement={},
+        std::optional<bool> stop_refinement={},std::optional<MoveExposureRefinement> move_refinement={}) const;
+
+    // Adjust the authored idle/base expression strength without touching any other state.
+    std::optional<NativeEditSession> ConfigureBaseFacialStrength(float weight,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Save native state-specific expressions while preserving base, blink, and every asset binding.
+    std::optional<NativeEditSession> ConfigureMotionFacialExpressions(
+        const std::array<std::optional<CharacterMotionFacialExpression>,3>& states,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Configure distance per visual walk cycle; never change root movement speed.
+    std::optional<NativeEditSession> ConfigureWalkCycleDistance(std::optional<float> meters,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    // Save a periodic visual height curve tied to the current Move clip.
+    std::optional<NativeEditSession> ConfigureMoveVisualRootYCurve(
+        const std::vector<std::array<float,2>>& keys,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+
+    // Author a bounded ordinary-run leg silhouette correction without changing the Move asset.
+    std::optional<NativeEditSession> ConfigureMoveVisualSwingArc(
+        const std::optional<VisualSwingArcStyle>& style,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+
+    // Save two authored player walk contacts atomically; no inferred stance markers.
+    std::optional<NativeEditSession> ConfigureWalkSupport(
+        const std::optional<std::array<SupportSkinChain,2>>& support,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+
+    std::optional<NativeEditSession> ConfigureCharacterSpringRoots(std::span<const std::uint32_t> roots,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    std::optional<NativeEditSession> ConfigureClipSmear(const std::optional<NativeClipSmear>& smear,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    std::optional<NativeEditSession> ConfigurePlayerSprint(const std::optional<NativeSprintSettings>& settings,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
+    struct AssetImportMetadata
+    {
+        std::string name;
+        std::string author;
+        std::string source;
+        std::string license_id;
+        bool commercial_use{};
+        bool redistribution{};
+        bool derivatives{};
+        bool attribution_required{};
+    };
+    // Copies a raw static GLB and creates a normal Scene Asset manifest, then
+    // transactionally binds it with the same validation path as a cooked asset.
+    std::optional<NativeEditSession> ImportFirstEnvironment(const std::filesystem::path& glb,
+        const AssetImportMetadata& metadata, std::string& error) const;
+
+    // Import an immutable, project-local GLB, then place it in one undoable
+    // Recipe edit. Undo removes the instance, not the reusable verified asset.
+    bool ImportStaticProp(const std::filesystem::path& glb,const AssetImportMetadata& metadata,
+        const std::array<float,3>& position,std::string& error);
+
+    // Copies the first embedded rig from a raw GLB or VRM into the project as
+    // an ordinary CharacterAsset and places it as a scene actor.
+    std::optional<NativeEditSession> ImportFirstCharacter(const std::filesystem::path& glb_or_vrm,
+        const AssetImportMetadata& metadata,const std::array<float,3>& position,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+    static bool AcceptsRawAssetFile(const std::filesystem::path& path,bool character);
+
     // A detached session may be edited in memory, but has no save target.
     bool Save(std::string& error);
     bool IsDirty() const;
-    bool CanReload() const { return source_.has_value() && !IsDirty(); }
+    bool HasSource() const { return source_.has_value(); }
+    std::filesystem::path ProjectFile() const { return source_ ? source_->project_path : std::filesystem::path{}; }
+    std::filesystem::path ProjectFolder() const
+    {
+        return source_ ? source_->project_path.parent_path() : std::filesystem::path{};
+    }
+    bool CanReload() const { return HasSource() && !IsDirty(); }
+    struct ExportRevision
+    {
+        std::filesystem::path project;
+        std::string project_sha256, recipe_sha256;
+    };
+    bool CanExport() const { return HasSource() && !IsDirty() && !project_.empty_scene; }
+    std::optional<ExportRevision> SavedExportRevision() const;
     std::optional<NativeEditSession> ReadReload(std::string& error) const;
 
     const NativeProject& Project() const { return project_; }
@@ -25,25 +277,100 @@ public:
     bool SelectStep(std::size_t step);
     // Session preview, copied into Play, not a mutation of the authored Project default.
     bool PreviewFidelity(std::size_t preset);
+    const NativeFidelityProfile* SavedFidelity() const;
+    bool CanSaveFidelityDefault() const;
+    // Persist just the selected preset ID in the Project descriptor. Recipe
+    // edits, transient previews, selection, and undo history are not included.
+    bool SaveFidelityDefault(std::string& error);
     bool PreviewActorOutline(const ActorOutlineStyle& style);
     void ResetActorOutlinePreview() { actor_outline_preview_.reset(); }
     const ActorOutlineStyle* ActorOutlinePreview() const
     {
         return actor_outline_preview_ ? &*actor_outline_preview_ : nullptr;
     }
-    bool PreviewActorKeyLight(const std::array<float,3>& direction);
-    void ResetActorKeyLightPreview() { actor_light_preview_.reset(); }
+    bool PreviewPresentationMood(std::string_view id);
+    const std::string& PresentationMoodPreview() const { return presentation_mood_preview_; }
+    bool PreviewSceneKeyLight(const std::array<float,3>& direction);
+    const std::optional<std::array<float,3>>& SceneKeyLightPreview() const { return scene_light_preview_; }
+    void ResetSceneKeyLightPreview() { scene_light_preview_.reset(); }
+    bool CanApplySceneKeyLightPreview() const;
+    bool ApplySceneKeyLightPreview();
+    bool ClearSceneKeyLightOverride();
+    // Recipe-wide world-space secondary wind; not a Fidelity/light parameter.
+    bool PreviewSceneWind(const std::array<float,3>& wind);
+    const auto& SceneWindPreview() const {return scene_wind_preview_;}
+    void ResetSceneWindPreview() {scene_wind_preview_.reset();}
+    bool SetSceneWind(std::optional<std::array<float,3>> wind);
+    bool PreviewSceneShadowStyle(const NativeSceneShadowStyle& style);
+    const auto& SceneShadowPreview() const { return scene_shadow_preview_; }
+    void ResetSceneShadowPreview() { scene_shadow_preview_.reset(); }
+    bool CanApplySceneShadowPreview() const;
+    bool ApplySceneShadowPreview();
+    bool ClearSceneShadowOverride();
+    bool CanApplyActorKeyLightPreview() const;
+    bool ApplyActorKeyLightPreview();
+    bool PreviewActorKeyLight(const std::array<float,3>& direction,std::optional<ActorKeySpace> space=std::nullopt);
+    void ResetActorKeyLightPreview() { actor_light_preview_.reset(); actor_key_space_preview_.reset(); }
     const std::optional<std::array<float,3>>& ActorKeyLightPreview() const { return actor_light_preview_; }
+    std::optional<ActorKeySpace> ActorKeySpacePreview() const { return actor_key_space_preview_; }
+    std::optional<NativeFaceKey> EffectiveFaceKey() const;
+    const std::optional<NativeFaceKey>& FaceKeyPreview() const {return face_key_preview_;}
+    void ResetFaceKeyPreview() {face_key_preview_.reset();}
+    bool PreviewFaceKey(const NativeFaceKey& key);
+    bool CanApplyFaceKeyPreview() const;
+    bool ApplyFaceKeyPreview();
+    bool HasFaceKeyOverride() const;
+    bool ClearFaceKeyOverride();
+
+    bool PlaceStaticInstance(const std::filesystem::path& manifest,const std::array<float,3>& position,
+        std::string& error);
+    // Duplicate the authored instance, not an uncommitted Inspector draft.
+    std::optional<std::string> DuplicateStaticInstance(std::string_view id,std::string& error);
+    bool MoveStaticInstance(std::string_view id,const std::array<float,3>& position,std::string& error);
+    bool TransformStaticInstance(std::string_view id,const std::array<float,3>& position,
+        float yaw_degrees,float uniform_scale,std::string& error);
+    bool SetStaticInstanceMeshCollision(std::string_view id,bool enabled,std::string& error);
+    bool SetStaticInstanceCollision(std::string_view id,bool enabled,std::optional<StaticCollisionBox> box,
+        std::string& error);
+    bool SetStaticInstanceBaseColor(std::string_view id,std::optional<std::array<float,3>> linear_rgb,
+        std::string& error);
+    bool SetStaticInstanceSceneShadowCasting(std::string_view id,bool enabled,std::string& error);
+    bool RemoveStaticInstance(std::string_view id,std::string& error);
+    std::size_t GeometryRevision() const { return geometry_revision_; }
+    bool SetPlayerSpawnFacing(std::optional<float> degrees);
+    bool SetFollowCamera(std::optional<FollowCameraSettings> settings);
+    bool SetPlayerSpawn(const std::array<float,3>& position);
     bool MoveSelected(const std::array<float, 3>& position);
     bool AddDoor(const std::array<float, 3>& position);
     bool DuplicateSelectedDoor(const std::array<float, 3>& position);
     bool CanRemoveSelectedDoor() const;
     bool RemoveSelectedDoor();
-    bool Undo();
-    bool Redo();
+    bool Undo(std::string* error = nullptr);
+    bool Redo(std::string* error = nullptr);
     NativeProject CreatePlayProject() const;
 
 private:
+    std::optional<NativeEditSession> ImportFirstAsset(const std::filesystem::path& source,
+        const AssetImportMetadata& metadata,std::optional<std::array<float,3>> character_position,
+        std::string& error,const DescriptorPreflight& prepare) const;
+
+    enum class MaterialRevisionKind { FaceRoles, OutlineWeights, CorrectivePitch, CameraMorph, BaseColor, HairStyle, GarmentSolver, FacePaintedShadow, ArtistRegion };
+    std::optional<NativeEditSession> WriteCharacterMaterialRevision(MaterialRevisionKind kind,
+        const std::vector<std::string>& primary,const std::vector<std::string>& secondary,
+        std::string& error,const DescriptorPreflight& prepare,
+        std::optional<CharacterCorrectionPitch> pitch=std::nullopt,
+        const std::vector<CameraMorphSetting>& morphs={},
+        std::optional<std::array<float,3>> rgb=std::nullopt,
+        std::optional<HairBandStyle> hair=std::nullopt,
+        std::optional<bool> physical_garment=std::nullopt,
+        std::optional<float> max_garment_excursion=std::nullopt,
+        const std::optional<std::vector<std::string>>& waist_nodes=std::nullopt,
+        const std::optional<std::string>& authored_cage_json=std::nullopt,
+        std::optional<JoltFabricMaterial> fabric=std::nullopt,
+        std::optional<CharacterFacePaintedShadow> face_paint=std::nullopt) const;
+    std::optional<NativeEditSession> PublishVerifiedDescriptor(const std::string& proposed,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
     struct Move
     {
         std::size_t step;
@@ -73,19 +400,86 @@ private:
         StepTemplate original_step;
         std::size_t step;
     };
-    using Change = std::variant<Move,Append,Remove>;
+    using LightDirection = std::optional<std::array<float,3>>;
+    struct ActorLight
+    {
+        std::size_t preset;
+        LightDirection before_effective;
+        ActorKeySpace before_space;
+        std::optional<NativeActorKeyOverride> before_override;
+        NativeActorKeyOverride after;
+    };
+    void SetActorLight(std::size_t preset,LightDirection effective,ActorKeySpace space,
+        std::optional<NativeActorKeyOverride> override);
+    struct FaceKeyEdit
+    {
+        std::size_t preset;
+        std::string mood;
+        std::optional<NativeFaceKey> before,after;
+    };
+    bool CommitFaceKey(std::optional<NativeFaceKey> key);
+    void SetFaceKeyOverride(std::size_t preset,std::string_view mood,std::optional<NativeFaceKey> key);
+    struct SceneLight
+    {
+        std::size_t preset;
+        LightDirection before,after;
+    };
+    bool CommitSceneLight(LightDirection direction);
+    void SetSceneLight(std::size_t preset,LightDirection direction);
+    using ShadowStyle = std::optional<NativeSceneShadowStyle>;
+    struct SceneWindEdit {std::optional<std::array<float,3>> before,after;};
+    struct SceneShadowEdit
+    {
+        std::size_t preset;
+        ShadowStyle before,after;
+    };
+    bool CommitSceneShadow(ShadowStyle style);
+    void SetSceneShadow(std::size_t preset,ShadowStyle style);
+    struct StaticEdit
+    {
+        std::size_t index;
+        std::optional<NativeStaticInstance> before,after;
+    };
+    struct SpawnEdit
+    {
+        std::optional<std::array<float,3>> before;
+        std::array<float,3> after;
+    };
+    struct SpawnFacingEdit { std::optional<float> before,after; };
+    struct FollowCameraEdit { std::optional<FollowCameraSettings> before,after; };
+    using Change = std::variant<Move,Append,Remove,ActorLight,FaceKeyEdit,SceneLight,SceneShadowEdit,SceneWindEdit,StaticEdit,SpawnEdit,FollowCameraEdit,SpawnFacingEdit>;
+    bool RecordStaticEdit(StaticEdit change,std::string& error);
+    bool ApplyStaticEdit(const StaticEdit& change,bool backwards,std::string& error);
+    std::optional<NativeProject> ValidateStaticPlacement(
+        const std::vector<NativeStaticInstance>& instances,std::string& error) const;
     void EraseDoorStep(std::size_t step);
     bool CaptureStepTemplates(std::string& error);
     bool CanCopyStepTemplate(std::size_t step) const;
 
     NativeProject project_;
+    std::optional<std::size_t> saved_fidelity_;
     std::optional<ActorOutlineStyle> actor_outline_preview_;
-    std::optional<std::array<float,3>> actor_light_preview_;
+    std::string presentation_mood_preview_;
+    std::optional<std::array<float,3>> actor_light_preview_,scene_light_preview_;
+    std::optional<ActorKeySpace> actor_key_space_preview_;
+    std::optional<NativeFaceKey> face_key_preview_;
+    ShadowStyle scene_shadow_preview_;
+    std::optional<std::array<float,3>> scene_wind_preview_;
     std::optional<NativeProjectSource> source_;
     std::vector<std::array<float, 3>> persisted_positions_;
     std::optional<std::size_t> selected_;
     std::vector<StepTemplate> step_templates_;
     std::vector<StepTemplate> persisted_templates_;
+    decltype(NativeProject::actor_key_light_overrides) persisted_actor_lights_;
+    decltype(NativeProject::face_key_overrides) persisted_face_keys_;
+    decltype(NativeProject::scene_key_light_overrides) persisted_scene_lights_;
+    decltype(NativeProject::scene_shadow_overrides) persisted_scene_shadows_;
+    decltype(NativeProject::scene_wind_acceleration) persisted_scene_wind_;
+    std::vector<NativeStaticInstance> persisted_static_instances_;
+    std::optional<std::array<float,3>> persisted_player_spawn_;
+    std::optional<FollowCameraSettings> persisted_follow_camera_;
+    std::optional<float> persisted_spawn_facing_;
+    std::size_t geometry_revision_{};
     std::vector<Change> undo_;
     std::vector<Change> redo_;
 };

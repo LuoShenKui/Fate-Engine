@@ -1,4 +1,4 @@
-$input a_position, a_normal, a_texcoord0
+$input a_position, a_normal, a_texcoord0, a_texcoord1
 $output v_uv
 #include <bgfx_shader.sh>
 #include "FateOutline.hlsl"
@@ -18,7 +18,7 @@ void main()
     const vec4 direction = mul(u_modelViewProj,normal);
     const vec3 worldNormal = mul(u_model[0],normal).xyz;
     const float ndl = dot(worldNormal,u_actorOutlineLight.xyz);
-    const float pixels = FateOutlineWidth(u_actorOutlineViewport.z,u_actorOutlineViewport.w,ndl,1.0,0.0);
+    const float pixels = FateOutlineWidth(u_actorOutlineViewport.z,u_actorOutlineViewport.w,ndl,a_texcoord1,u_actorOutlineLight.w);
     clip.xy += FateOutlineOffset(clip.x,clip.y,clip.w,direction.x,direction.y,direction.w,
         u_actorOutlineViewport.x,u_actorOutlineViewport.y,pixels);
     gl_Position = clip;

@@ -1,6 +1,7 @@
 #include "editor_workspace.h"
 #include "editor_imgui_renderer.h"
 #include "editor_sdl_input.h"
+#include <imgui_internal.h>
 
 #include <iostream>
 #include <iterator>
@@ -16,6 +17,275 @@
 
 namespace
 {
+bool VerifyOpenProject(const char* street,const char* second)
+{
+    namespace fs=std::filesystem;
+    const auto read=[](const fs::path& p) {
+        std::ifstream input(p,std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input),{});
+    };
+    const auto original_street=read(street),original_second=read(second);
+    if (original_street.empty() || original_second.empty()) return false;
+    const auto street_folder=fs::canonical(street).parent_path();
+    auto edit=NativeEditSession::StartScreen();
+    ImGui::CreateContext();
+    const bool ok=[&] {
+        auto& io=ImGui::GetIO();io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;
+        io.IniFilename=nullptr;io.DisplaySize={1280,720};
+        EditorImguiRenderer gui;
+        EditorWorkspace workspace(edit);
+        SceneViewportTarget composite;
+        if (!gui.Initialize() || !workspace.Initialize()) return false;
+        const auto draw=[&] {
+            ImGui::NewFrame();workspace.Draw();ImGui::Render();
+            if (!composite.Resize(1280,720)) return false;
+            bgfx::setViewFrameBuffer(4,composite.Framebuffer());
+            const bool ok=gui.Submit(*ImGui::GetDrawData(),4,1280,720);
+            bgfx::frame();return ok;
+        };
+        std::string error;
+        if (!draw() || edit.HasSource() || workspace.CanPlay() ||
+            workspace.OpenProject(street_folder/"missing-project.json",error) || error.empty() || edit.HasSource() ||
+            !workspace.OpenProject(street_folder,error) || !edit.HasSource() || !workspace.CanPlay() ||
+            edit.ProjectFolder()!=street_folder || edit.Project().static_instances.empty() || !draw() || !draw()) return false;
+        auto recipe=edit.Project().recipe_sha256;
+        const auto instance=edit.Project().static_instances.back();
+        auto position=instance.position;position[0]+=.25F;
+        if (!edit.MoveStaticInstance(instance.id,position,error) || !edit.IsDirty() ||
+            workspace.OpenProject(second,error) || error.empty() || !edit.IsDirty() || edit.ProjectFolder()!=street_folder ||
+            !edit.Undo(&error) || edit.IsDirty() || !draw()) return false;
+        // Existing JSON that is not a Project must exercise schema rejection,
+        // not just the filesystem check. It is also not writable by Open.
+        const auto invalid=fs::path(second).parent_path()/"navigation.recipe.json";
+        const auto original_invalid=read(invalid);
+        if (original_invalid.empty() || workspace.OpenProject(invalid,error) || error.empty() ||
+            edit.Project().recipe_sha256!=recipe || edit.ProjectFolder()!=street_folder || !draw() ||
+            !workspace.OpenProject(second,error) || edit.ProjectFolder()!=fs::canonical(second).parent_path() ||
+            !edit.Project().static_instances.empty() || !draw() || !workspace.OpenProject(street,error) ||
+            edit.Project().recipe_sha256!=recipe || edit.IsDirty() || !workspace.SelectedStaticId().empty() ||
+            !workspace.CanPlay() || !draw() || !draw() || read(invalid)!=original_invalid) return false;
+        return read(street)==original_street && read(second)==original_second;
+    }();
+    ImGui::DestroyContext();
+    if (ok) std::cout<<"Open Project: startup, directory, file, invalid schema, dirty protection, Undo, switching and read-only source verified on Vulkan.\n";
+    return ok;
+}
+
+bool VerifyDockWorkspace(const char* path)
+{
+    std::string error;
+    auto edit=NativeEditSession::Open(path,error);
+    if (!edit || edit->Project().static_instances.empty()) return false;
+    const auto initial=edit->Project().recipe_sha256;
+    std::optional<EditorWorkspace::PresentationState> presentation;
+    std::string layout;
+    CameraPlacement previous_camera;
+    ImGui::CreateContext();
+    const bool ok=[&] {
+        auto& io=ImGui::GetIO(); io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;
+        io.IniFilename=nullptr; io.DisplaySize={1280,720};
+        EditorImguiRenderer gui;
+        EditorWorkspace workspace(*edit);
+        SceneViewportTarget composite;
+        if (!gui.Initialize() || !workspace.Initialize()) return false;
+        struct ImageRect { float left{},top{},right{},bottom{}; } image;
+        const auto draw=[&] {
+            ImGui::NewFrame(); workspace.Draw(); ImGui::Render();
+            auto w=std::uint16_t(io.DisplaySize.x),h=std::uint16_t(io.DisplaySize.y);
+            if (!composite.Resize(w,h)) return false;
+            bgfx::setViewFrameBuffer(4,composite.Framebuffer());
+            if (!gui.Submit(*ImGui::GetDrawData(),4,w,h)) return false;
+            image={};
+            for (const auto* list : ImGui::GetDrawData()->CmdLists)
+                for (const auto& cmd : list->CmdBuffer)
+                {
+                    const auto id=cmd.GetTexID();
+                    const auto payload=id&0xffff;
+                    if (!payload || !cmd.ElemCount) continue;
+                    const bgfx::TextureHandle handle{static_cast<std::uint16_t>(payload-1)};
+                    if (EditorImguiRenderer::TextureId(handle,true)!=id) continue;
+                    image={INFINITY,INFINITY,-INFINITY,-INFINITY};
+                    for (unsigned i=0;i<cmd.ElemCount;++i)
+                    {
+                        const auto& v=list->VtxBuffer[cmd.VtxOffset+list->IdxBuffer[cmd.IdxOffset+i]];
+                        image.left=std::min(image.left,v.pos.x);image.right=std::max(image.right,v.pos.x);
+                        image.top=std::min(image.top,v.pos.y);image.bottom=std::max(image.bottom,v.pos.y);
+                    }
+                }
+            bgfx::frame(); return true;
+        };
+        const auto docked=[&] {
+            const auto* scene=ImGui::FindWindowByName("Fate Scene");
+            const auto* hierarchy=ImGui::FindWindowByName("Scene Hierarchy");
+            const auto* inspector=ImGui::FindWindowByName("Inspector");
+            if (!scene || !hierarchy || !inspector || !scene->DockNode || !hierarchy->DockNode || !inspector->DockNode ||
+                scene->DockId==hierarchy->DockId || hierarchy->DockId==inspector->DockId ||
+                scene->DockId==inspector->DockId) return false;
+            return image.right-image.left>260.F && image.bottom-image.top>100.F &&
+                image.right<=hierarchy->Pos.x+1.F &&
+                hierarchy->Pos.y+hierarchy->Size.y<=inspector->Pos.y+2.F;
+        };
+        if (!draw() || !draw() || !draw() || !docked())
+        {
+            std::cerr<<"Failed actual dock layout or viewport image.\n";return false;
+        }
+        const auto* presentation_window=ImGui::FindWindowByName("Presentation");
+        const auto* inspector_window=ImGui::FindWindowByName("Inspector");
+        if (!presentation_window || !inspector_window || presentation_window->DockId!=inspector_window->DockId ||
+            image.bottom-image.top<440.F)
+        {
+            std::cerr<<"Presentation controls did not leave sufficient space for the scene: height="<<image.bottom-image.top<<"\n";
+            return false;
+        }
+        const auto original=ImGui::FindWindowByName("Scene Hierarchy");
+        const auto position=original->Pos;
+        const auto click=[&](float x,float y) {
+            SDL_Event e{};e.type=SDL_EVENT_MOUSE_MOTION; e.motion.windowID=1;e.motion.x=x;e.motion.y=y;
+            if (!QueueEditorInput(e,1) || !draw()) return false;
+            e={};e.type=SDL_EVENT_MOUSE_BUTTON_DOWN;e.button.windowID=1;e.button.x=x;e.button.y=y;e.button.button=SDL_BUTTON_LEFT;
+            if (!QueueEditorInput(e,1) || !draw()) return false;
+            e.type=SDL_EVENT_MOUSE_BUTTON_UP;
+            return QueueEditorInput(e,1) && draw();
+        };
+        // Click the real File menu and its Open Project item. The wide
+        // menu uses the same native transactional modal as the compact button.
+        const auto* menu_bar=ImGui::FindWindowByName("##MainMenuBar");
+        if (!menu_bar || !menu_bar->Active || !click(18,8) || !click(85,51) || !draw()) return false;
+        const auto* open_modal=ImGui::FindWindowByName("Open Existing Project");
+        if (!open_modal || !open_modal->Active ||
+            !click(open_modal->Pos.x+76.F,open_modal->Pos.y+98.F) || !draw() ||
+            edit->Project().recipe_sha256!=initial || edit->IsDirty())
+        {
+            std::cerr<<"Native File menu Open/Cancel failed.\n";return false;
+        }
+        const std::string id=edit->Project().static_instances.back().id;
+        // Relative coordinates of the actual filter and first result in the
+        // pinned ImGui hierarchy; not coordinates of a fabricated panel.
+        if (!click(position.x+70,position.y+94)) return false;
+        SDL_Event typing{};typing.type=SDL_EVENT_TEXT_INPUT;typing.text.windowID=1;typing.text.text=id.c_str();
+        if (!QueueEditorInput(typing,1) || !draw() || !draw() ||
+            !click(position.x+70,position.y+113) || workspace.SelectedStaticId()!=id || edit->IsDirty())
+        {
+            std::cerr<<"Actual hierarchy filter/select did not select "<<id<<" (got "<<workspace.SelectedStaticId()<<").\n";
+            return false;
+        }
+        // Menu commands must operate on the same undo history as the
+        // toolbar, not merely dismiss the popup or mutate a separate model.
+        const auto original_position=edit->Project().static_instances.back().position;
+        auto altered=original_position;altered[0]+=.25F;
+        if (!edit->MoveStaticInstance(id,altered,error) || !draw() ||
+            !click(69,8) || !click(74,33) || !draw() || !draw() ||
+            edit->Project().static_instances.back().position!=original_position || edit->IsDirty())
+        {
+            std::cerr<<"Native Edit menu Undo failed.\n";return false;
+        }
+        if (!click(69,8) || !click(74,50) || !draw() || !draw() ||
+            edit->Project().static_instances.back().position!=altered || !edit->IsDirty() ||
+            !click(69,8) || !click(74,33) || !draw() || !draw() ||
+            edit->Project().static_instances.back().position!=original_position || edit->IsDirty())
+        {
+            std::cerr<<"Native Edit menu Redo or second Undo failed.\n";return false;
+        }
+        const auto press=[&](SDL_Scancode scancode,SDL_Keycode keycode) {
+            SDL_Event key{};key.type=SDL_EVENT_KEY_DOWN;key.key.windowID=1;key.key.scancode=scancode;key.key.key=keycode;
+            if (!QueueEditorInput(key,1) || !draw()) return false;
+            key.type=SDL_EVENT_KEY_UP;
+            return QueueEditorInput(key,1) && draw() && draw();
+        };
+        if (!press(SDL_SCANCODE_F7,SDLK_F7) || !workspace.CapturePresentation().outline ||
+            !press(SDL_SCANCODE_F12,SDLK_F12) || !workspace.CapturePresentation().actor_light)
+        {
+            std::cerr<<"Detached Presentation keyboard access failed.\n";return false;
+        }
+        const auto no_horizontal_clip=[&] {
+            const auto* window=ImGui::FindWindowByName("Presentation");
+            if (!window || !window->DockNode || window->Hidden) return false;
+            const float visible=window->InnerRect.GetWidth()-2.F*window->WindowPadding.x;
+            if (window->ContentSize.x>visible+3.F)
+            {
+                std::cerr<<"Presentation content wider than visible dock: "<<window->ContentSize.x
+                         <<" / "<<visible<<" px."<<'\n';
+                return false;
+            }
+            return true;
+        };
+        if (!draw() || !draw() || !no_horizontal_clip()) return false;
+        // Keep the rest of the docking test focused on geometry and selection.
+        io.DisplaySize={1500,900};
+        if (!draw() || !draw() || !draw()) return false;
+        const auto* left_hierarchy=ImGui::FindWindowByName("Scene Hierarchy");
+        const auto* wide_scene=ImGui::FindWindowByName("Fate Scene");
+        const auto* right_inspector=ImGui::FindWindowByName("Inspector");
+        if (!left_hierarchy || !wide_scene || !right_inspector ||
+            left_hierarchy->Pos.x+left_hierarchy->Size.x>wide_scene->Pos.x+2.F ||
+            wide_scene->Pos.x+wide_scene->Size.x>right_inspector->Pos.x+2.F ||
+            image.right-image.left<380.F) return false;
+        io.DisplaySize={1000,600};
+        if (!draw() || !draw() || !draw() || !docked() || workspace.SelectedStaticId()!=id ||
+            edit->Project().recipe_sha256!=initial || edit->IsDirty())
+        {
+            std::cerr<<"Resized dock or selection state failed.\n";return false;
+        }
+        // Both open sections must fit in the narrower stacked sidebar too.
+        if (!press(SDL_SCANCODE_F7,SDLK_F7) || !press(SDL_SCANCODE_F7,SDLK_F7) ||
+            !workspace.CapturePresentation().outline || !workspace.CapturePresentation().actor_light ||
+            !draw() || !draw() || !no_horizontal_clip()) return false;
+        // Capture a real editor camera and selection after SDL input, then
+        // reinitialize the workspace and ImGui like actual Play/Stop.
+        SDL_Event key{};key.type=SDL_EVENT_KEY_DOWN;key.key.windowID=1;key.key.scancode=SDL_SCANCODE_F10;key.key.key=SDLK_F10;
+        if (!QueueEditorInput(key,1) || !draw()) return false;
+        key.type=SDL_EVENT_KEY_UP;
+        if (!QueueEditorInput(key,1) || !draw() || !workspace.ObservationCamera().follow) return false;
+        previous_camera=workspace.ObservationCamera();
+        presentation=workspace.CapturePresentation();
+        std::size_t length{};
+        const char* saved=ImGui::SaveIniSettingsToMemory(&length);
+        layout.assign(saved,length);
+        std::cout<<"Actual native ImGui docking rendered independent hierarchy, Inspector and scene. SDL filter/select and resize retained the live viewport and selection.\n";
+        return presentation->selected_static==id && std::string(presentation->hierarchy_filter.data())==id;
+    }();
+    ImGui::DestroyContext();
+    if (!ok || !presentation) return false;
+    ImGui::CreateContext();
+    const bool resumed=[&] {
+        auto& io=ImGui::GetIO();io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;
+        io.IniFilename=nullptr;io.DisplaySize={1000,600};
+        ImGui::LoadIniSettingsFromMemory(layout.data(),layout.size());
+        EditorImguiRenderer gui;
+        EditorWorkspace workspace(*edit);
+        SceneViewportTarget composite;
+        if (!gui.Initialize() || !workspace.Initialize() || !workspace.RestorePresentation(*presentation) ||
+            !composite.Resize(1000,600)) return false;
+        const auto draw=[&] {
+            ImGui::NewFrame();workspace.Draw();ImGui::Render();
+            bgfx::setViewFrameBuffer(4,composite.Framebuffer());
+            if (!gui.Submit(*ImGui::GetDrawData(),4,1000,600)) return false;
+            bgfx::frame();return true;
+        };
+        if (!draw() || !draw() || !draw()) return false;
+        auto state=workspace.CapturePresentation();
+        auto camera=workspace.ObservationCamera();
+        const auto* h=ImGui::FindWindowByName("Scene Hierarchy");
+        const auto* i=ImGui::FindWindowByName("Inspector");
+        if (!h || !i || !h->DockNode || !i->DockNode || h->DockId==i->DockId ||
+            state.selected_static!=presentation->selected_static ||
+            state.hierarchy_filter!=presentation->hierarchy_filter ||
+            camera.eye!=previous_camera.eye || camera.target!=previous_camera.target || !camera.follow ||
+            !state.hierarchy || !state.inspector ||
+            state.active_side_tab!=presentation->active_side_tab || edit->IsDirty() ||
+            edit->Project().recipe_sha256!=initial) return false;
+        auto different=*presentation;different.project+=".wrong";
+        if (workspace.RestorePresentation(different) || workspace.SelectedStaticId()!=state.selected_static) return false;
+        // A closed panel remains closed rather than being reopened by default docking.
+        state.inspector=false;
+        if (!workspace.RestorePresentation(state) || !draw() || workspace.CapturePresentation().inspector) return false;
+        std::cout<<"Recreated workspace retains exact camera, static selection, filter and docking; closed Inspector stays closed; wrong Project rejected.\n";
+        return true;
+    }();
+    ImGui::DestroyContext();
+    return resumed;
+}
+
 bool VerifyObservationCamera(const char* path,bool motion_test=false,bool light_test=false)
 {
     std::string error;
@@ -118,7 +388,8 @@ bool VerifyObservationCamera(const char* path,bool motion_test=false,bool light_
             for (unsigned i=0;i<4;++i)
                 if (!key(SDL_SCANCODE_D,SDLK_D,SDL_KMOD_ALT)) return reject("rotate scoped character light");
             const auto key_preview=edit->ActorKeyLightPreview();
-            if (!key_preview || !draw(&lit) || diff(original_image,lit)<100 || edit->IsDirty() ||
+            if (!key_preview || !draw(&lit) || panel.bottom-panel.y<160.F ||
+                diff(original_image,lit)<100 || edit->IsDirty() ||
                 edit->Project().SelectedFidelity()->actor_key_light!=legacy.actor_key_light ||
                 edit->CreatePlayProject().SelectedFidelity()->actor_key_light!=key_preview)
                 return reject("actor key image, scope or Play copy");
@@ -145,11 +416,29 @@ bool VerifyObservationCamera(const char* path,bool motion_test=false,bool light_
             if (!key(SDL_SCANCODE_F11,SDLK_F11) || !draw() || !draw() ||
                 !workspace.MotionPreviewTime() || *workspace.MotionPreviewTime()<=0.F ||
                 !key(SDL_SCANCODE_F11,SDLK_F11)) return reject("first play and pause");
+            if (!edit->Project().character_spring_roots.empty())
+            {
+                if (edit->Project().character_pose_hz!=12 || !key(SDL_SCANCODE_F11,SDLK_F11))
+                    return reject("spring asset or restart at 12 fps");
+                std::vector<std::uint32_t> previous,frame;
+                if (!draw(&previous)) return reject("spring preview initial readback");
+                unsigned held=0,updated=0;
+                for (unsigned i=0;i<10;++i)
+                {
+                    if (!draw(&frame)) return reject("spring preview readback");
+                    if (frame==previous) ++held;
+                    else ++updated;
+                    previous.swap(frame);
+                }
+                if (held!=8 || updated!=2 || !key(SDL_SCANCODE_F11,SDLK_F11))
+                    return reject("spring preview did not hold exactly four out of five frames");
+                std::cout<<"Editor secondary motion with the real signed rig: "<<held<<" exact held frames and "<<updated<<" new exposures.\n";
+            }
             const auto paused=workspace.MotionPreviewTime();
             if (!paused || !draw() || paused!=workspace.MotionPreviewTime()) return reject("pause advanced");
             const auto prev=[&] { return key(SDL_SCANCODE_LEFT,SDLK_LEFT,SDL_KMOD_ALT); };
             const auto next=[&] { return key(SDL_SCANCODE_RIGHT,SDLK_RIGHT,SDL_KMOD_ALT); };
-            for (unsigned i=0; i<8 && workspace.MotionPreviewTime()!=0.F; ++i)
+            for (unsigned i=0; i<14 && workspace.MotionPreviewTime()!=0.F; ++i)
                 if (!prev()) return reject("backward step event");
             std::vector<std::uint32_t> zero,one,two,restored;
             if (workspace.MotionPreviewTime()!=0.F || !draw(&zero) || !next() ||
@@ -897,6 +1186,8 @@ bool Verify(const char* path, bool check_save)
 
 int main(int argc, char** argv)
 {
+    const bool open_project=argc==4 && std::string_view(argv[2])=="--open-project";
+    const bool dock_workspace=argc==3 && std::string_view(argv[2])=="--dock-workspace";
     const bool door_creation=argc==3 && std::string_view(argv[2])=="--create-staged-doors";
     const bool door_removal=argc==3 && std::string_view(argv[2])=="--remove-staged-door";
     const bool check_save = argc == 3 && std::string_view(argv[2]) == "--save-staged-recipe";
@@ -907,20 +1198,20 @@ int main(int argc, char** argv)
     const bool orbit=argc==3 && std::string_view(argv[2])=="--observation-camera";
     const bool motion_preview=argc==3 && std::string_view(argv[2])=="--motion-preview";
     const bool light_preview=argc==3 && std::string_view(argv[2])=="--actor-light-preview";
-    if (!door_creation && !door_removal && !orbit && !motion_preview && !light_preview && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
+    if (!open_project && !dock_workspace && !door_creation && !door_removal && !orbit && !motion_preview && !light_preview && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
     const bool ok = bgfx::getRendererType() == init.type &&
-        (door_creation ? VerifyDoorCreation(argv[1]) : door_removal ? VerifyDoorRemoval(argv[1]) : orbit || motion_preview || light_preview ? VerifyObservationCamera(argv[1],motion_preview,light_preview) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
+        (open_project ? VerifyOpenProject(argv[1],argv[3]) : dock_workspace ? VerifyDockWorkspace(argv[1]) : door_creation ? VerifyDoorCreation(argv[1]) : door_removal ? VerifyDoorRemoval(argv[1]) : orbit || motion_preview || light_preview ? VerifyObservationCamera(argv[1],motion_preview,light_preview) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
             outline_controls ? VerifyOutlineControls(argv[1]) :
             ((route_overlay || route_invalid) ? VerifyRouteOverlay(argv[1],route_overlay) : Verify(argv[1],check_save)));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(4);
     bgfx::resetView(5);
     bgfx::shutdown();
-    if (ok && !door_creation && !door_removal && !orbit && !motion_preview && !light_preview && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
+    if (ok && !open_project && !dock_workspace && !door_creation && !door_removal && !orbit && !motion_preview && !light_preview && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
         ? "Actual editor workspace: SDL shortcuts undo, redo, save and reopen the staged original Recipe.\n"
         : "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n");
     return ok ? 0 : 3;

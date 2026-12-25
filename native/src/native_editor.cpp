@@ -15,8 +15,17 @@
 namespace
 {
 enum class HostExit { Quit, Play, Error };
+struct EditorHostState
+{
+    std::string layout;
+    std::optional<EditorWorkspace::PresentationState> presentation;
+    std::optional<EditorDockState> persisted_dock;
+    std::filesystem::path preference_file;
+    bool captured_project_layout=false;
+    int width=1280,height=720;
+};
 HostExit RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, int width, int height,
-    NativeEditSession& edit, std::string& layout)
+    NativeEditSession& edit, EditorHostState& state)
 {
     ImGui::CreateContext();
     const auto gui_context = std::unique_ptr<ImGuiContext, decltype(&ImGui::DestroyContext)>(
@@ -25,13 +34,31 @@ HostExit RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, i
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     io.IniFilename = nullptr;
     EditorImguiRenderer gui;
-    if (!layout.empty()) ImGui::LoadIniSettingsFromMemory(layout.data(), layout.size());
+    if (!state.layout.empty()) ImGui::LoadIniSettingsFromMemory(state.layout.data(),state.layout.size());
     EditorWorkspace workspace(edit);
     if (!gui.Initialize() || !workspace.Initialize())
     {
         std::cerr << "Editor renderer initialization failed.\n";
         return HostExit::Error;
     }
+    if (state.presentation) workspace.RestorePresentation(*state.presentation);
+    else if (state.persisted_dock) workspace.RestoreDockState(*state.persisted_dock);
+    bool drew_project=false;
+    const auto capture=[&] {
+        if (!drew_project || !edit.HasSource()) return;
+        std::size_t length{};
+        const auto* saved=ImGui::SaveIniSettingsToMemory(&length);
+        state.layout.assign(saved,length);
+        state.presentation=workspace.CapturePresentation();
+        state.persisted_dock=static_cast<const EditorDockState&>(*state.presentation);
+        state.captured_project_layout=true;
+        int w{},h{};
+        if (SDL_GetWindowSize(window,&w,&h) && w>0 && h>0)
+        {
+            state.width=w;
+            state.height=h;
+        }
+    };
     bool closing = false;
     auto last = SDL_GetTicksNS();
     const auto id = SDL_GetWindowID(window);
@@ -77,30 +104,37 @@ HostExit RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, i
             return HostExit::Error;
         }
         bgfx::frame();
+        drew_project|=edit.HasSource();
         if (workspace.PlayRequested())
         {
-            std::size_t length{};
-            const auto* saved = ImGui::SaveIniSettingsToMemory(&length);
-            layout.assign(saved, length);
+            capture();
             return HostExit::Play;
         }
         closing = workspace.DiscardRequested();
     }
+    capture();
     return HostExit::Quit;
 }
 }
 
 namespace
 {
-HostExit RunEditorWindow(NativeEditSession& edit, std::string& layout)
+HostExit RunEditorWindow(NativeEditSession& edit, EditorHostState& state)
 {
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         std::cerr << "Editor video initialization failed: " << SDL_GetError() << '\n';
         return HostExit::Error;
     }
+    int window_w=state.width,window_h=state.height;
+    SDL_Rect usable{};
+    if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(),&usable) && usable.w>=640 && usable.h>=400)
+    {
+        window_w=std::min(window_w,usable.w);
+        window_h=std::min(window_h,usable.h);
+    }
     auto sdl = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>(
-        SDL_CreateWindow("Fate Engine Editor", 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY),
+        SDL_CreateWindow("Fate Engine Editor", window_w, window_h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY),
         SDL_DestroyWindow);
     NativeWindowHandles handles;
     int width{}, height{};
@@ -120,11 +154,12 @@ HostExit RunEditorWindow(NativeEditSession& edit, std::string& layout)
     init.swapChain.ndt = handles.native_display;
     init.swapChain.width = width;
     init.swapChain.height = height;
-    init.reset = NativeWindowResetFlags(NativeWindowPresentation::EncodedEditor);
+    init.reset = NativeWindowResetFlags;
+    init.swapChain.flags = NativeWindowSwapChainFlags(NativeWindowPresentation::EncodedEditor);
     init.swapChain.formatDepthStencil = NativeWindowDepthFormat(init.type);
     const bool initialized = bgfx::init(init);
     const auto result = initialized && bgfx::getRendererType() == init.type
-        ? RunEditorLoop(sdl.get(), handles, width, height, edit, layout) : HostExit::Error;
+        ? RunEditorLoop(sdl.get(), handles, width, height, edit, state) : HostExit::Error;
     if (!initialized || bgfx::getRendererType() != init.type)
         std::cerr << "Editor could not initialize the requested graphics backend.\n";
     if (initialized) bgfx::shutdown();
@@ -137,14 +172,34 @@ HostExit RunEditorWindow(NativeEditSession& edit, std::string& layout)
 int RunNativeEditor(const char* path)
 {
     std::string error;
-    auto edit = NativeEditSession::Open(path, error);
+    auto edit = path ? NativeEditSession::Open(path, error) :
+        std::optional{NativeEditSession::StartScreen()};
     if (!edit) { std::cerr << error << '\n'; return EXIT_FAILURE; }
-    std::string layout;
+    EditorHostState state;
+    // SDL resolves the platform-specific per-user application preference
+    // directory. The project and the working directory are never written.
+    if (auto* folder=SDL_GetPrefPath("FateEngine","NativeEditor"))
+    {
+        try { state.preference_file=std::filesystem::u8path(folder)/"workspace-layout-v1.json"; }
+        catch (const std::exception&) {}
+        SDL_free(folder);
+    }
+    if (auto saved=ReadEditorLayoutPreferences(state.preference_file))
+    {
+        state.layout=std::move(saved->layout);
+        state.persisted_dock=saved->dock;
+        state.width=saved->width;state.height=saved->height;
+    }
     for (;;)
     {
-        switch (RunEditorWindow(*edit, layout))
+        switch (RunEditorWindow(*edit, state))
         {
-            case HostExit::Quit: return EXIT_SUCCESS;
+            case HostExit::Quit:
+                if (state.captured_project_layout && state.persisted_dock && !state.preference_file.empty() &&
+                    !WriteEditorLayoutPreferences(state.preference_file,
+                        {std::clamp(state.width,640,7680),std::clamp(state.height,400,4320),*state.persisted_dock,state.layout}))
+                    std::cerr<<"Editor layout preference could not be saved; Project is unchanged.\n";
+                return EXIT_SUCCESS;
             case HostExit::Error: return EXIT_FAILURE;
             case HostExit::Play:
                 if (RunEditorPlay(*edit) != EXIT_SUCCESS)

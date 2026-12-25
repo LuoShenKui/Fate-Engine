@@ -101,6 +101,7 @@ void ResizeSwapChain(SDL_Window* window,const NativeWindowHandles& handles,int& 
     swap_chain.width = static_cast<std::uint32_t>(width);
     swap_chain.height = static_cast<std::uint32_t>(height);
     swap_chain.formatDepthStencil = NativeWindowDepthFormat(bgfx::getRendererType());
-    bgfx::reset(NativeWindowResetFlags(mode),&swap_chain);
-    bgfx::setViewRect(0, 0, 0, static_cast<std::uint16_t>(width), static_cast<std::uint16_t>(height));
+    swap_chain.flags = NativeWindowSwapChainFlags(mode);
+    bgfx::reset(NativeWindowResetFlags,&swap_chain);
+    bgfx::setViewRect(NativeWindowSceneView, 0, 0, static_cast<std::uint16_t>(width), static_cast<std::uint16_t>(height));
 }
