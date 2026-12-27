@@ -1,6 +1,6 @@
 # N109: player turning production authoring
 Original native editor's Player Turning form exposes the optional bounded heading and fixed-step turn policy (rate, hold/release angles) and both signed positive/negative directional motion descriptors as an atomic transaction. Cleared pair is explicit; do not silently invalidate/rewrite a bound clip's policy. Each imported descriptor is a bounded regular project-relative file with content digest, existing rig and duration checks, and complete native loader and scene-renderer preflight before a saved replacement. The prior Recipe and assets are immutable. Cancel, stale editor and renderer failure preserve original bytes. Does not change runtime gait, contact, or surface rendering.
-   
+
 ## Evidence
 - Portable signed native regression tests valid atomic unbind/rebind, invalid and escaping files, conflicting drive/heading/locomotion, stale state, renderer-preflight failure, and cold load, preserving dependent Recipe and clip data.
 - Actual original SDL/X11 editor on the signed Shino street (N110 positive, including all accepted stop/scale guards): pair cleared, cold reopen, rebound both original signed paths, cold reopen, Cancel and Play/Stop, all dependent file SHA unchanged and same semantic descriptor after rebind; screen evidence and immutable source.

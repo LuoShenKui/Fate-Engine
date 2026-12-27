@@ -1,8 +1,8 @@
 # N111: signed surface-attached internal linework
 An optional signed linear unsigned-distance PNG in an explicit material `internal_ink_distance` binding provides artist-controlled non-emissive line detail inside a surface independently of silhouette contours. Ordinary opaque/masked textured UV0 Cloth/Skin/Hair only; no face SDF, eye, facial layer, or blended surface. Every drawn index has bounded UV0. Exact PNG hash, square 8-bit grayscale resolution (64–4096), no ancillary color or alpha metadata, strict PNG chunk/CRC envelope, bounded width/range/tint/strength, actual native decoder and GPU texture budget. The original image and model remain unchanged.
-   
+
 The original native fragment shader uses a finite-range analytic coverage filter based on screen-space UV footprint and fades conservatively before the distance field saturates. The field only multiplies existing lit RGB; alpha, depth, stencil, geometry, cloth and simulation are unchanged. Explicit per-draw neutral sampler/uniforms for every unbound draw, plain 3D comparison, hard depth, stencil and reveal; off/zero strength preserves old behavior. Native signed stager explicitly includes external mask in the exact dependency closure. Not a different engine, screen-postprocessing line or original art replacement.
-   
+
 ## Verification
 - Signed portable project schema: valid/default and negative checksum/path/alpha/UV/field bounds/PNG chunks/face and eye slots. Actual CC0 Shino existing model and texture: 6195 indexed vest UVs finite/bounded; 7 manually traced neckline/front and rear crease curves, 871 valid center samples, 15055 fully opaque source stroke texels. Existing geometry/texture alpha untouched.
 - Vulkan original runtime SHA `48eac4be649a4a7c26a9750135d82569211bd4317d4b04e689ae2ab0f4f772e0`. Original shaderc SPIR-V and Metal offline cross-compile; not physical Mac hardware validation.

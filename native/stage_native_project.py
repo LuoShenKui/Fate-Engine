@@ -17,7 +17,8 @@ def digest(path):
 
 
 class Closure:
-    def __init__(self, root):
+    def __init__(self, root, *, owner_internal_original=False):
+        self.owner_internal_original = owner_internal_original
         self.root = root.resolve(strict=True)
         self.inputs = {}
         self.project_recipe = None
@@ -53,12 +54,27 @@ class Closure:
             raise ValueError(f"Project dependency checksum mismatch: {path.name}")
         return path
 
-    def asset(self, path):
+    def asset(self, path, *, character=False):
         data = self.read(path)
         if data["dependencies"] or data["runtime"]["format"] != "glb":
             raise ValueError("Unresolved transitive asset or unsupported runtime asset format")
         if data["license"].get("redistribution") is False:
-            raise ValueError("Asset explicitly disallows redistribution")
+            # Private owner-only verification is not permission to redistribute
+            # restricted assets. Only a Fate-native cooked, project-owned
+            # original character can be included with this explicit mode.
+            license = data["license"]
+            asset = data.get("asset", {})
+            provenance = data.get("provenance", {})
+            permitted = (self.owner_internal_original and character
+                         and asset.get("type") == "CharacterAsset"
+                         and asset.get("id", "").startswith("fate.character.original.cooked.")
+                         and license.get("id") == "Fate-Internal-Original"
+                         and license.get("attribution") == "project-owner"
+                         and license.get("commercial_use") is True and license.get("derivatives") is True
+                         and provenance.get("author") == "Fate Engine project, original generated source authored for this project"
+                         and provenance.get("source", "").startswith("Fate native identity cooker; source GLB "))
+            if not permitted:
+                raise ValueError("Asset explicitly disallows redistribution")
         target = data["runtime"]
         return self.checked(path,target["entry"],target["sha256"]), target["sha256"]
 
@@ -129,9 +145,9 @@ class Closure:
                 if isinstance(yaw,bool) or not isinstance(yaw,(int,float)) or not math.isfinite(yaw) or not -180<=yaw<=180:
                     raise ValueError("Additional actor yaw outside [-180,180]")
                 actor=entry["character"]
-                if (set(actor)-{"asset_manifest","position_meters","binding","material_profile","motion","route_goal_meters","locomotion",
+                if (set(actor)-{"asset_manifest","position_meters","binding","material_profile","identity_profile","motion","route_goal_meters","locomotion",
                                    "presentation_pose_hz","secondary_spring_roots","secondary_spring_root_motion_scale",
-                                   "secondary_spring_bend_preference_degrees","facial_presentation"}
+                                   "secondary_spring_bend_preference_degrees","facial_presentation","original_iris_palette","original_hair_palette","original_skin_palette"}
                     or actor.get("binding","scene")!="scene"):
                     raise ValueError("Unsupported additional actor binding")
                 # The selector identifies a material inside the signed character
@@ -149,7 +165,15 @@ class Closure:
                     raise ValueError("Routed walk support requires signed sole material")
                 actors.append(actor)
         for actor in actors:
-            self.asset(self.ref(project,actor["asset_manifest"]))
+            _, actor_sha = self.asset(self.ref(project,actor["asset_manifest"]),character=True)
+            if "identity_profile" in actor:
+                link=actor["identity_profile"]
+                if not isinstance(link,dict) or set(link)!={"path","sha256"}:
+                    raise ValueError("Invalid signed character identity link")
+                identity=self.checked(project,link["path"],link["sha256"])
+                authored=self.read(identity)
+                if authored.get("asset_sha256")!=actor_sha:
+                    raise ValueError("Character identity profile must bind the exact actor GLB")
             if "motion" in actor:
                 self.motion(project,actor["motion"])
             if "locomotion" in actor:
@@ -173,8 +197,8 @@ class Closure:
         return project.relative_to(self.root)
 
 
-def stage(root, project, runtime, kernel, output, *, verify, expected_project=None, expected_recipe=None):
-    deps = Closure(root)
+def stage(root, project, runtime, kernel, output, *, verify, expected_project=None, expected_recipe=None, owner_internal_original=False):
+    deps = Closure(root,owner_internal_original=owner_internal_original)
     entry = deps.collect(project)
     if expected_project is not None and deps.inputs[entry] != expected_project:
         raise ValueError("Project changed on disk. Reload it before exporting.")
@@ -184,6 +208,8 @@ def stage(root, project, runtime, kernel, output, *, verify, expected_project=No
         raise ValueError("A staging bundle must have a new destination")
     parent = output.parent.resolve(strict=True)
     metadata = {"format": 1, "project": (Path("project")/entry).as_posix(), "files": []}
+    if owner_internal_original:
+        metadata["purpose"] = "private-owner-validation-not-for-redistribution"
     suffix = ".exe" if os.name == "nt" else ""
     with tempfile.TemporaryDirectory(prefix=".fate-stage-", dir=parent) as tmp:
         tmp = Path(tmp)
@@ -224,10 +250,12 @@ def main():
     parser.add_argument("--verify",action="store_true",help="Run the relocated engine's --check-bundle gate")
     parser.add_argument("--expected-project-sha256", help="Reject changed Project bytes for an editor session")
     parser.add_argument("--expected-recipe-sha256", help="Reject changed Recipe bytes for an editor session")
+    parser.add_argument("--owner-internal-original",action="store_true",help="Private owner-only validation of Fate-cooked original characters; never permits redistribution")
     args = parser.parse_args()
     try:
         manifest = stage(args.root,args.project,args.runtime,args.kernel,args.output,verify=args.verify,
-                         expected_project=args.expected_project_sha256, expected_recipe=args.expected_recipe_sha256)
+                         expected_project=args.expected_project_sha256, expected_recipe=args.expected_recipe_sha256,
+                         owner_internal_original=args.owner_internal_original)
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"Export failed: {error}\n")
     print(f"Staged {len(manifest['files'])} verified entries; project={manifest['project']}")

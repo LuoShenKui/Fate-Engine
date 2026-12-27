@@ -49,6 +49,49 @@ class ClosureTest(unittest.TestCase):
         for record in info["files"]:
             self.assertEqual(record["sha256"],module.digest(self.parent/"bundle"/record["path"]))
 
+    def test_owner_internal_original_keeps_normal_redistribution_denial(self):
+        original={"asset":{"id":"fate.character.original.cooked.1234","type":"CharacterAsset"},
+            "license":{"id":"Fate-Internal-Original","redistribution":False,"commercial_use":True,
+                       "derivatives":True,"attribution":"project-owner"},
+            "provenance":{"author":"Fate Engine project, original generated source authored for this project",
+                          "source":"Fate native identity cooker; source GLB 1234; signed identity 5678"},
+            "dependencies":[],"runtime":{"format":"glb","entry":"asset.glb","sha256":module.digest(self.root/"asset.glb")}}
+        self.store("owned.json",original)
+        self.store("room.json",dict(self.base,character={"asset_manifest":"owned.json"}))
+        with self.assertRaisesRegex(ValueError,"disallows redistribution"):
+            self.invoke("normal-export")
+        info=module.stage(self.root,self.project,self.bin,self.bin,self.parent/"private",verify=False,owner_internal_original=True)
+        self.assertEqual(info["purpose"],"private-owner-validation-not-for-redistribution")
+        staged=json.loads((self.parent/"private/project/owned.json").read_text())
+        self.assertIs(staged["license"]["redistribution"],False)
+        original["license"]["id"]="external-restricted";self.store("owned.json",original)
+        with self.assertRaisesRegex(ValueError,"disallows redistribution"):
+            module.stage(self.root,self.project,self.bin,self.bin,self.parent/"external",verify=False,owner_internal_original=True)
+        original["license"]["id"]="Fate-Internal-Original";self.store("owned.json",original)
+        self.store("room.json",dict(self.base,asset_manifest="owned.json"))
+        with self.assertRaisesRegex(ValueError,"disallows redistribution"):
+            module.stage(self.root,self.project,self.bin,self.bin,self.parent/"scene",verify=False,owner_internal_original=True)
+
+    def test_signed_character_identity_is_exact_actor_dependency(self):
+        # Same base GLB, two independent actor profile bindings. The native
+        # loader verifies authoring geometry, the stager verifies closure.
+        for label,weight in (("primary",0.25),("peer",0.75)):
+            self.store(label+".identity.json",{"version":1,"asset_sha256":module.digest(self.root/"asset.glb"),
+                       "shapes":[{"mesh":0,"target":"FATE_ID_ChinLength","weight":weight}]})
+        def actor(label):
+            file=self.root/(label+".identity.json")
+            return {"asset_manifest":"asset.json","binding":"scene","identity_profile":{"path":file.name,"sha256":module.digest(file)}}
+        self.store("room.json",dict(self.base,character=actor("primary"),additional_actors=[{"id":"peer","character":actor("peer")}]))
+        info=self.invoke()
+        names={x["path"] for x in info["files"]}
+        self.assertTrue({"project/primary.identity.json","project/peer.identity.json"}<=names)
+        self.store("peer.identity.json",{"version":1,"asset_sha256":"0"*64,"shapes":[]})
+        with self.assertRaisesRegex(ValueError,"checksum mismatch"):
+            self.invoke("tampered-identity")
+        self.store("room.json",dict(self.base,character=actor("primary"),additional_actors=[{"id":"peer","character":actor("peer")}]))
+        with self.assertRaisesRegex(ValueError,"exact actor GLB"):
+            self.invoke("wrong-actor")
+
     def test_sprint_motion_is_a_verified_bundle_dependency(self):
         clip=self.root/"sprint-motion.json"
         clip.write_text('{"version":1,"tracks":[]}')

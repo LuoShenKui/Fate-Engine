@@ -86,6 +86,7 @@ bool CaptureFaceLayerPairs(const NativeProject& project,SceneRenderer& renderer,
         {"resolution",{width,height}},{"renderer","Vulkan offscreen"},
         {"scope","Isolated face-layer switch; sampled authored poses, not live player timing or art acceptance"},
         {"cases",json::array()}};
+    if(!project.character_identity_sha256.empty()) report["identity_sha256"]=project.character_identity_sha256;
     std::size_t front_pixels=0,rear_pixels=0;
     bool exact_replay=true;
     const CharacterMotionClip* clips[]{&motion.clips[1],&*motion.sprint_clip};
@@ -240,6 +241,7 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
                 json{{"kind","sampled_motion"},{"seconds",sample_times.front()},
                     {"motion_sha256",project.character_motion_sha256}}},
             {"scope","render evidence; no artistic or desktop sign-off"},{"images",json::array()}};
+        if(!project.character_identity_sha256.empty()) evidence["identity_sha256"]=project.character_identity_sha256;
         constexpr std::array<int,5> orbit_degrees{-60,-45,0,45,60};
         if (orbit)
         {

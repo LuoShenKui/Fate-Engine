@@ -2,7 +2,7 @@
 '''Signed derivative from exact reviewed Shino, changes only the skirt's
 exclusive position indices; preserves mesh topology, skin weights, normals,
 UV, morphs, camera-face contract and all original assets. Offset radial in
-bind space, independent of runtime physics corrections or body collision.''' 
+bind space, independent of runtime physics corrections or body collision.'''
 from pathlib import Path
 import argparse,copy,hashlib,json,struct
 import numpy as np

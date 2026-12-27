@@ -127,6 +127,7 @@ struct NativeActorBinding
     std::optional<std::array<float,3>> character_route_goal;
     std::string character_runtime_sha256;
     std::string character_material_sha256;
+    std::string character_identity_sha256; // signed per-actor neutral geometry identity (optional)
     std::string character_motion_sha256;
 };
 

@@ -1,3 +1,5 @@
+#include "native_character_identity.h"
+#include "character_iris_palette_rgb.h"
 #include "native_stop_swing_clearance.h"
 #include "native_surface_ink_png.h"
 #include "native_heading_turn.h"
@@ -26,6 +28,7 @@
 #include <ranges>
 #include <set>
 #include <stdexcept>
+#include <limits>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -1424,6 +1427,226 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
                         throw std::runtime_error("Face layering requires triangles for both material roles.");
                 }
             }
+            // Original skin tone coordinates head/neck linear base colors
+            // with the warm skin-only lane of our authored opaque body atlas.
+            // Physical collision keeps the original encoded PNG & alpha.
+            if(placement.contains("original_skin_palette"))
+            {
+                const auto& palette=placement.at("original_skin_palette");
+                if(manifest.at("license").at("id")!="Fate-Internal-Original"||
+                    !palette.is_object()||palette.size()!=2||!palette.at("hue").is_string()||!palette.at("weight").is_number())
+                    throw std::runtime_error("Original skin pigment requires a Fate-authored original asset.");
+                using Hue=CharacterTexturePalette::Hue;
+                const auto name=palette.at("hue").get<std::string>();const auto weight=palette.at("weight").get<float>();
+                const auto hue=name=="warm"?Hue::OriginalSkinWarm:name=="bronze"?Hue::OriginalSkinBronze:Hue::Teal;
+                const CharacterTexturePalette skin_palette{hue,weight};
+                const auto multiplier=OriginalSkinMultiplier(skin_palette);
+                if(!multiplier)throw std::runtime_error("Invalid original skin pigment hue or weight.");
+                for(const auto* slot:{"Fate_Head_Skin","Fate_Neck_Skin"})
+                {
+                    auto m=std::ranges::find(character->materials,std::string(slot),&CharacterMaterial::name);
+                    if(m==character->materials.end()||m->semantic!="Skin"||m->alpha!=CharacterMaterial::Alpha::Opaque||
+                        m->base_texture||m->texture_palette)
+                        throw std::runtime_error("Original skin pigment requires original opaque untextured facial and neck slots.");
+                    for(unsigned c=0;c<3;++c)m->base_color[c]*=(*multiplier)[c];
+                }
+                auto body=std::ranges::find(character->materials,std::string("Fate_BaseBody_Neutral"),&CharacterMaterial::name);
+                if(body==character->materials.end()||(body->semantic!="Skin"&&body->semantic!="Generic")||!body->base_texture||
+                    body->alpha==CharacterMaterial::Alpha::Blend||body->hair_cutout_mips||body->texture_palette)
+                    throw std::runtime_error("Original skin pigment requires the signed original opaque body atlas.");
+                const auto body_slot=static_cast<std::uint32_t>(body-character->materials.begin());
+                const auto image=character->textures.at(*body->base_texture).image;
+                if(character->images.at(image).media_type!="image/png"||character->images.at(image).name!="Fate_Original_Opaque_Body_Paint")
+                    throw std::runtime_error("Original skin pigment must use the authored four-region body atlas.");
+                for(const auto& other:character->materials)
+                    if((&*body!=&other&&other.base_texture&&character->textures.at(*other.base_texture).image==image)||
+                        other.hair_image==image||(other.face_field&&other.face_field->image==image)||
+                        (other.surface_ink&&other.surface_ink->image==image))
+                        throw std::runtime_error("Original body atlas is shared with another render or mask role.");
+                for(const auto& g:character->garment_contacts)
+                    if((g.mask_image==image&&g.body_slot!=body_slot)||(g.under_layer&&g.under_layer->mask_image==image))
+                        throw std::runtime_error("Original skin pigment cannot touch another garment mask.");
+                body->texture_palette=skin_palette;
+            }
+            // Original hair pigment is actor-local and limited to the two
+            // independently authored diffuse hair atlases. There is no
+            // geometry/material/alpha or mask substitution.
+            if(placement.contains("original_hair_palette"))
+            {
+                const auto& palette=placement.at("original_hair_palette");
+                if(manifest.at("license").at("id")!="Fate-Internal-Original"||manifest.contains("appearance_palette_identity")||
+                    !palette.is_object()||palette.size()!=2||!palette.at("hue").is_string()||!palette.at("weight").is_number())
+                    throw std::runtime_error("Original hair pigment requires a Fate-authored original asset.");
+                using Hue=CharacterTexturePalette::Hue;
+                const auto name=palette.at("hue").get<std::string>();const auto weight=palette.at("weight").get<float>();
+                const auto hue=name=="black"?Hue::OriginalHairBlack:name=="honey"?Hue::OriginalHairHoney:name=="silver"?Hue::OriginalHairSilver:Hue::Teal;
+                if(hue==Hue::Teal||!std::isfinite(weight)||weight<0.F||weight>1.F)
+                    throw std::runtime_error("Invalid original hair pigment hue or weight.");
+                for(const auto* slot:{"Fate_Hair_Base","Fate_Hair_Cap_Painted"})
+                {
+                    auto material=std::ranges::find(character->materials,std::string(slot),&CharacterMaterial::name);
+                    if(material==character->materials.end()||material->semantic!="Hair"||!material->base_texture||
+                        material->alpha!=CharacterMaterial::Alpha::Opaque||material->hair_cutout_mips||material->hair_image||
+                        material->texture_palette||material->face_layer!=FaceLayerRole::None||
+                        material->face_field||material->surface_ink)
+                        throw std::runtime_error("Original hair pigment requires a unique opaque unmasked authored Hair slot.");
+                    const auto image=character->textures.at(*material->base_texture).image;
+                    if(character->images.at(image).media_type!="image/png")throw std::runtime_error("Original hair pigment requires embedded PNG.");
+                    for(const auto& other:character->materials)
+                        if((&*material!=&other&&other.base_texture&&character->textures.at(*other.base_texture).image==image)||
+                            other.hair_image==image||(other.face_field&&other.face_field->image==image)||
+                            (other.surface_ink&&other.surface_ink->image==image))
+                            throw std::runtime_error("Original hair image is shared with a material or mask role.");
+                    for(const auto& garment:character->garment_contacts)
+                        if(garment.mask_image==image||(garment.under_layer&&garment.under_layer->mask_image==image))
+                            throw std::runtime_error("Original hair pigment cannot touch garment masks.");
+                    material->texture_palette=CharacterTexturePalette{hue,weight};
+                }
+            }
+            // Appearance is actor-local, independent of geometry identity
+            // and the signed hair-module material catalog. Cooking copies this
+            // descriptor field unchanged; different actors stay independent.
+            if(placement.contains("original_iris_palette"))
+            {
+                const auto& palette=placement.at("original_iris_palette");
+                const auto material=std::ranges::find(character->materials,std::string("Fate_Eye_Surface"),&CharacterMaterial::name);
+                if(manifest.at("license").at("id")!="Fate-Internal-Original"||manifest.contains("appearance_palette_identity")||
+                    material==character->materials.end()||material->semantic!="Eye"||!material->base_texture||
+                    material->alpha!=CharacterMaterial::Alpha::Opaque||material->face_layer!=FaceLayerRole::None||
+                    material->hair_cutout_mips||!palette.is_object()||palette.size()!=2||
+                    !palette.at("hue").is_string()||!palette.at("weight").is_number())
+                    throw std::runtime_error("Original iris palette requires the opaque Fate-authored eye slot.");
+                const auto weight=palette.at("weight").get<float>();
+                if(!std::isfinite(weight)||weight<0.F||weight>1.F)throw std::runtime_error("Original iris palette weight outside [0,1].");
+                using Hue=CharacterIrisPalette::Hue;
+                const auto name=palette.at("hue").get<std::string>();
+                const auto hue=name=="teal"?Hue::OriginalTeal:name=="violet"?Hue::OriginalViolet:name=="amber"?Hue::OriginalAmber:Hue::Teal;
+                if(hue==Hue::Teal)throw std::runtime_error("Unknown original iris palette.");
+                const auto image=character->textures.at(*material->base_texture).image;
+                if(character->images.at(image).media_type!="image/png")throw std::runtime_error("Original iris requires an embedded PNG.");
+                for(const auto& other:character->materials)
+                    if((&*material!=&other&&other.base_texture&&character->textures.at(*other.base_texture).image==image)||
+                        other.hair_image==image||(other.face_field&&other.face_field->image==image)||
+                        (other.surface_ink&&other.surface_ink->image==image))
+                        throw std::runtime_error("Original iris image is shared with another material or mask.");
+                for(const auto& g:character->garment_contacts)
+                    if(g.mask_image==image||(g.under_layer&&g.under_layer->mask_image==image))
+                        throw std::runtime_error("Original iris cannot target a physical garment mask.");
+                material->texture_palette=CharacterIrisPalette{hue,weight};
+            }
+            // The versioned face-width recipe is part of the exact GLB-bound
+            // asset manifest, not an arbitrary user-selected runtime morph.
+            for(const auto& primitive:character->primitives)
+                if(std::ranges::any_of(primitive.morph_targets,[](const auto& t){return IsReservedIdentityTarget(t.name);}))
+                    throw std::runtime_error("Procedural face identity name is reserved.");
+            if(manifest.contains("eye_shape_identity")&&!manifest.contains("face_width_identity"))
+                throw std::runtime_error("Eye shape identity requires the signed normalized face rig.");
+            if(manifest.contains("face_width_identity"))
+            {
+                const auto& recipe=manifest.at("face_width_identity");
+                if(!recipe.is_object()||recipe.size()!=6||recipe.at("version")!=1||
+                    !recipe.at("version").is_number_integer()||recipe.at("asset_sha256")!=result.character_runtime_sha256||
+                    !recipe.at("mesh").is_number_integer()||recipe.at("mesh")!=0)
+                    throw std::runtime_error("Invalid signed face width recipe version or asset.");
+                const auto node=[&](const json& name){
+                    if(!name.is_string())throw std::runtime_error("Face width recipe node must be an authored name.");
+                    const auto s=name.get<std::string>();
+                    const auto i=std::ranges::find(character->node_names,s);
+                    if(s.empty()||i==character->node_names.end()||std::ranges::count(character->node_names,s)!=1)
+                        throw std::runtime_error("Face width node not found or ambiguous.");
+                    return static_cast<std::uint32_t>(i-character->node_names.begin());
+                };
+                const auto& sets=recipe.at("eye_sets");const auto& eyes=recipe.at("eyes");
+                if(!sets.is_array()||sets.size()!=2||!eyes.is_array()||eyes.size()!=2)
+                    throw std::runtime_error("Face width requires explicit left/right eye sets and eyes.");
+                CharacterFaceWidthRecipe spec{0,node(recipe.at("head")),{node(sets[0]),node(sets[1])},{node(eyes[0]),node(eyes[1])}};
+                if(manifest.contains("eye_shape_identity"))
+                {
+                    const auto& eye=manifest.at("eye_shape_identity");
+                    if(!eye.is_object()||eye.size()!=3||!eye.at("version").is_number_integer()||
+                        eye.at("version")!=1||eye.at("asset_sha256")!=result.character_runtime_sha256||
+                        !eye.at("almond").is_boolean()||!eye.at("almond").get<bool>())
+                        throw std::runtime_error("Invalid signed eye-shape recipe version or asset.");
+                    spec.eye_almond=true;
+                }
+                if(!ValidateCharacterFaceWidthRecipe(*character,spec,error))return false;
+                character->face_width_identity=spec;
+            }
+            if(manifest.contains("appearance_palette_identity"))
+            {
+                const auto& palette=manifest.at("appearance_palette_identity");
+                if(!palette.is_object()||palette.size()!=5||!palette.at("version").is_number_integer()||
+                    palette.at("version")!=1||palette.at("asset_sha256")!=result.character_runtime_sha256||
+                    !palette.at("mesh").is_number_integer()||palette.at("mesh")!=0||
+                    !palette.at("hair_and_brow").is_array()||palette.at("hair_and_brow").empty()||palette.at("hair_and_brow").size()>128)
+                    throw std::runtime_error("Invalid signed appearance palette recipe.");
+                const auto slot=[&](const json& n){
+                    if(!n.is_string())throw std::runtime_error("Appearance palette material must be named.");
+                    auto name=n.get<std::string>(); auto i=std::ranges::find(character->materials,name,&CharacterMaterial::name);
+                    if(name.empty()||i==character->materials.end()||std::ranges::count(character->materials,name,&CharacterMaterial::name)!=1)
+                        throw std::runtime_error("Appearance palette material missing or ambiguous.");
+                    return static_cast<std::uint32_t>(i-character->materials.begin());
+                };
+                const auto rgb=[&](const json& x){
+                    if(!x.is_array()||x.size()!=3||!std::ranges::all_of(x,[](const auto& v){return v.is_number();}))
+                        throw std::runtime_error("Appearance palette endpoint must be RGB.");
+                    auto color=x.get<std::array<float,3>>();
+                    if(!std::ranges::all_of(color,[](float v){return std::isfinite(v)&&v>=0.F&&v<=1.F;}))
+                        throw std::runtime_error("Appearance palette endpoint out of [0,1].");
+                    return color;
+                };
+                CharacterAppearanceRecipe recipe{};
+                const auto& iris=palette.at("iris");
+                if(!iris.is_object()||iris.size()!=2||!iris.at("image").is_string())throw std::runtime_error("Invalid iris palette binding.");
+                recipe.iris_material=slot(iris.at("material"));
+                const auto name=iris.at("image").get<std::string>();
+                const auto i=std::ranges::find(character->images,name,&CharacterImage::name);
+                if(name.empty()||i==character->images.end()||std::ranges::count(character->images,name,&CharacterImage::name)!=1)
+                    throw std::runtime_error("Iris palette source image missing or ambiguous.");
+                recipe.iris_image=static_cast<std::uint32_t>(i-character->images.begin());
+                for(const auto& entry:palette.at("hair_and_brow"))
+                {
+                    if(!entry.is_object()||!entry.at("brow").is_boolean()||
+                        entry.contains("chestnut_highlight")!=entry.contains("silver_highlight")||
+                        entry.size()!=(entry.contains("chestnut_highlight")?6u:4u))
+                        throw std::runtime_error("Invalid appearance palette slot endpoints.");
+                    CharacterAppearanceSlot binding{};
+                    binding.material=slot(entry.at("material"));binding.brow=entry.at("brow").get<bool>();
+                    binding.chestnut=rgb(entry.at("chestnut"));binding.silver=rgb(entry.at("silver"));
+                    if(entry.contains("chestnut_highlight")){binding.chestnut_highlight=rgb(entry.at("chestnut_highlight"));binding.silver_highlight=rgb(entry.at("silver_highlight"));}
+                    recipe.hair_and_brow.push_back(binding);
+                }
+                if(!ValidateCharacterAppearanceRecipe(*character,recipe,error))return false;
+                character->appearance_identity=std::move(recipe);
+            }
+            if(!ValidateBodyGirthIdentityLayout(*character,error)||!ValidateOriginalEyeIdentityLayout(*character,error))return false;
+            if (placement.contains("identity_profile"))
+            {
+                const auto& link=placement.at("identity_profile");
+                if(!link.is_object()||link.size()!=2)throw std::runtime_error("Invalid signed character identity link.");
+                const auto profile_path=Resolve(project_path,link.at("path").get<std::string>());
+                const auto profile=ParseSource(ReadVerified(profile_path,link.at("sha256"),64U*1024U,
+                    "Character identity profile",gate),profile_path);
+                RequireVersionOne(profile,"Character identity profile");
+                if(!profile.is_object()||profile.size()!=3||profile.at("asset_sha256")!=result.character_runtime_sha256||
+                    !profile.at("shapes").is_array()||profile.at("shapes").size()>16)
+                    throw std::runtime_error("Identity profile must bind the exact GLB and up to 16 authored shapes.");
+                std::vector<CharacterIdentityShape> shapes;
+                for(const auto& shape:profile.at("shapes"))
+                {
+                    if(!shape.is_object()||shape.size()!=3||!shape.at("mesh").is_number_integer()||
+                        shape.at("mesh")<0||shape.at("mesh")>std::numeric_limits<std::uint32_t>::max()||
+                        !shape.at("weight").is_number())
+                        throw std::runtime_error("Invalid character identity shape fields.");
+                    const auto weight=shape.at("weight").get<double>();
+                    if(!std::isfinite(weight)||weight<0.0||weight>1.0)
+                        throw std::runtime_error("Identity weight outside [0,1].");
+                    shapes.push_back({shape.at("mesh").get<std::uint32_t>(),shape.at("target").get<std::string>(),
+                        static_cast<float>(weight)});
+                }
+                if(!ApplyCharacterIdentityShapes(*character,shapes,error))return false;
+                result.character_identity_sha256=link.at("sha256").get<std::string>();
+            }
             result.character = std::make_shared<SkinnedCharacter>(std::move(*character));
             result.character_position = ParsePosition(placement.at("position_meters"));
             if (placement.contains("presentation_pose_hz"))
@@ -2428,11 +2651,11 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                 for(auto member=placement.begin();member!=placement.end();++member)
                 {
                     if(member.key()!="asset_manifest"&&member.key()!="position_meters"&&member.key()!="binding"&&
-                        member.key()!="material_profile"&&member.key()!="motion"&&
+                        member.key()!="material_profile"&&member.key()!="identity_profile"&&member.key()!="motion"&&
                         member.key()!="route_goal_meters"&&member.key()!="locomotion"&&
                         member.key()!="presentation_pose_hz"&&member.key()!="secondary_spring_roots"&&
                         member.key()!="secondary_spring_root_motion_scale"&&member.key()!="secondary_spring_bend_preference_degrees"&&
-                        member.key()!="facial_presentation")
+                        member.key()!="facial_presentation"&&member.key()!="original_iris_palette"&&member.key()!="original_hair_palette"&&member.key()!="original_skin_palette")
                         throw std::runtime_error("Additional actor field not yet supported: "+member.key());
                 }
                 if(placement.value("binding",std::string("scene"))!="scene")

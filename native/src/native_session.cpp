@@ -101,6 +101,13 @@ int RunNativeSession(
     const char* probe_flag=std::getenv("FATE_NATIVE_SMOKE_SOLE_TRACE");
     const bool sole_probe=preview_probe && requested_smoke && headless_smoke && !editor_preview &&
         probe_flag && std::string_view(probe_flag)=="1";
+    // Original Fate rigs have their own semantic nodes (no VRM requirement).
+    // Gate the long headless gait/camera capture by the exact original rig;
+    // VRM fixtures retain their existing secondary-spring probe contract.
+    const bool original_gait_probe=sole_probe&&project&&project->character&&
+        std::ranges::find(project->character->node_names,"Fate_Head")!=project->character->node_names.end()&&
+        std::ranges::find(project->character->node_names,"Fate_Foot.L")!=project->character->node_names.end()&&
+        std::ranges::find(project->character->node_names,"Fate_Foot.R")!=project->character->node_names.end();
     const char* secondary_flag=std::getenv("FATE_NATIVE_SMOKE_STREET_SECONDARY");
     const bool secondary_probe=sole_probe && secondary_flag && std::string_view(secondary_flag)=="1" &&
         project && project->character && project->character->authored_vrm0_springs &&
@@ -230,7 +237,7 @@ int RunNativeSession(
     const bool npc_pose_capture=pose_capture_flag && *pose_capture_flag && requested_smoke && headless_smoke && !editor_preview &&
         project && project->character_route_goal && npc_capture_mode && std::string_view(npc_capture_mode)=="1" &&
         !camera_probe && !morph_probe && !face_probe && !compare_probe && !sequence_flag;
-    const bool pose_capture=npc_pose_capture || (pose_capture_flag && *pose_capture_flag && secondary_probe &&
+    const bool pose_capture=npc_pose_capture || (pose_capture_flag && *pose_capture_flag && (secondary_probe||original_gait_probe) &&
         camera_probe && !morph_probe && !face_probe && !compare_probe && !sequence_flag);
     constexpr std::array<unsigned,6> npc_pose_capture_frames{30,90,150,210,300,599};
     constexpr std::array<unsigned,12> street_pose_capture_frames{26,40,49,60,71,82,93,105,118,140,155,167};
@@ -869,7 +876,12 @@ int RunNativeSession(
     };
     LocomotionSurfaceProbe sole_trace;
     std::vector<CharacterMatrix> published_probe_pose;
-    constexpr std::array<std::string_view,2> feet_nodes{"J_Bip_L_Foot","J_Bip_R_Foot"};
+    std::array<std::string_view,2> feet_nodes{"J_Bip_L_Foot","J_Bip_R_Foot"};
+    if(original_gait_probe){
+        feet_nodes={"Fate_Foot.L","Fate_Foot.R"};
+        if(walk_support){feet_nodes={project->character->node_names.at((*walk_support)[0].nodes[2]),
+            project->character->node_names.at((*walk_support)[1].nodes[2])};}
+    }
     const char* sole_material=sole_probe ? std::getenv("FATE_NATIVE_SMOKE_SOLE_MATERIAL") : nullptr;
     if (sole_probe && (!has_player || !player_actor || !locomotion || !project->character || !sole_material ||
         !sole_trace.Bind(*project->character,feet_nodes,sole_material)))
@@ -1875,6 +1887,11 @@ int RunNativeSession(
                                 std::cout<<"StreetPlainLayerIsolation,"<<preview_frames<<','<<plain_presentation<<','<<has<<','<<accepted<<','<<isolated<<'\n';
                                 physics_ok=isolated&&physics_ok;
                             }
+                            if(original_gait_probe && !secondary_probe)
+                                for(const auto& result:renderer->CharacterGarmentContactResults())
+                                    std::cout<<"StreetGarmentContact,"<<preview_frames<<','<<result.initial_pairs<<','
+                                        <<result.remaining_pairs<<','<<result.moved_vertices<<','<<result.max_displacement<<','
+                                        <<result.iterations<<'\n';
                             if (secondary_probe)
                             {
                                 // Record the exact matrices consumed by SetCharacterPose, after the

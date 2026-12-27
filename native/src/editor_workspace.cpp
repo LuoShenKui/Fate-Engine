@@ -2,10 +2,14 @@
 #include "actor_hitstop.h"
 #include "native_character_spring_pose.h"
 #include "native_character_cloth.h"
+#include "native_character_identity.h"
 #include "editor_workspace.h"
 #include "artist_material_region.h"
 #include "editor_imgui_renderer.h"
 #include <imgui_internal.h>
+#include <Jolt/Jolt.h>
+#include <Jolt/RegisterTypes.h>
+#include <Jolt/Core/Factory.h>
 
 #include <algorithm>
 #include <cmath>
@@ -3514,6 +3518,584 @@ void EditorWorkspace::DrawCorrectivePitchEditor()
     ImGui::EndPopup();
 }
 
+// Dedicated creator uses the original renderer, but submits exactly one
+// viewport per frame. The private draft never replaces edit_ or scene_.
+bool EditorWorkspace::OpenCharacterCreator()
+{
+    if(edit_.IsDirty()||export_.Running()||drag_){creator_error_="Save other edits and finish export before opening Creator.";return false;}
+    auto controls=edit_.CharacterIdentityControls(creator_error_);
+    if(!controls||controls->empty())return false;
+    creator_saved_=creator_draft_=std::move(*controls);creator_previewed_.clear();creator_attempted_.clear();
+    creator_bind_pose_=false;creator_yaw_=edit_.Project().character->faces_negative_z?3.141592654F:0.F;
+    creator_pitch_=0.F;creator_range_=.85F;
+    creator_open_=true;
+    if(!RebuildCharacterCreatorPreview()){creator_open_=false;return false;}
+    return true;
+}
+
+void EditorWorkspace::CloseCharacterCreator()
+{
+    // Renderer borrows the asset/lighting storage of the owned draft.
+    creator_scene_.reset();creator_project_.reset();creator_open_=false;
+    creator_saved_.clear();creator_draft_.clear();creator_previewed_.clear();creator_attempted_.clear();creator_error_.clear();creator_cloth_key_.clear();creator_cloth_exposures_.clear();
+}
+
+bool EditorWorkspace::RebuildCharacterCreatorPreview()
+{
+    creator_last_preview_=ImGui::GetTime();creator_attempted_=creator_draft_;
+    auto candidate=edit_.PreviewCharacterIdentity(creator_draft_,creator_error_);
+    if(!candidate)return false;
+    auto owned=std::make_unique<NativeProject>(std::move(*candidate));
+    auto renderer=std::make_unique<SceneRenderer>();
+    // Blank, independently lit stage. No duplicate street or game physics;
+    // inspect the same cooked character and authored NPR material.
+    if(!renderer->Initialize(SceneGeometry{},false,true)||!renderer->SetCharacter(*owned->character,{0.F,0.F,0.F},false))
+    {creator_error_="Could not prepare the actual character renderer; previous draft is retained.";return false;}
+    ApplyProjectFidelity(*owned,*renderer);
+    const auto& asset=*owned->character;std::span<const CharacterMatrix> pose=asset.bind_world;
+    NativeCharacterMotion motion;
+    const auto* idle=!creator_bind_pose_?(owned->character_locomotion?&owned->character_locomotion->clips[0]:owned->character_motion.get()):nullptr;
+    if(idle&&(!motion.Initialize(asset,*idle)||!motion.SampleLoop(0.F)))
+    {creator_error_="Authored pose failed to prepare; previous draft is retained.";return false;}
+    // Same signed 120 Hz Jolt solver as gameplay, sampled on a fixed quarter
+    // second idle interval. Face-only identity edits cannot alter signed
+    // garment/body streams; prove this before reusing the settled exposure.
+    const auto cloth_key=owned->character_runtime_sha256+"|"+owned->character_material_sha256+"|"+owned->character_motion_sha256+"|"+(creator_bind_pose_?"bind":"idle");
+    const auto& saved_asset=*edit_.Project().character;
+    for(const auto& binding:asset.garment_contacts)if(binding.jolt_cloth)
+    {
+        if(binding.stream>=saved_asset.vertex_streams.size()||binding.stream>=asset.vertex_streams.size())
+        {creator_error_="Signed garment stream unavailable.";return false;}
+        const auto& a=asset.vertex_streams[binding.stream];const auto& b=saved_asset.vertex_streams[binding.stream];
+        if(a.size()!=b.size()||!std::equal(a.begin(),a.end(),b.begin(),[](const SkinVertex& l,const SkinVertex& r){return l.position==r.position&&l.joints==r.joints&&l.weights==r.weights;}))
+        {creator_error_="Identity alters a physical garment stream; refit is required.";return false;}
+    }
+    if(creator_cloth_key_!=cloth_key)
+    {
+        struct Registration
+        {
+            bool owns=false;
+            Registration(){if(!JPH::Factory::sInstance){JPH::RegisterDefaultAllocator();JPH::Factory::sInstance=new JPH::Factory;JPH::RegisterTypes();owns=true;}}
+            ~Registration(){if(owns){JPH::UnregisterTypes();delete JPH::Factory::sInstance;JPH::Factory::sInstance=nullptr;}}
+        } registration;
+        decltype(creator_cloth_exposures_) exposures;
+        for(std::size_t i=0;i<asset.garment_contacts.size();++i)if(asset.garment_contacts[i].jolt_cloth)
+        {
+            if(idle&&!motion.SampleLoop(0.F)){creator_error_="Idle sampling failed.";return false;}
+            NativeCharacterCloth cloth;
+            if(!cloth.Initialize(asset,i,idle?motion.WorldPose():asset.bind_world))
+            {creator_error_="Physical garment preview initialization failed.";return false;}
+            for(unsigned tick=1;tick<=30;++tick)
+            {
+                if((idle&&!motion.SampleLoop(tick/120.F))||!cloth.Advance(idle?motion.WorldPose():asset.bind_world,{{0,0,0},0},1.F/120.F)||
+                    cloth.LastStep().pin_error>.002F||cloth.LastStep().max_edge_strain>=.5F||cloth.MappedStrain()>=.5F)
+                {creator_error_="Physical garment preview exceeded the signed strain or pin limit.";return false;}
+            }
+            if(cloth.Steps()!=30){creator_error_="Physical garment preview cadence mismatch.";return false;}
+            exposures.emplace_back(i,cloth.DisplayMesh());
+        }
+        creator_cloth_key_=cloth_key;creator_cloth_exposures_=std::move(exposures);
+    }
+    if(idle){if(!motion.SampleLoop(.25F)){creator_error_="Idle pose sampling failed.";return false;}pose=motion.WorldPose();}
+    for(const auto& [index,positions]:creator_cloth_exposures_)
+        if(!renderer->SetCharacterGarmentSimulation(index,positions)){creator_error_="Physical garment exposure could not be published.";return false;}
+    if(!renderer->SetCharacterPose(pose))
+    {creator_error_="Authored pose failed to prepare; previous draft is retained.";return false;}
+    for(const auto& contact:renderer->CharacterGarmentContactResults())if(contact.remaining_pairs)
+    {creator_error_="Physical garment has unresolved body contact.";return false;}
+    for(const auto& layer:renderer->CharacterGarmentLayerResults())if(layer&&
+        (!layer->accepted||layer->missing||layer->upper_pairs_after||layer->body_pairs_after||layer->flipped||layer->area_outside||layer->body_repair_remaining||
+            layer->max_edge_strain_after>=.5F||layer->outer_body_after>layer->outer_body_before||layer->outer_flipped||layer->outer_area_outside||layer->outer_edge_after>=.5F||layer->max_outward>.040001F))
+    {creator_error_="Physical garment presentation failed the signed geometry gate.";return false;}
+    std::optional<std::uint32_t> head;bool ambiguous=false;
+    for(const auto& m:asset.materials)if(m.face_field){if(head&&*head!=m.face_field->head)ambiguous=true;head=m.face_field->head;}
+    if(!head||ambiguous||*head>=pose.size()){creator_error_="A unique signed face/head anchor is required.";return false;}
+    const auto& h=pose[*head];creator_head_center_={h[12],h[13]+.05F,h[14]};
+    creator_scene_.reset();creator_project_.reset();creator_project_=std::move(owned);creator_scene_=std::move(renderer);
+    creator_previewed_=creator_draft_;creator_error_.clear();return true;
+}
+
+void EditorWorkspace::DrawCharacterCreatorWorkspace()
+{
+    const auto* viewport=ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->WorkPos,ImGuiCond_Always);
+    ImGui::SetNextWindowSize(viewport->WorkSize,ImGuiCond_Always);
+    ImGui::SetNextWindowViewport(viewport->ID);
+    constexpr auto flags=ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoDocking|ImGuiWindowFlags_NoSavedSettings;
+    bool exit=false;
+    if(ImGui::Begin("Fate Character Creator",nullptr,flags))
+    {
+        ImGui::TextUnformatted("Fate Character Creator");ImGui::SameLine();
+        ImGui::TextDisabled("Signed anime identity / private draft");ImGui::SameLine();
+        if(ImGui::Button("Cancel and return"))exit=true;
+        ImGui::Separator();
+        const float panel_width=std::clamp(ImGui::GetContentRegionAvail().x*.30F,240.F,360.F);
+        const float stage_width=std::max(160.F,ImGui::GetContentRegionAvail().x-panel_width-ImGui::GetStyle().ItemSpacing.x);
+        ImGui::BeginChild("Character stage",{stage_width,0},ImGuiChildFlags_Borders);
+        const float front=edit_.Project().character->faces_negative_z?3.141592654F:0.F;
+        if(ImGui::Button("Front")){creator_yaw_=front;creator_pitch_=0;};ImGui::SameLine();
+        if(ImGui::Button("3/4")){creator_yaw_=front+.785398163F;creator_pitch_=0;};ImGui::SameLine();
+        if(ImGui::Button("Side")){creator_yaw_=front+1.570796327F;creator_pitch_=0;};ImGui::SameLine();
+        if(ImGui::Button("Rear")){creator_yaw_=front+3.141592654F;creator_pitch_=0;};ImGui::SameLine();
+        if(ImGui::Button("Face"))creator_range_=.85F;ImGui::SameLine();if(ImGui::Button("Full body"))creator_range_=2.25F;
+        if(ImGui::Checkbox("Bind pose",&creator_bind_pose_))
+        {if(!RebuildCharacterCreatorPreview())creator_bind_pose_=!creator_bind_pose_;}
+        ImGui::SameLine();ImGui::TextDisabled("Right-drag orbit / scroll zoom");
+        ImGui::TextDisabled("Authored pose / static 120 Hz cloth sample (not gameplay).");
+        if(creator_scene_)
+        {
+            auto center=creator_head_center_;if(creator_range_>1.7F)center[1]=.90F;
+            const float level=creator_range_*std::cos(creator_pitch_);
+            creator_scene_->SetCamera({{center[0]+level*std::sin(creator_yaw_),center[1]+creator_range_*std::sin(creator_pitch_),center[2]+level*std::cos(creator_yaw_)},center,true});
+            const auto size=ImGui::GetContentRegionAvail();const auto scale=ImGui::GetIO().DisplayFramebufferScale;
+            const auto lim=bgfx::getCaps()->limits.maxTextureSize;
+            if(size.x>1&&size.y>1)
+            {
+                const auto w=static_cast<std::uint32_t>(std::clamp(size.x*scale.x,1.F,float(lim)));
+                const auto h=static_cast<std::uint32_t>(std::clamp(size.y*scale.y,1.F,float(lim)));
+                const auto texture=creator_scene_->SubmitViewport(creator_viewport_,w,h,false);
+                if(bgfx::isValid(texture))
+                {
+                    ImGui::InvisibleButton("Creator orbit",size,ImGuiButtonFlags_MouseButtonRight);
+                    const auto lo=ImGui::GetItemRectMin(),hi=ImGui::GetItemRectMax();const auto flip=bgfx::getCaps()->originBottomLeft;
+                    ImGui::GetWindowDrawList()->AddImage(ImTextureRef(EditorImguiRenderer::TextureId(texture,true)),lo,hi,{0,flip?1.F:0.F},{1,flip?0.F:1.F});
+                    const auto& io=ImGui::GetIO();
+                    if(ImGui::IsItemActive()&&ImGui::IsMouseDown(ImGuiMouseButton_Right))
+                    {creator_yaw_=std::remainder(creator_yaw_-io.MouseDelta.x*.009F,6.283185307F);creator_pitch_=std::clamp(creator_pitch_+io.MouseDelta.y*.009F,-1.25F,1.25F);}
+                    if(ImGui::IsItemHovered()&&io.MouseWheel!=0)creator_range_=std::clamp(creator_range_*std::exp(-std::clamp(io.MouseWheel,-2.F,2.F)*.14F),.65F,6.F);
+                }
+            }
+        }
+        ImGui::EndChild();ImGui::SameLine();
+        ImGui::BeginChild("Identity parameters",{0,0},ImGuiChildFlags_Borders);
+        ImGui::SeparatorText("Face identity");
+        ImGui::TextWrapped("Draft changes update this private preview. Scene, saved Project, Play and Export are unchanged until Commit.");
+        bool moved=false;
+        const auto has=[&](std::string_view key){return std::ranges::any_of(creator_draft_,[&](const auto& c){return c.target==key;});};
+        const auto set=[&](std::string_view key,float value){for(auto& c:creator_draft_)if(c.target==key)c.weight=value;};
+        const auto controls=[&](int group){
+            for(std::size_t i=0;i<creator_draft_.size();++i)
+            {
+                auto& c=creator_draft_[i];const int kind=IsBodyGirthIdentity(c.target)?2:IsProceduralAppearanceIdentity(c.target)?1:0;if(kind!=group)continue;
+                ImGui::PushID(static_cast<int>(i));
+                const auto label=c.target=="FATE_ID_OriginalEyeOpen"?"Original open eye":
+                    c.target=="FATE_ID_OriginalEyeSharp"?"Original sharp eye":
+                    c.target==FaceWidthIdentityTarget?"Face width (natural to slender)":
+                    c.target==EyeAlmondIdentityTarget?"Eyes (natural to almond)":
+                    c.target==HairChestnutIdentityTarget?"Hair - chestnut":
+                    c.target==HairSilverIdentityTarget?"Hair - silver":
+                    c.target==IrisTealIdentityTarget?"Iris - teal":
+                    c.target==IrisVioletIdentityTarget?"Iris - violet":nullptr;
+                ImGui::TextUnformatted(label?label:c.target.substr(std::string("FATE_ID_").size()).c_str());
+                ImGui::SetNextItemWidth(-1);
+                if(ImGui::SliderFloat("##weight",&c.weight,0.F,1.F,"%.3f",ImGuiSliderFlags_AlwaysClamp))
+                {
+                    moved=true;
+                    // The native contract rejects two endpoints in one group.
+                    // Switching an endpoint here automatically clears its peer.
+                    if(IsBodyGirthIdentity(c.target)&&creator_range_<1.7F)creator_range_=2.25F;
+                    if(c.weight>0.F)
+                    {
+                        if(c.target=="FATE_ID_OriginalEyeOpen")set("FATE_ID_OriginalEyeSharp",0.F);
+                        else if(c.target=="FATE_ID_OriginalEyeSharp")set("FATE_ID_OriginalEyeOpen",0.F);
+                        else if(c.target==HairChestnutIdentityTarget)set(HairSilverIdentityTarget,0.F);
+                        else if(c.target==HairSilverIdentityTarget)set(HairChestnutIdentityTarget,0.F);
+                        else if(c.target==IrisTealIdentityTarget)set(IrisVioletIdentityTarget,0.F);
+                        else if(c.target==IrisVioletIdentityTarget)set(IrisTealIdentityTarget,0.F);
+                    }
+                }
+                ImGui::PopID();
+            }
+        };
+        controls(0);
+        const auto draft_preset=[&](bool almond){
+            set(FaceWidthIdentityTarget,almond?1.F:0.F);
+            set("FATE_ID_ChinLength",almond?.5F:0.F);
+            set(EyeAlmondIdentityTarget,almond?1.F:0.F);
+            moved=true;
+        };
+        if(has(EyeAlmondIdentityTarget)&&has(FaceWidthIdentityTarget)&&has("FATE_ID_ChinLength"))
+        {
+            ImGui::SeparatorText("Face presets (editable)");
+            if(ImGui::Button("Slender almond",{-1,0}))draft_preset(true);
+            if(ImGui::Button("Soft natural",{-1,0}))draft_preset(false);
+        }
+        if(has(HairChestnutIdentityTarget)&&has(HairSilverIdentityTarget)&&has(IrisTealIdentityTarget)&&has(IrisVioletIdentityTarget))
+        {
+            ImGui::SeparatorText("Appearance (editable)");
+            controls(1);
+            const auto look=[&](int style){
+                set(HairChestnutIdentityTarget,style==1?1.F:0.F);
+                set(IrisTealIdentityTarget,style==1?1.F:0.F);
+                set(HairSilverIdentityTarget,style==2?1.F:0.F);
+                set(IrisVioletIdentityTarget,style==2?1.F:0.F);
+                moved=true;
+            };
+            if(ImGui::Button("Chestnut / teal",{-1,0}))look(1);
+            if(ImGui::Button("Silver / violet",{-1,0}))look(2);
+            if(ImGui::Button("Original colors",{-1,0}))look(0);
+        }
+        if(has("FATE_ID_BodyWaist")&&has("FATE_ID_BodyShoulder")&&has("FATE_ID_BodyLegBuild"))
+        {
+            ImGui::SeparatorText("Body girth (fitted outfit)");
+            controls(2);
+        }
+        std::string family_error;
+        if(auto families=edit_.CharacterOriginalBaseFamilies(family_error);families&&!families->empty())
+        {
+            ImGui::SeparatorText("Original base face");
+            ImGui::TextDisabled("Keeps hairstyle, pigments, and saved shape values.");
+            ImGui::BeginDisabled(creator_draft_!=creator_saved_);
+            const auto active=std::ranges::find_if(*families,[](const auto& f){return f.active;});
+            const bool separated=active!=families->end()&&std::ranges::any_of(*families,[](const auto& f){return f.silhouette=="narrow";});
+            bool switched=false;
+            const auto choose=[&](const auto& family,const std::string& label,const char* status)
+            {
+                ImGui::PushID(family.id.c_str());ImGui::BeginDisabled(family.active||switched);
+                if(ImGui::Button(label.c_str(),{-1,0}))
+                {
+                    auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+                    auto next=edit_.ConfigureOriginalBaseFamily(family.id,creator_error_,[&](const NativeProject& c,std::string& e){
+                        if(PrepareScene(c,*renderer,doors))return true;e="Original base render preparation failed; Project unchanged.";return false;});
+                    if(next)
+                    {
+                        const auto yaw=creator_yaw_,pitch=creator_pitch_,range=creator_range_;
+                        AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+                        identity_undo_.clear();identity_redo_.clear();switched=true;
+                        if(OpenCharacterCreator()){creator_yaw_=yaw;creator_pitch_=pitch;creator_range_=range;status_=status;}
+                    }
+                }
+                ImGui::EndDisabled();ImGui::PopID();
+            };
+            if(separated)
+            {
+                ImGui::PushID("face-family");
+                for(const auto& regular:*families)if(regular.silhouette=="regular"){
+                    const auto target=std::ranges::find_if(*families,[&](const auto& f){return f.face==regular.face&&f.silhouette==active->silhouette;});
+                    if(target!=families->end())choose(*target,regular.label+(target->active?" (active)":"##face"),"Original face committed.");
+                }
+                ImGui::PopID();
+                ImGui::SeparatorText("Original body silhouette");
+                ImGui::PushID("body-silhouette");
+                for(const auto& target:*families)if(target.face==active->face){
+                    const std::string label=target.silhouette=="narrow"?"Narrow shoulders":"Regular shoulders";
+                    choose(target,label+(target.active?" (active)":"##body"),"Original body silhouette committed.");
+                }
+                ImGui::PopID();
+            }
+            else for(const auto& family:*families)
+                choose(family,family.label+(family.active?" (active)":"##base-family"),"Original base face committed.");
+            ImGui::EndDisabled();
+        }
+        else if(!family_error.empty())ImGui::TextWrapped("%s",family_error.c_str());
+        std::string height_error;
+        if(auto heights=edit_.CharacterOriginalHeights(height_error);heights&&!heights->empty()){
+            ImGui::SeparatorText("Original stature");
+            ImGui::TextDisabled("Refits the original skeleton, outfit physics and motion.");
+            ImGui::BeginDisabled(creator_draft_!=creator_saved_);
+            bool switched=false;
+            for(const auto& height:*heights){
+                ImGui::PushID(height.id.c_str());ImGui::BeginDisabled(height.active||switched);
+                auto label=height.label+(height.active?" (active)":"##stature");
+                if(ImGui::Button(label.c_str(),{-1,0})){
+                    auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+                    auto next=edit_.ConfigureOriginalHeight(height.id,creator_error_,[&](const NativeProject& c,std::string& e){
+                        if(PrepareScene(c,*renderer,doors))return true;e="Original height render preparation failed; Project unchanged.";return false;});
+                    if(next){
+                        const auto yaw=creator_yaw_,pitch=creator_pitch_,range=creator_range_;
+                        AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+                        identity_undo_.clear();identity_redo_.clear();switched=true;
+                        if(OpenCharacterCreator()){creator_yaw_=yaw;creator_pitch_=pitch;creator_range_=range;status_="Original height and signed physical template committed.";}
+                    }
+                }
+                ImGui::EndDisabled();ImGui::PopID();
+            }
+            ImGui::EndDisabled();
+        }
+        else if(!height_error.empty())ImGui::TextWrapped("%s",height_error.c_str());
+
+        std::string motion_error;
+        if(auto motions=edit_.CharacterOriginalMotions(motion_error);motions&&!motions->empty()){
+            ImGui::SeparatorText("Original action style");
+            ImGui::TextDisabled("Used by the next playable character cook.");
+            ImGui::BeginDisabled(creator_draft_!=creator_saved_);
+            bool switched=false;
+            for(const auto& motion:*motions){
+                ImGui::PushID(motion.id.c_str());ImGui::BeginDisabled(motion.active||switched);
+                auto label=motion.label+(motion.active?" (active)":"##actstyle");
+                if(ImGui::Button(label.c_str(),{-1,0})){
+                    auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+                    auto next=edit_.ConfigureOriginalMotion(motion.id,creator_error_,[&](const NativeProject& c,std::string& e){
+                        if(PrepareScene(c,*renderer,doors))return true;e="Original action render preparation failed; Project unchanged.";return false;});
+                    if(next){
+                        const auto yaw=creator_yaw_,pitch=creator_pitch_,range=creator_range_;
+                        AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+                        switched=true;
+                        if(OpenCharacterCreator()){creator_yaw_=yaw;creator_pitch_=pitch;creator_range_=range;status_="Original action style committed.";}
+                    }
+                }
+                ImGui::EndDisabled();ImGui::PopID();
+            }
+            ImGui::EndDisabled();
+        }
+        else if(!motion_error.empty())ImGui::TextWrapped("%s",motion_error.c_str());
+
+        // Original Fate iris atlas uses a protected blue chroma domain.
+        // The choice is actor-local and survives hair changes and physical
+        // cooking; the saved geometry controls and source texture stay exact.
+        if(has("FATE_ID_OriginalEyeOpen")&&has("FATE_ID_OriginalEyeSharp"))
+        {
+            ImGui::SeparatorText("Original iris color");
+            auto current=std::ranges::find(edit_.Project().character->materials,std::string("Fate_Eye_Surface"),&CharacterMaterial::name);
+            const auto selected=current==edit_.Project().character->materials.end()?std::optional<CharacterIrisPalette>{}:current->texture_palette;
+            using Hue=CharacterIrisPalette::Hue;
+            const std::array<std::pair<const char*,std::optional<CharacterIrisPalette>>,4> choices{{
+                {"Blue",std::nullopt},{"Teal",CharacterIrisPalette{Hue::OriginalTeal,1.F}},
+                {"Violet",CharacterIrisPalette{Hue::OriginalViolet,1.F}},{"Amber",CharacterIrisPalette{Hue::OriginalAmber,1.F}}}};
+            ImGui::BeginDisabled(creator_draft_!=creator_saved_);
+            for(std::size_t i=0;i<choices.size();++i)
+            {
+                if(i)ImGui::SameLine();
+                const auto& [label,palette]=choices[i];
+                ImGui::BeginDisabled(selected==palette);
+                if(ImGui::Button(label))
+                {
+                    auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+                    auto next=edit_.ConfigureOriginalIrisPalette(palette,creator_error_,[&](const NativeProject& c,std::string& e){
+                        if(PrepareScene(c,*renderer,doors))return true;e="Original iris render preparation failed; Project unchanged.";return false;});
+                    if(next)
+                    {
+                        const auto yaw=creator_yaw_,pitch=creator_pitch_,range=creator_range_;
+                        AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+                        if(OpenCharacterCreator()){creator_yaw_=yaw;creator_pitch_=pitch;creator_range_=range;status_="Original iris palette committed.";}
+                    }
+                }
+                ImGui::EndDisabled();
+            }
+            ImGui::EndDisabled();
+        }
+        if(has("FATE_ID_OriginalEyeOpen")&&has("FATE_ID_OriginalEyeSharp"))
+        {
+            ImGui::SeparatorText("Original hair pigment");
+            const auto hair=std::ranges::find(edit_.Project().character->materials,std::string("Fate_Hair_Base"),&CharacterMaterial::name);
+            const auto selected=hair==edit_.Project().character->materials.end()?std::optional<CharacterTexturePalette>{}:hair->texture_palette;
+            using Hue=CharacterTexturePalette::Hue;
+            const std::array<std::pair<const char*,std::optional<CharacterTexturePalette>>,4> choices{{
+                {"Brown",std::nullopt},{"Black",CharacterTexturePalette{Hue::OriginalHairBlack,1.F}},
+                {"Honey",CharacterTexturePalette{Hue::OriginalHairHoney,1.F}},{"Silver",CharacterTexturePalette{Hue::OriginalHairSilver,1.F}}}};
+            ImGui::BeginDisabled(creator_draft_!=creator_saved_);
+            for(std::size_t i=0;i<choices.size();++i)
+            {
+                if(i)ImGui::SameLine();
+                const auto& [label,palette]=choices[i];ImGui::BeginDisabled(selected==palette);
+                if(ImGui::Button(label))
+                {
+                    auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+                    auto next=edit_.ConfigureOriginalHairPalette(palette,creator_error_,[&](const NativeProject& c,std::string& e){
+                        if(PrepareScene(c,*renderer,doors))return true;e="Original hair render preparation failed; Project unchanged.";return false;});
+                    if(next){
+                        const auto yaw=creator_yaw_,pitch=creator_pitch_,range=creator_range_;
+                        AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+                        if(OpenCharacterCreator()){creator_yaw_=yaw;creator_pitch_=pitch;creator_range_=range;status_="Original hair pigment committed.";}
+                    }
+                }
+                ImGui::EndDisabled();
+            }
+            ImGui::EndDisabled();
+        }
+        if(has("FATE_ID_BodyWaist")&&has("FATE_ID_OriginalEyeOpen"))
+        {
+            ImGui::SeparatorText("Original skin tone");
+            const auto body=std::ranges::find(edit_.Project().character->materials,std::string("Fate_BaseBody_Neutral"),&CharacterMaterial::name);
+            const auto selected=body==edit_.Project().character->materials.end()?std::optional<CharacterTexturePalette>{}:body->texture_palette;
+            using Hue=CharacterTexturePalette::Hue;
+            const std::array<std::pair<const char*,std::optional<CharacterTexturePalette>>,3> choices{{
+                {"Fair",std::nullopt},{"Warm",CharacterTexturePalette{Hue::OriginalSkinWarm,1.F}},
+                {"Bronze",CharacterTexturePalette{Hue::OriginalSkinBronze,1.F}}}};
+            ImGui::BeginDisabled(creator_draft_!=creator_saved_);
+            for(std::size_t i=0;i<choices.size();++i){
+                if(i)ImGui::SameLine();
+                const auto& [label,palette]=choices[i];ImGui::BeginDisabled(selected==palette);
+                if(ImGui::Button(label)){
+                    auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+                    auto next=edit_.ConfigureOriginalSkinPalette(palette,creator_error_,[&](const NativeProject& c,std::string& e){
+                        if(PrepareScene(c,*renderer,doors))return true;e="Original skin render preparation failed; Project unchanged.";return false;});
+                    if(next){
+                        const auto yaw=creator_yaw_,pitch=creator_pitch_,range=creator_range_;
+                        AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+                        if(OpenCharacterCreator()){creator_yaw_=yaw;creator_pitch_=pitch;creator_range_=range;status_="Original skin tone committed.";}
+                    }
+                }
+                ImGui::EndDisabled();
+            }
+            ImGui::EndDisabled();
+        }
+        std::string module_error;
+        if(auto modules=edit_.CharacterHairModules(module_error);modules&&!modules->empty())
+        {
+            ImGui::SeparatorText("Original hair modules");
+            ImGui::TextDisabled("Apply a signed hairstyle (saved body and face preserved).");
+            ImGui::BeginDisabled(creator_draft_!=creator_saved_);
+            for(const auto& module:*modules)
+            {
+                ImGui::PushID(module.id.c_str());
+                ImGui::BeginDisabled(module.active);
+                const auto label=module.label+(module.active?" (active)":"##apply-hair");
+                if(ImGui::Button(label.c_str(),{-1,0}))
+                {
+                    auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+                    auto next=edit_.ConfigureCharacterHairModule(module.id,creator_error_,[&](const NativeProject& c,std::string& e){
+                        if(PrepareScene(c,*renderer,doors))return true;e="Hair module render preparation failed; Project unchanged.";return false;});
+                    if(next){
+                        const auto yaw=creator_yaw_,pitch=creator_pitch_,range=creator_range_;
+                        AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+                        identity_undo_.clear();identity_redo_.clear();
+                        if(OpenCharacterCreator()){creator_yaw_=yaw;creator_pitch_=pitch;creator_range_=range;status_="Signed original hair module committed.";}
+                    }
+                }
+                ImGui::EndDisabled();ImGui::PopID();
+            }
+            ImGui::EndDisabled();
+        }
+        else if(!module_error.empty())ImGui::TextWrapped("%s",module_error.c_str());
+        const bool dirty=creator_draft_!=creator_saved_;
+        const bool settled=creator_draft_==creator_previewed_;
+        // Coalesce input events; submit the newest candidate only. A failed
+        // guard leaves the last valid preview visible and blocks Commit.
+        if(!settled&&creator_draft_!=creator_attempted_&&(moved||!ImGui::IsAnyItemActive())&&ImGui::GetTime()-creator_last_preview_>.12)RebuildCharacterCreatorPreview();
+        ImGui::Separator();ImGui::TextUnformatted(dirty?"Unsaved identity draft":"Saved identity");
+        if(!creator_error_.empty())ImGui::TextWrapped("%s",creator_error_.c_str());
+        ImGui::BeginDisabled(!dirty||creator_draft_!=creator_previewed_);
+        if(ImGui::Button("Commit identity",{-1,0}))
+        {
+            auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+            auto next=edit_.ConfigureCharacterIdentity(creator_draft_,creator_error_,[&](const NativeProject& candidate,std::string& e){
+                if(PrepareScene(candidate,*renderer,doors))return true;e="Original scene preparation failed. Draft not saved.";return false;});
+            if(next)
+            {
+                const auto old=creator_saved_;AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+                creator_saved_=creator_draft_;identity_saved_=identity_draft_=creator_saved_;
+                identity_editor_key_=edit_.ProjectFile().generic_string()+"|"+edit_.Project().character_runtime_sha256+"|"+edit_.Project().character_identity_sha256;
+                if(identity_undo_.size()>=16)identity_undo_.erase(identity_undo_.begin());identity_undo_.push_back(old);identity_redo_.clear();
+                status_="Character identity committed from Creator";
+            }
+        }
+        ImGui::EndDisabled();
+        if(edit_.HasOriginalCharacterCookTemplate())
+        {
+            ImGui::BeginDisabled(dirty||!settled||edit_.IsDirty());
+            if(ImGui::Button("Cook playable character",{-1,0}))
+            {
+                if(auto cooked=edit_.CookOriginalCharacter(creator_error_))
+                    status_="Original playable Project generated: "+cooked->generic_string();
+            }
+            if(ImGui::Button("Cook playable character + native blink",{-1,0}))
+            {
+                if(auto cooked=edit_.CookOriginalCharacterAnimated(creator_error_))
+                    status_="Original playable Project generated: "+cooked->generic_string();
+            }
+            ImGui::EndDisabled();
+            ImGui::TextWrapped("Cook creates a separate signed playable Project with the original physical template. It never changes the editable identity.");
+            if(status_.starts_with("Original playable Project generated:"))
+                ImGui::TextWrapped("%s",status_.c_str());
+        }
+        if(ImGui::Button("Reset draft to saved",{-1,0})){creator_draft_=creator_saved_;RebuildCharacterCreatorPreview();}
+        if(ImGui::Button("Neutral draft",{-1,0})){for(auto& c:creator_draft_)c.weight=0.F;RebuildCharacterCreatorPreview();}
+        ImGui::TextWrapped("Only controls authored on this signed base model are available. Pose, camera and draft preview are editor-only.");
+        ImGui::EndChild();
+    }
+    ImGui::End();if(exit)CloseCharacterCreator();
+}
+
+void EditorWorkspace::DrawCharacterIdentityEditor()
+{
+    if(!edit_.HasSource()||!edit_.Project().character)return;
+    if(!ImGui::CollapsingHeader("Character Creator / Identity"))return;
+    const auto key=[&]{return edit_.ProjectFile().generic_string()+"|"+edit_.Project().character_runtime_sha256+"|"+edit_.Project().character_identity_sha256;};
+    if(identity_editor_key_!=key())
+    {
+        identity_editor_key_=key();identity_saved_.clear();identity_draft_.clear();identity_undo_.clear();identity_redo_.clear();
+        if(auto loaded=edit_.CharacterIdentityControls(identity_editor_error_))identity_saved_=identity_draft_=std::move(*loaded);
+    }
+    if(identity_saved_.empty())
+    {
+        ImGui::TextWrapped("This character has no authored identity controls. Import a compatible Fate identity-ready asset.");
+        if(!identity_editor_error_.empty())ImGui::TextWrapped("%s",identity_editor_error_.c_str());
+        return;
+    }
+    if(ImGui::Button("Open Character Creator"))
+    {if(!OpenCharacterCreator())identity_editor_error_=creator_error_;}
+    ImGui::TextWrapped("Neutral face shape, independent of expression and camera BlendShapes. Apply verifies the real mesh and saves a new revision.");
+    ImGui::BeginDisabled(edit_.IsDirty());
+    for(std::size_t i=0;i<identity_draft_.size();++i)
+    {
+        auto& c=identity_draft_[i];ImGui::PushID(static_cast<int>(i));
+        const auto label=c.target.substr(std::string("FATE_ID_").size())+" (mesh "+std::to_string(c.mesh)+")";
+        ImGui::SetNextItemWidth(165.F);ImGui::SliderFloat(label.c_str(),&c.weight,0.F,1.F,"%.3f",ImGuiSliderFlags_AlwaysClamp);
+        ImGui::PopID();
+    }
+    const auto dirty=identity_draft_!=identity_saved_;
+    auto transaction=[&](const IdentityControls& values){
+        auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+        auto next=edit_.ConfigureCharacterIdentity(values,identity_editor_error_,[&](const NativeProject& candidate,std::string& error){
+            if(PrepareScene(candidate,*renderer,doors))return true;
+            error="Character identity preview rejected; original Project is unchanged.";return false;
+        });
+        if(!next)return false;
+        AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+        identity_saved_=identity_draft_=values;identity_editor_key_=key();status_="Character identity saved and viewport prepared.";return true;
+    };
+    auto remember=[](auto& stack,const auto& entry){if(stack.size()>=16)stack.erase(stack.begin());stack.push_back(entry);};
+    ImGui::BeginDisabled(!dirty);
+    if(ImGui::Button("Apply and save identity"))
+    {
+        const auto previous=identity_saved_,candidate=identity_draft_;
+        if(transaction(candidate)){remember(identity_undo_,previous);identity_redo_.clear();}
+    }
+    ImGui::SameLine();if(ImGui::Button("Discard draft"))identity_draft_=identity_saved_;
+    ImGui::EndDisabled();
+    if(ImGui::Button("Reset controls to neutral"))for(auto& c:identity_draft_)c.weight=0.F;
+    ImGui::BeginDisabled(dirty||identity_undo_.empty());
+    if(ImGui::Button("Undo identity"))
+    {
+        const auto previous=identity_saved_,candidate=identity_undo_.back();
+        if(transaction(candidate)){identity_undo_.pop_back();remember(identity_redo_,previous);}
+    }
+    ImGui::EndDisabled();ImGui::SameLine();
+    ImGui::BeginDisabled(dirty||identity_redo_.empty());
+    if(ImGui::Button("Redo identity"))
+    {
+        const auto previous=identity_saved_,candidate=identity_redo_.back();
+        if(transaction(candidate)){identity_redo_.pop_back();remember(identity_undo_,previous);}
+    }
+    ImGui::EndDisabled();ImGui::EndDisabled();
+    const auto& project=edit_.Project();
+    std::optional<std::uint32_t> head;
+    bool ambiguous=false;
+    for(const auto& m:project.character->materials)if(m.face_field)
+    {
+        if(head&&*head!=m.face_field->head)ambiguous=true;
+        head=m.face_field->head;
+    }
+    const auto focus=[&](float angle){
+        if(!head||ambiguous||*head>=project.character->bind_world.size())return;
+        const auto& h=project.character->bind_world[*head];
+        const float yaw=CharacterPreviewYaw(project),c=std::cos(yaw),s=std::sin(yaw);
+        OrbitPreview next;next.center=CharacterPreviewPosition(project);
+        next.center[0]+=c*h[12]-s*h[14];next.center[1]+=h[13]+.05F;next.center[2]+=s*h[12]+c*h[14];
+        const float forward=project.character_binds_player&&project.player_spawn_facing_degrees ?
+            *project.player_spawn_facing_degrees*.01745329252F : project.character->faces_negative_z?3.141592654F:0.F;
+        next.yaw=forward+angle;next.elevation=0.F;next.range=.8F;orbit_=next;
+    };
+    ImGui::SeparatorText("Character view");
+    ImGui::BeginDisabled(!head||ambiguous||*head>=project.character->bind_world.size());
+    if(ImGui::Button("Face front"))focus(0.F);ImGui::SameLine();
+    if(ImGui::Button("Face side"))focus(1.570796327F);ImGui::SameLine();
+    if(ImGui::Button("Face rear"))focus(3.141592654F);
+    ImGui::EndDisabled();
+    if(!identity_editor_error_.empty())ImGui::TextWrapped("%s",identity_editor_error_.c_str());
+}
+
 void EditorWorkspace::DrawCameraMorphEditor()
 {
     const auto& project=edit_.Project();
@@ -4037,6 +4619,7 @@ void EditorWorkspace::DrawInspector()
         }
         ImGui::EndDisabled();
         ImGui::SeparatorText("Character authoring");
+        DrawCharacterIdentityEditor();
         DrawFaceLayerMaterialEditor();
         DrawCharacterBaseColorEditor();
         DrawCharacterFacePaintedShadowEditor();
@@ -4309,6 +4892,7 @@ void EditorWorkspace::ConfigureWorkspaceDock(unsigned int dock)
 void EditorWorkspace::Draw()
 {
     export_.Poll(export_status_);
+    if(creator_open_){DrawCharacterCreatorWorkspace();return;}
     struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));

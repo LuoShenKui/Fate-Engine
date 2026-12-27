@@ -13,6 +13,7 @@
 #include <memory>
 #include <numeric>
 #include <numbers>
+#include <limits>
 
 namespace
 {
@@ -362,6 +363,95 @@ std::optional<std::vector<CharacterExpression>> DecodeVrmExpressions(std::string
     catch (const std::runtime_error&) { return std::nullopt; }
 }
 
+// Fate-authored expression metadata is independent of VRM. Version two
+// admits only original cooked eyelid covers and ink; the head and iris
+// surfaces are static and are not members of the expression. Dynamic expressions must not alias authoring identities.
+std::optional<std::vector<CharacterExpression>> DecodeFateExpressions(std::string_view extension,
+    const SkinnedCharacter& model)
+{
+    using Json=nlohmann::json;
+    try
+    {
+        const auto j=Json::parse(extension,[](int depth,Json::parse_event_t,const Json&) {
+            if(depth>12) throw std::runtime_error("Fate expression nesting exceeds limit.");
+            return true;
+        });
+        if(!j.is_object()||j.size()!=2||!j.at("version").is_number_integer()||j.at("version")!=2) return std::nullopt;
+        const auto& list=j.at("blink");
+        if(!list.is_array()||list.size()!=8) return std::nullopt;
+        const std::set<std::string> required{"Fate_EyelidSkin_Upper_L","Fate_EyelidSkin_Lower_L","Fate_EyelidSkin_Upper_R","Fate_EyelidSkin_Lower_R",
+            "Fate_UpperLid_L","Fate_LowerLid_L","Fate_UpperLid_R","Fate_LowerLid_R"};
+        std::optional<std::uint32_t> head_material,head_skin;
+        std::set<std::string> fixed;
+        for(const auto& p:model.primitives){
+            if(p.node>=model.node_names.size())return std::nullopt;
+            const auto& name=model.node_names[p.node];
+            if(name=="Fate_Head_Base_v01"||name=="Fate_Eye_Surface_L"||name=="Fate_Eye_Surface_R"){
+                if(!fixed.insert(name).second||!p.morph_targets.empty())return std::nullopt;
+                if(name=="Fate_Head_Base_v01"){head_material=p.material;head_skin=p.skin;}
+            }
+        }
+        if(fixed.size()!=3||!head_material||!head_skin)return std::nullopt;
+        std::set<std::string> names;
+        std::set<std::uint32_t> meshes,streams;
+        CharacterExpression expression{"blink",false,{}};
+        using Vec=std::array<double,3>;
+        const auto sub=[](Vec a,Vec b){return Vec{a[0]-b[0],a[1]-b[1],a[2]-b[2]};};
+        const auto cross=[](Vec a,Vec b){return Vec{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};};
+        const auto dot=[](Vec a,Vec b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];};
+        for(const auto& entry:list)
+        {
+            if(!entry.is_number_unsigned()||entry.get<std::uint64_t>()>std::numeric_limits<std::uint32_t>::max())return std::nullopt;
+            const auto mesh=entry.get<std::uint32_t>();
+            if(!meshes.insert(mesh).second)return std::nullopt;
+            const SkinnedPrimitive* p=nullptr;
+            for(const auto& candidate:model.primitives)if(candidate.mesh==mesh){if(p)return std::nullopt;p=&candidate;}
+            if(!p||p->node>=model.node_names.size()||p->vertex_stream>=model.vertex_streams.size()||
+                !streams.insert(p->vertex_stream).second||p->morph_targets.size()!=1||p->indices.empty()||
+                p->indices.size()%3)return std::nullopt;
+            if(!names.insert(model.node_names[p->node]).second)return std::nullopt;
+            const bool skin_cover=model.node_names[p->node].starts_with("Fate_EyelidSkin_");
+            if(p->skin!=*head_skin||!p->material||*p->material>=model.materials.size())return std::nullopt;
+            if(skin_cover?(*p->material!=*head_material):(model.materials[*p->material].name!="Fate_Eyelid_Ink"))return std::nullopt;
+            const auto& target=p->morph_targets.front();
+            const auto& vertices=model.vertex_streams[p->vertex_stream];
+            if(target.name!="FATE_EXP_Blink"||target.default_weight!=0.F||!target.position||target.normal||target.tangent||
+                *target.position>=model.morph_delta_streams.size()||vertices.size()>12000||p->indices.size()>40000)
+                return std::nullopt;
+            const auto& delta=model.morph_delta_streams[*target.position];
+            if(delta.size()!=vertices.size())return std::nullopt;
+            for(const auto& d:delta)
+                if(!Finite(d)||std::abs(d[0])>.025F||std::abs(d[1])>.025F||std::abs(d[2])>.025F)return std::nullopt;
+            const auto area=[&](std::size_t index,double w){
+                const auto position=[&](std::uint32_t k){
+                    Vec r{};const auto& v=vertices[k].position;
+                    for(unsigned c=0;c<3;++c)r[c]=double(v[c])+w*double(delta[k][c]);
+                    return r;
+                };
+                const auto a=position(p->indices[index]),b=position(p->indices[index+1]),c=position(p->indices[index+2]);
+                return cross(sub(b,a),sub(c,a));
+            };
+            for(const auto index:p->indices)if(index>=vertices.size())return std::nullopt;
+            for(std::size_t i=0;i<p->indices.size();i+=3)
+            {
+                const auto zero=area(i,0.);const double denominator=dot(zero,zero);
+                if(denominator<=1e-22)return std::nullopt;
+                const double h=dot(area(i,.5),zero)/denominator, end=dot(area(i,1.),zero)/denominator;
+                const double q=2.*(1.+end-2.*h),l=end-1.-q;
+                const double stationary=q>0.?std::clamp(-l/(2.*q),0.,1.):0.;
+                if(std::min({1.,end,1.+l*stationary+q*stationary*stationary})<=.05)return std::nullopt;
+            }
+            expression.binds.push_back({mesh,0,1.F});
+        }
+        if(names!=required)return std::nullopt;
+        for(const auto& p:model.primitives)if(!meshes.contains(p.mesh))
+            for(const auto& t:p.morph_targets)if(t.name.starts_with("FATE_EXP_"))return std::nullopt;
+        return std::vector<CharacterExpression>{std::move(expression)};
+    }
+    catch(const Json::exception&){return std::nullopt;}
+    catch(const std::runtime_error&){return std::nullopt;}
+}
+
 std::optional<SkinnedCharacter> DecodeCharacter(const cgltf_options& options, cgltf_data* raw, std::string& error)
 {
     const auto reject = [&](const char* reason) -> std::optional<SkinnedCharacter> {
@@ -375,7 +465,7 @@ std::optional<SkinnedCharacter> DecodeCharacter(const cgltf_options& options, cg
         cgltf_load_buffers(&options, raw, nullptr) != cgltf_result_success ||
         cgltf_validate(raw) != cgltf_result_success) return reject("Unsupported embedded GLB or invalid glTF references.");
     SkinnedCharacter model;
-    std::string_view vrm_extension;
+    std::string_view vrm_extension, fate_extension;
     // VRM 0.x (extension "VRM") faces -Z, unlike VRM 1.0 and the glTF default.
     for (std::size_t i = 0; i < data->data_extensions_count; ++i)
         if (const auto* name = data->data_extensions[i].name; name && std::string_view(name) == "VRM")
@@ -393,6 +483,17 @@ std::optional<SkinnedCharacter> DecodeCharacter(const cgltf_options& options, cg
                 }
             }
         }
+    for (std::size_t i=0;i<data->data_extensions_count;++i)
+        if(const auto* name=data->data_extensions[i].name; name&&std::string_view(name)=="FATE_npr_expression")
+        {
+            const auto* metadata=data->data_extensions[i].data;
+            if(!metadata||!fate_extension.empty())return reject("Invalid duplicate Fate expression extension.");
+            constexpr std::size_t limit=64U*1024U;std::size_t n=0;
+            while(n<=limit&&metadata[n]!='\0')++n;
+            if(!n||n>limit)return reject("Fate expression extension exceeds budget.");
+            fate_extension={metadata,n};
+        }
+    if(!fate_extension.empty()&&model.faces_negative_z)return reject("Fate and VRM expression metadata may not alias.");
     model.node_names.reserve(data->nodes_count);
     model.node_parents.resize(data->nodes_count);
     model.bind_local.resize(data->nodes_count);
@@ -510,6 +611,17 @@ std::optional<SkinnedCharacter> DecodeCharacter(const cgltf_options& options, cg
     if (!vrm_extension.empty())
         if (auto expressions=DecodeVrmExpressions(vrm_extension,*data,model))
             model.expressions=std::move(*expressions);
+    if(!fate_extension.empty())
+    {
+        auto expressions=DecodeFateExpressions(fate_extension,model);
+        if(!expressions)return reject("Invalid original Fate expression layout.");
+        model.expressions=std::move(*expressions);
+    }
+    else
+    {
+        for(const auto& p:model.primitives)for(const auto& t:p.morph_targets)
+            if(t.name.starts_with("FATE_EXP_"))return reject("Fate expression target requires explicit metadata.");
+    }
     error.clear();
     return model;
 }

@@ -1,5 +1,6 @@
 #include "native_peer_garment_audit.h"
 #include "character_gpu.h"
+#include "character_iris_palette_rgb.h"
 #include "static_texture_mips.h"
 #include "character_normal_palette.h"
 #include "native_art_pose_topology.h"
@@ -88,7 +89,7 @@ std::vector<std::uint8_t> HairCutoutMips(const void* rgba,int w,int h,std::uint8
 }
 
 bgfx::TextureHandle UploadImage(std::span<const std::uint8_t> encoded, std::size_t& budget, bool srgb = true,
-    std::uint8_t cutout_mip_threshold = 0, bool static_mips = false, bool alpha_weighted = false, bool linear_mask_mips = false)
+    std::uint8_t cutout_mip_threshold = 0, bool static_mips = false, bool alpha_weighted = false, bool linear_mask_mips = false, const CharacterTexturePalette* texture_palette=nullptr)
 {
     bx::DefaultAllocator allocator;
     bimg::ImageContainer info{};
@@ -102,6 +103,9 @@ bgfx::TextureHandle UploadImage(std::span<const std::uint8_t> encoded, std::size
     bgfx::TextureHandle result = BGFX_INVALID_HANDLE;
     if (rgba->m_size == size && rgba->m_width == info.m_width && rgba->m_height == info.m_height)
     {
+        if(texture_palette&&(!srgb||cutout_mip_threshold||static_mips||linear_mask_mips||
+           !ApplyCharacterTexturePaletteRgb({static_cast<std::uint8_t*>(rgba->m_data),size},*texture_palette)))
+        { bimg::imageFree(rgba);return BGFX_INVALID_HANDLE; }
         const auto flags = srgb ? BGFX_TEXTURE_SRGB : BGFX_TEXTURE_NONE;
         if (linear_mask_mips && (rgba->m_width>1 || rgba->m_height>1))
         {
@@ -331,7 +335,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
             }
             else
             {
-                if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(asset.images[image].encoded,budget);
+                if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(asset.images[image].encoded,budget,true,0,false,false,false,m->texture_palette?&*m->texture_palette:nullptr);
                 if (!bgfx::isValid(images_[image])) return false;
                 texture = images_[image];
             }

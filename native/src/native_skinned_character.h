@@ -80,6 +80,20 @@ struct CharacterSurfaceInk
     std::array<float,3> tint_linear_rgb{1.F,1.F,1.F};
 };
 
+// Optional signed appearance action, evaluated only on the bound iris RGB.
+// Alpha, UVs, sampler, geometry and source image bytes are immutable.
+struct CharacterIrisPalette
+{
+    enum class Hue { Teal, Violet, OriginalTeal, OriginalViolet, OriginalAmber, OriginalHairBlack, OriginalHairHoney, OriginalHairSilver, OriginalSkinWarm, OriginalSkinBronze };
+    Hue hue=Hue::Teal;
+    float weight=0.F;
+    bool operator==(const CharacterIrisPalette&)const=default;
+};
+
+// Legacy type name retained for existing call sites; texture palette is now
+// a general signed, actor-local color transform.
+using CharacterTexturePalette=CharacterIrisPalette;
+
 struct CharacterMaterial
 {
     std::string name;
@@ -108,6 +122,7 @@ struct CharacterMaterial
     bool hair_mask_mips=false; // opt-in linear painted-highlight mask filtering, not face SDF
     float vertex_shadow_bias_strength=0.F;
     std::optional<CharacterSurfaceInk> surface_ink;
+    std::optional<CharacterTexturePalette> texture_palette;
 };
 
 // Geometry/UV eligibility for a selected slot is checked by the Project
@@ -233,6 +248,29 @@ struct CharacterGarmentContact
     std::optional<UnderLayer> under_layer;
 };
 
+// Signed identity recipe, validated against the exact imported GLB. v1 has
+// only a narrower face family; widening needs a separate hair/face fit proof.
+struct CharacterFaceWidthRecipe
+{
+    std::uint32_t mesh{}, head{};
+    std::array<std::uint32_t,2> eye_sets{}, eyes{};
+    bool eye_almond=false; // signed opt-in, positive round v1 rejected by posed topology audit
+    bool operator==(const CharacterFaceWidthRecipe&) const = default;
+};
+struct CharacterAppearanceSlot
+{
+    std::uint32_t material{};
+    std::array<float,3> chestnut{},silver{};
+    std::optional<std::array<float,3>> chestnut_highlight,silver_highlight;
+    bool brow=false;
+    bool operator==(const CharacterAppearanceSlot&)const=default;
+};
+struct CharacterAppearanceRecipe
+{
+    std::uint32_t mesh{},iris_material{},iris_image{};
+    std::vector<CharacterAppearanceSlot> hair_and_brow;
+    bool operator==(const CharacterAppearanceRecipe&)const=default;
+};
 struct SkinnedCharacter
 {
     bool faces_negative_z{};
@@ -250,6 +288,8 @@ struct SkinnedCharacter
     std::vector<CharacterExpression> expressions;
     std::vector<CharacterGarmentContact> garment_contacts;
     std::vector<std::vector<std::array<float, 3>>> morph_delta_streams;
+    std::optional<CharacterFaceWidthRecipe> face_width_identity;
+    std::optional<CharacterAppearanceRecipe> appearance_identity;
 };
 
 // First v1 importer slice: embedded GLB/VRM, indexed triangles, one four-weight palette.

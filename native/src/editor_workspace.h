@@ -200,6 +200,28 @@ private:
     std::array<float,3> color_material_draft_{};
     std::array<char,32> artist_region_draft_{};
     void DrawCorrectivePitchEditor();
+    void DrawCharacterCreatorWorkspace();
+    bool OpenCharacterCreator();
+    void CloseCharacterCreator();
+    bool RebuildCharacterCreatorPreview();
+    void DrawCharacterIdentityEditor();
+    using IdentityControls=std::vector<NativeEditSession::CharacterIdentityControl>;
+    std::string identity_editor_key_,identity_editor_error_;
+    IdentityControls identity_saved_,identity_draft_;
+    std::vector<IdentityControls> identity_undo_,identity_redo_;
+    bool creator_open_{},creator_bind_pose_{};
+    IdentityControls creator_saved_,creator_draft_,creator_previewed_,creator_attempted_;
+    std::string creator_error_;
+    std::unique_ptr<NativeProject> creator_project_;
+    std::unique_ptr<SceneRenderer> creator_scene_;
+    SceneViewportTarget creator_viewport_;
+    std::array<float,3> creator_head_center_{};
+    float creator_yaw_{},creator_pitch_{},creator_range_=.85F;
+    double creator_last_preview_{};
+    std::string creator_cloth_key_;
+    std::vector<std::pair<std::size_t,std::vector<std::array<float,3>>>> creator_cloth_exposures_;
+
+
     void DrawCameraMorphEditor();
     std::vector<std::pair<std::string,std::vector<std::string>>> camera_morph_slots_;
     std::vector<std::string> camera_morph_heads_;

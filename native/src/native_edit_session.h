@@ -170,6 +170,52 @@ public:
         float yaw_core_degrees{},pitch_core_degrees{};
         bool operator==(const CameraMorphSetting&) const = default;
     };
+    struct CharacterIdentityControl
+    {
+        std::uint32_t mesh{};
+        std::string target;
+        float weight{};
+        bool operator==(const CharacterIdentityControl&) const = default;
+    };
+    // Signed neutral identity values, independent of presentation expressions.
+    // A transaction publishes only the identity link; other authored state is preserved.
+    std::optional<std::vector<CharacterIdentityControl>> CharacterIdentityControls(std::string& error) const;
+    // Draft-only preview: load the exact signed neutral asset and apply the
+    // same bounded geometry contract without publishing a profile or descriptor.
+    std::optional<NativeProject> PreviewCharacterIdentity(
+        const std::vector<CharacterIdentityControl>& controls,std::string& error) const;
+    std::optional<NativeEditSession> ConfigureCharacterIdentity(
+        const std::vector<CharacterIdentityControl>& controls,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+    // Bake the committed original identity into a separate signed playable
+    // Project using an explicitly linked original physical template.
+    std::optional<NativeEditSession> ConfigureOriginalIrisPalette(std::optional<CharacterIrisPalette> palette,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+    std::optional<NativeEditSession> ConfigureOriginalHairPalette(std::optional<CharacterTexturePalette> palette,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+    std::optional<NativeEditSession> ConfigureOriginalSkinPalette(std::optional<CharacterTexturePalette> palette,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+    bool HasOriginalCharacterCookTemplate() const;
+    std::optional<std::filesystem::path> CookOriginalCharacter(std::string& error) const;
+    std::optional<std::filesystem::path> CookOriginalCharacterAnimated(std::string& error) const;
+    struct CharacterOriginalBaseFamilyOption {std::string id,label;bool active{};std::string face,silhouette;};
+    std::optional<std::vector<CharacterOriginalBaseFamilyOption>> CharacterOriginalBaseFamilies(std::string& error) const;
+    std::optional<NativeEditSession> ConfigureOriginalBaseFamily(std::string_view id,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+    struct CharacterOriginalMotionOption {std::string id,label;bool active{};};
+    std::optional<std::vector<CharacterOriginalMotionOption>> CharacterOriginalMotions(std::string& error) const;
+    std::optional<NativeEditSession> ConfigureOriginalMotion(std::string_view id,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+    struct CharacterOriginalHeightOption {std::string id,label;bool active{};float offset_m{};};
+    std::optional<std::vector<CharacterOriginalHeightOption>> CharacterOriginalHeights(std::string& error) const;
+    std::optional<NativeEditSession> ConfigureOriginalHeight(std::string_view id,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
+    struct CharacterHairModuleOption {std::string id,label;bool active{};};
+    // Project-local signed editor catalog. Switch only a verified hair variant,
+    // preserving the original non-hair rig, geometry and committed identity.
+    std::optional<std::vector<CharacterHairModuleOption>> CharacterHairModules(std::string& error) const;
+    std::optional<NativeEditSession> ConfigureCharacterHairModule(std::string_view id,std::string& error,
+        const DescriptorPreflight& prepare={}) const;
     std::vector<std::string> CharacterCameraMorphTargets(std::string_view slot) const;
     std::vector<CameraMorphSetting> CurrentCharacterCameraMorphs(std::string_view slot) const;
     std::optional<NativeEditSession> ConfigureCharacterCameraMorphs(std::string_view slot,
@@ -354,6 +400,9 @@ private:
         const AssetImportMetadata& metadata,std::optional<std::array<float,3>> character_position,
         std::string& error,const DescriptorPreflight& prepare) const;
 
+    std::optional<std::filesystem::path> CookOriginalCharacterMode(std::string& error,bool animated_eyelids) const;
+    std::optional<NativeEditSession> ConfigureOriginalCatalogMember(std::string_view id,std::optional<std::string_view> family,
+        std::string& error,const DescriptorPreflight& prepare,std::optional<std::string_view> height={}) const;
     enum class MaterialRevisionKind { FaceRoles, OutlineWeights, CorrectivePitch, CameraMorph, BaseColor, HairStyle, GarmentSolver, FacePaintedShadow, ArtistRegion };
     std::optional<NativeEditSession> WriteCharacterMaterialRevision(MaterialRevisionKind kind,
         const std::vector<std::string>& primary,const std::vector<std::string>& secondary,

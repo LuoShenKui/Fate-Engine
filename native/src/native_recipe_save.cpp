@@ -1,4 +1,9 @@
+#include "native_original_motion_guard.h"
+#include <map>
+#include <set>
 #include "native_edit_session.h"
+#include "native_character_identity.h"
+#include "native_original_character_cook.h"
 #include "artist_material_region.h"
 #include "native_glb_motion.h"
 #include "native_character_spring_pose.h"
@@ -1363,6 +1368,1084 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
         error=ex.what();
         return std::nullopt;
     }
+}
+
+namespace {
+std::string IdentityProfileBytes(const fs::path& root,const nlohmann::json& link)
+{
+    const auto relative=fs::u8path(link.at("path").get<std::string>());
+    if(relative.empty()||relative.has_root_path())throw std::runtime_error("Identity profile must be Project-relative.");
+    const auto absolute=fs::canonical(root/relative);
+    const auto local=absolute.lexically_relative(root);
+    if(local.empty()||*local.begin()==".."||!fs::is_regular_file(absolute)||fs::file_size(absolute)>64U*1024U)
+        throw std::runtime_error("Identity profile is not a bounded Project-local file.");
+    std::ifstream in(absolute,std::ios::binary);
+    std::string bytes(static_cast<std::size_t>(fs::file_size(absolute)),'\0');
+    if(!in.read(bytes.data(),static_cast<std::streamsize>(bytes.size()))||in.peek()!=std::char_traits<char>::eof()||
+        picosha2::hash256_hex_string(bytes.begin(),bytes.end())!=link.at("sha256").get<std::string>())
+        throw std::runtime_error("Identity profile changed on disk. Reopen the Project.");
+    return bytes;
+}
+}
+
+
+namespace {
+using HairJson=nlohmann::ordered_json;
+struct HairCatalogEntry {
+    std::string id,label,asset_manifest,asset_sha;
+    HairJson material;
+};
+std::vector<HairCatalogEntry> ReadHairCatalog(const fs::path& root,const HairJson& document)
+{
+    if(!document.contains("editor_hair_modules"))return {};
+    const auto& link=document.at("editor_hair_modules");
+    if(!link.is_object()||link.size()!=2)throw std::runtime_error("Invalid signed hair catalog link.");
+    const auto data=HairJson::parse(IdentityProfileBytes(root,link));
+    if(!data.is_object()||data.size()!=2||data.at("version")!=1||!data.at("variants").is_array()||
+        data.at("variants").size()<2||data.at("variants").size()>16)
+        throw std::runtime_error("Hair catalog requires version 1 and 2-16 authored variants.");
+    std::set<std::string> ids,hashes;
+    auto bounded=[](const std::string& s,std::size_t n){return !s.empty()&&s.size()<=n&&
+        std::ranges::none_of(s,[](unsigned char c){return c<32||c==127;});};
+    auto digest=[](const std::string& x){return x.size()==64&&std::ranges::all_of(x,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');});};
+    auto local=[&](const std::string& s){const auto p=fs::u8path(s);if(p.empty()||p.has_root_path())return false;
+        if(std::ranges::any_of(p,[](const auto& part){return part=="..";}))return false;
+        const auto a=fs::canonical(root/p),r=a.lexically_relative(root);
+        return !r.empty()&&*r.begin()!=".."&&fs::is_regular_file(a);};
+    std::vector<HairCatalogEntry> entries;
+    for(const auto& v:data.at("variants")){
+        if(!v.is_object()||v.size()!=5)throw std::runtime_error("Invalid hair module catalog entry.");
+        HairCatalogEntry e{v.at("id").get<std::string>(),v.at("label").get<std::string>(),
+            v.at("asset_manifest").get<std::string>(),v.at("asset_sha256").get<std::string>(),v.at("material_profile")};
+        if(!bounded(e.id,64)||!bounded(e.label,96)||!ids.insert(e.id).second||!digest(e.asset_sha)||!hashes.insert(e.asset_sha).second||
+            !local(e.asset_manifest)||!e.material.is_object()||e.material.size()!=2||
+            !local(e.material.at("path").get<std::string>())||!digest(e.material.at("sha256").get<std::string>()))
+            throw std::runtime_error("Invalid or duplicate hair module member.");
+        // Verify the exact material profile now, even for inactive catalog
+        // entries. The normal asset loader verifies selected GLB bytes.
+        (void)IdentityProfileBytes(root,e.material);
+        const auto manifest_path=root/fs::u8path(e.asset_manifest);if(fs::file_size(manifest_path)>64U*1024U)throw std::runtime_error("Hair module manifest exceeds 64 KiB.");
+        const auto manifest=HairJson::parse(ReadNativeSourceFile(manifest_path));
+        if(manifest.at("runtime").at("sha256")!=e.asset_sha)
+            throw std::runtime_error("Hair module asset manifest digest does not match the catalog.");
+        entries.push_back(std::move(e));
+    }
+    return entries;
+}
+struct OriginalBaseFamilyEntry {std::string id,label;HairJson hair;std::string face,silhouette;};
+std::vector<OriginalBaseFamilyEntry> ReadOriginalBaseFamilies(const fs::path& root,const HairJson& document)
+{
+    if(!document.contains("editor_original_base_families"))return {};
+    const auto& link=document.at("editor_original_base_families");
+    if(!link.is_object()||link.size()!=2)throw std::runtime_error("Invalid original base-family link.");
+    const auto data=HairJson::parse(IdentityProfileBytes(root,link));
+    if(!data.is_object()||data.size()!=2||(data.at("version")!=1&&data.at("version")!=2)||!data.at("families").is_array()||
+        data.at("families").size()<2||data.at("families").size()>8)
+        throw std::runtime_error("Original base-family catalog requires version 1/2 and 2-8 signed families.");
+    std::set<std::string> ids,hashes;std::vector<OriginalBaseFamilyEntry> result;
+    std::set<std::string> expected_hair;
+    for(const auto& item:data.at("families"))
+    {
+        const bool v2=data.at("version")==2;
+        if(!item.is_object()||item.size()!=(v2?5U:3U))throw std::runtime_error("Invalid original base-family entry.");
+        OriginalBaseFamilyEntry entry{item.at("id").get<std::string>(),item.at("label").get<std::string>(),item.at("hair_catalog"),
+            v2?item.at("face").get<std::string>():item.at("id").get<std::string>(),
+            v2?item.at("silhouette").get<std::string>():"regular"};
+        if(entry.silhouette!="regular"&&entry.silhouette!="narrow")throw std::runtime_error("Unknown signed original silhouette.");
+        if(entry.face.empty()||entry.face.size()>64||!std::ranges::all_of(entry.face,[](char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-';})||entry.id.empty()||entry.id.size()>64||entry.label.empty()||entry.label.size()>96||
+            !std::ranges::all_of(entry.id,[](char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-';})||
+            !ids.insert(entry.id).second||!entry.hair.is_object()||entry.hair.size()!=2||
+            !hashes.insert(entry.hair.at("sha256").get<std::string>()).second)
+            throw std::runtime_error("Invalid or duplicate base-family member.");
+        const auto members=ReadHairCatalog(root,HairJson{{"editor_hair_modules",entry.hair}});
+        std::set<std::string> member_ids;for(const auto& member:members)member_ids.insert(member.id);
+        if(expected_hair.empty())expected_hair=member_ids;
+        if(expected_hair!=member_ids)throw std::runtime_error("Every base family must provide the same hair choices.");
+        result.push_back(std::move(entry));
+    }
+    if(data.at("version")==2){
+        std::map<std::string,std::set<std::string>> options;
+        for(const auto& e:result)
+            if(!options[e.face].insert(e.silhouette).second)throw std::runtime_error("Duplicate signed face/body combination.");
+        for(const auto& [face,styles]:options)
+            if(styles!=std::set<std::string>{"regular","narrow"})throw std::runtime_error("Original face/body catalog requires both silhouettes for each face.");
+    }
+    return result;
+}
+namespace HeightGuard {
+float OriginalHeightY(float y,float amount){return y+amount*std::clamp((y-.10F)/(.91F-.10F),0.F,1.F);}
+using V=std::array<float,3>;
+V OriginalHeightPoint(V p,float amount){p[1]=OriginalHeightY(p[1],amount);return p;}
+bool Near(V a,V b,float eps=3e-6F){for(unsigned c=0;c<3;++c)if(!std::isfinite(a[c])||!std::isfinite(b[c])||std::abs(a[c]-b[c])>eps)return false;return true;}
+V Add(V a,V b){return {a[0]+b[0],a[1]+b[1],a[2]+b[2]};}
+V Sub(V a,V b){return {a[0]-b[0],a[1]-b[1],a[2]-b[2]};}
+float Dot(V a,V b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+V Cross(V a,V b){return {a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};}
+struct Result{float max_angle=0,max_inverse_error=0,max_vertex_error=0,min_triangle_ratio=1;std::size_t bones=0,vertices=0,targets=0;};
+bool HeightVariant(const SkinnedCharacter& a,const SkinnedCharacter& b,float amount,Result& result,std::string& error){
+ auto fail=[&](std::string s){error=std::move(s);return false;};
+ if(amount!=-.065F&&amount!=.075F)return fail("Unsupported signed original height.");
+ if(a.node_names!=b.node_names||a.node_parents!=b.node_parents||a.primitives.size()!=b.primitives.size()||a.skins.size()!=b.skins.size()||
+    a.faces_negative_z!=b.faces_negative_z||a.authored_vrm0_springs||b.authored_vrm0_springs||!a.expressions.empty()||!b.expressions.empty())return fail("Original rig hierarchy changed.");
+ std::set<unsigned> joints;
+ for(std::size_t i=0;i<a.skins.size();++i){
+  if(a.skins[i].size()!=b.skins[i].size())return fail("Original skin palette changed.");
+  for(std::size_t j=0;j<a.skins[i].size();++j){
+   const auto& x=a.skins[i][j];const auto& y=b.skins[i][j];
+   if(x.node!=y.node||x.node>=a.bind_world.size()||y.node>=b.bind_world.size())return fail("Joint semantics changed.");
+   joints.insert(x.node);const auto& base=a.bind_world[x.node];const auto& neww=b.bind_world[y.node];
+   const V p{base[12],base[13],base[14]},q{neww[12],neww[13],neww[14]};
+   if(!Near(OriginalHeightPoint(p,amount),q,2e-5F))return fail("Rest translation outside authored height transform: "+a.node_names[x.node]);
+   float trace=0;
+   std::array<V,3> axis{};
+   for(unsigned c=0;c<3;++c){
+    axis[c]={neww[c*4],neww[c*4+1],neww[c*4+2]};
+    if(std::abs(Dot(axis[c],axis[c])-1.F)>2e-4F)return fail("Height joint basis scale changed.");
+    trace+=Dot(axis[c],V{base[c*4],base[c*4+1],base[c*4+2]});
+   }
+   if(std::abs(Dot(axis[0],axis[1]))>2e-4F||std::abs(Dot(axis[0],axis[2]))>2e-4F||std::abs(Dot(axis[1],axis[2]))>2e-4F||Dot(Cross(axis[0],axis[1]),axis[2])<.999F)return fail("Invalid height joint basis.");
+   const auto angle=std::acos(std::clamp((trace-1.F)*.5F,-1.F,1.F))*57.2957795F;
+   result.max_angle=std::max(result.max_angle,angle);
+   if(angle>12.F)return fail("Height changed bone rotation beyond authored bound: "+a.node_names[x.node]);
+   for(unsigned row=0;row<4;++row)for(unsigned col=0;col<4;++col){
+    float v=0;for(unsigned k=0;k<4;++k)v+=neww[k*4+row]*y.inverse_bind[col*4+k];
+    const auto err=std::abs(v-(row==col?1.F:0.F));result.max_inverse_error=std::max(result.max_inverse_error,err);
+    if(err>2e-4F)return fail("Height inverse bind inconsistent with rest: "+a.node_names[x.node]);
+   }
+  }
+ }
+ result.bones=joints.size();
+ if(result.bones!=38)return fail("Expected original 38-joint height skeleton.");
+ if(a.images.size()!=b.images.size()||a.materials.size()!=b.materials.size())return fail("Height changed appearance catalog.");
+ for(std::size_t i=0;i<a.images.size();++i)if(a.images[i].encoded!=b.images[i].encoded||a.images[i].media_type!=b.images[i].media_type)return fail("Height changed texture bytes.");
+ for(std::size_t i=0;i<a.materials.size();++i)if(a.materials[i].name!=b.materials[i].name||a.materials[i].base_color!=b.materials[i].base_color||a.materials[i].base_texture!=b.materials[i].base_texture)return fail("Height changed material.");
+ for(std::size_t i=0;i<a.primitives.size();++i){
+  const auto& p=a.primitives[i];const auto& q=b.primitives[i];
+  const auto name=a.node_names[p.node];
+  if(p.node!=q.node||p.mesh!=q.mesh||p.skin!=q.skin||p.material!=q.material||p.indices!=q.indices||p.morph_targets.size()!=q.morph_targets.size())return fail("Height topology changed: "+name);
+  const auto& va=a.vertex_streams.at(p.vertex_stream);const auto& vb=b.vertex_streams.at(q.vertex_stream);
+  if(va.size()!=vb.size())return fail("Height vertex count changed: "+name);
+  for(std::size_t j=0;j<va.size();++j){
+   const auto& x=va[j];const auto& y=vb[j];const auto expected=OriginalHeightPoint(x.position,amount);
+   if(!Near(expected,y.position)||x.joints!=y.joints||x.weights!=y.weights||x.uv0!=y.uv0||x.shadow_bias!=y.shadow_bias||x.outline_vertex_alpha!=y.outline_vertex_alpha||!x.normal||!y.normal)return fail("Height vertex changed outside authored transform: "+name);
+   const auto delta=Sub(expected,y.position);result.max_vertex_error=std::max(result.max_vertex_error,std::sqrt(Dot(delta,delta)));
+   const auto na=Dot(*x.normal,*x.normal),nb=Dot(*y.normal,*y.normal);
+   if(na<.9F||na>1.1F||nb<.9F||nb>1.1F||Dot(*x.normal,*y.normal)<.90F*std::sqrt(na*nb))return fail("Height altered normal outside bound: "+name);
+   auto expected_normal=*x.normal;
+   if(x.position[1]>.10F&&x.position[1]<.91F){
+    expected_normal[1]/=1.F+amount/.81F;const auto len=std::sqrt(Dot(expected_normal,expected_normal));
+    if(len<.9F||len>1.2F)return fail("Invalid authored height normal transport: "+name);
+    for(auto& c:expected_normal)c/=len;
+   }
+   if(!Near(expected_normal,*y.normal,1e-5F))return fail("Height changed the original authored normal field: "+name);
+  }
+  result.vertices+=va.size();
+  for(std::size_t j=0;j<p.indices.size();j+=3){
+   const unsigned u=p.indices[j],v=p.indices[j+1],w=p.indices[j+2];
+   const auto n=Cross(Sub(va[v].position,va[u].position),Sub(va[w].position,va[u].position));
+   const auto m=Cross(Sub(vb[v].position,vb[u].position),Sub(vb[w].position,vb[u].position));
+   const auto aa=Dot(n,n);if(aa<=1e-18F)continue;
+   const auto ratio=Dot(n,m)/aa;result.min_triangle_ratio=std::min(result.min_triangle_ratio,ratio);
+   if(ratio<.65F||Dot(m,m)>1.6F*aa)return fail("Height triangle orientation/area changed: "+name);
+  }
+  for(std::size_t j=0;j<p.morph_targets.size();++j){
+   const auto& x=p.morph_targets[j];const auto& y=q.morph_targets[j];
+   if(x.name!=y.name||x.default_weight!=y.default_weight||!x.position||!y.position||x.normal||y.normal||x.tangent||y.tangent)return fail("Height authored morph catalog changed: "+name);
+   const auto& da=a.morph_delta_streams.at(*x.position);const auto& db=b.morph_delta_streams.at(*y.position);
+   if(da.size()!=va.size()||db.size()!=vb.size())return fail("Height authored morph stream differs.");
+   for(std::size_t k=0;k<da.size();++k)
+    if(!Near(OriginalHeightPoint(Add(va[k].position,da[k]),amount),Add(vb[k].position,db[k]),4e-6F))return fail("Height authored identity endpoint changed outside transform: "+name);
+   ++result.targets;
+  }
+ }
+ error.clear();return true;
+}
+
+bool CompatibleHeightSkeleton(const SkinnedCharacter& a,const SkinnedCharacter& b){
+ if(a.skins.size()!=b.skins.size()||a.faces_negative_z!=b.faces_negative_z)return false;
+ for(std::size_t s=0;s<a.skins.size();++s){
+  if(a.skins[s].size()!=b.skins[s].size())return false;
+  for(std::size_t i=0;i<a.skins[s].size();++i){
+   const auto& x=a.skins[s][i];const auto& y=b.skins[s][i];
+   if(x.inverse_bind!=y.inverse_bind)return false;
+   std::optional<std::uint32_t> l=x.node,r=y.node;
+   for(std::size_t k=0;l&&r;++k){
+    if(k>=a.node_names.size()||k>=b.node_names.size()||*l>=a.node_names.size()||*r>=b.node_names.size())return false;
+    if(a.node_names[*l]!=b.node_names[*r]||a.bind_local[*l]!=b.bind_local[*r]||a.bind_world[*l]!=b.bind_world[*r])return false;
+    l=a.node_parents[*l];r=b.node_parents[*r];
+   }
+   if(l||r)return false;
+  }
+ }
+ return !a.skins.empty();
+}
+}
+struct OriginalHeightEntry{std::string id,label;float offset_m;HairJson base,physical;};
+std::vector<OriginalHeightEntry> ReadOriginalHeightCatalog(const fs::path& root,const HairJson& document)
+{
+ if(!document.contains("editor_original_height_families"))return {};
+ const auto& link=document.at("editor_original_height_families");
+ if(!link.is_object()||link.size()!=2)throw std::runtime_error("Invalid signed original height catalog link.");
+ const auto data=HairJson::parse(IdentityProfileBytes(root,link));
+ if(!data.is_object()||data.size()!=2||data.at("version")!=1||!data.at("variants").is_array()||data.at("variants").size()!=3)
+  throw std::runtime_error("Original height catalog requires exactly three signed heights.");
+ std::set<std::string> ids,base_hash,physical_hash;std::vector<OriginalHeightEntry> result;
+ using Combination=std::tuple<std::string,std::string,std::string,std::string>;
+ std::set<Combination> combinations;
+ for(const auto& v:data.at("variants")){
+  if(!v.is_object()||v.size()!=5)throw std::runtime_error("Invalid signed original height entry.");
+  OriginalHeightEntry e{v.at("id").get<std::string>(),v.at("label").get<std::string>(),v.at("offset_m").get<float>(),v.at("base_catalog"),v.at("physical_template")};
+  if((e.id=="standard"?e.offset_m!=0.F:e.id=="short"?e.offset_m!=-.065F:e.id=="tall"?e.offset_m!=.075F:true)||
+   e.label.empty()||e.label.size()>96||!ids.insert(e.id).second||!e.base.is_object()||e.base.size()!=2||!e.physical.is_object()||e.physical.size()!=2||
+   !base_hash.insert(e.base.at("sha256").get<std::string>()).second||!physical_hash.insert(e.physical.at("sha256").get<std::string>()).second)
+    throw std::runtime_error("Invalid or duplicate height variant.");
+  (void)IdentityProfileBytes(root,e.physical);
+  const auto f=ReadOriginalBaseFamilies(root,HairJson{{"editor_original_base_families",e.base}});
+  std::set<Combination> group;
+  for(const auto& m:f)for(const auto& h:ReadHairCatalog(root,HairJson{{"editor_hair_modules",m.hair}}))group.emplace(m.id,m.face,m.silhouette,h.id);
+  if(combinations.empty())combinations=group;
+  if(combinations!=group)throw std::runtime_error("Every original height requires the same face/body/hair combinations.");
+  result.push_back(std::move(e));
+ }
+ return result;
+}
+const OriginalHeightEntry* ActiveOriginalHeight(const std::vector<OriginalHeightEntry>& catalog,const HairJson& doc)
+{
+ const OriginalHeightEntry* active=nullptr;
+ for(const auto& e:catalog)if(e.base==doc.at("editor_original_base_families")&&e.physical==doc.at("editor_character_cook_template")){
+  if(active)throw std::runtime_error("Ambiguous original height binding.");active=&e;
+ }
+ if(!catalog.empty()&&!active)throw std::runtime_error("Original height asset and physical template must be from the same signed variant.");
+ return active;
+}
+bool VerifyOriginalHeightPhysical(const fs::path& root,const OriginalHeightEntry& variant,const NativeProject& target,std::string& error)
+{
+ const auto before=IdentityProfileBytes(root,variant.physical);
+ const auto path=fs::canonical(root/fs::u8path(variant.physical.at("path").get<std::string>())).u8string();
+ auto p=LoadNativeProject(reinterpret_cast<const char*>(path.c_str()),error);
+ if(!p||!p->character||!target.character||!p->character_binds_player||!p->character_locomotion||
+    p->scene_runtime_sha256!=target.scene_runtime_sha256||!HeightGuard::CompatibleHeightSkeleton(*p->character,*target.character)||
+    std::ranges::none_of(p->character->garment_contacts,[](const auto& g){return g.jolt_cloth;})){
+    error="Signed height physical template is not compatible with the exact original rig/scene/Jolt garment.";return false;
+ }
+ if(IdentityProfileBytes(root,variant.physical)!=before){error="Height physical template changed during preflight.";return false;}
+ return true;
+}
+
+
+struct OriginalMotionEntry{std::string height;HairJson baseline,expressive;};
+std::vector<OriginalMotionEntry> ReadOriginalMotionCatalog(const fs::path& root,const HairJson& doc,
+        const std::vector<OriginalHeightEntry>& heights)
+{
+ if(!doc.contains("editor_original_motion_catalog")){
+   if(doc.contains("editor_original_motion"))throw std::runtime_error("Original action has no signed catalog.");
+   return {};
+ }
+ const auto data=HairJson::parse(IdentityProfileBytes(root,doc.at("editor_original_motion_catalog")));
+ if(heights.size()!=3||!data.is_object()||data.size()!=2||data.at("version")!=1||
+    !data.at("variants").is_array()||data.at("variants").size()!=heights.size())throw std::runtime_error("Original action requires a signed variant for every height.");
+ const auto selection=doc.value("editor_original_motion",std::string("standard"));
+ if(selection!="standard"&&selection!="expressive")throw std::runtime_error("Unknown original action.");
+ std::set<std::string> ids;std::vector<OriginalMotionEntry> result;
+ for(const auto& v:data.at("variants")){
+   if(!v.is_object()||v.size()!=3)throw std::runtime_error("Invalid original action entry.");
+   OriginalMotionEntry e{v.at("height").get<std::string>(),v.at("baseline_template"),v.at("expressive_template")};
+   const auto h=std::ranges::find(heights,e.height,&OriginalHeightEntry::id);
+   if(h==heights.end()||!ids.insert(e.height).second||e.baseline!=h->physical||
+      !e.expressive.is_object()||e.expressive.size()!=2||e.expressive==e.baseline)
+      throw std::runtime_error("Original action template not bound to its exact signed height.");
+   const auto a=HairJson::parse(IdentityProfileBytes(root,e.baseline));
+   auto b=HairJson::parse(IdentityProfileBytes(root,e.expressive));
+   const auto base_path=fs::canonical(root/fs::u8path(e.baseline.at("path").get<std::string>()));
+   const auto exp_path=fs::canonical(root/fs::u8path(e.expressive.at("path").get<std::string>()));
+   if(base_path.parent_path()!=exp_path.parent_path())throw std::runtime_error("Original action template directory changed.");
+   auto& bmove=b.at("character").at("locomotion").at("move");
+   const auto amove=a.at("character").at("locomotion").at("move"),next=bmove;
+   bmove=amove;
+   if(a!=b)throw std::runtime_error("Original action changes protected physical template fields.");
+   const auto read_clip=[&](const HairJson& ref){
+    if(!ref.is_object()||ref.size()!=2)throw std::runtime_error("Invalid original action clip link.");
+    const auto relative=fs::u8path(ref.at("path").get<std::string>());
+    if(relative.empty()||relative.has_root_path()||relative.has_parent_path())throw std::runtime_error("Original action clip must be in the physical template directory.");
+    const auto file=fs::canonical(base_path.parent_path()/relative);
+    // An authored rotation clip is larger than an identity profile. Keep the
+    // existing 64 KiB identity guard intact; separately bound signed clips.
+    if(file.parent_path()!=base_path.parent_path()||!fs::is_regular_file(file)||fs::file_size(file)>4U*1024U*1024U)
+       throw std::runtime_error("Original action clip is not bounded and local.");
+    std::ifstream in(file,std::ios::binary);
+    std::string bytes(static_cast<std::size_t>(fs::file_size(file)), '\0');
+    if(!in.read(bytes.data(),static_cast<std::streamsize>(bytes.size()))||in.peek()!=std::char_traits<char>::eof()||
+       picosha2::hash256_hex_string(bytes.begin(),bytes.end())!=ref.at("sha256").get<std::string>())
+       throw std::runtime_error("Original action clip changed on disk.");
+    return nlohmann::json::parse(bytes);
+   };
+   std::string guard_error;
+   if(!FateOriginalMotionGuard::Validate(read_clip(amove),read_clip(next),guard_error))
+      throw std::runtime_error("Original action phase guard: "+guard_error);
+   result.push_back(std::move(e));
+ }
+ return result;
+}
+HairJson ActiveOriginalCookLink(const fs::path& root,const HairJson& doc,
+   const std::vector<OriginalHeightEntry>& heights,const OriginalHeightEntry* active)
+{
+ const auto actions=ReadOriginalMotionCatalog(root,doc,heights);
+ const auto base=doc.at("editor_character_cook_template");
+ if(actions.empty()||doc.value("editor_original_motion",std::string("standard"))=="standard")return base;
+ if(!active)throw std::runtime_error("Original action requires an active signed height.");
+ const auto action=std::ranges::find(actions,active->id,&OriginalMotionEntry::height);
+ if(action==actions.end()||action->baseline!=base)throw std::runtime_error("Active exact action-height pair missing.");
+ return action->expressive;
+}
+bool HairModuleMaterial(const CharacterMaterial& m){
+    return m.semantic=="Hair"||m.region=="Fate.HairModule.Accessory";
+}
+bool SameVertex(const SkinVertex& a,const SkinVertex& b){
+    return a.position==b.position&&a.joints==b.joints&&a.weights==b.weights&&a.normal==b.normal&&a.uv0==b.uv0&&
+        a.outline_vertex_alpha==b.outline_vertex_alpha&&a.shadow_bias==b.shadow_bias;
+}
+bool BoundedOriginalFaceVariant(const SkinnedCharacter& a,const SkinnedCharacter& b,const SkinnedPrimitive& p,const SkinnedPrimitive& q,float stature=0.F)
+{
+    const auto& x=a.vertex_streams.at(p.vertex_stream);const auto& y=b.vertex_streams.at(q.vertex_stream);
+    if(x.size()!=y.size()||p.indices!=q.indices||x.empty())return false;
+    const auto& skin=a.skins.at(p.skin);
+    const auto delta=[](const auto& v,const auto& w){return std::array<float,3>{v[0]-w[0],v[1]-w[1],v[2]-w[2]};};
+    const auto dot=[](const auto& v,const auto& w){return v[0]*w[0]+v[1]*w[1]+v[2]*w[2];};
+    const auto cross=[](const auto& v,const auto& w){return std::array<float,3>{v[1]*w[2]-v[2]*w[1],v[2]*w[0]-v[0]*w[2],v[0]*w[1]-v[1]*w[0]};};
+    for(std::size_t i=0;i<x.size();++i)
+    {
+        const auto& v=x[i];const auto& w=y[i];
+        if(v.joints!=w.joints||v.weights!=w.weights||v.uv0!=w.uv0||v.shadow_bias!=w.shadow_bias||
+            v.outline_vertex_alpha!=w.outline_vertex_alpha||bool(v.normal)!=bool(w.normal))return false;
+        for(unsigned k=0;k<4;++k)if(v.weights[k]>0.F&&(v.joints[k]>=skin.size()||a.node_names.at(skin[v.joints[k]].node)!="Fate_Head"))return false;
+        if(v.position!=w.position)
+        {
+            if(v.position[1]-stature<1.40F||v.position[1]-stature>1.55F||w.position[1]-stature<1.40F||w.position[1]-stature>1.55F)return false;
+            const auto d=delta(v.position,w.position);
+            if(!std::isfinite(dot(d,d))||dot(d,d)>.025F*.025F)return false;
+        }
+        if(v.normal&&(!std::ranges::all_of(*w.normal,[](float f){return std::isfinite(f);})||dot(*w.normal,*w.normal)<.25F))return false;
+    }
+    if(p.indices.size()%3)return false;
+    for(std::size_t i=0;i<p.indices.size();i+=3)
+    {
+        const auto u=p.indices[i],v=p.indices[i+1],w=p.indices[i+2];
+        if(u>=x.size()||v>=x.size()||w>=x.size())return false;
+        if(x[u].position==y[u].position&&x[v].position==y[v].position&&x[w].position==y[w].position)continue;
+        const auto n=cross(delta(x[v].position,x[u].position),delta(x[w].position,x[u].position));
+        const auto m=cross(delta(y[v].position,y[u].position),delta(y[w].position,y[u].position));
+        const auto a2=dot(n,n),b2=dot(m,m);
+        if(!(a2>0.F&&b2>=.42F*a2&&b2<=2.25F*a2&&dot(n,m)>.8F*std::sqrt(a2*b2)))return false;
+    }
+    return true;
+}
+// Original narrow upper-body family uses the same authored spatial field
+// as the Blender source: no arbitrary mesh replacement, no bind changes,
+// and exact preservation of all non-silhouette meshes.
+using BodyV=std::array<float,3>;
+BodyV OriginalNarrowBody(BodyV v,float stature=0.F)
+{
+    const double x=v[0],y=-double(v[2]),z=v[1]-stature;
+    const auto smooth=[](double a,double b,double t){const auto q=std::clamp((t-a)/(b-a),0.,1.);return q*q*(3.-2.*q);};
+    const auto ax=std::abs(x);
+    const auto shoulder=smooth(1.13,1.22,z)*(1-smooth(1.34,1.414,z))*smooth(.045,.145,ax)*(1-smooth(.24,.31,ax));
+    const auto torso=(1-smooth(.12,.23,ax))*smooth(1.09,1.17,z)*(1-smooth(1.29,1.35,z));
+    const auto front=1-smooth(-.065,-.025,y);
+    const auto q1=(ax-.075)/.066,q2=(z-1.225)/.075;
+    const auto dy=-.0075*torso*front*std::exp(-q1*q1-q2*q2);
+    return {float(x-.115*x*shoulder),float(z+stature-.009*shoulder*smooth(.10,.18,ax)),float(-y-dy)};
+}
+bool OriginalNarrowMesh(std::string_view n)
+{
+    constexpr std::array<std::string_view,9> names{"Fate_BaseBody_v01","Fate_Original_Tailored_Vest",
+        "Fate_Original_Bow_-1","Fate_Original_Bow_1","Fate_Original_Bow_Knot",
+        "Fate_Original_Bow_Tail_-1","Fate_Original_Bow_Tail_1","Fate_Original_Collar_-1","Fate_Original_Collar_1"};
+    return std::ranges::find(names,n)!=names.end();
+}
+bool NearOriginalBody(BodyV a,BodyV b)
+{
+    for(unsigned c=0;c<3;++c)if(!std::isfinite(a[c])||!std::isfinite(b[c])||std::abs(a[c]-b[c])>2e-6F)return false;
+    return true;
+}
+bool BoundedOriginalBodyVariant(const SkinnedCharacter& regular,const SkinnedCharacter& narrow,
+    const SkinnedPrimitive& p,const SkinnedPrimitive& q,float stature=0.F)
+{
+    const auto& a=regular.vertex_streams.at(p.vertex_stream);const auto& b=narrow.vertex_streams.at(q.vertex_stream);
+    if(a.size()!=b.size()||p.indices!=q.indices||p.indices.empty()||p.indices.size()%3)return false;
+    const auto sub=[](BodyV v,BodyV w){return BodyV{v[0]-w[0],v[1]-w[1],v[2]-w[2]};};
+    const auto add=[](BodyV v,BodyV w){return BodyV{v[0]+w[0],v[1]+w[1],v[2]+w[2]};};
+    const auto cross=[](BodyV v,BodyV w){return BodyV{v[1]*w[2]-v[2]*w[1],v[2]*w[0]-v[0]*w[2],v[0]*w[1]-v[1]*w[0]};};
+    const auto dot=[](BodyV v,BodyV w){return v[0]*w[0]+v[1]*w[1]+v[2]*w[2];};
+    for(std::size_t i=0;i<a.size();++i){
+        const auto& v=a[i];const auto& w=b[i];
+        if(v.joints!=w.joints||v.weights!=w.weights||v.uv0!=w.uv0||v.shadow_bias!=w.shadow_bias||
+            v.outline_vertex_alpha!=w.outline_vertex_alpha||!v.normal||!w.normal||
+            !NearOriginalBody(OriginalNarrowBody(v.position,stature),w.position))return false;
+        const auto d=sub(v.position,w.position);
+        if(dot(d,d)>.035F*.035F)return false;
+        const float nn=dot(*w.normal,*w.normal),old=dot(*v.normal,*v.normal);
+        if(!std::isfinite(nn)||!std::isfinite(old)||nn<.90F||nn>1.10F||old<.90F||old>1.10F||
+            dot(*v.normal,*w.normal)<.90F*std::sqrt(nn*old))return false;
+    }
+    for(std::size_t i=0;i<p.indices.size();i+=3){
+        const auto u=p.indices[i],v=p.indices[i+1],w=p.indices[i+2];
+        if(u>=a.size()||v>=a.size()||w>=a.size())return false;
+        if(a[u].position==b[u].position&&a[v].position==b[v].position&&a[w].position==b[w].position)continue;
+        const auto n=cross(sub(a[v].position,a[u].position),sub(a[w].position,a[u].position));
+        const auto m=cross(sub(b[v].position,b[u].position),sub(b[w].position,b[u].position));const auto aa=dot(n,n),bb=dot(m,m);
+        if(!(aa>1e-18F&&dot(n,m)>=.30F*aa&&bb<=9.F*aa))return false;
+    }
+    if(p.morph_targets.size()!=q.morph_targets.size())return false;
+    for(std::size_t k=0;k<p.morph_targets.size();++k){
+        const auto& x=p.morph_targets[k];const auto& y=q.morph_targets[k];
+        if(x.name!=y.name||x.default_weight!=0.F||y.default_weight!=0.F||
+            !x.position||!y.position||x.normal||y.normal||x.tangent||y.tangent)return false;
+        const auto& da=regular.morph_delta_streams.at(*x.position);const auto& db=narrow.morph_delta_streams.at(*y.position);
+        if(da.size()!=a.size()||db.size()!=b.size())return false;
+        for(std::size_t i=0;i<a.size();++i)
+            if(!NearOriginalBody(OriginalNarrowBody(add(a[i].position,da[i]),stature),add(b[i].position,db[i])))return false;
+    }
+    return true;
+}
+bool SameHairFamily(const SkinnedCharacter& a,const SkinnedCharacter& b,
+    const HairJson& am,const HairJson& bm,std::string& error,bool face_family=false,int body_direction=0,bool face_change=false,float stature=0.F)
+{
+    auto fail=[&](const char* s){error=s;return false;};
+    if(a.faces_negative_z!=b.faces_negative_z||a.skins.size()!=b.skins.size()||
+        a.skins.empty()||a.garment_contacts.size()!=0||b.garment_contacts.size()!=0||
+        a.authored_vrm0_springs||b.authored_vrm0_springs||!a.expressions.empty()||!b.expressions.empty()||
+        a.face_width_identity||b.face_width_identity||a.appearance_identity||b.appearance_identity)
+        return fail("Hair module v1 requires same original static-fit rig (no physical cloth/spring/expression remap).");
+    const auto rigid_hair=[](const SkinnedCharacter& c){
+        std::optional<std::uint32_t> head;
+        for(const auto& m:c.materials)if(m.face_field){
+            if(head&&*head!=m.face_field->head)return false;head=m.face_field->head;}
+        if(!head||*head>=c.node_names.size()||c.node_names[*head]!="Fate_Head")return false;
+        std::size_t hair_vertices=0,hair_count=0;
+        for(const auto& p:c.primitives){
+            if(!p.material||*p.material>=c.materials.size())return false;
+            const auto& m=c.materials[*p.material];if(!HairModuleMaterial(m))continue;
+            if(p.skin>=c.skins.size()||p.node>=c.bind_world.size()||p.vertex_stream>=c.vertex_streams.size()||
+               !p.camera_morphs.empty()||!p.morph_targets.empty()||m.face_field||p.indices.empty()||p.indices.size()%3)
+                return false;
+            const auto& vertices=c.vertex_streams[p.vertex_stream];const auto& skin=c.skins[p.skin];
+            if(++hair_count>128||vertices.size()>100000-hair_vertices)return false;
+            hair_vertices+=vertices.size();
+            for(auto i:p.indices)if(i>=vertices.size())return false;
+            for(const auto& v:vertices){
+                float sum=0;
+                if(!std::ranges::all_of(v.position,[](float x){return std::isfinite(x);}))return false;
+                for(unsigned k=0;k<4;++k){
+                    const auto w=v.weights[k];if(!std::isfinite(w)||w<0||
+                      (w>0&&(v.joints[k]>=skin.size()||skin[v.joints[k]].node!=*head)))return false;
+                    sum+=w;
+                }
+                if(std::abs(sum-1.F)>.002F)return false;
+            }
+        }
+        return hair_count>0&&hair_vertices>0;
+    };
+    if(!rigid_hair(a)||!rigid_hair(b))
+        return fail("Hair module v1 requires a bounded rigid original-head mount.");
+    // The rig is compared by names and exact inverse binds, not unstable mesh
+    // node indices. Source and candidate must share the same palette order.
+    for(std::size_t s=0;s<a.skins.size();++s){
+        if(a.skins[s].size()!=b.skins[s].size())return fail("Hair module changes the skeleton palette.");
+        for(std::size_t j=0;j<a.skins[s].size();++j){
+            const auto& x=a.skins[s][j];const auto& y=b.skins[s][j];
+            if(x.node>=a.node_names.size()||y.node>=b.node_names.size()||a.node_names[x.node]!=b.node_names[y.node]||
+                x.inverse_bind!=y.inverse_bind||a.bind_local[x.node]!=b.bind_local[y.node]||a.bind_world[x.node]!=b.bind_world[y.node])
+                return fail("Hair module changes a skeleton bind transform.");
+            const auto xp=a.node_parents[x.node],yp=b.node_parents[y.node];
+            if(bool(xp)!=bool(yp)||(xp&&a.node_names[*xp]!=b.node_names[*yp]))return fail("Hair module changes rig hierarchy.");
+        }
+    }
+    using Key=std::pair<std::string,std::string>;
+    const auto nonhair=[&](const SkinnedCharacter& c){
+        std::map<Key,const SkinnedPrimitive*> m;
+        for(const auto& p:c.primitives){
+            if(!p.material||*p.material>=c.materials.size()||p.node>=c.node_names.size())throw std::runtime_error("Hair family requires explicit primitive material and node.");
+            const auto& mat=c.materials[*p.material];if(!face_family&&HairModuleMaterial(mat))continue;
+            if(!m.emplace(Key{c.node_names[p.node],mat.name},&p).second)throw std::runtime_error("Ambiguous non-hair primitive in module.");
+        }return m;
+    };
+    const auto left=nonhair(a),right=nonhair(b);
+    if(left.empty()||left.size()!=right.size())return fail("Hair module changes non-hair primitive count.");
+    const auto same_image=[](const SkinnedCharacter& x,std::uint32_t xi,const SkinnedCharacter& y,std::uint32_t yi){
+        return xi<x.images.size()&&yi<y.images.size()&&x.images[xi].media_type==y.images[yi].media_type&&x.images[xi].encoded==y.images[yi].encoded;};
+    for(const auto& [key,p]:left){
+        const auto it=right.find(key);if(it==right.end())return fail("Hair module changes non-hair primitive identity.");
+        const auto& q=*it->second;
+        const auto& ma=a.materials[*p->material];const auto& mb=b.materials[*q.material];
+        if(p->indices!=q.indices||p->skin!=q.skin||p->has_shadow_bias!=q.has_shadow_bias||
+            !p->camera_morphs.empty()||!q.camera_morphs.empty()||a.bind_world[p->node]!=b.bind_world[q.node]||
+            am.at("materials").at(ma.name)!=bm.at("materials").at(mb.name)||ma.base_color!=mb.base_color||
+            ma.alpha!=mb.alpha||ma.alpha_cutoff!=mb.alpha_cutoff||ma.base_texcoord!=mb.base_texcoord||ma.texture_palette!=mb.texture_palette||
+            bool(ma.base_texture)!=bool(mb.base_texture)||bool(ma.face_field)!=bool(mb.face_field))
+            return fail("Hair module changes non-hair topology or material.");
+        if(ma.base_texture){
+            const auto& x=a.textures.at(*ma.base_texture);const auto& y=b.textures.at(*mb.base_texture);
+            if(x.wrap_s!=y.wrap_s||x.wrap_t!=y.wrap_t||x.min_filter!=y.min_filter||x.mag_filter!=y.mag_filter||
+               !same_image(a,x.image,b,y.image))return fail("Hair module changes non-hair texture.");
+        }
+        if(ma.face_field){
+            if(a.node_names.at(ma.face_field->head)!=b.node_names.at(mb.face_field->head)||
+              !same_image(a,ma.face_field->image,b,mb.face_field->image))return fail("Hair module changes signed face field.");
+        }
+        const auto& x=a.vertex_streams.at(p->vertex_stream);const auto& y=b.vertex_streams.at(q.vertex_stream);
+        const bool face_scope=face_change&&(key.first=="Fate_Head_Base_v01"||key.first=="Fate_MouthLine"||key.first=="Fate_NoseInterior");
+        const bool body_scope=body_direction!=0&&OriginalNarrowMesh(key.first);
+        if(body_scope){
+            const bool ok=body_direction>0?BoundedOriginalBodyVariant(a,b,*p,q,stature):BoundedOriginalBodyVariant(b,a,q,*p,stature);
+            if(!ok)return fail("Signed original upper-body silhouette failed exact authored mapping.");
+            continue; // target mapping and attributes were validated together above
+        }
+        if(x.size()!=y.size()||p->morph_targets.size()!=q.morph_targets.size()||
+            (face_scope?!BoundedOriginalFaceVariant(a,b,*p,q,stature):!std::equal(x.begin(),x.end(),y.begin(),SameVertex)))
+            return fail("Original catalog member changes protected vertex data.");
+        for(std::size_t i=0;i<p->morph_targets.size();++i){
+            const auto& x=p->morph_targets[i];const auto& y=q.morph_targets[i];
+            const auto same_delta=[&](auto i,auto j){
+                if(bool(i)!=bool(j))return false;
+                if(!i)return true;
+                const auto& da=a.morph_delta_streams.at(*i);const auto& db=b.morph_delta_streams.at(*j);
+                if(da==db)return true;
+                if(!face_scope||key.first!="Fate_Head_Base_v01"||da.size()!=db.size())return false;
+                const auto& stream=a.vertex_streams.at(p->vertex_stream);
+                if(da.size()!=stream.size())return false;
+                const bool eye=x.name.starts_with("FATE_ID_OriginalEye");
+                const float limit=eye?.002F:.015F;
+                for(std::size_t k=0;k<da.size();++k){float d2=0.F;
+                    for(unsigned c=0;c<3;++c){const auto d=da[k][c]-db[k][c];d2+=d*d;}
+                    if(!std::isfinite(d2)||d2>limit*limit)return false;
+                    // A nonlinear lower-face sculpt can alter the sharp-eye
+                    // falloff just below the eye; keep actual aperture and
+                    // dependent lenses/ink immutable (separate strict meshes).
+                    if(d2>0.F&&(stream[k].position[1]-stature<1.40F||stream[k].position[1]-stature>(eye?1.535F:1.55F)))return false;
+                }
+                return true;
+            };
+            if(x.name!=y.name||x.default_weight!=y.default_weight||!same_delta(x.position,y.position)||
+                !same_delta(x.normal,y.normal)||!same_delta(x.tangent,y.tangent))
+                return fail("Hair module changes non-hair authored identity shape.");
+        }
+    }
+    return true;
+}
+}
+std::optional<std::vector<NativeEditSession::CharacterHairModuleOption>>
+NativeEditSession::CharacterHairModules(std::string& error) const
+{
+    try{
+        if(!source_||!project_.character)return std::vector<CharacterHairModuleOption>{};
+        const auto doc=HairJson::parse(source_->project_bytes);const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto entries=ReadHairCatalog(root,doc);std::vector<CharacterHairModuleOption> result;
+        const auto& actor=doc.at("character");
+        for(const auto& e:entries)result.push_back({e.id,e.label,e.asset_sha==project_.character_runtime_sha256&&
+            actor.at("asset_manifest")==e.asset_manifest&&actor.at("material_profile")==e.material});
+        if(!result.empty()&&std::ranges::count_if(result,[](const auto& e){return e.active;})!=1)
+            throw std::runtime_error("Current actor is not one exact signed hair catalog member.");
+        error.clear();return result;
+    }catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+std::optional<std::vector<NativeEditSession::CharacterOriginalBaseFamilyOption>>
+NativeEditSession::CharacterOriginalBaseFamilies(std::string& error) const
+{
+    try{
+        if(!source_)return std::vector<CharacterOriginalBaseFamilyOption>{};
+        const auto doc=HairJson::parse(source_->project_bytes);const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto entries=ReadOriginalBaseFamilies(root,doc);
+        std::vector<CharacterOriginalBaseFamilyOption> result;
+        for(const auto& entry:entries)
+            result.push_back({entry.id,entry.label,doc.contains("editor_hair_modules")&&doc.at("editor_hair_modules")==entry.hair,entry.face,entry.silhouette});
+        if(!result.empty()&&std::ranges::count_if(result,[](const auto& e){return e.active;})!=1)
+            throw std::runtime_error("Current character is not bound to one original base family.");
+        error.clear();return result;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<NativeEditSession> NativeEditSession::ConfigureOriginalBaseFamily(
+    std::string_view family,std::string& error,const DescriptorPreflight& prepare) const
+{
+    auto options=CharacterHairModules(error);if(!options)return std::nullopt;
+    const auto active=std::ranges::find_if(*options,[](const auto& o){return o.active;});
+    if(active==options->end()){error="Base-family switching requires a selected original hair style.";return std::nullopt;}
+    return ConfigureOriginalCatalogMember(active->id,family,error,prepare);
+}
+std::optional<NativeEditSession> NativeEditSession::ConfigureCharacterHairModule(
+    std::string_view id,std::string& error,const DescriptorPreflight& prepare) const
+{
+    return ConfigureOriginalCatalogMember(id,std::nullopt,error,prepare);
+}
+std::optional<std::vector<NativeEditSession::CharacterOriginalHeightOption>> NativeEditSession::CharacterOriginalHeights(std::string& error) const
+{
+ try{
+  if(!source_)return std::vector<CharacterOriginalHeightOption>{};
+  const auto doc=HairJson::parse(source_->project_bytes);const auto root=fs::canonical(source_->project_path.parent_path());
+  const auto entries=ReadOriginalHeightCatalog(root,doc);const auto active=ActiveOriginalHeight(entries,doc);
+  std::vector<CharacterOriginalHeightOption> result;
+  for(const auto& e:entries)result.push_back({e.id,e.label,active&&active->id==e.id,e.offset_m});
+  error.clear();return result;
+ }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
+std::optional<std::vector<NativeEditSession::CharacterOriginalMotionOption>> NativeEditSession::CharacterOriginalMotions(std::string& error) const
+{
+ try{
+  if(!source_)return std::vector<CharacterOriginalMotionOption>{};
+  const auto doc=HairJson::parse(source_->project_bytes);const auto root=fs::canonical(source_->project_path.parent_path());
+  const auto heights=ReadOriginalHeightCatalog(root,doc);
+  const auto actions=ReadOriginalMotionCatalog(root,doc,heights);
+  if(actions.empty())return std::vector<CharacterOriginalMotionOption>{};
+  const auto active=ActiveOriginalHeight(heights,doc);
+  if(!active)throw std::runtime_error("Action requires an active original height.");
+  const auto selected=doc.value("editor_original_motion",std::string("standard"));
+  error.clear();return std::vector<CharacterOriginalMotionOption>{{"standard","Standard jog",selected=="standard"},{"expressive","Expressive jog",selected=="expressive"}};
+ }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<NativeEditSession> NativeEditSession::ConfigureOriginalMotion(std::string_view id,std::string& error,const DescriptorPreflight& prepare) const
+{
+ try{
+  if(!source_||!project_.character||IsDirty()||project_.active_fidelity!=saved_fidelity_)
+    throw std::runtime_error("Save current original character before selecting an action.");
+  const auto options=CharacterOriginalMotions(error);if(!options)return std::nullopt;
+  if(std::ranges::none_of(*options,[&](const auto& o){return o.id==id&&!o.active;}))throw std::runtime_error("Choose another signed original action.");
+  auto doc=HairJson::parse(source_->project_bytes);const auto root=fs::canonical(source_->project_path.parent_path());
+  doc["editor_original_motion"]=std::string(id);
+  const auto heights=ReadOriginalHeightCatalog(root,doc);const auto active=ActiveOriginalHeight(heights,doc);
+  if(!active)throw std::runtime_error("Action requires an active original height.");
+  auto physical=*active;physical.physical=ActiveOriginalCookLink(root,doc,heights,active);
+  if(!VerifyOriginalHeightPhysical(root,physical,project_,error))return std::nullopt;
+  return PublishVerifiedDescriptor(doc.dump(2)+'\n',error,[&](const NativeProject& c,std::string& e){
+    if(!c.character||c.character_runtime_sha256!=project_.character_runtime_sha256||
+        c.character_identity_sha256!=project_.character_identity_sha256||c.character_material_sha256!=project_.character_material_sha256||
+        c.scene_runtime_sha256!=project_.scene_runtime_sha256){e="Original actor/scene changed during action selection.";return false;}
+    const auto again=ReadOriginalHeightCatalog(root,doc);const auto bound=ActiveOriginalHeight(again,doc);
+    if(!bound||bound->id!=active->id||ActiveOriginalCookLink(root,doc,again,bound)!=physical.physical||
+       !VerifyOriginalHeightPhysical(root,physical,c,e))return false;
+    return !prepare||prepare(c,e);
+  });
+ }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<NativeEditSession> NativeEditSession::ConfigureOriginalHeight(std::string_view height,std::string& error,const DescriptorPreflight& prepare) const
+{
+ auto options=CharacterHairModules(error);if(!options)return std::nullopt;
+ const auto active=std::ranges::find_if(*options,[](const auto& o){return o.active;});
+ if(active==options->end()){error="Height selection requires an original hair choice.";return std::nullopt;}
+ return ConfigureOriginalCatalogMember(active->id,std::nullopt,error,prepare,height);
+}
+std::optional<NativeEditSession> NativeEditSession::ConfigureOriginalCatalogMember(
+    std::string_view id,std::optional<std::string_view> family,std::string& error,const DescriptorPreflight& prepare,std::optional<std::string_view> height) const
+{
+    try{
+        if(!source_||!project_.character||IsDirty()||project_.active_fidelity!=saved_fidelity_)
+            throw std::runtime_error("Save the current character before switching hair modules.");
+        const auto options=CharacterHairModules(error);if(!options)return std::nullopt;
+        if(std::ranges::none_of(*options,[&](const auto& o){return o.id==id&&((family||height)?o.active:!o.active);} ))
+            throw std::runtime_error("Choose another authored signed hair module.");
+        auto controls=CharacterIdentityControls(error);if(!controls)return std::nullopt;
+        auto doc=HairJson::parse(source_->project_bytes);const auto root=fs::canonical(source_->project_path.parent_path());
+        int body_direction=0;bool face_change=false;
+        const auto heights=ReadOriginalHeightCatalog(root,doc);const auto source_height=ActiveOriginalHeight(heights,doc);
+        const OriginalHeightEntry* selected_height=source_height;
+        const float stature=source_height?source_height->offset_m:0.F;
+        std::optional<HairCatalogEntry> standard_module;
+        if(height){
+            if(!source_height||family)throw std::runtime_error("Height selection requires a complete signed original height catalog.");
+            auto selected=std::ranges::find(heights,*height,&OriginalHeightEntry::id);
+            if(selected==heights.end()||selected->id==source_height->id)throw std::runtime_error("Choose another signed original height.");
+            selected_height=&*selected;
+            const auto current_families=ReadOriginalBaseFamilies(root,doc);
+            const auto current=std::ranges::find_if(current_families,[&](const auto& f){return f.hair==doc.at("editor_hair_modules");});
+            if(current==current_families.end())throw std::runtime_error("Current height face/body family missing.");
+            const auto standard=std::ranges::find(heights,std::string("standard"),&OriginalHeightEntry::id);
+            const auto standard_families=ReadOriginalBaseFamilies(root,HairJson{{"editor_original_base_families",standard->base}});
+            const auto reference=std::ranges::find(standard_families,current->id,&OriginalBaseFamilyEntry::id);
+            if(reference==standard_families.end())throw std::runtime_error("Standard reference family missing.");
+            const auto refs=ReadHairCatalog(root,HairJson{{"editor_hair_modules",reference->hair}});
+            const auto ref=std::ranges::find(refs,id,&HairCatalogEntry::id);
+            if(ref==refs.end())throw std::runtime_error("Standard reference hair missing.");
+            standard_module=*ref;
+            doc["editor_original_base_families"]=selected->base;doc["editor_character_cook_template"]=selected->physical;
+            const auto target_families=ReadOriginalBaseFamilies(root,doc);
+            const auto target=std::ranges::find(target_families,current->id,&OriginalBaseFamilyEntry::id);
+            if(target==target_families.end()||target->face!=current->face||target->silhouette!=current->silhouette)
+                throw std::runtime_error("Height selection cannot change the original face/body silhouette.");
+            doc["editor_hair_modules"]=target->hair;
+        }
+        if(family){
+            const auto families=ReadOriginalBaseFamilies(root,doc);
+            const auto target=std::ranges::find(families,*family,&OriginalBaseFamilyEntry::id);
+            if(target==families.end()||doc.at("editor_hair_modules")==target->hair)
+                throw std::runtime_error("Choose another signed original base family.");
+            const auto current=std::ranges::find_if(families,[&](const auto& f){return f.hair==doc.at("editor_hair_modules");});
+            if(current==families.end())throw std::runtime_error("Current signed original family missing.");
+            if(current->silhouette!=target->silhouette)body_direction=target->silhouette=="narrow"?1:-1;
+            face_change=current->face!=target->face;
+            doc["editor_hair_modules"]=target->hair;
+        }
+        const auto entries=ReadHairCatalog(root,doc);const auto module=std::ranges::find(entries,id,&HairCatalogEntry::id);
+        if(module==entries.end())throw std::runtime_error("Hair module catalog changed.");
+        auto& actor=doc.at("character");const auto old_material=actor.at("material_profile");
+        const auto old_profile=actor.contains("identity_profile")?std::optional<HairJson>{actor.at("identity_profile")}:std::nullopt;
+        actor.erase("identity_profile");const auto path=source_->project_path.u8string();NativeProjectSource neutral_source,target_source;
+        auto neutral=ValidateNativeProjectDescriptor(reinterpret_cast<const char*>(path.c_str()),doc.dump(2)+'\n',error,neutral_source);
+        if(!neutral||!neutral->character)return std::nullopt;
+        actor["asset_manifest"]=module->asset_manifest;actor["material_profile"]=module->material;
+        auto target=ValidateNativeProjectDescriptor(reinterpret_cast<const char*>(path.c_str()),doc.dump(2)+'\n',error,target_source);
+        if(!target||!target->character)return std::nullopt;
+        if(neutral->character_runtime_sha256!=project_.character_runtime_sha256||neutral_source.recipe_bytes!=source_->recipe_bytes||
+           target_source.recipe_bytes!=source_->recipe_bytes||target->character_runtime_sha256!=module->asset_sha||
+           target->character_material_sha256!=module->material.at("sha256").get<std::string>()||neutral->scene_runtime_sha256!=target->scene_runtime_sha256)
+            throw std::runtime_error("Hair module source identity or scene changed.");
+        const auto am=HairJson::parse(IdentityProfileBytes(root,old_material)),bm=HairJson::parse(IdentityProfileBytes(root,module->material));
+        if(height){
+            auto reference_doc=doc;
+            auto& ref_actor=reference_doc.at("character");ref_actor["asset_manifest"]=standard_module->asset_manifest;ref_actor["material_profile"]=standard_module->material;
+            NativeProjectSource reference_source;
+            auto reference=ValidateNativeProjectDescriptor(reinterpret_cast<const char*>(path.c_str()),reference_doc.dump(2)+'\n',error,reference_source);
+            if(!reference||!reference->character||reference->character_runtime_sha256!=standard_module->asset_sha)return std::nullopt;
+            HeightGuard::Result r;
+            if(source_height->offset_m!=0.F){if(!HeightGuard::HeightVariant(*reference->character,*neutral->character,source_height->offset_m,r,error))return std::nullopt;}
+            else if(neutral->character_runtime_sha256!=reference->character_runtime_sha256)throw std::runtime_error("Current standard height reference differs.");
+            r={};
+            if(selected_height->offset_m!=0.F){if(!HeightGuard::HeightVariant(*reference->character,*target->character,selected_height->offset_m,r,error))return std::nullopt;}
+            else if(target->character_runtime_sha256!=reference->character_runtime_sha256)throw std::runtime_error("Target standard height reference differs.");
+            if(!VerifyOriginalHeightPhysical(root,*selected_height,*target,error))return std::nullopt;
+            auto active_physical=*selected_height;
+            active_physical.physical=ActiveOriginalCookLink(root,doc,heights,selected_height);
+            if(active_physical.physical!=selected_height->physical&&!VerifyOriginalHeightPhysical(root,active_physical,*target,error))return std::nullopt;
+        }
+        else if(!SameHairFamily(*neutral->character,*target->character,am,bm,error,family.has_value(),body_direction,face_change,stature))return std::nullopt;
+        // Target mesh ordinals may change with distinct authored lock counts.
+        // Resolve unique control names on the verified same non-hair geometry.
+        std::map<std::string,std::uint32_t> catalog;
+        for(const auto& p:target->character->primitives)for(const auto& t:p.morph_targets)
+            if(t.name.starts_with("FATE_ID_")&&t.position&&t.default_weight==0.F){
+                const auto [it,ok]=catalog.emplace(t.name,p.mesh);
+                if(!ok&&it->second!=p.mesh)throw std::runtime_error("Ambiguous identity on alternate hair module.");}
+        if(catalog.size()!=controls->size())throw std::runtime_error("Hair module changes identity control catalog.");
+        auto shapes=HairJson::array();
+        for(const auto& c:*controls){
+            const auto it=catalog.find(c.target);if(it==catalog.end())throw std::runtime_error("Hair module removes an identity control.");
+            if(c.weight!=0.F)shapes.push_back({{"mesh",it->second},{"target",c.target},{"weight",c.weight}});
+        }
+        std::string next_hash;fs::path destination;std::unique_ptr<DescriptorWriteSlot> revision;
+        struct Rollback{fs::path p;bool remove=false;~Rollback(){if(remove){std::error_code ec;fs::remove(p,ec);}}} generated;
+        if(!shapes.empty()){
+            const HairJson identity{{"version",1},{"asset_sha256",module->asset_sha},{"shapes",shapes}};
+            const auto bytes=identity.dump(2)+'\n';next_hash=picosha2::hash256_hex_string(bytes.begin(),bytes.end());
+            destination=root/("character-identity-"+next_hash+".json");revision=std::make_unique<DescriptorWriteSlot>(destination);generated.p=destination;
+            if(fs::symlink_status(destination).type()!=fs::file_type::not_found){
+                if(!fs::is_regular_file(fs::symlink_status(destination))||ReadNativeSourceFile(destination)!=bytes)
+                    throw std::runtime_error("Hair identity revision path has unrelated content.");
+            }else{
+                std::ofstream out(revision->Pending(),std::ios::binary|std::ios::trunc);out<<bytes;out.close();
+                if(!out)throw std::runtime_error("Could not stage hair identity revision.");
+                fs::rename(revision->Pending(),destination);generated.remove=true;
+            }
+            actor["identity_profile"]={{"path",destination.filename().generic_string()},{"sha256",next_hash}};
+        }
+        auto next=PublishVerifiedDescriptor(doc.dump(2)+'\n',error,[&](const NativeProject& candidate,std::string& e){
+            if(!candidate.character||candidate.character_runtime_sha256!=module->asset_sha||
+                candidate.character_material_sha256!=module->material.at("sha256").get<std::string>()||candidate.character_identity_sha256!=next_hash)
+            {e="Hair module or identity changed during staging.";return false;}
+            if(old_profile)(void)IdentityProfileBytes(root,*old_profile);
+            if(!next_hash.empty())(void)IdentityProfileBytes(root,actor.at("identity_profile"));
+            (void)ReadHairCatalog(root,doc);
+            if(family||height)(void)ReadOriginalBaseFamilies(root,doc);
+            if(height){
+                const auto reread=ReadOriginalHeightCatalog(root,doc);const auto active=ActiveOriginalHeight(reread,doc);
+                if(!active||active->id!=selected_height->id||!VerifyOriginalHeightPhysical(root,*active,candidate,e))return false;
+                auto physical=*active;physical.physical=ActiveOriginalCookLink(root,doc,reread,active);
+                if(physical.physical!=active->physical&&!VerifyOriginalHeightPhysical(root,physical,candidate,e))return false;
+            }
+            return !prepare||prepare(candidate,e);
+        });
+        if(next)generated.remove=false;return next;
+    }catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+
+std::optional<NativeEditSession> NativeEditSession::ConfigureOriginalIrisPalette(
+    std::optional<CharacterIrisPalette> palette,std::string& error,const DescriptorPreflight& prepare) const
+{
+    try{
+        if(!source_||!project_.character||IsDirty()||project_.active_fidelity!=saved_fidelity_)
+            throw std::runtime_error("Save other Project edits before changing original iris color.");
+        const auto eye=std::ranges::find(project_.character->materials,std::string("Fate_Eye_Surface"),&CharacterMaterial::name);
+        if(eye==project_.character->materials.end()||eye->semantic!="Eye")
+            throw std::runtime_error("Original Fate eye slot is not available.");
+        auto doc=nlohmann::ordered_json::parse(source_->project_bytes);
+        auto& actor=doc.at("character");
+        if(palette)
+        {
+            using Hue=CharacterIrisPalette::Hue;
+            const char* hue=palette->hue==Hue::OriginalTeal?"teal":palette->hue==Hue::OriginalViolet?"violet":
+                palette->hue==Hue::OriginalAmber?"amber":nullptr;
+            if(!hue||!std::isfinite(palette->weight)||palette->weight<0.F||palette->weight>1.F)
+                throw std::runtime_error("Invalid original iris palette.");
+            actor["original_iris_palette"]={{"hue",hue},{"weight",palette->weight}};
+        }else actor.erase("original_iris_palette");
+        if(nlohmann::json(doc)==nlohmann::json::parse(source_->project_bytes))
+            throw std::runtime_error("This iris palette is already saved.");
+        return PublishVerifiedDescriptor(doc.dump(2)+'\n',error,[&](const NativeProject& c,std::string& e){
+            if(!c.character||c.character_runtime_sha256!=project_.character_runtime_sha256||
+                c.character_identity_sha256!=project_.character_identity_sha256||c.character_material_sha256!=project_.character_material_sha256)
+            {e="Original source changed during iris palette revision.";return false;}
+            const auto m=std::ranges::find(c.character->materials,std::string("Fate_Eye_Surface"),&CharacterMaterial::name);
+            if(m==c.character->materials.end()||m->texture_palette!=palette){e="Original iris palette did not reload.";return false;}
+            return !prepare||prepare(c,e);
+        });
+    }catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+std::optional<NativeEditSession> NativeEditSession::ConfigureOriginalHairPalette(
+    std::optional<CharacterTexturePalette> palette,std::string& error,const DescriptorPreflight& prepare) const
+{
+    try{
+        if(!source_||!project_.character||IsDirty()||project_.active_fidelity!=saved_fidelity_)
+            throw std::runtime_error("Save other Project edits before changing original hair pigment.");
+        auto doc=nlohmann::ordered_json::parse(source_->project_bytes);
+        auto& actor=doc.at("character");
+        if(palette){
+            using Hue=CharacterTexturePalette::Hue;
+            const char* hue=palette->hue==Hue::OriginalHairBlack?"black":palette->hue==Hue::OriginalHairHoney?"honey":
+                palette->hue==Hue::OriginalHairSilver?"silver":nullptr;
+            if(!hue||!std::isfinite(palette->weight)||palette->weight<0.F||palette->weight>1.F)
+                throw std::runtime_error("Invalid original hair pigment.");
+            actor["original_hair_palette"]={{"hue",hue},{"weight",palette->weight}};
+        }else actor.erase("original_hair_palette");
+        if(nlohmann::json(doc)==nlohmann::json::parse(source_->project_bytes))
+            throw std::runtime_error("This hair pigment is already saved.");
+        return PublishVerifiedDescriptor(doc.dump(2)+'\n',error,[&](const NativeProject& c,std::string& e){
+            if(!c.character||c.character_runtime_sha256!=project_.character_runtime_sha256||
+                c.character_identity_sha256!=project_.character_identity_sha256||c.character_material_sha256!=project_.character_material_sha256)
+            {e="Original source changed during hair pigment revision.";return false;}
+            for(const auto* slot:{"Fate_Hair_Base","Fate_Hair_Cap_Painted"}){
+                auto m=std::ranges::find(c.character->materials,std::string(slot),&CharacterMaterial::name);
+                if(m==c.character->materials.end()||m->texture_palette!=palette){e="Original hair pigment did not reload.";return false;}
+            }
+            return !prepare||prepare(c,e);
+        });
+    }catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+std::optional<NativeEditSession> NativeEditSession::ConfigureOriginalSkinPalette(
+    std::optional<CharacterTexturePalette> palette,std::string& error,const DescriptorPreflight& prepare) const
+{
+    try{
+        if(!source_||!project_.character||IsDirty()||project_.active_fidelity!=saved_fidelity_)
+            throw std::runtime_error("Save other Project edits before changing original skin pigment.");
+        auto doc=nlohmann::ordered_json::parse(source_->project_bytes);auto& actor=doc.at("character");
+        if(palette){
+            using Hue=CharacterTexturePalette::Hue;
+            const char* hue=palette->hue==Hue::OriginalSkinWarm?"warm":palette->hue==Hue::OriginalSkinBronze?"bronze":nullptr;
+            if(!hue||!std::isfinite(palette->weight)||palette->weight<0.F||palette->weight>1.F)
+                throw std::runtime_error("Invalid original skin pigment.");
+            actor["original_skin_palette"]={{"hue",hue},{"weight",palette->weight}};
+        }else actor.erase("original_skin_palette");
+        if(nlohmann::json(doc)==nlohmann::json::parse(source_->project_bytes))
+            throw std::runtime_error("This skin pigment is already saved.");
+        return PublishVerifiedDescriptor(doc.dump(2)+'\n',error,[&](const NativeProject& c,std::string& e){
+            if(!c.character||c.character_runtime_sha256!=project_.character_runtime_sha256||
+                c.character_identity_sha256!=project_.character_identity_sha256||c.character_material_sha256!=project_.character_material_sha256)
+            {e="Original source changed during skin pigment revision.";return false;}
+            const auto m=std::ranges::find(c.character->materials,std::string("Fate_BaseBody_Neutral"),&CharacterMaterial::name);
+            if(m==c.character->materials.end()||m->texture_palette!=palette){e="Original skin pigment did not reload.";return false;}
+            return !prepare||prepare(c,e);
+        });
+    }catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+bool NativeEditSession::HasOriginalCharacterCookTemplate() const
+{
+    try{return source_&&nlohmann::json::parse(source_->project_bytes).contains("editor_character_cook_template");}
+    catch(const std::exception&){return false;}
+}
+std::optional<fs::path> NativeEditSession::CookOriginalCharacter(std::string& error) const
+{return CookOriginalCharacterMode(error,false);}
+std::optional<fs::path> NativeEditSession::CookOriginalCharacterAnimated(std::string& error) const
+{return CookOriginalCharacterMode(error,true);}
+std::optional<fs::path> NativeEditSession::CookOriginalCharacterMode(std::string& error,bool animated_eyelids) const
+{
+    try{
+        if(!source_||!project_.character||IsDirty()||project_.active_fidelity!=saved_fidelity_)
+            throw std::runtime_error("Commit identity and save all Project edits before cooking.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto doc=nlohmann::json::parse(source_->project_bytes);
+        const auto heights=ReadOriginalHeightCatalog(root,doc);
+        const auto active=ActiveOriginalHeight(heights,doc);
+        const auto link=ActiveOriginalCookLink(root,doc,heights,active);
+        if(doc.contains("editor_original_motion_catalog")){
+            if(!active)throw std::runtime_error("Original action requires exact height binding.");
+            auto bound=*active;bound.physical=link;
+            if(!VerifyOriginalHeightPhysical(root,bound,project_,error))return std::nullopt;
+        }
+        if(!link.is_object()||link.size()!=2)throw std::runtime_error("Invalid original physical template link.");
+        const auto verified=IdentityProfileBytes(root,link);
+        (void)verified;
+        const auto template_path=fs::canonical(root/fs::u8path(link.at("path").get<std::string>()));
+        auto output_root=root/"cooked-characters";
+        if(!fs::exists(output_root))fs::create_directory(output_root);
+        if(!fs::is_directory(output_root)||fs::is_symlink(output_root)||fs::canonical(output_root).parent_path()!=root)
+            throw std::runtime_error("Cook output must be a Project-local directory.");
+        const auto revision=project_.character_runtime_sha256+"|"+project_.character_identity_sha256+"|"+
+            project_.character_material_sha256+"|"+link.at("sha256").get<std::string>()+"|"+
+            (doc.at("character").contains("original_iris_palette")?doc.at("character").at("original_iris_palette").dump():std::string{})+"|"+
+            (doc.at("character").contains("original_hair_palette")?doc.at("character").at("original_hair_palette").dump():std::string{})+"|"+
+            (doc.at("character").contains("original_skin_palette")?doc.at("character").at("original_skin_palette").dump():std::string{});
+        const auto mode_revision=animated_eyelids?revision+"|FATE_NPR_EYELIDS:v2":revision;
+        const auto id=picosha2::hash256_hex_string(mode_revision.begin(),mode_revision.end());
+        return animated_eyelids?
+            CookOriginalCharacterProjectAnimated(*source_,project_,template_path,output_root/id,error,link.at("sha256").get<std::string>()):
+            CookOriginalCharacterProject(*source_,project_,template_path,output_root/id,error,link.at("sha256").get<std::string>());
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
+std::optional<std::vector<NativeEditSession::CharacterIdentityControl>>
+NativeEditSession::CharacterIdentityControls(std::string& error) const
+{
+    try
+    {
+        if(!source_||!project_.character)throw std::runtime_error("Open a saved Project with a character first.");
+        using Key=std::pair<std::uint32_t,std::string>;
+        std::map<Key,float> values;
+        for(const auto& primitive:project_.character->primitives)
+            for(const auto& target:primitive.morph_targets)
+                if(target.name.starts_with("FATE_ID_")&&target.name.size()<=128&&target.position&&target.default_weight==0.F)
+                    values.try_emplace(Key{primitive.mesh,target.name},0.F);
+        if(const auto& recipe=project_.character->face_width_identity)
+        {
+            values.try_emplace(Key{recipe->mesh,std::string(FaceWidthIdentityTarget)},0.F);
+            if(recipe->eye_almond)values.try_emplace(Key{recipe->mesh,std::string(EyeAlmondIdentityTarget)},0.F);
+        }
+        if(const auto& recipe=project_.character->appearance_identity)
+            for(auto target:{HairChestnutIdentityTarget,HairSilverIdentityTarget,IrisTealIdentityTarget,IrisVioletIdentityTarget})
+                values.try_emplace(Key{recipe->mesh,std::string(target)},0.F);
+        if(values.size()>256)throw std::runtime_error("The character exceeds the supported identity control catalog size.");
+        const auto document=nlohmann::json::parse(source_->project_bytes);
+        const auto& actor=document.at("character");
+        if(actor.contains("identity_profile"))
+        {
+            const auto& link=actor.at("identity_profile");
+            if(link.at("sha256")!=project_.character_identity_sha256)throw std::runtime_error("Identity snapshot mismatch. Reopen the Project.");
+            const auto profile=nlohmann::json::parse(IdentityProfileBytes(fs::canonical(source_->project_path.parent_path()),link));
+            if(profile.at("asset_sha256")!=project_.character_runtime_sha256)throw std::runtime_error("The identity profile belongs to another character.");
+            for(const auto& shape:profile.at("shapes"))
+            {
+                const Key key{shape.at("mesh").get<std::uint32_t>(),shape.at("target").get<std::string>()};
+                const auto it=values.find(key);
+                if(it==values.end())throw std::runtime_error("The saved identity control is no longer authored on this character.");
+                it->second=shape.at("weight").get<float>();
+            }
+        }
+        std::vector<CharacterIdentityControl> result;
+        for(const auto& [key,weight]:values)result.push_back({key.first,key.second,weight});
+        error.clear();return result;
+    }
+    catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
+std::optional<NativeProject> NativeEditSession::PreviewCharacterIdentity(
+    const std::vector<CharacterIdentityControl>& controls,std::string& error) const
+{
+    try
+    {
+        if(!source_||!project_.character||IsDirty()||project_.active_fidelity!=saved_fidelity_)
+            throw std::runtime_error("Save other edits before previewing a character identity.");
+        if(ReadNativeSourceFile(source_->project_path)!=source_->project_bytes||
+            ReadNativeSourceFile(source_->recipe_path)!=source_->recipe_bytes)
+            throw std::runtime_error("Project or Recipe changed on disk. Reopen before previewing identity.");
+        auto current=CharacterIdentityControls(error);if(!current)return std::nullopt;
+        if(controls.empty()||controls.size()!=current->size())throw std::runtime_error("Identity controls must match the signed character catalog.");
+        std::vector<CharacterIdentityShape> shapes;
+        for(std::size_t i=0;i<controls.size();++i)
+        {
+            const auto& c=controls[i];const auto& old=(*current)[i];
+            if(c.mesh!=old.mesh||c.target!=old.target||!std::isfinite(c.weight)||c.weight<0.F||c.weight>1.F)
+                throw std::runtime_error("Identity controls must match the authored catalog and use finite values in [0,1].");
+            if(c.weight!=0.F)shapes.push_back({c.mesh,c.target,c.weight});
+        }
+        if(shapes.size()>16)throw std::runtime_error("A draft identity supports at most 16 active shapes.");
+        auto doc=nlohmann::ordered_json::parse(source_->project_bytes);
+        doc.at("character").erase("identity_profile");
+        NativeProjectSource neutral_source;const auto path=source_->project_path.u8string();
+        auto candidate=ValidateNativeProjectDescriptor(reinterpret_cast<const char*>(path.c_str()),doc.dump(2)+'\n',error,neutral_source);
+        if(!candidate)return std::nullopt;
+        if(!candidate->character||neutral_source.recipe_bytes!=source_->recipe_bytes||
+            candidate->scene_runtime_sha256!=project_.scene_runtime_sha256||candidate->character_runtime_sha256!=project_.character_runtime_sha256||
+            candidate->character_material_sha256!=project_.character_material_sha256||
+            candidate->character->face_width_identity!=project_.character->face_width_identity||
+            candidate->character->appearance_identity!=project_.character->appearance_identity||!candidate->character_identity_sha256.empty())
+            throw std::runtime_error("Signed base character or scene changed during identity preview.");
+        auto draft=std::make_shared<SkinnedCharacter>(*candidate->character);
+        if(!ApplyCharacterIdentityShapes(*draft,shapes,error))return std::nullopt;
+        candidate->character=std::move(draft);
+        // No signed identity digest is assigned to a draft. Only Commit may
+        // publish a content-addressed profile through the C02 transaction.
+        error.clear();return candidate;
+    }
+    catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
+std::optional<NativeEditSession> NativeEditSession::ConfigureCharacterIdentity(
+    const std::vector<CharacterIdentityControl>& controls,std::string& error,const DescriptorPreflight& prepare) const
+{
+    try
+    {
+        if(!source_||!project_.character||IsDirty()||project_.active_fidelity!=saved_fidelity_)
+            throw std::runtime_error("Save other edits and use a saved character Project before changing identity.");
+        auto current=CharacterIdentityControls(error);if(!current)return std::nullopt;
+        if(controls.empty()||controls.size()!=current->size())throw std::runtime_error("Identity controls must match the signed character catalog.");
+        auto shapes=nlohmann::ordered_json::array();
+        for(std::size_t i=0;i<controls.size();++i)
+        {
+            const auto& c=controls[i];const auto& old=(*current)[i];
+            if(c.mesh!=old.mesh||c.target!=old.target||!std::isfinite(c.weight)||c.weight<0.F||c.weight>1.F)
+                throw std::runtime_error("Identity controls must match the authored catalog and use finite values in [0,1].");
+            if(c.weight!=0.F)shapes.push_back({{"mesh",c.mesh},{"target",c.target},{"weight",c.weight}});
+        }
+        if(shapes.size()>16)throw std::runtime_error("A saved identity profile supports at most 16 active shapes.");
+        if(controls==*current)throw std::runtime_error("Identity controls are unchanged.");
+        auto doc=nlohmann::ordered_json::parse(source_->project_bytes);auto& actor=doc.at("character");
+        auto old_link=actor.contains("identity_profile")?std::optional<nlohmann::json>{actor.at("identity_profile")}:std::nullopt;
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        std::string next_hash;fs::path destination;
+        std::unique_ptr<DescriptorWriteSlot> revision_slot;
+        struct Rollback{fs::path path;bool remove=false;~Rollback(){if(remove){std::error_code ec;fs::remove(path,ec);}}} generated;
+        if(shapes.empty())actor.erase("identity_profile");
+        else
+        {
+            const nlohmann::ordered_json profile{{"version",1},{"asset_sha256",project_.character_runtime_sha256},{"shapes",shapes}};
+            const auto bytes=profile.dump(2)+'\n';next_hash=picosha2::hash256_hex_string(bytes.begin(),bytes.end());
+            destination=root/("character-identity-"+next_hash+".json");
+            actor["identity_profile"]={{"path",destination.filename().generic_string()},{"sha256",next_hash}};
+            revision_slot=std::make_unique<DescriptorWriteSlot>(destination);
+            generated.path=destination;
+            if(fs::symlink_status(destination).type()!=fs::file_type::not_found)
+            {
+                if(fs::symlink_status(destination).type()!=fs::file_type::regular||fs::file_size(destination)!=bytes.size()||ReadNativeSourceFile(destination)!=bytes)
+                    throw std::runtime_error("Identity revision path has unrelated content.");
+            }
+            else
+            {
+                std::ofstream out(revision_slot->Pending(),std::ios::binary|std::ios::trunc);
+                out.write(bytes.data(),static_cast<std::streamsize>(bytes.size()));out.close();
+                if(!out)throw std::runtime_error("Could not stage identity revision.");
+                fs::rename(revision_slot->Pending(),destination);generated.remove=true;
+            }
+        }
+        auto next=PublishVerifiedDescriptor(doc.dump(2)+'\n',error,[&](const NativeProject& candidate,std::string& diagnostic){
+            if(!candidate.character||candidate.character_runtime_sha256!=project_.character_runtime_sha256||
+                candidate.character_material_sha256!=project_.character_material_sha256||
+                candidate.character->face_width_identity!=project_.character->face_width_identity||
+                candidate.character->appearance_identity!=project_.character->appearance_identity||candidate.character_identity_sha256!=next_hash)
+            {diagnostic="Signed character or identity changed while preparing the revision.";return false;}
+            if(prepare&&!prepare(candidate,diagnostic))return false;
+            if(old_link)IdentityProfileBytes(root,*old_link);
+            if(!next_hash.empty())IdentityProfileBytes(root,actor.at("identity_profile"));
+            return true;
+        });
+        if(next)generated.remove=false;
+        return next;
+    }
+    catch(const std::exception& e){error=e.what();return std::nullopt;}
 }
 
 std::optional<NativeEditSession> NativeEditSession::ConfigureCharacterPoseExposure(int hz,
