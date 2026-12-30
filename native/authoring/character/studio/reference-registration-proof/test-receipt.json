@@ -1,0 +1,41 @@
+{
+  "source_sha256": "639574e67d04491838e006dceac9ed0b871845fbe5a44028383725044ddceb5d",
+  "negative": {
+    "existing_studio_drift": "Guide anchor registration stale or misaligned: front",
+    "guide_manual_transform": "Guide anchor registration stale or misaligned: front",
+    "camera_changed": "Camera changed; reapply registration: quarter",
+    "guide_visible_render": "Missing/private guide is not a render-hidden unpacked IMAGE: front",
+    "private_file_changed": "Private image bytes changed: front",
+    "duplicate_selected_mesh": "Distinct explicit head and hair lists required",
+    "hidden_selected_mesh": "Selected artist mesh must be visible to actual evaluated viewport: MOCK_source_skin_sphere"
+  },
+  "selected_volume_witness": {
+    "scene": "Fate Authoring Sample - MOCK ONLY",
+    "frame": 1.0,
+    "geometry": {
+      "MOCK_source_hair_sphere": {
+        "raw_source_sha256": "f993b8a153206d1883fe088a68b54f88f5d1663c1cdf8aead3b474c24253b874",
+        "evaluated_world_geometry_sha256": "141852eb767003468a39bceb92c0b7b0ea35c00114ec8ba3100d39b72bb3ed40",
+        "vertices": 114,
+        "faces": 128,
+        "shape_key_values": {},
+        "rig_pose": {},
+        "modifiers": []
+      },
+      "MOCK_source_skin_sphere": {
+        "raw_source_sha256": "b5d5c04ea1a2f62ede483af018794a5130b0692fefe5f142f79336188a769d20",
+        "evaluated_world_geometry_sha256": "037aeeca93599ea114a20d9470d5a67ed042121ce62575e45be393b601241c22",
+        "vertices": 114,
+        "faces": 128,
+        "shape_key_values": {
+          "Basis": 0.0,
+          "Mock_AuthoredBlink": 0.0
+        },
+        "rig_pose": {},
+        "modifiers": []
+      }
+    }
+  },
+  "synthetic_pixels_only": true,
+  "artist_acceptance": false
+}

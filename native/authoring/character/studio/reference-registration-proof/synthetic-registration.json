@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "anchor_meaning": "visible_outer_hair_crown",
+  "views": {
+    "front": {
+      "image": "guides/front.png",
+      "sha256": "7af2f9d4e5bae5b2551e531da62d019c898b7a2f7879cc94a87dd4c168e9ac68",
+      "size": [
+        64,
+        64
+      ],
+      "crown_px": [
+        30,
+        9
+      ],
+      "menton_px": [
+        31,
+        51
+      ]
+    },
+    "quarter": {
+      "image": "guides/quarter.png",
+      "sha256": "f53415eb61253a202d564f21501a5c6f676b54a0c001b891e14facf1b950d0ad",
+      "size": [
+        64,
+        64
+      ],
+      "crown_px": [
+        29,
+        10
+      ],
+      "menton_px": [
+        32,
+        50
+      ]
+    },
+    "profile": {
+      "image": "guides/profile.png",
+      "sha256": "d7e8d8aef53df2ab07797fcc31f15391f68db655e1f7d49d0781c6b405fd188d",
+      "size": [
+        64,
+        64
+      ],
+      "crown_px": [
+        28,
+        11
+      ],
+      "menton_px": [
+        33,
+        49
+      ]
+    }
+  }
+}

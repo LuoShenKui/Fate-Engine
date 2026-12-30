@@ -1,0 +1,24 @@
+{
+  "scope": "actual original private Studio calibration and source witness, no art acceptance",
+  "original_source_sha256": "f5875c908d05d873cd663eb70598b8a70a39725280ff0a867556aea913c49d52",
+  "private_reference_sha256": "f28f73219b6a887c505e9cf4f4090b6996ad31fa001ab2880c38356c977bb324",
+  "actual_original_calibration_receipt_sha256": "862c2dbfcb53253afd9b926293bca51c6770d0d219248f81710551b154d616a6",
+  "source_unchanged": true,
+  "initial_max_calibrated_anchor_residual_m": 2.8383146322141783e-07,
+  "menton_drift_after_move_12mm": [
+    0.011999675478546745,
+    0.01199983823502171,
+    0.011999716167665486
+  ],
+  "restored_max_anchor_residual_m": 2.8383146322141783e-07,
+  "head_object_count": 16,
+  "hair_object_count": 23,
+  "actual_helper_reapply_exact": true,
+  "actual_helper_source_unchanged": true,
+  "actual_private_helper_receipt_sha256": "a56f422dff63f3ecff5952ca93bb078e6f67b8fa1c93f9dc15a7f2f28696443c",
+  "actual_stale_anchor_refusal": "Guide anchor registration stale or misaligned: front",
+  "private_pixels_or_pixel_coordinates_published": false,
+  "native_accepted": false,
+  "art_accepted": false,
+  "actual_matched_render_pending": true
+}
