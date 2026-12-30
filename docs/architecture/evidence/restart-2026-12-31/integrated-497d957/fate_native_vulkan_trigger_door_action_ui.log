@@ -1,0 +1,45 @@
+224/224 Testing: fate_native_vulkan_trigger_door_action_ui
+224/224 Test: fate_native_vulkan_trigger_door_action_ui
+Command: "<redacted-absolute-path>" "-B" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>" "--actions-ui"
+Directory: <redacted-absolute-path>
+"fate_native_vulkan_trigger_door_action_ui" start time: Dec 30 12:36 PST
+Output:
+----------------------------------------------------------
+Actual SDL/ImGui install, add draft, typed ID/center/extents, wireframe, Apply, toggle, Undo/Redo, remove, Save, cold reopen and EditorExport PASS
+Fate bundle verified 10 file hashes and the exact project dependency closure.
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).
+Brick fate.door.basic@0.1.1 locked=true
+Brick fate.door.basic@0.1.1 locked=false
+Brick fate.trigger_zone.basic@0.1.0
+Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+Fate Native Room GPU bootstrap started.
+Actual renderer: Vulkan
+Vulkan offscreen rendering; no desktop swap chain.
+Fate Anime Ramp profile: fate.anime.programmable-cel
+NativeParallelActorPrepare,serial
+NativeTriggerZone,zone_ui,enter,0
+NativeTriggerDoorAction,zone_ui,OnEnter,side_door,OnUsed
+NativeTriggerZone,zone_ui,leave,0
+NativeTriggerDoorAction,zone_ui,OnLeave,side_door,OnUsed
+Opening door 0 left 1 sibling collision bodies closed.
+Door OnUsed open/close produced finite spatial PCM; denied or restored state did not play a cue.
+Door 1 interaction changed only its own kernel state and Jolt collider; restored independently.
+GPU readback verified the GLB floor and open gap pixels.
+GPU readback matched two Fate Anime Ramp bands and verified the outline toggle.
+Closed and open door poses verified by GPU pixels and Jolt passage queries.
+Player jumped, stopped at the closed door, then passed it after opening.
+Perspective GPU readback verified the tracked player.
+ozz-animation sampled, blended, and propagated the joint pose.
+Recast/Detour found a route around the gap.
+miniaudio produced a finite, nonzero stereo PCM mix.
+Jolt collision probe settled on the floor.
+GPU smoke test submitted 132 frames.
+Fate Native Room GPU bootstrap exited cleanly.
+Editor-authoring API composed a signed Door interaction; relocated shipping player executed both edges.
+<end of output>
+Test time =   6.72 sec
+----------------------------------------------------------
+Test Passed.
+"fate_native_vulkan_trigger_door_action_ui" end time: Dec 30 12:36 PST
+"fate_native_vulkan_trigger_door_action_ui" time elapsed: 00:00:06
+----------------------------------------------------------

@@ -1,0 +1,92 @@
+214/224 Testing: fate_native_original_presented_body_geometry
+214/224 Test: fate_native_original_presented_body_geometry
+Command: "<redacted-absolute-path>" "-B" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>" "--player" "<redacted-absolute-path>"
+Directory: <redacted-absolute-path>
+"fate_native_original_presented_body_geometry" start time: Dec 30 12:35 PST
+Output:
+----------------------------------------------------------
+Private presented-body QA evidence directory: <redacted-absolute-path>
+Blender 4.3.2
+{
+  "held_adjacent_frame_pairs": [
+    [
+      0,
+      1
+    ],
+    [
+      10,
+      11
+    ],
+    [
+      11,
+      12
+    ],
+    [
+      12,
+      13
+    ],
+    [
+      13,
+      14
+    ],
+    [
+      15,
+      16
+    ],
+    [
+      145,
+      146
+    ],
+    [
+      146,
+      147
+    ],
+    [
+      147,
+      148
+    ]
+  ],
+  "live_blended_frames": [
+    0,
+    1,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    26,
+    40,
+    49,
+    60,
+    71,
+    82,
+    144,
+    145,
+    146,
+    147,
+    148,
+    155,
+    167
+  ],
+  "whole_body_diagnostic": {
+    "maxima": {
+      "confirmed_all_body_penetration_pairs": 0,
+      "inverse_all_body_triangles": 0,
+      "low_area_all_body_triangles": 0,
+      "degenerate_all_body_triangles": 0,
+      "invalid_transport_all_body_triangles": 0,
+      "inverse_nonarm_triangles": 0
+    },
+    "absolute_defect_free": true
+  }
+}
+Actual final presented native body geometry PASS; this is not artistic approval.
+<end of output>
+Test time =  35.31 sec
+----------------------------------------------------------
+Test Passed.
+"fate_native_original_presented_body_geometry" end time: Dec 30 12:35 PST
+"fate_native_original_presented_body_geometry" time elapsed: 00:00:35
+----------------------------------------------------------

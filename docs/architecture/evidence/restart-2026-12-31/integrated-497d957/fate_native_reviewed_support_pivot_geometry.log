@@ -1,0 +1,20 @@
+76/224 Testing: fate_native_reviewed_support_pivot_geometry
+76/224 Test: fate_native_reviewed_support_pivot_geometry
+Command: "<redacted-absolute-path>" "<redacted-absolute-path>"
+Directory: <redacted-absolute-path>
+"fate_native_reviewed_support_pivot_geometry" start time: Dec 30 12:39 PST
+Output:
+----------------------------------------------------------
+Controlled rolling contact corrected residual 0 mm; beyond cap same toe residual 20 mm (>12 mm gate)
+v03 actual authored phases/landmark offsets, unchanged root curve, rolling migration vs measurable real drift and caps PASS
+12Hz exposed phase controls pivot; actual named landmark basis, immutable flight/root/orientation and strict cap PASS
+12Hz exposed phase controls pivot; actual named landmark basis, immutable flight/root/orientation and strict cap PASS
+Actual signed cooked GLB dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9 named foot rigid material geometry and malformed contracts PASS; no gait admitted
+Real native Project in-memory reviewed schema positive and negative cases PASS; original descriptor exact
+<end of output>
+Test time =   0.53 sec
+----------------------------------------------------------
+Test Passed.
+"fate_native_reviewed_support_pivot_geometry" end time: Dec 30 12:39 PST
+"fate_native_reviewed_support_pivot_geometry" time elapsed: 00:00:00
+----------------------------------------------------------
