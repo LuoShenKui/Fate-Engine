@@ -22,6 +22,7 @@ struct SceneGeometry;
 
 class SceneRenderer
 {
+    friend class NativeReviewedSoleTrace; // Editor-only exact final published pose/actor transform diagnostic.
     friend class NativePresentedBodySkinAudit; // Editor-only read-only diagnostic; no runtime work.
 public:
     SceneRenderer() = default;

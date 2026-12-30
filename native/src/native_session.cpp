@@ -64,6 +64,7 @@
 #ifdef FATE_NATIVE_EDITOR
 #include "editor_imgui_renderer.h"
 #include "native_presented_body_skin_audit.h"
+#include "native_reviewed_sole_trace.h"
 #endif
 
 int RunNativeSession(
@@ -302,6 +303,17 @@ int RunNativeSession(
         {std::cerr<<"Presented body QA requires actual original 168-frame sole smoke and exact loaded source.\n";return EXIT_FAILURE;}
         try{presented_skin=std::make_unique<NativePresentedBodySkinAudit>(*project,*presented_skin_source,output);}
         catch(const std::exception& error){std::cerr<<"Presented body QA setup failed: "<<error.what()<<'\n';return EXIT_FAILURE;}
+    }
+    std::unique_ptr<NativeReviewedSoleTrace> reviewed_sole;
+    if(const auto* value=std::getenv(NativeReviewedSoleTrace::environment))
+    {
+        if(std::string_view(value)!="1"||!original_gait_probe||idle_air_probe||hem_settling_probe||
+            idle_orbit_probe||street_sprint_mode||npc_capture_mode||compare_flag||
+            std::getenv("FATE_NATIVE_SMOKE_STREET_CAMERA_MORPH")||std::getenv("FATE_NATIVE_SMOKE_STREET_FACE_LAYERS")||
+            std::getenv("FATE_NATIVE_SMOKE_STREET_MOODS")||!presented_skin_source||!project||!project->character_binds_player)
+        {std::cerr<<"Reviewed sole trace requires actual original 168-frame signed player sole smoke; no alternate geometry.\n";return EXIT_FAILURE;}
+        try{reviewed_sole=std::make_unique<NativeReviewedSoleTrace>(*project,*presented_skin_source);}
+        catch(const std::exception& error){std::cerr<<"Reviewed sole trace setup failed: "<<error.what()<<'\n';return EXIT_FAILURE;}
     }
 #else
     (void)presented_skin_source;
@@ -1212,6 +1224,9 @@ int RunNativeSession(
             const auto preparation_start=frame_cost.Start();
             if (renderer)
             {
+#ifdef FATE_NATIVE_EDITOR
+                NativeReviewedSoleTrace::FrameInput reviewed_frame;
+#endif
                 // Capture actor-keyed physical state once after the fixed
                 // update, before launching any presentation preparation.
                 const auto physical_frame=NativeActorFrameInputs::Capture(actor_states,physics,player_actor,
@@ -1727,6 +1742,14 @@ int RunNativeSession(
                                 const float rebase=std::min(.18F,support_unexposed_travel+.015F);
                                 const auto timing=held_support ?
                                     std::optional{HeldSupportTiming{actor_delta,authored_publication}} : std::nullopt;
+#ifdef FATE_NATIVE_EDITOR
+                                if(reviewed_sole)
+                                {
+                                    reviewed_frame.support_evaluated=true;
+                                    reviewed_frame.discontinuity=discontinuity;
+                                    reviewed_frame.eligible=eligible;
+                                }
+#endif
                                 corrected_display_pose.assign(displayed_base_pose.begin(),displayed_base_pose.end());
                                 const auto apply_support=[&](std::size_t side) {
                                     std::function<bool(std::span<const CharacterMatrix>)> accepts_pose;
@@ -1789,6 +1812,9 @@ int RunNativeSession(
                                 };
                                 const bool left=apply_support(0);
                                 const bool right=apply_support(1);
+#ifdef FATE_NATIVE_EDITOR
+                                if(reviewed_sole)reviewed_frame.applied={left,right};
+#endif
                                 std::span<const CharacterMatrix> presented=corrected_display_pose;
                                 const bool ordinary_move= !discontinuity && measured.grounded && !primary_input->sprint_applied &&
                                     motion.State()==CharacterMotionState::Moving &&
@@ -2651,6 +2677,23 @@ int RunNativeSession(
                 if(presented_skin&&physics_ok)
                     physics_ok=presented_skin->Capture(*renderer,static_cast<unsigned>(preview_frames),
                         static_cast<unsigned>(motion.State()),motion.BlendWeights(),physics.ReadPlayerMotion().grounded);
+                if(reviewed_sole&&physics_ok)
+                {
+                    if(!primary_input){physics_ok=false;return;}
+                    reviewed_frame.frame=static_cast<unsigned>(preview_frames);
+                    reviewed_frame.live=motion.WalkPoseSample();
+                    reviewed_frame.shown=displayed_walk_sample;
+                    reviewed_frame.motion_state=motion.State();
+                    reviewed_frame.display_dt=actor_delta;
+                    reviewed_frame.speed=std::hypot(primary_input->motion.world_x,primary_input->motion.world_z);
+                    reviewed_frame.grounded=primary_input->motion.grounded;
+                    reviewed_frame.sprint_applied=primary_input->sprint_applied;
+                    reviewed_frame.turn_step_active=turn_step_active;
+                    reviewed_frame.hitstop=actor_frame_time.held;
+                    reviewed_frame.published=authored_publication;
+                    reviewed_frame.actor_feet=primary_input->feet;
+                    physics_ok=reviewed_sole->Capture(*renderer,physics,reviewed_frame);
+                }
 #endif
                 frame_cost.Prepare(preparation_start);
                 const auto submit_start=frame_cost.Start();
@@ -3533,6 +3576,7 @@ int RunNativeSession(
     }
 #ifdef FATE_NATIVE_EDITOR
     if(presented_skin&&!presented_skin->Finish(static_cast<unsigned>(preview_frames)))return EXIT_FAILURE;
+    if(reviewed_sole&&!reviewed_sole->Finish(static_cast<unsigned>(preview_frames)))return EXIT_FAILURE;
 #endif
     std::cout << "Fate Native Room GPU bootstrap exited cleanly.\n";
     return EXIT_SUCCESS;

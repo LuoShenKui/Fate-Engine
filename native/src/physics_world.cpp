@@ -178,6 +178,23 @@ bool PhysicsWorld::SetDoorPose(const DoorPose& pose, std::size_t door)
     return true;
 }
 
+std::optional<PhysicsWorld::GroundSurface> PhysicsWorld::ReadGroundSurfaceAt(const std::array<float,3>& p) const
+{
+    if(!std::ranges::all_of(p,[](float v){return std::isfinite(v);}))return {};
+    // Ray starts slightly above the actual visual point so shallow
+    // penetration is measurable, not hidden by starting inside the floor.
+    const JPH::RRayCast ray(JPH::RVec3(p[0],p[1]+.12F,p[2]),JPH::Vec3(0,-.62F,0));
+    JPH::RayCastResult hit;
+    if(!system_.GetNarrowPhaseQuery().CastRay(ray,hit))return {};
+    const JPH::BodyLockRead lock(system_.GetBodyLockInterface(),hit.mBodyID);
+    if(!lock.Succeeded()||!lock.GetBody().IsStatic())return {};
+    const auto point=ray.GetPointOnRay(hit.mFraction);
+    const auto normal=lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2,point);
+    if(!std::isfinite(point.GetY())||!std::isfinite(normal.GetX())||
+        !std::isfinite(normal.GetY())||!std::isfinite(normal.GetZ())||normal.GetY()<.7F)return {};
+    return GroundSurface{static_cast<float>(point.GetY()),{normal.GetX(),normal.GetY(),normal.GetZ()}};
+}
+
 bool PhysicsWorld::DoorBlocksPassage(const std::array<float, 3>& hinge, std::size_t door) const
 {
     const JPH::RRayCast ray(JPH::RVec3(hinge[0] + door_half_size[0], hinge[1] + door_half_size[1], hinge[2] + 1),

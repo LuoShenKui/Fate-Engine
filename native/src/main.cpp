@@ -19,6 +19,7 @@
 #ifdef FATE_NATIVE_EDITOR
 #include "editor_play.h"
 #include "native_presented_body_skin_audit.h"
+#include "native_reviewed_sole_trace.h"
 int RunNativeEditor(const char* path);
 #endif
 
@@ -157,10 +158,14 @@ int Run(int argc, char** argv, Receipt* receipt)
     NativeProjectSource* presented_skin_source=nullptr;
 #ifdef FATE_NATIVE_EDITOR
     std::optional<NativeProjectSource> presented_skin_loaded_source;
-    if(std::getenv(NativePresentedBodySkinAudit::environment))
+    const bool reviewed_sole_requested=std::getenv(NativeReviewedSoleTrace::environment)!=nullptr;
+    if(std::getenv(NativePresentedBodySkinAudit::environment)||reviewed_sole_requested)
     {
         if(!headless_smoke||bundle||!project_mode)
-        {std::cerr<<"Presented body QA requires editor executable --smoke-project-headless signed Project.\n";return EXIT_FAILURE;}
+        {
+            std::cerr<<(reviewed_sole_requested?"Reviewed sole QA":"Presented body QA")
+                <<" requires editor executable --smoke-project-headless signed Project.\n";return EXIT_FAILURE;
+        }
         presented_skin_source=&presented_skin_loaded_source.emplace();
     }
 #endif

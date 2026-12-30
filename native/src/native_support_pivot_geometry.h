@@ -9,8 +9,13 @@
 // The artist provides ankle-rest-local meters, never a Blender vertex index:
 // GLB export may split or reorder vertices. Resolve to actual indexed,
 // rigidly ankle-weighted vertices on the exact signed material/rig.
+struct ReviewedSupportRigidMarker
+{
+    std::size_t primitive{};
+    std::uint32_t vertex{};
+};
 inline bool ValidateReviewedSupportPivotGeometry(const SkinnedCharacter& rig,std::uint32_t ankle,
-    const ReviewedSupportContactPivot& pivot)
+    const ReviewedSupportContactPivot& pivot,std::array<ReviewedSupportRigidMarker,3>* resolved=nullptr)
 {
     if(!ValidReviewedSupportContactPivot(pivot)||ankle>=rig.bind_world.size()||
         ankle>=rig.node_names.size()||rig.node_names[ankle].empty()||
@@ -36,8 +41,10 @@ inline bool ValidateReviewedSupportPivotGeometry(const SkinnedCharacter& rig,std
         forward(expected[2])-forward(expected[0])<=.35F))return false;
     float lowest=std::numeric_limits<float>::infinity();
     std::array<bool,3> found{};
-    for(const auto& primitive:rig.primitives)
+    std::array<ReviewedSupportRigidMarker,3> markers{};
+    for(std::size_t primitive_index=0;primitive_index<rig.primitives.size();++primitive_index)
     {
+        const auto& primitive=rig.primitives[primitive_index];
         if(primitive.material!=material_index)continue;
         if(primitive.skin>=rig.skins.size()||primitive.vertex_stream>=rig.vertex_streams.size())return false;
         const auto& palette=rig.skins[primitive.skin];const auto& vertices=rig.vertex_streams[primitive.vertex_stream];
@@ -65,14 +72,18 @@ inline bool ValidateReviewedSupportPivotGeometry(const SkinnedCharacter& rig,std
             if(!model)return false;
             lowest=std::min(lowest,(*model)[1]);
             for(unsigned i=0;i<3;++i)
-                if(distance(*local,pivot.landmarks[i])<=.0005F&&distance(*model,expected[i])<=.0005F)
-                    found[i]=true;
+                if(!found[i]&&distance(*local,pivot.landmarks[i])<=.0005F&&distance(*model,expected[i])<=.0005F)
+                {
+                    found[i]=true;markers[i]={primitive_index,index};
+                }
         }
     }
     // Reject material lookalikes, arbitrary local points, and high ankle
     // vertices. The accepted point is a rigid sole landmark within 0.5mm.
     if(!std::isfinite(lowest)||!std::ranges::all_of(found,[](bool v){return v;}))return false;
-    return std::ranges::all_of(expected,[&](SupportPoint p){return p[1]>=lowest-.0005F&&p[1]<=lowest+.025F;});
+    if(!std::ranges::all_of(expected,[&](SupportPoint p){return p[1]>=lowest-.0005F&&p[1]<=lowest+.025F;}))return false;
+    if(resolved)*resolved=markers;
+    return true;
 }
 
 inline ReviewedSupportContactPivot ParseReviewedSupportPivot(const nlohmann::json& value,

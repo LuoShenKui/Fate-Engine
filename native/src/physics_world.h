@@ -107,6 +107,11 @@ public:
     float CameraPeerFraction(const std::array<float,3>& focus,const std::array<float,3>& boom) const;
     bool HasCameraPeer() const { return player_ && navigator_; }
     bool DoorBlocksPassage(const std::array<float, 3>& hinge, std::size_t door = 0) const;
+    // Read actual static upward surface beneath a presented world point;
+    // no guessed capsule-feet padding, no mutation or contact refresh.
+    struct GroundSurface {float y;std::array<float,3> normal;};
+    std::optional<GroundSurface> ReadGroundSurfaceAt(const std::array<float,3>& world_point) const;
+
 
 private:
     struct JoltRegistration
