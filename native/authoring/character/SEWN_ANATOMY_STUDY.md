@@ -115,3 +115,35 @@ full 243 face +9 body +81 combined extra actual state gate is implemented
 as explicit `--extended` only after first source passes; actual old
 blink coverage/depth also checked in matched DCC neutral states. Source
 must fix bridge compression coherently without lowering .15 gate.
+
+### A05 separate deliberate support-band correction — source pending actual proof
+
+Read-only actual A04 source diagnosis with `diagnose_original_v3_sewn_bridge_area.py`
+localized all five compressed triangles (9593, 9595, 9596, 9597, 9598)
+to the positive rear-lateral JawShoulder↔ChinNeckTurn bridge span,
+source ordinals 22–26, rest vertical spacing about5mm. Actual shape-only
+area ratios .830–.836, actual `head_other` pose-only .248–.286, combined
+ChinLength+pose .085–.136. Old artist Head weight steep .86→.60 and
+actual original ChinLength morph factor .86→.55 across this shortest
+support span compress the sewn surface in the compound pose. No actual
+self crossing or lost seam coincidence occurred, so change only the
+coherent support band, not new geometry/rest face/neck attachment or
+area threshold.
+
+`face_sewn_anatomy_v2_support.json` is a separate source cage copy
+(A04 SHA `78531e699de3acb1cb7fff3e4341f4d34de7d9d8bf341b35a4972939d8aae4e3`
+unchanged). All artist rest landmark positions, loop counts, original
+source boundary positions and original boundary semantic weights/morph
+rows exact unchanged. Artist Head weight envelope from upper existing
+Head1 to lower existing Neck1 becomes 1→.80→.64→.28→0 with corresponding
+actual source head morph interpolation 1→.80→.64→.28→0, replacing
+1→.86→.60→.20→0 weights and 1→.86→.55→.15→0 head morph. Existing body
+morph interpolation unchanged. Both material-role semantic duplicate
+rows still identical at actual f32; no special triangle exclusions, same
+.15 minimum area/orientation gate. This is one deliberate artist band
+support adjustment following actual compound area localization.
+
+A05 source cage SHA `b773fd466a8d35d441153e216c430e809f5d6ad9852b02c8cfbf1fed8ee8`.
+Actual bake, first108+15 source gate and (only if first passes) full
+extended243+9+81 source gate still pending. Actual DCC profile/front/45
+visual separate, no native or signature/default admission.
