@@ -1,0 +1,3496 @@
+{
+  "actual_signed_character_sha256": "f00f14308bc02bf7640dcd1cba3369457b0bbb964d5d88312bd5d15d785422f1",
+  "signed_variant_inputs": {
+    "baseline": {
+      "project_sha256": "8f3dd444a0dd81fabb98ae482856447095bb3ec0575dbc35bd0ffd0b66752c40",
+      "motion_sha256": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64"
+    },
+    "v1": {
+      "project_sha256": "5f0053fc996def3490eb743274bd614cb42cd19e0f040e0ff6b756eb1b07a8e1",
+      "motion_sha256": "7cb582b53e320ee75229b0891a51a99c2c8b8698c5228f878d226841e16dfc48"
+    },
+    "v2": {
+      "project_sha256": "53ea086e5318d7ea222ce3b14ea6e939e3ae2a4d12a9a26ff99d30965213cf68",
+      "motion_sha256": "4b726fb6971bd463585fc131b5003bf6c5eae3abca92ddb4cb913e501fca175a"
+    }
+  },
+  "native_pose_dump_sha256": {
+    "baseline": "055e2fc61802fb54a9b3a60472c89bca789bbc6702ce2011a4e383d7dd4107c1",
+    "v1": "2c9c6199a179404f8068c2fa3cf1586f97ee45e221b7bbe75644672f1e5ae16d",
+    "v2": "2623a01dbd7f625ae9790b45cdf2f70f350e6f46ae863ead7eda1b25fd4c1ce7"
+  },
+  "source": "actual native Ozz / SkinPosition, 33 pure Move samples (authored key and midpoint)",
+  "body_vertices": 6982,
+  "body_triangles": 4964,
+  "arm_influenced_triangles": 2160,
+  "rest_degenerate_triangles": 0,
+  "adjacency_weld_tolerance_m": 1e-06,
+  "proper_crossing_tolerance_m": 1e-06,
+  "variants": {
+    "baseline": {
+      "absolute_no_confirmed_arm_geometry_defect": true,
+      "no_new_confirmed_arm_geometry_defect": true,
+      "maxima": {
+        "nonadjacent_all_body_pairs": 1,
+        "nonadjacent_arm_pairs": 0,
+        "confirmed_arm_penetration_pairs": 0,
+        "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+        "inverse_arm_triangles": 0,
+        "low_area_arm_triangles": 0,
+        "degenerate_arm_triangles": 0,
+        "invalid_transport_arm_triangles": 0
+      },
+      "max_new_confirmed_arm_penetration_pairs": 0,
+      "max_new_inverse_arm_triangles": 0,
+      "samples": [
+        {
+          "index": 0,
+          "phase": 0.0,
+          "adjacent_or_welded_excluded": 362,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5769403234510049,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 1,
+          "phase": 0.03125,
+          "adjacent_or_welded_excluded": 345,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5994613920255598,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 2,
+          "phase": 0.0625,
+          "adjacent_or_welded_excluded": 368,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6212807420999581,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 3,
+          "phase": 0.09375,
+          "adjacent_or_welded_excluded": 389,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6791898543719093,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 4,
+          "phase": 0.125,
+          "adjacent_or_welded_excluded": 370,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.7307609827165779,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 5,
+          "phase": 0.15625,
+          "adjacent_or_welded_excluded": 363,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.7961496159093605,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 6,
+          "phase": 0.1875,
+          "adjacent_or_welded_excluded": 392,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8479796387509027,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 7,
+          "phase": 0.21875,
+          "adjacent_or_welded_excluded": 394,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8941352990206637,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 8,
+          "phase": 0.25,
+          "adjacent_or_welded_excluded": 365,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.9273864941501226,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 9,
+          "phase": 0.28125,
+          "adjacent_or_welded_excluded": 380,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8943473037120736,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 10,
+          "phase": 0.3125,
+          "adjacent_or_welded_excluded": 353,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8478227655330346,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 11,
+          "phase": 0.34375,
+          "adjacent_or_welded_excluded": 356,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.7952748303283224,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 12,
+          "phase": 0.375,
+          "adjacent_or_welded_excluded": 380,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.728951018585189,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 13,
+          "phase": 0.40625,
+          "adjacent_or_welded_excluded": 374,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6766534815663073,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 14,
+          "phase": 0.4375,
+          "adjacent_or_welded_excluded": 368,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6179433025614139,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 15,
+          "phase": 0.46875,
+          "adjacent_or_welded_excluded": 346,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5957910346066208,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 16,
+          "phase": 0.5,
+          "adjacent_or_welded_excluded": 355,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5729673505418604,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 17,
+          "phase": 0.53125,
+          "adjacent_or_welded_excluded": 359,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.595775550495953,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 18,
+          "phase": 0.5625,
+          "adjacent_or_welded_excluded": 360,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6178920640395992,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 19,
+          "phase": 0.59375,
+          "adjacent_or_welded_excluded": 357,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6766147048426562,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 20,
+          "phase": 0.625,
+          "adjacent_or_welded_excluded": 374,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.7289170423258334,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 21,
+          "phase": 0.65625,
+          "adjacent_or_welded_excluded": 376,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.795274310292584,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 22,
+          "phase": 0.6875,
+          "adjacent_or_welded_excluded": 395,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8477704220356223,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 23,
+          "phase": 0.71875,
+          "adjacent_or_welded_excluded": 373,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8943236144878688,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 24,
+          "phase": 0.75,
+          "adjacent_or_welded_excluded": 396,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.9274001460651212,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 25,
+          "phase": 0.78125,
+          "adjacent_or_welded_excluded": 361,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8941150258717564,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 26,
+          "phase": 0.8125,
+          "adjacent_or_welded_excluded": 401,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8480054913599451,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 27,
+          "phase": 0.84375,
+          "adjacent_or_welded_excluded": 363,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.7961749655302602,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 28,
+          "phase": 0.875,
+          "adjacent_or_welded_excluded": 358,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.7307883395361505,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 29,
+          "phase": 0.90625,
+          "adjacent_or_welded_excluded": 357,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6792074408723151,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 30,
+          "phase": 0.9375,
+          "adjacent_or_welded_excluded": 373,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6213265691760687,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 31,
+          "phase": 0.96875,
+          "adjacent_or_welded_excluded": 386,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5994534560355432,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 32,
+          "phase": 1.0,
+          "adjacent_or_welded_excluded": 362,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5769403234510049,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        }
+      ],
+      "same_phase_differences": [
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.0
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.03125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.0625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.09375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.15625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.1875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.21875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.25
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.28125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.3125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.34375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.40625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.4375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.46875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.5
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.53125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.5625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.59375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.65625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.6875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.71875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.75
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.78125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.8125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.84375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.90625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.9375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.96875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 1.0
+        }
+      ]
+    },
+    "v1": {
+      "absolute_no_confirmed_arm_geometry_defect": false,
+      "no_new_confirmed_arm_geometry_defect": false,
+      "maxima": {
+        "nonadjacent_all_body_pairs": 1,
+        "nonadjacent_arm_pairs": 0,
+        "confirmed_arm_penetration_pairs": 0,
+        "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+        "inverse_arm_triangles": 1,
+        "low_area_arm_triangles": 0,
+        "degenerate_arm_triangles": 0,
+        "invalid_transport_arm_triangles": 0
+      },
+      "max_new_confirmed_arm_penetration_pairs": 0,
+      "max_new_inverse_arm_triangles": 1,
+      "samples": [
+        {
+          "index": 0,
+          "phase": 0.0,
+          "adjacent_or_welded_excluded": 362,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5769403234510049,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 1,
+          "phase": 0.03125,
+          "adjacent_or_welded_excluded": 345,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5994613920255598,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 2,
+          "phase": 0.0625,
+          "adjacent_or_welded_excluded": 368,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6212807420999581,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 3,
+          "phase": 0.09375,
+          "adjacent_or_welded_excluded": 389,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6791898543719093,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 4,
+          "phase": 0.125,
+          "adjacent_or_welded_excluded": 370,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.7307609827165779,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 5,
+          "phase": 0.15625,
+          "adjacent_or_welded_excluded": 362,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5493558031834932,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 6,
+          "phase": 0.1875,
+          "adjacent_or_welded_excluded": 391,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.3239665793282589,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 7,
+          "phase": 0.21875,
+          "adjacent_or_welded_excluded": 386,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.11556067801043922,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 8,
+          "phase": 0.25,
+          "adjacent_or_welded_excluded": 361,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 1,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.06434113605061008,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {
+            "left-upperarm": 1
+          }
+        },
+        {
+          "index": 9,
+          "phase": 0.28125,
+          "adjacent_or_welded_excluded": 368,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.3634205390866961,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 10,
+          "phase": 0.3125,
+          "adjacent_or_welded_excluded": 363,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.4884511632617853,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 11,
+          "phase": 0.34375,
+          "adjacent_or_welded_excluded": 374,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6199569046329506,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 12,
+          "phase": 0.375,
+          "adjacent_or_welded_excluded": 363,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.7289500072421189,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 13,
+          "phase": 0.40625,
+          "adjacent_or_welded_excluded": 391,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6766475555317029,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 14,
+          "phase": 0.4375,
+          "adjacent_or_welded_excluded": 390,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6179468478640161,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 15,
+          "phase": 0.46875,
+          "adjacent_or_welded_excluded": 355,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5957943788495118,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 16,
+          "phase": 0.5,
+          "adjacent_or_welded_excluded": 350,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5729758591101616,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 17,
+          "phase": 0.53125,
+          "adjacent_or_welded_excluded": 359,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.595775550495953,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 18,
+          "phase": 0.5625,
+          "adjacent_or_welded_excluded": 360,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6178920640395992,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 19,
+          "phase": 0.59375,
+          "adjacent_or_welded_excluded": 357,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6766147048426562,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 20,
+          "phase": 0.625,
+          "adjacent_or_welded_excluded": 374,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.7289170423258334,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 21,
+          "phase": 0.65625,
+          "adjacent_or_welded_excluded": 376,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.795274310292584,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 22,
+          "phase": 0.6875,
+          "adjacent_or_welded_excluded": 395,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8477704220356223,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 23,
+          "phase": 0.71875,
+          "adjacent_or_welded_excluded": 373,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8943236144878688,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 24,
+          "phase": 0.75,
+          "adjacent_or_welded_excluded": 396,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.9274001460651212,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 25,
+          "phase": 0.78125,
+          "adjacent_or_welded_excluded": 361,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8941150258717564,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 26,
+          "phase": 0.8125,
+          "adjacent_or_welded_excluded": 401,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.8480054913599451,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 27,
+          "phase": 0.84375,
+          "adjacent_or_welded_excluded": 363,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.7961749655302602,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 28,
+          "phase": 0.875,
+          "adjacent_or_welded_excluded": 358,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.7307883395361505,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 29,
+          "phase": 0.90625,
+          "adjacent_or_welded_excluded": 357,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6792074408723151,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 30,
+          "phase": 0.9375,
+          "adjacent_or_welded_excluded": 373,
+          "nonadjacent_all_body_pairs": 1,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.6213265691760687,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 31,
+          "phase": 0.96875,
+          "adjacent_or_welded_excluded": 386,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5994534560355432,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        },
+        {
+          "index": 32,
+          "phase": 1.0,
+          "adjacent_or_welded_excluded": 362,
+          "nonadjacent_all_body_pairs": 0,
+          "nonadjacent_arm_pairs": 0,
+          "confirmed_arm_penetration_pairs": 0,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 0,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": 0.5769403234510049,
+          "arm_overlap_regions": {},
+          "confirmed_penetration_regions": {},
+          "inversion_regions": {}
+        }
+      ],
+      "same_phase_differences": [
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.0
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.03125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.0625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.09375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.15625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.1875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.21875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 1,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {
+            "left-upperarm": 1
+          },
+          "phase": 0.25
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.28125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.3125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.34375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.40625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.4375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.46875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.5
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.53125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.5625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.59375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.65625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.6875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.71875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.75
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.78125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.8125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.84375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.90625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.9375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 0.96875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 0,
+          "new_confirmed_arm_penetration_pairs": 0,
+          "new_inverse_arm_triangles": 0,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {},
+          "new_inverse_regions": {},
+          "phase": 1.0
+        }
+      ]
+    },
+    "v2": {
+      "absolute_no_confirmed_arm_geometry_defect": false,
+      "no_new_confirmed_arm_geometry_defect": false,
+      "maxima": {
+        "nonadjacent_all_body_pairs": 37,
+        "nonadjacent_arm_pairs": 36,
+        "confirmed_arm_penetration_pairs": 36,
+        "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+        "inverse_arm_triangles": 11,
+        "low_area_arm_triangles": 1,
+        "degenerate_arm_triangles": 0,
+        "invalid_transport_arm_triangles": 0
+      },
+      "max_new_confirmed_arm_penetration_pairs": 36,
+      "max_new_inverse_arm_triangles": 11,
+      "samples": [
+        {
+          "index": 0,
+          "phase": 0.0,
+          "adjacent_or_welded_excluded": 357,
+          "nonadjacent_all_body_pairs": 33,
+          "nonadjacent_arm_pairs": 33,
+          "confirmed_arm_penetration_pairs": 33,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.7017303955854262,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 18
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 18
+          },
+          "inversion_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          }
+        },
+        {
+          "index": 1,
+          "phase": 0.03125,
+          "adjacent_or_welded_excluded": 325,
+          "nonadjacent_all_body_pairs": 34,
+          "nonadjacent_arm_pairs": 34,
+          "confirmed_arm_penetration_pairs": 34,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6975101826189661,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 19
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 19
+          },
+          "inversion_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          }
+        },
+        {
+          "index": 2,
+          "phase": 0.0625,
+          "adjacent_or_welded_excluded": 364,
+          "nonadjacent_all_body_pairs": 34,
+          "nonadjacent_arm_pairs": 34,
+          "confirmed_arm_penetration_pairs": 34,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 10,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6933037049147072,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 17,
+            "left-forearm/left-upperarm": 2
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 17,
+            "left-forearm/left-upperarm": 2
+          },
+          "inversion_regions": {
+            "right-upperarm": 7,
+            "torso": 1,
+            "left-upperarm": 2
+          }
+        },
+        {
+          "index": 3,
+          "phase": 0.09375,
+          "adjacent_or_welded_excluded": 354,
+          "nonadjacent_all_body_pairs": 32,
+          "nonadjacent_arm_pairs": 32,
+          "confirmed_arm_penetration_pairs": 32,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 10,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6843411719821123,
+          "arm_overlap_regions": {
+            "right-upperarm/torso": 17,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 2
+          },
+          "confirmed_penetration_regions": {
+            "right-upperarm/torso": 17,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 2
+          },
+          "inversion_regions": {
+            "right-upperarm": 7,
+            "torso": 1,
+            "left-upperarm": 2
+          }
+        },
+        {
+          "index": 4,
+          "phase": 0.125,
+          "adjacent_or_welded_excluded": 355,
+          "nonadjacent_all_body_pairs": 32,
+          "nonadjacent_arm_pairs": 32,
+          "confirmed_arm_penetration_pairs": 32,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 8,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6746931346554043,
+          "arm_overlap_regions": {
+            "right-upperarm/torso": 15,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 4
+          },
+          "confirmed_penetration_regions": {
+            "right-upperarm/torso": 15,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 4
+          },
+          "inversion_regions": {
+            "right-upperarm": 5,
+            "left-upperarm": 2,
+            "torso": 1
+          }
+        },
+        {
+          "index": 5,
+          "phase": 0.15625,
+          "adjacent_or_welded_excluded": 357,
+          "nonadjacent_all_body_pairs": 23,
+          "nonadjacent_arm_pairs": 23,
+          "confirmed_arm_penetration_pairs": 23,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 7,
+          "low_area_arm_triangles": 1,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6578584045969369,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 11,
+            "right-upperarm/torso": 8,
+            "left-forearm/left-upperarm": 4
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 11,
+            "right-upperarm/torso": 8,
+            "left-forearm/left-upperarm": 4
+          },
+          "inversion_regions": {
+            "right-upperarm": 5,
+            "left-upperarm": 2
+          }
+        },
+        {
+          "index": 6,
+          "phase": 0.1875,
+          "adjacent_or_welded_excluded": 373,
+          "nonadjacent_all_body_pairs": 14,
+          "nonadjacent_arm_pairs": 14,
+          "confirmed_arm_penetration_pairs": 14,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 8,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6389211733184192,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 9,
+            "left-forearm/left-upperarm": 5
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 9,
+            "left-forearm/left-upperarm": 5
+          },
+          "inversion_regions": {
+            "left-upperarm": 3,
+            "right-upperarm": 5
+          }
+        },
+        {
+          "index": 7,
+          "phase": 0.21875,
+          "adjacent_or_welded_excluded": 385,
+          "nonadjacent_all_body_pairs": 13,
+          "nonadjacent_arm_pairs": 13,
+          "confirmed_arm_penetration_pairs": 13,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 9,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6132106619234161,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 8,
+            "left-forearm/left-upperarm": 5
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 8,
+            "left-forearm/left-upperarm": 5
+          },
+          "inversion_regions": {
+            "left-upperarm": 3,
+            "right-upperarm": 5,
+            "torso": 1
+          }
+        },
+        {
+          "index": 8,
+          "phase": 0.25,
+          "adjacent_or_welded_excluded": 356,
+          "nonadjacent_all_body_pairs": 12,
+          "nonadjacent_arm_pairs": 12,
+          "confirmed_arm_penetration_pairs": 12,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 9,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.5836248555765935,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 7,
+            "left-forearm/left-upperarm": 5
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 7,
+            "left-forearm/left-upperarm": 5
+          },
+          "inversion_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 3,
+            "torso": 1
+          }
+        },
+        {
+          "index": 9,
+          "phase": 0.28125,
+          "adjacent_or_welded_excluded": 384,
+          "nonadjacent_all_body_pairs": 17,
+          "nonadjacent_arm_pairs": 17,
+          "confirmed_arm_penetration_pairs": 17,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 9,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6007138372144267,
+          "arm_overlap_regions": {
+            "torso/torso": 3,
+            "left-forearm/left-upperarm": 9,
+            "right-forearm/right-upperarm": 5
+          },
+          "confirmed_penetration_regions": {
+            "torso/torso": 3,
+            "left-forearm/left-upperarm": 9,
+            "right-forearm/right-upperarm": 5
+          },
+          "inversion_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 3,
+            "torso": 1
+          }
+        },
+        {
+          "index": 10,
+          "phase": 0.3125,
+          "adjacent_or_welded_excluded": 361,
+          "nonadjacent_all_body_pairs": 19,
+          "nonadjacent_arm_pairs": 19,
+          "confirmed_arm_penetration_pairs": 19,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 9,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.8033763758736268,
+          "arm_overlap_regions": {
+            "left-upperarm/torso": 3,
+            "left-forearm/left-upperarm": 9,
+            "right-forearm/right-upperarm": 5,
+            "torso/torso": 2
+          },
+          "confirmed_penetration_regions": {
+            "left-upperarm/torso": 3,
+            "left-forearm/left-upperarm": 9,
+            "right-forearm/right-upperarm": 5,
+            "torso/torso": 2
+          },
+          "inversion_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 3,
+            "torso": 1
+          }
+        },
+        {
+          "index": 11,
+          "phase": 0.34375,
+          "adjacent_or_welded_excluded": 371,
+          "nonadjacent_all_body_pairs": 33,
+          "nonadjacent_arm_pairs": 33,
+          "confirmed_arm_penetration_pairs": 33,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 8,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.9578829621959792,
+          "arm_overlap_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 12,
+            "torso/torso": 6,
+            "right-forearm/right-upperarm": 2
+          },
+          "confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 12,
+            "torso/torso": 6,
+            "right-forearm/right-upperarm": 2
+          },
+          "inversion_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 2,
+            "torso": 1
+          }
+        },
+        {
+          "index": 12,
+          "phase": 0.375,
+          "adjacent_or_welded_excluded": 399,
+          "nonadjacent_all_body_pairs": 35,
+          "nonadjacent_arm_pairs": 35,
+          "confirmed_arm_penetration_pairs": 35,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.9999293047008695,
+          "arm_overlap_regions": {
+            "left-upperarm/torso": 16,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 4,
+            "right-forearm/right-upperarm": 2
+          },
+          "confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 16,
+            "torso/torso": 4,
+            "right-forearm/right-upperarm": 2
+          },
+          "inversion_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          }
+        },
+        {
+          "index": 13,
+          "phase": 0.40625,
+          "adjacent_or_welded_excluded": 401,
+          "nonadjacent_all_body_pairs": 34,
+          "nonadjacent_arm_pairs": 34,
+          "confirmed_arm_penetration_pairs": 34,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.9999819067255067,
+          "arm_overlap_regions": {
+            "left-upperarm/torso": 17,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 4
+          },
+          "confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 17,
+            "torso/torso": 4
+          },
+          "inversion_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          }
+        },
+        {
+          "index": 14,
+          "phase": 0.4375,
+          "adjacent_or_welded_excluded": 405,
+          "nonadjacent_all_body_pairs": 34,
+          "nonadjacent_arm_pairs": 34,
+          "confirmed_arm_penetration_pairs": 34,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.9999067094984944,
+          "arm_overlap_regions": {
+            "left-upperarm/torso": 17,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 4
+          },
+          "confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 17,
+            "torso/torso": 4
+          },
+          "inversion_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          }
+        },
+        {
+          "index": 15,
+          "phase": 0.46875,
+          "adjacent_or_welded_excluded": 358,
+          "nonadjacent_all_body_pairs": 36,
+          "nonadjacent_arm_pairs": 36,
+          "confirmed_arm_penetration_pairs": 36,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.9991555066309956,
+          "arm_overlap_regions": {
+            "left-upperarm/torso": 19,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 4
+          },
+          "confirmed_penetration_regions": {
+            "left-upperarm/torso": 19,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 4
+          },
+          "inversion_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          }
+        },
+        {
+          "index": 16,
+          "phase": 0.5,
+          "adjacent_or_welded_excluded": 372,
+          "nonadjacent_all_body_pairs": 36,
+          "nonadjacent_arm_pairs": 36,
+          "confirmed_arm_penetration_pairs": 36,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.9976967194236157,
+          "arm_overlap_regions": {
+            "left-upperarm/torso": 19,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 4
+          },
+          "confirmed_penetration_regions": {
+            "left-upperarm/torso": 19,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 4
+          },
+          "inversion_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          }
+        },
+        {
+          "index": 17,
+          "phase": 0.53125,
+          "adjacent_or_welded_excluded": 380,
+          "nonadjacent_all_body_pairs": 35,
+          "nonadjacent_arm_pairs": 35,
+          "confirmed_arm_penetration_pairs": 35,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.9979418153524123,
+          "arm_overlap_regions": {
+            "left-upperarm/torso": 16,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 6
+          },
+          "confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 16,
+            "torso/torso": 6
+          },
+          "inversion_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          }
+        },
+        {
+          "index": 18,
+          "phase": 0.5625,
+          "adjacent_or_welded_excluded": 384,
+          "nonadjacent_all_body_pairs": 34,
+          "nonadjacent_arm_pairs": 34,
+          "confirmed_arm_penetration_pairs": 34,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 10,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.976909208902038,
+          "arm_overlap_regions": {
+            "left-upperarm/torso": 15,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 6
+          },
+          "confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 15,
+            "torso/torso": 6
+          },
+          "inversion_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 1
+          }
+        },
+        {
+          "index": 19,
+          "phase": 0.59375,
+          "adjacent_or_welded_excluded": 361,
+          "nonadjacent_all_body_pairs": 21,
+          "nonadjacent_arm_pairs": 21,
+          "confirmed_arm_penetration_pairs": 21,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 10,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.916694111431729,
+          "arm_overlap_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 6,
+            "torso/torso": 2
+          },
+          "confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 6,
+            "torso/torso": 2
+          },
+          "inversion_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 1
+          }
+        },
+        {
+          "index": 20,
+          "phase": 0.625,
+          "adjacent_or_welded_excluded": 381,
+          "nonadjacent_all_body_pairs": 21,
+          "nonadjacent_arm_pairs": 21,
+          "confirmed_arm_penetration_pairs": 21,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 10,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.8096095009273743,
+          "arm_overlap_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 4,
+            "right-forearm/right-upperarm": 2,
+            "torso/torso": 2
+          },
+          "confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 4,
+            "right-forearm/right-upperarm": 2,
+            "torso/torso": 2
+          },
+          "inversion_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 1
+          }
+        },
+        {
+          "index": 21,
+          "phase": 0.65625,
+          "adjacent_or_welded_excluded": 369,
+          "nonadjacent_all_body_pairs": 11,
+          "nonadjacent_arm_pairs": 11,
+          "confirmed_arm_penetration_pairs": 11,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 8,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.5784687888250982,
+          "arm_overlap_regions": {
+            "left-forearm/left-upperarm": 9,
+            "right-forearm/right-upperarm": 2
+          },
+          "confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 9,
+            "right-forearm/right-upperarm": 2
+          },
+          "inversion_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 2,
+            "torso": 1
+          }
+        },
+        {
+          "index": 22,
+          "phase": 0.6875,
+          "adjacent_or_welded_excluded": 409,
+          "nonadjacent_all_body_pairs": 11,
+          "nonadjacent_arm_pairs": 11,
+          "confirmed_arm_penetration_pairs": 11,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 9,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.5772659027076724,
+          "arm_overlap_regions": {
+            "left-forearm/left-upperarm": 9,
+            "right-forearm/right-upperarm": 2
+          },
+          "confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 9,
+            "right-forearm/right-upperarm": 2
+          },
+          "inversion_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 3,
+            "torso": 1
+          }
+        },
+        {
+          "index": 23,
+          "phase": 0.71875,
+          "adjacent_or_welded_excluded": 359,
+          "nonadjacent_all_body_pairs": 13,
+          "nonadjacent_arm_pairs": 12,
+          "confirmed_arm_penetration_pairs": 12,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 8,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.573445596690516,
+          "arm_overlap_regions": {
+            "left-forearm/left-upperarm": 7,
+            "right-forearm/right-upperarm": 5
+          },
+          "confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 7,
+            "right-forearm/right-upperarm": 5
+          },
+          "inversion_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 3
+          }
+        },
+        {
+          "index": 24,
+          "phase": 0.75,
+          "adjacent_or_welded_excluded": 385,
+          "nonadjacent_all_body_pairs": 17,
+          "nonadjacent_arm_pairs": 16,
+          "confirmed_arm_penetration_pairs": 16,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 10,
+          "low_area_arm_triangles": 1,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.5878730219276798,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 7,
+            "right-upperarm/torso": 4,
+            "left-forearm/left-upperarm": 5
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 7,
+            "right-upperarm/torso": 4,
+            "left-forearm/left-upperarm": 5
+          },
+          "inversion_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 5
+          }
+        },
+        {
+          "index": 25,
+          "phase": 0.78125,
+          "adjacent_or_welded_excluded": 368,
+          "nonadjacent_all_body_pairs": 23,
+          "nonadjacent_arm_pairs": 22,
+          "confirmed_arm_penetration_pairs": 22,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 8,
+          "low_area_arm_triangles": 1,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6176587362162356,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 9,
+            "right-upperarm/torso": 8,
+            "left-forearm/left-upperarm": 5
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 9,
+            "right-upperarm/torso": 8,
+            "left-forearm/left-upperarm": 5
+          },
+          "inversion_regions": {
+            "left-upperarm": 3,
+            "right-upperarm": 5
+          }
+        },
+        {
+          "index": 26,
+          "phase": 0.8125,
+          "adjacent_or_welded_excluded": 383,
+          "nonadjacent_all_body_pairs": 30,
+          "nonadjacent_arm_pairs": 29,
+          "confirmed_arm_penetration_pairs": 29,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 8,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6430932371171109,
+          "arm_overlap_regions": {
+            "right-upperarm/torso": 13,
+            "right-forearm/right-upperarm": 11,
+            "left-forearm/left-upperarm": 5
+          },
+          "confirmed_penetration_regions": {
+            "right-upperarm/torso": 13,
+            "right-forearm/right-upperarm": 11,
+            "left-forearm/left-upperarm": 5
+          },
+          "inversion_regions": {
+            "left-upperarm": 3,
+            "right-upperarm": 5
+          }
+        },
+        {
+          "index": 27,
+          "phase": 0.84375,
+          "adjacent_or_welded_excluded": 367,
+          "nonadjacent_all_body_pairs": 34,
+          "nonadjacent_arm_pairs": 33,
+          "confirmed_arm_penetration_pairs": 33,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 8,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6615399947264842,
+          "arm_overlap_regions": {
+            "right-upperarm/torso": 17,
+            "right-forearm/right-upperarm": 12,
+            "left-forearm/left-upperarm": 4
+          },
+          "confirmed_penetration_regions": {
+            "right-upperarm/torso": 17,
+            "right-forearm/right-upperarm": 12,
+            "left-forearm/left-upperarm": 4
+          },
+          "inversion_regions": {
+            "right-upperarm": 5,
+            "left-upperarm": 2,
+            "torso": 1
+          }
+        },
+        {
+          "index": 28,
+          "phase": 0.875,
+          "adjacent_or_welded_excluded": 375,
+          "nonadjacent_all_body_pairs": 37,
+          "nonadjacent_arm_pairs": 36,
+          "confirmed_arm_penetration_pairs": 36,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 10,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6777159835634493,
+          "arm_overlap_regions": {
+            "right-upperarm/torso": 19,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 4
+          },
+          "confirmed_penetration_regions": {
+            "right-upperarm/torso": 19,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 4
+          },
+          "inversion_regions": {
+            "right-upperarm": 6,
+            "torso": 2,
+            "left-upperarm": 2
+          }
+        },
+        {
+          "index": 29,
+          "phase": 0.90625,
+          "adjacent_or_welded_excluded": 378,
+          "nonadjacent_all_body_pairs": 34,
+          "nonadjacent_arm_pairs": 33,
+          "confirmed_arm_penetration_pairs": 33,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6867733632810309,
+          "arm_overlap_regions": {
+            "right-upperarm/torso": 18,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 2
+          },
+          "confirmed_penetration_regions": {
+            "right-upperarm/torso": 18,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 2
+          },
+          "inversion_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          }
+        },
+        {
+          "index": 30,
+          "phase": 0.9375,
+          "adjacent_or_welded_excluded": 361,
+          "nonadjacent_all_body_pairs": 36,
+          "nonadjacent_arm_pairs": 35,
+          "confirmed_arm_penetration_pairs": 35,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6950226047705965,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 20
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 20
+          },
+          "inversion_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          }
+        },
+        {
+          "index": 31,
+          "phase": 0.96875,
+          "adjacent_or_welded_excluded": 397,
+          "nonadjacent_all_body_pairs": 33,
+          "nonadjacent_arm_pairs": 33,
+          "confirmed_arm_penetration_pairs": 33,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.6984071196332832,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 18
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 18
+          },
+          "inversion_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          }
+        },
+        {
+          "index": 32,
+          "phase": 1.0,
+          "adjacent_or_welded_excluded": 357,
+          "nonadjacent_all_body_pairs": 33,
+          "nonadjacent_arm_pairs": 33,
+          "confirmed_arm_penetration_pairs": 33,
+          "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+          "inverse_arm_triangles": 11,
+          "low_area_arm_triangles": 0,
+          "degenerate_arm_triangles": 0,
+          "invalid_transport_arm_triangles": 0,
+          "min_transported_geometric_arm_normal_dot": -0.7017303955854262,
+          "arm_overlap_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 18
+          },
+          "confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 18
+          },
+          "inversion_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          }
+        }
+      ],
+      "same_phase_differences": [
+        {
+          "new_nonadjacent_arm_pairs": 33,
+          "new_confirmed_arm_penetration_pairs": 33,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 18
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          },
+          "phase": 0.0
+        },
+        {
+          "new_nonadjacent_arm_pairs": 34,
+          "new_confirmed_arm_penetration_pairs": 34,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 19
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          },
+          "phase": 0.03125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 34,
+          "new_confirmed_arm_penetration_pairs": 34,
+          "new_inverse_arm_triangles": 10,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 17,
+            "left-forearm/left-upperarm": 2
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 7,
+            "torso": 1,
+            "left-upperarm": 2
+          },
+          "phase": 0.0625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 32,
+          "new_confirmed_arm_penetration_pairs": 32,
+          "new_inverse_arm_triangles": 10,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-upperarm/torso": 17,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 2
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 7,
+            "torso": 1,
+            "left-upperarm": 2
+          },
+          "phase": 0.09375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 32,
+          "new_confirmed_arm_penetration_pairs": 32,
+          "new_inverse_arm_triangles": 8,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-upperarm/torso": 15,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 4
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 5,
+            "left-upperarm": 2,
+            "torso": 1
+          },
+          "phase": 0.125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 23,
+          "new_confirmed_arm_penetration_pairs": 23,
+          "new_inverse_arm_triangles": 7,
+          "new_low_area_arm_triangles": 1,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-upperarm/torso": 8,
+            "right-forearm/right-upperarm": 11,
+            "left-forearm/left-upperarm": 4
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 5,
+            "left-upperarm": 2
+          },
+          "phase": 0.15625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 14,
+          "new_confirmed_arm_penetration_pairs": 14,
+          "new_inverse_arm_triangles": 8,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 9,
+            "left-forearm/left-upperarm": 5
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 3,
+            "right-upperarm": 5
+          },
+          "phase": 0.1875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 13,
+          "new_confirmed_arm_penetration_pairs": 13,
+          "new_inverse_arm_triangles": 9,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 8,
+            "left-forearm/left-upperarm": 5
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 3,
+            "right-upperarm": 5,
+            "torso": 1
+          },
+          "phase": 0.21875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 12,
+          "new_confirmed_arm_penetration_pairs": 12,
+          "new_inverse_arm_triangles": 9,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 7,
+            "left-forearm/left-upperarm": 5
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 3,
+            "torso": 1
+          },
+          "phase": 0.25
+        },
+        {
+          "new_nonadjacent_arm_pairs": 17,
+          "new_confirmed_arm_penetration_pairs": 17,
+          "new_inverse_arm_triangles": 9,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 9,
+            "torso/torso": 3,
+            "right-forearm/right-upperarm": 5
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 3,
+            "torso": 1
+          },
+          "phase": 0.28125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 19,
+          "new_confirmed_arm_penetration_pairs": 19,
+          "new_inverse_arm_triangles": 9,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 9,
+            "left-upperarm/torso": 3,
+            "torso/torso": 2,
+            "right-forearm/right-upperarm": 5
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 3,
+            "torso": 1
+          },
+          "phase": 0.3125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 33,
+          "new_confirmed_arm_penetration_pairs": 33,
+          "new_inverse_arm_triangles": 8,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 12,
+            "torso/torso": 6,
+            "right-forearm/right-upperarm": 2
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 2,
+            "torso": 1
+          },
+          "phase": 0.34375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 35,
+          "new_confirmed_arm_penetration_pairs": 35,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 16,
+            "torso/torso": 4,
+            "right-forearm/right-upperarm": 2
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          },
+          "phase": 0.375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 34,
+          "new_confirmed_arm_penetration_pairs": 34,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 17,
+            "torso/torso": 4
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          },
+          "phase": 0.40625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 34,
+          "new_confirmed_arm_penetration_pairs": 34,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 17,
+            "torso/torso": 4
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          },
+          "phase": 0.4375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 36,
+          "new_confirmed_arm_penetration_pairs": 36,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-upperarm/torso": 19,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 4
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          },
+          "phase": 0.46875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 36,
+          "new_confirmed_arm_penetration_pairs": 36,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-upperarm/torso": 19,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 4
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          },
+          "phase": 0.5
+        },
+        {
+          "new_nonadjacent_arm_pairs": 35,
+          "new_confirmed_arm_penetration_pairs": 35,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 16,
+            "torso/torso": 6
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 2
+          },
+          "phase": 0.53125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 34,
+          "new_confirmed_arm_penetration_pairs": 34,
+          "new_inverse_arm_triangles": 10,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 15,
+            "torso/torso": 6
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 1
+          },
+          "phase": 0.5625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 21,
+          "new_confirmed_arm_penetration_pairs": 21,
+          "new_inverse_arm_triangles": 10,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-upperarm/torso": 6,
+            "left-forearm/left-upperarm": 13,
+            "torso/torso": 2
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 1
+          },
+          "phase": 0.59375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 21,
+          "new_confirmed_arm_penetration_pairs": 21,
+          "new_inverse_arm_triangles": 10,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 13,
+            "left-upperarm/torso": 4,
+            "torso/torso": 2,
+            "right-forearm/right-upperarm": 2
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 7,
+            "right-upperarm": 2,
+            "torso": 1
+          },
+          "phase": 0.625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 11,
+          "new_confirmed_arm_penetration_pairs": 11,
+          "new_inverse_arm_triangles": 8,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 9,
+            "right-forearm/right-upperarm": 2
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 2,
+            "torso": 1
+          },
+          "phase": 0.65625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 11,
+          "new_confirmed_arm_penetration_pairs": 11,
+          "new_inverse_arm_triangles": 9,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 9,
+            "right-forearm/right-upperarm": 2
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 3,
+            "torso": 1
+          },
+          "phase": 0.6875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 12,
+          "new_confirmed_arm_penetration_pairs": 12,
+          "new_inverse_arm_triangles": 8,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 7,
+            "right-forearm/right-upperarm": 5
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 3
+          },
+          "phase": 0.71875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 16,
+          "new_confirmed_arm_penetration_pairs": 16,
+          "new_inverse_arm_triangles": 10,
+          "new_low_area_arm_triangles": 1,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "left-forearm/left-upperarm": 5,
+            "right-forearm/right-upperarm": 7,
+            "right-upperarm/torso": 4
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 5,
+            "right-upperarm": 5
+          },
+          "phase": 0.75
+        },
+        {
+          "new_nonadjacent_arm_pairs": 22,
+          "new_confirmed_arm_penetration_pairs": 22,
+          "new_inverse_arm_triangles": 8,
+          "new_low_area_arm_triangles": 1,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-upperarm/torso": 8,
+            "left-forearm/left-upperarm": 5,
+            "right-forearm/right-upperarm": 9
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 3,
+            "right-upperarm": 5
+          },
+          "phase": 0.78125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 29,
+          "new_confirmed_arm_penetration_pairs": 29,
+          "new_inverse_arm_triangles": 8,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-upperarm/torso": 13,
+            "right-forearm/right-upperarm": 11,
+            "left-forearm/left-upperarm": 5
+          },
+          "new_inverse_regions": {
+            "left-upperarm": 3,
+            "right-upperarm": 5
+          },
+          "phase": 0.8125
+        },
+        {
+          "new_nonadjacent_arm_pairs": 33,
+          "new_confirmed_arm_penetration_pairs": 33,
+          "new_inverse_arm_triangles": 8,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-upperarm/torso": 17,
+            "right-forearm/right-upperarm": 12,
+            "left-forearm/left-upperarm": 4
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 5,
+            "left-upperarm": 2,
+            "torso": 1
+          },
+          "phase": 0.84375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 36,
+          "new_confirmed_arm_penetration_pairs": 36,
+          "new_inverse_arm_triangles": 10,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-upperarm/torso": 19,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 4
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 6,
+            "torso": 2,
+            "left-upperarm": 2
+          },
+          "phase": 0.875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 33,
+          "new_confirmed_arm_penetration_pairs": 33,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-upperarm/torso": 18,
+            "right-forearm/right-upperarm": 13,
+            "left-forearm/left-upperarm": 2
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          },
+          "phase": 0.90625
+        },
+        {
+          "new_nonadjacent_arm_pairs": 35,
+          "new_confirmed_arm_penetration_pairs": 35,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 20
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          },
+          "phase": 0.9375
+        },
+        {
+          "new_nonadjacent_arm_pairs": 33,
+          "new_confirmed_arm_penetration_pairs": 33,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 18
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          },
+          "phase": 0.96875
+        },
+        {
+          "new_nonadjacent_arm_pairs": 33,
+          "new_confirmed_arm_penetration_pairs": 33,
+          "new_inverse_arm_triangles": 11,
+          "new_low_area_arm_triangles": 0,
+          "new_degenerate_arm_triangles": 0,
+          "new_invalid_transport_arm_triangles": 0,
+          "new_confirmed_penetration_regions": {
+            "right-forearm/right-upperarm": 15,
+            "right-upperarm/torso": 18
+          },
+          "new_inverse_regions": {
+            "right-upperarm": 7,
+            "torso": 2,
+            "left-upperarm": 2
+          },
+          "phase": 1.0
+        }
+      ]
+    }
+  },
+  "artist_approved": false,
+  "scope": "body primitive geometry only; not shaded pixel or garment surface acceptance"
+}
