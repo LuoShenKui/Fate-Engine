@@ -7,6 +7,7 @@
 
 class CharacterGpu
 {
+    friend class NativePresentedBodySkinAudit; // Editor-only read-only diagnostic; no runtime work.
 public:
     CharacterGpu() = default;
     ~CharacterGpu();
@@ -127,6 +128,10 @@ private:
     bool face_layers_{}, has_camera_morph_{};
     const SkinnedCharacter* asset_{};
     std::vector<Draw> draws_;
+    // Recorder alone can call this read-only base-stream evaluator. Keep it
+    // in the renderer TU so the exact CPU skin arithmetic has renderer flags.
+    std::optional<std::vector<std::array<float,3>>> ReadPublishedBaseSkinPositions(
+        std::size_t primitive,std::span<const std::uint32_t> indices) const;
     std::vector<CharacterMatrix> current_pose_;
     std::vector<bgfx::DynamicVertexBufferHandle> streams_;
     // Immutable base-vertex cache, capped per actor; morphs use the original path.

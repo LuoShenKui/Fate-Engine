@@ -27,3 +27,17 @@ if(FATE_NATIVE_TEST_ORIGINAL_SKIN_GATE AND Python3_Interpreter_FOUND AND
             "${FATE_NATIVE_TEST_ORIGINAL_SKIN_V2}" ${skin_gate_mode})
     set_tests_properties(${skin_gate_test} PROPERTIES TIMEOUT 480 LABELS original_creator RUN_SERIAL TRUE)
 endif()
+
+# Independent opt-in actual final runtime presentation gate. Do not reuse
+# pure-Move B25 known-rejected receipts as final blended/held/IK evidence.
+set(FATE_NATIVE_TEST_PRESENTED_BODY_PROJECT "" CACHE FILEPATH "Separately signed reviewed original body Project for final presented 168-tick geometry gate")
+option(FATE_NATIVE_TEST_PRESENTED_BODY_GATE "Strict editor-only actual final presented native body geometry" OFF)
+if(FATE_NATIVE_TEST_PRESENTED_BODY_GATE AND FATE_NATIVE_SHADER_PROFILE AND Python3_Interpreter_FOUND AND
+   FATE_NATIVE_TEST_PRESENTED_BODY_PROJECT AND FATE_NATIVE_TEST_ORIGINAL_SKIN_BLENDER)
+    add_test(NAME fate_native_original_presented_body_geometry
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_presented_body_skin_gate_test.py"
+            "$<TARGET_FILE:fate_native_room>" "${FATE_NATIVE_TEST_ORIGINAL_SKIN_BLENDER}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/authoring/character/audit_native_skin_pose.py"
+            "${FATE_NATIVE_TEST_PRESENTED_BODY_PROJECT}" --player "$<TARGET_FILE:fate_native_player>")
+    set_tests_properties(fate_native_original_presented_body_geometry PROPERTIES TIMEOUT 1200 LABELS "graphics;original_creator" RUN_SERIAL TRUE)
+endif()

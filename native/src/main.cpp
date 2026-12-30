@@ -18,6 +18,7 @@
 
 #ifdef FATE_NATIVE_EDITOR
 #include "editor_play.h"
+#include "native_presented_body_skin_audit.h"
 int RunNativeEditor(const char* path);
 #endif
 
@@ -153,12 +154,22 @@ int Run(int argc, char** argv, Receipt* receipt)
 #endif
     std::optional<SceneGeometry> geometry;
     std::optional<NativeProject> project;
+    NativeProjectSource* presented_skin_source=nullptr;
+#ifdef FATE_NATIVE_EDITOR
+    std::optional<NativeProjectSource> presented_skin_loaded_source;
+    if(std::getenv(NativePresentedBodySkinAudit::environment))
+    {
+        if(!headless_smoke||bundle||!project_mode)
+        {std::cerr<<"Presented body QA requires editor executable --smoke-project-headless signed Project.\n";return EXIT_FAILURE;}
+        presented_skin_source=&presented_skin_loaded_source.emplace();
+    }
+#endif
     if (project_mode)
     {
         std::string error;
         if (receipt) receipt->Begin(Receipt::ProjectClosure,"packaged project did not load");
         project = bundle ? LoadNativeProjectWithFileAccess(project_file,error,*bundle) :
-            LoadNativeProject(project_file,error);
+            LoadNativeProject(project_file,error,presented_skin_source);
         if (!project)
         {
             if (receipt) receipt->diagnostic=error;
@@ -305,7 +316,8 @@ int Run(int argc, char** argv, Receipt* receipt)
         receipt->Begin(Receipt::GraphicsSmoke,"offscreen smoke did not pass its runtime assertions; see process output");
     }
     const auto result=RunNativeSession(project, geometry, door_brick, std::move(world_kernel),
-        project_mode ? project_file : nullptr, smoke_test, headless_smoke, receipt ? &receipt->smoke : nullptr);
+        project_mode ? project_file : nullptr, smoke_test, headless_smoke, receipt ? &receipt->smoke : nullptr,
+        NativeSessionPurpose::Standalone,presented_skin_source);
     if (receipt && result==EXIT_SUCCESS) receipt->Pass(Receipt::GraphicsSmoke);
     return result;
 }

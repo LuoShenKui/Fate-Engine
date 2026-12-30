@@ -63,13 +63,14 @@
 #include "native_presentation_overlay.h"
 #ifdef FATE_NATIVE_EDITOR
 #include "editor_imgui_renderer.h"
+#include "native_presented_body_skin_audit.h"
 #endif
 
 int RunNativeSession(
     const std::optional<NativeProject>& project, const std::optional<SceneGeometry>& geometry,
     const ProjectBrick* door_brick, std::unique_ptr<WorldKernel> world_kernel,
     const char* project_path, bool requested_smoke, bool headless_smoke, NativeSmokeEvidence* evidence,
-    NativeSessionPurpose purpose)
+    NativeSessionPurpose purpose,const NativeProjectSource* presented_skin_source)
 {
     const bool editor_preview=purpose==NativeSessionPurpose::EditorPreview;
     const auto peer_audit=fate::npr::ParsePeerGarmentAudit(std::getenv("FATE_NATIVE_PEER_GARMENT_AUDIT"),
@@ -292,6 +293,19 @@ int RunNativeSession(
         std::cerr<<"Stereo motion evidence needs twelve dedicated orbit pose exposures without extra action probes.\n";
         return EXIT_FAILURE;
     }
+#ifdef FATE_NATIVE_EDITOR
+    std::unique_ptr<NativePresentedBodySkinAudit> presented_skin;
+    if(const auto* output=std::getenv(NativePresentedBodySkinAudit::environment))
+    {
+        if(!original_gait_probe||idle_air_probe||hem_settling_probe||idle_orbit_probe||street_sprint_mode||
+           npc_capture_mode||compare_flag||!presented_skin_source||!project||!project->character_binds_player)
+        {std::cerr<<"Presented body QA requires actual original 168-frame sole smoke and exact loaded source.\n";return EXIT_FAILURE;}
+        try{presented_skin=std::make_unique<NativePresentedBodySkinAudit>(*project,*presented_skin_source,output);}
+        catch(const std::exception& error){std::cerr<<"Presented body QA setup failed: "<<error.what()<<'\n';return EXIT_FAILURE;}
+    }
+#else
+    (void)presented_skin_source;
+#endif
     std::ofstream stereo_stream;
     unsigned stereo_frames=0;
     bool stereo_exact=true;
@@ -2633,6 +2647,11 @@ int RunNativeSession(
                             }
                     }
                 }
+#ifdef FATE_NATIVE_EDITOR
+                if(presented_skin&&physics_ok)
+                    physics_ok=presented_skin->Capture(*renderer,static_cast<unsigned>(preview_frames),
+                        static_cast<unsigned>(motion.State()),motion.BlendWeights(),physics.ReadPlayerMotion().grounded);
+#endif
                 frame_cost.Prepare(preparation_start);
                 const auto submit_start=frame_cost.Start();
                 const bool stereo_drawn=stereo_inspection&&!headless_smoke&&
@@ -3512,6 +3531,9 @@ int RunNativeSession(
         std::cout<<"PeerGarmentAuditSummary,"<<peer_audit_frames<<','<<peer_audit_peak<<','<<complete<<','<<clear<<','<<positive<<'\n';
         if(!complete||!clear||!positive)return EXIT_FAILURE;
     }
+#ifdef FATE_NATIVE_EDITOR
+    if(presented_skin&&!presented_skin->Finish(static_cast<unsigned>(preview_frames)))return EXIT_FAILURE;
+#endif
     std::cout << "Fate Native Room GPU bootstrap exited cleanly.\n";
     return EXIT_SUCCESS;
 }

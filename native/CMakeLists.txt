@@ -1070,6 +1070,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
     target_sources(fate_native_room PRIVATE src/native_editor.cpp src/editor_play.cpp)
     target_link_libraries(fate_native_room PRIVATE fate_native_authoring fate_native_editor_workspace fate_native_editor_input)
     target_compile_definitions(fate_native_room PRIVATE FATE_NATIVE_EDITOR)
+    target_sources(fate_native_room PRIVATE src/native_presented_body_skin_audit.cpp)
     add_custom_target(fate_native_export_tool
         COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:fate_native_room>"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/stage_native_project.py"

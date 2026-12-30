@@ -670,6 +670,31 @@ std::optional<std::vector<CharacterGpu::PeerGarmentContact>> CharacterGpu::Measu
     return result;
 }
 
+// Read-only editor diagnostic kernel. This is deliberately compiled in the
+// same renderer TU as Update (which can have different FP/ISA flags from
+// the editor/Jolt executable). No diagnostic work is added to Update.
+std::optional<std::vector<std::array<float,3>>> CharacterGpu::ReadPublishedBaseSkinPositions(
+    std::size_t primitive,std::span<const std::uint32_t> indices) const
+{
+    if(!asset_||primitive>=asset_->primitives.size()||current_pose_.size()!=asset_->bind_world.size())return {};
+    const auto& p=asset_->primitives[primitive];
+    const auto& source=asset_->vertex_streams[p.vertex_stream];
+    const auto& cached=bind_points_[p.vertex_stream];
+    const auto world=std::span<const CharacterMatrix>(current_pose_);
+    std::vector<std::array<float,3>> result;
+    result.reserve(indices.size());
+    for(const auto i:indices)
+    {
+        if(i>=source.size())return {};
+        const auto& in=source[i];
+        const auto position=cached.size()==source.size()?
+            SkinCharacterBindPoint(cached[i],in.weights,world):SkinPosition(in,asset_->skins[p.skin],world);
+        if(!position)return {};
+        result.push_back(*position);
+    }
+    return result;
+}
+
 bool CharacterGpu::Update(std::span<const CharacterMatrix> world,bool preserve_garment_exposure,bool ordinary_garment_hem,bool plain_geometry)
 {
     if (!asset_ || world.size() != asset_->bind_world.size()) return false;

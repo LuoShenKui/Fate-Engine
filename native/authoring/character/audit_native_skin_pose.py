@@ -261,8 +261,82 @@ def run_single(a):
     if a.require_all_body_valid:require(all_body_valid,"confirmed native full-body geometry defect")
 
 
+PRESENTED_FRAMES=(0,1,10,11,12,13,14,15,16,26,40,49,60,71,82,105,132,143,144,145,146,147,148,155,167)
+
+
+def run_presented(a):
+    """Distinct actual 168-tick renderer presentation gate, never pure Move."""
+    import math
+    self_test()
+    require(not a.output.exists(),"receipt must be new")
+    d=json.loads(a.dump.read_text())
+    require(d["schema"]=="fate.native.original-presented-body-audit.v1" and
+            d["primitive"]=="Fate_BaseBody_v01" and d["submitted_frames"]==168 and
+            d["pose_source"]=="actual CharacterGpu published matrices / same renderer CPU skin position path" and
+            d["phase_semantics"]=="logical_frame / 167; NOT authored Move phase",
+            "expected actual final native presented body renderer snapshot")
+    samples=d["samples"]
+    require(tuple(s["logical_frame"] for s in samples)==PRESENTED_FRAMES,
+            "missing or rearranged start/move/stop samples")
+    finite=lambda values: all(type(x) in (int,float) and math.isfinite(x) for x in values)
+    require(all(type(d[k]) is str and len(d[k])==64 and all(c in "0123456789abcdef" for c in d[k])
+                for k in ("character_sha256","material_sha256","project_sha256","signed_move_sha256")),"missing signed input identity")
+    node_count=len(samples[0]["published_pose_matrices"])
+    require(node_count>0,"empty published pose")
+    for i,sample in enumerate(samples):
+        matrices=sample["published_pose_matrices"]
+        require(sample["index"]==i and abs(sample["phase"]-sample["logical_frame"]/167)<1e-7 and
+                len(matrices)==node_count and all(len(m)==16 and finite(m) for m in matrices) and
+                len(sample["live_blend_weights"])==4 and finite(sample["live_blend_weights"]) and
+                type(sample["pose_revision"]) is int and sample["pose_revision"]>=0 and
+                type(sample["grounded"]) is bool and sample["live_motion_state"] in (0,1,2,3) and
+                sample["position_kernel"] in ("SkinCharacterBindPoint","SkinPosition") and
+                all(len(v)==3 and finite(v) for v in sample["positions"]),"invalid final presented sample")
+        if i:require(sample["pose_revision"]>=samples[i-1]["pose_revision"],"decreasing renderer publication revision")
+    # Exact adjacent published matrix repeats prove actual held geometry, not
+    # merely a live animation sample at every frame. Require idle/move and mix.
+    adjacent_held=[]
+    changed=[]
+    for prev,now in zip(samples,samples[1:]):
+        same=prev["published_pose_matrices"]==now["published_pose_matrices"]
+        if same and now["logical_frame"]==prev["logical_frame"]+1:
+            require(prev["positions"]==now["positions"],"held matrices produced different body positions")
+            adjacent_held.append([prev["logical_frame"],now["logical_frame"]])
+        if not same:changed.append(now["logical_frame"])
+    states={s["live_motion_state"] for s in samples}
+    blended=[s["logical_frame"] for s in samples if sum(w>1e-5 for w in s["live_blend_weights"])>=2]
+    require({0,1}<=states and adjacent_held and changed and blended and any(s["grounded"] for s in samples),
+            "missing actual idle/move/held/transition/grounded coverage")
+    rows,detail,_=audit(d,include_all_body=True)
+    for row,sample in zip(rows,samples):
+        row.update({k:sample[k] for k in ("logical_frame","pose_revision","live_motion_state","live_blend_weights","grounded","position_kernel")})
+    assessed=classify(rows,detail,detail,d["regions"])
+    whole=whole_body_summary(rows,d)
+    result={"schema":"fate.native.original-presented-body-receipt.v1","source":d["pose_source"],"scope":d["scope"],
+            "actual_signed_character_sha256":d["character_sha256"],"signed_project_sha256":d["project_sha256"],
+            "signed_move_sha256":d["signed_move_sha256"],"material_sha256":d["material_sha256"],
+            "actual_snapshot_sha256":digest(a.dump),"submitted_frames":d["submitted_frames"],
+            "sampled_logical_frames":list(PRESENTED_FRAMES),"held_adjacent_frame_pairs":adjacent_held,
+            "changed_pose_samples":changed,"live_blended_frames":blended,"observed_live_motion_states":sorted(states),
+            "body_vertices":len(d["rest_positions"]),"body_triangles":len(d["triangles"]),
+            "arm_influenced_triangles":sum(d["arm_flags"]),"rest_degenerate_triangles":len(d["rest_degenerate"]),
+            "adjacency_weld_tolerance_m":WELD_EPS,"proper_crossing_tolerance_m":CROSS_EPS,
+            "absolute_arm_geometry":assessed,"whole_body_diagnostic":whole,"artist_approved":False}
+    a.output.write_text(json.dumps(result,indent=2)+"\n")
+    print(json.dumps({"held_adjacent_frame_pairs":adjacent_held,"live_blended_frames":blended,
+                      "whole_body_diagnostic":whole},indent=2))
+    require(assessed["absolute_no_confirmed_arm_geometry_defect"] and whole["absolute_defect_free"],
+            "confirmed defect in actual final native presented body geometry")
+
+
 if __name__=="__main__":
     arguments=sys.argv[sys.argv.index("--")+1:]
+    if arguments and arguments[0]=="--presented":
+        parser=argparse.ArgumentParser(description="Strict actual final native presented body geometry gate")
+        parser.add_argument("dump",type=Path)
+        parser.add_argument("output",type=Path)
+        run_presented(parser.parse_args(arguments[1:]))
+        sys.exit(0)
     if arguments and arguments[0]=="--single":
         parser=argparse.ArgumentParser(description="Absolute native arm geometry gate on a new separately signed topology")
         parser.add_argument("dump",type=Path)
