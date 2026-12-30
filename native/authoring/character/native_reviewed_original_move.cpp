@@ -51,7 +51,7 @@ struct Closure final:NativeProjectFileAccess{
 struct BodyCompatibility{
     fs::path original_rig,body_receipt,cook_receipt;
     std::string body_sha,cook_sha;
-    bool v03=false;
+    bool v03=false,hair=false;
 };
 bool SameRestRig(const SkinnedCharacter& a,const SkinnedCharacter& b){
     if(a.skins.size()!=b.skins.size())return false;
@@ -76,21 +76,40 @@ J VerifyBodyCompatibility(const BodyCompatibility& c,const J& artist,const Nativ
     Need(Hash(br)==c.body_sha&&Hash(cr)==c.cook_sha,"Body diagnostic/Cook receipt SHA mismatch");
     const auto b=J::parse(br),k=J::parse(cr);
     const auto v03=c.v03;
-    Need(b.at("kind")== (v03?"reviewed_original_body_v03_diagnostic":"reviewed_original_body_v02_diagnostic")&&b.at("diagnostic_only")==true&&
+    const bool hair=c.hair;
+    if(hair){
+        Need(b.at("kind")=="unsigned_L04_hair_on_original_V03_technical_diagnostic"&&
+             b.at("changed_node_mesh_graph_semantic_remap")==true&&b.at("old_hair_mesh_owners_retired")==true&&
+             b.at("original_named_rest_rig_exact")==true&&b.at("original_v3_expression_semantics_exact")==true&&
+             b.at("original_binary_prefix_exact")==true&&b.at("all_original_material_images_exact")==true&&
+             b.at("V03_physical_body_collision_region_exact")==true&&b.at("retained_non_hair_meshes_exact")==38&&
+             b.at("new_hair_node")=="Fate_Hair_BackSideShell_Study"&&b.at("new_material_role")=="Fate_Hair_Base"&&
+             b.at("source_glb_sha256")=="a304f8d893ac43241d1d33285f2e46c66343894e10307f998074c9a1fbae7015"&&
+             b.at("old_hair_source_contact_verified")==true&&b.at("combined_hair_contact_verified")==false&&
+             b.at("visual_accepted")==false&&p.character&&p.character->primitives.size()==39&&
+             std::ranges::none_of(p.character->node_names,[](const auto& n){return n.starts_with("Fate_BackLock_")||n.starts_with("Fate_SideLock_");}),
+             "Expected exact independent L04-on-V03 technical composition, no claimed hair production acceptance");
+        const auto& ch=*p.character;
+        auto h=std::ranges::find_if(ch.primitives,[&](const auto& q){return ch.node_names[q.node]=="Fate_Hair_BackSideShell_Study";});
+        Need(h!=ch.primitives.end()&&h->material&&ch.materials.at(*h->material).name=="Fate_Hair_Base"&&
+             ch.materials.at(*h->material).semantic=="Hair"&&h->indices.size()==7104U*3U&&!ch.authored_vrm0_springs,
+             "Actual native L04 semantic HairBase geometry or old spring metadata changed");
+    }else Need(b.at("kind")== (v03?"reviewed_original_body_v03_diagnostic":"reviewed_original_body_v02_diagnostic")&&
          b.at("global_body_orientation_accepted")==v03&&b.at("artwork_skin_guard_admitted")==false&&
          b.at("rig_rest_preserved")==true&&b.at("three_identity_endpoint_streams_exact")==true&&
-         b.at("all_non_body_metadata_and_binary_prefix_exact")==true&&b.at("art_accepted")==false&&
-         b.at("automatic_signing")==false&&k.at("stage")=="cooked"&&k.at("native_cook_verified")==true&&
+         b.at("all_non_body_metadata_and_binary_prefix_exact")==true&&b.at("art_accepted")==false,
+         "Exact independently reviewed body diagnostic required");
+    Need(b.at("diagnostic_only")==true&&b.at("automatic_signing")==false&&k.at("stage")=="cooked"&&k.at("native_cook_verified")==true&&
          k.at("native_loader_verified")==true&&k.at("visual_accepted")==false&&
          k.at("bound_glb_sha256")==b.at("glb_sha256")&&
          k.at("cooked_glb_sha256").get<std::string>()==p.character_runtime_sha256&&
          k.at("cooked_closure_sha256").get<std::string>()==Hash(J(gate.files).dump()),
          "Exact independently reviewed new-body diagnostic and native cooked closure required");
-    if(v03){
-        Need(b.at("physical_collision_region_reselected_from_new_body")==true&&
+    if(v03||hair){
+        Need((hair||(b.at("physical_collision_region_reselected_from_new_body")==true&&
              b.at("exact_composed_source_lineage_verified")==true&&
              b.at("native_cook_required_to_rederive_collision")==true&&
-             b.at("historical_body_collision_triangles")==1280&&b.at("new_body_collision_triangles")==1792&&
+             b.at("historical_body_collision_triangles")==1280&&b.at("new_body_collision_triangles")==1792))&&
              p.character&&p.character->garment_contacts.size()==1&&
              p.character->garment_contacts[0].body_indices.size()==1792U*3U&&
              !p.character->garment_contacts[0].jolt_authored_cage&&!p.character->garment_contacts[0].under_layer,
@@ -102,7 +121,7 @@ J VerifyBodyCompatibility(const BodyCompatibility& c,const J& artist,const Nativ
     std::string error;auto source=LoadSkinnedCharacterBytes(original,error);
     Need(source&&p.character&&SameRestRig(*source,*p.character),
          "New-body original named rest palette/hierarchy differs from actual original artist rig");
-    return J{{"kind","explicit_new_body_same_rest_motion_diagnostic"},
+    return J{{"kind",hair?"explicit_L04_V03_same_rest_motion_diagnostic":"explicit_new_body_same_rest_motion_diagnostic"},
         {"original_artist_rig_sha256",Hash(original)},{"new_body_rig_sha256",p.character_runtime_sha256},
         {"body_composition_receipt_sha256",c.body_sha},{"body_cook_receipt_sha256",c.cook_sha},
         {"new_body_closure_sha256",k.at("cooked_closure_sha256")},{"native_named_rest_palette_exact",true},
@@ -159,13 +178,14 @@ int main(int argc,char** argv){
     try{
         Need(argc>=2,"Expected review or apply");std::string_view mode=argv[1];
         const bool v03=mode=="review-body-v03"||mode=="apply-body-v03";
-        const bool body=mode=="review-body"||mode=="apply-body"||v03,
-                   review_only=mode=="review"||mode=="review-body"||mode=="review-body-v03";
+        const bool hair=mode=="review-hair-l04-v03"||mode=="apply-hair-l04-v03";
+        const bool body=mode=="review-body"||mode=="apply-body"||v03||hair,
+                   review_only=mode=="review"||mode=="review-body"||mode=="review-body-v03"||mode=="review-hair-l04-v03";
         Need((mode=="review"&&argc==6)||(mode=="apply"&&argc==8)||(body&&review_only&&argc==11)||(body&&!review_only&&argc==13),
-             "review/apply PROJECT MOVE_ARTIST_DRAFT ARTIST_RECEIPT RECEIPT_SHA [APPROVAL_SHA OUTPUT]; review-body/apply-body or review-body-v03/apply-body-v03 additionally ORIGINAL_RIG BODY_RECEIPT BODY_SHA COOK_RECEIPT COOK_SHA [APPROVAL_SHA OUTPUT]");
+             "review/apply PROJECT MOVE_ARTIST_DRAFT ARTIST_RECEIPT RECEIPT_SHA [APPROVAL_SHA OUTPUT]; review-body/apply-body or review-body-v03/apply-body-v03 or review-hair-l04-v03/apply-hair-l04-v03 additionally ORIGINAL_RIG BODY_RECEIPT BODY_SHA COOK_RECEIPT COOK_SHA [APPROVAL_SHA OUTPUT]");
         auto source=fs::canonical(fs::u8path(argv[2])),clip=fs::u8path(argv[3]),artist=fs::u8path(argv[4]);
         std::optional<BodyCompatibility> compatibility;
-        if(body)compatibility=BodyCompatibility{fs::u8path(argv[6]),fs::u8path(argv[7]),fs::u8path(argv[9]),argv[8],argv[10],v03};
+        if(body)compatibility=BodyCompatibility{fs::u8path(argv[6]),fs::u8path(argv[7]),fs::u8path(argv[9]),argv[8],argv[10],v03,hair};
         auto reviewed=Inspect(source,clip,artist,argv[5],compatibility?&*compatibility:nullptr);
         if(review_only){std::cout<<reviewed.receipt.dump(2)<<'\n';return 0;}
         auto approval=argv[body?11:6];

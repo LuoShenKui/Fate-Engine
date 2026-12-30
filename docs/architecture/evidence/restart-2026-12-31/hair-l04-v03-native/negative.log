@@ -1,0 +1,13 @@
+Rejected bound_receipt_sha256
+Rejected study_sha256
+Rejected contact_sha256
+Rejected uv_sha256
+Rejected wrong approval
+Rejected occupied output
+Rejected L04 under review-body
+Rejected L04 under review-body-v03
+Rejected altered L04 claim V03_physical_body_collision_region_exact
+Rejected altered L04 claim original_v3_expression_semantics_exact
+Rejected altered L04 claim old_hair_mesh_owners_retired
+Rejected altered L04 claim visual_accepted
+Actual exact L04 composition and separate native motion negative checks pass; original inputs unchanged.

@@ -1,0 +1,6 @@
+native 6b42e752ec08254b451883b3c52a377a214eab9c5b6e45def02d4638fe844a19
+SUMMARY steps=336 publications=34 moving=132 grounded=163 root=4.125 pin=0 cage=0.143285871 map=0.157436609 min_clear=0 max_move=0.161049053 support_applied=83 initial_pairs=9580 particles=168 pinned=24
+v1 6b42e752ec08254b451883b3c52a377a214eab9c5b6e45def02d4638fe844a19
+SUMMARY steps=336 publications=34 moving=132 grounded=163 root=4.125 pin=0 cage=0.143285871 map=0.157436609 min_clear=0 max_move=0.161049053 support_applied=83 initial_pairs=9580 particles=168 pinned=24
+v2 fd7e0ee2a248df5105e2cf45e5e45bc90110964f26a84b272feb744207a84556
+SUMMARY steps=336 publications=34 moving=132 grounded=163 root=4.125 pin=0 cage=0.143285275 map=0.157437027 min_clear=0 max_move=0.161049217 support_applied=83 initial_pairs=9580 particles=168 pinned=24

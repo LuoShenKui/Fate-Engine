@@ -470,6 +470,15 @@ elseif(FATE_NATIVE_TEST_ORIGINAL_BODY_V03_BASELINE_PROJECT OR FATE_NATIVE_TEST_O
     message(FATAL_ERROR "Body-v03 contact check requires prior and new separately cooked physical Project")
 endif()
 
+# Exact optional private source fixture; runtime Ozz dump and independent BVH,
+# not a shipped production hair asset or visual approval.
+option(FATE_NATIVE_BUILD_L04_HAIR_POSE_AUDIT "Build actual native L04 technical hair pose dump" OFF)
+if(FATE_NATIVE_BUILD_L04_HAIR_POSE_AUDIT)
+    add_executable(fate_native_original_hair_l04_pose_dump tests/native_original_hair_l04_pose_dump.cpp)
+    target_include_directories(fate_native_original_hair_l04_pose_dump SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+    target_link_libraries(fate_native_original_hair_l04_pose_dump PRIVATE fate_native_project picosha2)
+endif()
+
 
 add_executable(fate_native_reviewed_base_face_revision authoring/character/native_reviewed_base_face_revision.cpp)
 target_include_directories(fate_native_reviewed_base_face_revision SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
