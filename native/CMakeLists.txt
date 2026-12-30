@@ -398,6 +398,10 @@ target_include_directories(fate_native_project PUBLIC src)
 target_include_directories(fate_native_project SYSTEM PRIVATE
     "${cgltf_SOURCE_DIR}" "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_project PRIVATE picosha2 fate_native_character_motion fate_native_navigation fate_native_garment_contacts)
+# Explicit reviewed original DCC Cook command; no separate runtimes or automatic source signing.
+add_executable(fate_native_dcc_reviewed_cook authoring/character/native_dcc_reviewed_cook.cpp)
+target_include_directories(fate_native_dcc_reviewed_cook SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+target_link_libraries(fate_native_dcc_reviewed_cook PRIVATE fate_native_project picosha2)
 include(cmake/studio_project_bundle_test.cmake)
 
 # Runtime consumers (including scene rendering and garment simulation) load
@@ -723,12 +727,14 @@ if(Python3_Interpreter_FOUND)
     if(FATE_NATIVE_TEST_DCC_B25_ARCHIVE AND FATE_NATIVE_TEST_DCC_N130_ARCHIVE)
         find_program(FATE_NATIVE_DCC_BLENDER blender REQUIRED)
         add_executable(fate_native_original_dcc_physical_cook_test tests/native_original_dcc_physical_cook_test.cpp)
+        add_dependencies(fate_native_original_dcc_physical_cook_test fate_native_dcc_reviewed_cook)
         target_include_directories(fate_native_original_dcc_physical_cook_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
         target_link_libraries(fate_native_original_dcc_physical_cook_test PRIVATE fate_native_project picosha2)
         add_test(NAME fate_native_original_dcc_physical_cook
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_original_dcc_physical_cook_test.py"
                 "${FATE_NATIVE_DCC_BLENDER}" "${FATE_NATIVE_TEST_DCC_B25_ARCHIVE}"
-                "${FATE_NATIVE_TEST_DCC_N130_ARCHIVE}" "$<TARGET_FILE:fate_native_original_dcc_physical_cook_test>")
+                "${FATE_NATIVE_TEST_DCC_N130_ARCHIVE}" "$<TARGET_FILE:fate_native_original_dcc_physical_cook_test>"
+                "$<TARGET_FILE:fate_native_dcc_reviewed_cook>")
         set_tests_properties(fate_native_original_dcc_physical_cook PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE)
     elseif(FATE_NATIVE_TEST_DCC_B25_ARCHIVE OR FATE_NATIVE_TEST_DCC_N130_ARCHIVE)
         message(FATAL_ERROR "DCC physical Cook test needs both exact historical archives")

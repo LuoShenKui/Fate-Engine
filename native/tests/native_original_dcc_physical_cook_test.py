@@ -23,7 +23,7 @@ def run(*cmd,expect_fail=False):
     return p.stdout
 
 
-def main(blender,b25,n130,exe):
+def main(blender,b25,n130,exe,workflow_cli=None):
     b25,n130=Path(b25).resolve(),Path(n130).resolve()
     with tempfile.TemporaryDirectory() as folder:
         d=Path(folder)
@@ -56,6 +56,11 @@ def main(blender,b25,n130,exe):
         relocated=d/"source-hidden-copy"
         shutil.copytree(cooked,relocated)
         print(run(exe,"--verify-relocated",relocated/"cooked.project.json").strip())
+        if workflow_cli:
+            print(run(sys.executable,"-B",TEST/"native_artist_head_workflow_test.py",blender,
+                d/"painted/fate-original-body-v01.blend",d/"head-fixture/source.blend",
+                d/"head-fixture/mapping.json",source/"dcc-source.project.json",
+                template/"physical-template.project.json",workflow_cli).strip())
     print("Exact archive recovery, source digest negative, original B05 regeneration, independent DCC physical Cook/relocation passed.")
 
 if __name__=="__main__":main(*sys.argv[1:])
