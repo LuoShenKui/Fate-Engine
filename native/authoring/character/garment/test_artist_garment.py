@@ -54,6 +54,9 @@ def reject(f,phrase):
  except (m.GuardError,ValueError,RuntimeError,OSError)as e:assert phrase in str(e),(phrase,e);return
  raise AssertionError('Expected rejection '+phrase)
 neg={}
+# Guard stale explicit undo: a manually changed path cannot silently be
+# overwritten by the previous operation. Restore only test mutation.
+raw=B[m.SEAMS];B[m.SEAMS]='{}';reject(lambda:m.undo_path(B),'refusing stale undo');assert B[m.SEAMS]=='{}';B[m.SEAMS]=raw;neg['stale_seam_undo']=True
 # Pin conflict and flat metric mismatch reject before staging; no mutation
 # by validation. Then restore artist edits.
 g=B.vertex_groups[m.PIN];g.add([4],.25,'REPLACE');reject(lambda:m.collect([A,B],co,bpy.context.evaluated_depsgraph_get(),12),'Conflicting structural seam');g.add([4],.65,'REPLACE');neg['conflicting_pin']=True
@@ -67,6 +70,12 @@ reject(lambda:m.collect([A,B],bad,bpy.context.evaluated_depsgraph_get(),12),'Ini
 assert {o.name:digest(o)for o in (A,B)}==source_initial
 choose();assert bpy.ops.fate_garment.validate_pattern()=={'FINISHED'};assert bpy.ops.fate_garment.stage_draft()=={'FINISHED'};draft=bpy.context.scene;assert draft!=sc and m.DRAFT in draft;assert {o.name:digest(o)for o in (A,B)}==source_initial and (sc.frame_start,sc.frame_end,sc.render.fps)==initial_scene
 d,o,c,cloth=m.inspect_draft(draft);k=o.data.shape_keys.key_blocks[m.FLAT];old=k.data[0].co.copy();k.data[0].co.x+=.003;reject(lambda:m.inspect_draft(draft),'Draft flat rest changed');k.data[0].co=old;neg['draft_source_drift']=True
+# Actual draft pin and finite sewing force tamper guards before simulation.
+pg=o.vertex_groups[m.PIN];pi=int(next(iter(d['pins'])));pw=d['pins'][str(pi)];pg.add([pi],.17,'REPLACE');reject(lambda:m.inspect_draft(draft),'Draft artist pin groups changed');pg.add([pi],pw,'REPLACE');neg['draft_pin_drift']=True
+cloth.settings.sewing_force_max=31.;reject(lambda:m.inspect_draft(draft),'physical contract modified');cloth.settings.sewing_force_max=30.;neg['sewing_force_drift']=True
+# Explicit manifest seam-edge mismatch cannot be silently used; exact
+# actual staged mesh remains untouched and original manifest restored.
+saved=draft[m.DRAFT];j=json.loads(saved);j['sewing_edges']=j['sewing_edges'][:-1];draft[m.DRAFT]=json.dumps(j);reject(lambda:m.inspect_draft(draft),'loose sewing edge mapping changed');draft[m.DRAFT]=saved;neg['loose_seam_mapping_drift']=True
 assert bpy.ops.fate_garment.simulate_draft()=={'FINISHED'};pr=json.loads(draft[m.PROOF]);assert len(pr['rows'])==12 and all(x['body_pairs']>=0 and x['nonseam_self_pairs']>=0 for x in pr['rows'])
 reject(lambda:m.simulate(draft,bpy.context),'already has a measured receipt');neg['stale_cache_rerun']=True
 st=draft.fate_garment;st.output_dir=str(out/'artist-export');assert bpy.ops.fate_garment.export_draft()=={'FINISHED'};p=out/'artist-export/fate-garment-draft.json';h=hashlib.sha256(p.read_bytes()).hexdigest();reject(lambda:m.export_manifest(draft,str(out/'artist-export')),'NEW output folder');assert hashlib.sha256(p.read_bytes()).hexdigest()==h;neg['occupied_output']=True
@@ -85,5 +94,9 @@ else:
  m.unregister();assert not hasattr(bpy.types.Scene,'fate_garment');m.register();assert hasattr(bpy.types.Scene,'fate_garment');assert m.DRAFT in draft and m.PROOF in draft and m.REVIEW in draft
 receipt={'mode':mode,'actual_blender_version':bpy.app.version_string,'actual_artist_panel_count':2,'actual_ordered_seam_pairs':3,'actual_flat_arranged_shape_keys':True,'actual_source_clear_recapture_and_one_step_undo_exact':True,'actual_original_source_geometry_scene_unchanged':True,'actual_draft_simulation':pr,'actual_read_only_D2_rejection_review':review,'expected_negative_guards':neg,'enable_disable_reenable':True,'all_prior_panels_preserved':bool(ext),'public_fixture_has_no_owner_private_asset_or_pixels':True,'native_cage_signed':False,'runtime_accepted':False,'visual_accepted':False}
 (out/'actual-garment-studio-test-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+# Public test fixture stores only source geometry created here and review
+# SHA/metrics; remove local path input text, no owner-private file paths.
+for scene in bpy.data.scenes:
+ s0=scene.fate_garment;s0.output_dir='';s0.review_pattern_path='';s0.review_receipt_path=''
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'Fate-garment-studio-artist-fixture.blend'),compress=True)
 print('PASS ACTUAL ARTIST GARMENT STUDIO',json.dumps({'actual_frames':pr['frames'],'actual_final_gap_mm':pr['rows'][-1]['max_seam_gap_m']*1000,'measured_source_gate_pass':pr['source_contact_and_seam_gate_pass'],'negative_guards':neg,'D2_rejected_gap_mm':review['final_gap_m']*1000,'all_prior_panels':bool(ext)}))

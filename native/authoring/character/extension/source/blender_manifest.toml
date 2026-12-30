@@ -11,4 +11,4 @@ blender_version_min = "4.3.0"
 license = ["SPDX:MPL-2.0"]
 
 [permissions]
-files = "Read selected local guides/reviews and export staged artist assets"
+files = "Read selected local guides and export artist draft manifests"

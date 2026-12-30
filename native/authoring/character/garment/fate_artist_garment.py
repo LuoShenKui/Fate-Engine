@@ -169,24 +169,37 @@ def inspect_draft(sc):
  o=sc.objects.get(d['draft_assembly_name']);c=sc.objects.get(d['draft_collider_name']);need(o and c and topo(o.data)==d['draft_assembly_topology_sha256'],'Draft assembly topology changed; rebuild from artist panels')
  need(canonical([list(v.co)for v in o.data.vertices])==canonical(d['arranged_world_xyz_m']),'Draft arrangement changed; rebuild source')
  need(canonical([list(v.co)for v in o.data.shape_keys.key_blocks[FLAT].data])==canonical(d['flat_metric_rest_xyz_m']),'Draft flat rest changed; rebuild source')
+ need(abs(o.data.shape_keys.key_blocks[FLAT].value)<1e-7,'Draft flat rest key must not be active as arranged geometry')
+ face_edges={tuple(sorted((a,b)))for p in o.data.polygons for a,b in zip(p.vertices,list(p.vertices[1:])+[p.vertices[0]])}
+ loose={tuple(sorted(e.vertices))for e in o.data.edges if tuple(sorted(e.vertices))not in face_edges}
+ need(loose=={tuple(sorted(x))for x in d['sewing_edges']},'Draft loose sewing edge mapping changed')
+ pin=pin_rows(o);expected={int(i):w for i,w in d['pins'].items()}
+ need(set(pin)==set(expected)and all(abs(pin[i]-expected[i])<1e-6 for i in pin),'Draft artist pin groups changed')
+ need(sc.frame_start==1 and sc.frame_end==d['frames']and sc.render.fps==24,'Draft physical clock changed')
+
  m=o.modifiers.get('Actual Blender sewing draft');need(m and m.type=='CLOTH'and m.settings.use_sewing_springs and abs(m.settings.sewing_force_max-30)<1e-5 and m.collision_settings.use_self_collision and m.collision_settings.use_collision,'Draft physical contract modified')
  need(abs(m.collision_settings.distance_min-.0025)<1e-6 and abs(m.collision_settings.self_distance_min-.002)<1e-6,'Draft collision tolerances modified')
  need(len([x for x in o.modifiers])==1,'Draft modifier contract modified')
+ need(m.settings.rest_shape_key==o.data.shape_keys.key_blocks[FLAT]and m.settings.vertex_group_mass==PIN,'Draft flat rest or pin connection changed')
+ need(m.settings.quality==7 and m.collision_settings.collision_quality==5 and abs(m.settings.mass-.055)<1e-6 and abs(m.settings.pin_stiffness-10)<1e-6,'Draft cloth settings modified')
+ for name,value in {'tension_stiffness':24,'compression_stiffness':18,'shear_stiffness':12,'bending_stiffness':.45,'tension_damping':5,'compression_damping':5,'shear_damping':5,'bending_damping':.5}.items():need(abs(getattr(m.settings,name)-value)<1e-5,'Draft cloth setting modified: '+name)
+
  return d,o,c,m
 def simulate(sc,context):
  d,o,c,m=inspect_draft(sc);need(PROOF not in sc,'This draft already has a measured receipt; build a new draft to rerun without stale cache');need(context.scene==sc,'Activate separate draft scene')
  cp=[c.matrix_world@v.co for v in c.data.vertices];ct=[tuple(x.vertices)for x in c.data.polygons];need(canonical({'p':[list(v)for v in cp],'t':[list(x)for x in ct]})==d['collider_geometry_sha256'],'Draft collider changed')
- tree=BVHTree.FromPolygons(cp,ct,all_triangles=True,epsilon=0);faces=[tuple(q)for q in d['faces']];flat=[Vector(v)for v in d['flat_metric_rest_xyz_m']];arr=[Vector(v)for v in d['arranged_world_xyz_m']];pairs=d['sewing_edges'];union=d['declared_seam_union'];basearea=[(arr[b]-arr[a]).cross(arr[c]-arr[a]).length*.5 for a,b,c in faces];edges={tuple(sorted((a,b)))for q in faces for a,b in zip(q,q[1:]+q[:1])};frames=d['frames'];rows=[];last=None
+ tree=BVHTree.FromPolygons(cp,ct,all_triangles=True,epsilon=0);faces=[tuple(q)for q in d['faces']];flat=[Vector(v)for v in d['flat_metric_rest_xyz_m']];arr=[Vector(v)for v in d['arranged_world_xyz_m']];pairs=d['sewing_edges'];union=d['declared_seam_union'];basearea=[(arr[b]-arr[a]).cross(arr[c]-arr[a]).length*.5 for a,b,c in faces];edges={tuple(sorted((a,b)))for q in faces for a,b in zip(q,q[1:]+q[:1])};frames=d['frames'];rows=[];last=None;abort=None
  for f in range(1,frames+1):
   sc.frame_set(f);context.view_layer.update();ev=o.evaluated_get(context.evaluated_depsgraph_get());em=ev.to_mesh()
   try:
    em.calc_loop_triangles();p=[v.co.copy()for v in em.vertices];need([tuple(q.vertices)for q in em.loop_triangles]==faces and len(p)==len(arr),'Actual simulation topology drift')
   finally:ev.to_mesh_clear()
-  need(all(finite(v)for v in p),'Actual solver nonfinite positions')
+  if not all(finite(v)for v in p):abort='Actual solver nonfinite positions at frame '+str(f);break
   # Every frame checked, not only final. Preserve all actual results.
   T,raw,dec,other=raw_self(p,faces,union);r=[(p[b]-p[a]).cross(p[c]-p[a]).length*.5/max(1e-12,basearea[i])for i,(a,b,c)in enumerate(faces)];gap=[(p[a]-p[b]).length for a,b in pairs];stretch=[(p[a]-p[b]).length/max(1e-12,(flat[a]-flat[b]).length)for a,b in edges];rows.append({'frame':f,'body_pairs':len(T.overlap(tree)),'raw_self_pairs':raw,'declared_seam_pairs':dec,'nonseam_self_pairs':other,'max_seam_gap_m':max(gap),'mean_seam_gap_m':sum(gap)/len(gap),'min_area_ratio':min(r),'low_area_triangles':sum(x<.1 for x in r),'max_flat_edge_stretch_ratio':max(stretch)});last=p
- final=rows[-1];strict=all(x['body_pairs']==0 and x['nonseam_self_pairs']==0 and x['low_area_triangles']==0 for x in rows)and final['max_seam_gap_m']<=CLOSURE
- receipt={'kind':'actual_local_sewing_draft_simulation','source_draft_sha256':canonical(d),'frames':len(rows),'rows':rows,'final_split_position_deltas_from_arranged_xyz_m':[list(a-b)for a,b in zip(last,arr)],'source_contact_and_seam_gate_pass':strict,'native_cage_signed':False,'runtime_accepted':False,'visual_accepted':False}
+  if max(stretch)>10 or min(r)<1e-5:abort='Actual solver severe distortion at frame '+str(f);break
+ final=rows[-1]if rows else None;strict=not abort and len(rows)==frames and all(x['body_pairs']==0 and x['nonseam_self_pairs']==0 and x['low_area_triangles']==0 for x in rows)and final['max_seam_gap_m']<=CLOSURE
+ receipt={'kind':'actual_local_sewing_draft_simulation','source_draft_sha256':canonical(d),'frames':len(rows),'requested_frames':frames,'abort_reason':abort,'rows':rows,'final_split_position_deltas_from_arranged_xyz_m':[list(a-b)for a,b in zip(last or [],arr)],'source_contact_and_seam_gate_pass':strict,'native_cage_signed':False,'runtime_accepted':False,'visual_accepted':False}
  sc[PROOF]=json.dumps(receipt,sort_keys=True);sc['fate_garment_draft_status']=('Measured source/closure pass; artist review and native transfer still required'if strict else 'Rejected measured source/closure gate; no native export')
  return receipt
 def export_manifest(scene,path):
@@ -274,7 +287,7 @@ class FATE_GARMENT_OT_stage(bpy.types.Operator,Base):
 class FATE_GARMENT_OT_sim(bpy.types.Operator,Base):
  bl_idname='fate_garment.simulate_draft';bl_label='Run Bounded Sewing Simulation'
  def execute(self,c):
-  try:r=simulate(c.scene,c);c.scene.fate_garment.status=c.scene['fate_garment_draft_status'];self.report({'INFO'},f'{r["frames"]} actual frames, final max seam {r["rows"][-1]["max_seam_gap_m"]*1000:.2f}mm');return {'FINISHED'}
+  try:r=simulate(c.scene,c);c.scene.fate_garment.status=c.scene['fate_garment_draft_status'];self.report({'INFO'},f'{r["frames"]} actual frames, final max seam {r["rows"][-1]["max_seam_gap_m"]*1000:.2f}mm'if r['rows']else 'Actual simulation aborted before finite measurement');return {'FINISHED'}
   except (GuardError,ValueError,RuntimeError)as e:return self.fail(e)
 class FATE_GARMENT_OT_export(bpy.types.Operator,Base):
  bl_idname='fate_garment.export_draft';bl_label='Export Source Draft Manifest'
@@ -295,7 +308,9 @@ class FATE_GARMENT_PT_pattern(bpy.types.Panel):
    d=json.loads(c.scene[DRAFT]);l.label(text=f'{len(d["panels"])} panels | {len(d["sewing_edges"])} stitches');l.label(text=f'{d["frames"]} frames | 30N | 2mm closure')
    l.operator('fate_garment.simulate_draft')
    if PROOF in c.scene:
-    r=json.loads(c.scene[PROOF]);f=r['rows'][-1];box=l.box();box.label(text=('Source closure pass'if r['source_contact_and_seam_gate_pass']else 'Measured rejection'),icon='CHECKMARK'if r['source_contact_and_seam_gate_pass']else 'ERROR');box.label(text=f'Final seam: {f["max_seam_gap_m"]*1000:.2f} mm');box.label(text=f'Body/nonseam: {f["body_pairs"]}/{f["nonseam_self_pairs"]}')
+    r=json.loads(c.scene[PROOF]);f=r['rows'][-1]if r['rows']else None;box=l.box();box.label(text=('Source closure pass'if r['source_contact_and_seam_gate_pass']else 'Measured rejection'),icon='CHECKMARK'if r['source_contact_and_seam_gate_pass']else 'ERROR')
+    if f:
+     box.label(text=f'Final seam: {f["max_seam_gap_m"]*1000:.2f} mm');box.label(text=f'Body/nonseam: {f["body_pairs"]}/{f["nonseam_self_pairs"]}')
    l.prop(st,'output_dir');l.operator('fate_garment.export_draft')
   else:
    l.prop(st,'panel_id');l.operator('fate_garment.capture_panel');r=l.row();r.operator('fate_garment.edit_state',text='Flat').state='FLAT';r.operator('fate_garment.edit_state',text='Arrange').state='ARR'
