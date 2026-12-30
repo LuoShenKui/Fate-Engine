@@ -11,6 +11,8 @@ This folder contains the current migration and Native Runtime planning records.
 
 ## Native Runtime
 
+- [2026-12-31 restart: current architecture and technical-art contract](./restart-native-architecture-contract.md)
+
 - [Native 技术栈与模块边界](./native-tech-stack.md)
 - [独立房间验收记录](./native-room-acceptance.md)
 - [Native Runtime Demo vertical slice](./native-runtime-demo.md)
@@ -27,4 +29,4 @@ This folder contains the current migration and Native Runtime planning records.
 - Do not mark a component complete without build, runtime, functional and visual evidence.
 
 
-当前实施状态以 [引擎实际完成度审计](engine-readiness-audit.md) 为准，包含开源组件调用边界、原生 GUI 建议、Demo 前置工作和分支合并结论。
+[引擎实际完成度审计](engine-readiness-audit.md) 是 2026-12-14 历史基线；2026-12-31 重启后的当前边界和验收条件见 [架构与技术美术契约](restart-native-architecture-contract.md)。
