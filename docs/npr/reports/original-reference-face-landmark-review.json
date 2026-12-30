@@ -1,0 +1,267 @@
+{
+  "schema": "fate.native.independent-reference-art-landmarks.v1",
+  "scope": "approximate manually read 2D visible pixel landmarks, different depiction/camera/light contexts; illustrative art priorities only, not geometry ground truth or acceptance",
+  "reference": {
+    "sha256": "f28f73219b6a887c505e9cf4f4090b6996ad31fa001ab2880c38356c977bb324",
+    "size": [
+      1448,
+      1086
+    ],
+    "source": "exact owner-supplied three-view original illustration, not included"
+  },
+  "actual_native_F02_legacy_B05": {
+    "character_sha256": "140b6999c64c21911f1f9c1273d5910a364641171941ef17fd131b7f130de38d",
+    "material_sha256": "0a455d9e5bfd75f4ac03b2d649850d79f5651a879e6b20b2a5a4a69f6f56cbe9",
+    "receipt_sha256": "d820ca0d5eec76b3bbb5a8712be597dafe1ed5a010a18b914aa69fbb684001dd",
+    "renderer": "Vulkan offscreen",
+    "pose": {
+      "animation_advanced": false,
+      "expression": "neutral",
+      "kind": "bind",
+      "matrices_sha256": "7499919e24029b69f207a5b7aaa472b9eb50bfca80e1a0f30c7eabd25a88484d",
+      "matrix_count": 68,
+      "physics_advanced": false,
+      "sample_seconds": null
+    },
+    "framing": {
+      "azimuth_convention": "0 front, positive world +X, 180 rear; fixed actor front in bind pose",
+      "camera_target": [
+        2.6500000953674316,
+        1.5500000715255737,
+        0.0
+      ],
+      "crop": "none",
+      "eye_offset_y_m": 0.017999999225139618,
+      "faces_negative_z": false,
+      "far_m": 120.0,
+      "horizontal_radius_m": 0.550000011920929,
+      "near_m": 0.05000000074505806,
+      "resolution": [
+        640,
+        480
+      ],
+      "target_offset_y_m": 0.10499999672174454,
+      "vertical_fov_degrees": 55.0
+    },
+    "actual_selected_images": {
+      "look-1-head-0.png": {
+        "png_sha256": "426bf2b0879abcdc3084667c0efd3deff9cdc107e180865c76e1070037171e32",
+        "linear_rgba_sha256": "c0a23da9f0b01b9d9114be494b56571f07d0e9d4fb20552f062b13808b37d187"
+      },
+      "look-1-head--45.png": {
+        "png_sha256": "99649e261dae672268d4aa7c2de1eaca9722e6de71223843962433d26f3e206f",
+        "linear_rgba_sha256": "95577ae2cd3f679efb7d064be2b6e153f2850643bcf8ccbf2d1a0319ba49b3a6"
+      },
+      "look-1-head--90.png": {
+        "png_sha256": "37edcd53698b46165dfb9f6ca919bef2fa2c2341b080226d16c2bcbb7a6476b7",
+        "linear_rgba_sha256": "2444bedc700b117e1c7e8299bbed53eca1e8b5ef4a3ba29b95a673db3c629b6d"
+      },
+      "look-1-head-45.png": {
+        "png_sha256": "8015c5a3c782ff5b51a18247ce8edbd8d97988342008e56e6115a0d34d14f102",
+        "linear_rgba_sha256": "16f429b68dbdb91432b83d091eef67473aa8feaf0da69d57e2aee9f3b98599c1"
+      },
+      "look-1-head-90.png": {
+        "png_sha256": "3689f096fdb899daf684a49cd2aba3c14e2d9f83a8d23a41da043a8ce8e78eb3",
+        "linear_rgba_sha256": "60fc6166ea899d5298bb9baa3d890d515ef7714a63319e0d9bcf2783aac38aba"
+      }
+    }
+  },
+  "actual_blender_full_v3_neutral": {
+    "source_glb_sha256": "b245adb770f17047e72b66af1ad2c122a69da2e6cfd36c6b6d37007b954ad8f4",
+    "receipt_sha256": "ff2952b0daec27bcb28c118e4f0665c2ab0d16b0524ef384f787079a9a50b424",
+    "images_sha256": {
+      "neutral-00.png": "fb6eb0eee6f429c3904e65d61970de5917405f89957e436f198d12c4b74ca5e3",
+      "neutral-45.png": "4d0165e4d81edc860dec35007eb24b41b1922a17222ef2946b4790430a530b9c",
+      "neutral-90.png": "c89d95071805ddb528805745eafc70ebde6a2822b85e254e741d80956eedb1ea",
+      "closed-00.png": "a9d47eff998ed84d3b452624acb6d0b66e34bcfa1764cbc291c381ef73ff8e98",
+      "smile-00.png": "64f25fd1ff5b2de7670d859169e107ecde45f4ce6b29814785968a6b1a392b10"
+    },
+    "not_native_render": true
+  },
+  "front_approximate_landmarks": {
+    "reference": {
+      "size": [
+        1448,
+        1086
+      ],
+      "pupils": [
+        [
+          182,
+          480
+        ],
+        [
+          321,
+          478
+        ]
+      ],
+      "unoccluded_eye_corners_x": [
+        288,
+        365
+      ],
+      "aperture_y": [
+        459,
+        497
+      ],
+      "iris_x": [
+        305,
+        338
+      ],
+      "mouth_corners_x": [
+        224,
+        289
+      ],
+      "mouth_center_line_y": 591,
+      "chin_y": 665,
+      "jaw_cross_section_at_mouth_x": [
+        157,
+        347
+      ],
+      "hair_crown_y": 194,
+      "longest_visible_hair_tip_y": 797,
+      "uncertainty_px": 4,
+      "approx_ratios": {
+        "eye_width_over_pupil_spacing": 0.55,
+        "aperture_height_over_pupil_spacing": 0.27,
+        "iris_width_over_eye_width": 0.43,
+        "eye_line_to_chin_over_pupil_spacing": 1.34,
+        "mouth_width_over_pupil_spacing": 0.47,
+        "mouth_line_to_chin_over_pupil_spacing": 0.53,
+        "jaw_width_at_mouth_over_pupil_spacing": 1.37,
+        "hair_tip_below_chin_over_crown_to_chin": 0.28
+      }
+    },
+    "native_F02_legacy_B05": {
+      "size": [
+        640,
+        480
+      ],
+      "pupils": [
+        [
+          279,
+          241
+        ],
+        [
+          361,
+          240
+        ]
+      ],
+      "unoccluded_eye_corners_x": [
+        252,
+        306
+      ],
+      "aperture_y": [
+        226,
+        254
+      ],
+      "iris_x": [
+        264,
+        294
+      ],
+      "mouth_corners_x": [
+        302,
+        338
+      ],
+      "mouth_center_line_y": 303,
+      "chin_y": 341,
+      "jaw_cross_section_at_mouth_x": [
+        257,
+        383
+      ],
+      "hair_crown_y": 139,
+      "longest_visible_hair_tip_y": 412,
+      "uncertainty_px": 2,
+      "approx_ratios": {
+        "eye_width_over_pupil_spacing": 0.66,
+        "aperture_height_over_pupil_spacing": 0.34,
+        "iris_width_over_eye_width": 0.56,
+        "eye_line_to_chin_over_pupil_spacing": 1.23,
+        "mouth_width_over_pupil_spacing": 0.44,
+        "mouth_line_to_chin_over_pupil_spacing": 0.46,
+        "jaw_width_at_mouth_over_pupil_spacing": 1.54,
+        "hair_tip_below_chin_over_crown_to_chin": 0.35
+      }
+    },
+    "blender_full_v3_neutral": {
+      "size": [
+        512,
+        512
+      ],
+      "pupils": [
+        [
+          193,
+          247
+        ],
+        [
+          319,
+          247
+        ]
+      ],
+      "unoccluded_eye_corners_x": [
+        151,
+        237
+      ],
+      "aperture_y": [
+        226,
+        267
+      ],
+      "iris_x": [
+        171,
+        215
+      ],
+      "mouth_corners_x": [
+        230,
+        282
+      ],
+      "mouth_center_line_y": 339,
+      "chin_y": 415,
+      "jaw_cross_section_at_mouth_x": [
+        158,
+        355
+      ],
+      "hair_crown_y": 82,
+      "longest_visible_hair_tip_y": 457,
+      "uncertainty_px": 3,
+      "approx_ratios": {
+        "eye_width_over_pupil_spacing": 0.68,
+        "aperture_height_over_pupil_spacing": 0.33,
+        "iris_width_over_eye_width": 0.51,
+        "eye_line_to_chin_over_pupil_spacing": 1.33,
+        "mouth_width_over_pupil_spacing": 0.41,
+        "mouth_line_to_chin_over_pupil_spacing": 0.6,
+        "jaw_width_at_mouth_over_pupil_spacing": 1.56,
+        "hair_tip_below_chin_over_crown_to_chin": 0.13
+      }
+    }
+  },
+  "left_profile_approximate_landmarks": {
+    "reference": {
+      "visible_eye_center_y": 475,
+      "nose_tip_x": 999,
+      "upper_lip_outline_x": 1032,
+      "lower_front_chin_outline_x": 1046,
+      "chin_bottom_y": 656,
+      "uncertainty_px": 5,
+      "approx_ratios": {
+        "nose_to_upper_lip_horizontal_over_eye_to_chin_vertical": 0.18,
+        "upper_lip_to_lower_front_chin_horizontal_over_eye_to_chin_vertical": 0.08
+      }
+    },
+    "blender_full_v3_neutral": {
+      "visible_eye_center_y": 246,
+      "nose_tip_x": 139,
+      "upper_lip_outline_x": 156,
+      "lower_front_chin_outline_x": 190,
+      "chin_bottom_y": 414,
+      "uncertainty_px": 3,
+      "approx_ratios": {
+        "nose_to_upper_lip_horizontal_over_eye_to_chin_vertical": 0.1,
+        "upper_lip_to_lower_front_chin_horizontal_over_eye_to_chin_vertical": 0.2
+      }
+    },
+    "native_F02_legacy_B05": {
+      "measureable": false,
+      "reason": "Hair curtains hide part of lip/chin/ear at exact +/-90 native captures; no comparable complete side contour."
+    }
+  },
+  "artist_approved": false
+}
