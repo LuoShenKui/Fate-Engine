@@ -28,6 +28,7 @@ def main():
     env={k:v for k,v in os.environ.items() if not k.startswith("FATE_NATIVE_SMOKE_") and
          k not in ("FATE_NATIVE_QA_PRESENTED_BODY","FATE_NATIVE_FRAME_COST_TRACE")}
     env.update(FATE_NATIVE_RENDERER="vulkan",LP_NUM_THREADS="1",FATE_NATIVE_SMOKE_SOLE_TRACE="1",
+               FATE_NATIVE_SMOKE_SOLE_MATERIAL="Fate_BaseBody_Neutral",
                FATE_NATIVE_SMOKE_STREET_CAMERA="orbit-near",FATE_NATIVE_QA_PRESENTED_BODY=str(root/"capture"))
     cmd=[str(runtime),"--smoke-project-headless",str(project)]
     # Existing path must fail closed. It may not replace anything in the output.
@@ -37,6 +38,15 @@ def main():
         rejected=subprocess.run(cmd,cwd=runtime.parent,env=duplicate_env,stdout=log,stderr=subprocess.STDOUT,timeout=90)
     assert rejected.returncode!=0 and list(existing.iterdir())==[sentinel] and sentinel.read_text()=="untouched"
     assert b"capture directory must be new" in (root/"existing.log").read_bytes()
+    # The old omitted-material configuration must still refuse rather than
+    # silently skip the real native sole/support fixture or fake a pose.
+    missing_material=root/"missing-sole-material"
+    missing_env=dict(env,FATE_NATIVE_QA_PRESENTED_BODY=str(missing_material))
+    missing_env.pop("FATE_NATIVE_SMOKE_SOLE_MATERIAL")
+    with (root/"missing-sole-material.log").open("wb") as log:
+        denied=subprocess.run(cmd,cwd=runtime.parent,env=missing_env,stdout=log,stderr=subprocess.STDOUT,timeout=90)
+    assert denied.returncode!=0 and not (missing_material/"snapshot.json").exists()
+    assert b"Sole trace needs a bound player, locomotion, and distinct heel/toe mesh support." in (root/"missing-sole-material.log").read_bytes()
     with (root/"runtime.log").open("wb") as log:
         subprocess.run(cmd,cwd=runtime.parent,env=env,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=420)
     snapshot=root/"capture"/"snapshot.json"

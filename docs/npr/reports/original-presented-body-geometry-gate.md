@@ -35,6 +35,7 @@ Body-v03 diagnostic), output must be a fresh directory:
 
 ```bash
 FATE_NATIVE_RENDERER=vulkan FATE_NATIVE_SMOKE_SOLE_TRACE=1 \
+FATE_NATIVE_SMOKE_SOLE_MATERIAL=Fate_BaseBody_Neutral \
 FATE_NATIVE_SMOKE_STREET_CAMERA=orbit-near \
 FATE_NATIVE_QA_PRESENTED_BODY=/private/new-capture \
   fate_native_room --smoke-project-headless signed.project.json
@@ -62,7 +63,8 @@ Optional CMake switches `FATE_NATIVE_TEST_PRESENTED_BODY_GATE=ON`,
 `FATE_NATIVE_TEST_PRESENTED_BODY_PROJECT=<signed private diagnostic>`,
 `FATE_NATIVE_TEST_ORIGINAL_SKIN_BLENDER=<Blender executable>` register the
 serial graphics test `fate_native_original_presented_body_geometry`.
-The driver rejects existing output, rejects proof with a selected sample
+The driver rejects existing output and refuses the legacy missing signed
+sole-material setup without a snapshot, rejects proof with a selected sample
 removed, and verifies the player cannot create an editor diagnostic even
 when the environment variable is supplied.
 Source syntax checks passed for the new helper, shared pure-motion driver,
