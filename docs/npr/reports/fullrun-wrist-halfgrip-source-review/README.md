@@ -1,0 +1,11 @@
+# Source-only wrist and relaxed half-grip study on original V03 fullrun
+
+Private actual native baseline is preserved. The actual six-frame native diagnostic suggests an open palm/wrist silhouette issue at front reach; the independent Blender source pose showed a nearly medial palm normal, not a literal 90-degree supinated wrist. The source-only study applies a bounded longitudinal wrist roll toward medial/down (8.57–16 degrees) and 45% of the earlier rejected Grip2 digit/thumb correction; these are 22 explicitly owned local rotations (2 hands, 20 digits). All other local rotation rows, translation, scale, actual protected matrices and six source sole markers remain exact (0 max delta). The full prior Grip2 candidate remains rejected.
+
+Actual strict Blender 4.3.2 geometry comparison: 33 original and 33 candidate samples, zero self crossings, inversions, degenerate/low-area or body/garment intersections. Global min area ratio .162889 and orientation .205532 unchanged. Actual finger extent reduced ~9 mm and thumb dorsal protrusion reduced; wrist longitudinal axis deviation <=1.999e-7. Per-sample measured receipts are archived here, exact receipt SHA a147d28db046afced91ba29134df149e5d9ffca85d81d3dc2828e8e0c0577478. Editable private Blender file d1959d3a... not published; recoverable local pose correction recipe SHA d1953dee4c4cf0d43cf3132e661a252fb91ef51c29e40c52b69ca7658c8dc5d8 contains only local owned rotation rows.
+
+Reproduce with exact private original V03 editable fullrun (SHA f484f4ea...), exact original recipe 535913a2..., and prior rejected Grip2 recipe f5ee96a9.... The source script requires a new output directory:
+
+    blender -b ORIGINAL_FULLRUN.blend -t 1 --python-exit-code 3 --python native/authoring/character/keypose/full-run-grip-studies/author_wrist_halfgrip_v03.py -- ORIGINAL_RECIPE.json PRIOR_REJECTED_GRIP2.json NEW_PRIVATE_DIRECTORY
+
+The separate matched-render script source is syntax-checked only at this checkpoint; visual results not yet run. This is source geometry, not final native gait, presented hand/garment runtime, artistic approval, signing or production default. Existing native fullrun must first pass its actual original hand and garment checks.
