@@ -96,3 +96,47 @@ L02 actual study GLB SHA
 `8d92fd544e15056c469d2759f2ccff041c18b3997e8ae58a89fad3c249b40f75`,
 contact receipt SHA
 `16c5ab2edced0ce17aed29248c371d6d1f150ed141cfeb004ee220092e9fded0`.
+
+## L03 exact same shape, local hem support plateau — contact gate passed
+
+The L02 actual fold diagnostic inspected the 44 nonadjacent pairs in
+the positive yaw case without changing the input. All were localized
+on the negative-side lower hem (rest z 1.401–1.416m, x −.153 to
+−.164m). The actual involved subdivided triangles had varying small
+residual Head weights (~.008–.042) and differing neck/chest weights
+across the thin inner/outer sheet. This is a physical skinning gradient
+issue, not an excuse to remove the self-intersection test.
+
+The explicit artist-editable L03 cage
+`hair_wrap_cage_b05_l03_hem_plateau.json` preserves **every** L01/L02
+shape point and thickness value; the same root rows fully Head-bound.
+Both lower rows use the same authorable Neck .20 / Chest .80 support
+plateau, with smoother upper transition. The original rig is unchanged.
+Use the same builder and independent contact audit commands above,
+substituting this L03 cage for L02.
+
+Actual Blender source replay and full strict review passed:
+108 head identity × body girth × head/neck/chest pose cases, zero
+skin/ear/body triangle intersections, zero nonadjacent posed self
+intersections, zero lower retained hair layer intersections; smallest
+triangle area ratio .512076, smallest actual blended-bone-relative
+orientation .907760, cap-root maximum 2.254949mm. Connected closed
+subdivided shell 3,554 vertices / 7,104 triangles, 53 explicit root
+samples, zero neutral self/degenerate. Exact unchanged non-target mesh/
+morph streams, rig/IBMs, material role and resolved texture/image bytes
+passed original-native GLB preflight.
+
+- Actual L03 editable low-poly control .blend SHA
+  `ac8ee2b4b48057ea73e60a4f3915c976ca9d9ee42aac24afb9d85f0e293573e5`
+- Applied GLB source study SHA
+  `ced7f342c30115448755eda11341c1c09c007e3b0c3c5b82956a46860badfc7b`
+- Strict independent contact receipt SHA
+  `8f8e0c279b3bae6d0dfaae9d587bf829b4ed10a74d038d176d8ab0f968e7db9f`
+
+This is a strict **structural contact gate** on the authored longer
+wrap, not final artist acceptance. The study remains unsigned, visually
+unapproved, and separate from the existing genuine v3 full-head body
+composition. Actual controlled same-pose native 360° review is still
+required to assess the shoulder-length silhouette, asymmetry and
+front/back continuity. The artist skin envelope is not dynamic hair
+physics or a production hair/cloth simulation guarantee.
