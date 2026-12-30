@@ -1,0 +1,455 @@
+{
+  "active_stage_view_cases": 6,
+  "anchor_node": "Fate_Head",
+  "anchor_node_index": 0,
+  "capture_mode": "primary_head_stage_ab_a",
+  "character_sha256": "dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9",
+  "fidelity": {
+    "actor_exposure_linear": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "actor_key_light": [
+      0.46000000834465027,
+      0.3499999940395355,
+      -0.8100000023841858
+    ],
+    "actor_key_space": "camera",
+    "actor_shadow_tint_linear": null,
+    "face_key": null,
+    "id": "classic-cel",
+    "preset_sha256": "a0adb9316d4c21aba81da38e289e1cc88968531e5dbb396dc33aaf01cb63af44",
+    "ramp_sha256": "05e072195d2aa222169f11073986995c8dafb342871ec421b4dfd0e35f019489",
+    "scene_key_light": [
+      -0.44999998807907104,
+      0.8299999833106995,
+      -0.33000001311302185
+    ],
+    "scene_outline_enabled": true,
+    "viewport_samples": 1
+  },
+  "framing": {
+    "camera_target": [
+      0.0,
+      1.53000009059906,
+      0.0
+    ],
+    "crop": "none",
+    "eye_offset_y_m": 0.017999999225139618,
+    "faces_negative_z": false,
+    "far_m": 120.0,
+    "horizontal_radius_m": 0.550000011920929,
+    "near_m": 0.05000000074505806,
+    "resolution": [
+      640,
+      480
+    ],
+    "target_offset_y_m": 0.10499999672174454,
+    "vertical_fov_degrees": 55.0
+  },
+  "identity_sha256": "",
+  "material_sha256": "6b393dac930d3b86cbc80b54ac0e4a3c2286cdc0ecea2f3c0425751ad30f760f",
+  "observed_stage_view_cases": 6,
+  "pixel_encoding": "sRGB from linear RGBA8 scene target",
+  "png_image_count": 15,
+  "pose": {
+    "animation_advanced": false,
+    "expression": "neutral",
+    "kind": "bind",
+    "matrices_sha256": "48ec912ed4a34df72d0b9420824ac63cb5a058bf4272e54d672aecbc02b0e62c",
+    "matrix_count": 92,
+    "physics_advanced": false
+  },
+  "project_modified": false,
+  "recipe_sha256": "793d58c88d251579081b24e7e5e4e7166a4a7b8e0ef1e0ccb27fbec48f36a027",
+  "renderer": "Vulkan offscreen",
+  "result": "completed",
+  "scene_sha256": "db257512c1ed55bc52ed059205ffca58901a0fa20d080dd4bd6a296d6d4b8c9b",
+  "schema": "fate.native.npr-stage-review.v1",
+  "scope": "Read-only static primary actor and scene geometry; closed default doors; no scene peers, animation, physics or product/art acceptance",
+  "views": [
+    {
+      "azimuth_degrees": 0,
+      "baseline": {
+        "file": "stage-0-baseline.png",
+        "linear_rgba_sha256": "a0489a22e16e390fb33aa814303857cc29137f996246c21a8bbf25c13b60cd5c",
+        "sha256": "6897e476ab42baad8c178fc2ec8e2ce4363fad17174adeab33f654bc560cf7de"
+      },
+      "camera_eye": [
+        0.0,
+        1.5480000972747803,
+        0.550000011920929
+      ],
+      "camera_target": [
+        0.0,
+        1.53000009059906,
+        0.0
+      ],
+      "pose_matrices_sha256": "48ec912ed4a34df72d0b9420824ac63cb5a058bf4272e54d672aecbc02b0e62c",
+      "shadow_state": {
+        "actor_active": true,
+        "actor_builds": 1,
+        "static_active": true,
+        "static_builds": 1
+      },
+      "stages": [
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "eye-detail",
+          "scope": "Only Eye material detail; authored transparency unchanged",
+          "status": "inactive"
+        },
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "hair-detail",
+          "scope": "Only Hair material detail; alpha-tested geometry unchanged",
+          "status": "inactive"
+        },
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "face-detail",
+          "scope": "Only Face material detail/field, independent Face key retained",
+          "status": "inactive"
+        },
+        {
+          "color_only": false,
+          "configured": false,
+          "id": "face-layer-reveal",
+          "scope": "Only stencil/depth-gated face reveal; ordinary transparency retained",
+          "status": "inactive"
+        },
+        {
+          "baseline_replay_exact": true,
+          "changed_alpha_pixels": 0,
+          "changed_rgb_bounds_png_inclusive": [
+            118,
+            138,
+            521,
+            479
+          ],
+          "changed_rgb_pixels": 3183,
+          "color_only": false,
+          "configured": true,
+          "disabled": {
+            "file": "stage-0-actor-outline-off.png",
+            "linear_rgba_sha256": "30c27de56e147c3b5e098b84321c3d1c364c4cbef009233e04e992df47c53d2f",
+            "sha256": "13691a78ebcc4a1f5a47d842f79cfae73ccd96fda13a39fe3ca18578f57bb1e7"
+          },
+          "id": "actor-outline",
+          "maximum_linear_rgb_delta_8bit": 114,
+          "restored": {
+            "file": "stage-0-actor-outline-restored.png",
+            "linear_rgba_sha256": "a0489a22e16e390fb33aa814303857cc29137f996246c21a8bbf25c13b60cd5c",
+            "sha256": "6897e476ab42baad8c178fc2ec8e2ce4363fad17174adeab33f654bc560cf7de"
+          },
+          "scene_outline_state_retained": true,
+          "scene_shadow_cache_state_retained": true,
+          "scope": "Only actor hull and its outline coverage; scene/door ink retained",
+          "status": "observed"
+        },
+        {
+          "color_only": false,
+          "configured": false,
+          "id": "authored-camera-morph",
+          "scope": "Only explicitly authored camera morph; other camera correction retained",
+          "status": "inactive"
+        },
+        {
+          "baseline_replay_exact": true,
+          "changed_alpha_pixels": 0,
+          "changed_rgb_bounds_png_inclusive": [
+            122,
+            138,
+            517,
+            479
+          ],
+          "changed_rgb_pixels": 60516,
+          "color_only": false,
+          "configured": true,
+          "disabled": {
+            "file": "stage-0-independent-actor-key-off.png",
+            "linear_rgba_sha256": "b1f2b79ea67a295371228f2a2febc8d512d2ac273a634ea42f15249deb991df4",
+            "sha256": "61ee6e54e5535638ffc5357b6e204326a136cb1057e6c712ab693dbf8acacdf0"
+          },
+          "id": "independent-actor-key",
+          "maximum_linear_rgb_delta_8bit": 154,
+          "restored": {
+            "file": "stage-0-independent-actor-key-restored.png",
+            "linear_rgba_sha256": "a0489a22e16e390fb33aa814303857cc29137f996246c21a8bbf25c13b60cd5c",
+            "sha256": "6897e476ab42baad8c178fc2ec8e2ce4363fad17174adeab33f654bc560cf7de"
+          },
+          "scene_outline_state_retained": true,
+          "scene_shadow_cache_state_retained": true,
+          "scope": "Actor key falls back to scene key, including light-dependent actor outline width; Face key, exposure and shadow tint retained",
+          "status": "observed"
+        },
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "independent-face-key",
+          "scope": "Only independent Face/Skin key including its optional tint disabled; actor key retained",
+          "status": "inactive"
+        }
+      ]
+    },
+    {
+      "azimuth_degrees": 45,
+      "baseline": {
+        "file": "stage-45-baseline.png",
+        "linear_rgba_sha256": "0fc9c73b0564c286c7539fe438ecc1fe9323201264787442166354297ca7b101",
+        "sha256": "6a2f23aa7b31db940d7ebcfe5880650953807fa260bae8893cebe4532d2a3b23"
+      },
+      "camera_eye": [
+        0.3889087438583374,
+        1.5480000972747803,
+        0.3889087438583374
+      ],
+      "camera_target": [
+        0.0,
+        1.53000009059906,
+        0.0
+      ],
+      "pose_matrices_sha256": "48ec912ed4a34df72d0b9420824ac63cb5a058bf4272e54d672aecbc02b0e62c",
+      "shadow_state": {
+        "actor_active": true,
+        "actor_builds": 1,
+        "static_active": true,
+        "static_builds": 1
+      },
+      "stages": [
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "eye-detail",
+          "scope": "Only Eye material detail; authored transparency unchanged",
+          "status": "inactive"
+        },
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "hair-detail",
+          "scope": "Only Hair material detail; alpha-tested geometry unchanged",
+          "status": "inactive"
+        },
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "face-detail",
+          "scope": "Only Face material detail/field, independent Face key retained",
+          "status": "inactive"
+        },
+        {
+          "color_only": false,
+          "configured": false,
+          "id": "face-layer-reveal",
+          "scope": "Only stencil/depth-gated face reveal; ordinary transparency retained",
+          "status": "inactive"
+        },
+        {
+          "baseline_replay_exact": true,
+          "changed_alpha_pixels": 0,
+          "changed_rgb_bounds_png_inclusive": [
+            135,
+            138,
+            455,
+            479
+          ],
+          "changed_rgb_pixels": 2457,
+          "color_only": false,
+          "configured": true,
+          "disabled": {
+            "file": "stage-45-actor-outline-off.png",
+            "linear_rgba_sha256": "c53318a6fec77c0bda6fb21389bb7fd321f7cdf5dba11f10db9474a863e60194",
+            "sha256": "7fe40c29a45328aedf479f2ef1bd0458dffd2865810271d7e6be9120ba812fe9"
+          },
+          "id": "actor-outline",
+          "maximum_linear_rgb_delta_8bit": 120,
+          "restored": {
+            "file": "stage-45-actor-outline-restored.png",
+            "linear_rgba_sha256": "0fc9c73b0564c286c7539fe438ecc1fe9323201264787442166354297ca7b101",
+            "sha256": "6a2f23aa7b31db940d7ebcfe5880650953807fa260bae8893cebe4532d2a3b23"
+          },
+          "scene_outline_state_retained": true,
+          "scene_shadow_cache_state_retained": true,
+          "scope": "Only actor hull and its outline coverage; scene/door ink retained",
+          "status": "observed"
+        },
+        {
+          "color_only": false,
+          "configured": false,
+          "id": "authored-camera-morph",
+          "scope": "Only explicitly authored camera morph; other camera correction retained",
+          "status": "inactive"
+        },
+        {
+          "baseline_replay_exact": true,
+          "changed_alpha_pixels": 0,
+          "changed_rgb_bounds_png_inclusive": [
+            136,
+            138,
+            456,
+            479
+          ],
+          "changed_rgb_pixels": 49761,
+          "color_only": false,
+          "configured": true,
+          "disabled": {
+            "file": "stage-45-independent-actor-key-off.png",
+            "linear_rgba_sha256": "38ad3dfdc85f8fddee440d0f3039287f9e0e651fecd66a268c3753f2e2beb8e0",
+            "sha256": "d9644a955b5c6d338c065333c4e007be9835cc3c8eb8baada016e95da33fcdb8"
+          },
+          "id": "independent-actor-key",
+          "maximum_linear_rgb_delta_8bit": 154,
+          "restored": {
+            "file": "stage-45-independent-actor-key-restored.png",
+            "linear_rgba_sha256": "0fc9c73b0564c286c7539fe438ecc1fe9323201264787442166354297ca7b101",
+            "sha256": "6a2f23aa7b31db940d7ebcfe5880650953807fa260bae8893cebe4532d2a3b23"
+          },
+          "scene_outline_state_retained": true,
+          "scene_shadow_cache_state_retained": true,
+          "scope": "Actor key falls back to scene key, including light-dependent actor outline width; Face key, exposure and shadow tint retained",
+          "status": "observed"
+        },
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "independent-face-key",
+          "scope": "Only independent Face/Skin key including its optional tint disabled; actor key retained",
+          "status": "inactive"
+        }
+      ]
+    },
+    {
+      "azimuth_degrees": 180,
+      "baseline": {
+        "file": "stage-180-baseline.png",
+        "linear_rgba_sha256": "f0d88ea74bf7649128ddfabf53bac936c749f082773d291f89cc8c5ba138ad47",
+        "sha256": "072e8831dee7f60a8df2a3fd4791bdc63bd4a3c5e38fdf05d26da506a948536c"
+      },
+      "camera_eye": [
+        0.0,
+        1.5480000972747803,
+        -0.550000011920929
+      ],
+      "camera_target": [
+        0.0,
+        1.53000009059906,
+        0.0
+      ],
+      "pose_matrices_sha256": "48ec912ed4a34df72d0b9420824ac63cb5a058bf4272e54d672aecbc02b0e62c",
+      "shadow_state": {
+        "actor_active": true,
+        "actor_builds": 1,
+        "static_active": true,
+        "static_builds": 1
+      },
+      "stages": [
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "eye-detail",
+          "scope": "Only Eye material detail; authored transparency unchanged",
+          "status": "inactive"
+        },
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "hair-detail",
+          "scope": "Only Hair material detail; alpha-tested geometry unchanged",
+          "status": "inactive"
+        },
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "face-detail",
+          "scope": "Only Face material detail/field, independent Face key retained",
+          "status": "inactive"
+        },
+        {
+          "color_only": false,
+          "configured": false,
+          "id": "face-layer-reveal",
+          "scope": "Only stencil/depth-gated face reveal; ordinary transparency retained",
+          "status": "inactive"
+        },
+        {
+          "baseline_replay_exact": true,
+          "changed_alpha_pixels": 0,
+          "changed_rgb_bounds_png_inclusive": [
+            118,
+            138,
+            520,
+            479
+          ],
+          "changed_rgb_pixels": 2832,
+          "color_only": false,
+          "configured": true,
+          "disabled": {
+            "file": "stage-180-actor-outline-off.png",
+            "linear_rgba_sha256": "76a01dc01a394fba36cf57619fe46d7a1319426e03d0ce9acf1b471066d96ed4",
+            "sha256": "979dd52421ac0900dbb8f371112d5953969f27bc5276c97ceed78ba34d961621"
+          },
+          "id": "actor-outline",
+          "maximum_linear_rgb_delta_8bit": 152,
+          "restored": {
+            "file": "stage-180-actor-outline-restored.png",
+            "linear_rgba_sha256": "f0d88ea74bf7649128ddfabf53bac936c749f082773d291f89cc8c5ba138ad47",
+            "sha256": "072e8831dee7f60a8df2a3fd4791bdc63bd4a3c5e38fdf05d26da506a948536c"
+          },
+          "scene_outline_state_retained": true,
+          "scene_shadow_cache_state_retained": true,
+          "scope": "Only actor hull and its outline coverage; scene/door ink retained",
+          "status": "observed"
+        },
+        {
+          "color_only": false,
+          "configured": false,
+          "id": "authored-camera-morph",
+          "scope": "Only explicitly authored camera morph; other camera correction retained",
+          "status": "inactive"
+        },
+        {
+          "baseline_replay_exact": true,
+          "changed_alpha_pixels": 0,
+          "changed_rgb_bounds_png_inclusive": [
+            118,
+            138,
+            521,
+            479
+          ],
+          "changed_rgb_pixels": 28970,
+          "color_only": false,
+          "configured": true,
+          "disabled": {
+            "file": "stage-180-independent-actor-key-off.png",
+            "linear_rgba_sha256": "59f5a3db90af13b529a70d0599e58d73b35504fe7b832d714b85e9a4b2ca10e1",
+            "sha256": "a13c3cccd8cf7eb750fe16e444cd8912e2915ad847380e3ba06d1564235c62f6"
+          },
+          "id": "independent-actor-key",
+          "maximum_linear_rgb_delta_8bit": 149,
+          "restored": {
+            "file": "stage-180-independent-actor-key-restored.png",
+            "linear_rgba_sha256": "f0d88ea74bf7649128ddfabf53bac936c749f082773d291f89cc8c5ba138ad47",
+            "sha256": "072e8831dee7f60a8df2a3fd4791bdc63bd4a3c5e38fdf05d26da506a948536c"
+          },
+          "scene_outline_state_retained": true,
+          "scene_shadow_cache_state_retained": true,
+          "scope": "Actor key falls back to scene key, including light-dependent actor outline width; Face key, exposure and shadow tint retained",
+          "status": "observed"
+        },
+        {
+          "color_only": true,
+          "configured": false,
+          "id": "independent-face-key",
+          "scope": "Only independent Face/Skin key including its optional tint disabled; actor key retained",
+          "status": "inactive"
+        }
+      ]
+    }
+  ],
+  "visual_accepted": false
+}

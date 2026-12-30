@@ -1,0 +1,7 @@
+fate_native_npr_stage_compare
+----------------------------------------------------------
+Stage RGB/alpha, PNG transfer/bounds, output containment/alias and exclusive receipt publication passed.
+
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.

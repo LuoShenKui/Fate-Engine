@@ -1,0 +1,7 @@
+fate_native_npr_stage_png_decode
+----------------------------------------------------------
+Independent RGBA8 PNG: all five filters, CRC/format negatives, RGB/alpha and inclusive bounds passed.
+
+Test time =   0.08 sec
+----------------------------------------------------------
+Test Passed.

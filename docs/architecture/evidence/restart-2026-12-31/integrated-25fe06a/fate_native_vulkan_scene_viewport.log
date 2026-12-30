@@ -1,0 +1,17 @@
+fate_native_vulkan_scene_viewport
+----------------------------------------------------------
+143x91 viewport: 4974 floor pixels, 26 door pixels; center 38,52,69
+Display pixels match viewport door picking: 26/0
+97x137 viewport: 5790 floor pixels, 42 door pixels; center 38,52,69
+Display pixels match viewport door picking: 42/0
+97x137 viewport: 5790 floor pixels, 42 door pixels; center 38,52,69
+door centroid shifted 8 pixels; non-door pixels unchanged
+Actor-only outline review leaves actual visible door/scene ink pixels exactly unchanged.
+Rigid mesh hides 26 formerly clickable door pixels; nearest prop ID wins overlapping depth.
+Base color changed 154 selected-object pixels, left 154 other-instance pixels and all environment pixels untouched.
+Background filled 12011 perspective-only pixels; orthographic view and picking unchanged.
+Fate project viewport: wide/portrait, edited door, undo and exact resize round trip
+
+Test time =   0.22 sec
+----------------------------------------------------------
+Test Passed.
