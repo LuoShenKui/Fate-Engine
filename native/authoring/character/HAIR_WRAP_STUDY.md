@@ -140,3 +140,40 @@ composition. Actual controlled same-pose native 360° review is still
 required to assess the shoulder-length silhouette, asymmetry and
 front/back continuity. The artist skin envelope is not dynamic hair
 physics or a production hair/cloth simulation guarantee.
+
+### Actual L03 native visual review — artistically REJECTED
+
+The exact integrated native 4caedc79 runtime (binary SHA
+`e7ca70f8f2e9264cf5a5dad14184bd68da2d412d695658ca5245779a9f339a83`)
+rendered the original repaired-apparel source and L03 study, 24 + 24
+PNG frames (8 angles × 3 signed Fidelity profiles). All actual
+frame PNG hashes passed, exact camera target/radius/FOV/eye coordinates,
+scene/Recipe/material/Fidelity identities and authored light metadata
+matched. Both used neutral bind pose and the original semantic
+bone transforms/inverse binds were independently verified exact. The
+full bind-world matrix count changes from 88 to 74 because 15 hair mesh
+nodes were explicitly replaced by one; this is not represented as an
+identical whole-node-array hash. Source/candidate actual look-review
+receipt digests:
+
+- Source `ae0b28a068eba73c303ef29ee8acd0a449ec544722d979dcfbb25166c6bf5089`
+- Candidate `0da986db9c55afc6743998b15919cfd943f15bf249289cdc172cf34e8ec8df5e`
+- Actual private eight-angle A/B contact sheet digest
+  `9f778a7132c325ac9fcb83fa9d248a339ad21d96bfc2d2706fa9b819e4b2d1b0`
+
+The first source capture stopped at 19 PNGs because the cloud tmpfs
+was full; it had no completion receipt and was preserved as incomplete.
+Only the assistant's own completed source worktrees were relocated to the
+cloud workspace (old paths retained and Git integrity checked), and the
+actual full A/B above was rerun successfully in workspace storage.
+
+The result is a **technical contact pass and independently inspected
+artistic rejection**. Side/rear gaps between narrow rods are eliminated
+and hair reaches the shoulder-length contour. However, the shell reads
+as an oversized solid cape/helmet—one broad stretched highlight, hard
+transition at the old cap, flat hem and unchanged awkward angular bangs.
+It is not the desired layered, flowing side-parted hairstyle. Retain the
+deformation-safe editable base as technical art infrastructure, not a
+signed character. Sculpt coherent broad asymmetrical lock contours,
+tapered hem and genuine per-lock highlight/line art with the same strict
+contact and orientation gates; never accept a mesh on numeric tests alone.
