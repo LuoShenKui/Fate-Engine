@@ -1,0 +1,16 @@
+Test project /workspace/scratch/3ab0858d5905/fate-build-agent/build
+    Start  6: fate_native_glb_import
+1/4 Test  #6: fate_native_glb_import ...........   Passed    0.08 sec
+    Start  9: fate_native_project_load
+2/4 Test  #9: fate_native_project_load .........   Passed    0.10 sec
+    Start 10: fate_native_world_kernel
+3/4 Test #10: fate_native_world_kernel .........   Passed    0.11 sec
+    Start 18: fate_native_vulkan_offscreen
+4/4 Test #18: fate_native_vulkan_offscreen .....   Passed    5.16 sec
+
+100% tests passed out of 4
+
+Label Time Summary:
+graphics    =   5.16 sec*proc (1 test)
+
+Total Test time (real) =   5.65 sec

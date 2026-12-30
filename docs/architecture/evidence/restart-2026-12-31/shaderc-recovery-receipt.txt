@@ -1,0 +1,81 @@
+Host tool actual version:
+shaderc, bgfx shader compiler tool, version 1.19.175.
+SHA-256:
+bba91cee93e6ca3bc3bb33648d859d604f46bd66688416c90a1593419b0938cb  /workspace/scratch/3ab0858d5905/fate-build-agent/build/_deps/bgfx_cmake-build/cmake/bgfx/shaderc
+/workspace/scratch/3ab0858d5905/fate-build-agent/build/_deps/bgfx_cmake-build/cmake/bgfx/shaderc: ELF 64-bit LSB pie executable, x86-64, version 1 (GNU/Linux), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=f189eb45cc8b25ff51965514ed43310fdec6b0ef, for GNU/Linux 3.2.0, not stripped
+Dynamic requirements:
+	linux-vdso.so.1 (0x00007ff35e831000)
+	libstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6 (0x00007ff35d39a000)
+	libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007ff35d2aa000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007ff35e7d9000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007ff35d0b6000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007ff35e833000)
+GLIBCXX_3.4
+GLIBCXX_3.4.9
+GLIBCXX_3.4.11
+GLIBCXX_3.4.14
+GLIBCXX_3.4.15
+GLIBCXX_3.4.18
+GLIBCXX_3.4.20
+GLIBCXX_3.4.21
+GLIBCXX_3.4.26
+GLIBCXX_3.4.29
+GLIBCXX_3.4.31
+GLIBCXX_3.4.32
+GLIBC_2.2.5
+GLIBC_2.3
+GLIBC_2.3.2
+GLIBC_2.14
+GLIBC_2.15
+GLIBC_2.17
+GLIBC_2.27
+GLIBC_2.29
+GLIBC_2.32
+GLIBC_2.33
+GLIBC_2.34
+GLIBC_2.38
+No RPATH/RUNPATH:
+Pinned source versions:
+bgfx-src 61b4c8ba29208d443000a970c15680b58a38b6e4
+bgfx_cmake-src 9784f157d075413b13612c14c26d4c0893ab9f26
+bimg-src 8ac8ecf85671fb4923bf8e4ca53c1af38563298a
+bx-src 65b866cbbfca746c6b58ed65e4ca08d1aee90e2d
+CMake fast recovery flags (only with this verified executable on compatible Linux):
+-DFATE_NATIVE_HOST_SHADERC=/absolute/path/to/verified/shaderc
+-DFATE_NATIVE_HOST_SHADERC_SHA256=bba91cee93e6ca3bc3bb33648d859d604f46bd66688416c90a1593419b0938cb
+Private recovery only; not uploaded or publicly distributed. Preserve source pins and upstream license/third-party notices before any redistribution.
+Source license locations:
+build/_deps/bgfx-src/3rdparty/cgltf/LICENSE
+build/_deps/bgfx-src/3rdparty/dawn/LICENSE
+build/_deps/bgfx-src/3rdparty/dear-imgui/LICENSE.txt
+build/_deps/bgfx-src/3rdparty/directx-headers/LICENSE
+build/_deps/bgfx-src/3rdparty/glslang/LICENSE.txt
+build/_deps/bgfx-src/3rdparty/iconfontheaders/LICENSE
+build/_deps/bgfx-src/3rdparty/l-smash/LICENSE
+build/_deps/bgfx-src/3rdparty/meshoptimizer/LICENSE.md
+build/_deps/bgfx-src/3rdparty/metal-cpp/LICENSE.txt
+build/_deps/bgfx-src/3rdparty/native_app_glue/LICENSE
+build/_deps/bgfx-src/3rdparty/sdf/LICENSE.txt
+build/_deps/bgfx-src/3rdparty/spirv-cross/LICENSE
+build/_deps/bgfx-src/3rdparty/spirv-headers/LICENSE
+build/_deps/bgfx-src/3rdparty/spirv-tools/LICENSE
+build/_deps/bgfx-src/3rdparty/stb/LICENSE
+build/_deps/bgfx-src/LICENSE
+build/_deps/bgfx-src/docs/license.rst
+build/_deps/bgfx_cmake-src/LICENSE
+build/_deps/bimg-src/3rdparty/astc-encoder/LICENSE.txt
+build/_deps/bimg-src/3rdparty/dav1d/LICENSE
+build/_deps/bimg-src/3rdparty/edtaa3/LICENSE.md
+build/_deps/bimg-src/3rdparty/etc1/LICENSE
+build/_deps/bimg-src/3rdparty/etcpak/LICENSE.txt
+build/_deps/bimg-src/3rdparty/iqa/LICENSE
+build/_deps/bimg-src/3rdparty/libavif/LICENSE
+build/_deps/bimg-src/3rdparty/libsquish/LICENSE
+build/_deps/bimg-src/3rdparty/lodepng/LICENSE
+build/_deps/bimg-src/3rdparty/pvrtc/LICENSE.TXT
+build/_deps/bimg-src/3rdparty/simple-svg/LICENSE
+build/_deps/bimg-src/3rdparty/simplewebp/LICENSE.md
+build/_deps/bimg-src/3rdparty/stb/LICENSE
+build/_deps/bimg-src/3rdparty/tinyexr/LICENSE
+build/_deps/bimg-src/LICENSE
+build/_deps/bx-src/LICENSE

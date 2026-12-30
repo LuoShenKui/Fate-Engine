@@ -1,0 +1,91 @@
+Start testing: Dec 30 10:32 PST
+----------------------------------------------------------
+6/143 Testing: fate_native_glb_import
+6/143 Test: fate_native_glb_import
+Command: "/workspace/scratch/3ab0858d5905/fate-build-agent/build/fate_native_room" "--inspect-glb" "/workspace/scratch/3ab0858d5905/fate-build-agent/repo/native/fixtures/navigation_ring.glb"
+Directory: /workspace/scratch/3ab0858d5905/fate-build-agent/build
+"fate_native_glb_import" start time: Dec 30 10:32 PST
+Output:
+----------------------------------------------------------
+GLB loaded: 32 vertices, 16 triangles.
+<end of output>
+Test time =   0.08 sec
+----------------------------------------------------------
+Test Passed.
+"fate_native_glb_import" end time: Dec 30 10:32 PST
+"fate_native_glb_import" time elapsed: 00:00:00
+----------------------------------------------------------
+
+9/143 Testing: fate_native_project_load
+9/143 Test: fate_native_project_load
+Command: "/workspace/scratch/3ab0858d5905/fate-build-agent/build/fate_native_room" "--check-project" "/workspace/scratch/3ab0858d5905/fate-build-agent/repo/native/fixtures/navigation.project.json"
+Directory: /workspace/scratch/3ab0858d5905/fate-build-agent/build
+"fate_native_project_load" start time: Dec 30 10:32 PST
+Output:
+----------------------------------------------------------
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 1 verified Brick instance(s).
+Brick fate.door.basic@0.1.1 locked=true
+<end of output>
+Test time =   0.10 sec
+----------------------------------------------------------
+Test Passed.
+"fate_native_project_load" end time: Dec 30 10:32 PST
+"fate_native_project_load" time elapsed: 00:00:00
+----------------------------------------------------------
+
+10/143 Testing: fate_native_world_kernel
+10/143 Test: fate_native_world_kernel
+Command: "/workspace/scratch/3ab0858d5905/fate-build-agent/build/fate_native_room" "--check-world" "/workspace/scratch/3ab0858d5905/fate-build-agent/repo/native/fixtures/navigation.project.json"
+Directory: /workspace/scratch/3ab0858d5905/fate-build-agent/build
+"fate_native_world_kernel" start time: Dec 30 10:32 PST
+Output:
+----------------------------------------------------------
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 1 verified Brick instance(s).
+Brick fate.door.basic@0.1.1 locked=true
+Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+<end of output>
+Test time =   0.11 sec
+----------------------------------------------------------
+Test Passed.
+"fate_native_world_kernel" end time: Dec 30 10:32 PST
+"fate_native_world_kernel" time elapsed: 00:00:00
+----------------------------------------------------------
+
+18/143 Testing: fate_native_vulkan_offscreen
+18/143 Test: fate_native_vulkan_offscreen
+Command: "/workspace/scratch/3ab0858d5905/fate-build-agent/build/fate_native_room" "--smoke-project-headless" "/workspace/scratch/3ab0858d5905/fate-build-agent/repo/native/fixtures/navigation.project.json"
+Directory: /workspace/scratch/3ab0858d5905/fate-build-agent/build
+"fate_native_vulkan_offscreen" start time: Dec 30 10:32 PST
+Output:
+----------------------------------------------------------
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 1 verified Brick instance(s).
+Brick fate.door.basic@0.1.1 locked=true
+Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+Fate Native Room GPU bootstrap started.
+Actual renderer: Vulkan
+Vulkan offscreen rendering; no desktop swap chain.
+Fate Anime Ramp profile: fate.anime.programmable-cel
+NativeParallelActorPrepare,serial
+Door OnUsed open/close produced finite spatial PCM; denied or restored state did not play a cue.
+GPU readback verified the GLB floor and open gap pixels.
+GPU readback matched two Fate Anime Ramp bands and verified the outline toggle.
+Closed and open door poses verified by GPU pixels and Jolt passage queries.
+Player jumped, stopped at the closed door, then passed it after opening.
+Perspective GPU readback verified the tracked player.
+ozz-animation sampled, blended, and propagated the joint pose.
+Recast/Detour found a route around the gap.
+miniaudio produced a finite, nonzero stereo PCM mix.
+Jolt collision probe settled on the floor.
+GPU smoke test submitted 132 frames.
+Fate Native Room GPU bootstrap exited cleanly.
+<end of output>
+Test time =   5.16 sec
+----------------------------------------------------------
+Test Passed.
+"fate_native_vulkan_offscreen" end time: Dec 30 10:32 PST
+"fate_native_vulkan_offscreen" time elapsed: 00:00:05
+----------------------------------------------------------
+
+End testing: Dec 30 10:32 PST
+
+graphics =   5.16 sec*proc

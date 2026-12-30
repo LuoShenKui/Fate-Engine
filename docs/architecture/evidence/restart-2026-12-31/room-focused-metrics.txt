@@ -1,0 +1,18 @@
+GLB loaded: 32 vertices, 16 triangles.
+10/143 Testing: fate_native_world_kernel
+10/143 Test: fate_native_world_kernel
+Command: "/workspace/scratch/3ab0858d5905/fate-build-agent/build/fate_native_room" "--check-world" "/workspace/scratch/3ab0858d5905/fate-build-agent/repo/native/fixtures/navigation.project.json"
+"fate_native_world_kernel" start time: Dec 30 10:32 PST
+Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+"fate_native_world_kernel" end time: Dec 30 10:32 PST
+"fate_native_world_kernel" time elapsed: 00:00:00
+Command: "/workspace/scratch/3ab0858d5905/fate-build-agent/build/fate_native_room" "--smoke-project-headless" "/workspace/scratch/3ab0858d5905/fate-build-agent/repo/native/fixtures/navigation.project.json"
+Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+Fate Native Room GPU bootstrap started.
+Actual renderer: Vulkan
+Vulkan offscreen rendering; no desktop swap chain.
+GPU readback verified the GLB floor and open gap pixels.
+Player jumped, stopped at the closed door, then passed it after opening.
+Perspective GPU readback verified the tracked player.
+GPU smoke test submitted 132 frames.
+Fate Native Room GPU bootstrap exited cleanly.
