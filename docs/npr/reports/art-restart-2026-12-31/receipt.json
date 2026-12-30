@@ -1,0 +1,40 @@
+{
+  "same_cameras_and_lighting": true,
+  "face_shapes_untouched": true,
+  "runtime_acceptance": false,
+  "art_acceptance": false,
+  "fringe": {
+    "A13 front flow | 01 | dominant side-part sweep": {
+      "vertices": 986,
+      "changed": 788,
+      "max_mm": 117.46428307632902,
+      "evaluated_triangles": 1968,
+      "degenerate": 0,
+      "projected_behind_front_count_diagnostic": 0
+    },
+    "A13 front flow | 02 | interior swept wedge": {
+      "vertices": 714,
+      "changed": 680,
+      "max_mm": 73.51329853499504,
+      "evaluated_triangles": 1424,
+      "degenerate": 0,
+      "projected_behind_front_count_diagnostic": 0
+    },
+    "A13 front flow | 03 | narrow central swept fringe": {
+      "vertices": 578,
+      "changed": 578,
+      "max_mm": 58.33390355718438,
+      "evaluated_triangles": 1152,
+      "degenerate": 0,
+      "projected_behind_front_count_diagnostic": 0
+    },
+    "A17 | far bang curved underside": {
+      "vertices": 72,
+      "changed": 65,
+      "max_mm": 119.26154738374507,
+      "evaluated_triangles": 3824,
+      "degenerate": 0,
+      "projected_behind_front_count_diagnostic": 89
+    }
+  }
+}

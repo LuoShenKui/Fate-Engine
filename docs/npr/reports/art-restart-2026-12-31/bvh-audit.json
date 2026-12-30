@@ -1,0 +1,40 @@
+{
+  "changed_visible_meshes": [
+    "A13 front flow | 01 | dominant side-part sweep",
+    "A13 front flow | 02 | interior swept wedge",
+    "A13 front flow | 03 | narrow central swept fringe",
+    "A17 | far bang curved underside"
+  ],
+  "baseline": {
+    "head_triangle_pairs": {
+      "A13 front flow | 01 | dominant side-part sweep": 0,
+      "A13 front flow | 02 | interior swept wedge": 0,
+      "A13 front flow | 03 | narrow central swept fringe": 0,
+      "A17 | far bang curved underside": 72
+    },
+    "fringe_triangle_pairs": {
+      "A13 front flow | 01 | dominant side-part sweep <> A13 front flow | 02 | interior swept wedge": 294,
+      "A13 front flow | 01 | dominant side-part sweep <> A13 front flow | 03 | narrow central swept fringe": 0,
+      "A13 front flow | 01 | dominant side-part sweep <> A17 | far bang curved underside": 584,
+      "A13 front flow | 02 | interior swept wedge <> A13 front flow | 03 | narrow central swept fringe": 268,
+      "A13 front flow | 02 | interior swept wedge <> A17 | far bang curved underside": 0,
+      "A13 front flow | 03 | narrow central swept fringe <> A17 | far bang curved underside": 0
+    }
+  },
+  "candidate": {
+    "head_triangle_pairs": {
+      "A13 front flow | 01 | dominant side-part sweep": 0,
+      "A13 front flow | 02 | interior swept wedge": 0,
+      "A13 front flow | 03 | narrow central swept fringe": 0,
+      "A17 | far bang curved underside": 86
+    },
+    "fringe_triangle_pairs": {
+      "A13 front flow | 01 | dominant side-part sweep <> A13 front flow | 02 | interior swept wedge": 290,
+      "A13 front flow | 01 | dominant side-part sweep <> A13 front flow | 03 | narrow central swept fringe": 0,
+      "A13 front flow | 01 | dominant side-part sweep <> A17 | far bang curved underside": 544,
+      "A13 front flow | 02 | interior swept wedge <> A13 front flow | 03 | narrow central swept fringe": 272,
+      "A13 front flow | 02 | interior swept wedge <> A17 | far bang curved underside": 0,
+      "A13 front flow | 03 | narrow central swept fringe <> A17 | far bang curved underside": 0
+    }
+  }
+}
