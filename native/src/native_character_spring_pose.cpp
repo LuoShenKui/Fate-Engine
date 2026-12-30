@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
 #include <utility>
 
 namespace
@@ -220,7 +221,14 @@ bool NativeCharacterSpringPose::Advance60(std::span<const CharacterMatrix> anima
         else
         {
             const auto shift=Mul(Yaw(delta,-placement->yaw_radians),root_motion_scale_);
-            const auto rotation=(previous_placement_->yaw_radians-placement->yaw_radians)*root_motion_scale_;
+            // Heading is periodic: interpolation can yield angles just outside
+            // [-pi, pi], while the next actor frame may be wrapped by atan2.
+            // Reduce the delta BEFORE damping; scaling a full-turn seam
+            // would turn an equivalent heading into a false spring impulse.
+            const auto yaw_delta=std::remainder(
+                static_cast<double>(previous_placement_->yaw_radians)-placement->yaw_radians,
+                2.0*std::numbers::pi);
+            const auto rotation=static_cast<float>(yaw_delta*root_motion_scale_);
             for (auto& link:links_)
                 if (link.state)
                 {
