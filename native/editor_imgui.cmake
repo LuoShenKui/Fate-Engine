@@ -37,12 +37,12 @@ target_link_libraries(fate_native_editor_renderer PUBLIC fate_native_imgui_core 
 add_library(fate_native_editor_workspace STATIC src/editor_workspace.cpp src/editor_export.cpp src/editor_layout_preferences.cpp)
 target_include_directories(fate_native_editor_workspace SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_editor_renderer
-    fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion SDL3::SDL3)
+    fate_native_authoring fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion SDL3::SDL3)
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     add_executable(fate_native_editor_image_test tests/editor_image_test.cpp)
     target_include_directories(fate_native_editor_image_test PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
     target_link_libraries(fate_native_editor_image_test PRIVATE fate_native_editor_renderer
-        fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion)
+        fate_native_authoring fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion)
     add_test(NAME fate_native_vulkan_editor_image
         COMMAND fate_native_editor_image_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
     add_executable(fate_native_editor_layout_preferences_test tests/editor_layout_preferences_test.cpp)

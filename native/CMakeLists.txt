@@ -297,7 +297,7 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     target_link_libraries(fate_native_viewport_target_test PRIVATE fate_native_viewport)
     add_test(NAME fate_native_vulkan_viewport_target COMMAND fate_native_viewport_target_test)
     add_executable(fate_native_scene_viewport_test tests/scene_viewport_test.cpp)
-    target_link_libraries(fate_native_scene_viewport_test PRIVATE fate_native_scene_renderer fate_native_project)
+    target_link_libraries(fate_native_scene_viewport_test PRIVATE fate_native_authoring fate_native_scene_renderer fate_native_project)
     add_test(NAME fate_native_vulkan_scene_viewport
         COMMAND fate_native_scene_viewport_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
     add_test(NAME fate_native_vulkan_viewport_coverage
@@ -382,8 +382,6 @@ add_library(fate_native_project STATIC
     src/anime_ramp.cpp
     src/native_project.cpp
     src/native_glb_motion.cpp
-    src/native_edit_session.cpp
-    src/native_recipe_save.cpp
     src/native_skinned_character.cpp
     src/native_character_identity.cpp
     src/native_original_character_cook.cpp
@@ -396,10 +394,32 @@ add_library(fate_native_project STATIC
     src/native_sprint_burst.cpp
     src/scene_geometry.cpp
 )
-target_include_directories(fate_native_project PUBLIC src PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_include_directories(fate_native_project PUBLIC src)
 target_include_directories(fate_native_project SYSTEM PRIVATE
     "${cgltf_SOURCE_DIR}" "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_project PRIVATE picosha2 fate_native_character_motion fate_native_navigation fate_native_garment_contacts)
+
+# Runtime consumers (including scene rendering and garment simulation) load
+# validated project data without the editor's mutation/serialization code.
+# Authoring intentionally reuses the same loader for transactional validation;
+# the dependency direction must stay authoring -> project, never the reverse.
+add_library(fate_native_authoring STATIC
+    src/native_edit_session.cpp
+    src/native_recipe_save.cpp
+)
+target_include_directories(fate_native_authoring PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_include_directories(fate_native_authoring SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+target_link_libraries(fate_native_authoring PUBLIC fate_native_project
+    PRIVATE picosha2 fate_native_character_motion fate_native_navigation)
+
+# This executable deliberately has no dependency on authoring or rendering.
+# Linking the full project loader and decoding a real checked-in fixture
+# provides an independent runtime-side boundary regression.
+add_executable(fate_native_project_readonly_test tests/native_project_readonly_test.cpp)
+target_link_libraries(fate_native_project_readonly_test PRIVATE fate_native_project)
+add_test(NAME fate_native_project_readonly COMMAND fate_native_project_readonly_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+
 add_executable(fate_native_character_identity_test tests/native_character_identity_test.cpp)
 target_link_libraries(fate_native_character_identity_test PRIVATE fate_native_project)
 add_test(NAME fate_native_character_identity COMMAND fate_native_character_identity_test)
@@ -410,15 +430,15 @@ add_executable(fate_native_character_appearance_identity_test tests/native_chara
 target_link_libraries(fate_native_character_appearance_identity_test PRIVATE fate_native_project)
 add_test(NAME fate_native_character_appearance_identity COMMAND fate_native_character_appearance_identity_test)
 add_executable(fate_native_character_appearance_editor_test tests/native_character_appearance_editor_test.cpp)
-target_link_libraries(fate_native_character_appearance_editor_test PRIVATE fate_native_project)
+target_link_libraries(fate_native_character_appearance_editor_test PRIVATE fate_native_authoring)
 add_executable(fate_native_character_identity_editor_test tests/native_character_identity_editor_test.cpp)
-target_link_libraries(fate_native_character_identity_editor_test PRIVATE fate_native_project)
+target_link_libraries(fate_native_character_identity_editor_test PRIVATE fate_native_authoring)
 add_executable(fate_native_character_identity_preview_test tests/native_character_identity_preview_test.cpp)
-target_link_libraries(fate_native_character_identity_preview_test PRIVATE fate_native_project)
+target_link_libraries(fate_native_character_identity_preview_test PRIVATE fate_native_authoring)
 add_executable(fate_native_character_face_width_editor_test tests/native_character_face_width_editor_test.cpp)
-target_link_libraries(fate_native_character_face_width_editor_test PRIVATE fate_native_project)
+target_link_libraries(fate_native_character_face_width_editor_test PRIVATE fate_native_authoring)
 add_executable(fate_native_character_eye_shape_editor_test tests/native_character_eye_shape_editor_test.cpp)
-target_link_libraries(fate_native_character_eye_shape_editor_test PRIVATE fate_native_project)
+target_link_libraries(fate_native_character_eye_shape_editor_test PRIVATE fate_native_authoring)
 
 # Recovery: original authored Creator acceptance suites use independent signed fixture copies.
 set(FATE_NATIVE_TEST_ORIGINAL_CREATOR_PROJECT "" CACHE FILEPATH "Signed original Creator fixture")
@@ -431,7 +451,7 @@ set(FATE_NATIVE_TEST_ORIGINAL_MOTION_NEGATIVE_PROJECTS "" CACHE STRING "Four sig
 function(fate_original_creator_test target name source fixture mode timeout)
     add_executable(${target} "authoring/character/${source}")
     target_include_directories(${target} SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
-    target_link_libraries(${target} PRIVATE fate_native_project)
+    target_link_libraries(${target} PRIVATE fate_native_authoring)
     add_test(NAME ${name} COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_original_creator_fixture_test.py" "$<TARGET_FILE:${target}>" "${fixture}" "${mode}")
     set_tests_properties(${name} PROPERTIES TIMEOUT ${timeout} LABELS original_creator RUN_SERIAL TRUE)
 endfunction()
@@ -460,12 +480,12 @@ if(FATE_NATIVE_TEST_ORIGINAL_MOTION_PROJECT AND Python3_Interpreter_FOUND)
     target_include_directories(fate_native_original_motion_guard_proof SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
     add_executable(fate_native_original_creator_motion_test authoring/character/native-original-motion-selection-proof.cpp)
     target_include_directories(fate_native_original_creator_motion_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
-    target_link_libraries(fate_native_original_creator_motion_test PRIVATE fate_native_project)
+    target_link_libraries(fate_native_original_creator_motion_test PRIVATE fate_native_authoring)
     add_test(NAME fate_native_original_creator_motion_test COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_original_motion_fixture_test.py" "$<TARGET_FILE:fate_native_original_creator_motion_test>" positive "${FATE_NATIVE_TEST_ORIGINAL_MOTION_PROJECT}")
     set_tests_properties(fate_native_original_creator_motion_test PROPERTIES TIMEOUT 180 LABELS original_creator RUN_SERIAL TRUE)
     if(FATE_NATIVE_TEST_ORIGINAL_MOTION_NEGATIVE_PROJECTS)
         add_executable(fate_native_original_creator_motion_reject_test authoring/character/native-original-motion-negative-proof.cpp)
-        target_link_libraries(fate_native_original_creator_motion_reject_test PRIVATE fate_native_project)
+        target_link_libraries(fate_native_original_creator_motion_reject_test PRIVATE fate_native_authoring)
         add_test(NAME fate_native_original_creator_motion_reject_test COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_original_motion_fixture_test.py" "$<TARGET_FILE:fate_native_original_creator_motion_reject_test>" negative ${FATE_NATIVE_TEST_ORIGINAL_MOTION_NEGATIVE_PROJECTS})
         set_tests_properties(fate_native_original_creator_motion_reject_test PROPERTIES TIMEOUT 120 LABELS original_creator RUN_SERIAL TRUE)
     endif()
@@ -556,7 +576,7 @@ if(Python3_Interpreter_FOUND)
             "$<TARGET_FILE:fate_native_static_scene_texture_test>")
     set_tests_properties(fate_native_static_scene_texture PROPERTIES TIMEOUT 20)
     add_executable(fate_native_prop_collision_test tests/native_prop_collision_test.cpp src/physics_world.cpp)
-    target_link_libraries(fate_native_prop_collision_test PRIVATE fate_native_project fate_native_navigation Jolt)
+    target_link_libraries(fate_native_prop_collision_test PRIVATE fate_native_authoring fate_native_project fate_native_navigation Jolt)
     add_test(NAME fate_native_prop_collision
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_prop_collision_test.py"
             "$<TARGET_FILE:fate_native_prop_collision_test>")
@@ -694,17 +714,17 @@ target_link_libraries(fate_native_static_geometry_placement_test PRIVATE fate_na
 add_test(NAME fate_native_static_geometry_placement_test COMMAND fate_native_static_geometry_placement_test)
 
 add_executable(fate_native_empty_project_test tests/empty_project_test.cpp)
-target_link_libraries(fate_native_empty_project_test PRIVATE fate_native_project)
+target_link_libraries(fate_native_empty_project_test PRIVATE fate_native_authoring)
 add_test(NAME fate_native_editor_empty_project
     COMMAND fate_native_empty_project_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 add_executable(fate_native_editor_test tests/edit_session_test.cpp)
-target_link_libraries(fate_native_editor_test PRIVATE fate_native_project)
+target_link_libraries(fate_native_editor_test PRIVATE fate_native_authoring)
 add_test(NAME fate_native_editor_commands
     COMMAND fate_native_editor_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
 
 add_executable(fate_native_editor_append_test tests/native_edit_append_test.cpp)
-target_link_libraries(fate_native_editor_append_test PRIVATE fate_native_project)
+target_link_libraries(fate_native_editor_append_test PRIVATE fate_native_authoring)
 target_include_directories(fate_native_editor_append_test SYSTEM PRIVATE
     "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 add_test(NAME fate_native_editor_append
@@ -714,7 +734,7 @@ add_test(NAME fate_native_editor_append
     "-DANNOTATE_APPEND=ON" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_edit_save.cmake")
 
 add_executable(fate_native_editor_save_test tests/edit_save_test.cpp)
-target_link_libraries(fate_native_editor_save_test PRIVATE fate_native_project)
+target_link_libraries(fate_native_editor_save_test PRIVATE fate_native_authoring)
 target_include_directories(fate_native_editor_save_test SYSTEM PRIVATE
     "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 add_test(NAME fate_native_editor_save
@@ -736,7 +756,7 @@ target_include_directories(fate_native_stereo_inspection_camera_test PRIVATE src
 add_test(NAME fate_native_stereo_inspection_camera COMMAND fate_native_stereo_inspection_camera_test)
 
 add_executable(fate_native_editor_light_test tests/edit_actor_light_test.cpp)
-target_link_libraries(fate_native_editor_light_test PRIVATE fate_native_project)
+target_link_libraries(fate_native_editor_light_test PRIVATE fate_native_authoring)
 add_test(NAME fate_native_editor_actor_light_save
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
     "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/editor-light-save-fixture"
@@ -893,7 +913,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
     target_include_directories(fate_native_presentation_overlay_test PRIVATE src)
     add_test(NAME fate_native_presentation_overlay COMMAND fate_native_presentation_overlay_test)
     target_sources(fate_native_room PRIVATE src/native_editor.cpp src/editor_play.cpp)
-    target_link_libraries(fate_native_room PRIVATE fate_native_editor_workspace fate_native_editor_input)
+    target_link_libraries(fate_native_room PRIVATE fate_native_authoring fate_native_editor_workspace fate_native_editor_input)
     target_compile_definitions(fate_native_room PRIVATE FATE_NATIVE_EDITOR)
     add_custom_target(fate_native_export_tool
         COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:fate_native_room>"
@@ -959,7 +979,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
         set_tests_properties(fate_native_vulkan_editor_play PROPERTIES TIMEOUT 60 LABELS graphics)
         if(Python3_Interpreter_FOUND)
             add_executable(fate_native_editor_bind_character_test tests/editor_bind_character_test.cpp)
-            target_link_libraries(fate_native_editor_bind_character_test PRIVATE fate_native_project)
+            target_link_libraries(fate_native_editor_bind_character_test PRIVATE fate_native_authoring)
             add_test(NAME fate_native_vulkan_editor_bind_character
                 COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_editor_bind_character_test.py"
                     "$<TARGET_FILE:fate_native_editor_bind_character_test>" "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
@@ -1053,9 +1073,9 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 set_tests_properties(fate_native_character_revision PROPERTIES TIMEOUT 90)
             endif()
             add_executable(fate_native_character_render_test tests/native_character_render_test.cpp)
-            target_link_libraries(fate_native_character_render_test PRIVATE fate_native_scene_renderer fate_native_character_motion)
+            target_link_libraries(fate_native_character_render_test PRIVATE fate_native_authoring fate_native_scene_renderer fate_native_character_motion)
             add_executable(fate_native_edit_clip_smear_test tests/edit_clip_smear_test.cpp)
-            target_link_libraries(fate_native_edit_clip_smear_test PRIVATE fate_native_project)
+            target_link_libraries(fate_native_edit_clip_smear_test PRIVATE fate_native_authoring)
             add_test(NAME fate_native_clip_smear_authoring
                 COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                     "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-clip-smear-authoring"
@@ -1129,7 +1149,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             set_tests_properties(fate_native_character_face_layer_contract PROPERTIES TIMEOUT 60)
             add_executable(fate_native_edit_face_layers_test tests/edit_face_layers_test.cpp)
-            target_link_libraries(fate_native_edit_face_layers_test PRIVATE fate_native_project)
+            target_link_libraries(fate_native_edit_face_layers_test PRIVATE fate_native_authoring)
             target_include_directories(fate_native_edit_face_layers_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
             add_test(NAME fate_native_character_face_role_authoring
                 COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
@@ -1140,7 +1160,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
             set_tests_properties(fate_native_character_face_role_authoring PROPERTIES TIMEOUT 60)
             add_executable(fate_native_edit_hair_style_test tests/edit_hair_style_test.cpp)
             target_include_directories(fate_native_edit_hair_style_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
-            target_link_libraries(fate_native_edit_hair_style_test PRIVATE fate_native_project)
+            target_link_libraries(fate_native_edit_hair_style_test PRIVATE fate_native_authoring)
             add_test(NAME fate_native_character_hair_style_authoring
                 COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                     "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-hair-style-authoring"
@@ -1185,7 +1205,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 set_tests_properties(fate_native_signed_actor_pair_schema PROPERTIES TIMEOUT 90)
                 add_executable(fate_native_additional_actor_route_test tests/native_additional_actor_route_test.cpp)
                 target_include_directories(fate_native_additional_actor_route_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
-                target_link_libraries(fate_native_additional_actor_route_test PRIVATE fate_native_project)
+                target_link_libraries(fate_native_additional_actor_route_test PRIVATE fate_native_authoring)
                 add_test(NAME fate_native_additional_actor_route_authoring
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-route-authoring"
@@ -1198,7 +1218,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 set_tests_properties(fate_native_additional_actor_route_authoring PROPERTIES TIMEOUT 150)
                 add_executable(fate_native_routed_actor_placement_test tests/native_routed_actor_placement_test.cpp)
                 target_include_directories(fate_native_routed_actor_placement_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
-                target_link_libraries(fate_native_routed_actor_placement_test PRIVATE fate_native_project)
+                target_link_libraries(fate_native_routed_actor_placement_test PRIVATE fate_native_authoring)
                 add_test(NAME fate_native_routed_actor_placement_authoring
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-routed-actor-placement"
@@ -1210,7 +1230,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_routed_actor_placement_authoring PROPERTIES TIMEOUT 150)
                 add_executable(fate_native_additional_actor_placement_test tests/native_additional_actor_placement_test.cpp)
-                target_link_libraries(fate_native_additional_actor_placement_test PRIVATE fate_native_project)
+                target_link_libraries(fate_native_additional_actor_placement_test PRIVATE fate_native_authoring)
                 add_test(NAME fate_native_additional_actor_placement_authoring
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-actor-pair-placement"
@@ -1287,7 +1307,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_camera_corrective PROPERTIES TIMEOUT 90 LABELS graphics)
                 add_executable(fate_native_camera_guard_authoring_test tests/edit_camera_guard_test.cpp)
-                target_link_libraries(fate_native_camera_guard_authoring_test PRIVATE fate_native_project)
+                target_link_libraries(fate_native_camera_guard_authoring_test PRIVATE fate_native_authoring)
                 add_test(NAME fate_native_camera_guard_authoring
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-camera-guard-authoring"
@@ -1410,7 +1430,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                     PROPERTIES TIMEOUT 120 LABELS graphics)
                 add_executable(fate_native_edit_player_sprint_test tests/edit_player_sprint_test.cpp)
                 target_include_directories(fate_native_edit_player_sprint_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
-                target_link_libraries(fate_native_edit_player_sprint_test PRIVATE fate_native_project)
+                target_link_libraries(fate_native_edit_player_sprint_test PRIVATE fate_native_authoring)
                 add_test(NAME fate_native_player_sprint_authoring
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-sprint-authoring"
@@ -1420,7 +1440,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 set_tests_properties(fate_native_player_sprint_authoring PROPERTIES TIMEOUT 60)
                 add_executable(fate_native_edit_player_turn_test tests/edit_player_turn_test.cpp)
                 target_include_directories(fate_native_edit_player_turn_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
-                target_link_libraries(fate_native_edit_player_turn_test PRIVATE fate_native_project)
+                target_link_libraries(fate_native_edit_player_turn_test PRIVATE fate_native_authoring)
                 add_test(NAME fate_native_player_turn_authoring
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-turn-authoring"
@@ -1451,7 +1471,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_player_sprint_pose PROPERTIES TIMEOUT 150 LABELS graphics)
                 add_executable(fate_native_edit_practice_target_test tests/edit_practice_target_test.cpp)
-                target_link_libraries(fate_native_edit_practice_target_test PRIVATE fate_native_project)
+                target_link_libraries(fate_native_edit_practice_target_test PRIVATE fate_native_authoring)
                 add_test(NAME fate_native_practice_authoring
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-player-practice-authoring"
@@ -1502,7 +1522,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_character_secondary_springs_in_scene PROPERTIES TIMEOUT 150 LABELS graphics)
                 add_executable(fate_native_spring_roots_authoring_test tests/edit_spring_roots_test.cpp)
-                target_link_libraries(fate_native_spring_roots_authoring_test PRIVATE fate_native_project)
+                target_link_libraries(fate_native_spring_roots_authoring_test PRIVATE fate_native_authoring)
                 add_test(NAME fate_native_character_spring_roots_authoring
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-spring-roots-authoring"
@@ -1512,7 +1532,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 set_tests_properties(fate_native_character_spring_roots_authoring PROPERTIES TIMEOUT 90)
                 add_executable(fate_native_pose_exposure_authoring_test tests/edit_pose_exposure_test.cpp)
                 target_include_directories(fate_native_pose_exposure_authoring_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
-                target_link_libraries(fate_native_pose_exposure_authoring_test PRIVATE fate_native_project)
+                target_link_libraries(fate_native_pose_exposure_authoring_test PRIVATE fate_native_authoring)
                 add_test(NAME fate_native_pose_exposure_authoring
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-pose-exposure-authoring"
@@ -1536,7 +1556,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 set_tests_properties(fate_native_vulkan_character_pose_exposure_image PROPERTIES TIMEOUT 90 LABELS graphics)
             endif()
             add_executable(fate_native_fidelity_switch_test tests/native_fidelity_switch_test.cpp)
-            target_link_libraries(fate_native_fidelity_switch_test PRIVATE fate_native_scene_renderer)
+            target_link_libraries(fate_native_fidelity_switch_test PRIVATE fate_native_authoring fate_native_scene_renderer)
             add_test(NAME fate_native_vulkan_fidelity_switch
                 COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                 "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-fidelity-switch-fixture"
@@ -1601,7 +1621,7 @@ if(TARGET fate_native_editor_workspace)
     target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_jolt_garment)
 endif()
 add_executable(fate_native_garment_authoring_test tests/native_garment_authoring_test.cpp)
-target_link_libraries(fate_native_garment_authoring_test PRIVATE fate_native_jolt_garment)
+target_link_libraries(fate_native_garment_authoring_test PRIVATE fate_native_authoring fate_native_jolt_garment)
 add_test(NAME fate_native_garment_authoring_reject_unknown COMMAND fate_native_garment_authoring_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json" --unsupported)
 add_executable(fate_native_jolt_garment_test tests/native_jolt_garment_test.cpp)
 target_link_libraries(fate_native_jolt_garment_test PRIVATE fate_native_jolt_garment fate_native_character_motion bimg_decode bimg bx fate_native_garment_contacts)
