@@ -57,3 +57,38 @@ preflight passed.
 
 This is a structural gate and editable source method, not visual acceptance.
 Actual same-pose native L04 versus F02 360° review remains necessary.
+
+### F02 actual native visual comparison — technical study, not final art
+
+Actual separate original B05 diagnostic Projects rendered with the
+same archived `4caedc79` Linux Vulkan offscreen native room, executable
+SHA `e7ca70f8f2e9264cf5a5dad14184bd68da2d412d695658ca5245779a9f339a83`.
+L04 old fringe and contact-passed F02 each produced 24 uncropped 640×480
+native frames defined by the original signed three Fidelity profiles and
+8 azimuths (0°, ±45°, ±90°, ±135°, 180°). Scene, Recipe, identity,
+material, every camera eye/target/frame, key lights, sampling and Fidelity/
+ramp hashes matched exactly. Neutral bind, expression disabled and no
+animation/physics steps matched. The whole-node `bind_world` digest and
+count explicitly **differ** (74 vs 68), because the actual mesh node
+inventory intentionally replaces seven nodes with one. The independent
+source audit verifies exact named retained transforms and rig skin
+palette/inverse binds; do not claim whole-node pose digest is unchanged.
+Every file of the F02 native input closure was unchanged after capture.
+The actual F02 raw native look review receipt SHA is
+`d820ca0d5eec76b3bbb5a8712be597dafe1ed5a010a18b914aa69fbb684001dd`.
+
+Each of all three profiles has actual changed pixels in exactly six
+views; 180° and −135° remain pixel-identical, a useful real unaffected
+region control. Bishoujo changed-pixel counts from front clockwise were
+6,729 / 4,192 / 1,187 / 142 / 0 / 0 / 1,373 / 5,283.
+
+Private actual eight-angle review: the front silhouette now visibly
+sweeps asymmetrically across the forehead instead of the previous seven
+similar jagged rails, exposing central forehead/brow and opposite eye.
+Side and rear hair mass remain coherent. However the broad lock still
+ends bluntly with visible cap transition in profile; no convincing
+refined crown part or natural tapered wisps, face/whole style remains
+unapproved. This is an improved artist-editable technical study, not
+the final supplied-reference hairstyle or an accepted production
+character. Raw native screenshots remain private; no source assets or
+existing signed default were replaced by this diagnostic.
