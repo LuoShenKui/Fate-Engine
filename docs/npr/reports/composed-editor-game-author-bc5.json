@@ -1,0 +1,148 @@
+{
+  "schema": "fate.qa.composed-editor-game-author-bc5.v1",
+  "source_pin": "bc5e8c6",
+  "driver_sha256": "7ae796a05cc59b0533790e83e58fc91693a26c1187b4d3a6febdf3b7e6580416",
+  "actual_author_cpu_exit": 0,
+  "native_pin_runtime_sha256": "3d8a15b0c89f8a55ac6a257d59342f38adc41686d611bfd0b06a30e7a874b3b8",
+  "native_project_sha256": "aaabad1b06d4276bb4e25085361df3992418088d23b64bf942d87120c894972a",
+  "native_recipe_sha256": "d7b88de110ae5397496c0711481847a6e380078fc92c4f5594ce38f8bbc3d496",
+  "actual_rust_disk_snapshot_sha256": "8dab98e6ac250eeaef084efd46d2d98079ba845e4364d9b2a66ee3b04f93c6ee",
+  "author_receipt_sha256": "b4cb32a6ae1606c4367c7bc9de17d79d2a803f0f72119bea5d3575d9609bc821",
+  "author_receipt": {
+    "author_only": true,
+    "source_changes": [
+      "native/fixtures/navigation.project.json",
+      "native/fixtures/navigation.recipe.json"
+    ],
+    "source_additions": [
+      "native/fixtures/brick-trigger-2ff20cc27ac4968642d2edf34721c3b3d63a9de06590cdf725425ecb5967e044.lock.json",
+      "native/fixtures/fate-trigger-zone-98b1f61674fb71920d2a17794d19511fb95945b4d0ad1aca9148300ec21d3ecf",
+      "native/fixtures/fate-trigger-zone-98b1f61674fb71920d2a17794d19511fb95945b4d0ad1aca9148300ec21d3ecf/manifest.json"
+    ],
+    "world_layout_sha256": "28d9ed36ea52277f6b6a105acc8cb507947881b5f1c118b5846cd9e3518e91de",
+    "static_npc": true
+  },
+  "initial_player_spawn_m": [
+    5.25,
+    0.05,
+    0.45
+  ],
+  "npc_start_m": [
+    2.0,
+    0.0,
+    0.800000011920929
+  ],
+  "signed_static_npc_placement_separation_m": 3.269174208931768,
+  "source_fixture": "repository owned tiny skinned_triangle with normals and independent peer role payload, existing navigation scene; no artistic content",
+  "actual_editor_api_authoring": true,
+  "actual_dirty_export_refused": true,
+  "actual_recipe_undo_redo": true,
+  "actual_cold_rust_world_restore": true,
+  "actual_direct_game_smoke": null,
+  "actual_relocated_game_smoke": null,
+  "actual_exported_package": null,
+  "actual_collision_runtime_accepted": false,
+  "artist_approved": false,
+  "actual_followup_asset_cases": [
+    {
+      "scope": "public-author-v2",
+      "author_cpu_exit": 0,
+      "project_sha256": "aaabad1b06d4276bb4e25085361df3992418088d23b64bf942d87120c894972a",
+      "recipe_sha256": "d7b88de110ae5397496c0711481847a6e380078fc92c4f5594ce38f8bbc3d496",
+      "actual_rust_snapshot_sha256": "8dab98e6ac250eeaef084efd46d2d98079ba845e4364d9b2a66ee3b04f93c6ee",
+      "author_receipt_sha256": "fca07c3df6bcbc16bb2607ea2d3814bb9865305a63dbdc2249ff18a82af4f66f",
+      "actual_receipt": {
+        "author_only": true,
+        "source_changes": [
+          "native/fixtures/navigation.project.json",
+          "native/fixtures/navigation.recipe.json"
+        ],
+        "source_additions": [
+          "native/fixtures/brick-trigger-2ff20cc27ac4968642d2edf34721c3b3d63a9de06590cdf725425ecb5967e044.lock.json",
+          "native/fixtures/fate-trigger-zone-98b1f61674fb71920d2a17794d19511fb95945b4d0ad1aca9148300ec21d3ecf",
+          "native/fixtures/fate-trigger-zone-98b1f61674fb71920d2a17794d19511fb95945b4d0ad1aca9148300ec21d3ecf/manifest.json"
+        ],
+        "world_layout_sha256": "28d9ed36ea52277f6b6a105acc8cb507947881b5f1c118b5846cd9e3518e91de",
+        "static_npc": true,
+        "loaded_placement": {
+          "player_start_m": [
+            5.25,
+            0.05,
+            0.45
+          ],
+          "npc_start_m": [
+            2.0,
+            0.0,
+            0.800000011920929
+          ],
+          "spawn_separation_m": 3.269174208931768,
+          "scope": "saved start placement only; not actual physics separation or collision acceptance"
+        }
+      },
+      "asset_role_runtime_sha256": [
+        "8128c4a6785976ad3ca53d385612a3e06799d201d5c8a075701d9f6cd9113160",
+        "4aac3f2b47680e1c0f140acd6cfbca11f58e19e904777c83e025d677a80a78a5"
+      ],
+      "asset_manifest_sha256": [
+        "e562a5070122ed30d3452af1ff98e3f25eabeea6cb26aac3e1732509178ffe42",
+        "932c4bcf7b05df9b945de93e76139aac2d9fc2ee364ea4508e447b3b95499ef1"
+      ],
+      "redistribution": [
+        true,
+        true
+      ],
+      "owner_source_input_inventory_unchanged": null,
+      "actual_author_only": true
+    },
+    {
+      "scope": "original-author",
+      "author_cpu_exit": 0,
+      "project_sha256": "ecd768efbd71b240dbe07e6434cceb6f7e315f3fb23c49b775cb2a9dae7e27e0",
+      "recipe_sha256": "d7b88de110ae5397496c0711481847a6e380078fc92c4f5594ce38f8bbc3d496",
+      "actual_rust_snapshot_sha256": "8dab98e6ac250eeaef084efd46d2d98079ba845e4364d9b2a66ee3b04f93c6ee",
+      "author_receipt_sha256": "fca07c3df6bcbc16bb2607ea2d3814bb9865305a63dbdc2249ff18a82af4f66f",
+      "actual_receipt": {
+        "author_only": true,
+        "source_changes": [
+          "native/fixtures/navigation.project.json",
+          "native/fixtures/navigation.recipe.json"
+        ],
+        "source_additions": [
+          "native/fixtures/brick-trigger-2ff20cc27ac4968642d2edf34721c3b3d63a9de06590cdf725425ecb5967e044.lock.json",
+          "native/fixtures/fate-trigger-zone-98b1f61674fb71920d2a17794d19511fb95945b4d0ad1aca9148300ec21d3ecf",
+          "native/fixtures/fate-trigger-zone-98b1f61674fb71920d2a17794d19511fb95945b4d0ad1aca9148300ec21d3ecf/manifest.json"
+        ],
+        "world_layout_sha256": "28d9ed36ea52277f6b6a105acc8cb507947881b5f1c118b5846cd9e3518e91de",
+        "static_npc": true,
+        "loaded_placement": {
+          "player_start_m": [
+            5.25,
+            0.05,
+            0.45
+          ],
+          "npc_start_m": [
+            2.0,
+            0.0,
+            0.800000011920929
+          ],
+          "spawn_separation_m": 3.269174208931768,
+          "scope": "saved start placement only; not actual physics separation or collision acceptance"
+        }
+      },
+      "asset_role_runtime_sha256": [
+        "dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9",
+        "2a9d1838b8269bb9aa8ef33181e9fa2e9188e13033ddbe27732466512bde94b2"
+      ],
+      "asset_manifest_sha256": [
+        "02b7df67a88f3cfa4fe37183905a8d3b9916519beddd1ca3791ca707e355aaf6",
+        "5007016465bba266b2a67615944333dfe98ecda7a32cd170411779cdc29d63d3"
+      ],
+      "redistribution": [
+        false,
+        false
+      ],
+      "owner_source_input_inventory_unchanged": true,
+      "actual_author_only": true
+    }
+  ]
+}

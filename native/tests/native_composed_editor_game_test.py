@@ -2,7 +2,7 @@
 ordinary transform+collision, static NPC, Trigger->Door, relocated shipping game.
 Optional owner-only original assets remain non-redistributable; no public art claim.
 """
-import argparse,hashlib,json,os,shutil,subprocess,sys,tempfile
+import argparse,hashlib,json,math,os,shutil,subprocess,sys,tempfile
 from pathlib import Path,PurePosixPath
 from native_editor_bind_character_test import renderable_rig,add_character
 from native_character_revision_test import glb_variant
@@ -63,12 +63,17 @@ def run(args,path):
     log=invoke(driver,project,src,out,assets[0][0],assets[1][0],assets[0][1],assets[1][1],mode,timeout=300);print(log,end='')
     after=tree(src);changed={k for k in before if before[k]!=after.get(k,'missing')};added=set(after)-set(before)
     p_rel=project.relative_to(src).as_posix();doc=json.loads(project.read_bytes());recipe=project.parent/doc['recipe'];r_rel=recipe.relative_to(src).as_posix();lock=project.parent/doc['brick_lockfile'];lock_rel=lock.relative_to(src).as_posix()
+    saved_recipe=json.loads(recipe.read_bytes());offset=doc['character']['position_meters'];spawn=saved_recipe['player_spawn_meters'];peer=doc['additional_actors'][0]['character']['position_meters']
+    assert doc['character']['binding']=='player' and offset==[0.,0.,0.] and spawn==[5.25,.05,.45] and doc['additional_actors'][0]['character']['binding']=='scene'
+    player_start=[a+b for a,b in zip(spawn,offset)];separation=math.dist(player_start,peer);assert separation>3.,(player_start,peer,separation)
+    placement={'player_start_m':player_start,'npc_start_m':peer,'spawn_separation_m':separation,'scope':'saved start placement only; not actual physics separation or collision acceptance'}
     lock_doc=json.loads(lock.read_bytes());package=next(x for x in lock_doc['packages'] if x['package']=='fate.trigger_zone.basic');digest=package['checksum'].split(':')[1];folder=lock.parent/('fate-trigger-zone-'+digest);f_rel=folder.relative_to(src).as_posix();manifest=folder/'manifest.json';assert sha(manifest)==digest
     assert changed=={p_rel,r_rel} and added=={lock_rel,f_rel,f_rel+'/manifest.json'},(changed,added)
     cold=invoke(runtime,'--check-project',project);assert 'Additional actor composition_npc' in cold
     snap=path/'world-source.json';world=invoke(runtime,'--check-save',project,snap);assert 'restored a disk snapshot in a new process' in world
     assert all(tree(p.parent)==t for p,t in orig_before.items())
-    if args.author_only:return {'author_only':True,'source_changes':sorted(changed),'source_additions':sorted(added),'world_layout_sha256':json.loads(snap.read_bytes())['layout_sha256'],'static_npc':True}
+    asset_digests={'primary_sha256':assets[0][1],'npc_sha256':assets[1][1],'owner_only':bool(originals),'project_sha256':sha(project),'recipe_sha256':sha(recipe)}
+    if args.author_only:return {'author_only':True,'asset_identity':asset_digests,'source_changes':sorted(changed),'source_additions':sorted(added),'world_layout_sha256':json.loads(snap.read_bytes())['layout_sha256'],'static_npc':True,'loaded_placement':placement}
     if originals:
         assert not out.exists() and 'disallows redistribution' in log
         invoke(sys.executable,'-I',source/'native/stage_native_project.py','--root',src,'--project',project,'--runtime',player,'--kernel',kernel,'--output',out,'--verify','--owner-internal-original',timeout=300)
@@ -86,7 +91,7 @@ def run(args,path):
     assert json.loads(snap2.read_bytes())['layout_sha256']==json.loads(snap.read_bytes())['layout_sha256']
     assert tree(hidden)==after and all(sha(relocated/k)==v for k,v in bundles.items()) and all(tree(p.parent)==t for p,t in orig_before.items())
     (path/'direct-runtime.log').write_text(direct);(path/'relocated-runtime.log').write_text(packed)
-    return {'static_npc':True,'source_hidden':True,'owner_only':bool(originals),'source_changes':sorted(changed),'source_additions':sorted(added),'project_sha256':sha(cold_project),'runtime_sha256':sha(packaged),'kernel_sha256':sha(kernel),'package_file_count':len(bundles),'world_layout_sha256':json.loads(snap.read_bytes())['layout_sha256'],'actual_direct_relocated_actions':direct_edges,'direct_log_sha256':sha(path/'direct-runtime.log'),'relocated_log_sha256':sha(path/'relocated-runtime.log'),'artist_approved':False}
+    return {'static_npc':True,'asset_identity':asset_digests,'loaded_placement':placement,'source_hidden':True,'owner_only':bool(originals),'source_changes':sorted(changed),'source_additions':sorted(added),'project_sha256':sha(cold_project),'runtime_sha256':sha(packaged),'kernel_sha256':sha(kernel),'package_file_count':len(bundles),'world_layout_sha256':json.loads(snap.read_bytes())['layout_sha256'],'actual_direct_relocated_actions':direct_edges,'direct_log_sha256':sha(path/'direct-runtime.log'),'relocated_log_sha256':sha(path/'relocated-runtime.log'),'artist_approved':False}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
