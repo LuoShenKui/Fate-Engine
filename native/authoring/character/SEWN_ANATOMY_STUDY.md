@@ -295,3 +295,40 @@ reject without spending full 108+15/243+9+81 pose tests. If worthwhile,
 actual unchanged strict first and full extended source gate required
 before any further native/identity review. Actual A06 sculpt/visual still
 pending; no visual acceptance claimed.
+
+### A06 actual direct sculpt and matched rest diagnostic — rejected
+
+Actual source bake executed, 27 explicit direct artist handles and 105
+bridge vertices moved, maximum displacement 10.958 mm, 4,861 source/rear
+vertices pinned. Duplicate semantic position rows and shape-key delta
+rows were updated from the same actual surface, measured actual morph
+delta error 0.0 on all four stored meshes. Actual topology/index, UV,
+skin hashes unchanged. Re-encoding unaffected custom corner normals
+produced maximum measured deltas .0005915 continuous/body, .0005079
+head and .00004961 neck; this is not a claim of bit-exact normal
+encoding. Distinct A06 actual source and delta receipts:
+
+- Editable DCC .blend SHA
+  `31f7ba2a90d1f3be0a678281f52f87bb8cb93bb4bb72334d2cf4cb35206b9eef`.
+- Source receipt SHA
+  `9627273ed29fe6af684e2656268f565cd3a76288c6ed1318b5705521e660ba09`.
+- Direct actual artist delta SHA
+  `f4f0cb555dabb861f2a96773e30d3c600a79707c083c9bb42364cfe0110e6bdb`.
+- Actual matched neutral rest DCC review SHA
+  `98a506be9cf3b1912f3e08e85992719478cb60b5cf92033c769216c87d344e6e`.
+
+Actual original and A06 matched 3+3 420×420 Cycles CPU neutral
+front/45°/profile captures; prior actual A05 shots added only to private
+diagnostic comparison. Hair/clothing hidden; same cameras; explicitly
+unverified-rest-only. A06 profile step projects less sharply than A05,
+but the broad angular underjaw/neck wedge remains, and plainly visible
+pinched shading ridges in front/45° are worse. The result is not a
+coherent mature anime anatomy or compelling improvement. **Reject A06
+at the visual rest gate.** Do not spend the full 108+15 or 333 pose
+checks on this rest mesh, do not export/bind/sign/choose it as default,
+and do not transfer prior A05 technical source qualification to A06.
+A05 still demonstrates genuine continuous sewn topology and independent
+actual posed semantic continuity; neither A05 nor A06 is acceptable
+character art. This ends incremental chin/neck correction of this base
+rather than disguising remaining art debt with more numeric thresholds.
+Private DCC frames and the original reference are not repository assets.
