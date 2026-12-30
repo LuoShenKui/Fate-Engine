@@ -1,0 +1,107 @@
+{
+  "schema": "fate.native.d43-actual-old-move-xy-diagnostic-rejection.v1",
+  "source_commit": "d43e777826f1175c9d4329bc56f7be717aa4841f",
+  "native_execution": {
+    "native_exit": 0,
+    "input_file_count": 54,
+    "inputs_unchanged": true,
+    "editor_sha256": "8b81d27c0809dff95d7e80a3226f135268feed58a4b010d070c124cefd8ebd7d",
+    "kernel_sha256": "65a697113e3a93f0ec0ae075f7143161410672f6d08b0a46b2baff706e357320",
+    "project_sha256": "e6a3dbd555013d52f096cd461f4d767ae31606bd5aa9aa3a70f044a3353cf183",
+    "actual_runtime_log_sha256": "c6c0b06a6ef21d12d6e8972d79098c7623b3d106794ad7765fbffd48e7a16254"
+  },
+  "root_verifier_exit": 1,
+  "sole_verifier_exit": 1,
+  "actual_root_receipt_sha256": "bcb5e1648f0138694b55a45b1f2f895c6680ca3d2da2d31a313714a842e4d803",
+  "actual_sole_receipt_sha256": "f79a9fdc6b20185f7f1c82d317bf1974f36f9b55815b7cfceb9f9848decbd652",
+  "root_summary": {
+    "schema": "fate.native.reviewed-visual-root-receipt.v1",
+    "root_opt_in": true,
+    "actual_project_sha256": "e6a3dbd555013d52f096cd461f4d767ae31606bd5aa9aa3a70f044a3353cf183",
+    "actual_character_sha256": "dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9",
+    "actual_move_sha256": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64",
+    "actual_runtime_log_sha256": "c6c0b06a6ef21d12d6e8972d79098c7623b3d106794ad7765fbffd48e7a16254",
+    "reviewed_visual_root_pass": false,
+    "artist_approved": false,
+    "motion_admitted": false,
+    "frames": 168,
+    "published": 34,
+    "held": 134,
+    "nonzero_lateral_frames": 153,
+    "blended_frames": 153,
+    "maximum_errors": {
+      "sample_x_error_m": 1.6609538189271689e-09,
+      "sample_y_error_m": 2.7936504359837855e-09,
+      "root_translation_error_m": 2.7953382574137136e-09,
+      "parent_translation_error_m": 2.7953382574137136e-09,
+      "root_matrix_component_error": 8.633232937427238e-05,
+      "parent_matrix_component_error": 4.316523336456157e-05,
+      "world_matrix_component_error": 5.563561278343343e-08,
+      "physical_actor_translation_error_m": 4.172325138163124e-09,
+      "held_root_matrix_component_error": 0.0
+    }
+  },
+  "root_failure_counts": {
+    "actual_root_model_pose": 168,
+    "actual_parent_model_pose": 168
+  },
+  "sole_summary": {
+    "left": {
+      "active_frames": 35,
+      "core_pairs": 28,
+      "edge_pairs": 32,
+      "vertical_error_max_m": 0.05144758415878874,
+      "core_slip_max_m": 8.455411790420106e-08,
+      "edge_slip_max_m": 0.010000042818707675,
+      "raw_adjacent_max_m": 0.07489634955480094,
+      "migration_max_m": 0.07489634641016917,
+      "observed_unapplied_active_frames": 3,
+      "held_exposures": 134,
+      "changed_local_pairs": 5,
+      "failure_counts": {
+        "vertical": 35
+      }
+    },
+    "right": {
+      "active_frames": 39,
+      "core_pairs": 30,
+      "edge_pairs": 36,
+      "vertical_error_max_m": 0.051473232273827885,
+      "core_slip_max_m": 1.0335841450054106e-07,
+      "edge_slip_max_m": 0.01000002878115511,
+      "raw_adjacent_max_m": 0.07489635430392663,
+      "migration_max_m": 0.0748964118757315,
+      "observed_unapplied_active_frames": 3,
+      "held_exposures": 134,
+      "changed_local_pairs": 6,
+      "failure_counts": {
+        "vertical": 39
+      }
+    }
+  },
+  "actual_old_y_curve_m": [
+    [
+      0,
+      -0.08
+    ],
+    [
+      1,
+      -0.08
+    ]
+  ],
+  "new_xy_ranges_m": {
+    "x": [
+      -0.019999999552965164,
+      0.019999999552965164
+    ],
+    "y": [
+      -0.057999998331069946,
+      -0.004999999888241291
+    ]
+  },
+  "native_structural_trace_complete": true,
+  "actual_root_strict_pass": false,
+  "actual_sole_strict_pass": false,
+  "motion_admitted": false,
+  "artist_approved": false
+}
