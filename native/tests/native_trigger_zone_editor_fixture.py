@@ -32,7 +32,12 @@ with tempfile.TemporaryDirectory(prefix="fate-trigger-editor-") as name:
     if actions or actions_ui:
         recipe=fixtures/"navigation.recipe.json"
         authored=json.loads(recipe.read_text())
-        authored["steps"].append({"brick":"door","position_meters":[5.7,0,1.35],"params":{"locked":False}})
+        # The existing 132-frame smoke jumps at frame 12. Keep this
+        # independent sibling's swing away from the primary route and its
+        # *interaction center* within ordinary 1.5m three-dimensional reach
+        # at BOTH authored edges, including the airborne OnLeave. x=5.7
+        # caused a genuine out_of_trigger denial at 1.62093m on leave.
+        authored["steps"].append({"brick":"door","position_meters":[3.6,0,1.35],"params":{"locked":False}})
         recipe.write_text(json.dumps(authored))
         player=test.with_name("fate_native_player"+test.suffix)
         kernel=test.with_name("fate_world_kernel"+test.suffix)
