@@ -1,0 +1,21 @@
+{
+  "mock_only": true,
+  "artist_approval": false,
+  "runtime_acceptance": false,
+  "template": "fate-original-body-v01.blend",
+  "camera_views": 3,
+  "landmarks": 21,
+  "tests": [
+    "setup fixed orthographic cameras and editable landmarks",
+    "crown/menton recalibration preserves artist landmark edits",
+    "actual template Fate_Head matrix loaded",
+    "local reference visible in view and hidden in renders",
+    "non-destructive live shrinkwrap retopo draft and explicit evaluated source snapshot",
+    "modifier/duplicate/edited-frame/nonzero-key/unbound-dynamic-key negative controls",
+    "explicit authored blink key binding emitted for actual binder",
+    "clean source library contains only two role-tagged meshes, no images/cameras/armature",
+    "independent shape target survives staged source reload",
+    "source-to-head-rest row-major matrix matches actual world composition",
+    "three actual neutral renders and restored scene state"
+  ]
+}

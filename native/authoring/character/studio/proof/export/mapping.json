@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "meshes": [
+    {
+      "source_object": "MockArtistEye",
+      "export_node": "Fate_StudioMockEye",
+      "replace_existing": false,
+      "material_role": "EyeSurface",
+      "source_to_head_rest": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.02500000037252903
+        ],
+        [
+          0.0,
+          1.0,
+          7.549790836947068e-08,
+          0.07500016689300537
+        ],
+        [
+          0.0,
+          -7.549789415861596e-08,
+          1.0,
+          0.046999990940093994
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "source_object": "MockArtistHead",
+      "export_node": "Fate_StudioMockHead",
+      "replace_existing": false,
+      "material_role": "HeadSkin",
+      "source_to_head_rest": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          7.549790836947068e-08,
+          0.08000016212463379
+        ],
+        [
+          0.0,
+          -7.549789415861596e-08,
+          1.0,
+          -6.039831301762888e-09
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  ],
+  "expressions": {
+    "blink": [
+      {
+        "node": "Fate_StudioMockHead",
+        "authored_target": "Original_Blink"
+      }
+    ]
+  }
+}
