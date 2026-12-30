@@ -39,6 +39,12 @@ public:
         const std::filesystem::path& manifest,std::string_view old_sha,std::string_view new_sha,
         std::string_view png_sha,std::string_view field_sha,std::string& error,const DescriptorPreflight& prepare={}) const;
 
+    // Apply only one explicitly reviewed original physical Move clip,
+    // preserving the original bone/pose clock and all other Project links.
+    std::optional<NativeEditSession> BindReviewedOriginalMoveMotion(
+        const std::filesystem::path& clip,std::string_view baseline_sha,std::string_view reviewed_sha,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
     // Existing player/primary APIs are distinct from scene-instance authoring.
     // Attach a cooked, project-local CharacterAsset under a stable scene ID,
     // optionally linking independently reviewed profile digests. The current

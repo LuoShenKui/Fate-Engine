@@ -1,0 +1,161 @@
+// Explicit private original Move motion diagnostic. Artist-source receipt
+// and original motion guard are replayed before any asset link revision.
+#include "native_edit_session.h"
+#include "native_original_motion_guard.h"
+#include "native_project_files.h"
+#include <json.hpp>
+#include <picosha2.h>
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <map>
+#include <stdexcept>
+
+namespace {
+namespace fs=std::filesystem;
+using J=nlohmann::json;
+void Need(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+std::string Hash(std::string_view s){return picosha2::hash256_hex_string(s.begin(),s.end());}
+bool Digest(std::string_view s){return s.size()==64&&std::ranges::all_of(s,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');});}
+std::string Text(const fs::path& p){const auto s=p.generic_u8string();return {s.begin(),s.end()};}
+std::string Read(const fs::path& p,std::uintmax_t limit=512U*1024U*1024U){
+    Need(fs::is_regular_file(fs::symlink_status(p))&&fs::file_size(p)>0&&fs::file_size(p)<=limit,"Reviewed input must be a bounded ordinary file");
+    std::ifstream f(p,std::ios::binary);Need(bool(f),"Cannot read reviewed input");
+    std::string b{std::istreambuf_iterator<char>{f},{}};Need(!f.bad()&&b.size()==fs::file_size(p),"Reviewed input changed while reading");return b;
+}
+fs::path Relative(const std::string& s){
+    auto p=fs::u8path(s);Need(!s.empty()&&s.find('\\')==std::string::npos&&!p.has_root_path()&&
+        std::ranges::all_of(p,[](const auto& c){return c!="."&&c!=".."&&!c.empty();}),"Invalid Project-relative reviewed path");return p;
+}
+struct Closure final:NativeProjectFileAccess{
+    explicit Closure(const fs::path& p):root(fs::canonical(p.parent_path())){}
+    fs::path root;
+    std::map<std::string,std::string> files;
+    std::string Name(const fs::path& p)const{
+        auto a=fs::absolute(p).lexically_normal(),c=fs::canonical(p);
+        auto r=c.lexically_relative(root);
+        Need(a==c&&!r.empty()&&!r.has_root_path()&&*r.begin()!=".."&&r!=".","Reviewed dependency is outside private root or uses symlink");
+        return Text(r);
+    }
+    void BeforeRead(const fs::path& p)override{(void)Name(p);}
+    void AfterRead(const fs::path& p,std::string_view b)override{
+        auto [i,added]=files.try_emplace(Name(p),Hash(b));Need(added||i->second==Hash(b),"Reviewed dependency changed during native load");
+    }
+    std::string Exact(const fs::path& p)const{
+        auto i=files.find(Name(p));Need(i!=files.end(),"Requested file is not consumed by native Project");
+        auto b=Read(p);Need(Hash(b)==i->second,"Reviewed dependency changed");return b;
+    }
+};
+struct Review{Closure closure;J receipt;fs::path original;};
+Review Inspect(const fs::path& project,const fs::path& clip,const fs::path& artist_receipt,std::string_view receipt_sha){
+    Need(Digest(receipt_sha),"Pin exact artist motion receipt SHA-256");
+    auto artist_bytes=Read(artist_receipt,2U*1024U*1024U);Need(Hash(artist_bytes)==receipt_sha,"Artist motion receipt SHA-256 mismatch");
+    auto a=J::parse(artist_bytes);
+    Need(a.at("protected_leg_tracks_exact")==true&&a.at("artist_exposure_fps")==12&&a.at("artist_exposure_count")==9&&
+         a.at("native_original_key_clock_hz")==24&&a.at("native_key_count")==17&&a.at("pose_scale_exported")==false&&
+         a.at("runtime_signed")==false&&a.at("visual_accepted")==false,"Expected unsigned original 12fps artist/24Hz Move receipt");
+    auto baseline_sha=a.at("baseline_sha256").get<std::string>(),candidate_sha=a.at("candidate_sha256").get<std::string>();
+    Need(Digest(baseline_sha)&&Digest(candidate_sha),"Invalid artist motion digests");
+    auto draft=Read(clip,4U*1024U*1024U);Need(Hash(draft)==candidate_sha,"Artist Move candidate hash mismatch");
+    Closure gate(project);std::string error;
+    auto p=LoadNativeProjectWithFileAccess(Text(project).c_str(),error,gate);
+    if(!p)throw std::runtime_error("Original physical Project rejected: "+error);
+    Need(p->character&&p->character_binds_player&&p->character_locomotion&&p->character_walk_support&&
+         p->character_pose_hz==12&&!p->character->garment_contacts.empty()&&p->additional_actors.empty()&&
+         p->character_runtime_sha256==a.at("original_rig_glb_sha256").get<std::string>(),
+         "Exact original signed physical rig, player, walk support and 12Hz pose required");
+    auto d=J::parse(gate.Exact(project));const auto& actor=d.at("character");
+    auto manifest=J::parse(gate.Exact(gate.root/Relative(actor.at("asset_manifest").get<std::string>())));
+    Need(manifest.at("license").at("id")=="Fate-Internal-Original"&&manifest.at("license").at("redistribution")==false,
+         "Only owner-private original motion can enter this diagnostic");
+    auto link=actor.at("locomotion").at("move");
+    auto original=gate.root/Relative(link.at("path").get<std::string>());
+    Need(link.at("sha256")==baseline_sha&&Hash(gate.Exact(original))==baseline_sha,"Artist baseline differs from signed original Move");
+    auto b=J::parse(gate.Exact(original));auto c=J::parse(draft);
+    if(!FateOriginalMotionGuard::Validate(b,c,error))throw std::runtime_error("Original Move guard rejected: "+error);
+    Need(c.at("duration_seconds")==a.at("duration_seconds")&&c.at("tracks").at(0).at("rotation_xyzw").size()==17,
+        "Artist original Move pose clock receipt mismatch");
+    J receipt={{"version",1},{"kind","native_reviewed_original_move"},{"project_sha256",Hash(gate.Exact(project))},
+        {"closure_sha256",Hash(J(gate.files).dump())},{"rig_glb_sha256",p->character_runtime_sha256},
+        {"material_profile_sha256",p->character_material_sha256},{"identity_profile_sha256",p->character_identity_sha256},
+        {"scene_sha256",p->scene_runtime_sha256},{"artist_receipt_sha256",receipt_sha},{"baseline_move_sha256",baseline_sha},
+        {"candidate_move_sha256",candidate_sha},{"duration_seconds",c.at("duration_seconds")},{"key_count",17},
+        {"presentation_pose_hz",p->character_pose_hz},{"file_count",gate.files.size()},{"protected_leg_tracks_exact",true},
+        {"native_loader_verified",true},{"automatic_signing",false},{"physical_simulation_verified",false},{"visual_accepted",false}};
+    receipt["review_sha256"]=Hash(receipt.dump());
+    return {std::move(gate),std::move(receipt),std::move(original)};
+}
+void WriteNew(const fs::path& p,std::string_view bytes){
+    Need(!fs::exists(p)&&!fs::is_symlink(p),"Candidate path already exists");
+    std::ofstream f(p,std::ios::binary);Need(bool(f),"Cannot write candidate file");
+    f.write(bytes.data(),static_cast<std::streamsize>(bytes.size()));f.close();Need(bool(f),"Incomplete candidate file");
+}
+struct Pending {fs::path path;bool owned=false;~Pending(){if(owned){std::error_code ec;fs::remove_all(path,ec);}}};
+}
+int main(int argc,char** argv){
+    try{
+        Need(argc>=2,"Expected review or apply");std::string_view mode=argv[1];
+        Need((mode=="review"&&argc==6)||(mode=="apply"&&argc==8),
+             "review PROJECT MOVE_ARTIST_DRAFT ARTIST_RECEIPT RECEIPT_SHA; apply same APPROVAL_SHA OUTPUT");
+        auto source=fs::canonical(fs::u8path(argv[2])),clip=fs::u8path(argv[3]),artist=fs::u8path(argv[4]);
+        auto reviewed=Inspect(source,clip,artist,argv[5]);
+        if(mode=="review"){std::cout<<reviewed.receipt.dump(2)<<'\n';return 0;}
+        Need(Digest(argv[6])&&reviewed.receipt.at("review_sha256")==argv[6],"Explicit exact reviewed Move approval missing/stale");
+        auto out=fs::absolute(fs::u8path(argv[7])).lexically_normal();
+        Need(fs::canonical(out.parent_path())==out.parent_path()&&!fs::exists(out)&&!fs::is_symlink(out),
+             "Choose new private diagnostic output directory");
+        auto rel=out.lexically_relative(reviewed.closure.root);
+        Need(rel.empty()||*rel.begin()=="..","Output must remain outside reviewed source root");
+        Pending pending{fs::path(out).concat(".fate-move-pending")};
+        Need(fs::create_directory(pending.path),"Move staging directory occupied");pending.owned=true;
+        for(const auto& [path,digest]:reviewed.closure.files){
+            auto dest=pending.path/Relative(path);fs::create_directories(dest.parent_path());
+            WriteNew(dest,reviewed.closure.Exact(reviewed.closure.root/Relative(path)));
+        }
+        auto candidate_sha=reviewed.receipt.at("candidate_move_sha256").get<std::string>();
+        auto baseline_sha=reviewed.receipt.at("baseline_move_sha256").get<std::string>();
+        auto bytes=Read(clip,4U*1024U*1024U);Need(Hash(bytes)==candidate_sha,"Reviewed Move changed before staging");
+        auto candidate=pending.path/("artist-reviewed-move-"+candidate_sha+".motion.json");
+        WriteNew(candidate,bytes);
+        auto project=pending.path/source.filename();std::string error;
+        auto edit=NativeEditSession::Open(Text(project).c_str(),error);
+        if(!edit)throw std::runtime_error("Private physical Project reopen rejected: "+error);
+        auto changed=edit->BindReviewedOriginalMoveMotion(candidate.filename(),baseline_sha,candidate_sha,error);
+        if(!changed)throw std::runtime_error("Existing native descriptor transaction rejected: "+error);
+        Closure cold_gate(project);auto cold=LoadNativeProjectWithFileAccess(Text(project).c_str(),error,cold_gate);
+        if(!cold)throw std::runtime_error("Cold reviewed Move Project rejected: "+error);
+        auto before=J::parse(reviewed.closure.Exact(source)),after=J::parse(cold_gate.Exact(project));
+        auto replacement=after.at("character").at("locomotion").at("move");
+        Need(replacement.at("sha256")==candidate_sha&&replacement.at("path")==candidate.filename().string(),
+             "Cold native reviewed Move binding mismatch");
+        after["character"]["locomotion"]["move"]=before.at("character").at("locomotion").at("move");
+        Need(after==before&&cold->character_pose_hz==12&&cold->character_walk_support&&
+             cold->character_locomotion&&cold->character_binds_player&&!cold->character->garment_contacts.empty(),
+             "Non-Move descriptor settings, physical or pose clock changed");
+        auto old_move_rel=Text(reviewed.original.lexically_relative(reviewed.closure.root));
+        for(const auto& [path,digest]:reviewed.closure.files)
+            if(path!=old_move_rel&&path!=source.filename().string()){
+                auto i=cold_gate.files.find(path);Need(i!=cold_gate.files.end()&&i->second==digest,"Protected Project dependency changed");
+            }
+        auto again=Inspect(source,clip,artist,argv[5]);Need(again.receipt==reviewed.receipt,"Reviewed source changed during Move staging");
+        J receipt={{"version",1},{"kind","private_original_move_diagnostic"},{"approved_review_sha256",argv[6]},
+            {"candidate_project_sha256",Hash(cold_gate.Exact(project))},{"candidate_closure_sha256",Hash(J(cold_gate.files).dump())},
+            {"candidate_move_sha256",candidate_sha},{"baseline_move_sha256",baseline_sha},
+            {"project_filename",source.filename().string()},{"protected_leg_native_poses_exact",true},{"native_ozz_move_varies",true},
+            {"non_move_descriptor_and_dependencies_exact",true},{"native_loader_verified",true},{"private_digest_revision",true},
+            {"automatic_signing",false},{"physical_simulation_verified",false},{"visual_accepted",false},{"diagnostic_only",true}};
+        WriteNew(pending.path/"reviewed-original-move-receipt.json",receipt.dump(2)+'\n');
+        Need(fs::create_directory(out),"Fresh output occupied during publish");
+        std::vector<fs::path> moved;
+        try{
+            for(const auto& entry:fs::directory_iterator(pending.path)){
+                auto dest=out/entry.path().filename();Need(!fs::exists(dest)&&!fs::is_symlink(dest),"Output changed during publication");
+                fs::rename(entry.path(),dest);moved.push_back(dest);
+            }
+        }catch(...){for(auto i=moved.rbegin();i!=moved.rend();++i)fs::rename(*i,pending.path/i->filename());fs::remove(out);throw;}
+        fs::remove(pending.path);pending.owned=false;
+        std::cout<<receipt.dump(2)<<'\n';return 0;
+    }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+}

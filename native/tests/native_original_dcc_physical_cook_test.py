@@ -23,7 +23,7 @@ def run(*cmd,expect_fail=False):
     return p.stdout
 
 
-def main(blender,b25,n130,exe,workflow_cli=None,face_cli=None,combined_cli=None):
+def main(blender,b25,n130,exe,workflow_cli=None,face_cli=None,combined_cli=None,move_cli=None):
     b25,n130=Path(b25).resolve(),Path(n130).resolve()
     with tempfile.TemporaryDirectory() as folder:
         d=Path(folder)
@@ -65,6 +65,17 @@ def main(blender,b25,n130,exe,workflow_cli=None,face_cli=None,combined_cli=None)
             print(run(sys.executable,"-B",TEST/"native_artist_combined_base_face_test.py",blender,
                 d/"head-fixture/source.blend",bridge,source/"dcc-source.project.json",face_cli,combined_cli,
                 workflow_cli,template/"physical-template.project.json").strip())
+        if move_cli:
+            motion=d/"keypose-diagnostic"
+            original_project=template/"physical-template.project.json"
+            a=json.loads(original_project.read_text())["character"]
+            m=template/a["asset_manifest"]
+            glb=m.parent/json.loads(m.read_text())["runtime"]["entry"]
+            old=template/a["locomotion"]["move"]["path"]
+            run(blender,"-b",d/"painted/fate-original-body-v01.blend","--disable-autoexec","-t","2","--python-exit-code","2",
+                "--python",AUTH/"keypose/test_keypose_authoring.py","--",glb,old,motion)
+            print(run(sys.executable,"-B",TEST/"native_reviewed_original_move_test.py",
+                original_project,motion/"motion-draft",move_cli).strip())
     print("Exact archive recovery, source digest negative, original B05 regeneration, independent DCC physical Cook/relocation passed.")
 
 if __name__=="__main__":main(*sys.argv[1:])
