@@ -81,10 +81,65 @@ void CheckBoundTickOrdering(const NativeProject& p)
             return true;
         })&&opened.size()==2,"exactly two fixed callbacks");
         Require(opened[0]==blocked[0],"first physical sample identical to closed baseline");
+        std::cout<<"Two-tick baseline feet "<<json(blocked)<<" action feet "<<json(opened)
+            <<" gain="<<opened[1][2]-blocked[1][2]<<'\n';
         Require(opened[1][2]>blocked[1][2]+.015F,"second actual capsule moved farther after first-tick collider open");
         Require(Snapshot(world).at("doors").at(1).at("open")==true,"authoritative door still open");
         std::cout<<"Bound two-tick collider: first z="<<opened[0][2]<<", second closed z="<<blocked[1][2]
             <<", second open z="<<opened[1][2]<<"; recursive Advance refused PASS\n";
+    }
+    {
+        // A denied action still returns the authoritative closed Door state.
+        // Applying that same pose must not disturb the actual closed batch.
+        WorldKernel world;PhysicsWorld physics;setup(physics);
+        Require(world.Start(p)&&world.Request({{"op","toggle_lock"},{"door",1}}).value("ok",false),
+            "ordinary Rust lock before bound action");
+        std::vector<V> denied;
+        Require(physics.AdvanceWithPlayerTickAction(2*PhysicsWorld::fixed_step,[&](const V& feet,unsigned tick) {
+            denied.push_back(feet);
+            const auto reply=world.SampleTriggerZones(std::span(&feet,1));
+            Require(Ok(reply)&&reply.at("actions").size()==(tick==0?1:0),"one denied enter and no duplicate");
+            if(tick==0)
+            {
+                const auto& a=reply.at("actions").at(0);
+                Require(a.at("door")==1&&a.at("event").at("event")=="OnDenied"&&
+                    a.at("event").at("payload").get<std::string>().ends_with("reason=locked")&&
+                    a.at("state").at("locked")==true&&a.at("state").at("open")==false,"real locked Door denial");
+                Require(physics.SetDoorPose(PoseFromDoorHinge(side,false),1),"apply unchanged denied collider");
+            }
+            Require(physics.DoorBlocksPassage(side,1),"denied remains physically closed");
+            return true;
+        })&&denied==blocked,"denied same collider preserves exact legacy two-tick feet");
+    }
+    {
+        PhysicsWorld physics;setup(physics);
+        std::vector<V> unchanged;
+        Require(physics.AdvanceWithPlayerTickAction(2*PhysicsWorld::fixed_step,[&](const auto& feet,unsigned tick) {
+            Require(tick==unchanged.size(),"unchanged callback order");unchanged.push_back(feet);return true;
+        })&&unchanged==blocked,"nonmutating callback preserves exact legacy two-tick feet");
+        std::cout<<"Denied unchanged collider and nonmutating callback exactly match closed legacy batch feet\n";
+    }
+    {
+        // A callback may fail after a committed collider transform. The
+        // completed tick is not replayed; pending fixed tick must still see
+        // the actual new contacts and authoritative open state.
+        WorldKernel world;PhysicsWorld physics;setup(physics);
+        Require(world.Start(p),"bound failure-after-transform world");
+        Require(!physics.AdvanceWithPlayerTickAction(2*PhysicsWorld::fixed_step,[&](const V& feet,unsigned tick) {
+            Require(tick==0&&feet==blocked[0],"failure-after-transform first actual tick");
+            const auto reply=world.SampleTriggerZones(std::span(&feet,1));
+            Require(Ok(reply)&&reply.at("actions").size()==1&&reply.at("actions")[0].at("state").at("open")==true,
+                "first action committed open");
+            Require(physics.SetDoorPose(PoseFromDoorHinge(side,true),1),"first actual collider opened");
+            return false;
+        })&&!physics.DoorBlocksPassage(side,1),"failed callback halts after changed collider");
+        Require(physics.AdvanceWithPlayerTickAction(0,[&](const V& feet,unsigned tick) {
+            Require(tick==0&&feet==opened[1]&&!physics.DoorBlocksPassage(side,1),"next pending tick sees refreshed open contacts");
+            const auto reply=world.SampleTriggerZones(std::span(&feet,1));
+            Require(Ok(reply)&&reply.at("actions").empty(),"committed action not replayed");
+            return true;
+        }),"resume only pending substep after failed changed-collider callback");
+        std::cout<<"Failed callback after transform preserves committed collider and pending-tick movement\n";
     }
     {
         // Callback failure consumes the completed tick and halts the batch;

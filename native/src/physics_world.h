@@ -128,6 +128,7 @@ private:
     bool AdvanceImpl(double frame_seconds,std::vector<std::array<float,3>>* player_tick_samples,
         const PlayerTickAction* action);
     bool advancing_=false;
+    bool action_callback_active_=false,action_colliders_changed_=false;
     bool AdvancePlayer(float seconds);
     void AdvanceNavigator(float seconds);
     bool LoadStaticRoom(const SceneGeometry& geometry);

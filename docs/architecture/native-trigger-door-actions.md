@@ -39,7 +39,12 @@ OnEnter/OnLeave is not an automatic open/close semantic. Native applies action
 results using the existing Door collider, renderer, audio and use-feedback
 path. For bound projects, PhysicsWorld calls the game-thread action callback
 after each completed Jolt fixed update (up to four per host frame). It
-synchronizes the authoritative Door collider before the next substep. Action
+synchronizes the authoritative Door collider before the next substep. If
+an action actually changes a Door transform, refresh Jolt CharacterVirtual
+contacts once against the final collider state before the following tick;
+otherwise stale steep-surface contacts can cancel velocity even though an
+updated narrow-phase ray sees the opened Door. No contact refresh is added
+to the legacy/non-action path or for unchanged denied collider states. Action
 presentation is queued until the physics batch completes, preserving ordering
 without replaying intermediate collider poses; renderer/audio/title are never
 called inside the Jolt callback. Recursive Advance is rejected; callback

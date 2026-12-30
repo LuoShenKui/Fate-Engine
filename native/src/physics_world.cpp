@@ -95,7 +95,33 @@ bool PhysicsWorld::AdvanceImpl(double frame_seconds,std::vector<std::array<float
         if (practice_target_) AdvancePracticeContact();
         if(player_tick_samples&&player_)player_tick_samples->push_back(PlayerFeet());
         accumulator_ -= fixed_step;
-        if(action&&!(*action)(PlayerFeet(),sample))return false;
+        if(action)
+        {
+            action_colliders_changed_=false;
+            action_callback_active_=true;
+            bool accepted=false;
+            {
+                ResetAdvance finish_callback{action_callback_active_};
+                accepted=(*action)(PlayerFeet(),sample);
+            }
+            if(action_colliders_changed_)
+            {
+                // Jolt CharacterVirtual::ExtendedUpdate first cancels velocity
+                // against its *previous* steep contacts, before refreshing
+                // geometry. A static Door transform alone updates broadphase
+                // and rays, but leaves a virtual capsule blocked for a tick.
+                // Rebuild contacts once against the final action colliders,
+                // after Jolt Update and callback, before another fixed tick.
+                const auto refresh=[&](JPH::CharacterVirtual* actor) {
+                    actor->RefreshContacts(system_.GetDefaultBroadPhaseLayerFilter(moving_layer),
+                        system_.GetDefaultLayerFilter(moving_layer),{},{},scratch_);
+                };
+                if(player_)refresh(player_.GetPtr());
+                if(navigator_)refresh(navigator_.GetPtr());
+                action_colliders_changed_=false;
+            }
+            if(!accepted)return false;
+        }
         ++sample;
     }
     return true;
@@ -139,7 +165,14 @@ bool PhysicsWorld::SetDoorPose(const DoorPose& pose, std::size_t door)
         const auto instance = bodies.CreateAndAddBody(settings, JPH::EActivation::DontActivate);
         if (instance.IsInvalid()) return false;
         doors_.push_back(instance);
+        if(action_callback_active_)action_colliders_changed_=true;
         return true;
+    }
+    if(action_callback_active_)
+    {
+        JPH::RVec3 previous_position;JPH::Quat previous_rotation;
+        bodies.GetPositionAndRotation(doors_[door],previous_position,previous_rotation);
+        if(previous_position!=position||previous_rotation!=rotation)action_colliders_changed_=true;
     }
     bodies.SetPositionAndRotation(doors_[door], position, rotation, JPH::EActivation::DontActivate);
     return true;
