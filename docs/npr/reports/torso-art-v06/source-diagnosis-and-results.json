@@ -1,0 +1,110 @@
+{
+  "scope": "private source geometry inspection summarized; source-only recipes, no private source model",
+  "source_diagnosis": {
+    "old_vest_vertices": 336,
+    "old_vest_z_max_m": 1.225,
+    "old_collar_leaf_vertices": 4,
+    "old_bow_vertices": 5,
+    "old_shoulder_shelf_z_m": 1.365,
+    "old_lateral_shoulder_range_m": [
+      0.132,
+      0.218
+    ],
+    "next_neck_ring_z_m": 1.395,
+    "next_neck_ring_halfwidth_m": 0.095,
+    "clavicle_bone_exists": false,
+    "failure": "concave shoulder/armpit source skin scaffold offset penetrates opposite surface; cannot be certified as independent fitted garment"
+  },
+  "results": {
+    "a": {
+      "source_recipe_sha256": "b7ad55f56e2721230af93e9a2e32b86d076d6f32aa0265fd570726650d3c1ddc",
+      "actual_receipt_sha256": "4ea6b139460460ba5cf65a942f97f7943c90327c405366686d642c8cf25b1b39",
+      "source_samples": 70,
+      "body_changed_vertices": 222,
+      "body_max_delta_m": 0.02008239142116544,
+      "shirt_vertices": 649,
+      "shirt_triangles": 1072,
+      "body_max_self_inverse_degenerate_low_area": {
+        "self_pairs": 0,
+        "inverse": 0,
+        "degenerate": 0,
+        "low_area": 0
+      },
+      "shirt_max_self_inverse_degenerate_low_area": {
+        "self_pairs": 61,
+        "inverse": 0,
+        "degenerate": 0,
+        "low_area": 0
+      },
+      "shirt_body_max_pairs": 170,
+      "shirt_body_neutral_pairs": 168,
+      "shirt_skirt_max_pairs": 0,
+      "new_body_skirt_max_pairs": 0,
+      "shirt_neck_max_pairs": 0,
+      "shirt_hair_max_pairs": 95,
+      "strict": false,
+      "native_admitted": false,
+      "visual_accepted": false
+    },
+    "b": {
+      "source_recipe_sha256": "c4d673329a16ad41052fcce757f163e3b87a1b47c15bad83eb35e20188fb2f04",
+      "actual_receipt_sha256": "2e1764336afeb93f1c7ed6cda09df053a3ca41ee442f0bac4b48f72cadf53002",
+      "source_samples": 70,
+      "body_changed_vertices": 222,
+      "body_max_delta_m": 0.02008239142116544,
+      "shirt_vertices": 630,
+      "shirt_triangles": 1032,
+      "body_max_self_inverse_degenerate_low_area": {
+        "self_pairs": 0,
+        "inverse": 0,
+        "degenerate": 0,
+        "low_area": 0
+      },
+      "shirt_max_self_inverse_degenerate_low_area": {
+        "self_pairs": 1,
+        "inverse": 0,
+        "degenerate": 0,
+        "low_area": 0
+      },
+      "shirt_body_max_pairs": 94,
+      "shirt_body_neutral_pairs": 94,
+      "shirt_skirt_max_pairs": 0,
+      "new_body_skirt_max_pairs": 0,
+      "shirt_neck_max_pairs": 0,
+      "shirt_hair_max_pairs": 0,
+      "strict": false,
+      "native_admitted": false,
+      "visual_accepted": false,
+      "source_body_basis_uv_topology_weights_old_morphs_exact": true,
+      "body_rest_sculpt_min_orientation_vs_original": 0.9648116379976273,
+      "body_rest_sculpt_min_area_ratio_vs_original": 0.7235852069417268,
+      "garment_boundary_loops": [
+        {
+          "vertices": 96,
+          "roles": {
+            "Hem": 96
+          }
+        },
+        {
+          "vertices": 104,
+          "roles": {
+            "OpenNeckline": 104
+          }
+        },
+        {
+          "vertices": 16,
+          "roles": {
+            "Cuff": 16
+          }
+        },
+        {
+          "vertices": 16,
+          "roles": {
+            "Cuff": 16
+          }
+        }
+      ]
+    }
+  },
+  "overall": "Both blouse revisions rejected by strict actual source contact gate. Body sculpt is isolated and passes tested source body and no-new skirt criteria but no native/art approval. Visual and independently replayed source pending."
+}
