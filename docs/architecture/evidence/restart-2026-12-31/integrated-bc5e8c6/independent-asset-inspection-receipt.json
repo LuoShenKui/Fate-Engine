@@ -1,0 +1,67 @@
+{
+  "source_pin": "bc5e8c6934ce0dac6afe32e9d2a222884cbcc310",
+  "source_tree": "f63da2dfd559c4cda43ae0dd096503af79889343",
+  "selected_ctest": {
+    "passed": 65
+  },
+  "native_cpu": {
+    "passed": true,
+    "seconds": 6.83,
+    "log_sha256": "23a4c7f0b9669a4b6baa8a6b04444a984af9b9779e6079122496a4406cddae91",
+    "binary_sha256": "3f3e80441b00ee1f5fe2cb7947cb3bca679ac67cf051011be8846106a3981fbe",
+    "cases": [
+      "actual signed material/Face/motion",
+      "separate explicit identity/static peer",
+      "routed peer actual native positive and wrong/missing sole refusal parity",
+      "environment/static asset revision",
+      "distinct and same-content unbound",
+      "stale static expected digest",
+      "tampered identity/material/mask/runtime",
+      "external dependency/path/symlink refusal"
+    ],
+    "complete_clone_and_original_source_inventory_unchanged": true
+  },
+  "native_sdl_vulkan": {
+    "passed": true,
+    "seconds": 11.38,
+    "log_sha256": "023b3427a7069f45136cf4f3ff993480a34055cdcbfe69aebea6cf6186a2d6af",
+    "binary_sha256": "f757b88e44e9509646510790d1b0f07df3e6d0d210fe0c9c8b2ebae4523f947e",
+    "cases": [
+      "actual View menu, SDL mouse/text input",
+      "unsafe path refused",
+      "bound runtime/material/Face/motion displayed",
+      "distinct unbound with no inferred profiles",
+      "Close does not change saved or loaded viewport project"
+    ],
+    "complete_clone_and_source_inventory_unchanged": true
+  },
+  "shipping_player": {
+    "binary_sha256": "9939b6463a8edf5467247df02126102762518059b4a9f194712e6ab0061726ac",
+    "nm_demangled_absent": [
+      "InspectNativeCookedAsset",
+      "EditorWorkspace::DrawCookedAssetInspector"
+    ],
+    "verified": true
+  },
+  "fixtures": {
+    "original_body_v03": {
+      "descriptor_sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6",
+      "manifest_sha256": "02b7df67a88f3cfa4fe37183905a8d3b9916519beddd1ca3791ca707e355aaf6",
+      "runtime_sha256": "dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9",
+      "files": 49,
+      "file_inventory_sha256": "156d5550c25c180cf5300e101a384cf4417bef54eab19dca69a86354a97cd0d3"
+    },
+    "candidate_f02": {
+      "descriptor_sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6",
+      "manifest_sha256": "5007016465bba266b2a67615944333dfe98ecda7a32cd170411779cdc29d63d3",
+      "runtime_sha256": "2a9d1838b8269bb9aa8ef33181e9fa2e9188e13033ddbe27732466512bde94b2",
+      "files": 49,
+      "file_inventory_sha256": "7428f8c841ca960fdb0a45698b43ef2657c78bd8dc4b1bad99fcf15b2688611d"
+    }
+  },
+  "limits": [
+    "Static Recipe verification at this exact pin checked asset revision only, not transform/collision/instance validity; wording clarification and negative test are queued separately.",
+    "Selected actor decoder is not whole-scene admission.",
+    "No asset signing, importing, model modification, artistic acceptance or hardware presentation claim."
+  ]
+}
