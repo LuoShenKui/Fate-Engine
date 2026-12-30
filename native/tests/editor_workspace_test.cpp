@@ -125,14 +125,15 @@ bool VerifySceneCharacterAuthoringUi(const char* path,const char* manifest)
 
 bool VerifyStaticActorGroundSnapUi(const char* path)
 {
+    const auto fail=[](const std::string& stage){std::cerr<<"Ground snap UI: "<<stage<<'\n';return false;};
     std::string error;
     auto edit=NativeEditSession::Open(path,error);
-    if(!edit||edit->Project().additional_actors.size()!=1){std::cerr<<error<<'\n';return false;}
+    if(!edit||edit->Project().additional_actors.size()!=1)return fail("open bound original fixture: "+error);
     const auto initial=ReadNativeSourceFile(path);
     const auto actor=edit->Project().additional_actors.front();
     const auto old=actor.binding.character_position;
     const auto expected=edit->SuggestAdditionalActorGroundPlacement(actor.id,old,error);
-    if(!expected||*expected==old){std::cerr<<error<<'\n';return false;}
+    if(!expected||*expected==old)return fail("compute expected read-only ground draft: "+error);
     ImGui::CreateContext();
     const bool ok=[&]{
         auto& io=ImGui::GetIO();io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;
@@ -140,7 +141,9 @@ bool VerifyStaticActorGroundSnapUi(const char* path)
         EditorImguiRenderer gui;
         EditorWorkspace workspace(*edit);
         SceneViewportTarget composite;
-        if(!gui.Initialize()||!workspace.Initialize()||!composite.Resize(1280,760))return false;
+        if(!gui.Initialize())return fail("initialize ImGui renderer");
+        if(!workspace.Initialize())return fail("prepare actual editor scene");
+        if(!composite.Resize(1280,760))return fail("resize editor composite");
         const auto draw=[&]{
             ImGui::NewFrame();workspace.Draw();ImGui::Render();
             bgfx::setViewFrameBuffer(4,composite.Framebuffer());
@@ -162,7 +165,7 @@ bool VerifyStaticActorGroundSnapUi(const char* path)
         // the matching item ID. Use its submitted geometry for SDL interaction,
         // not brittle pixel coordinates or a test-only editor control.
         const auto click_item=[&](ImGuiWindow* window,const char* label,bool menu_bar=false){
-            if(!window||!window->Active)return false;
+            if(!window||!window->Active)return fail(std::string("missing/inactive native window for item: ")+label);
             const auto target=menu_bar?ImHashStr(label,0,ImHashStr("##MenuBar",0,window->ID)):window->GetID(label);
             const auto old_mouse=io.MousePos;
             ImGui::DebugLocateItem(target);
@@ -183,21 +186,26 @@ bool VerifyStaticActorGroundSnapUi(const char* path)
             {std::cerr<<"No visible item rectangle for "<<label<<'\n';return false;}
             return click({(min_x+max_x)*.5F,(min_y+max_y)*.5F});
         };
-        if(!draw()||!draw()||!draw())return false;
+        if(!draw()||!draw()||!draw())return fail("draw initial actual native workspace");
         const auto label="Character ("+actor.id+")";
-        if(!click_item(ImGui::FindWindowByName("Hierarchy"),label.c_str())||!draw()||
-            workspace.SelectedSceneCharacterId()!=actor.id)return false;
-        if(!click_item(ImGui::FindWindowByName("Inspector"),"Snap draft Y to ground")||
-            ReadNativeSourceFile(path)!=initial||edit->Project().additional_actors.front().binding.character_position!=old)
-            return false; // draft-only click must not publish
-        if(!click_item(ImGui::FindWindowByName("Inspector"),"Apply actor placement")||!draw())return false;
+        if(!click_item(ImGui::FindWindowByName("Scene Hierarchy"),label.c_str())||!draw())
+            return fail("select actor through actual Scene Hierarchy");
+        if(workspace.SelectedSceneCharacterId()!=actor.id)return fail("wrong selected stable scene actor ID");
+        if(!click_item(ImGui::FindWindowByName("Inspector"),"Snap draft Y to ground"))
+            return fail("click real snap draft button");
+        if(ReadNativeSourceFile(path)!=initial||edit->Project().additional_actors.front().binding.character_position!=old)
+            return fail("draft-only click published a descriptor");
+        if(!click_item(ImGui::FindWindowByName("Inspector"),"Apply actor placement")||!draw())
+            return fail("click real Apply placement button");
         auto cold=NativeEditSession::Open(path,error);
-        if(!cold||cold->Project().additional_actors.size()!=1)return false;
+        if(!cold||cold->Project().additional_actors.size()!=1)return fail("cold reopen after Apply: "+error);
         const auto& placed=cold->Project().additional_actors.front();
         if(placed.id!=actor.id||placed.binding.character_position!=*expected||placed.yaw_degrees!=actor.yaw_degrees||
-            placed.binding.character_runtime_sha256!=actor.binding.character_runtime_sha256)return false;
+            placed.binding.character_runtime_sha256!=actor.binding.character_runtime_sha256)
+            return fail("cold Apply did not preserve ID, XZ/yaw, body digest and expected snapped Y");
         auto restored=cold->ConfigureAdditionalActorPlacement(actor.id,old,actor.yaw_degrees,error);
-        return restored&&ReadNativeSourceFile(path)==initial;
+        if(!restored||ReadNativeSourceFile(path)!=initial)return fail("manual original Y exact restore: "+error);
+        return true;
     }();
     ImGui::DestroyContext();
     if(ok)std::cout<<"Actual native UI: explicit ground-snap draft button changed no file, Apply saved exact Y, cold reopen and manual restore passed.\n";

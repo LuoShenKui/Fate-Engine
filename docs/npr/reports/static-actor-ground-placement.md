@@ -53,15 +53,32 @@ the complete copied scene file set is byte-identical after restoration.
 - Actual CPU receipt:
   `f556fa3217479f4540ceb521f9eb813c6cd0aeeaa95d00691649a9064b340304`
 
-The exact editor source and actual SDL/ImGui item test source compile.
-Native graphical click execution remains a separate acceptance step until the
-latest integrated workspace executable is built and run; no UI execution
-claim is inferred from syntax coverage. Use the private elevated static
-actor Project option `FATE_NATIVE_TEST_REAL_STATIC_GROUND_PROJECT`. The
-reusable CTest wrapper takes a disposable full Project copy and checks
-byte-identical source closure after CPU or UI execution. Native ImGui
-test mode `--scene-character-ground-snap-ui` drives the real hierarchy,
-snap button, Apply button and cold reopen; it does not call a test-only
-editor shortcut.
+The actual 4caedc79 integrated ground CPU and real-Project tests passed.
+The first native graphical test failed before any actor selection because
+the test looked for an ImGui window called "Hierarchy" while the real
+production window is called "Scene Hierarchy". Correcting the test's
+window name and adding stage-specific diagnostics preserves all existing
+acceptance assertions; no production ground behavior or threshold changed.
+
+The corrected test was compiled and linked against the exact archived
+4caedc79 editor workspace/engine libraries and the unchanged pinned viewport
+and third-party archives. Actual offscreen Vulkan/SDL/ImGui clicks passed:
+select the real actor in Scene Hierarchy, click Snap draft Y (saved descriptor
+byte-identical), click Apply actor placement (exact expected Y with same
+XZ/yaw and stable actor identity), cold reopen, and explicitly restore the
+previous elevated Y. The disposable project wrapper passed full file-set
+byte equality. No test-only editor shortcut was used.
+
+- Corrected actual native workspace test binary SHA-256:
+  `33fe1c832743e5234271498c9ee19587380a213caaf552a9b5a64d63c1cb398e`
+- Actual SDL UI result log SHA-256:
+  `62be33de2f88797245575feddb4d39f719d07cc2853a24624e70ef6c5c5704ab`
+
+This is a focused actual UI rerun, not a claim that the entire integrated
+suite was rerun. Use the private elevated static actor Project option
+`FATE_NATIVE_TEST_REAL_STATIC_GROUND_PROJECT`. The reusable CTest wrapper
+takes a disposable full Project copy and checks byte-identical source
+closure after CPU or UI execution. Native ImGui test mode
+`--scene-character-ground-snap-ui` exercises the real UI.
 
 No actual original art, private Project, or capture file is included.
