@@ -27,3 +27,6 @@ CTest registry `3c3d02c88da0bfda1bee6a3fff9f00dca0abdf68d16b79b194851384774348ff
 named selection `d9c3100e0b7cbc3db5777762f143328cc443ff9f61686c91a2211d56f7db2992`,
 actual complete build log `29da23acc4ebf05217def5593b908b5b3032b648e9ef9f14e44da4bfa205a64f`.
 No final integrated pass or art/native new gait admission yet.
+
+### Selected actual CTest completion (same pinned source)
+The 62 selected tests completed with 0 failed and 0 skipped (356.86 s wall clock, including 19 graphics tests), out of 229 registered. The remaining 167 tests were not selected; this is not a full-suite claim. The actual native original garment draft and new relative visual-root verifier were included. Exact sanitized receipt `interim-ctest-build-direct-receipt.json` records per-test status/durations and actual log hashes. Old Move direct GPU, Rust, hair diagnostics and final input rehash remain pending. No visual/art/product approval.
