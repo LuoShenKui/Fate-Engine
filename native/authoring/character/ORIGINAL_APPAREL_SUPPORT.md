@@ -72,3 +72,77 @@ v3 authored expression source and actual native Cook/physics acceptance.
 The corrected B05 original still has serious face/hair/style quality
 gaps. This is a real targeted attachment correction, not character art
 approval, release, simulation performance, or completed engine.
+
+## Append-only transfer to the independently verified v3 expression fixture
+
+A complete B05 corrected original head cannot be physically cooked by
+pretending it has the missing v3 blink. For technical physical composition,
+the deterministic support delta can instead be transferred to the existing
+**independently bound v3 expression fixture** built from exactly the same
+original B05 body. That fixture's six-vertex head is intentionally synthetic:
+the real original body, rig, accessories, cloth, authored blink/smile
+binding and motion infrastructure are useful technical closure evidence,
+not an accepted character head or visual target.
+
+```sh
+python3 -B native/authoring/character/apply_original_apparel_support_delta.py \
+  --original /private/B05/fate-original-body-v01.glb \
+  --corrected /private/new-support-candidate \
+  --support-receipt-sha256 <exact-reviewed-support-fit-receipt-sha> \
+  --bound /private/verified-v3-bound \
+  --bound-receipt-sha256 <exact-v3-binder-receipt-sha> \
+  --output /private/new-unsigned-v3-apparel-candidate
+```
+
+The original, corrected and independently bound GLBs must each pass
+original-native GLB preflight. For every one of seven roles, the old
+target primitive's full streams must exactly match the pinned original,
+its rig joint name order and inverse binds must match the corrected
+source, and projected corrected triangle corners must remain exact.
+Only appended accessor/view bytes are introduced. Existing target BIN
+prefix, accessors, every other JSON property, material and independently
+authored v3 expression extension are compared byte/semantic exact.
+This is a new unsigned geometry revision; it does not reissue a source
+UV receipt, alter a signed Project, trigger automatic signing/Cook,
+or authorize distribution.
+
+```sh
+python3 -B native/authoring/character/test_original_apparel_support_delta.py \
+  /private/B05/fate-original-body-v01.glb \
+  /private/new-support-candidate /private/verified-v3-bound
+```
+
+The actual fixture regression passed and rejected wrong support/binder
+digests, a correctly rehashed receipt reporting a penetrating sample,
+a correctly rehashed and preflight-passing v3 target whose pre-repair
+accessory POSITION stream was changed, and an occupied destination.
+No original input changed.
+
+### Actual physical technical closure (no expression gate bypass)
+
+The real existing fixture with bound GLB
+`7ab06cbdf76d95139f6e6dfef1620ea193b90f9c766c30226f9d64e8770e68e4`
+has independently authored v3 blink and smile. The exact matching seven
+pre-repair streams and joint palette/inverse binds passed. The preserved
+unsigned delta GLB SHA is
+`8821b19556ee30a4d8ebc357feface5f07f73d90394895afe87cf792ed50b01d`.
+
+In the isolated synthetic archive fixture only, existing
+`stage_original_dcc_physical_source.py` prepared the signed editable
+candidate; the actual `fate_native_dcc_reviewed_cook` used an explicit
+fixture-only reviewed closure approval against the original B25 physical
+template. The genuine native Cook passed, resulting in 46-file cold-loaded
+closure SHA `10787ce1667130ce576d7804c0507ba15090a90ff2b61e85e9be803b5342a528`,
+cooked GLB SHA `db0807105260ecb157ab46acb5b8d07cb18535f1fa0dbf8fc2ac03fab1e21dc6`.
+Independent decode confirmed all seven repaired vertex/index/skin streams
+and exact v3 blink/smile extension survive Cook.
+
+The real existing `fate_native_original_physical_cloth_project_test`
+headless Ozz/Jolt/WalkSupport regression exited 0 on this cooked candidate:
+168 logical frames, 336 cloth steps, 34 pose publications, root travel
+4.125 m, max pin error 0, cage strain .143319249, mapped strain .158361077,
+support applied 83, moving 132, grounded 163. This is actual physical
+runtime compatibility of the corrected original *body* attachment, not a
+production face, artistic sign-off, cloth solver redesign or final full
+character/demo quality. The full original B05 corrected head still needs
+real authored expression integration before physical Cook.
