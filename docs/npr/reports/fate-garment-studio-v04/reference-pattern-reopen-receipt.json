@@ -1,0 +1,16 @@
+{
+  "scope": "actual cold-reopened artist pattern-only source sample, no original private body or production art",
+  "source_pattern_sha256": "acb1e392eb320824d60c8dcc38fcd7af3e44c72ba9062c3fcf0925202db9fb89",
+  "source_portable_blend_sha256": "b26c0ee6947829badf96db72831834f1223b57f8936fcc6d6d8c56c4ef30d782",
+  "actually_installed_0.4_enabled": true,
+  "panel_count": 9,
+  "explicit_matched_seams": 18,
+  "actual_flat_coordinates_faces_and_ordered_paths_exact": true,
+  "actual_arranged_coordinates_max_mismatch_m": 6.664001874625056e-08,
+  "actual_flat_metric_pair_mismatch_m": 1.4939969667643327e-08,
+  "portable_no_private_original_objects_or_paths": true,
+  "source_file_unchanged": true,
+  "native_cage_signed": false,
+  "runtime_accepted": false,
+  "visual_accepted": false
+}

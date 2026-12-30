@@ -1,0 +1,22 @@
+{
+  "scope": "actual installed0.4 independent one macro artist 3D placement, original body collision reference, no iterative skin fit",
+  "source_recipe_sha256": "24ecd40f2c31a2d4f79a0f0d1d1d1480df8f46162c9f6c75d8c2f8436c496d62",
+  "actual_marker_handles": 9,
+  "actual_panel_count": 9,
+  "flat_pattern_topology_and_ordered_seams_exact": true,
+  "actual_initial_arranged_gap_max_m": 0.17901601221954452,
+  "actual_initial_body_pairs": 160,
+  "actual_initial_body_contact_by_panel": {
+    "Collar_R": 82,
+    "Collar_L": 78
+  },
+  "actual_initial_raw_self_pairs": 144,
+  "actual_initial_declared_same_seam_pairs": 16,
+  "actual_initial_nonseam_self_pairs": 128,
+  "actual_tool_preflight_pass": false,
+  "actual_tool_preflight_error": "Arranged seam separation >15cm; check direction: NeckBack_L",
+  "actual_sequential_bake_performed": false,
+  "native_cage_signed": false,
+  "runtime_accepted": false,
+  "visual_accepted": false
+}
