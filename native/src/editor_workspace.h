@@ -24,6 +24,13 @@ public:
     bool AddSceneCharacter(std::string_view id,const NativeEditSession::SceneCharacterAsset& asset,
         const std::array<float,3>& position,float yaw_degrees,std::string& error);
     bool RemoveSceneCharacter(std::string_view id,std::string& error);
+    // Technical model revision commands use real renderer preparation and
+    // the same checked descriptor transaction for editor Apply and Undo.
+    bool ReplacePrimaryCharacterRevision(const NativeEditSession::PrimaryCharacterRevision& expected,
+        const NativeEditSession::PrimaryCharacterRevision& reviewed,std::string& error);
+    bool UndoPrimaryCharacterRevision(std::string& error);
+    bool RedoPrimaryCharacterRevision(std::string& error);
+
     const std::string& SelectedSceneCharacterId() const { return additional_selection_; }
     // Editor-only state retained across a Play/Stop renderer and window lifetime.
     // No runtime world data, temporary GPU handles, or in-flight input is copied.
@@ -63,6 +70,20 @@ private:
     void DrawFirstEnvironment();
     void DrawSceneAssetPicker();
     void DrawFirstCharacter();
+    void DrawPrimaryCharacterRevision(bool show_button,bool requested);
+    bool ApplyPrimaryCharacterRevision(const NativeEditSession::PrimaryCharacterRevision& expected,
+        const NativeEditSession::PrimaryCharacterRevision& reviewed,std::string& error);
+    struct PrimaryRevisionHistory {
+        std::filesystem::path project;
+        NativeEditSession::PrimaryCharacterRevision before,after;
+        bool undone=false;
+    };
+    std::optional<PrimaryRevisionHistory> primary_revision_history_;
+    std::optional<NativeEditSession::PrimaryCharacterRevision> primary_revision_current_,primary_revision_reviewed_;
+    std::array<char,1024> primary_revision_manifest_{};
+    std::vector<std::string> primary_revision_choices_;
+    std::string primary_revision_error_;
+
     void DrawAdditionalSceneCharacter(bool show_button,bool requested);
     void DrawRemoveAdditionalSceneCharacter(std::string_view id);
     struct SignedProfileDraft

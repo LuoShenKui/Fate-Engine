@@ -32,6 +32,20 @@ public:
     std::optional<NativeEditSession> BindFirstCharacter(const std::filesystem::path& manifest,
         const std::array<float,3>& position, std::string& error,const DescriptorPreflight& prepare={}) const;
 
+    // Explicit technical reviewed original CharacterAsset revision. Neither
+    // authoring approval nor new signing is inferred from a manifest.
+    struct PrimaryCharacterRevision {
+        std::filesystem::path manifest;
+        std::string manifest_sha256,runtime_sha256;
+        bool operator==(const PrimaryCharacterRevision&) const = default;
+    };
+    std::optional<PrimaryCharacterRevision> CurrentPrimaryCharacterRevision(std::string& error) const;
+    std::optional<PrimaryCharacterRevision> ReviewPrimaryCharacterRevision(
+        const std::filesystem::path& manifest,std::string& error) const;
+    std::optional<NativeEditSession> ReplaceReviewedPrimaryCharacter(
+        const PrimaryCharacterRevision& expected_current,const PrimaryCharacterRevision& reviewed,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
     // Rebind only a precisely reviewed original opaque HeadSkin base-color
     // GLB append while retaining the current signed full-UV0 Face profile.
     // Requires explicit private candidate staging; never re-sign identity.
@@ -492,6 +506,9 @@ private:
         std::optional<RampNormalGuideSetting> ramp_guide=std::nullopt) const;
     std::optional<NativeEditSession> PublishVerifiedDescriptor(const std::string& proposed,
         std::string& error,const DescriptorPreflight& prepare={}) const;
+    std::optional<NativeEditSession> PublishVerifiedDescriptor(const std::string& proposed,
+        std::string& error,const DescriptorPreflight& prepare,NativeProjectFileAccess* gate,
+        const std::function<bool(std::string&)>& before_publish) const;
 
     struct Move
     {

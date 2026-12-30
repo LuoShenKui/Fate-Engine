@@ -213,6 +213,8 @@ std::optional<NativeProject> LoadNativeProjectForEdit(const char* path,std::stri
 // before a cooperating editor session publishes it on disk.
 std::optional<NativeProject> ValidateNativeProjectDescriptor(const char* path,const std::string& proposed,
     std::string& error,NativeProjectSource& source);
+std::optional<NativeProject> ValidateNativeProjectDescriptor(const char* path,const std::string& proposed,
+    std::string& error,NativeProjectSource& source,NativeProjectFileAccess* gate);
 
 // Use the original decoder while recording which packaged paths and bytes it consumes.
 std::optional<NativeProject> LoadNativeProjectWithFileAccess(const char* path,std::string& error,

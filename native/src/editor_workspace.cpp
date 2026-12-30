@@ -315,6 +315,9 @@ bool EditorWorkspace::OpenProject(const std::filesystem::path& path,std::string&
     raw_import_={};
     environment_choices_.clear();
     character_binding_error_.clear();
+    primary_revision_history_.reset();
+    primary_revision_current_.reset();primary_revision_reviewed_.reset();
+    primary_revision_error_.clear();
     character_position_={};
     player_spawn_draft_={};
     follow_camera_draft_={};
@@ -2776,6 +2779,108 @@ void EditorWorkspace::DrawFollowCamera()
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+bool EditorWorkspace::ApplyPrimaryCharacterRevision(
+    const NativeEditSession::PrimaryCharacterRevision& expected,const NativeEditSession::PrimaryCharacterRevision& reviewed,
+    std::string& error)
+{
+    if(edit_.IsDirty()||drag_||export_.Running()){
+        error="Save Recipe edits and finish active operations before replacing a model.";return false;
+    }
+    auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+    auto next=edit_.ReplaceReviewedPrimaryCharacter(expected,reviewed,error,
+        [&](const NativeProject& candidate,std::string& diagnostic){
+            if(PrepareScene(candidate,*renderer,doors))return true;
+            diagnostic="Could not render reviewed model. Saved Project unchanged.";return false;
+        });
+    if(!next)return false;
+    AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+    status_="Verified primary model revision saved. Technical binding only, not art approval.";
+    return true;
+}
+bool EditorWorkspace::ReplacePrimaryCharacterRevision(
+    const NativeEditSession::PrimaryCharacterRevision& expected,const NativeEditSession::PrimaryCharacterRevision& reviewed,
+    std::string& error)
+{
+    const auto project=edit_.ProjectFile();
+    if(!ApplyPrimaryCharacterRevision(expected,reviewed,error))return false;
+    primary_revision_history_=PrimaryRevisionHistory{project,expected,reviewed,false};
+    return true;
+}
+bool EditorWorkspace::UndoPrimaryCharacterRevision(std::string& error)
+{
+    if(!primary_revision_history_||primary_revision_history_->undone||primary_revision_history_->project!=edit_.ProjectFile()){
+        error="No model revision to undo in this open Project.";return false;
+    }
+    auto& h=*primary_revision_history_;
+    if(!ApplyPrimaryCharacterRevision(h.after,h.before,error))return false;
+    h.undone=true;status_="Previous reviewed primary model restored; other Project links unchanged.";return true;
+}
+bool EditorWorkspace::RedoPrimaryCharacterRevision(std::string& error)
+{
+    if(!primary_revision_history_||!primary_revision_history_->undone||primary_revision_history_->project!=edit_.ProjectFile()){
+        error="No model revision to redo in this open Project.";return false;
+    }
+    auto& h=*primary_revision_history_;
+    if(!ApplyPrimaryCharacterRevision(h.before,h.after,error))return false;
+    h.undone=false;status_="Reviewed replacement restored; other Project links unchanged.";return true;
+}
+void EditorWorkspace::DrawPrimaryCharacterRevision(bool show_button,bool requested)
+{
+    if(!edit_.HasSource()||edit_.Project().empty_scene||!edit_.Project().character)return;
+    const bool blocked=edit_.IsDirty()||drag_.has_value()||export_.Running();
+    ImGui::BeginDisabled(blocked);
+    const bool open=show_button&&ImGui::Button("Replace primary model");
+    ImGui::EndDisabled();
+    if((open||requested)&&!blocked){
+        primary_revision_manifest_.fill('\0');primary_revision_reviewed_.reset();primary_revision_choices_.clear();
+        primary_revision_error_.clear();
+        primary_revision_current_=edit_.CurrentPrimaryCharacterRevision(primary_revision_error_);
+        ImGui::OpenPopup("Reviewed Primary Model");
+    }
+    if(!ImGui::BeginPopupModal("Reviewed Primary Model",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return;
+    ImGui::TextUnformatted("Install a reviewed, prepared original CharacterAsset already inside this Project.");
+    ImGui::TextWrapped("Asset binding only. Existing signed profiles, motion, scene and Recipe are retained; incompatible revisions are rejected. This does not sign or approve art.");
+    if(primary_revision_current_){
+        ImGui::TextUnformatted("Current native payload SHA-256:");ImGui::TextWrapped("%s",primary_revision_current_->runtime_sha256.c_str());
+        DrawCookedAssetPicker(primary_revision_manifest_,primary_revision_choices_,"Project-relative reviewed CharacterAsset manifest",
+            "Browse approved revisions","Primary Revision Choices",true);
+        const auto selected=std::filesystem::u8path(primary_revision_manifest_.data());
+        if(primary_revision_reviewed_&&primary_revision_reviewed_->manifest!=selected)primary_revision_reviewed_.reset();
+        ImGui::BeginDisabled(blocked||primary_revision_manifest_[0]=='\0');
+        if(ImGui::Button("Review exact candidate")){
+            primary_revision_error_.clear();
+            primary_revision_reviewed_=edit_.ReviewPrimaryCharacterRevision(selected,primary_revision_error_);
+        }
+        ImGui::EndDisabled();
+        if(primary_revision_reviewed_){
+            ImGui::TextWrapped("Reviewed manifest: %s",primary_revision_reviewed_->manifest_sha256.c_str());
+            ImGui::TextWrapped("Reviewed native payload: %s",primary_revision_reviewed_->runtime_sha256.c_str());
+            const bool same=primary_revision_current_->runtime_sha256==primary_revision_reviewed_->runtime_sha256;
+            ImGui::BeginDisabled(blocked||same);
+            if(ImGui::Button("Apply reviewed model revision")&&ReplacePrimaryCharacterRevision(*primary_revision_current_,*primary_revision_reviewed_,primary_revision_error_)){
+                primary_revision_current_=edit_.CurrentPrimaryCharacterRevision(primary_revision_error_);
+                primary_revision_reviewed_.reset();primary_revision_manifest_.fill('\0');
+            }
+            ImGui::EndDisabled();
+        }
+    }
+    const bool history=primary_revision_history_&&primary_revision_history_->project==edit_.ProjectFile();
+    ImGui::Separator();ImGui::TextDisabled("Model revision history (this open editor session; Recipe undo stays separate).");
+    ImGui::BeginDisabled(blocked||!history||primary_revision_history_->undone);
+    if(ImGui::Button("Undo model replacement")&&UndoPrimaryCharacterRevision(primary_revision_error_)){
+        primary_revision_current_=edit_.CurrentPrimaryCharacterRevision(primary_revision_error_);primary_revision_reviewed_.reset();primary_revision_manifest_.fill('\0');
+    }
+    ImGui::EndDisabled();ImGui::SameLine();
+    ImGui::BeginDisabled(blocked||!history||!primary_revision_history_->undone);
+    if(ImGui::Button("Redo model replacement")&&RedoPrimaryCharacterRevision(primary_revision_error_)){
+        primary_revision_current_=edit_.CurrentPrimaryCharacterRevision(primary_revision_error_);primary_revision_reviewed_.reset();primary_revision_manifest_.fill('\0');
+    }
+    ImGui::EndDisabled();
+    if(!primary_revision_error_.empty())ImGui::TextWrapped("%s",primary_revision_error_.c_str());
+    if(ImGui::Button("Close"))ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
 }
 
@@ -5355,7 +5460,7 @@ void EditorWorkspace::Draw()
 {
     export_.Poll(export_status_);
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -5403,6 +5508,8 @@ void EditorWorkspace::Draw()
             const auto& project=edit_.Project();
             menu.add_scene_character=ImGui::MenuItem("Add Scene Character...",nullptr,false,
                 can_switch&&!project.empty_scene&&project.character&&project.additional_actors.empty());
+            menu.replace_primary_model=ImGui::MenuItem("Replace Reviewed Primary Model...",nullptr,false,
+                can_switch&&!project.empty_scene&&project.character);
             ImGui::EndMenu();
         }
         ImGui::EndMainMenuBar();
@@ -5472,6 +5579,11 @@ void EditorWorkspace::Draw()
         {
             if(!use_menu)toolbar_next(160.F);
             DrawAdditionalSceneCharacter(!use_menu,menu.add_scene_character);
+        }
+        if(edit_.HasSource()&&!edit_.Project().empty_scene&&edit_.Project().character)
+        {
+            if(!use_menu)toolbar_next(170.F);
+            DrawPrimaryCharacterRevision(!use_menu,menu.replace_primary_model);
         }
         const auto& project = edit_.Project();
         if (rendered_geometry_revision_!=edit_.GeometryRevision())

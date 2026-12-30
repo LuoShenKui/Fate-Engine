@@ -3582,12 +3582,18 @@ bool NativeEditSession::SaveFidelityDefault(std::string& error)
 std::optional<NativeEditSession> NativeEditSession::PublishVerifiedDescriptor(
     const std::string& proposed,std::string& error,const DescriptorPreflight& prepare) const
 {
+    return PublishVerifiedDescriptor(proposed,error,prepare,nullptr,{});
+}
+std::optional<NativeEditSession> NativeEditSession::PublishVerifiedDescriptor(
+    const std::string& proposed,std::string& error,const DescriptorPreflight& prepare,
+    NativeProjectFileAccess* gate,const std::function<bool(std::string&)>& before_publish) const
+{
     try
     {
         NativeProjectSource candidate;
         const auto path = source_->project_path.u8string();
         auto validated = ValidateNativeProjectDescriptor(reinterpret_cast<const char*>(path.c_str()),
-            proposed,error,candidate);
+            proposed,error,candidate,gate);
         if (!validated) return std::nullopt;
         if (candidate.recipe_bytes != source_->recipe_bytes)
             throw std::runtime_error("Recipe changed on disk; reopen before updating the Project descriptor.");
@@ -3615,6 +3621,7 @@ std::optional<NativeEditSession> NativeEditSession::PublishVerifiedDescriptor(
         if (ReadNativeSourceFile(destination) != source_->project_bytes ||
             ReadNativeSourceFile(source_->recipe_path) != source_->recipe_bytes)
             throw std::runtime_error("Project or Recipe changed on disk; reopen before updating the Project descriptor.");
+        if (before_publish && !before_publish(error)) return std::nullopt;
         fs::rename(slot.Pending(),destination);
         error.clear();
         return next;

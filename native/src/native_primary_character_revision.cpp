@@ -1,0 +1,225 @@
+#include "native_edit_session.h"
+#include "native_project_files.h"
+#include <json.hpp>
+#include <picosha2.h>
+#include <algorithm>
+#include <fstream>
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <tuple>
+
+namespace {
+namespace fs=std::filesystem;
+using J=nlohmann::ordered_json;
+using Revision=NativeEditSession::PrimaryCharacterRevision;
+void Need(bool ok,std::string_view why){if(!ok)throw std::runtime_error(std::string(why));}
+std::string Hash(std::string_view x){return picosha2::hash256_hex_string(x.begin(),x.end());}
+std::string Text(const fs::path& p){const auto x=p.generic_u8string();return {x.begin(),x.end()};}
+bool Digest(std::string_view s){return s.size()==64&&std::ranges::all_of(s,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');});}
+fs::path Local(const fs::path& root,const fs::path& input){
+    Need(!input.empty()&&!input.has_root_path(),"Use a Project-relative regular CharacterAsset file.");
+    const auto str=Text(input);Need(std::ranges::none_of(str,[](unsigned char c){return c<32||c==127||std::string_view("\\:\"<>|?*").find(c)!=std::string_view::npos;}),
+         "Use a portable Project-relative CharacterAsset path.");
+    Need(std::ranges::all_of(input,[](const auto& p){return p!=".."&&p!="."&&!p.empty();}),"Project dependency must not traverse directories.");
+    const auto file=(root/input).lexically_normal();const auto rel=file.lexically_relative(root);
+    Need(!rel.empty()&&*rel.begin()!=".."&&fs::is_regular_file(fs::symlink_status(file))&&fs::canonical(file)==file,
+         "Project dependency must be a regular local file without symlinks.");
+    return file;
+}
+struct Stamp {std::string sha; std::uintmax_t bytes; bool operator==(const Stamp&)const=default;};
+Stamp FileStamp(const fs::path& f,std::uintmax_t limit){
+    const auto size=fs::file_size(f);Need(size>0&&size<=limit,"Character revision dependency exceeds bounded read budget.");
+    std::ifstream in(f,std::ios::binary);Need(bool(in),"Cannot read CharacterAsset dependency.");
+    std::array<char,8192> block{};picosha2::hash256_one_by_one h;std::uintmax_t count=0;
+    while(in){in.read(block.data(),static_cast<std::streamsize>(block.size()));const auto n=static_cast<std::uintmax_t>(in.gcount());
+        Need(n<=limit-count,"Dependency exceeded review budget while hashing.");count+=n;h.process(block.begin(),block.begin()+static_cast<std::ptrdiff_t>(n));}
+    Need(in.eof()&&!in.bad()&&count==size&&fs::file_size(f)==size,"Character revision dependency changed while reading.");
+    h.finish();return {picosha2::get_hash_hex_string(h),count};
+}
+// Captures actual dependencies consumed by the existing loader, not a
+// guessed list of manifest paths. Both old and proposed full closures are
+// sealed and rechecked while the cooperating descriptor write slot is held.
+struct Closure final:NativeProjectFileAccess{
+    fs::path root;
+    std::map<std::string,Stamp> files;
+    explicit Closure(fs::path p):root(std::move(p)){}
+    std::string Name(const fs::path& p)const{
+        auto file=fs::absolute(p).lexically_normal();auto rel=file.lexically_relative(root);
+        Need(Local(root,rel)==file,"Nonlocal project dependency.");return Text(rel);
+    }
+    void BeforeRead(const fs::path& p)override{(void)Name(p);}
+    void AfterRead(const fs::path& p,std::string_view b)override{
+        auto k=Name(p);Stamp s{Hash(b),b.size()};auto [it,added]=files.try_emplace(k,s);
+        Need(added||it->second==s,"Project dependency changed during load.");
+    }
+    void Check()const{
+        for(const auto& [path,s]:files)Need(FileStamp(Local(root,fs::u8path(path)),s.bytes)==s,
+            "Reviewed Project dependency changed; reopen and re-review.");
+    }
+};
+struct Asset {Revision revision;fs::path runtime;J metadata;};
+Asset ReadAsset(const fs::path& root,const fs::path& relative){
+    const auto manifest=Local(root,relative);const auto size=fs::file_size(manifest);
+    Need(size>0&&size<=1024U*1024U,"CharacterAsset manifest exceeds review budget.");
+    const auto bytes=ReadNativeSourceFile(manifest);Need(bytes.size()==size,"CharacterAsset manifest changed while reading.");
+    auto j=J::parse(bytes);
+    Need(j.at("asset").at("type")=="CharacterAsset"&&j.at("license").at("id")=="Fate-Internal-Original"&&
+         j.at("runtime").at("format")=="glb"&&j.at("dependencies").is_array()&&j.at("dependencies").empty(),
+         "Reviewed primary revision requires an existing original cooked embedded CharacterAsset, no undeclared external dependencies.");
+    const auto rel=fs::u8path(j.at("runtime").at("entry").get<std::string>());
+    Need(!rel.has_root_path()&&!rel.empty()&&std::ranges::all_of(rel,[](const auto& q){return q!="."&&q!=".."&&!q.empty();}),"CharacterAsset payload must be relative without traversal.");
+    auto payload=Local(root,(manifest.parent_path().lexically_relative(root)/rel).lexically_normal());
+    const auto runtime=j.at("runtime").at("sha256").get<std::string>();
+    Need(Digest(runtime)&&FileStamp(payload,128U*1024U*1024U).sha==runtime,"CharacterAsset payload does not match its existing manifest digest.");
+    return {{manifest.lexically_relative(root),Hash(bytes),runtime},payload.lexically_relative(root),std::move(j)};
+}
+void RequireUncatalogued(const NativeProject& p,const J& doc){
+    Need(p.character&&!p.empty_scene&&p.character_identity_sha256.empty()&&
+         !doc.at("character").contains("identity_profile"),"An active signed identity requires a separately reviewed identity rebind.");
+    for(auto k:{"editor_hair_modules","editor_original_base_families","editor_original_height_families",
+                "editor_original_motion","editor_original_motion_catalog","editor_character_cook_template"})
+        Need(!doc.contains(k),"Active Creator/Cook catalog requires a separately reviewed catalog revision.");
+}
+bool Rig(const SkinnedCharacter& a,const SkinnedCharacter& b){
+    if(a.skins.size()!=b.skins.size()||a.faces_negative_z!=b.faces_negative_z)return false;
+    for(std::size_t i=0;i<a.skins.size();++i){
+        if(a.skins[i].size()!=b.skins[i].size())return false;
+        for(std::size_t j=0;j<a.skins[i].size();++j){
+            const auto x=a.skins[i][j],y=b.skins[i][j];
+            if(x.inverse_bind!=y.inverse_bind)return false;
+            for(std::optional<std::uint32_t> u=x.node,v=y.node;u||v;){
+                if(!u||!v||a.node_names.at(*u)!=b.node_names.at(*v)||a.bind_local.at(*u)!=b.bind_local.at(*v)||
+                   a.bind_world.at(*u)!=b.bind_world.at(*v))return false;
+                u=a.node_parents.at(*u);v=b.node_parents.at(*v);
+            }
+        }
+    }
+    return true;
+}
+using ExpressionKey=std::tuple<std::string,bool,std::string,std::string,float>;
+std::multiset<ExpressionKey> Expressions(const SkinnedCharacter& c){
+    std::multiset<ExpressionKey> result;
+    for(const auto& e:c.expressions)for(const auto& b:e.binds){
+        const auto p=std::ranges::find_if(c.primitives,[&](const auto& q){return q.mesh==b.mesh;});
+        Need(p!=c.primitives.end()&&b.target<p->morph_targets.size(),"Expression owner or target missing.");
+        result.emplace(e.id,e.binary,c.node_names.at(p->node),p->morph_targets.at(b.target).name,b.weight);
+    }
+    return result;
+}
+void Compatibility(const NativeProject& old,const NativeProject& next){
+    Need(old.character&&next.character&&old.character_material_sha256==next.character_material_sha256&&
+         old.character_identity_sha256==next.character_identity_sha256&&old.character_motion_sha256==next.character_motion_sha256&&
+         old.character_binds_player==next.character_binds_player&&old.character_position==next.character_position&&
+         old.character_pose_hz==next.character_pose_hz&&old.character_pose_hz_by_state==next.character_pose_hz_by_state&&
+         bool(old.character_locomotion)==bool(next.character_locomotion)&&bool(old.character_walk_support)==bool(next.character_walk_support)&&
+         old.character_route_goal==next.character_route_goal&&old.scene_runtime_sha256==next.scene_runtime_sha256&&
+         old.recipe_sha256==next.recipe_sha256&&old.additional_actors.size()==next.additional_actors.size(),
+         "Primary binding, scene, pose clock, motion or dependency role changed.");
+    for(std::size_t i=0;i<old.additional_actors.size();++i){
+        const auto& a=old.additional_actors[i];const auto& b=next.additional_actors[i];
+        Need(a.id==b.id&&a.yaw_degrees==b.yaw_degrees&&a.binding.character_runtime_sha256==b.binding.character_runtime_sha256&&
+             a.binding.character_material_sha256==b.binding.character_material_sha256&&a.binding.character_identity_sha256==b.binding.character_identity_sha256&&
+             a.binding.character_motion_sha256==b.binding.character_motion_sha256&&a.binding.character_position==b.binding.character_position,
+             "Unrelated scene actor changed.");
+    }
+    const auto& a=*old.character;const auto& b=*next.character;
+    Need(Rig(a,b)&&!a.authored_vrm0_springs&&!b.authored_vrm0_springs&&old.character_spring_roots.empty()&&next.character_spring_roots.empty(),
+         "New rig/skin hierarchy, rest inverse binds or unsupported original spring mapping differs.");
+    Need(Expressions(a)==Expressions(b)&&a.expressions.size()==b.expressions.size(),"Original expression semantic owners/target names changed.");
+    Need(a.materials.size()==b.materials.size(),"Original signed material role inventory changed.");
+    for(const auto& x:a.materials){
+        const auto y=std::ranges::find(b.materials,x.name,&CharacterMaterial::name);
+        Need(y!=b.materials.end()&&std::ranges::count(b.materials,x.name,&CharacterMaterial::name)==1&&x.semantic==y->semantic&&x.region==y->region&&
+             x.alpha==y->alpha&&x.alpha_cutoff==y->alpha_cutoff&&x.base_color==y->base_color&&x.base_texcoord==y->base_texcoord&&
+             x.base_texture.has_value()==y->base_texture.has_value(),"Original signed material role or imported base-color contract changed.");
+        if(x.base_texture){
+            const auto& u=a.textures.at(*x.base_texture);const auto& v=b.textures.at(*y->base_texture);
+            Need(a.images.at(u.image).encoded==b.images.at(v.image).encoded&&u.wrap_s==v.wrap_s&&u.wrap_t==v.wrap_t&&
+                 u.min_filter==v.min_filter&&u.mag_filter==v.mag_filter,"Original existing material image/sampler changed; use separately reviewed material revision.");
+        }
+    }
+    Need(a.garment_contacts.size()==b.garment_contacts.size(),"Original physical garment role inventory changed.");
+    for(const auto& x:a.garment_contacts){
+        const auto& slot=a.materials.at(x.material_slot).name;
+        const auto y=std::ranges::find_if(b.garment_contacts,[&](const auto& q){return b.materials.at(q.material_slot).name==slot;});
+        Need(y!=b.garment_contacts.end()&&!x.jolt_authored_cage&&!y->jolt_authored_cage&&!x.under_layer&&!y->under_layer&&
+             x.jolt_cloth==y->jolt_cloth&&a.materials.at(x.body_slot).name==b.materials.at(y->body_slot).name&&
+             a.images.at(x.mask_image).encoded==b.images.at(y->mask_image).encoded&&x.mask_cutoff==y->mask_cutoff&&
+             !y->body_indices.empty()&&!y->garment_indices.empty(),"Physical garment needs separate authored-cage or material/contact rebinding.");
+        auto names=[](const auto& c,const auto& g){std::vector<std::string> n{c.node_names.at(g.pelvis)};
+            for(const auto& pair:g.thighs)for(auto id:pair)n.push_back(c.node_names.at(id));
+            for(auto id:g.jolt_waist_follow_nodes)n.push_back(c.node_names.at(id));return n;};
+        Need(names(a,x)==names(b,*y),"Original physical contact named rig guides changed.");
+    }
+    Need(std::ranges::all_of(b.vertex_streams,[](const auto& stream){return std::ranges::all_of(stream,[](const auto& v){
+        return v.normal&&std::ranges::any_of(*v.normal,[](float n){return n!=0.F;});});}),"New original source lacks valid vertex normals.");
+}
+}
+std::optional<NativeEditSession::PrimaryCharacterRevision> NativeEditSession::ReviewPrimaryCharacterRevision(
+    const fs::path& manifest,std::string& error)const
+{
+    try{
+        Need(source_&&!IsDirty()&&project_.active_fidelity==saved_fidelity_,"Save current Project/Recipe before reviewing a model revision.");
+        const auto doc=J::parse(source_->project_bytes);RequireUncatalogued(project_,doc);
+        auto reviewed=ReadAsset(fs::canonical(source_->project_path.parent_path()),manifest);
+        error.clear();return reviewed.revision;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<NativeEditSession::PrimaryCharacterRevision> NativeEditSession::CurrentPrimaryCharacterRevision(std::string& error)const
+{
+    try{
+        Need(source_&&project_.character,"Open a saved original primary CharacterAsset.");
+        const auto doc=J::parse(source_->project_bytes);
+        auto current=ReviewPrimaryCharacterRevision(fs::u8path(doc.at("character").at("asset_manifest").get<std::string>()),error);
+        if(!current)return std::nullopt;
+        Need(current->runtime_sha256==project_.character_runtime_sha256,"Current primary revision changed on disk; reopen.");
+        return current;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<NativeEditSession> NativeEditSession::ReplaceReviewedPrimaryCharacter(
+    const PrimaryCharacterRevision& expected,const PrimaryCharacterRevision& reviewed,
+    std::string& error,const DescriptorPreflight& prepare)const
+{
+    try{
+        auto current=CurrentPrimaryCharacterRevision(error);if(!current)return std::nullopt;
+        Need(*current==expected&&reviewed.runtime_sha256!=expected.runtime_sha256&&reviewed.manifest!=expected.manifest,
+             "Current reviewed primary revision is stale or the replacement is unchanged.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto old=ReadAsset(root,current->manifest),replacement=ReadAsset(root,reviewed.manifest);
+        Need(replacement.revision==reviewed&&old.revision==expected&&old.runtime!=replacement.runtime&&
+             old.metadata.at("license")==replacement.metadata.at("license")&&old.metadata.at("compatibility")==replacement.metadata.at("compatibility"),
+             "Reviewed candidate manifest/runtime/license or compatibility changed.");
+        Closure prior(root),candidate(root);
+        const auto path=source_->project_path.u8string();
+        auto existing=LoadNativeProjectWithFileAccess(reinterpret_cast<const char*>(path.c_str()),error,prior);
+        if(!existing)return std::nullopt;
+        Need(existing->character_runtime_sha256==expected.runtime_sha256&&
+             prior.files.at(Text(source_->project_path.lexically_relative(root))).sha==Hash(source_->project_bytes)&&
+             prior.files.at(Text(source_->recipe_path.lexically_relative(root))).sha==Hash(source_->recipe_bytes),
+             "Current native Project or Recipe changed; reopen before replacement.");
+        auto doc=J::parse(source_->project_bytes);
+        doc.at("character")["asset_manifest"]=Text(reviewed.manifest);
+        return PublishVerifiedDescriptor(doc.dump(2)+'\n',error,[&](const NativeProject& next,std::string& diagnostic){
+            try{
+                Need(next.character_runtime_sha256==reviewed.runtime_sha256,"Native loader did not bind exact reviewed model.");
+                Compatibility(*existing,next);
+                auto a=prior.files,b=candidate.files;
+                const auto project_name=Text(source_->project_path.lexically_relative(root));
+                Need(a.erase(project_name)==1,"Original Project dependency not captured.");
+                // Candidate uses the proposed in-memory descriptor, no new
+                // on-disk Project file is created during validation.
+                Need(a.erase(Text(old.revision.manifest))==1&&a.erase(Text(old.runtime))==1&&
+                     b.erase(Text(replacement.revision.manifest))==1&&b.erase(Text(replacement.runtime))==1&&a==b,
+                     "Replacement changes another consumed Project dependency; use separate reviewed revision.");
+                Need(prior.files.at(Text(old.revision.manifest)).sha==expected.manifest_sha256&&
+                     candidate.files.at(Text(replacement.revision.manifest)).sha==reviewed.manifest_sha256,
+                     "Reviewed original/candidate manifest changed during native validation.");
+                return !prepare||prepare(next,diagnostic);
+            }catch(const std::exception& e){diagnostic=e.what();return false;}
+        },&candidate,[&](std::string& diagnostic){
+            try{prior.Check();candidate.Check();return true;}
+            catch(const std::exception& e){diagnostic=e.what();return false;}
+        });
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
