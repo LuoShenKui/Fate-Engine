@@ -27,3 +27,20 @@ negative tests are present in source; actual final driver retest pending
 at this checkpoint. The old exact a030 failures are not retroactively
 relabeled. Full native integrated build and Vulkan compose re-run remain
 necessary.
+
+## Actual final negative and legacy regression follow-up
+
+The same actual repaired physics and world objects were linked with the
+final expanded test driver. Direct strict two-tick test and entire
+existing CPU compose script both executed and exited zero. Denied locked
+Door and nonmutating callback sample rows match the legacy closed batch
+exactly. A callback returning failure *after* the committed open consumes
+that tick and preserves the collider; the next Advance(0) uses exactly
+the pending tick, moves to .9366667m, and does not replay the action.
+The original malformed seven cases, trigger-only v2, mixed cold/hold and
+bound restore gates also passed. No actual final Vulkan claim yet.
+
+- Direct final log SHA-256 `e263e1b39107add34100186594380e9ae3975efc849dc385146a8ddf7b4b93a7`.
+- CPU compose log SHA-256 `3a6fb6f04cbb2bfac02360f090e03babb6a22ef3de736b6b403ed2a585559a1e`.
+- Actual final linker log SHA-256 `b63e6f223623baf9c58a06997654a27467c86619a6dcfb66e25b8d6014ee68e2`.
+- Exact isolated repaired test binary SHA-256 `49af2705f59c2a17b04ec31eae598c8645be1ae6c601869a1e3dcb62060d87fb`.

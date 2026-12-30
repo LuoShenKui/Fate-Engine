@@ -1,0 +1,4 @@
+Two-tick baseline feet [[5.25,0.047275006771087646,0.9000000357627869],[5.25,0.04182499647140503,0.9000000357627869]] action feet [[5.25,0.047275006771087646,0.9000000357627869],[5.25,0.04182499647140503,0.93666672706604]] gain=0.0366667
+Bound two-tick collider: first z=0.9, second closed z=0.9, second open z=0.936667; recursive Advance refused PASS
+Denied unchanged collider and nonmutating callback exactly match closed legacy batch feet
+Failed callback after transform preserves committed collider and pending-tick movement
