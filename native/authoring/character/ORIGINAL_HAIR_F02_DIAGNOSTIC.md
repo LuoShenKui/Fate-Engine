@@ -141,3 +141,40 @@ motion negative regression replayed successfully against common
 compaction and new independent F02 CLI. No default replacement,
 visual approval, hair physics simulation, actual final submitted
 pose contact or hardware FPS claimed.
+
+## Actual native matched close visual review (not art approval)
+
+Independent actual close bind-pose 360 review uses exact fully integrated
+a03056e native Vulkan offscreen runtime SHA
+43519fc004569aa6f01456a898dea58e0dfa73974516084db9ee2d7af541a4ce,
+prior full-head+V03 cooked GLB dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9,
+and fully composed F02 cooked GLB 2a9d1838b8269bb9aa8ef33181e9fa2e9188e13033ddbe27732466512bde94b2.
+Not legacy B05 nor Blender preview. Both actual native
+`--capture-head-360` runs exited zero with 24 frames each (eight
+azimuths at 45-degree intervals × three signed Fidelity profiles).
+Each capture same fixed head-relative framing, scene, material,
+recipe, actor/scene lights, preset and ramp, no animation or physics
+advancement. Full node pose digests differ because retired mesh
+owners compact; prior exact named rig/rest proof is separate.
+Compare with:
+```sh
+fate_native_room --capture-head-360 PRIOR_PROJECT NEW_PRIOR_DIR
+fate_native_room --capture-head-360 F02_PROJECT NEW_F02_DIR
+python3 native/authoring/character/review_native_hair_head360_pair.py \
+ NEW_PRIOR_DIR NEW_F02_DIR PRIOR_GLB_SHA F02_GLB_SHA EXACT_RUNTIME_BINARY NEW_MATCHED_DIR
+```
+Matched tool verifies actual 48 PNG byte digests from native receipts,
+exact same 24 shot camera/light/style metadata and scene/material,
+reports actual RGB changed pixels, and composes only original rendered
+captures into contact sheets. No generated or retouched face.
+Native prior receipt e2c2054879d6881bcf69026f6d6ec3dcd137d72d2e249d384f01d7b08a6192ff,
+F02 f690b9782c9e7f3c004302e3b486398e49b66795c27bd5461b289d7ef23c9234,
+matched review 8a675a328ab11e6fcb1e196324ecac624848b456cbad766f22d9558de6014580.
+All 24 views visibly changed in paired comparison, actual 22,970 to
+59,205 changed RGB pixels depending style/angle. Private sheets cover
+Classic Cel, Bishoujo, Volumetric Anime. The new side part and connected
+shoulder-length hair mass are visually more coherent than the old
+spiky disconnected strands, but the large heavy cape-like side/back
+silhouette, spherical oversized eye appearance and tiny nose/lip
+planes still do not approach mature hand-drawn art. **Art rejected**;
+no default/production promotion, only real technical comparison.
