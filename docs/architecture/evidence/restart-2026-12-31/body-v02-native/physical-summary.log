@@ -1,0 +1,6 @@
+cooked 75c2134c3ea541acae9e8b54642018cbffb7d19546ae0c8a4af05951fb5e2e12
+SUMMARY steps=336 publications=34 moving=132 grounded=163 root=4.125 pin=0 cage=0.143319249 map=0.158361077 min_clear=0 max_move=0.16097112 support_applied=83 initial_pairs=14408 particles=168 pinned=24
+v1 75c2134c3ea541acae9e8b54642018cbffb7d19546ae0c8a4af05951fb5e2e12
+SUMMARY steps=336 publications=34 moving=132 grounded=163 root=4.125 pin=0 cage=0.143319249 map=0.158361077 min_clear=0 max_move=0.16097112 support_applied=83 initial_pairs=14408 particles=168 pinned=24
+v2 5353cdddda005a9db0149413f8f54d00841000a4d2c179c95a9e83ebbac2a743
+SUMMARY steps=336 publications=34 moving=132 grounded=163 root=4.125 pin=0 cage=0.143327355 map=0.158358812 min_clear=0 max_move=0.160971165 support_applied=83 initial_pairs=14408 particles=168 pinned=24

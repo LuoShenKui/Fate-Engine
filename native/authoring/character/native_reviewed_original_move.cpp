@@ -48,8 +48,56 @@ struct Closure final:NativeProjectFileAccess{
         auto b=Read(p);Need(Hash(b)==i->second,"Reviewed dependency changed");return b;
     }
 };
+struct BodyCompatibility{
+    fs::path original_rig,body_receipt,cook_receipt;
+    std::string body_sha,cook_sha;
+};
+bool SameRestRig(const SkinnedCharacter& a,const SkinnedCharacter& b){
+    if(a.skins.size()!=b.skins.size())return false;
+    for(std::size_t i=0;i<a.skins.size();++i){
+        const auto& x=a.skins[i];const auto& y=b.skins[i];if(x.size()!=y.size())return false;
+        for(std::size_t j=0;j<x.size();++j){
+            auto u=x[j].node,v=y[j].node;
+            if(a.node_names[u]!=b.node_names[v]||x[j].inverse_bind!=y[j].inverse_bind||
+               a.bind_local[u]!=b.bind_local[v]||a.bind_world[u]!=b.bind_world[v])return false;
+            for(std::optional<std::uint32_t> p=u,q=v;p||q;){
+                if(!p||!q||a.node_names[*p]!=b.node_names[*q]||a.bind_local[*p]!=b.bind_local[*q]||
+                   a.bind_world[*p]!=b.bind_world[*q])return false;
+                p=a.node_parents[*p];q=b.node_parents[*q];
+            }
+        }
+    }
+    return true;
+}
+J VerifyBodyCompatibility(const BodyCompatibility& c,const J& artist,const NativeProject& p,const Closure& gate){
+    Need(Digest(c.body_sha)&&Digest(c.cook_sha),"Pin explicit Body-v02 and reviewed Cook receipts");
+    const auto br=Read(c.body_receipt,4U*1024U*1024U),cr=Read(c.cook_receipt,4U*1024U*1024U);
+    Need(Hash(br)==c.body_sha&&Hash(cr)==c.cook_sha,"Body diagnostic/Cook receipt SHA mismatch");
+    const auto b=J::parse(br),k=J::parse(cr);
+    Need(b.at("kind")=="reviewed_original_body_v02_diagnostic"&&b.at("diagnostic_only")==true&&
+         b.at("global_body_orientation_accepted")==false&&b.at("artwork_skin_guard_admitted")==false&&
+         b.at("rig_rest_preserved")==true&&b.at("three_identity_endpoint_streams_exact")==true&&
+         b.at("all_non_body_metadata_and_binary_prefix_exact")==true&&b.at("art_accepted")==false&&
+         b.at("automatic_signing")==false&&k.at("stage")=="cooked"&&k.at("native_cook_verified")==true&&
+         k.at("native_loader_verified")==true&&k.at("visual_accepted")==false&&
+         k.at("bound_glb_sha256")==b.at("glb_sha256")&&
+         k.at("cooked_glb_sha256").get<std::string>()==p.character_runtime_sha256&&
+         k.at("cooked_closure_sha256").get<std::string>()==Hash(J(gate.files).dump()),
+         "Exact independently reviewed new-body diagnostic and native cooked closure required");
+    const auto original=Read(c.original_rig,64U*1024U*1024U);
+    Need(Hash(original)==artist.at("original_rig_glb_sha256").get<std::string>(),
+         "Original artist motion rig SHA mismatch (do not modify its receipt)");
+    std::string error;auto source=LoadSkinnedCharacterBytes(original,error);
+    Need(source&&p.character&&SameRestRig(*source,*p.character),
+         "New-body original named rest palette/hierarchy differs from actual original artist rig");
+    return J{{"kind","explicit_new_body_same_rest_motion_diagnostic"},
+        {"original_artist_rig_sha256",Hash(original)},{"new_body_rig_sha256",p.character_runtime_sha256},
+        {"body_composition_receipt_sha256",c.body_sha},{"body_cook_receipt_sha256",c.cook_sha},
+        {"new_body_closure_sha256",k.at("cooked_closure_sha256")},{"native_named_rest_palette_exact",true},
+        {"global_skin_admitted",false},{"visual_accepted",false}};
+}
 struct Review{Closure closure;J receipt;fs::path original;};
-Review Inspect(const fs::path& project,const fs::path& clip,const fs::path& artist_receipt,std::string_view receipt_sha){
+Review Inspect(const fs::path& project,const fs::path& clip,const fs::path& artist_receipt,std::string_view receipt_sha,const BodyCompatibility* compatibility=nullptr){
     Need(Digest(receipt_sha),"Pin exact artist motion receipt SHA-256");
     auto artist_bytes=Read(artist_receipt,2U*1024U*1024U);Need(Hash(artist_bytes)==receipt_sha,"Artist motion receipt SHA-256 mismatch");
     auto a=J::parse(artist_bytes);
@@ -64,7 +112,7 @@ Review Inspect(const fs::path& project,const fs::path& clip,const fs::path& arti
     if(!p)throw std::runtime_error("Original physical Project rejected: "+error);
     Need(p->character&&p->character_binds_player&&p->character_locomotion&&p->character_walk_support&&
          p->character_pose_hz==12&&!p->character->garment_contacts.empty()&&p->additional_actors.empty()&&
-         p->character_runtime_sha256==a.at("original_rig_glb_sha256").get<std::string>(),
+         (compatibility||p->character_runtime_sha256==a.at("original_rig_glb_sha256").get<std::string>()),
          "Exact original signed physical rig, player, walk support and 12Hz pose required");
     auto d=J::parse(gate.Exact(project));const auto& actor=d.at("character");
     auto manifest=J::parse(gate.Exact(gate.root/Relative(actor.at("asset_manifest").get<std::string>())));
@@ -84,6 +132,7 @@ Review Inspect(const fs::path& project,const fs::path& clip,const fs::path& arti
         {"candidate_move_sha256",candidate_sha},{"duration_seconds",c.at("duration_seconds")},{"key_count",17},
         {"presentation_pose_hz",p->character_pose_hz},{"file_count",gate.files.size()},{"protected_leg_tracks_exact",true},
         {"native_loader_verified",true},{"automatic_signing",false},{"physical_simulation_verified",false},{"visual_accepted",false}};
+    if(compatibility)receipt["body_compatibility"]=VerifyBodyCompatibility(*compatibility,a,*p,gate);
     receipt["review_sha256"]=Hash(receipt.dump());
     return {std::move(gate),std::move(receipt),std::move(original)};
 }
@@ -97,13 +146,17 @@ struct Pending {fs::path path;bool owned=false;~Pending(){if(owned){std::error_c
 int main(int argc,char** argv){
     try{
         Need(argc>=2,"Expected review or apply");std::string_view mode=argv[1];
-        Need((mode=="review"&&argc==6)||(mode=="apply"&&argc==8),
-             "review PROJECT MOVE_ARTIST_DRAFT ARTIST_RECEIPT RECEIPT_SHA; apply same APPROVAL_SHA OUTPUT");
+        const bool body=mode=="review-body"||mode=="apply-body",review_only=mode=="review"||mode=="review-body";
+        Need((mode=="review"&&argc==6)||(mode=="apply"&&argc==8)||(mode=="review-body"&&argc==11)||(mode=="apply-body"&&argc==13),
+             "review/apply PROJECT MOVE_ARTIST_DRAFT ARTIST_RECEIPT RECEIPT_SHA [APPROVAL_SHA OUTPUT]; review-body/apply-body additionally ORIGINAL_RIG BODY_RECEIPT BODY_SHA COOK_RECEIPT COOK_SHA [APPROVAL_SHA OUTPUT]");
         auto source=fs::canonical(fs::u8path(argv[2])),clip=fs::u8path(argv[3]),artist=fs::u8path(argv[4]);
-        auto reviewed=Inspect(source,clip,artist,argv[5]);
-        if(mode=="review"){std::cout<<reviewed.receipt.dump(2)<<'\n';return 0;}
-        Need(Digest(argv[6])&&reviewed.receipt.at("review_sha256")==argv[6],"Explicit exact reviewed Move approval missing/stale");
-        auto out=fs::absolute(fs::u8path(argv[7])).lexically_normal();
+        std::optional<BodyCompatibility> compatibility;
+        if(body)compatibility=BodyCompatibility{fs::u8path(argv[6]),fs::u8path(argv[7]),fs::u8path(argv[9]),argv[8],argv[10]};
+        auto reviewed=Inspect(source,clip,artist,argv[5],compatibility?&*compatibility:nullptr);
+        if(review_only){std::cout<<reviewed.receipt.dump(2)<<'\n';return 0;}
+        auto approval=argv[body?11:6];
+        Need(Digest(approval)&&reviewed.receipt.at("review_sha256")==approval,"Explicit exact reviewed Move approval missing/stale");
+        auto out=fs::absolute(fs::u8path(argv[body?12:7])).lexically_normal();
         Need(fs::canonical(out.parent_path())==out.parent_path()&&!fs::exists(out)&&!fs::is_symlink(out),
              "Choose new private diagnostic output directory");
         auto rel=out.lexically_relative(reviewed.closure.root);
@@ -139,13 +192,14 @@ int main(int argc,char** argv){
             if(path!=old_move_rel&&path!=source.filename().string()){
                 auto i=cold_gate.files.find(path);Need(i!=cold_gate.files.end()&&i->second==digest,"Protected Project dependency changed");
             }
-        auto again=Inspect(source,clip,artist,argv[5]);Need(again.receipt==reviewed.receipt,"Reviewed source changed during Move staging");
-        J receipt={{"version",1},{"kind","private_original_move_diagnostic"},{"approved_review_sha256",argv[6]},
+        auto again=Inspect(source,clip,artist,argv[5],compatibility?&*compatibility:nullptr);Need(again.receipt==reviewed.receipt,"Reviewed source changed during Move staging");
+        J receipt={{"version",1},{"kind","private_original_move_diagnostic"},{"approved_review_sha256",approval},
             {"candidate_project_sha256",Hash(cold_gate.Exact(project))},{"candidate_closure_sha256",Hash(J(cold_gate.files).dump())},
             {"candidate_move_sha256",candidate_sha},{"baseline_move_sha256",baseline_sha},
             {"project_filename",source.filename().string()},{"protected_leg_native_poses_exact",true},{"native_ozz_move_varies",true},
             {"non_move_descriptor_and_dependencies_exact",true},{"native_loader_verified",true},{"private_digest_revision",true},
             {"automatic_signing",false},{"physical_simulation_verified",false},{"visual_accepted",false},{"diagnostic_only",true}};
+        if(body)receipt["body_compatibility"]=reviewed.receipt.at("body_compatibility");
         WriteNew(pending.path/"reviewed-original-move-receipt.json",receipt.dump(2)+'\n');
         Need(fs::create_directory(out),"Fresh output occupied during publish");
         std::vector<fs::path> moved;

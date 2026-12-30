@@ -1,0 +1,7 @@
+Rejected wrong-bound-digest
+Rejected wrong-export-digest
+Rejected wrong-correspondence-digest
+Rejected wrong-body-approval
+Rejected occupied-body-output
+Rejected changed-collision-corner
+Actual diagnostic same-rest review accepted; exact old route, bad body/Cook/original-rig digests and stale approval rejected. Inputs unchanged.

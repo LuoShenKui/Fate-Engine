@@ -1,0 +1,15 @@
+{
+  "approved_review_sha256": "9296b56410bc00703e0e7927a5494b674952d3b518a571bb4eb8c34623b96410",
+  "bound_glb_sha256": "c7131812a55e77cdc294769d6839ae37c6c4241c6e3998f82b261348111859fc",
+  "cooked_closure_sha256": "23ac7f7e00d7ca95df26629f24c6b207c39d278c03cb8cc258319e3a17def083",
+  "cooked_file_count": 46,
+  "cooked_glb_sha256": "5135543191d46442080a58887dc905048df20a166ada883c196fec5be8bb6802",
+  "cooked_project_sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6",
+  "native_cook_verified": true,
+  "native_loader_verified": true,
+  "physical_simulation_verified": false,
+  "redistribution": false,
+  "schema": 1,
+  "stage": "cooked",
+  "visual_accepted": false
+}

@@ -442,6 +442,20 @@ target_link_libraries(fate_native_reviewed_face_field PRIVATE fate_native_author
 add_executable(fate_native_reviewed_original_move authoring/character/native_reviewed_original_move.cpp)
 target_include_directories(fate_native_reviewed_original_move SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_reviewed_original_move PRIVATE fate_native_authoring picosha2)
+# Separate opt-in original Body-v02 Creator endpoint audit. New topology is
+# still a diagnostic; no path imports or signs the old Project.
+set(FATE_NATIVE_TEST_ORIGINAL_BODY_V02_BASELINE_PROJECT "" CACHE FILEPATH "Reviewed original editable full-head baseline Project")
+set(FATE_NATIVE_TEST_ORIGINAL_BODY_V02_DIAGNOSTIC_PROJECT "" CACHE FILEPATH "Reviewed separate editable Body-v02 diagnostic Project")
+if(FATE_NATIVE_TEST_ORIGINAL_BODY_V02_BASELINE_PROJECT AND FATE_NATIVE_TEST_ORIGINAL_BODY_V02_DIAGNOSTIC_PROJECT)
+    add_executable(fate_native_original_body_v02_endpoint_test tests/native_original_body_v02_endpoint_test.cpp)
+    target_link_libraries(fate_native_original_body_v02_endpoint_test PRIVATE fate_native_project)
+    add_test(NAME fate_native_original_body_v02_endpoints COMMAND fate_native_original_body_v02_endpoint_test
+        "${FATE_NATIVE_TEST_ORIGINAL_BODY_V02_BASELINE_PROJECT}" "${FATE_NATIVE_TEST_ORIGINAL_BODY_V02_DIAGNOSTIC_PROJECT}")
+    set_tests_properties(fate_native_original_body_v02_endpoints PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+elseif(FATE_NATIVE_TEST_ORIGINAL_BODY_V02_BASELINE_PROJECT OR FATE_NATIVE_TEST_ORIGINAL_BODY_V02_DIAGNOSTIC_PROJECT)
+    message(FATAL_ERROR "Body-v02 endpoint check requires original and reviewed diagnostic Project")
+endif()
+
 
 add_executable(fate_native_reviewed_base_face_revision authoring/character/native_reviewed_base_face_revision.cpp)
 target_include_directories(fate_native_reviewed_base_face_revision SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
