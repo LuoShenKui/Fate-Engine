@@ -210,3 +210,47 @@ new native profile SHA `415691213f2cb0b2f13c516a12e0d4cfda84bf24742d0165e4b96065
 and unchanged original actor GLB. It native-reviewed 43 dependency files.
 This is source-to-signed-resource technical art infrastructure, not a
 beautiful model or rendered visual proof.
+
+### Original full-head Vulkan technical visual proof
+
+The small six-vertex fixture verifies the authoring transaction, not visible
+face quality. The opt-in `test_reviewed_face_visual.py` runs the same actual
+source-to-signed-material chain against an independent head-rest-space copy
+of the existing original B05 **2,502-vertex / 4,952-triangle** head. No new
+face sculpt, private reference image or external renderer enters the test.
+It verifies the actual source-to-export UV0 receipt, retains the original
+face threshold (R) and protection (G) bytes exactly and introduces only a
+synthetic diagnostic painted-shadow (B) mask. Both baseline and candidate
+use the same explicit test-only paint strength/tint, actor GLB, Recipe,
+camera and independent actor key, and source profile/control integrity.
+This test intentionally restricts its automatically generated approval to
+the pinned original B05 source and the independently generated synthetic
+six-vertex editable archive fixture; do not substitute a user asset.
+
+```sh
+python3 -B test_reviewed_face_visual.py \
+  --blender blender \
+  --template /private/B05/fate-original-body-v01.blend \
+  --synthetic-project /private/B05/editable/dcc-source.project.json \
+  --native-cli build/fate_native_reviewed_face_field \
+  --render-test build/fate_native_character_render_test \
+  --output /private/new-full-head-visual-proof
+```
+
+Requires NumPy and Pillow on the test host, actual Blender and existing
+Vulkan offscreen runtime. The modern renderer regression
+`--reviewed-face-field CANDIDATE NEW_RAW_DIRECTORY` independently loads
+both signed Projects, checks identical actor/scene/Recipe and original
+signed Fidelity digests, then compares actual 640×360 RGBA framebuffers
+at -45°, 0°, +45° with every saved Fidelity preset. Each case checks exact
+zero-strength and face-detail-off controls, unchanged alpha, no brighter
+channels, and a separate face-slot marker for unrelated pixel changes.
+Face-disabled presets must remain identical; every face-enabled preset
+must visibly change >100 pixels across its three views. The raw source,
+candidate and region-marker frames remain local to the chosen output.
+
+This is a technical renderer acceptance for the reviewed pigment effect,
+**not** final anime appearance, model art, GPU performance, physical
+simulation, or asset distribution. The original B05 head still has the
+known aesthetic deficiencies; the diagnostic broad painted mask is not
+an artist-designed final shadow. No private user references are included.

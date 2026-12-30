@@ -817,6 +817,88 @@ bool VerifyPaintedFaceShadow(const NativeProject& baseline,const NativeProject& 
     return painted>100&&leaked==0&&brightened==0;
 }
 
+// Actual approved material candidate A/B on the same original rig/geometry.
+// Modern signed Fidelity profiles are authoritative (Classic Cel may disable
+// face details by design), unlike the earlier legacy diagnostic ramp fixture.
+bool VerifyReviewedFaceField(const NativeProject& baseline,const NativeProject& candidate,const char* directory)
+{
+    if(!baseline.character||!candidate.character||baseline.character_runtime_sha256!=candidate.character_runtime_sha256||
+        baseline.scene_runtime_sha256!=candidate.scene_runtime_sha256||baseline.recipe_sha256!=candidate.recipe_sha256||
+        baseline.character_position!=candidate.character_position||baseline.character_material_sha256==candidate.character_material_sha256||
+        baseline.fidelity_profiles.empty()||baseline.fidelity_profiles.size()!=candidate.fidelity_profiles.size())return false;
+    auto zero=*baseline.character,off=*candidate.character,marker=zero;
+    const auto& active=*candidate.character;
+    const auto it=std::ranges::find_if(active.materials,[](const auto& m){return m.name=="Fate_Head_Skin"&&m.face_field&&m.face_field->painted_shadow;});
+    if(it==active.materials.end()||!it->face_field->painted_shadow||active.materials.size()!=zero.materials.size())return false;
+    const auto slot=static_cast<std::size_t>(it-active.materials.begin());
+    const auto& orig=zero.materials.at(slot);
+    const auto paint=*it->face_field->painted_shadow;
+    if(orig.name!=it->name||!orig.face_field||orig.face_field->painted_shadow!=it->face_field->painted_shadow||
+        orig.face_field->head!=it->face_field->head||orig.face_field->parameters!=it->face_field->parameters||
+        orig.face_field->uv_rect||it->face_field->uv_rect||paint.strength<=0.F||
+        it->face_field->head>=active.bind_world.size())return false;
+    auto unpainted=paint;unpainted.strength=0.F;
+    off.materials[slot].face_field->painted_shadow=unpainted;
+    for(unsigned c=0;c<3;++c)marker.materials[slot].base_color[c]*=.13F;
+    const auto p=baseline.character_position;
+    const auto& h=active.bind_world[it->face_field->head];
+    const std::array pivot{p[0]+h[12],p[1]+h[13]+.025F,p[2]+h[14]};
+    const float front=active.faces_negative_z?-1.F:1.F;
+    constexpr std::uint16_t w=640,hpx=360;
+    const auto output=std::filesystem::path(directory);
+    if(!std::filesystem::create_directory(output))return false;
+    const auto draw=[&](const SkinnedCharacter& actor,const NativeFidelityProfile& style,const CameraPlacement& cam,bool face_enabled){
+        SceneRenderer renderer;SceneViewportTarget target;
+        if(!renderer.Initialize(baseline.geometry,false)||!renderer.SetCharacter(actor,p))return Image{};
+        renderer.ApplyFidelity(style);renderer.SetViewportSamples(1);
+        renderer.SetCamera(cam);renderer.SetCharacterFaceDetailEnabled(face_enabled);
+        // Keep one independent, world-space key for exact same-camera A/B.
+        if(!renderer.SetActorKeyLight(std::array{.12F,.25F,-front},ActorKeySpace::World))return Image{};
+        return Capture(renderer,target,w,hpx);
+    };
+    const auto write=[&](const std::string& name,const Image& pixels){
+        std::ofstream f(output/(name+".rgba"),std::ios::binary);
+        f.write(reinterpret_cast<const char*>(pixels.data()),pixels.size()*sizeof(Pixel));return static_cast<bool>(f);
+    };
+    std::size_t total=0,protected_pixels=0,brighter=0;unsigned positive_styles=0,disabled_styles=0;
+    for(std::size_t k=0;k<baseline.fidelity_profiles.size();++k)
+    {
+        const auto& style=baseline.fidelity_profiles[k];const auto& other=candidate.fidelity_profiles[k];
+        if(style.id!=other.id||style.signed_preset_sha256!=other.signed_preset_sha256||style.signed_ramp_sha256!=other.signed_ramp_sha256)return false;
+        std::size_t changed_style=0;
+        for(int yaw:{-45,0,45})
+        {
+            const float a=yaw*.01745329252F;
+            const CameraPlacement cam{{pivot[0]+std::sin(a)*.72F,pivot[1],pivot[2]+front*std::cos(a)*.72F},pivot,true};
+            const auto base=draw(zero,style,cam,style.face),image=draw(active,style,cam,style.face);
+            const auto disabled=draw(off,style,cam,style.face),mask=draw(marker,style,cam,style.face);
+            if(base.empty()||base.size()!=image.size()||base!=disabled||base.size()!=mask.size())
+            {std::cerr<<"Reviewed Face zero strength mismatch "<<style.id<<','<<yaw<<'\n';return false;}
+            if(draw(zero,style,cam,false)!=draw(active,style,cam,false))
+            {std::cerr<<"Reviewed Face detail-off mismatch "<<style.id<<','<<yaw<<'\n';return false;}
+            std::size_t changed=0,leaks=0,bright=0;
+            for(std::size_t i=0;i<base.size();++i)
+            {
+                if(base[i][3]!=image[i][3])return false;
+                if(base[i]==image[i])continue;
+                ++changed;leaks+=base[i]==mask[i];
+                for(unsigned c=0;c<3;++c)bright+=image[i][c]>base[i][c];
+            }
+            std::cout<<"ReviewedFaceField,"<<style.id<<','<<yaw<<",face-enabled,"<<style.face<<",changed,"<<changed
+                <<",outside-face,"<<leaks<<",brighter,"<<bright<<",zero-strength-and-detail-off-exact,1\n";
+            if(leaks||bright||(!style.face&&changed))return false;
+            const auto tag=style.id+"-"+std::to_string(yaw);
+            if(!write(tag+"-source",base)||!write(tag+"-candidate",image)||!write(tag+"-region-marker",mask))return false;
+            total+=changed;protected_pixels+=leaks;brighter+=bright;changed_style+=changed;
+        }
+        if(style.face){if(changed_style<100)return false;++positive_styles;}
+        else ++disabled_styles;
+    }
+    std::cout<<"ReviewedFaceFieldSummary,changed,"<<total<<",outside-face,"<<protected_pixels<<",brighter,"<<brighter
+        <<",positive-styles,"<<positive_styles<<",disabled-styles,"<<disabled_styles<<'\n';
+    return positive_styles>0&&total>100&&!protected_pixels&&!brighter;
+}
+
 bool VerifyFaceFill(const NativeProject& project)
 {
     if (!project.character || !project.anime_ramp) return false;
@@ -2298,6 +2380,7 @@ int main(int argc,char** argv)
     const bool outline_orbit=argc==3 && std::string_view(argv[2])=="--outline-orbit";
     const bool subpixel_wide=argc==3 && std::string_view(argv[2])=="--outline-subpixel-wide";
     const bool outline_subpixel=subpixel_wide || (argc==3 && std::string_view(argv[2])=="--outline-subpixel");
+    const bool reviewed_face_field=argc==5 && std::string_view(argv[2])=="--reviewed-face-field";
     const bool face_atlas = argc == 4 && std::string_view(argv[2]) == "--face-atlas";
     const bool face_fill = argc == 3 && std::string_view(argv[2]) == "--face-fill";
     const bool face_painted = argc == 4 && std::string_view(argv[2]) == "--face-painted-shadow";
@@ -2314,11 +2397,11 @@ int main(int argc,char** argv)
     const bool pitch=argc==4 && std::string_view(argv[2])=="--camera-corrective-pitch";
     const bool correction=argc==4 && std::string_view(argv[2])=="--camera-corrective";
     const bool sweep=argc==5 && std::string_view(argv[2])=="--camera-corrective-sweep";
-    if (argc != 2 && !sprint_ribbon && !motion_smear && !pose_exposure && !morph && !face_atlas && !face_fill && !face_painted && !face_field_sweep && !face_key_isolation && !ramp_normal_guide && !eye_zone_sweep && !night_gallery && !stereo_gallery && !hair_mips && !coverage && !light && !correction && !pitch && !sweep && !outline_orbit && !outline_subpixel) return 1;
+    if (argc != 2 && !sprint_ribbon && !motion_smear && !pose_exposure && !morph && !reviewed_face_field && !face_atlas && !face_fill && !face_painted && !face_field_sweep && !face_key_isolation && !ramp_normal_guide && !eye_zone_sweep && !night_gallery && !stereo_gallery && !hair_mips && !coverage && !light && !correction && !pitch && !sweep && !outline_orbit && !outline_subpixel) return 1;
     std::string error;
     auto project = LoadNativeProject(argv[1],error);
     if (!project) { std::cerr << error << '\n'; return 2; }
-    const bool requires_variant=ramp_normal_guide || face_atlas || face_painted || coverage || light || correction || pitch || sweep || (morph && argc==4);
+    const bool requires_variant=reviewed_face_field || ramp_normal_guide || face_atlas || face_painted || coverage || light || correction || pitch || sweep || (morph && argc==4);
     auto opted = requires_variant ? LoadNativeProject(argv[3],error) : std::nullopt;
     if (requires_variant && !opted) { std::cerr << error << '\n'; return 2; }
     const auto zone=eye_zone_sweep?LoadNativeProject(argv[3],error):std::nullopt;
@@ -2333,7 +2416,7 @@ int main(int argc,char** argv)
     if (!bgfx::init(init)) return 3;
     const auto ok = bgfx::getRendererType() == init.type && (sprint_ribbon ? VerifySprintRibbonImage(*project) : motion_smear ? VerifyMotionSmearImage(*project) : pose_exposure ? VerifyPoseExposureImage(*project,spring_image) : morph ? (VerifyCameraMorphRendering(*project,opted ? &*opted : nullptr) &&
         (!opted || VerifyCameraMorphAuthoring(argv[3]))) : outline_subpixel ? MeasureOutlineSubpixel(*project,subpixel_wide) : outline_orbit ? VerifyOutlineOrbit(*project) : sweep ? VerifyCorrectiveSweep(*project,*opted,argv[4]) : pitch ? (VerifyCameraPitch(*project,*opted) && VerifyPitchAuthoring(argv[1])) : correction ? VerifyCameraCorrection(*project,*opted) : light ? VerifyActorLight(*project,*opted) : coverage ? VerifyWalkCoverage(*project,*opted) :
-        face_atlas ? VerifyFaceAtlas(*project,*opted) : face_painted ? VerifyPaintedFaceShadow(*project,*opted) : face_fill ? VerifyFaceFill(*project) : face_field_sweep ? VerifyFaceFieldSweep(*project) : face_key_isolation ? VerifyFaceKeyIsolation(*project) : ramp_normal_guide ? VerifyRampNormalGuide(*project,*opted,*guide_zero) : eye_zone_sweep ? VerifyFaceEyeZone(*project,*zone,*full,*zero) : night_gallery ? CaptureNightExposureGallery(*project,argv[3]) : stereo_gallery ? CaptureStereoInspection(*project,argv[3]) : hair_mips ? VerifyHairMips(*project) : Verify(*project));
+        reviewed_face_field ? VerifyReviewedFaceField(*project,*opted,argv[4]) : face_atlas ? VerifyFaceAtlas(*project,*opted) : face_painted ? VerifyPaintedFaceShadow(*project,*opted) : face_fill ? VerifyFaceFill(*project) : face_field_sweep ? VerifyFaceFieldSweep(*project) : face_key_isolation ? VerifyFaceKeyIsolation(*project) : ramp_normal_guide ? VerifyRampNormalGuide(*project,*opted,*guide_zero) : eye_zone_sweep ? VerifyFaceEyeZone(*project,*zone,*full,*zero) : night_gallery ? CaptureNightExposureGallery(*project,argv[3]) : stereo_gallery ? CaptureStereoInspection(*project,argv[3]) : hair_mips ? VerifyHairMips(*project) : Verify(*project));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::shutdown();
     return ok ? 0 : 4;

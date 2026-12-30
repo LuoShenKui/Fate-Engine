@@ -1,0 +1,10 @@
+ReviewedFaceField,classic-cel,-45,face-enabled,0,changed,0,outside-face,0,brighter,0,zero-strength-and-detail-off-exact,1
+ReviewedFaceField,classic-cel,0,face-enabled,0,changed,0,outside-face,0,brighter,0,zero-strength-and-detail-off-exact,1
+ReviewedFaceField,classic-cel,45,face-enabled,0,changed,0,outside-face,0,brighter,0,zero-strength-and-detail-off-exact,1
+ReviewedFaceField,bishoujo,-45,face-enabled,1,changed,1425,outside-face,0,brighter,0,zero-strength-and-detail-off-exact,1
+ReviewedFaceField,bishoujo,0,face-enabled,1,changed,2331,outside-face,0,brighter,0,zero-strength-and-detail-off-exact,1
+ReviewedFaceField,bishoujo,45,face-enabled,1,changed,1576,outside-face,0,brighter,0,zero-strength-and-detail-off-exact,1
+ReviewedFaceField,volumetric-anime,-45,face-enabled,1,changed,1424,outside-face,0,brighter,0,zero-strength-and-detail-off-exact,1
+ReviewedFaceField,volumetric-anime,0,face-enabled,1,changed,2346,outside-face,0,brighter,0,zero-strength-and-detail-off-exact,1
+ReviewedFaceField,volumetric-anime,45,face-enabled,1,changed,1581,outside-face,0,brighter,0,zero-strength-and-detail-off-exact,1
+ReviewedFaceFieldSummary,changed,10683,outside-face,0,brighter,0,positive-styles,2,disabled-styles,1
