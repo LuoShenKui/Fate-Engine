@@ -433,3 +433,69 @@ private owner package source-hidden wide orbit real RGBA SHA
 `55cb36d2d481afa8cf47c3fda75e9ff7a013fd18eaf5863a4cce2ac5a9b7b153`
 and motion/physical traces match exactly. Original assets retained, no public
 redistribution, no final artist or full-engine regression claim.
+
+## Independent DCC asset intake (restart checkpoint 2026-12-31)
+
+A good native art asset should begin with a deliberately authored Blender
+base, not with a fixed vertex count or previous character vertex indices.
+The original character pipeline now includes a non-mutating structural
+preflight for a candidate GLB:
+
+```sh
+python3 native/authoring/character/preflight_original_dcc_glb.py candidate.glb > candidate-preflight.json
+python3 -B native/tests/native_original_dcc_preflight_test.py
+```
+
+The preflight runs without Blender or an engine build. It exits 0 only if
+its checked subset of the **current legacy original cook contract** passes;
+1 identifies a rejected candidate, 2 an unreadable file. It inventories
+mesh instances, skins, embedded images, triangles, and morph bindings;
+verifies bounded/finite vertex, weight, palette, index and dense/sparse
+morph streams; and reports blocked roles and unsupported extensions.
+It does not mutate or sign an asset, approve art, or certify native loading.
+
+The editor cannot currently accept an independently sculpted bust as a
+playable character by merely giving it old target names. Keep the editable
+Blender asset and authored expression shapes. Bind the mesh to an explicit
+rig and Fate material semantics, finish body/outfit/physics attachment
+roles, and preserve new authored blink/smile via a future validated
+expression path. Do not rename expression shapes as FATE_ID_ just to pass
+the legacy cooker; this would silently discard motion. The subsequent
+actual signed loader, same-rig/motion/cloth template compatibility, native
+Cook cold reload, real editor/game captures, and artistic acceptance are
+separate and still required.
+
+### Actual cloud Blender 4.3.2 reproduction
+
+At master ed61d1e, the existing head, body and outfit authoring commands
+above reproduce original dressed asset SHA-256
+`0882f55b1737a81336904d19f6a6d32d1b7312a8f7c1280a5486566b40409f74`.
+Preflight exited 0: 42 meshes, 42 primitives, 1 skin, 12 static morph
+bindings, 12,927 exported vertices, 21,576 triangles. This is a structural
+positive only, not a new native build or final art approval.
+
+For the actual reconstructed art study, export only its visible mesh
+objects in a separate temporary file without altering the study:
+
+```sh
+blender -b native/authoring/character/assets/fate-original-recovered-art-study.blend -t 2 --python-exit-code 2 --python-expr "import bpy; bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in bpy.context.scene.objects if o.type=='MESH' and not o.hide_render]; bpy.ops.export_scene.gltf(filepath='/tmp/fate-study-preflight.glb',use_selection=True,export_format='GLB',export_apply=False,export_animations=False,export_morph=True)"
+python3 native/authoring/character/preflight_original_dcc_glb.py /tmp/fate-study-preflight.glb
+```
+
+The exported GLB SHA-256 was
+`917e63fed7215d6658c9438cb5c2102a8bd36558c9ce56d572feb88ef260190f`.
+The gate exited 1: 52 mesh nodes, 55 primitives, zero skins, 19 exported
+unknown/dynamic morph bindings (18 authoring channels with one material
+split), 12 embedded images, 18,821 vertices, 34,194 triangles. All 52
+meshes lack skin, three have multiple primitives, the head bone and physical
+body/skirt pair are absent, and the authored dynamic morphs cannot be
+discarded by the legacy cook. Blender's offline procedural toon material
+graphs, Freestyle and unapplied modifiers are not validated runtime
+equivalents. This GLB export is a negative diagnosis, not a replacement for
+the original packed .blend or a new native character.
+
+The new standalone protocol regression passed 11 tests on cloud Python
+3.12.16, including two arbitrary synthetic topology sizes, sparse morph
+validation, malformed container, skin, weight/index, buffer view, multi-
+primitive and expression rejection. CMake registers that same script;
+full native configure/build/CTest has not been rerun by this preflight.

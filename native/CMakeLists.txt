@@ -211,6 +211,8 @@ endif()
 if(Python3_Interpreter_FOUND)
     add_test(NAME fate_native_package_closure
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_native_project_test.py")
+    add_test(NAME fate_native_original_dcc_preflight
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_original_dcc_preflight_test.py")
     if(UNIX)
         add_test(NAME fate_native_scene_reimport
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_revision_test.py"
