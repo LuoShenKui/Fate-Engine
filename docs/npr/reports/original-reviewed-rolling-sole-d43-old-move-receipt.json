@@ -1,0 +1,49 @@
+{
+  "schema": "fate.native.reviewed-rolling-sole-receipt.v1",
+  "frames": 168,
+  "contact_points_per_frame": 2,
+  "limits_m": {
+    "core": 0.003,
+    "edge": 0.012,
+    "vertical": 0.003
+  },
+  "minimum_core_pairs_per_side": 25,
+  "scope": "actual final reviewed rolling sole transform contact only; not whole-body skin, cloth, raster or artistic acceptance",
+  "sides": {
+    "left": {
+      "active_frames": 35,
+      "core_pairs": 28,
+      "edge_pairs": 32,
+      "vertical_error_max_m": 0.001031759589604414,
+      "core_slip_max_m": 8.455411790420106e-08,
+      "edge_slip_max_m": 0.009999994191613433,
+      "raw_adjacent_max_m": 0.07489634955480094,
+      "migration_max_m": 0.07489634641016917,
+      "observed_unapplied_active_frames": 3,
+      "held_exposures": 134,
+      "changed_local_pairs": 5,
+      "failures": []
+    },
+    "right": {
+      "active_frames": 39,
+      "core_pairs": 30,
+      "edge_pairs": 36,
+      "vertical_error_max_m": 0.0012894565479840692,
+      "core_slip_max_m": 1.0335841450054106e-07,
+      "edge_slip_max_m": 0.009999995250605664,
+      "raw_adjacent_max_m": 0.07489635430392663,
+      "migration_max_m": 0.0748964118757315,
+      "observed_unapplied_active_frames": 3,
+      "held_exposures": 134,
+      "changed_local_pairs": 6,
+      "failures": []
+    }
+  },
+  "reviewed_rolling_contact_pass": true,
+  "artist_approved": false,
+  "actual_project_sha256": "2dc102f405cdc6ba480d167972505c70108daf4fc3443933f5df44c9b1b4d5aa",
+  "actual_character_sha256": "dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9",
+  "actual_move_sha256": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64",
+  "actual_material_sha256": "6b393dac930d3b86cbc80b54ac0e4a3c2286cdc0ecea2f3c0425751ad30f760f",
+  "actual_runtime_log_sha256": "d2f031fb1ff2af31024cd800c8defa243e1b2744807078fdab9f8146b1f16014"
+}

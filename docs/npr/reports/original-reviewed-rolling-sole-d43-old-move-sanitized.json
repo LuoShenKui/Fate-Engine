@@ -1,0 +1,127 @@
+{
+  "schema": "fate.native.reviewed-sole-old-move-execution.v1",
+  "binary_sha256": {
+    "editor": "8b81d27c0809dff95d7e80a3226f135268feed58a4b010d070c124cefd8ebd7d",
+    "player": "088f26366da918d4a1fc770c3ec57182335c7231f9a5f1d398d60c4bfe7fdccf",
+    "kernel": "65a697113e3a93f0ec0ae075f7143161410672f6d08b0a46b2baff706e357320"
+  },
+  "fixture_project_sha256": "2dc102f405cdc6ba480d167972505c70108daf4fc3443933f5df44c9b1b4d5aa",
+  "staging_receipt_sha256": "66214c07aae8bd62d3a112b32ee8370c563e20472d9ed7c7ab2ca109d9a48d16",
+  "actual_native_trace_complete": true,
+  "independent_trace_valid": true,
+  "legacy_refused_without_trace": true,
+  "stale_move_refused_without_trace": true,
+  "shipping_ignored_qa_flag_without_trace": true,
+  "inputs_unchanged": true,
+  "structural_diagnostic_pass": true,
+  "strict_contact_pass": true,
+  "strict_contact_receipt_sha256": "410e8b682d9f5a8cd108232f0cc60e3f5ba42cfad4bf2e546588f299ee0ec182",
+  "conclusion": "complete_strict_contact_pass",
+  "motion_admitted": false,
+  "artist_approved": false,
+  "runs": {
+    "legacy_negative": {
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_seconds": 0.623,
+      "log_sha256": "fc25103411219d4b6c162c6dae84663a9aa44a04b4963345b8b0e6b115a50695",
+      "contract_rows": 0,
+      "pivot_rows": 0,
+      "summary_rows": 0,
+      "native_168_complete": false,
+      "native_clean_exit_line": false
+    },
+    "stale_move_negative": {
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_seconds": 0.129,
+      "log_sha256": "c3e9d4f46ac1436edd755f869c8fac48e5c6b5abd70efa25fc113e0c18bd8cb6",
+      "contract_rows": 0,
+      "pivot_rows": 0,
+      "summary_rows": 0,
+      "native_168_complete": false,
+      "native_clean_exit_line": false
+    },
+    "reviewed_editor": {
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_seconds": 13.821,
+      "log_sha256": "d2f031fb1ff2af31024cd800c8defa243e1b2744807078fdab9f8146b1f16014",
+      "contract_rows": 2,
+      "pivot_rows": 336,
+      "summary_rows": 1,
+      "native_168_complete": true,
+      "native_clean_exit_line": true
+    },
+    "independent_verifier": {
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_seconds": 0.215,
+      "log_sha256": "410e8b682d9f5a8cd108232f0cc60e3f5ba42cfad4bf2e546588f299ee0ec182",
+      "contract_rows": 0,
+      "pivot_rows": 0,
+      "summary_rows": 0,
+      "native_168_complete": false,
+      "native_clean_exit_line": false
+    },
+    "shipping_player": {
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_seconds": 13.799,
+      "log_sha256": "e7f77cd643a4d2851b79c22a926e75dc38c34b13166876739954a698caf2fd49",
+      "contract_rows": 0,
+      "pivot_rows": 0,
+      "summary_rows": 0,
+      "native_168_complete": true,
+      "native_clean_exit_line": true
+    }
+  },
+  "contact_metrics_m": {
+    "left": {
+      "active_frames": 35,
+      "core_pairs": 28,
+      "edge_pairs": 32,
+      "core_slip_max_m": 8.455411790420106e-08,
+      "edge_slip_max_m": 0.009999994191613433,
+      "vertical_error_max_m": 0.001031759589604414,
+      "raw_adjacent_max_m": 0.07489634955480094,
+      "migration_max_m": 0.07489634641016917
+    },
+    "right": {
+      "active_frames": 39,
+      "core_pairs": 30,
+      "edge_pairs": 36,
+      "core_slip_max_m": 1.0335841450054106e-07,
+      "edge_slip_max_m": 0.009999995250605664,
+      "vertical_error_max_m": 0.0012894565479840692,
+      "raw_adjacent_max_m": 0.07489635430392663,
+      "migration_max_m": 0.0748964118757315
+    }
+  },
+  "native_source_commit": "d43e777826f1175c9d4329bc56f7be717aa4841f",
+  "native_source_tree": "0861b9cfb32f5aa71ed349d15fb7e02384f3cd0d",
+  "raw_execution_receipt_sha256": "55f7f1d16d7450bc7daea450132348ecd723b62e646010b6c9d9d742dcd09ff1",
+  "independent_verifier_replay_byte_exact": true,
+  "actual_primary_revision_cpu": {
+    "exit": 0,
+    "log_sha256": "999b8262f0b0a5ba88eaa4fc19d94b12fedc658977ecb10fa6c5fb71630e0bc6",
+    "actual_clone_file_count_before_after": [
+      67,
+      67
+    ],
+    "exact_expected_changed_files": 6,
+    "no_other_file_change": true,
+    "exact_expected_final_descriptor_semantics": true
+  },
+  "actual_primary_revision_ui": {
+    "ctest_time_seconds": 33.5781,
+    "status": "passed",
+    "junit_output_sha256": "f29372b6febf34997c5ccab31dabfc2e11e740f5fe6758640b799e56db6abcac"
+  },
+  "selected_ctest": {
+    "passed": 59,
+    "failed": 0,
+    "total": 59,
+    "junit_sha256": "227c78497174fc7145e9f58cc382bddcf3df241375720f80d4359b328d3b0786"
+  }
+}
