@@ -246,6 +246,10 @@ target_include_directories(fate_native_actor_key_space_test PRIVATE src)
 target_link_libraries(fate_native_actor_key_space_test PRIVATE bx)
 add_test(NAME fate_native_actor_key_space COMMAND fate_native_actor_key_space_test)
 
+add_executable(fate_native_npr_stage_compare_test tests/native_npr_stage_compare_test.cpp)
+target_include_directories(fate_native_npr_stage_compare_test PRIVATE src)
+add_test(NAME fate_native_npr_stage_compare COMMAND fate_native_npr_stage_compare_test)
+
 add_test(NAME fate_native_project_load
     COMMAND fate_native_room --check-project "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
 
@@ -1141,6 +1145,22 @@ if(FATE_NATIVE_SHADER_PROFILE)
         set_tests_properties(fate_native_editor_export PROPERTIES TIMEOUT 120)
     endif()
     if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
+        set(FATE_NATIVE_NPR_STAGE_PROJECT "" CACHE FILEPATH "Signed original single-actor 1x NPR stage review fixture")
+        set(FATE_NATIVE_NPR_STAGE_NEGATIVE_PROJECT "" CACHE FILEPATH "Optional signed multi-actor or non-1x stage rejection fixture")
+        set(FATE_NATIVE_NPR_STAGE_REQUIRE_OBSERVED "" CACHE STRING "Optional semicolon-separated stage IDs required observed by fixture")
+        if(FATE_NATIVE_NPR_STAGE_PROJECT AND Python3_Interpreter_FOUND)
+            set(npr_stage_args)
+            if(FATE_NATIVE_NPR_STAGE_NEGATIVE_PROJECT)
+                list(APPEND npr_stage_args --negative-project "${FATE_NATIVE_NPR_STAGE_NEGATIVE_PROJECT}")
+            endif()
+            if(FATE_NATIVE_NPR_STAGE_REQUIRE_OBSERVED)
+                list(APPEND npr_stage_args --require-observed ${FATE_NATIVE_NPR_STAGE_REQUIRE_OBSERVED})
+            endif()
+            add_test(NAME fate_native_vulkan_npr_stage_review
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_npr_stage_review_test.py"
+                    "$<TARGET_FILE:fate_native_room>" "${FATE_NATIVE_NPR_STAGE_PROJECT}" ${npr_stage_args})
+            set_tests_properties(fate_native_vulkan_npr_stage_review PROPERTIES TIMEOUT 420 LABELS graphics)
+        endif()
         fate_native_shader_header(depth_probe "fs_npr_depth_probe"
             "${FATE_NATIVE_SHADER_SOURCE_DIR}/fs_npr_depth_probe.sc" "${FATE_NATIVE_SHADER_VARYING}")
         add_executable(fate_native_npr_occluder_depth_test tests/native_npr_occluder_depth_test.cpp ${depth_probe})

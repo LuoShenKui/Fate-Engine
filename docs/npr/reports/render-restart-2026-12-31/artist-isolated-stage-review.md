@@ -107,3 +107,21 @@ style in a separate review Project; do not change the original
 production Project to make a diagnostic stage visible. Authoring
 scene defaults remain unchanged. Actual integrated native GPU AND
 shipping boundary evidence pending the coordinated build queue.
+
+Ordinary CMake CPU regression `fate_native_npr_stage_compare` is
+registered unconditionally. Optional actual native Vulkan positive
+fixture via `FATE_NATIVE_NPR_STAGE_PROJECT`; optional valid signed
+multi-actor/non-1x rejection fixture via
+`FATE_NATIVE_NPR_STAGE_NEGATIVE_PROJECT`; optional list
+`FATE_NATIVE_NPR_STAGE_REQUIRE_OBSERVED` can pin stages deliberately
+visible in that specific fixture. CTest's temporary output is separate
+from the input closure and is safe to rerun. Incorrect stage-scope
+fixture requires preflight rejection and no output directory.
+
+The existing real native scene viewport test also now explicitly
+renders the known visible door with scene outline off and on
+(positive ink sensitivity), then isolates actor-outline review off
+and verifies the entire scene image exactly unchanged with scene
+outline still enabled; exact restoration follows. This adds real
+GPU pixel evidence to the separate actor-only state guard rather
+than merely asserting a boolean. Actual integrated execution pending.

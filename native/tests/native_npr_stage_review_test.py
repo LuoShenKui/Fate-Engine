@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import struct
 import subprocess
+import tempfile
 
 STAGES=("eye-detail","hair-detail","face-detail","face-layer-reveal","actor-outline",
         "authored-camera-morph","independent-actor-key","independent-face-key")
@@ -81,12 +82,8 @@ def verify(out):
     return report,observed_ids,inactive_ids
 
 
-def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("runtime",type=Path);p.add_argument("project",type=Path);p.add_argument("output",type=Path)
-    p.add_argument("--require-observed",nargs="*",default=[]);p.add_argument("--require-inactive",nargs="*",default=[])
-    args=p.parse_args()
-    runtime=args.runtime.resolve(strict=True);project=args.project.resolve(strict=True);out=args.output.resolve()
+def run(args,out):
+    runtime=args.runtime.resolve(strict=True);project=args.project.resolve(strict=True);out=out.resolve()
     assert not out.exists() and not out.is_relative_to(project.parent)
     before=snapshot(project.parent)
     subprocess.run([runtime,"--capture-npr-stages",project,out],check=True,timeout=300)
@@ -108,9 +105,31 @@ def main():
     repeat=subprocess.run([runtime,"--capture-npr-stages",project,out],capture_output=True,text=True,timeout=45)
     assert repeat.returncode!=0 and "new output directory" in repeat.stderr
     assert verify(out)[0]==report and before==snapshot(project.parent)
+    if args.negative_project:
+        negative=args.negative_project.resolve(strict=True)
+        assert not out.is_relative_to(negative.parent)
+        prior=snapshot(negative.parent)
+        with tempfile.TemporaryDirectory(prefix="fate-stage-negative-") as d:
+            refused=Path(d)/"must-not-exist"
+            denial=subprocess.run([runtime,"--capture-npr-stages",negative,refused],capture_output=True,text=True,timeout=45)
+            assert denial.returncode!=0 and "selected 1x Fidelity and single primary actor" in denial.stderr
+            assert not refused.exists()
+        assert prior==snapshot(negative.parent)
     print("Actual native NPR stages completed;",report["active_stage_view_cases"],"active;",
           report["observed_stage_view_cases"],"observed; exact replays and source closure unchanged.",
           "Observed:",sorted(observed),"Inactive:",sorted(inactive))
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("runtime",type=Path);p.add_argument("project",type=Path);p.add_argument("output",type=Path,nargs="?")
+    p.add_argument("--require-observed",nargs="*",default=[]);p.add_argument("--require-inactive",nargs="*",default=[])
+    p.add_argument("--negative-project",type=Path)
+    args=p.parse_args()
+    if args.output is not None:run(args,args.output)
+    else:
+        with tempfile.TemporaryDirectory(prefix="fate-npr-stage-review-") as d:
+            run(args,Path(d)/"capture")
 
 
 if __name__=="__main__":main()

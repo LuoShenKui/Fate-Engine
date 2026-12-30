@@ -522,6 +522,24 @@ bool Verify(NativeEditSession& edit)
     const auto changed = draw(97, 137);
     if (!HasProjectGeometry(changed, 97, 137) || !DoorTranslated(portrait, changed, 97)) return false;
     if (!edit.Undo() || draw(97, 137) != portrait) return false;
+    // Independent concrete scene-ink control. A real visible door must
+    // change when scene ink itself is disabled; the actor-only diagnostic
+    // switch must not touch even one actual scene pixel in this fixture.
+    if(!project.anime_ramp)return false;
+    renderer.SetAnimeProfile(&*project.anime_ramp);
+    if(!renderer.SetAnimeEnabled(true))return false;
+    renderer.SetOutlineEnabled(false);
+    const auto uninked=draw(143,91);
+    renderer.SetOutlineEnabled(true);
+    const auto inked=draw(143,91);
+    if(uninked.empty()||inked.empty()||uninked==inked)return false;
+    renderer.SetActorOutlineReviewEnabled(false);
+    if(!renderer.OutlineEnabled()||draw(143,91)!=inked)return false;
+    renderer.SetActorOutlineReviewEnabled(true);
+    if(draw(143,91)!=inked)return false;
+    std::cout<<"Actor-only outline review leaves actual visible door/scene ink pixels exactly unchanged.\n";
+    renderer.SetOutlineEnabled(false);
+    renderer.SetAnimeEnabled(false);
     return draw(143, 91) == wide && VerifyRigidOcclusion(project.geometry, original);
 }
 bool VerifyTwoDoors(NativeEditSession& edit,const char* path)
