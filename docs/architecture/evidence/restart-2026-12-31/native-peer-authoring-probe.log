@@ -1,0 +1,27 @@
+Cooked character placed and reopened with exact XYZ, rig, scene role and unchanged Recipe.
+dirty: Open a saved Project with a primary character and finish other edits first.
+invalid-id: Invalid additional actor identity.
+nonfinite: Additional actor transform is outside supported finite position/yaw bounds.
+bad-yaw: Additional actor transform is outside supported finite position/yaw bounds.
+wrong-type: Choose a cooked CharacterAsset manifest.
+absolute: CharacterAsset manifest must be a portable relative file.
+tampered: Character GLB checksum mismatch: /tmp/fate-peer-authoring-1e0ifv01/native/fixtures/characters/peer-tampered.glb
+nonportable: Character reference must be a portable relative file.
+escape-image: Character profile image must be a Project-local regular file without symlinks.
+no-normals: The cooked CharacterAsset must supply nonzero vertex normals for rendering.
+profile-digest: Selected character profile checksum mismatch.
+wrong-identity: Identity profile must bind the exact GLB and up to 16 authored shapes.
+refuse: simulated peer preflight refusal
+stale-project: Project or Recipe changed on disk; reopen before updating the Project descriptor.
+stale-recipe: Recipe changed on disk; reopen before updating the Project descriptor.
+drift-profile: Scene character dependency changed during preflight; reopen and retry.
+drift-manifest: Scene character dependency changed during preflight; reopen and retry.
+drift-payload: Scene character dependency changed during preflight; reopen and retry.
+symlink: Character profile must be a Project-local regular file without symlinks.
+Independent signed scene character bound and cold reopen succeeded.
+existing: The current runtime supports only one additional scene character.
+existing-other: The current runtime supports only one additional scene character.
+remove-missing: No additional actor has this identity.
+remove-refuse: simulated peer preflight refusal
+Peer removed, source assets retained and cold reopen succeeded.
+Peer signed GLB/profile closure and primary preservation verified; removal retains author assets.

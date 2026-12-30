@@ -272,6 +272,213 @@ std::optional<NativeEditSession> NativeEditSession::BindFirstCharacter(const fs:
     }
 }
 
+namespace
+{
+// New peer bindings obey the portable Project boundary, even where legacy
+// hand-written descriptors permit paths elsewhere in the staging root.
+bool PortablePeerName(std::u8string_view name)
+{
+    return !name.empty()&&!std::ranges::any_of(name,[](char8_t c){
+        return c<32||c==127||std::u8string_view(u8"\\:\"<>|?*").find(c)!=std::u8string_view::npos;});
+}
+fs::path PeerJsonPath(const std::string& raw)
+{
+    const auto name=std::u8string(raw.begin(),raw.end());
+    if(!PortablePeerName(name))throw std::runtime_error("Character reference must be a portable relative file.");
+    return fs::path(name);
+}
+fs::path RequirePortablePeerFile(const fs::path& root,const fs::path& directory,
+    const fs::path& reference,std::string_view role)
+{
+    const auto name=reference.generic_u8string();
+    if(reference.has_root_path()||!PortablePeerName(name))
+        throw std::runtime_error(std::string(role)+" must be a portable relative file.");
+    const auto file=(directory/reference).lexically_normal();
+    const auto local=file.lexically_relative(root);
+    if(local.empty()||*local.begin()==".."||!fs::is_regular_file(fs::symlink_status(file))||
+        fs::canonical(file)!=file)
+        throw std::runtime_error(std::string(role)+" must be a Project-local regular file without symlinks.");
+    return file;
+}
+std::string PeerRelativePath(const fs::path& root,const fs::path& file)
+{
+    const auto relative=file.lexically_relative(root).generic_u8string();
+    return std::string(relative.begin(),relative.end());
+}
+std::string ReadBoundedPeerJson(const fs::path& file,std::uintmax_t limit)
+{
+    const auto size=fs::file_size(file);
+    if(!size||size>limit)throw std::runtime_error("Scene character metadata exceeds its import budget.");
+    std::ifstream in(file,std::ios::binary);
+    std::string bytes(static_cast<std::size_t>(size),'\0');
+    if(!in.read(bytes.data(),static_cast<std::streamsize>(bytes.size()))||
+        in.peek()!=std::char_traits<char>::eof()||in.bad())
+        throw std::runtime_error("Scene character metadata changed while reading.");
+    return bytes;
+}
+struct PeerFileSeal
+{
+    fs::path path;
+    std::string sha256;
+    std::uintmax_t byte_limit;
+};
+bool VerifyPeerFiles(const fs::path& root,const std::vector<PeerFileSeal>& seals,std::string& diagnostic)
+{
+    for(const auto& seal:seals)
+    {
+        // Recheck the full selected closure after an editor/renderer callback.
+        // Retain the existing loader's per-file budgets; avoid loading a second
+        // copy of large GLB bytes into memory merely to check drift.
+        const auto file=RequirePortablePeerFile(root,root,seal.path.lexically_relative(root),"Scene character dependency");
+        std::ifstream in(file,std::ios::binary);
+        std::array<char,8192> block{};
+        picosha2::hash256_one_by_one hasher;
+        std::uintmax_t size=0;
+        if(in)
+        {
+            do
+            {
+                in.read(block.data(),static_cast<std::streamsize>(block.size()));
+                const auto got=static_cast<std::uintmax_t>(in.gcount());
+                if(got>seal.byte_limit-size)
+                {diagnostic="Scene character dependency exceeded its import budget during preflight.";return false;}
+                size+=got;
+                hasher.process(block.begin(),block.begin()+static_cast<std::ptrdiff_t>(got));
+            }while(in);
+        }
+        hasher.finish();
+        if(size==0||in.bad()||!in.eof()||picosha2::get_hash_hex_string(hasher)!=seal.sha256)
+        {diagnostic="Scene character dependency changed during preflight; reopen and retry.";return false;}
+    }
+    return true;
+}
+nlohmann::ordered_json ValidatePeerProfile(const fs::path& root,const NativeEditSession::SignedActorProfile& profile,
+    bool material,std::vector<PeerFileSeal>& seals)
+{
+    const auto path=RequirePortablePeerFile(root,root,profile.path,"Character profile");
+    const std::uintmax_t limit=material ? 8U*1024U*1024U : 64U*1024U;
+    const auto bytes=ReadBoundedPeerJson(path,limit);
+    if(picosha2::hash256_hex_string(bytes.begin(),bytes.end())!=profile.sha256)
+        throw std::runtime_error("Selected character profile checksum mismatch.");
+    seals.push_back({path,profile.sha256,limit});
+    if(material)
+    {
+        const auto parsed=nlohmann::ordered_json::parse(bytes);
+        const auto& slots=parsed.at("materials");
+        if(!slots.is_object())throw std::runtime_error("Expected a character material slot map.");
+        for(const auto& slot:slots)
+            for(const auto* key:{"face_field","internal_ink_distance"})
+                if(slot.contains(key))
+                {
+                    const auto& input=slot.at(key);
+                    const auto image=RequirePortablePeerFile(root,path.parent_path(),
+                        PeerJsonPath(input.at("png").get<std::string>()),"Character profile image");
+                    const std::uintmax_t image_limit=std::string_view(key)=="face_field"?1024U*1024U:4U*1024U*1024U;
+                    seals.push_back({image,input.at("sha256").get<std::string>(),image_limit});
+                }
+    }
+    return {{"path",PeerRelativePath(root,path)},{"sha256",profile.sha256}};
+}
+bool SamePrimaryRevision(const NativeProject& before,const NativeProject& after)
+{
+    return after.character&&before.character_runtime_sha256==after.character_runtime_sha256&&
+        before.character_material_sha256==after.character_material_sha256&&
+        before.character_identity_sha256==after.character_identity_sha256&&
+        before.character_motion_sha256==after.character_motion_sha256&&
+        before.character_binds_player==after.character_binds_player&&
+        before.character_position==after.character_position;
+}
+}
+
+std::optional<NativeEditSession> NativeEditSession::BindAdditionalSceneCharacter(std::string_view id,
+    const SceneCharacterAsset& asset,const std::array<float,3>& position,float yaw_degrees,
+    std::string& error,const DescriptorPreflight& prepare) const
+{
+    try
+    {
+        if(!source_||project_.empty_scene||!project_.character||IsDirty())
+            throw std::runtime_error("Open a saved Project with a primary character and finish other edits first.");
+        if(!project_.additional_actors.empty())
+            throw std::runtime_error("The current runtime supports only one additional scene character.");
+        if(id.empty()||id.size()>64||id=="primary"||!std::ranges::all_of(id,[](unsigned char c){
+            return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_';}))
+            throw std::runtime_error("Invalid additional actor identity.");
+        if(!std::ranges::all_of(position,[](float v){return std::isfinite(v)&&std::abs(v)<=12048.F;})||
+            !std::isfinite(yaw_degrees)||yaw_degrees<-180.F||yaw_degrees>180.F)
+            throw std::runtime_error("Additional actor transform is outside supported finite position/yaw bounds.");
+
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto manifest=RequirePortablePeerFile(root,root,asset.manifest,"CharacterAsset manifest");
+        const auto manifest_bytes=ReadBoundedPeerJson(manifest,8U*1024U*1024U);
+        const auto metadata=nlohmann::ordered_json::parse(manifest_bytes);
+        std::vector<PeerFileSeal> seals{{manifest,picosha2::hash256_hex_string(manifest_bytes.begin(),manifest_bytes.end()),
+            8U*1024U*1024U}};
+        if(metadata.at("asset").at("type")!="CharacterAsset")
+            throw std::runtime_error("Choose a cooked CharacterAsset manifest.");
+        const auto& runtime=metadata.at("runtime");
+        const auto expected=runtime.at("sha256").get<std::string>();
+        const auto payload=RequirePortablePeerFile(root,manifest.parent_path(),
+            PeerJsonPath(runtime.at("entry").get<std::string>()),"CharacterAsset payload");
+        seals.push_back({payload,expected,128U*1024U*1024U});
+        nlohmann::ordered_json binding={{"asset_manifest",PeerRelativePath(root,manifest)},
+            {"position_meters",position},{"binding","scene"}};
+        if(asset.material)binding["material_profile"]=ValidatePeerProfile(root,*asset.material,true,seals);
+        if(asset.identity)binding["identity_profile"]=ValidatePeerProfile(root,*asset.identity,false,seals);
+        auto document=nlohmann::ordered_json::parse(source_->project_bytes);
+        if(document.contains("additional_actors"))
+            throw std::runtime_error("Additional actor list changed; reopen the Project.");
+        document["additional_actors"]=nlohmann::ordered_json::array({
+            {{"id",std::string(id)},{"yaw_degrees",yaw_degrees},{"character",std::move(binding)}}});
+        return PublishVerifiedDescriptor(document.dump(2)+'\n',error,[&](const NativeProject& candidate,std::string& diagnostic){
+            if(!SamePrimaryRevision(project_,candidate)||candidate.additional_actors.size()!=1)
+            {diagnostic="The primary character or additional scene binding changed unexpectedly.";return false;}
+            const auto& peer=candidate.additional_actors.front();
+            const auto& loaded=peer.binding;
+            if(peer.id!=id||peer.yaw_degrees!=yaw_degrees||loaded.character_position!=position||
+                loaded.character_binds_player||!loaded.character||loaded.character_runtime_sha256!=expected||
+                loaded.character_material_sha256!=(asset.material?asset.material->sha256:std::string{})||
+                loaded.character_identity_sha256!=(asset.identity?asset.identity->sha256:std::string{}))
+            {diagnostic="The selected additional character revision or placement did not survive validation.";return false;}
+            const auto valid_normal=[](const auto& vertex){
+                return vertex.normal&&std::ranges::any_of(*vertex.normal,[](float n){return n!=0.F;});
+            };
+            if(!std::ranges::all_of(loaded.character->vertex_streams,[&](const auto& stream){
+                return std::ranges::all_of(stream,valid_normal);}))
+            {diagnostic="The cooked CharacterAsset must supply nonzero vertex normals for rendering.";return false;}
+            if(prepare&&!prepare(candidate,diagnostic))return false;
+            return VerifyPeerFiles(root,seals,diagnostic);
+        });
+    }
+    catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+
+std::optional<NativeEditSession> NativeEditSession::RemoveAdditionalSceneCharacter(std::string_view id,
+    std::string& error,const DescriptorPreflight& prepare) const
+{
+    try
+    {
+        if(!source_||project_.empty_scene||!project_.character||IsDirty())
+            throw std::runtime_error("Open a saved Project and finish other edits before removing a scene character.");
+        const auto previous=std::ranges::find(project_.additional_actors,id,&NativeActorInstance::id);
+        if(previous==project_.additional_actors.end())
+            throw std::runtime_error("No additional actor has this identity.");
+        auto document=nlohmann::ordered_json::parse(source_->project_bytes);
+        auto& entries=document.at("additional_actors");
+        const auto selected=std::ranges::find_if(entries,[&](const auto& actor){return actor.at("id")==id;});
+        if(selected==entries.end())throw std::runtime_error("The saved actor identity is missing; reopen the Project.");
+        entries.erase(selected);
+        if(entries.empty())document.erase("additional_actors");
+        return PublishVerifiedDescriptor(document.dump(2)+'\n',error,[&](const NativeProject& candidate,std::string& diagnostic){
+            if(!SamePrimaryRevision(project_,candidate)||
+                candidate.additional_actors.size()+1!=project_.additional_actors.size()||
+                std::ranges::find(candidate.additional_actors,id,&NativeActorInstance::id)!=candidate.additional_actors.end())
+            {diagnostic="Removing a scene character unexpectedly changed another actor.";return false;}
+            return !prepare||prepare(candidate,diagnostic);
+        });
+    }
+    catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+
 std::optional<NativeEditSession> NativeEditSession::ConfigureAdditionalActorPlacement(std::string_view id,
     const std::array<float,3>& position,float yaw_degrees,std::string& error,const DescriptorPreflight& prepare) const
 {

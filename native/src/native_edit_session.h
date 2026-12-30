@@ -32,6 +32,28 @@ public:
     std::optional<NativeEditSession> BindFirstCharacter(const std::filesystem::path& manifest,
         const std::array<float,3>& position, std::string& error,const DescriptorPreflight& prepare={}) const;
 
+    // Existing player/primary APIs are distinct from scene-instance authoring.
+    // Attach a cooked, project-local CharacterAsset under a stable scene ID,
+    // optionally linking independently reviewed profile digests. The current
+    // runtime supports precisely one peer; do not silently exceed that budget.
+    struct SignedActorProfile
+    {
+        std::filesystem::path path;
+        std::string sha256;
+    };
+    struct SceneCharacterAsset
+    {
+        std::filesystem::path manifest;
+        std::optional<SignedActorProfile> material;
+        std::optional<SignedActorProfile> identity;
+    };
+    std::optional<NativeEditSession> BindAdditionalSceneCharacter(std::string_view id,
+        const SceneCharacterAsset& asset,const std::array<float,3>& position,float yaw_degrees,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+    // Remove only this scene binding. Shared cooked assets remain intact.
+    std::optional<NativeEditSession> RemoveAdditionalSceneCharacter(std::string_view id,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
     // Position/yaw revision for an existing additional scene actor; retain
     // original primary, both signed assets and all unrelated descriptor data.
     std::optional<NativeEditSession> ConfigureAdditionalActorPlacement(std::string_view id,

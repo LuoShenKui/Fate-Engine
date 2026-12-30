@@ -10,7 +10,7 @@
 
 int main(int argc,char** argv)
 {
-    if (argc!=4) return 1;
+    if (argc!=4 && (argc!=8 || !std::string_view(argv[3]).starts_with("peer-"))) return 1;
     std::string error;
     auto edit=NativeEditSession::Open(argv[1],error);
     if (!edit) { std::cerr << error << '\n'; return 2; }
@@ -33,6 +33,71 @@ int main(int argc,char** argv)
         const auto dir=project.parent_path();
         std::filesystem::copy_file(dir/"replacement.asset.json",dir/"navigation.asset.json",
             std::filesystem::copy_options::overwrite_existing);
+    }
+
+    // Exercise the transaction API without a renderer; caller may independently
+    // pass the resulting descriptor to runtime or package-closure verification.
+    if(mode.starts_with("peer-"))
+    {
+        mode.remove_prefix(5);
+        using Asset=NativeEditSession::SceneCharacterAsset;
+        Asset asset{std::filesystem::u8path(argv[2]),{},{}};
+        if(argc==8)
+        {
+            asset.material=NativeEditSession::SignedActorProfile{std::filesystem::u8path(argv[4]),argv[5]};
+            asset.identity=NativeEditSession::SignedActorProfile{std::filesystem::u8path(argv[6]),argv[7]};
+        }
+        const auto& before=edit->Project();
+        if(mode=="dirty"&&(!edit->MoveStaticInstance("prop",{9.F,0.F,0.F},error)||!edit->IsDirty()))return 30;
+        if(mode=="stale-project"&&!append(project))return 31;
+        if(mode=="stale-recipe"&&!append(project.parent_path()/"navigation.recipe.json"))return 31;
+        const bool removing=mode.starts_with("remove");
+        auto prepare=[&](const NativeProject&,std::string& diagnostic){
+            if(mode=="drift-profile"||mode=="drift-manifest"||mode=="drift-payload")
+            {
+                const auto file=mode=="drift-profile"?asset.material->path:
+                    mode=="drift-manifest"?asset.manifest:std::filesystem::path("characters/peer.glb");
+                if(!append(project.parent_path()/file)){diagnostic="fixture could not change selected file";return false;}
+            }
+            if(mode!="refuse"&&mode!="remove-refuse")return true;
+            diagnostic="simulated peer preflight refusal";return false;
+        };
+        const std::string_view id=mode=="invalid-id"||mode=="remove-missing"?"primary":
+            mode=="existing-other"?"peer_2":"peer_1";
+        std::array<float,3> pos{3.25F,1.F,0.25F};
+        if(mode=="nonfinite")pos[0]=std::numeric_limits<float>::infinity();
+        auto next=removing?edit->RemoveAdditionalSceneCharacter(id,error,prepare):
+            edit->BindAdditionalSceneCharacter(id,asset,pos,mode=="bad-yaw"?181.F:45.F,error,prepare);
+        if(mode!="success"&&mode!="remove-success")
+        {
+            if(next||error.empty())return 32;
+            std::cout<<mode<<": "<<error<<'\n';return 0;
+        }
+        if(!next){std::cerr<<error<<'\n';return 33;}
+        auto reopened=NativeEditSession::Open(argv[1],error);
+        if(!reopened){std::cerr<<error<<'\n';return 34;}
+        for(const auto* candidate:{&*next,&*reopened})
+        {
+            const auto& after=candidate->Project();
+            if(candidate->IsDirty()||after.recipe_sha256!=before.recipe_sha256||
+                after.scene_runtime_sha256!=before.scene_runtime_sha256||
+                after.character_runtime_sha256!=before.character_runtime_sha256||
+                after.character_material_sha256!=before.character_material_sha256||
+                after.character_identity_sha256!=before.character_identity_sha256||
+                after.character_motion_sha256!=before.character_motion_sha256)return 35;
+            if(removing){if(!after.additional_actors.empty())return 36;continue;}
+            if(after.additional_actors.size()!=1)return 37;
+            const auto& peer=after.additional_actors.front();
+            if(peer.id!=id||peer.yaw_degrees!=45.F||peer.binding.character_position!=pos||
+                !peer.binding.character||peer.binding.character_binds_player||
+                peer.binding.character_runtime_sha256.empty()||
+                peer.binding.character_runtime_sha256==before.character_runtime_sha256||
+                peer.binding.character_material_sha256!=(asset.material?asset.material->sha256:std::string{})||
+                peer.binding.character_identity_sha256!=(asset.identity?asset.identity->sha256:std::string{}))return 38;
+        }
+        std::cout<<(removing?"Peer removed, source assets retained and cold reopen succeeded.\n":
+            "Independent signed scene character bound and cold reopen succeeded.\n");
+        return 0;
     }
 
     if (mode=="inspect-motion-paths")

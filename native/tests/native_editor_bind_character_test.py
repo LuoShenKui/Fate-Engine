@@ -138,6 +138,9 @@ def main():
         assert actor_pixels > empty_actor_pixels, (empty_actor_pixels, actor_pixels)
         print(f"Actual doorless Vulkan runtime: {actor_pixels - empty_actor_pixels} additional occupied pixels with the bound rig.")
 
+        from native_peer_authoring_test import exercise
+        exercise(driver, project, recipe, root, source, rig)
+
         with_spawn = json.loads(before_recipe)
         with_spawn["player_spawn_meters"]=[4.75,0.05,0.45]
         player_recipe = json.dumps(with_spawn).encode()
