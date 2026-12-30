@@ -1800,7 +1800,7 @@ void EditorWorkspace::DrawFaceKeyPreview(const NativeFidelityProfile& active,boo
     ImGui::BeginDisabled(locked);
     bool angle=ImGui::SliderFloat(field("Face azimuth").c_str(),&azimuth,-180.F,180.F,"%.1f deg");
     angle|=ImGui::SliderFloat(field("Face elevation").c_str(),&elevation,-89.F,89.F,"%.1f deg");
-    const bool space_change=ImGui::Combo(field("Face light space").c_str(),&space,"World Character Camera ");
+    const bool space_change=ImGui::Combo(field("Face light space").c_str(),&space,"World\0Character\0Camera\0");
     const bool color=ImGui::SliderFloat3(field("Face grade (linear RGB)").c_str(),grade.data(),0.F,2.F,"%.2f");
     if(angle)
     {
