@@ -715,6 +715,21 @@ if(Python3_Interpreter_FOUND)
     elseif(FATE_NATIVE_TEST_DCC_HEAD_TEMPLATE_BLEND OR FATE_NATIVE_TEST_DCC_HEAD_TEMPLATE_GLB)
         message(FATAL_ERROR "DCC head bridge test needs matching Blender and GLB fixtures")
     endif()
+    set(FATE_NATIVE_TEST_DCC_B25_ARCHIVE "" CACHE FILEPATH "Owner's pinned historical B25 original physical catalogue archive")
+    set(FATE_NATIVE_TEST_DCC_N130_ARCHIVE "" CACHE FILEPATH "Owner's pinned historical N130 scene closure archive")
+    if(FATE_NATIVE_TEST_DCC_B25_ARCHIVE AND FATE_NATIVE_TEST_DCC_N130_ARCHIVE)
+        find_program(FATE_NATIVE_DCC_BLENDER blender REQUIRED)
+        add_executable(fate_native_original_dcc_physical_cook_test tests/native_original_dcc_physical_cook_test.cpp)
+        target_include_directories(fate_native_original_dcc_physical_cook_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+        target_link_libraries(fate_native_original_dcc_physical_cook_test PRIVATE fate_native_project picosha2)
+        add_test(NAME fate_native_original_dcc_physical_cook
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_original_dcc_physical_cook_test.py"
+                "${FATE_NATIVE_DCC_BLENDER}" "${FATE_NATIVE_TEST_DCC_B25_ARCHIVE}"
+                "${FATE_NATIVE_TEST_DCC_N130_ARCHIVE}" "$<TARGET_FILE:fate_native_original_dcc_physical_cook_test>")
+        set_tests_properties(fate_native_original_dcc_physical_cook PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE)
+    elseif(FATE_NATIVE_TEST_DCC_B25_ARCHIVE OR FATE_NATIVE_TEST_DCC_N130_ARCHIVE)
+        message(FATAL_ERROR "DCC physical Cook test needs both exact historical archives")
+    endif()
     add_executable(fate_native_peer_expression_integration_test tests/native_peer_expression_integration_test.cpp)
     target_link_libraries(fate_native_peer_expression_integration_test PRIVATE fate_native_authoring)
     add_test(NAME fate_native_peer_expression_integration

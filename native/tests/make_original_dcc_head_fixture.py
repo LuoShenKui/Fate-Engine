@@ -4,13 +4,20 @@ import json
 import sys
 from pathlib import Path
 
-out=Path(sys.argv[sys.argv.index("--")+1]).resolve()
+args=sys.argv[sys.argv.index("--")+1:]
+if len(args) not in (1,2) or (len(args)==2 and args[1]!="--uv"):
+    raise ValueError("Expected output-dir and optional --uv")
+out=Path(args[0]).resolve()
 out.mkdir(parents=True,exist_ok=False)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 m=bpy.data.meshes.new("IndependentSyntheticHead")
 # Two disjoint triangles. Six authored vertices unrelated to legacy head.
 m.from_pydata([(0,0,0),(.06,0,0),(0,.06,0),(.1,0,0),(.16,0,0),(.1,.06,0)],[],[(0,1,2),(3,4,5)])
 m.update()
+if len(args)==2:
+    uv=m.uv_layers.new(name="FateFaceFixtureUV")
+    coords=[(.15,.15),(.4,.15),(.15,.4),(.55,.55),(.8,.55),(.55,.8)]
+    for i,loop in enumerate(uv.data):loop.uv=coords[m.loops[i].vertex_index]
 o=bpy.data.objects.new("ArtistFace",m);bpy.context.scene.collection.objects.link(o)
 mat=bpy.data.materials.new("IndependentArtistRoleSlot")
 o.data.materials.append(mat)
