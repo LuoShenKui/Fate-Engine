@@ -315,6 +315,35 @@ int RunNativeSession(
         try{reviewed_sole=std::make_unique<NativeReviewedSoleTrace>(*project,*presented_skin_source);}
         catch(const std::exception& error){std::cerr<<"Reviewed sole trace setup failed: "<<error.what()<<'\n';return EXIT_FAILURE;}
     }
+    // Separate original Fate forearm/hand evidence. Existing VRM secondary
+    // hand probe and its names/acceptance stay untouched. Measure both sides
+    // independently on actual final renderer garment/skin storage.
+    std::optional<std::array<std::uint32_t,2>> original_hand_roots;
+    unsigned original_hand_frames=0,original_hand_rows=0;
+    std::size_t original_hand_peak=0,original_hand_slots=0;
+    if(const auto* flag=std::getenv("FATE_NATIVE_QA_ORIGINAL_HAND_GARMENT"))
+    {
+        if(std::string_view(flag)!="1"||!original_gait_probe||!presented_skin_source||!project||
+            !project->character||!project->character_binds_player||project->character_runtime_sha256.empty()||
+            project->character->garment_contacts.empty()||secondary_probe||hand_probe_flag||idle_air_probe||
+            hem_settling_probe||idle_orbit_probe||street_sprint_mode||npc_capture_mode||compare_flag||
+            std::getenv("FATE_NATIVE_SMOKE_STREET_CAMERA_MORPH")||std::getenv("FATE_NATIVE_SMOKE_STREET_FACE_LAYERS")||
+            std::getenv("FATE_NATIVE_SMOKE_STREET_MOODS"))
+        {std::cerr<<"Original hand audit requires signed original doorless 168-frame gait QA.\n";return EXIT_FAILURE;}
+        const auto& names=project->character->node_names;const auto& parents=project->character->node_parents;
+        std::array<std::uint32_t,2> roots{};
+        for(unsigned side=0;side<2;++side)
+        {
+            const std::string_view forearm=side?"Fate_ForeArm.R":"Fate_ForeArm.L";
+            const std::string_view hand=side?"Fate_Hand.R":"Fate_Hand.L";
+            const auto x=std::ranges::find(names,forearm),y=std::ranges::find(names,hand);
+            if(x==names.end()||y==names.end()||std::ranges::count(names,forearm)!=1||std::ranges::count(names,hand)!=1||
+               parents.at(static_cast<std::size_t>(y-names.begin()))!=static_cast<std::uint32_t>(x-names.begin()))
+            {std::cerr<<"Original hand audit requires unique signed forearm/hand hierarchy on both sides.\n";return EXIT_FAILURE;}
+            roots[side]=static_cast<std::uint32_t>(x-names.begin());
+        }
+        original_hand_roots=roots;original_hand_slots=project->character->garment_contacts.size();
+    }
 #else
     (void)presented_skin_source;
 #endif
@@ -2694,6 +2723,29 @@ int RunNativeSession(
                     reviewed_frame.actor_feet=primary_input->feet;
                     physics_ok=reviewed_sole->Capture(*renderer,physics,reviewed_frame);
                 }
+                if(original_hand_roots&&physics_ok)
+                {
+                    if(preview_frames!=original_hand_frames||original_hand_frames>=168)
+                    {std::cerr<<"Original hand audit frame sequence mismatch.\n";physics_ok=false;return;}
+                    for(unsigned side=0;side<2;++side)
+                    {
+                        const auto root=(*original_hand_roots)[side];
+                        const auto measured=renderer->MeasureCharacterGarmentLimbContacts(std::span(&root,1));
+                        if(!measured||measured->size()!=original_hand_slots)
+                        {std::cerr<<"Original hand audit missing actual signed garment or skin side.\n";physics_ok=false;return;}
+                        for(std::size_t slot=0;slot<measured->size();++slot)
+                        {
+                            const auto& item=measured->at(slot);
+                            if(item.contact!=slot||!item.triangles)
+                            {std::cerr<<"Original hand audit missing actual indexed skin triangles.\n";physics_ok=false;return;}
+                            original_hand_peak=std::max(original_hand_peak,item.pairs);
+                            ++original_hand_rows;
+                            std::cout<<"OriginalHandGarmentContact,"<<preview_frames<<','<<side<<','<<item.contact<<','
+                                <<item.triangles<<','<<item.pairs<<'\n';
+                        }
+                    }
+                    ++original_hand_frames;
+                }
 #endif
                 frame_cost.Prepare(preparation_start);
                 const auto submit_start=frame_cost.Start();
@@ -3577,6 +3629,17 @@ int RunNativeSession(
 #ifdef FATE_NATIVE_EDITOR
     if(presented_skin&&!presented_skin->Finish(static_cast<unsigned>(preview_frames)))return EXIT_FAILURE;
     if(reviewed_sole&&!reviewed_sole->Finish(static_cast<unsigned>(preview_frames)))return EXIT_FAILURE;
+    if(original_hand_roots)
+    {
+        const bool complete=original_hand_frames==168&&preview_frames==168&&
+            original_hand_rows==168*2*original_hand_slots;
+        std::cout<<"OriginalHandGarmentAuditSummary,"<<original_hand_frames<<','<<original_hand_rows<<','
+            <<original_hand_peak<<','<<complete<<','<<(complete&&original_hand_peak==0)<<'\n';
+        // Preserve complete actual geometric rejection evidence (nonzero
+        // intersection count) for the separate strict offline QA gate.
+        // Structural measurement failures cannot return success.
+        if(!complete)return EXIT_FAILURE;
+    }
 #endif
     std::cout << "Fate Native Room GPU bootstrap exited cleanly.\n";
     return EXIT_SUCCESS;

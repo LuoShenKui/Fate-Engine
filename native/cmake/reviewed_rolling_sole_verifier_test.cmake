@@ -9,4 +9,6 @@ if(Python3_Interpreter_FOUND)
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_reviewed_visual_root_verifier_test.py")
     add_test(NAME fate_native_reviewed_visual_root_relative
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_reviewed_visual_root_relative_test.py")
+    add_test(NAME fate_native_reviewed_fullrun_orbit_verifier
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_reviewed_fullrun_orbit_verifier_test.py")
 endif()
