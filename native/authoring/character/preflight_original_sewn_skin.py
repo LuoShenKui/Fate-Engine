@@ -45,18 +45,53 @@ def rows(g,name):
         expect(len(targets[key])==len(weights),"Incomplete target row")
     indices=[i[0] for i in stream(g,p["indices"])[2]]
     expect(len(indices)%3==0 and all(i<len(weights) for i in indices),"Invalid indexed triangles")
-    return {"pos":a['POSITION'],"norm":a['NORMAL'],"weights":weights,"targets":targets,"indices":indices}
+    return {"pos":a['POSITION'],"norm":a['NORMAL'],"uv":a['TEXCOORD_0'],"weights":weights,"targets":targets,"indices":indices}
 
 def boundary(data):
-    """Use exact positions, not vertex IDs, so UV seams are welded geometrically."""
+    """Weld exact positions; verify one oriented manifold component per role."""
     pos=data['pos']; ix=data['indices']; directed=defaultdict(list); copies=defaultdict(set)
+    faces=set();links=defaultdict(lambda:defaultdict(set));edge_faces=defaultdict(list)
     for k in range(0,len(ix),3):
         ids=ix[k:k+3]; pts=[pos[i] for i in ids]
         expect(len(set(pts))==3,"Degenerate geometric seam topology")
+        a,b,c=pts; u=tuple(y-x for x,y in zip(a,b));v=tuple(y-x for x,y in zip(a,c))
+        cross=(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])
+        expect(sum(x*x for x in cross)>1e-24,"Zero-area or collinear role triangle")
+        canonical=tuple(sorted(pts));expect(canonical not in faces,"Duplicate geometric role face")
+        faces.add(canonical)
         for i,j in zip(ids,pts):copies[j].add(i)
-        for u,v in zip(pts,pts[1:]+pts[:1]):directed[tuple(sorted((u,v)))].append((u,v))
-    expect(all(len(v)<=2 and (len(v)!=2 or v[0]==v[1][::-1]) for v in directed.values()),"Non-manifold or inconsistent role face winding")
+        for u,v in zip(pts,pts[1:]+pts[:1]):
+            edge=tuple(sorted((u,v)));directed[edge].append((u,v));edge_faces[edge].append(canonical)
+        for u,v,w in zip(pts,pts[1:]+pts[:1],pts[2:]+pts[:2]):
+            links[u][v].add(w);links[u][w].add(v)
+    expect(faces and all(len(v)<=2 and (len(v)!=2 or v[0]==v[1][::-1]) for v in directed.values()),"Non-manifold or inconsistent role face winding")
+    # A vertex link must be one circle (interior) or one path (boundary),
+    # not a bow-tie or two disconnected fans touching at a vertex.
+    def connected(graph):
+        if not graph:return False
+        seen=set();todo=[next(iter(graph))]
+        while todo:
+            v=todo.pop()
+            if v not in seen:seen.add(v);todo.extend(graph[v]-seen)
+        return seen==set(graph)
+    for graph in links.values():
+        degrees=Counter(map(len,graph.values()))
+        expect(set(degrees)<= {1,2} and degrees[1] in (0,2) and connected(graph),"Disconnected or non-manifold vertex link fan")
+    graph={f:set() for f in faces}
+    for pair in edge_faces.values():
+        if len(pair)==2:a,b=pair;graph[a].add(b);graph[b].add(a)
+    expect(connected(graph),"Disconnected role face component")
     return {k:v[0] for k,v in directed.items() if len(v)==1},copies
+
+def aperture_corners(data,old_edges):
+    """Protect original complete eye-aperture incident triangles, including UV splits."""
+    pos=data['pos'];ix=data['indices'];protected={p for e in old_edges for p in e};out=Counter()
+    def corner(i):return (pos[i],data['norm'][i],data['uv'][i],tuple(sorted(data['weights'][i].items())),tuple((k,v[i]) for k,v in sorted(data['targets'].items())))
+    for k in range(0,len(ix),3):
+        ids=ix[k:k+3]
+        if any(pos[i] in protected for i in ids):
+            c=[corner(i) for i in ids];out[min(tuple(c[i:]+c[:i]) for i in range(3))]+=1
+    return out
 
 def row_close(a,b,eps):return all(abs(x-y)<=eps for x,y in zip(a,b))
 
@@ -123,7 +158,9 @@ def inspect(baseline,candidate,profile):
     # must remain identical. Broader face topology/eyelid reauthoring requires
     # a separate explicit contact/UV and expression admission path.
     expect(set(h)-set(n)==set(old_head) and all(h[k]==v for k,v in old_head.items()),"Original unrelated head apertures changed")
-    return {"schema":1,"kind":"unsigned_original_sewn_skin_partition_preflight","baseline_sha256":digest(baseline),"candidate_sha256":digest(candidate),"lower_contact_bounds":bounds,"lower_contact_triangle_count":sum(old.values()),"exact_lower_contact_corners_and_identity_targets":True,"rig_rest_and_non_skin_meshes_exact":True,"seams":out,"native_cook_verified":False,"posed_contact_verified":False,"visual_accepted":False,"automatic_signing":False}
+    old_aperture=aperture_corners(rows(a,HEAD),old_head)
+    expect(old_aperture==aperture_corners(ar[HEAD],old_head),"Original eye aperture incident geometry/UV/skin/morph corner rows changed")
+    return {"schema":1,"kind":"unsigned_original_sewn_skin_partition_preflight","baseline_sha256":digest(baseline),"candidate_sha256":digest(candidate),"lower_contact_bounds":bounds,"lower_contact_triangle_count":sum(old.values()),"exact_lower_contact_corners_and_identity_targets":True,"rig_rest_and_non_skin_meshes_exact":True,"original_eye_incident_triangle_count":sum(old_aperture.values()),"original_eye_incident_semantic_corners_exact":True,"seams":out,"native_cook_verified":False,"posed_contact_verified":False,"visual_accepted":False,"automatic_signing":False}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
