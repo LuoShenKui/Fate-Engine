@@ -1,0 +1,132 @@
+{
+  "scope": "actual raw Vulkan full-body matched V03 old-hair / V03 L04 V2 visual review",
+  "artistic_acceptance": false,
+  "images": {
+    "original V03 V2": {
+      "raw_sha256": "fdc05ee569c8e6f0016c61eba3debdc808858d9c0c7cf965f98ecee70e785788",
+      "log_sha256": "4d7aa31bb0fa9c5b5b1ed495b5314535c6738a94d1a2c1dd3488765b6976142e",
+      "frames": {
+        "26": "10b487c710e0b96cb3302ccaa08a6c8ea47606cae4b7edc858976884156ab81a",
+        "40": "f4e780c686c802f2206fe3c0e19bd11f5936cb8827bbdfbe54f5afbbbf0e7173",
+        "49": "d80d7d97144224bec634bdbd1ae9aa8d8605cec6b6bcf408f8b1a42cbd061f3f",
+        "60": "54be0c1d004f9287909771188f8f2a6c81aca06970fe576f90367bff058dde66",
+        "71": "f396bb2251dc249b30e47a69ea9d32925767a5ade49cf1b60a7a4cb5a2f3df76",
+        "82": "dde592685ff6f78763702fdc5e6734d69613e11ec54ead9d15d0d40e41b80a1d",
+        "93": "74a50b2e042fb71991a02f16c5296ed2cd4f33853519edabfc93b204d88a7640",
+        "105": "6b0711e9b66a3ac0eb7ab362b6291a41ed7bc091f4fc8cd2e4fc611ef2931508",
+        "118": "4bda7d7eb32c5d961d5faab8067723a0d6f11dabd23009703ab73ce509abf958",
+        "140": "cf854af1c3eb86ae97ecc3e37a82725f130a1f74a9e41bc8358f6ac6a0658b8b",
+        "155": "a6aade448dee5793a1e38b678b20632691b54a2bc32e8dc144d3f986b5f76a87",
+        "167": "f4057c84b7499c7c1f8561d696d083383951e2dffee7734fe9bdd8984b25a717"
+      }
+    },
+    "V03 L04 V2": {
+      "raw_sha256": "ca18750f5e32de2f6b5528c4668b50352461ab2c2934ff8f6630eb9e497830e0",
+      "log_sha256": "68f228359e307ce77085548bb1e4f47aca2c3d01336c65896c5ce6704e657a37",
+      "frames": {
+        "26": "a37c84d2666d7e97e3ab28f5fd590342be7a5bfb2dd12ffd19373d2c3f6c89d2",
+        "40": "8e7f4836d22626d2027a61d6cedcd726e1d42712d4e3b1fb2321b0950dfe9642",
+        "49": "c7e2d599b2e32e21f42758b4f1a10cec1b99c081fee7008f4885f16ec3e1999b",
+        "60": "f5fade7b47ef9b7ae625459d116fd00fe2bf2ea280b2825a0c625788f2a9ab58",
+        "71": "42296c2ab162c3384a91c6d1feddb644685f7928dfae51b34d424f74aac0c782",
+        "82": "90f6e5be8cc2ca583c05d91655f1676670ca035357324cbf4f51da90861cb2b6",
+        "93": "b3629a67d6929721da863a919bc765358d6645a2d12f3cfaa710557cf662b620",
+        "105": "34f1bf36c2a0da366d8b3d703cc9e75b99bd4c4e0b32801cbcbcbf80c4b126c0",
+        "118": "5103e13b28271e7348b6d241d9e6cf5561b1816f3c34dc33aadee78d8251921b",
+        "140": "e76d8c59063d3b3811ccb861f7f12f256fc555e67b10cac18df5ac7b790bb1ae",
+        "155": "e173035cb23f336b529bff345a1dfe3228be9956add73cef6c2b6a093947161b",
+        "167": "eb87456d706618730b66c8fd0d8bf52df62fabf533b918cfe6c6e75091cbd332"
+      }
+    }
+  },
+  "traces": {
+    "StreetCamera": {
+      "original": {
+        "rows": 168,
+        "sha256": "c650d6f0ca53cc67da1ccc1383e1b97edf6491f1aef1d2318c54191f0bdf1cff"
+      },
+      "L04": {
+        "rows": 168,
+        "sha256": "c650d6f0ca53cc67da1ccc1383e1b97edf6491f1aef1d2318c54191f0bdf1cff"
+      },
+      "same": true
+    },
+    "Gait": {
+      "original": {
+        "rows": 168,
+        "sha256": "7195a2032698c6e6ce0cdca9d3c070401311f6d89f01c54b7e6a84c1671fc6fa"
+      },
+      "L04": {
+        "rows": 168,
+        "sha256": "7195a2032698c6e6ce0cdca9d3c070401311f6d89f01c54b7e6a84c1671fc6fa"
+      },
+      "same": true
+    },
+    "Sole": {
+      "original": {
+        "rows": 168,
+        "sha256": "35fb11bbe07710a40e8fbfdf8a5188f8f6d3ab8e35329f001fd4bec9dd9ae5bb"
+      },
+      "L04": {
+        "rows": 168,
+        "sha256": "35fb11bbe07710a40e8fbfdf8a5188f8f6d3ab8e35329f001fd4bec9dd9ae5bb"
+      },
+      "same": true
+    },
+    "Support": {
+      "original": {
+        "rows": 168,
+        "sha256": "b9a4b40f77504986af64f2a2759d8e40068f8cc7cb23a026102b4d340770a250"
+      },
+      "L04": {
+        "rows": 168,
+        "sha256": "b9a4b40f77504986af64f2a2759d8e40068f8cc7cb23a026102b4d340770a250"
+      },
+      "same": true
+    },
+    "SupportSolve": {
+      "original": {
+        "rows": 336,
+        "sha256": "2ee14c087fbae69bc282567e6cc34512af8c39ebb74e4fd9037839e54db9d98a"
+      },
+      "L04": {
+        "rows": 336,
+        "sha256": "2ee14c087fbae69bc282567e6cc34512af8c39ebb74e4fd9037839e54db9d98a"
+      },
+      "same": true
+    },
+    "StreetExpression": {
+      "original": {
+        "rows": 168,
+        "sha256": "4b9785f0283af88cc90ee88d1634c7295f6fbee62de7ee3529c17de9ca279267"
+      },
+      "L04": {
+        "rows": 168,
+        "sha256": "4b9785f0283af88cc90ee88d1634c7295f6fbee62de7ee3529c17de9ca279267"
+      },
+      "same": true
+    },
+    "StreetJoltCloth": {
+      "original": {
+        "rows": 168,
+        "sha256": "ef62115c6e84a9920c2fe9a55a3be931931a27b62baeec952763d8d261b75b47"
+      },
+      "L04": {
+        "rows": 168,
+        "sha256": "ef62115c6e84a9920c2fe9a55a3be931931a27b62baeec952763d8d261b75b47"
+      },
+      "same": true
+    },
+    "StreetGarmentContact": {
+      "original": {
+        "rows": 168,
+        "sha256": "3d8f08aed0d497715b4886455b0eabe84e6d22718bca9087e558e9e59cf8ccd2"
+      },
+      "L04": {
+        "rows": 168,
+        "sha256": "3d8f08aed0d497715b4886455b0eabe84e6d22718bca9087e558e9e59cf8ccd2"
+      },
+      "same": true
+    }
+  }
+}
