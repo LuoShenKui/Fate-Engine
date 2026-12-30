@@ -80,11 +80,11 @@ GROUPS.update({
     "primary-character-revision": (
         "vulkan_primary_character_revision_ui", "primary_character_revision_test primary_character_revision_ui_test",
         "PRIMARY_REVISION_UI_BASELINE PRIMARY_REVISION_UI_CANDIDATE"),
-    "reviewed-rolling-sole": ("reviewed_rolling_sole_verifier reviewed_visual_root_verifier", "room player", "REVIEWED_PIVOT_PROJECT"),
+    "reviewed-rolling-sole": ("reviewed_rolling_sole_verifier reviewed_visual_root_verifier reviewed_visual_root_relative", "room player", "REVIEWED_PIVOT_PROJECT"),
     "unsigned-fullrun-ozz": (
         "", "reviewed_fullrun_ozz_probe", "FULLRUN_PROBE_PROJECT FULLRUN_PROBE_REVIEW FULLRUN_PROBE_REFERENCE"),
     "garment-draft-review": (
-        "", "reviewed_garment_draft original_garment_draft_fixture", "GARMENT_DRAFT_PROJECT"),
+        "original_garment_draft_review", "reviewed_garment_draft original_garment_draft_fixture", "GARMENT_DRAFT_PROJECT"),
     "skin-known-rejections": ("original_skin_geometry_known_rejections",
                               "original_skin_pose_dump",
                               "ORIGINAL_SKIN_BASELINE ORIGINAL_SKIN_V1 ORIGINAL_SKIN_V2"),
@@ -305,7 +305,7 @@ def main():
             if actual != deps[name] or capture("git", "-C", str(checkout), "status", "--porcelain"):
                 raise ValueError(f"pinned dependency dirty or mismatched: {name}")
             result["dependencies"][name] = actual
-        fixture_flags = [f"-D{FIXTURE_PREFIX}{k}={supplied.get(k, '')}" for k in sorted(KNOWN_INPUTS) if not k.startswith(("HAIR_", "FULLRUN_PROBE_", "GARMENT_DRAFT_"))]
+        fixture_flags = [f"-D{FIXTURE_PREFIX}{k}={supplied.get(k, '')}" for k in sorted(KNOWN_INPUTS) if not k.startswith(("HAIR_", "FULLRUN_PROBE_"))]
         fixture_flags += [f"-D{FIXTURE_PREFIX}STUDIO_BUNDLE_KERNEL={build / 'fate_world_kernel' if 'original-authoring' in groups else ''}"]
         if args.blender:
             fixture_flags.append(f"-DFATE_NATIVE_DCC_BLENDER={args.blender.resolve()}")
