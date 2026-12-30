@@ -1,16 +1,16 @@
 """Actual Blender original-v3 editable face lattice source/candidate review.
 Hair/cloth hidden deliberately for unobstructed anatomical contour inspection.
-Requires independent full face contact pass. Not Fate NPR or art acceptance.
+Normally requires independent full face contact pass. Explicit rejected-only diagnostic path renders failure evidence, never approval. Not Fate NPR.
 """
 import bpy,sys,json,math,hashlib
 from pathlib import Path
 from mathutils import Vector
-study,out=map(Path,sys.argv[sys.argv.index('--')+1:])
+args=sys.argv[sys.argv.index('--')+1:];rejected=len(args)==3 and args[2]=='--diagnostic-rejected';assert len(args)==2 or rejected;study,out=map(Path,args[:2])
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def need(ok,msg):
     if not ok:raise ValueError(msg)
 r=json.loads((study/'study-receipt.json').read_text());contact=json.loads((study/'contact-review.json').read_text());blend=study/'editable-lattice.blend';glb=study/'candidate.glb'
-need(contact['full_face_gate'] and contact['candidate_glb_sha256']==r['candidate_glb_sha256']==sha(glb)and r['editable_blend_sha256']==sha(blend)and not r['signed_runtime'],'Exact independent contact-passed artist DCC input required')
+need(contact['full_face_gate'] is (not rejected) and contact['candidate_glb_sha256']==r['candidate_glb_sha256']==sha(glb)and r['editable_blend_sha256']==sha(blend)and not r['signed_runtime'],'Exact independent contact-passed input (or explicit rejected-only diagnostic) required')
 need(not out.exists()and out.parent.is_dir()and not out.resolve().is_relative_to(study.resolve()),'Choose separate fresh review output')
 bpy.ops.wm.open_mainfile(filepath=str(blend),use_scripts=False)
 roles=set(r['original_named_face_regions'])|{'Fate_Head_Base_v01','Fate_MouthLine','Fate_NoseInterior','Fate_Neck_Interface_v01','Fate_Ear_L','Fate_Ear_R','Fate_Ear_Fold_L','Fate_Ear_Fold_R'}
@@ -39,5 +39,5 @@ for state,enable in (('original',False),('artist',True)):
         frames.append({'state':state,'azimuth':angle,'camera_world':[list(row)for row in cam.matrix_world],'file':f.name,'sha256':sha(f)})
 need(all(frames[i]['camera_world']==frames[i+3]['camera_world']for i in range(3)), 'Actual DCC camera mismatch')
 need(sha(blend)==r['editable_blend_sha256']and sha(glb)==r['candidate_glb_sha256'],'Original source altered')
-(out/'review.json').write_text(json.dumps({'schema':1,'kind':'actual_artist_dcc_face_lattice_review','source_glb_sha256':r['source_glb_sha256'],'candidate_glb_sha256':r['candidate_glb_sha256'],'editable_blend_sha256':r['editable_blend_sha256'],'contact_receipt_sha256':sha(study/'contact-review.json'),'hair_and_cloth_hidden':True,'neutral_same_pose':True,'renderer':'Blender Cycles CPU diagnostic; not Fate NPR','pixels':[420,420],'frames':frames,'visual_accepted':False,'signed_runtime':False},indent=2)+'\n')
-print('Actual source and artist lattice 3+3 unoccluded DCC anatomy review images')
+(out/'review.json').write_text(json.dumps({'schema':1,'kind':'actual_rejected_artist_dcc_face_lattice_diagnostic'if rejected else 'actual_artist_dcc_face_lattice_review','technical_contact_pass':not rejected,'diagnostic_rejected_only':rejected,'source_glb_sha256':r['source_glb_sha256'],'candidate_glb_sha256':r['candidate_glb_sha256'],'editable_blend_sha256':r['editable_blend_sha256'],'contact_receipt_sha256':sha(study/'contact-review.json'),'hair_and_cloth_hidden':True,'neutral_same_pose':True,'renderer':'Blender Cycles CPU diagnostic; not Fate NPR','pixels':[420,420],'frames':frames,'visual_accepted':False,'signed_runtime':False},indent=2)+'\n')
+print('Actual source and artist lattice 3+3 unoccluded DCC anatomy '+('REJECTED-ONLY DIAGNOSTIC'if rejected else 'review')+' images, no art acceptance')

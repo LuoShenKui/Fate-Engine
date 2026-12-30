@@ -251,3 +251,52 @@ A03 full strict contact/attachment gate rejected. No actual visual
 review, no signed physical/native character, no prior body dynamic
 qualification transfers and no default replacement. The original
 A01/A02 source and previous hair technical diagnostic remain intact.
+
+### A03 exact lost-pair diagnostic and explicitly rejected-only DCC review
+
+Original A03 strict failure retained. A read-only actual source/candidate
+BVH diagnosis gives the exact lost head↔neck midpoint triangle pair
+(4825,161), with vertex-to-triangle/edge-to-edge geometric separation
+estimate source .0261μm versus candidate .0242μm. The exact neutral
+neck↔body lost pair (158,1151) has source estimate .00708μm versus
+candidate .00722μm. All these triangle vertices match the shared
+ideal affine shear to maximum actual absolute residual .04843μm.
+This is evidence of near-tangent overlapping original sleeve triangles
+and floating-point sensitivity, not evidence that a real new seam gate
+has passed. Retain original strict pair-set failure unchanged.
+
+An independent original source topology read found actual head 2 eye
+boundary loops (26 vertices each), no neck boundary; body completely
+closed, neck sleeve two open 32-vertex loops, no exact shared head/neck/
+body vertices even at 1μm rounded coordinates. Head lower region 321
+vertices exactly Head weight1, neck rings and body top neck entirely
+Neck weight1. A genuine sewn anatomical joint would require explicit
+artist attachment rings, actual shared positional/skin palette and
+weight continuity and support transition bands, retained real eye
+apertures, v3 expression and UV provenance—not preserving every old
+shell cross-triangle pair on a different topology or welding only rest
+positions while distinct rigid owners tear under pose. Any new version
+must establish independent all-angle actual geometry and dynamic body/
+contact evidence, not lower this old-source gate.
+
+At the explicit request for **rejected-only artistic diagnosis**, the
+actual same editable Blender original/A03 scene rendered 3+3 unoccluded
+neutral 420×420 Cycles CPU images. Separate explicit CLI `--diagnostic-rejected`
+requires the actual failed contact receipt, tags output `technical_contact_pass=false`,
+`diagnostic_rejected_only=true` and `visual_accepted=false`. The normal
+DCC review path still requires strict full contact pass. Actual rejected
+DCC raw receipt SHA
+`5fcaceee9251fdad53ea4500d6e44897e222fc81dbd3639d87212b6f20f41ea2`;
+actual camera matrices and input Blender/GLB hashes unchanged.
+Hair/body hidden solely for anatomy; these are actual Blender geometry
+images, not Fate NPR or a signed physical asset.
+
+Actual profile visual also rejected: anterior chin movement is visible,
+but produces a conspicuous unnatural horizontal under-mouth ridge and
+blocky protruding jaw in front/45°/profile, even without hair. Neck sleeve
+still reads as separate. This is worse coherent anatomy, not a product
+candidate. Stop incrementally adjusting this old overlapping sleeve/
+head control structure; separate genuinely authored continuous seam
+anatomy is warranted. No A03 signing or default replacement, no new
+physical/native body approval, earlier A02/F02 technical assets unchanged.
+Raw diagnostic pictures stay private.
