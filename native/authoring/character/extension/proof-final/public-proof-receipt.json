@@ -1,0 +1,88 @@
+{
+  "extension": "0.2.0",
+  "stage": "actual local bound geometry handoff",
+  "existing_workflow_tool_hashes": {
+    "fate_artist_head_workflow.py": {
+      "name": "fate_artist_head_workflow.py",
+      "sha256": "0718099f836503eb966fde1bddad805a5ee59840a553d08ab6d12d08982e463b",
+      "bytes": 9953
+    },
+    "bind_original_dcc_head.py": {
+      "name": "bind_original_dcc_head.py",
+      "sha256": "3039ae57a44aec1967638997005e747d134ae657716ca96376e37e83e63ecd3a",
+      "bytes": 16251
+    },
+    "preflight_original_dcc_glb.py": {
+      "name": "preflight_original_dcc_glb.py",
+      "sha256": "3b1c70d82f571118a9ca36bc2db95cbf10c9b5a051510da73e890c5fa30313bd",
+      "bytes": 17702
+    },
+    "bind_original_dcc_expressions.py": {
+      "name": "bind_original_dcc_expressions.py",
+      "sha256": "3fd49c4df79f6e29acd72453da42cd5c617f6922490dda559231fb4d9f6fe33c",
+      "bytes": 4091
+    },
+    "prove_original_dcc_uv0.py": {
+      "name": "prove_original_dcc_uv0.py",
+      "sha256": "16ef7c5797aef5108d37604e2ef78c2276cecd1b234637a129e16b113ced8084",
+      "bytes": 7844
+    }
+  },
+  "source_input_sha256": {
+    "template": {
+      "name": "fate-original-body-v01.blend",
+      "sha256": "4a8a3ad2cf80d3c499366114948793553587bf3e141d8c730b5b3413dd699c7b",
+      "bytes": 2802860
+    },
+    "source": {
+      "name": "source.blend",
+      "sha256": "65ad10d714521306628a27cc28df2eabcb4390e2b49481cc8777c4b04d6e26df",
+      "bytes": 68494
+    },
+    "mapping": {
+      "name": "mapping.json",
+      "sha256": "5b6b887e05b066a8534a624e0418c0f670976a930b56b122881dfda0f8d4922d",
+      "bytes": 1357
+    },
+    "studio_receipt": {
+      "name": "studio-receipt.json",
+      "sha256": "cdbc865b472bb960fadb17ee45c4b4613610441d44704ca70ecf35da97b6b452",
+      "bytes": 485
+    }
+  },
+  "geometry_result": {
+    "workflow_sha256": "2737e53e27faead9233254717a3dfcc8f59e6d7a824462bfae5d5b148b1c4efd",
+    "binder_receipt_sha256": "952a34e2d13f9d1f8379fc02693c3df83cef81359095112e07f65a64301135c0",
+    "bound_glb_sha256": "1894268e9bb9ade07aac59a2ec67253e0d365c09f5e6e3ef60a96db6876056d1",
+    "bound_blend_sha256": "c376403bea17d20a0a1af23ef24b6ffd9e2892a231ce69b5845fc771a9fe0496",
+    "pigment_drafts_copied": 3,
+    "rig_rest_preserved": true,
+    "binder_preflight_pass": true,
+    "binder_uv0_correspondence": {
+      "receipt_field": "uv0_correspondence",
+      "verified_rows": 2,
+      "unverified_rows": 0,
+      "no_source_uv_rows": 0,
+      "pigment_uv_binding_verified": false
+    }
+  },
+  "raw_reviewed_draft_manifest_sha256": "7284d883a6aaf8b462fc63422bc1a1eec1619455e846aea2913159d5f9b7b174",
+  "runtime_material_signing": false,
+  "native_cook": false,
+  "visual_accepted": false,
+  "tests": [
+    "actual Studio source/mapping and pigment exports from same portable mock",
+    "read-only exact selected receipt validation",
+    "occupied output sentinel preserved; direct no-replace publish guard",
+    "trust checkbox required",
+    "changed mapping bytes revalidation required",
+    "mismatched pigment role rejected",
+    "tampered raw map rejected",
+    "actual existing binder failure leaves requested output absent and local failure log",
+    "actual bind workflow verified output/receipt SHA",
+    "raw pigment bundle copied byte exact without conversion",
+    "all original input hashes unchanged",
+    "actual addon disable/re-enable retains staged status and map entries"
+  ],
+  "note": "Actual synthetic crossproof uses 0cc66ea UV0 binder code. Exact geometry correspondence verified for two mock source meshes; raw pigment draft UV binding and semantic assembly not performed."
+}

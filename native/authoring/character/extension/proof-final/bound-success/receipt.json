@@ -1,0 +1,251 @@
+{
+  "schema": 1,
+  "template_sha256": "4a8a3ad2cf80d3c499366114948793553587bf3e141d8c730b5b3413dd699c7b",
+  "source_sha256": "65ad10d714521306628a27cc28df2eabcb4390e2b49481cc8777c4b04d6e26df",
+  "mapping_sha256": "5b6b887e05b066a8534a624e0418c0f670976a930b56b122881dfda0f8d4922d",
+  "art_accepted": false,
+  "native_loader_verified": false,
+  "native_cook_verified": false,
+  "meshes": [
+    {
+      "source_object": "MOCK_source_hair_sphere",
+      "export_node": "Fate_MockAuthoringHair",
+      "source_vertices": 114,
+      "replaced_vertices": null,
+      "shape_keys": [],
+      "source_material": "MOCK_source_hair_sphere neutral",
+      "material_role": "HairBase",
+      "canonical_material": "Fate_Hair_Base",
+      "source_to_head_rest": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.07000000029802322
+        ],
+        [
+          0.0,
+          0.0,
+          1.0000001192092896,
+          0.07500004768371582
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "source_to_rig": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.07000000029802322
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          1.5200001001358032
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "pose_checks": {
+        "neutral_max_error_m": 0.0,
+        "head_rotated_max_error_m": 2.9802322387695312e-08
+      }
+    },
+    {
+      "source_object": "MOCK_source_skin_sphere",
+      "export_node": "Fate_MockAuthoringSkin",
+      "source_vertices": 114,
+      "replaced_vertices": null,
+      "shape_keys": [
+        "Basis",
+        "Mock_AuthoredBlink"
+      ],
+      "source_material": "MOCK_source_skin_sphere neutral",
+      "material_role": "HeadSkin",
+      "canonical_material": "Fate_Head_Skin",
+      "source_to_head_rest": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          -0.07000000029802322
+        ],
+        [
+          0.0,
+          0.0,
+          1.0000001192092896,
+          0.07500004768371582
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "source_to_rig": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          -0.07000000029802322
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          1.5200001001358032
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "pose_checks": {
+        "neutral_max_error_m": 0.0,
+        "head_rotated_max_error_m": 2.9802322387695312e-08,
+        "shape_Mock_AuthoredBlink_max_error_m": 0.0
+      }
+    }
+  ],
+  "rig_rest_preserved": true,
+  "rig_bone_count": 38,
+  "glb_sha256": "1894268e9bb9ade07aac59a2ec67253e0d365c09f5e6e3ef60a96db6876056d1",
+  "blend_sha256": "c376403bea17d20a0a1af23ef24b6ffd9e2892a231ce69b5845fc771a9fe0496",
+  "preflight": {
+    "schema": 1,
+    "asset_sha256": "1894268e9bb9ade07aac59a2ec67253e0d365c09f5e6e3ef60a96db6876056d1",
+    "checks_pass": true,
+    "native_loader_verified": false,
+    "native_cook_verified": false,
+    "visual_accepted": false,
+    "issues": [],
+    "inventory": {
+      "meshes": 44,
+      "nodes": 83,
+      "skins": 1,
+      "materials": 10,
+      "images": 1,
+      "primitives": 44,
+      "morph_bindings": 13,
+      "dynamic_or_unknown_morph_bindings": 1,
+      "authored_expression_bindings": 1,
+      "vertices": 13887,
+      "triangles": 22024
+    }
+  },
+  "uv0_correspondence": {
+    "version": 1,
+    "glb_sha256": "1894268e9bb9ade07aac59a2ec67253e0d365c09f5e6e3ef60a96db6876056d1",
+    "meshes": [
+      {
+        "source_object": "MOCK_source_hair_sphere",
+        "export_node": "Fate_MockAuthoringHair",
+        "material_role": "HairBase",
+        "canonical_material": "Fate_Hair_Base",
+        "neutral_geometry_sha256": "aad5a82390862220fd013454bb8bbc69884e26e3acff8493b79d8aa8748d0d4f",
+        "glb_node_index": 69,
+        "glb_mesh_index": 31,
+        "glb_primitive_index": 0,
+        "glb_material_index": 0,
+        "export_vertex_count": 480,
+        "export_triangle_count": 224,
+        "export_stream_sha256": "5115196775472f89c6f7ba5ea2db9527686ffe0c189bf3eb2ac5ec7294b7cea0",
+        "uv_layer": "UVMap",
+        "uv_topology_sha256": "3cd1c63baf3176eab2868a697070d5e72cdc6f9d38018b5847b0dfd99f462314",
+        "uv_stats": {
+          "vertices": 114,
+          "loops": 480,
+          "polygons": 128,
+          "uv_min": [
+            0.0,
+            0.0
+          ],
+          "uv_max": [
+            1.0,
+            1.0
+          ],
+          "uv_layer_index": 0,
+          "active_render_uv": true
+        },
+        "source_triangle_count": 224,
+        "source_corner_count": 672,
+        "split_source_vertex_count": 114,
+        "triangle_correspondence_sha256": "4fa2d878888ce14a3f7056bb02c44afc5e171df672b84b2a44252650d9aeeb90",
+        "status": "verified"
+      },
+      {
+        "source_object": "MOCK_source_skin_sphere",
+        "export_node": "Fate_MockAuthoringSkin",
+        "material_role": "HeadSkin",
+        "canonical_material": "Fate_Head_Skin",
+        "neutral_geometry_sha256": "aad5a82390862220fd013454bb8bbc69884e26e3acff8493b79d8aa8748d0d4f",
+        "glb_node_index": 70,
+        "glb_mesh_index": 32,
+        "glb_primitive_index": 0,
+        "glb_material_index": 6,
+        "export_vertex_count": 480,
+        "export_triangle_count": 224,
+        "export_stream_sha256": "5a05c609a0de75b9257309228b1f0d11d2430cb05de3da0045b0ff5ebfc6354d",
+        "uv_layer": "UVMap",
+        "uv_topology_sha256": "8c30f26227e5c37acf631f9a1170d98fca260977b019c07266a7073eee4b3e50",
+        "uv_stats": {
+          "vertices": 114,
+          "loops": 480,
+          "polygons": 128,
+          "uv_min": [
+            0.0,
+            0.0
+          ],
+          "uv_max": [
+            1.0,
+            1.0
+          ],
+          "uv_layer_index": 0,
+          "active_render_uv": true
+        },
+        "source_triangle_count": 224,
+        "source_corner_count": 672,
+        "split_source_vertex_count": 114,
+        "triangle_correspondence_sha256": "ce5aa88797f03f2fc8c36f9b83290681f702852ff9e5943e8633170710d6ec8e",
+        "status": "verified"
+      }
+    ]
+  }
+}

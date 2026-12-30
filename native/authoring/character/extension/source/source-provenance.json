@@ -3,7 +3,12 @@
   "studio_git_blob": "73d5f18488a1eec91ba74456debce986a2ce86b7",
   "pigment_git_blob": "67ac27ebe226362e84db61b3674dbb5341cd39d8",
   "repository_license": "MPL-2.0",
-  "extension_additions": ["local install wrapper", "manual readiness snapshot"],
+  "extension_additions": [
+    "local install wrapper",
+    "manual readiness snapshot",
+    "explicit geometry-only local workflow handoff panel"
+  ],
   "private_assets_included": false,
-  "runtime_signing": false
+  "runtime_signing": false,
+  "extension_version": "0.2.0"
 }

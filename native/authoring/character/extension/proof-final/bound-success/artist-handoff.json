@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "stage": "local_bound_geometry_handoff",
+  "staged_inputs": {
+    "schema": 1,
+    "scope": "bind geometry only; optional raw reviewed pigment draft copied unchanged; no sign/assembly/Cook/visual acceptance",
+    "input_files": {
+      "template": {
+        "name": "fate-original-body-v01.blend",
+        "sha256": "4a8a3ad2cf80d3c499366114948793553587bf3e141d8c730b5b3413dd699c7b",
+        "bytes": 2802860
+      },
+      "source": {
+        "name": "source.blend",
+        "sha256": "65ad10d714521306628a27cc28df2eabcb4390e2b49481cc8777c4b04d6e26df",
+        "bytes": 68494
+      },
+      "mapping": {
+        "name": "mapping.json",
+        "sha256": "5b6b887e05b066a8534a624e0418c0f670976a930b56b122881dfda0f8d4922d",
+        "bytes": 1357
+      },
+      "studio_receipt": {
+        "name": "studio-receipt.json",
+        "sha256": "cdbc865b472bb960fadb17ee45c4b4613610441d44704ca70ecf35da97b6b452",
+        "bytes": 485
+      }
+    },
+    "tool_files": {
+      "fate_artist_head_workflow.py": {
+        "name": "fate_artist_head_workflow.py",
+        "sha256": "0718099f836503eb966fde1bddad805a5ee59840a553d08ab6d12d08982e463b",
+        "bytes": 9953
+      },
+      "bind_original_dcc_head.py": {
+        "name": "bind_original_dcc_head.py",
+        "sha256": "3039ae57a44aec1967638997005e747d134ae657716ca96376e37e83e63ecd3a",
+        "bytes": 16251
+      },
+      "preflight_original_dcc_glb.py": {
+        "name": "preflight_original_dcc_glb.py",
+        "sha256": "3b1c70d82f571118a9ca36bc2db95cbf10c9b5a051510da73e890c5fa30313bd",
+        "bytes": 17702
+      },
+      "bind_original_dcc_expressions.py": {
+        "name": "bind_original_dcc_expressions.py",
+        "sha256": "3fd49c4df79f6e29acd72453da42cd5c617f6922490dda559231fb4d9f6fe33c",
+        "bytes": 4091
+      },
+      "prove_original_dcc_uv0.py": {
+        "name": "prove_original_dcc_uv0.py",
+        "sha256": "16ef7c5797aef5108d37604e2ef78c2276cecd1b234637a129e16b113ced8084",
+        "bytes": 7844
+      }
+    },
+    "mapped_nodes": {
+      "Fate_MockAuthoringHair": {
+        "source_object": "MOCK_source_hair_sphere",
+        "role": "HairBase"
+      },
+      "Fate_MockAuthoringSkin": {
+        "source_object": "MOCK_source_skin_sphere",
+        "role": "HeadSkin"
+      }
+    },
+    "pigment_draft": {
+      "present": true,
+      "manifest_sha256": "7284d883a6aaf8b462fc63422bc1a1eec1619455e846aea2913159d5f9b7b174",
+      "maps": [
+        {
+          "path": "maps/Fate_MockAuthoringHair__hair_band_draft.png",
+          "sha256": "2a94edf5b853692156708e9d1abd091464e6214e44257da1b337626f84830585",
+          "bytes": 2350,
+          "node": "Fate_MockAuthoringHair",
+          "role": "HairBase",
+          "semantic": "hair_band_draft",
+          "uv_layer": "UVMap",
+          "uv_topology_sha256": "3cd1c63baf3176eab2868a697070d5e72cdc6f9d38018b5847b0dfd99f462314",
+          "reviewed_neutral_geometry_sha256": "aad5a82390862220fd013454bb8bbc69884e26e3acff8493b79d8aa8748d0d4f",
+          "reviewed_rgba_pixel_sha256": "81152fbf0cf95dbb68a30d4f5b4612cff30f89ee69bceda8dd799b08f43fbac0"
+        },
+        {
+          "path": "maps/Fate_MockAuthoringSkin__base_color.png",
+          "sha256": "59710b77f84ef6de29c7e90b9b8909d70852c73fd6038f4b02d6d472a7a4e5b0",
+          "bytes": 21871,
+          "node": "Fate_MockAuthoringSkin",
+          "role": "HeadSkin",
+          "semantic": "base_color",
+          "uv_layer": "UVMap",
+          "uv_topology_sha256": "8c30f26227e5c37acf631f9a1170d98fca260977b019c07266a7073eee4b3e50",
+          "reviewed_neutral_geometry_sha256": "aad5a82390862220fd013454bb8bbc69884e26e3acff8493b79d8aa8748d0d4f",
+          "reviewed_rgba_pixel_sha256": "e5798fd95707279b31a2942141cca282091252e9e1d89090189454b62d99309f"
+        },
+        {
+          "path": "maps/Fate_MockAuthoringSkin__face_threshold_draft.png",
+          "sha256": "97bc7b53a2cd62935d2086ff35ad88d395554b539007a1d595ffed6055299db4",
+          "bytes": 573,
+          "node": "Fate_MockAuthoringSkin",
+          "role": "HeadSkin",
+          "semantic": "face_threshold_draft",
+          "uv_layer": "UVMap",
+          "uv_topology_sha256": "8c30f26227e5c37acf631f9a1170d98fca260977b019c07266a7073eee4b3e50",
+          "reviewed_neutral_geometry_sha256": "aad5a82390862220fd013454bb8bbc69884e26e3acff8493b79d8aa8748d0d4f",
+          "reviewed_rgba_pixel_sha256": "a6f7fd8bd3b220e14eb078e18ca4e45c57903e5a10d46c84632f240f67a11e78"
+        }
+      ],
+      "used_for_geometry_binding": false,
+      "semantic_assembly_performed": false,
+      "bound_uv0_verified_for_pigment": false,
+      "signed_runtime_materials": false
+    },
+    "threads": 2,
+    "output_folder_name": "bound-success",
+    "visual_accepted": false,
+    "native_loader_verified": false,
+    "native_cook_verified": false,
+    "signed_project_created": false
+  },
+  "invocation": {
+    "launcher": "separate Blender bundled Python with fixed runpy dispatch, no shell",
+    "subcommand": "bind",
+    "selected_tool_sha256": "0718099f836503eb966fde1bddad805a5ee59840a553d08ab6d12d08982e463b",
+    "threads": 2,
+    "arguments": [
+      "--template-blend",
+      "verified template snapshot",
+      "--studio-export",
+      "verified Studio snapshot",
+      "--output",
+      "new isolated bound directory"
+    ],
+    "review_or_cook_invoked": false
+  },
+  "result": {
+    "workflow_sha256": "2737e53e27faead9233254717a3dfcc8f59e6d7a824462bfae5d5b148b1c4efd",
+    "binder_receipt_sha256": "952a34e2d13f9d1f8379fc02693c3df83cef81359095112e07f65a64301135c0",
+    "bound_glb_sha256": "1894268e9bb9ade07aac59a2ec67253e0d365c09f5e6e3ef60a96db6876056d1",
+    "bound_blend_sha256": "c376403bea17d20a0a1af23ef24b6ffd9e2892a231ce69b5845fc771a9fe0496",
+    "pigment_drafts_copied": 3,
+    "rig_rest_preserved": true,
+    "binder_preflight_pass": true,
+    "binder_uv0_correspondence": {
+      "receipt_field": "uv0_correspondence",
+      "verified_rows": 2,
+      "unverified_rows": 0,
+      "no_source_uv_rows": 0,
+      "pigment_uv_binding_verified": false
+    }
+  },
+  "native_loader_verified": false,
+  "native_cook_verified": false,
+  "signed_project_created": false,
+  "signed_runtime_materials": false,
+  "pigment_semantic_assembly_performed": false,
+  "visual_accepted": false,
+  "redistribution": false
+}

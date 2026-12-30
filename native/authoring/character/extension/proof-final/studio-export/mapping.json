@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "meshes": [
+    {
+      "source_object": "MOCK_source_hair_sphere",
+      "export_node": "Fate_MockAuthoringHair",
+      "replace_existing": false,
+      "material_role": "HairBase",
+      "source_to_head_rest": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.07000000029802322
+        ],
+        [
+          0.0,
+          0.0,
+          1.0000001192092896,
+          0.07500004768371582
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "source_object": "MOCK_source_skin_sphere",
+      "export_node": "Fate_MockAuthoringSkin",
+      "replace_existing": false,
+      "material_role": "HeadSkin",
+      "source_to_head_rest": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          -0.07000000029802322
+        ],
+        [
+          0.0,
+          0.0,
+          1.0000001192092896,
+          0.07500004768371582
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  ],
+  "expressions": {
+    "blink": [
+      {
+        "node": "Fate_MockAuthoringSkin",
+        "authored_target": "Mock_AuthoredBlink"
+      }
+    ]
+  }
+}

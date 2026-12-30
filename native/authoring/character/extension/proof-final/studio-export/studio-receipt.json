@@ -1,0 +1,13 @@
+{
+  "geometry_only": true,
+  "production_approved": false,
+  "runtime_bound": false,
+  "target_template": "fate-original-body-v01.blend",
+  "target_template_sha256": "4a8a3ad2cf80d3c499366114948793553587bf3e141d8c730b5b3413dd699c7b",
+  "mesh_sources": [
+    "MOCK_source_hair_sphere",
+    "MOCK_source_skin_sphere"
+  ],
+  "private_reference_in_export": false,
+  "coordinate_contract": "artist world = template armature local meters; source mesh local -> actual Fate_Head rest local"
+}

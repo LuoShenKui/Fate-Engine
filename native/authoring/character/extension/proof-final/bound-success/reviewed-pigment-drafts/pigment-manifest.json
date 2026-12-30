@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "kind": "artist_pigment_draft_bundle",
+  "signed_runtime_materials": false,
+  "runtime_accepted": false,
+  "artist_attestation_scope": "Artist explicitly attested original/approved rights; tool blocks known guide identity, exact byte file and decoded pixel matches, not a copyright detector or transformed-derivative detector. Review confirms current map pixels/UV alignment, not overall character appearance.",
+  "geometry_bridge_unchanged": true,
+  "uv_contract": "Named finite source UV layer [0,1]; fingerprint exact source vertex/loop/polygon indices and float UVs. Future verified binder must translate to UV0 and signed material semantics; no implicit UV0 conversion.",
+  "semantic_contract": "Base color is sRGB RGBA. Raw scalar masks are linear draft author maps. Face threshold/protection/painted-shadow require separate signed channel assembly. Hair band needs signed profile mapping. Surface ink raw mask is not a signed distance field.",
+  "maps": [
+    {
+      "source_object": "MOCK_source_hair_sphere",
+      "export_node": "Fate_MockAuthoringHair",
+      "material_role": "HairBase",
+      "uv_layer": "UVMap",
+      "uv_topology_sha256": "3cd1c63baf3176eab2868a697070d5e72cdc6f9d38018b5847b0dfd99f462314",
+      "uv_stats": {
+        "vertices": 114,
+        "loops": 480,
+        "polygons": 128,
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "uv_layer_index": 0,
+        "active_render_uv": true
+      },
+      "reviewed_neutral_geometry_sha256": "aad5a82390862220fd013454bb8bbc69884e26e3acff8493b79d8aa8748d0d4f",
+      "map_semantic": "hair_band_draft",
+      "colorspace": "linear",
+      "channels": "scalar Gray8 opaque",
+      "width": 128,
+      "height": 128,
+      "path": "maps/Fate_MockAuthoringHair__hair_band_draft.png",
+      "sha256": "2a94edf5b853692156708e9d1abd091464e6214e44257da1b337626f84830585",
+      "reviewed_rgba_pixel_sha256": "81152fbf0cf95dbb68a30d4f5b4612cff30f89ee69bceda8dd799b08f43fbac0",
+      "origin": "original_blank_blender_canvas",
+      "origin_file_sha256": null,
+      "origin_rgba_pixel_sha256": "9ff864a390529b223e7827db64d0baa7a2e92d1ea3813f9fed07771be5e7c61e",
+      "artist_label": "Synthetic Sample",
+      "origin_note": "Original synthetic sample geometry map",
+      "created_utc": "2026-12-30T18:34:10.929656+00:00",
+      "review_note": "Current synthetic sample pixels and UV reviewed",
+      "reviewed_utc": "2026-12-30T18:34:10.933522+00:00"
+    },
+    {
+      "source_object": "MOCK_source_skin_sphere",
+      "export_node": "Fate_MockAuthoringSkin",
+      "material_role": "HeadSkin",
+      "uv_layer": "UVMap",
+      "uv_topology_sha256": "8c30f26227e5c37acf631f9a1170d98fca260977b019c07266a7073eee4b3e50",
+      "uv_stats": {
+        "vertices": 114,
+        "loops": 480,
+        "polygons": 128,
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "uv_layer_index": 0,
+        "active_render_uv": true
+      },
+      "reviewed_neutral_geometry_sha256": "aad5a82390862220fd013454bb8bbc69884e26e3acff8493b79d8aa8748d0d4f",
+      "map_semantic": "base_color",
+      "colorspace": "sRGB",
+      "channels": "RGBA8",
+      "width": 128,
+      "height": 128,
+      "path": "maps/Fate_MockAuthoringSkin__base_color.png",
+      "sha256": "59710b77f84ef6de29c7e90b9b8909d70852c73fd6038f4b02d6d472a7a4e5b0",
+      "reviewed_rgba_pixel_sha256": "e5798fd95707279b31a2942141cca282091252e9e1d89090189454b62d99309f",
+      "origin": "original_blank_blender_canvas",
+      "origin_file_sha256": null,
+      "origin_rgba_pixel_sha256": "35cb605edbe499a65cbb18a3184adee19c4bb5e9a1ffd7587ae5ad541523bd80",
+      "artist_label": "Synthetic Sample",
+      "origin_note": "Original synthetic sample geometry map",
+      "created_utc": "2026-12-30T18:34:10.908941+00:00",
+      "review_note": "Current synthetic sample pixels and UV reviewed",
+      "reviewed_utc": "2026-12-30T18:34:10.916694+00:00"
+    },
+    {
+      "source_object": "MOCK_source_skin_sphere",
+      "export_node": "Fate_MockAuthoringSkin",
+      "material_role": "HeadSkin",
+      "uv_layer": "UVMap",
+      "uv_topology_sha256": "8c30f26227e5c37acf631f9a1170d98fca260977b019c07266a7073eee4b3e50",
+      "uv_stats": {
+        "vertices": 114,
+        "loops": 480,
+        "polygons": 128,
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "uv_layer_index": 0,
+        "active_render_uv": true
+      },
+      "reviewed_neutral_geometry_sha256": "aad5a82390862220fd013454bb8bbc69884e26e3acff8493b79d8aa8748d0d4f",
+      "map_semantic": "face_threshold_draft",
+      "colorspace": "linear",
+      "channels": "scalar Gray8 opaque",
+      "width": 128,
+      "height": 128,
+      "path": "maps/Fate_MockAuthoringSkin__face_threshold_draft.png",
+      "sha256": "97bc7b53a2cd62935d2086ff35ad88d395554b539007a1d595ffed6055299db4",
+      "reviewed_rgba_pixel_sha256": "a6f7fd8bd3b220e14eb078e18ca4e45c57903e5a10d46c84632f240f67a11e78",
+      "origin": "original_blank_blender_canvas",
+      "origin_file_sha256": null,
+      "origin_rgba_pixel_sha256": "9ff864a390529b223e7827db64d0baa7a2e92d1ea3813f9fed07771be5e7c61e",
+      "artist_label": "Synthetic Sample",
+      "origin_note": "Original synthetic sample geometry map",
+      "created_utc": "2026-12-30T18:34:10.921350+00:00",
+      "review_note": "Current synthetic sample pixels and UV reviewed",
+      "reviewed_utc": "2026-12-30T18:34:10.924508+00:00"
+    }
+  ]
+}

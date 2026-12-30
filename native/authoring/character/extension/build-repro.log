@@ -1,0 +1,5 @@
+building: fate_authoring-0.2.0.zip
+complete
+created: "/tmp/fate-restart-art/handoff/build-repro/fate_authoring-0.2.0.zip", 40392
+Success parsing TOML in "/tmp/fate-restart-art/handoff/build-repro/fate_authoring-0.2.0.zip"
+SHA256 c4936142a562db85384f447f45f8cd2263f70a3589cfd14460058836f56fd712 /tmp/fate-restart-art/handoff/build-repro/fate_authoring-0.2.0.zip

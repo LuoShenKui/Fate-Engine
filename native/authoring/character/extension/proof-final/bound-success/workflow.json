@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "stage": "bound_geometry",
+  "source_sha256": "65ad10d714521306628a27cc28df2eabcb4390e2b49481cc8777c4b04d6e26df",
+  "mapping_sha256": "5b6b887e05b066a8534a624e0418c0f670976a930b56b122881dfda0f8d4922d",
+  "template_sha256": "4a8a3ad2cf80d3c499366114948793553587bf3e141d8c730b5b3413dd699c7b",
+  "studio_receipt_sha256": "cdbc865b472bb960fadb17ee45c4b4613610441d44704ca70ecf35da97b6b452",
+  "bound_glb_sha256": "1894268e9bb9ade07aac59a2ec67253e0d365c09f5e6e3ef60a96db6876056d1",
+  "bound_blend_sha256": "c376403bea17d20a0a1af23ef24b6ffd9e2892a231ce69b5845fc771a9fe0496",
+  "bridge_receipt_sha256": "952a34e2d13f9d1f8379fc02693c3df83cef81359095112e07f65a64301135c0",
+  "native_loader_verified": false,
+  "native_cook_verified": false,
+  "visual_accepted": false,
+  "signed_project_created": false,
+  "redistribution": false
+}

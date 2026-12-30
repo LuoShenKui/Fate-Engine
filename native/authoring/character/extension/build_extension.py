@@ -18,9 +18,9 @@ if not a.license.read_text().startswith('Mozilla Public License Version 2.0'):ra
 a.output.mkdir(parents=True,exist_ok=False)
 with tempfile.TemporaryDirectory() as d:
  root=Path(d)/'fate_authoring';root.mkdir()
- for f in ('blender_manifest.toml','__init__.py','readiness.py','README.md','source-provenance.json'):shutil.copy2(a.template_dir/f,root/f)
+ for f in ('blender_manifest.toml','__init__.py','readiness.py','README.md','source-provenance.json','handoff.py'):shutil.copy2(a.template_dir/f,root/f)
  for src,dst in [(a.studio,'fate_technical_art_studio.py'),(a.pigment,'fate_artist_pigment.py'),(a.license,'LICENSE')]:shutil.copy2(src,root/dst)
  subprocess.run([a.blender,'--command','extension','build','--source-dir',str(root),'--output-dir',str(a.output)],check=True)
- zipfile=a.output/'fate_authoring-0.1.0.zip'
+ zipfile=a.output/'fate_authoring-0.2.0.zip'
  subprocess.run([a.blender,'--command','extension','validate',str(zipfile)],check=True)
  print('SHA256',hashlib.sha256(zipfile.read_bytes()).hexdigest(),zipfile)
