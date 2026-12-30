@@ -1,0 +1,36 @@
+{
+  "scope": "exact independently recreated original fullrun\u2192Grip2 digit recipe\u2192V04b IP support topology, source library bytes differ but geometry/UV/morph/weights and explicit original B05 lineage maps exact; actual selected route and rejected diagnostic replay",
+  "author_source_sha256": "d69d29f80154bd5eef0462f54cde064a113017bb860a629867dc6c17efbb9b73",
+  "first_source_grip2_private_sha256": "27b6dcd4adbfeceea542e9d53b305929759f5060b74d8d98e63b9724e93e9f72",
+  "replay_source_grip2_private_sha256": "a708c6f0afaf6f605bf65c1a1625e1c26a85a90ff71461b21bf9c35d2b9b9542",
+  "first_grip2_recipe_sha256": "f5ee96a9af5201b3e6b9bb604c50be1b287357e7b18cdf9413b559aacafdd349",
+  "replayed_grip2_recipe_sha256": "f5ee96a9af5201b3e6b9bb604c50be1b287357e7b18cdf9413b559aacafdd349",
+  "grip2_recipe_byte_exact": true,
+  "source_v03_stream_digests": {
+    "positions_sha256": "bd842531d00f0ffbf106df3e1f8f25d14754987a64f8765b8f14784597d8c35c",
+    "faces_sha256": "ad368e0aa3b26acf2fee696f86a9b42bfab922755b8e1486245462d525c95912",
+    "uv_corner_sha256": "7619b4d477365da39b299ca1d8ea767f6b27a86dbd31579857cce0c65ce96b7f",
+    "shape_key_positions_sha256": "68103fa3f3be7bb8fece0b1c771c9248a550d8130b5b93e673f0094ff33d74b4",
+    "all_weight_rows_sha256": "f757a38dd1b3f0308a0931a0765e9a8b545de4f2965a410943cf191f9057df0a",
+    "rig_rest_signature": "01064a0fd465ced21f5a2106e46ac29c9e07d95cfb8299b5842815865ffffdd0"
+  },
+  "candidate_v04b_stream_digests": {
+    "positions_sha256": "ff00bcab5d382b7ec84e88922db3392443fdf80fa8137d76e89caef4af48a090",
+    "faces_sha256": "b35f4c19b944bfa76e9959805fc357c7ed35193a53ef1ffa634b1a572e8fcdd8",
+    "uv_corner_sha256": "37d924747c3ec9ce7b51f661932eb0f742d6cfcafeeefa3684198072241b1609",
+    "shape_key_positions_sha256": "34bec85d6f2c50afad79e434b2fcde5a17a9a97a7a24985555789566412556ad",
+    "all_weight_rows_sha256": "d41e8cc34afc8d3de617768cf77fa618831c103ea8654dda7808b1b5dc8894cd",
+    "rig_rest_signature": "01064a0fd465ced21f5a2106e46ac29c9e07d95cfb8299b5842815865ffffdd0"
+  },
+  "old_source_binary_hash_excluded_from_exact_semantic_map_comparison": true,
+  "direct_and_composed_map_exact": true,
+  "composed_original_B05_vertex_rows": 516,
+  "composed_original_B05_face_rows": 3100,
+  "composed_generated_weight_rows": 924,
+  "selected_original_and_grip2_strict_both_runs": true,
+  "grip1_rejected_both_runs": true,
+  "aggregate_all_routes_pass": false,
+  "private_candidate_sha256": "ee819bdb2932eb1601051ec7acb2075b14f5498931cabb2c80a577ab02b294fb",
+  "native_admitted": false,
+  "visual_accepted": false
+}
