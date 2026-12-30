@@ -1,0 +1,17 @@
+{
+  "scope": "independent actual Blender C pattern replay from separately reconstructed V04b source; geometry/UV/weights/morph correspondence exact except provenance SHA, exact strict failure counts and contact pairs",
+  "original_source_recipe_sha256": "25302e71bc08621c3773c6b6056579bf453ab33c7baf7a7102af43d12dec261c",
+  "replay_source_recipe_sha256": "484438e52576b535622a3b06e5e37d2d0de9d562f50893b6a735540901e7521d",
+  "original_upstream_map_sha256": "8bcd6248aa23c160a84802e3c33631c8be89adad57e7884c2db467a978486de8",
+  "replay_upstream_map_sha256": "a501b7bc46dfd2a6a5408b6b4206025c1e3ded8841e44ed71490613d98ff29be",
+  "source_recipe_all_fields_equal_except_upstream_map_provenance": true,
+  "actual_all70_body_geometry_and_contact_fields_exact": true,
+  "actual_shirt_gate_counts_and_inverse_triangle_IDs_exact": true,
+  "shirt_min_orientation_float_replay_max_abs_error": 8.940696716308594e-08,
+  "shirt_inverse_orientation_float_replay_max_abs_error": 0,
+  "original_actual_receipt_sha256": "29926ad8623e827f76d6febd3747bfcdce704e76aa11b1bab45d351bfeb73469",
+  "replay_actual_receipt_sha256": "faeb3381c1dbb1b885e36e5c190b28fab0a47c19a61a24b27dee409351876dc0",
+  "actual_contact_failure_preserved": true,
+  "native_admitted": false,
+  "visual_accepted": false
+}

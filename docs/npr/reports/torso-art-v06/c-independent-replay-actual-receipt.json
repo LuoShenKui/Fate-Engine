@@ -1,0 +1,5547 @@
+{
+  "source_body_basis_uv_topology_weights_old_morphs_exact": true,
+  "body_rest_sculpt_min_orientation_vs_original": 0.9648116379976273,
+  "body_rest_sculpt_min_area_ratio_vs_original": 0.7235852069417268,
+  "garment_boundary_loops": [
+    {
+      "vertices": 40,
+      "roles": {
+        "Hem": 40
+      }
+    },
+    {
+      "vertices": 40,
+      "roles": {
+        "OpenNeckline": 40
+      }
+    },
+    {
+      "vertices": 18,
+      "roles": {
+        "Cuff": 18
+      }
+    },
+    {
+      "vertices": 18,
+      "roles": {
+        "Cuff": 18
+      }
+    }
+  ],
+  "scope": "actual original V04b independent shoulder and artist sewn panel open-neck gusset blouse DCC draft; no native Physics/Cook/art acceptance",
+  "source_body_stream_digests": {
+    "positions_sha256": "ff00bcab5d382b7ec84e88922db3392443fdf80fa8137d76e89caef4af48a090",
+    "faces_sha256": "b35f4c19b944bfa76e9959805fc357c7ed35193a53ef1ffa634b1a572e8fcdd8",
+    "uv_corner_sha256": "37d924747c3ec9ce7b51f661932eb0f742d6cfcafeeefa3684198072241b1609",
+    "shape_key_positions_sha256": "34bec85d6f2c50afad79e434b2fcde5a17a9a97a7a24985555789566412556ad",
+    "all_weight_rows_sha256": "d41e8cc34afc8d3de617768cf77fa618831c103ea8654dda7808b1b5dc8894cd",
+    "rig_rest_signature": "01064a0fd465ced21f5a2106e46ac29c9e07d95cfb8299b5842815865ffffdd0"
+  },
+  "source_private_sha256": "82b598675a354504b984d8f45db060023ce592365d2966fa88f123156b4b1aca",
+  "source_recipe_sha256": "484438e52576b535622a3b06e5e37d2d0de9d562f50893b6a735540901e7521d",
+  "body_sculpt_vertices": 222,
+  "body_sculpt_max_m": 0.02008239142116544,
+  "garment_vertices": 488,
+  "garment_triangles": 864,
+  "boundary_roles": {
+    "Hem": 40,
+    "OpenNeckline": 40,
+    "Cuff": 36
+  },
+  "old_apparel_retained_hidden_in_candidate": [
+    "Fate_Original_Tailored_Vest_KeyposeDraft",
+    "Fate_Original_Collar_-1_KeyposeDraft",
+    "Fate_Original_Bow_-1_KeyposeDraft",
+    "Fate_Original_Bow_Tail_-1_KeyposeDraft",
+    "Fate_Original_Collar_1_KeyposeDraft",
+    "Fate_Original_Bow_1_KeyposeDraft",
+    "Fate_Original_Bow_Tail_1_KeyposeDraft",
+    "Fate_Original_Bow_Knot_KeyposeDraft"
+  ],
+  "old_source_unchanged": true,
+  "strict_allbody_shirt_66_and_endpoints_pass": false,
+  "native_admitted": false,
+  "visual_accepted": false,
+  "samples": [
+    {
+      "tag": "neutral",
+      "sample": 0,
+      "identity": null,
+      "pose_sha256": "d199e0d408375dc4fb1d3e954716f070699244c4d4c1dbb16c6fe9cda262f9ac",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.9999998267740011,
+        "min_area_ratio": 0.9999785321223637
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.9999998267740011,
+        "min_area_ratio": 0.9999785321223637
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.9999998807907104,
+        "min_area_ratio": 0.9999998068277182
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 0,
+      "identity": null,
+      "pose_sha256": "10dc1de15fd877ca6b1168fef30e7b9454165a71a60ec41b9934801cfaaf02ca",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.6515596657991409,
+        "min_area_ratio": 0.2530586331452534
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.6515596657991409,
+        "min_area_ratio": 0.2530586331452534
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.11162559688091278,
+        "min_area_ratio": 0.2526491167640118
+      },
+      "shirt_body_pairs": 30,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          768,
+          4773
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          769,
+          4834
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 1,
+      "identity": null,
+      "pose_sha256": "846767aafcbbf558b0ef5221164a470776b29089ac55285fca1162aed0f6addc",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.545772681478411,
+        "min_area_ratio": 0.19645949390790937
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.545772681478411,
+        "min_area_ratio": 0.19645949390790937
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.18740329146385193,
+        "min_area_ratio": 0.2931734587764879
+      },
+      "shirt_body_pairs": 24,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4777
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          769,
+          4834
+        ],
+        [
+          769,
+          4832
+        ],
+        [
+          769,
+          4835
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4781
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 2,
+      "identity": null,
+      "pose_sha256": "1722a90e27715051dddf3f6ca916b47206849c76a11048c5a52c90c11ae98e9e",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.24848710233345628,
+        "min_area_ratio": 0.16288950503543556
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.24848710233345628,
+        "min_area_ratio": 0.16288950503543556
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.26931358873844147,
+        "min_area_ratio": 0.33749798062550024
+      },
+      "shirt_body_pairs": 18,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          769,
+          4780
+        ],
+        [
+          769,
+          4777
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          771,
+          4784
+        ],
+        [
+          771,
+          4789
+        ],
+        [
+          771,
+          4837
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 3,
+      "identity": null,
+      "pose_sha256": "0bcc77978e42e9e30a8650fa2caef9d3bbedff49b1ac3a89cf95536f0485c69e",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.32023367285728455,
+        "min_area_ratio": 0.16713934498710312
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.32023367285728455,
+        "min_area_ratio": 0.16713934498710312
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3820972442626953,
+        "min_area_ratio": 0.40467671776981673
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 4,
+      "identity": null,
+      "pose_sha256": "94812b7b69a75bafe0051d0088e29969808bb46636eac1dbd2706372187c057f",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.29687271686270833,
+        "min_area_ratio": 0.17186852949168335
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.29687271686270833,
+        "min_area_ratio": 0.17186852949168335
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.503598690032959,
+        "min_area_ratio": 0.4734794908454015
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 5,
+      "identity": null,
+      "pose_sha256": "839498226a16991d79160f90256d83fe8d95536b0ceac4c0615ff5852a237f31",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.28026788122951984,
+        "min_area_ratio": 0.18399701174606783
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.28026788122951984,
+        "min_area_ratio": 0.18399701174606783
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.6484461277723312,
+        "min_area_ratio": 0.5517715709190745
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 6,
+      "identity": null,
+      "pose_sha256": "fc4e872a5ad8f2ef536a74083c47084afbf5df469d2591011f45452f3978d6ae",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2637107912451029,
+        "min_area_ratio": 0.19723637856347365
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2637107912451029,
+        "min_area_ratio": 0.19723637856347365
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.7827744483947754,
+        "min_area_ratio": 0.6300262027286507
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 7,
+      "identity": null,
+      "pose_sha256": "08c96fe012fd8d70b6d7251fdb50adc9063964805b58a5395306facf6383cdb8",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23446078691631556,
+        "min_area_ratio": 0.24097889285078933
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23446078691631556,
+        "min_area_ratio": 0.24097889285078933
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.7511831359006464,
+        "min_area_ratio": 0.5638797069399151
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 8,
+      "identity": null,
+      "pose_sha256": "30afeafe60d2d8ae809a4b9feef0a2d3546e218ec6bbdfd104a8f83d131c1740",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.20553204603493214,
+        "min_area_ratio": 0.29207740518776903
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.20553204603493214,
+        "min_area_ratio": 0.29207740518776903
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.5994307638611645,
+        "min_area_ratio": 0.4439988791862063
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 9,
+      "identity": null,
+      "pose_sha256": "53f554921e6f89e9c37e216f9b524962d6a42119bfe32b3dd4cb2c4ab08efbf2",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23358799889683723,
+        "min_area_ratio": 0.2832223346439456
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23358799889683723,
+        "min_area_ratio": 0.2832223346439456
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.4599221965763718,
+        "min_area_ratio": 0.3799320903045052
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 10,
+      "identity": null,
+      "pose_sha256": "c2d5df7287f8805f196b4e26bf61395fd490a003ce95726383fe14b251c89342",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2620624825358391,
+        "min_area_ratio": 0.2742202527804012
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2620624825358391,
+        "min_area_ratio": 0.2742202527804012
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2598697745706886,
+        "min_area_ratio": 0.3241417843267585
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 11,
+      "identity": null,
+      "pose_sha256": "4ba4f832c07f2b04cc16ba54888f286eccca0bf784d97a57aac9c29a19cdceeb",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3234333014115691,
+        "min_area_ratio": 0.2646385075348169
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3234333014115691,
+        "min_area_ratio": 0.2646385075348169
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.005003230180591345,
+        "min_area_ratio": 0.284053539230746
+      },
+      "shirt_body_pairs": 14,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3520
+        ],
+        [
+          683,
+          3521
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 12,
+      "identity": null,
+      "pose_sha256": "c561d18a330170cc9a2ec9240c2e1f85df8725aa12daba2bfd1cd75a211dff80",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.38292389454727527,
+        "min_area_ratio": 0.2549995658607959
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.38292389454727527,
+        "min_area_ratio": 0.2549995658607959
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 1,
+        "inverse_first": [
+          [
+            514,
+            514,
+            -0.3049432383850217
+          ]
+        ],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": -0.3049432383850217,
+        "min_area_ratio": 0.2622382876147944
+      },
+      "shirt_body_pairs": 16,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3520
+        ],
+        [
+          718,
+          3550
+        ],
+        [
+          718,
+          3520
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 13,
+      "identity": null,
+      "pose_sha256": "12573842010b0e39a993b62416791fa7d2792b3f61208f045619913df6ebd9bb",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.5594593359855935,
+        "min_area_ratio": 0.25923839349578465
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.5594593359855935,
+        "min_area_ratio": 0.25923839349578465
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 1,
+        "inverse_first": [
+          [
+            514,
+            514,
+            -0.2544709579087794
+          ]
+        ],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": -0.2544709579087794,
+        "min_area_ratio": 0.25865786963513604
+      },
+      "shirt_body_pairs": 16,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3520
+        ],
+        [
+          718,
+          3550
+        ],
+        [
+          718,
+          3520
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 14,
+      "identity": null,
+      "pose_sha256": "a3344545825cc90ff0225f24e4013c578f5b970bbc401a9664c45032eab1395d",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.7048386009410024,
+        "min_area_ratio": 0.26347748053555076
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.7048386009410024,
+        "min_area_ratio": 0.26347748053555076
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 1,
+        "inverse_first": [
+          [
+            514,
+            514,
+            -0.20208256738260388
+          ]
+        ],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": -0.20208256738260388,
+        "min_area_ratio": 0.2556412252927484
+      },
+      "shirt_body_pairs": 16,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3520
+        ],
+        [
+          718,
+          3550
+        ],
+        [
+          718,
+          3521
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 15,
+      "identity": null,
+      "pose_sha256": "9a5fefa1c3a29cd1a143ba65515aececc3dd1492aeb9f9387731e173c23194cb",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.708737283013761,
+        "min_area_ratio": 0.26770713446428557
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.708737283013761,
+        "min_area_ratio": 0.26770713446428557
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 1,
+        "inverse_first": [
+          [
+            514,
+            514,
+            -0.1752789979800582
+          ]
+        ],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": -0.1752789979800582,
+        "min_area_ratio": 0.26471211638303405
+      },
+      "shirt_body_pairs": 16,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3520
+        ],
+        [
+          718,
+          3550
+        ],
+        [
+          718,
+          3521
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 16,
+      "identity": null,
+      "pose_sha256": "95cbc7cca70f2aeb15551625634df2c46d86c1f176b98e307c02a60cb7a88ccc",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.649559648707509,
+        "min_area_ratio": 0.25404800402627276
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.649559648707509,
+        "min_area_ratio": 0.25404800402627276
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 1,
+        "inverse_first": [
+          [
+            514,
+            514,
+            -0.15007372107356787
+          ]
+        ],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": -0.15007372107356787,
+        "min_area_ratio": 0.2737538478976514
+      },
+      "shirt_body_pairs": 16,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3520
+        ],
+        [
+          718,
+          3550
+        ],
+        [
+          718,
+          3520
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 17,
+      "identity": null,
+      "pose_sha256": "b35c55c9f113022f5c7fac4f7b2b865288dba0ba18bfade995d108dbd5e2eae3",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.5448392974212766,
+        "min_area_ratio": 0.1983022023116737
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.5448392974212766,
+        "min_area_ratio": 0.1983022023116737
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.09714950062334538,
+        "min_area_ratio": 0.2982539322493463
+      },
+      "shirt_body_pairs": 8,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 18,
+      "identity": null,
+      "pose_sha256": "711e34e57e52abd01b29a92b20a2702cad1e1ab1da7faeeafd5f771848b281df",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.24593788385391235,
+        "min_area_ratio": 0.1696022054926686
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.24593788385391235,
+        "min_area_ratio": 0.1696022054926686
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2988532814197242,
+        "min_area_ratio": 0.3344824277215226
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 19,
+      "identity": null,
+      "pose_sha256": "0e80978823ffbc33e1fd64712e2b386a798d1904361293754dc2d743a7084729",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.32532663084566593,
+        "min_area_ratio": 0.1723735840168463
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.32532663084566593,
+        "min_area_ratio": 0.1723735840168463
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.5112332641147077,
+        "min_area_ratio": 0.39418031351732
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 20,
+      "identity": null,
+      "pose_sha256": "9d3aca8385ecfcadd139e5e7b4e59ab02128b760ad9d5591b7326f25ec9c855a",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3008365669447812,
+        "min_area_ratio": 0.1755113253449838
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3008365669447812,
+        "min_area_ratio": 0.1755113253449838
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.6544372132048011,
+        "min_area_ratio": 0.4641557471368688
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 21,
+      "identity": null,
+      "pose_sha256": "528ad36f1ff112c71110f8d991035f9646d5353010369db2bb702274f0add1a2",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.28464538184925914,
+        "min_area_ratio": 0.18457512580139293
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.28464538184925914,
+        "min_area_ratio": 0.18457512580139293
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.7591643230989575,
+        "min_area_ratio": 0.5533507692607814
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 22,
+      "identity": null,
+      "pose_sha256": "e70c30435c9b284e232381631eeaa317bf6f834438647e7eeadf8b2a3a3fd0c3",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.26854194633779116,
+        "min_area_ratio": 0.197924412500716
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.26854194633779116,
+        "min_area_ratio": 0.197924412500716
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.830654033459723,
+        "min_area_ratio": 0.6454560754234681
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 23,
+      "identity": null,
+      "pose_sha256": "bc3e28374dcd94c2019dde22d14928292949beb457c82efbaf89bae9f7d887f1",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2401617604191415,
+        "min_area_ratio": 0.24165298055927004
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2401617604191415,
+        "min_area_ratio": 0.24165298055927004
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.6682482063770294,
+        "min_area_ratio": 0.5526867058762431
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 24,
+      "identity": null,
+      "pose_sha256": "9c02377ff742ae2a767c36b02df3cac5a939a47d1d6790dc76f8a684bb14429a",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2121639175747987,
+        "min_area_ratio": 0.28618751219703353
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2121639175747987,
+        "min_area_ratio": 0.28618751219703353
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.4691935181617737,
+        "min_area_ratio": 0.4469663823306379
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 25,
+      "identity": null,
+      "pose_sha256": "648c09beee7794a73710e2c88417bb91469117086e2f90f0a54d38a6effcf71b",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23939766493276693,
+        "min_area_ratio": 0.2773648779883057
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23939766493276693,
+        "min_area_ratio": 0.2773648779883057
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3544771075248718,
+        "min_area_ratio": 0.386326108552885
+      },
+      "shirt_body_pairs": 6,
+      "shirt_body_pairs_first": [
+        [
+          769,
+          4780
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          768,
+          4785
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 26,
+      "identity": null,
+      "pose_sha256": "6ca5c5204fe6a6e2ae883a7860165a8e465fe032d67bca3c88771a17b51e2827",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2669686174267554,
+        "min_area_ratio": 0.26845559523541046
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2669686174267554,
+        "min_area_ratio": 0.26845559523541046
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.24751372635364532,
+        "min_area_ratio": 0.3278387311359423
+      },
+      "shirt_body_pairs": 20,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4777
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          769,
+          4780
+        ],
+        [
+          771,
+          4784
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 27,
+      "identity": null,
+      "pose_sha256": "4bfcc2b70ebfdd0c6acc4d443f57e1f1849f75c0e210c477e5073310413602e2",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3262568383179314,
+        "min_area_ratio": 0.258938936567091
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3262568383179314,
+        "min_area_ratio": 0.258938936567091
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.15197910368442535,
+        "min_area_ratio": 0.2775825304662015
+      },
+      "shirt_body_pairs": 26,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          769,
+          4834
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4777
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 28,
+      "identity": null,
+      "pose_sha256": "ec49fe732229eaa44034a7acf3a0fd52ee96eb5ca21688f2cba6d432806ca999",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.38641730044037104,
+        "min_area_ratio": 0.24941044081174224
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.38641730044037104,
+        "min_area_ratio": 0.24941044081174224
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.06526537239551544,
+        "min_area_ratio": 0.23419238286191774
+      },
+      "shirt_body_pairs": 40,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          767,
+          4772
+        ],
+        [
+          767,
+          4777
+        ],
+        [
+          766,
+          4772
+        ],
+        [
+          766,
+          4777
+        ],
+        [
+          768,
+          4771
+        ],
+        [
+          768,
+          4770
+        ],
+        [
+          768,
+          4774
+        ],
+        [
+          768,
+          4768
+        ],
+        [
+          768,
+          4775
+        ],
+        [
+          768,
+          4779
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4785
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 29,
+      "identity": null,
+      "pose_sha256": "f36b41ac249bb5313b3b9ee623575136e34a7f35518a68de9cca25ec110c2939",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.5612206118030372,
+        "min_area_ratio": 0.2536473702597366
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.5612206118030372,
+        "min_area_ratio": 0.2536473702597366
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.07147962599992752,
+        "min_area_ratio": 0.24334002166887758
+      },
+      "shirt_body_pairs": 36,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          768,
+          4779
+        ],
+        [
+          768,
+          4774
+        ],
+        [
+          768,
+          4770
+        ],
+        [
+          768,
+          4771
+        ],
+        [
+          768,
+          4775
+        ],
+        [
+          768,
+          4768
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4773
+        ],
+        [
+          768,
+          4834
+        ],
+        [
+          769,
+          4768
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 30,
+      "identity": null,
+      "pose_sha256": "3f24421d9e9c98f252687007414aa529a9361f6f76bb3dd1ded6400f844ee179",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.719915459189906,
+        "min_area_ratio": 0.25788622431130964
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.719915459189906,
+        "min_area_ratio": 0.25788622431130964
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.07786628603935242,
+        "min_area_ratio": 0.25260706916066916
+      },
+      "shirt_body_pairs": 36,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          769,
+          4768
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4773
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4834
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4777
+        ],
+        [
+          769,
+          4832
+        ],
+        [
+          768,
+          4774
+        ],
+        [
+          768,
+          4779
+        ],
+        [
+          768,
+          4770
+        ],
+        [
+          768,
+          4771
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 31,
+      "identity": null,
+      "pose_sha256": "f32d52fdf44a0a18c585cb7db27a6d655d1e8cac2b4e0a2486cfa0fd1e1f535a",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.7354774499176528,
+        "min_area_ratio": 0.2621119488897241
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.7354774499176528,
+        "min_area_ratio": 0.2621119488897241
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.09471575170755386,
+        "min_area_ratio": 0.2524679776501003
+      },
+      "shirt_body_pairs": 32,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          769,
+          4773
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4777
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4834
+        ],
+        [
+          769,
+          4832
+        ],
+        [
+          768,
+          4770
+        ],
+        [
+          768,
+          4774
+        ],
+        [
+          768,
+          4775
+        ],
+        [
+          768,
+          4779
+        ],
+        [
+          768,
+          4771
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "fullrun",
+      "sample": 32,
+      "identity": null,
+      "pose_sha256": "10dc1de15fd877ca6b1168fef30e7b9454165a71a60ec41b9934801cfaaf02ca",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.6515596657991409,
+        "min_area_ratio": 0.2530586331452534
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.6515596657991409,
+        "min_area_ratio": 0.2530586331452534
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.11162559688091278,
+        "min_area_ratio": 0.2526491167640118
+      },
+      "shirt_body_pairs": 30,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          768,
+          4773
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          769,
+          4834
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 0,
+      "identity": null,
+      "pose_sha256": "99f1f157d9056c1b85f9e5dd05e7d1ea946ef30b00ad419b96ed3c2224ac9579",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42366800643503666,
+        "min_area_ratio": 0.12007344101664334
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42366800643503666,
+        "min_area_ratio": 0.12007344101664334
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.11162559688091278,
+        "min_area_ratio": 0.2526491167640118
+      },
+      "shirt_body_pairs": 30,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4773
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4773
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4777
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 1,
+      "identity": null,
+      "pose_sha256": "872c0ac6d980b3778c4d2385f863be3daf1f327a82d98a7b0366b818b4d32fbb",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.4236440444365144,
+        "min_area_ratio": 0.12008398082703169
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.4236440444365144,
+        "min_area_ratio": 0.12008398082703169
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.18740329146385193,
+        "min_area_ratio": 0.2931734587764879
+      },
+      "shirt_body_pairs": 24,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4777
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          769,
+          4832
+        ],
+        [
+          769,
+          4835
+        ],
+        [
+          769,
+          4834
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          768,
+          4780
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 2,
+      "identity": null,
+      "pose_sha256": "e4017cf914ec16c56b18da9d4f40ad71e2167f2c5011c9b748f9ea5fe2e73fc5",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.24848710233345628,
+        "min_area_ratio": 0.12006172739838082
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.24848710233345628,
+        "min_area_ratio": 0.12006172739838082
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.26931358873844147,
+        "min_area_ratio": 0.33749798062550024
+      },
+      "shirt_body_pairs": 18,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4789
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          769,
+          4777
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4780
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          771,
+          4789
+        ],
+        [
+          771,
+          4836
+        ],
+        [
+          771,
+          4784
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 3,
+      "identity": null,
+      "pose_sha256": "1f6d3452138a7b0a6388d1593e5a7d35f32ab54648ab4f5d755e9a1c7dd61278",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.32023367285728455,
+        "min_area_ratio": 0.1200701980019277
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.32023367285728455,
+        "min_area_ratio": 0.1200701980019277
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3820972442626953,
+        "min_area_ratio": 0.40467671776981673
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 4,
+      "identity": null,
+      "pose_sha256": "a0b686cb763f37cb942f9387ad723760c3c626500c40a66e2de5decca5d1a122",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.29687271686270833,
+        "min_area_ratio": 0.12008481371584945
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.29687271686270833,
+        "min_area_ratio": 0.12008481371584945
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.503598690032959,
+        "min_area_ratio": 0.4734794908454015
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 5,
+      "identity": null,
+      "pose_sha256": "d06b7fa230e6da836b775f8c564f45b42cd67cd127f52c76f4cb290c178293bf",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.28026788122951984,
+        "min_area_ratio": 0.12007340046721846
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.28026788122951984,
+        "min_area_ratio": 0.12007340046721846
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.6484461277723312,
+        "min_area_ratio": 0.5517715709190745
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 6,
+      "identity": null,
+      "pose_sha256": "62c6b79c038d526eb40277c8dc5d2b22194f0ea3633b13bdaea114784555bff9",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2637107912451029,
+        "min_area_ratio": 0.12008630185476268
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2637107912451029,
+        "min_area_ratio": 0.12008630185476268
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.7827744483947754,
+        "min_area_ratio": 0.6300262027286507
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 7,
+      "identity": null,
+      "pose_sha256": "f2da6a4e62b31ec8d24de971c215af84489c5dba6a1dcfef2b2448014080e8b8",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23446078691631556,
+        "min_area_ratio": 0.12006687778714063
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23446078691631556,
+        "min_area_ratio": 0.12006687778714063
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.7511831359006464,
+        "min_area_ratio": 0.5638797069399151
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 8,
+      "identity": null,
+      "pose_sha256": "b8e813d3bf49f161794fcab3ea6c021054c8f580a00fc4cf9b9cb085d424cd29",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.20553204603493214,
+        "min_area_ratio": 0.12006472664771625
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.20553204603493214,
+        "min_area_ratio": 0.12006472664771625
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.5994307638611645,
+        "min_area_ratio": 0.4439988791862063
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 9,
+      "identity": null,
+      "pose_sha256": "5ff2b3f85d7e2c8b221f65baca5a837c0cb3ca95af108d3ea0bfe838fd7af629",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23358799889683723,
+        "min_area_ratio": 0.12007755564868361
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23358799889683723,
+        "min_area_ratio": 0.12007755564868361
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.4599221965763718,
+        "min_area_ratio": 0.3799320903045052
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 10,
+      "identity": null,
+      "pose_sha256": "d838ce2c10fd4af4c8ba48f62c4d1c75f3eb11ee85a4f4fd2b78b19e7907acec",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2620624825358391,
+        "min_area_ratio": 0.12007915904678235
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2620624825358391,
+        "min_area_ratio": 0.12007915904678235
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2598697745706886,
+        "min_area_ratio": 0.3241417843267585
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 11,
+      "identity": null,
+      "pose_sha256": "2d0c71b362db689b4fde9b3e3adf429e3b961c0a8ce466c462e18e7a4a684de4",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3234333014115691,
+        "min_area_ratio": 0.12007277722933042
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3234333014115691,
+        "min_area_ratio": 0.12007277722933042
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.005003230180591345,
+        "min_area_ratio": 0.284053539230746
+      },
+      "shirt_body_pairs": 14,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3521
+        ],
+        [
+          683,
+          3520
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 12,
+      "identity": null,
+      "pose_sha256": "10c5d0de5c95d57c3a0171eaa5545ee4158557e765d40ac09774cf71d4108e84",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.38292389454727527,
+        "min_area_ratio": 0.12008965262739542
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.38292389454727527,
+        "min_area_ratio": 0.12008965262739542
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 1,
+        "inverse_first": [
+          [
+            514,
+            514,
+            -0.3049432383850217
+          ]
+        ],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": -0.3049432383850217,
+        "min_area_ratio": 0.2622382876147944
+      },
+      "shirt_body_pairs": 16,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3520
+        ],
+        [
+          718,
+          3550
+        ],
+        [
+          718,
+          3520
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 13,
+      "identity": null,
+      "pose_sha256": "393f9c104297eb1b38f7309bb99ae9d8746c6f51c373f7b4301505629f48ed26",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42369314283132553,
+        "min_area_ratio": 0.1200645151572768
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42369314283132553,
+        "min_area_ratio": 0.1200645151572768
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 1,
+        "inverse_first": [
+          [
+            514,
+            514,
+            -0.2544709579087794
+          ]
+        ],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": -0.2544709579087794,
+        "min_area_ratio": 0.25865786963513604
+      },
+      "shirt_body_pairs": 16,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3520
+        ],
+        [
+          718,
+          3550
+        ],
+        [
+          718,
+          3520
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 14,
+      "identity": null,
+      "pose_sha256": "4e030370a309e0e6b430b4fa8089c54695d18eddf1f6b3469a4ffab3d3860778",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.4236810617148876,
+        "min_area_ratio": 0.12008432137186238
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.4236810617148876,
+        "min_area_ratio": 0.12008432137186238
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 1,
+        "inverse_first": [
+          [
+            514,
+            514,
+            -0.20208256738260388
+          ]
+        ],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": -0.20208256738260388,
+        "min_area_ratio": 0.2556412252927484
+      },
+      "shirt_body_pairs": 16,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3520
+        ],
+        [
+          718,
+          3550
+        ],
+        [
+          718,
+          3520
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 15,
+      "identity": null,
+      "pose_sha256": "1db0a9bbc6adc47a5e532d16582dd4d1be1c77db3ac98db561cf84d23387cdfa",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42366698384284973,
+        "min_area_ratio": 0.12007663810508293
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42366698384284973,
+        "min_area_ratio": 0.12007663810508293
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 1,
+        "inverse_first": [
+          [
+            514,
+            514,
+            -0.1752789979800582
+          ]
+        ],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": -0.1752789979800582,
+        "min_area_ratio": 0.26471211638303405
+      },
+      "shirt_body_pairs": 16,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3520
+        ],
+        [
+          718,
+          3550
+        ],
+        [
+          718,
+          3520
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 16,
+      "identity": null,
+      "pose_sha256": "9b7b30892422183120f40da8aabd6d6a2c1d2a0cdf244249bcc10ab2b8d8e624",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.4236912168562412,
+        "min_area_ratio": 0.12007674780592772
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.4236912168562412,
+        "min_area_ratio": 0.12007674780592772
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 1,
+        "inverse_first": [
+          [
+            514,
+            514,
+            -0.15007372107356787
+          ]
+        ],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": -0.15007372107356787,
+        "min_area_ratio": 0.2737538478976514
+      },
+      "shirt_body_pairs": 16,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3551
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          683,
+          3519
+        ],
+        [
+          683,
+          3518
+        ],
+        [
+          683,
+          3459
+        ],
+        [
+          683,
+          3550
+        ],
+        [
+          683,
+          3520
+        ],
+        [
+          718,
+          3550
+        ],
+        [
+          718,
+          3520
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 17,
+      "identity": null,
+      "pose_sha256": "3287723e4d322f7c439754d96c713b85400ed3db88d0d5c0001cc3f43c0ba38e",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42368768458254635,
+        "min_area_ratio": 0.12008513972021233
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42368768458254635,
+        "min_area_ratio": 0.12008513972021233
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.09714950062334538,
+        "min_area_ratio": 0.2982539322493463
+      },
+      "shirt_body_pairs": 8,
+      "shirt_body_pairs_first": [
+        [
+          681,
+          3515
+        ],
+        [
+          681,
+          3514
+        ],
+        [
+          681,
+          3519
+        ],
+        [
+          681,
+          3548
+        ],
+        [
+          681,
+          3550
+        ],
+        [
+          716,
+          3548
+        ],
+        [
+          716,
+          3550
+        ],
+        [
+          716,
+          3551
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 18,
+      "identity": null,
+      "pose_sha256": "436d286e9a4a08501b925561beda60b48f6bcad184e4142e04f93cc034e9c768",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.24593788385391235,
+        "min_area_ratio": 0.12008828924527955
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.24593788385391235,
+        "min_area_ratio": 0.12008828924527955
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2988532814197242,
+        "min_area_ratio": 0.3344824277215226
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 19,
+      "identity": null,
+      "pose_sha256": "f3b525ef0242d3a6fc248f671e2deaf4fd0e592fa71b3dfddea3e477e6e81271",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.32532663084566593,
+        "min_area_ratio": 0.12007098499009301
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.32532663084566593,
+        "min_area_ratio": 0.12007098499009301
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.5112332641147077,
+        "min_area_ratio": 0.39418031351732
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 20,
+      "identity": null,
+      "pose_sha256": "5c10e6a6c496d114d81da761708b6cf597033b66571fba2dfa781fc18399f04e",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3008365669447812,
+        "min_area_ratio": 0.12008309146288126
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3008365669447812,
+        "min_area_ratio": 0.12008309146288126
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.6544372132048011,
+        "min_area_ratio": 0.4641557471368688
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 21,
+      "identity": null,
+      "pose_sha256": "335459dc9e03523e1177f7cbfe4d0c018bc65d9b262a193b667101d26d7191c0",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.28464538184925914,
+        "min_area_ratio": 0.12007443151515425
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.28464538184925914,
+        "min_area_ratio": 0.12007443151515425
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.7591643230989575,
+        "min_area_ratio": 0.5533507692607814
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 22,
+      "identity": null,
+      "pose_sha256": "c8d1eedc137041b0a2d53ac0d98cbd77190640a5d7d5861d3a80664ee3257471",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.26854194633779116,
+        "min_area_ratio": 0.12008610801934119
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.26854194633779116,
+        "min_area_ratio": 0.12008610801934119
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.830654033459723,
+        "min_area_ratio": 0.6454560754234681
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 23,
+      "identity": null,
+      "pose_sha256": "04488a2365eaa61f95c5d7968e4928f20fce0b4f1ce050407f66026148e007ea",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2401617604191415,
+        "min_area_ratio": 0.12007104529696942
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2401617604191415,
+        "min_area_ratio": 0.12007104529696942
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.6682482063770294,
+        "min_area_ratio": 0.5526867058762431
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 24,
+      "identity": null,
+      "pose_sha256": "e90527323c359c8e477e1185a1785f5e92a804bced8f83eefe786cfb5b8df934",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2121639175747987,
+        "min_area_ratio": 0.12009114525371103
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2121639175747987,
+        "min_area_ratio": 0.12009114525371103
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.4691935181617737,
+        "min_area_ratio": 0.4469663823306379
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 25,
+      "identity": null,
+      "pose_sha256": "bd01cabe6e3c7ad1c5e86d368f353710cdaf5732621b125e09f72c764af5f6a9",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23939766493276693,
+        "min_area_ratio": 0.1200838716890045
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.23939766493276693,
+        "min_area_ratio": 0.1200838716890045
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3544771075248718,
+        "min_area_ratio": 0.386326108552885
+      },
+      "shirt_body_pairs": 6,
+      "shirt_body_pairs_first": [
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4780
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4785
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 26,
+      "identity": null,
+      "pose_sha256": "397a7b2f56f5245bda8d7d371cef918c027eb4a29ab04a96f6bbd6d25f831ffb",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2669686174267554,
+        "min_area_ratio": 0.12010587595264537
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.2669686174267554,
+        "min_area_ratio": 0.12010587595264537
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.24751372635364532,
+        "min_area_ratio": 0.3278387311359423
+      },
+      "shirt_body_pairs": 20,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4777
+        ],
+        [
+          769,
+          4780
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          771,
+          4784
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 27,
+      "identity": null,
+      "pose_sha256": "dc1be78165c0ea8eaf8b40bbf3ab29646d1fd6a61d66ff0689fd9735c1fb56d7",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3262568383179314,
+        "min_area_ratio": 0.12007332819289086
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.3262568383179314,
+        "min_area_ratio": 0.12007332819289086
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.15197910368442535,
+        "min_area_ratio": 0.2775825304662015
+      },
+      "shirt_body_pairs": 26,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          769,
+          4834
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4777
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 28,
+      "identity": null,
+      "pose_sha256": "e60c77a0aeaa6c83a3d5be62f41d5f993e39e9ad736435f193f03be640b8cf1f",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.38641730044037104,
+        "min_area_ratio": 0.12007254563088227
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.38641730044037104,
+        "min_area_ratio": 0.12007254563088227
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.06526537239551544,
+        "min_area_ratio": 0.23419238286191774
+      },
+      "shirt_body_pairs": 40,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          767,
+          4772
+        ],
+        [
+          767,
+          4777
+        ],
+        [
+          766,
+          4772
+        ],
+        [
+          766,
+          4777
+        ],
+        [
+          768,
+          4771
+        ],
+        [
+          768,
+          4770
+        ],
+        [
+          768,
+          4774
+        ],
+        [
+          768,
+          4775
+        ],
+        [
+          768,
+          4768
+        ],
+        [
+          768,
+          4779
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4785
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 29,
+      "identity": null,
+      "pose_sha256": "2b49de9f0743efea11d8dcf6baa7c857ec2ffc9dd56c6ea815e30991b7c5d4e9",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42369299195706844,
+        "min_area_ratio": 0.1200847294343224
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42369299195706844,
+        "min_area_ratio": 0.1200847294343224
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.07147962599992752,
+        "min_area_ratio": 0.24334002166887758
+      },
+      "shirt_body_pairs": 36,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          768,
+          4774
+        ],
+        [
+          768,
+          4779
+        ],
+        [
+          768,
+          4770
+        ],
+        [
+          768,
+          4771
+        ],
+        [
+          768,
+          4775
+        ],
+        [
+          768,
+          4768
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4773
+        ],
+        [
+          768,
+          4834
+        ],
+        [
+          769,
+          4768
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 30,
+      "identity": null,
+      "pose_sha256": "4ddf7fb839573bd7f9bb380e2183cb9382dcfb21c50b14ad47e0ce31110df03c",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42367320600897074,
+        "min_area_ratio": 0.12006818793670267
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42367320600897074,
+        "min_area_ratio": 0.12006818793670267
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.07786628603935242,
+        "min_area_ratio": 0.25260706916066916
+      },
+      "shirt_body_pairs": 36,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          769,
+          4768
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4773
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4834
+        ],
+        [
+          769,
+          4777
+        ],
+        [
+          769,
+          4832
+        ],
+        [
+          768,
+          4774
+        ],
+        [
+          768,
+          4779
+        ],
+        [
+          768,
+          4771
+        ],
+        [
+          768,
+          4770
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 31,
+      "identity": null,
+      "pose_sha256": "1f7aaa8d5b1bb59355d137aae3a84ebdcdd01bd34e47354c5bd103ebdba61b72",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42368565686047077,
+        "min_area_ratio": 0.12007887442503246
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42368565686047077,
+        "min_area_ratio": 0.12007887442503246
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.09471575170755386,
+        "min_area_ratio": 0.2524679776501003
+      },
+      "shirt_body_pairs": 32,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4789
+        ],
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4773
+        ],
+        [
+          769,
+          4777
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4781
+        ],
+        [
+          769,
+          4834
+        ],
+        [
+          769,
+          4832
+        ],
+        [
+          768,
+          4770
+        ],
+        [
+          768,
+          4775
+        ],
+        [
+          768,
+          4774
+        ],
+        [
+          768,
+          4779
+        ],
+        [
+          768,
+          4771
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "grip2",
+      "sample": 32,
+      "identity": null,
+      "pose_sha256": "99f1f157d9056c1b85f9e5dd05e7d1ea946ef30b00ad419b96ed3c2224ac9579",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42366800643503666,
+        "min_area_ratio": 0.12007344101664334
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.42366800643503666,
+        "min_area_ratio": 0.12007344101664334
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.11162559688091278,
+        "min_area_ratio": 0.2526491167640118
+      },
+      "shirt_body_pairs": 30,
+      "shirt_body_pairs_first": [
+        [
+          770,
+          4783
+        ],
+        [
+          770,
+          4789
+        ],
+        [
+          770,
+          4784
+        ],
+        [
+          768,
+          4780
+        ],
+        [
+          768,
+          4785
+        ],
+        [
+          768,
+          4772
+        ],
+        [
+          768,
+          4773
+        ],
+        [
+          768,
+          4776
+        ],
+        [
+          768,
+          4777
+        ],
+        [
+          768,
+          4781
+        ],
+        [
+          769,
+          4785
+        ],
+        [
+          769,
+          4772
+        ],
+        [
+          769,
+          4773
+        ],
+        [
+          769,
+          4776
+        ],
+        [
+          769,
+          4777
+        ]
+      ],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "neutral",
+      "sample": 0,
+      "identity": "FATE_ID_BodyWaist",
+      "pose_sha256": "d199e0d408375dc4fb1d3e954716f070699244c4d4c1dbb16c6fe9cda262f9ac",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.9872579043731093,
+        "min_area_ratio": 0.9503483843344798
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.9872579043731093,
+        "min_area_ratio": 0.9503483843344798
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.994695287081413,
+        "min_area_ratio": 0.9708416676733872
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "neutral",
+      "sample": 0,
+      "identity": "FATE_ID_BodyShoulder",
+      "pose_sha256": "d199e0d408375dc4fb1d3e954716f070699244c4d4c1dbb16c6fe9cda262f9ac",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.9839469362050295,
+        "min_area_ratio": 0.9084518021349601
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.9839469362050295,
+        "min_area_ratio": 0.9286313660882232
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.9837468098849058,
+        "min_area_ratio": 0.8874665936287601
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    },
+    {
+      "tag": "neutral",
+      "sample": 0,
+      "identity": "FATE_ID_BodyLegBuild",
+      "pose_sha256": "d199e0d408375dc4fb1d3e954716f070699244c4d4c1dbb16c6fe9cda262f9ac",
+      "old_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.9720325442031026,
+        "min_area_ratio": 0.9253979799692091
+      },
+      "new_body": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.9720325442031026,
+        "min_area_ratio": 0.9253979799692091
+      },
+      "shirt": {
+        "self_pairs": 0,
+        "self_pairs_first": [],
+        "inverse": 0,
+        "inverse_first": [],
+        "degenerate": 0,
+        "low_area": 0,
+        "low_area_first": [],
+        "min_orientation": 0.9999998807907104,
+        "min_area_ratio": 0.9999998068277182
+      },
+      "shirt_body_pairs": 0,
+      "shirt_body_pairs_first": [],
+      "shirt_skirt_pairs": 0,
+      "shirt_skirt_pairs_first": [],
+      "new_body_skirt_pairs": 0,
+      "shirt_neck_pairs": {
+        "Fate_Neck_Interface_v01_KeyposeDraft": 0
+      },
+      "shirt_hair_pairs": {}
+    }
+  ]
+}

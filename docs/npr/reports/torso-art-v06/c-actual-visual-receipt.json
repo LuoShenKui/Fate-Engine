@@ -1,0 +1,15 @@
+{
+  "scope": "actual same-camera original and rejected separate blouse plus independently sculpted shoulder, neutral front/quarter/profile close and selected real fullrun key fullbody; Blender Workbench clay; no native or artistic acceptance",
+  "candidate_only_existing_original_pair_reused": true,
+  "source_private_candidate_sha256": "8a47954056d19e85e3a61d381ed489ad208548736b688d3fa7690298f928ca08",
+  "actual_images_sha256": {
+    "blouse-neutral-front.png": "40c6d302058cf0347c280731b761f53445b0a4bc81dbab43dcf4d208925af67b",
+    "blouse-neutral-quarter.png": "7145dc0a92be939190096f5e7af1c574850573c45e16b47f58d2b627bfe2da36",
+    "blouse-neutral-profile.png": "43c99e1a526b64ba21ae62240553484cedf7b20f2925321d02423781493113b4",
+    "blouse-run-front.png": "f236c6455fcb8958772ef5a941d4f0496c97a066783cb2778086e3d59cdda978",
+    "blouse-run-quarter.png": "534c4b33e87aaf9884802496a019cbd0143f954e162861fbdfaba4f3eb548d7a",
+    "blouse-run-profile.png": "f65e4c2e21d271cab0124f8ee737487577707319e6f35583151696bda2e86462"
+  },
+  "source_unchanged": true,
+  "visual_accepted": false
+}
