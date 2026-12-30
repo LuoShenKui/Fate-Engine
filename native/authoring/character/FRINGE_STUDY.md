@@ -134,3 +134,34 @@ plus 77 actual cap pairs beyond explicit 15mm artist-root contact zone
 (8,316 total over 108 poses). Strict topology/posed layer gate failed;
 no native render, no signing, no F02 or L04 replacement. The failed cage
 is retained for exact diagnosis, not accepted art or a production asset.
+
+### F04 single evidence-driven crown exit correction — actual structural pass
+
+A read-only Blender independent BVH localization of the rejected F03
+showed all 77 out-of-root cap pairs solely in the BroadSweep crown
+(x −.0205 through +.0258m, y −.058 through −.022m, z 1.643–1.664m),
+while all 11 self pairs solely in the NarrowSweep upper root
+(x +.057–.062m, z 1.629–1.636m). There were no tapered outer hem pairs.
+This supports a single coherent artist control-cage correction of the
+actual cap exit, not relaxing the 15mm gate or perturbing the already
+contact-clear free ends.
+
+`fringe_cage_b05_f04_crown_exit.json` retains the exact F03 extended
+tapered temple hem and adds explicit short outward cap-exit/support
+rows plus aligned narrow root strip. Same builder/audit, independent
+immutable original L04 source and F02/F03 source preserved. Actual F04
+1,700 applied vertices, 3,392 triangles, two closed manifold panels,
+30 exact inner source cap roots, zero degenerate and neutral self.
+All 108 actual poses: zero skin/eye/brow/body/wrap/nonadjacent self,
+zero nonroot cap (185 neutral permitted artist-root cap pairs), min
+area ratio .999146 and orientation .9999996; maximum actual cap-root
+gap .81484mm. Exact non-target streams/rig/IBMs and original-native
+GLB preflight passed. No gate threshold changed.
+
+- Actual candidate GLB SHA `3d3a81354124ea76198a95d3cd603666f9bc50870de125862ab80a3cbe8fc3c6`
+- Actual editable cage Blender SHA `039c02c5284a275afc9b1c7b9a3228042c84e5a0a70644385a486276e085b3a4`
+- Actual independent contact review SHA `eea615eac08457835b70b6507ffd4ccc84dd7e2ecd6e97d282147d072abd2956`
+
+This is strictly a source-geometry contact proof, no actual visual
+acceptance. Independent F02 versus F04 native camera review remains
+required; F02 and L04 technical diagnostic revisions unchanged.
