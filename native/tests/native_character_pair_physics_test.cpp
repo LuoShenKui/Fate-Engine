@@ -15,7 +15,7 @@ std::optional<Result> Run(bool reverse,bool split,bool contact)
     NavigationMesh mesh;PhysicsWorld p;Result q;
     if(!mesh.Bake(room.CollisionPositions(),room.CollisionTriangles()))return {};
     auto pl=[&]{return p.AddPlayer(room,{0,.05F,contact?0.F:5.F});};
-    auto npc=[&]{return p.AddNavigator(room,mesh,{-3,.05F,0},{3,.05F,0});};
+    auto npc=[&]{return p.AddNavigator("peer",room,mesh,{-3,.05F,0},{3,.05F,0});};
     if(reverse?(!npc()||!pl()):(!pl()||!npc()))return {};
     const double dt=PhysicsWorld::fixed_step;
     auto tick=[&]{
@@ -47,7 +47,7 @@ std::optional<Result> Avoid(bool split)
     room.positions={-20,0,-20,-20,0,20,20,0,-20,20,0,20};room.triangles={0,1,2,1,3,2};
     NavigationMesh mesh;PhysicsWorld p;Result q;
     if(!mesh.Bake(room.CollisionPositions(),room.CollisionTriangles())||!p.AddPlayer(room,{0,.05F,0})||
-       !p.AddNavigator(room,mesh,{-3,.05F,0},{3,.05F,0},true))return {};
+       !p.AddNavigator("peer",room,mesh,{-3,.05F,0},{3,.05F,0},true))return {};
     constexpr auto dt=PhysicsWorld::fixed_step;float lateral=0;
     for(unsigned i=0;i<500;++i)
     {
@@ -75,7 +75,7 @@ std::optional<Result> AvoidDoor(bool split)
     if(!mesh.Bake(room.CollisionPositions(),room.CollisionTriangles())||
         !p.AddPlayer(room,{5.25F,.05F,2.64666F})||
         !p.SetDoorPose(PoseFromDoorHinge({4.5F,0,2.4F},true))||
-        !p.AddNavigator(room,mesh,{1.5F,.05F,4.5F},{7.5F,.05F,4.5F},true))return {};
+        !p.AddNavigator("peer",room,mesh,{1.5F,.05F,4.5F},{7.5F,.05F,4.5F},true))return {};
     constexpr auto dt=PhysicsWorld::fixed_step;float lowest_z=9.F,max_step=0.F;
     for(unsigned i=0;i<600;++i) {
         if(!(split?p.Advance(dt*.5)&&p.Advance(dt*.5):p.Advance(dt)))return {};
@@ -99,7 +99,7 @@ bool BlockedNarrowDoor()
     if(!mesh.Bake(room.CollisionPositions(),room.CollisionTriangles())||
        !p.AddPlayer(room,{-.75F,.05F,0})||
        !p.SetDoorPose(PoseFromDoorHinge({0,0,.75F},true))||
-       !p.AddNavigator(room,mesh,{-3,.05F,0},{3,.05F,0},true))return false;
+       !p.AddNavigator("peer",room,mesh,{-3,.05F,0},{3,.05F,0},true))return false;
     float min=std::numeric_limits<float>::max(),max_step=0.F;auto before=p.NavigatorFeet();
     for(unsigned i=0;i<600;i++){
         if(!p.Advance(PhysicsWorld::fixed_step))return false;

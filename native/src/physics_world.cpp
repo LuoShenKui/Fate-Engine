@@ -218,10 +218,16 @@ bool PhysicsWorld::AddPlayer(const SceneGeometry& geometry, const std::array<flo
     return true;
 }
 
-bool PhysicsWorld::AddNavigator(const SceneGeometry& geometry,const NavigationMesh& mesh,
+bool PhysicsWorld::AddNavigator(std::string_view actor_id,const SceneGeometry& geometry,const NavigationMesh& mesh,
     const std::array<float,3>& start,const std::array<float,3>& goal,bool avoid_stationary_player)
 {
-    if (navigator_ || !navigator_route_.Plan(mesh,start,goal) || !LoadStaticRoom(geometry)) return false;
+    // Same bounded portable key syntax as Project actor descriptors, including
+    // the reserved primary key for a routed primary scene character.
+    if(navigator_||actor_id.empty()||actor_id.size()>64||!std::ranges::all_of(actor_id,[](unsigned char c){
+        return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_';
+    }))return false;
+    std::string owner(actor_id);
+    if (!navigator_route_.Plan(mesh,start,goal) || !LoadStaticRoom(geometry)) return false;
     navigator_mesh_=&mesh;navigator_avoids_stationary_player_=avoid_stationary_player;
     const auto point = navigator_route_.Start();
     navigator_ = MakeCapsule(JPH::RVec3(point[0],point[1]+player_half_height,point[2]));
@@ -245,7 +251,14 @@ bool PhysicsWorld::AddNavigator(const SceneGeometry& geometry,const NavigationMe
     navigator_->RefreshContacts(system_.GetDefaultBroadPhaseLayerFilter(moving_layer),
         system_.GetDefaultLayerFilter(moving_layer),{},{},scratch_);
     navigator_motion_={0.F,0.F,navigator_->GetGroundState()==JPH::CharacterVirtual::EGroundState::OnGround};
+    navigator_actor_id_=std::move(owner);
     return true;
+}
+
+std::optional<PhysicsWorld::NavigatorSnapshot> PhysicsWorld::ReadNavigator(std::string_view actor_id) const
+{
+    if(!navigator_||navigator_actor_id_!=actor_id)return std::nullopt;
+    return NavigatorSnapshot{NavigatorFeet(),navigator_motion_,navigator_route_.Arrived(),navigator_detours_};
 }
 
 std::array<float,3> PhysicsWorld::NavigatorFeet() const
@@ -483,7 +496,7 @@ bool VerifyNavigatorDoorCollision(const SceneGeometry& geometry)
     PhysicsWorld physics;
     constexpr auto crosswise = std::numbers::pi_v<float>/2.F;
     if (!mesh.Bake(geometry.CollisionPositions(),geometry.CollisionTriangles()) ||
-        !physics.AddNavigator(geometry,mesh,{1.5F,0.F,0.9F},{7.5F,0.F,0.9F}) ||
+        !physics.AddNavigator("primary",geometry,mesh,{1.5F,0.F,0.9F},{7.5F,0.F,0.9F}) ||
         !physics.SetDoorPose({{4.5F,1.F,0.9F},crosswise})) return false;
     float step_max = 0.F;
     auto past = physics.NavigatorFeet();

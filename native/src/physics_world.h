@@ -10,6 +10,8 @@
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "door_pose.h"
@@ -40,10 +42,23 @@ public:
     bool ProbeReachedFloor() const;
     bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);
     bool AddPlayer(const SceneGeometry& geometry, const std::array<float, 3>& spawn);
-    bool AddNavigator(const SceneGeometry& geometry, const NavigationMesh& mesh,
+    // The existing physics world holds exactly one routed capsule. Its
+    // owner key is captured once and cannot be reassigned by a second actor.
+    bool AddNavigator(std::string_view actor_id,const SceneGeometry& geometry,const NavigationMesh& mesh,
         const std::array<float,3>& start,const std::array<float,3>& goal,bool avoid_stationary_player=false);
+    struct NavigatorSnapshot
+    {
+        std::array<float,3> feet;
+        PlayerMotion motion;
+        bool arrived;
+        std::uint64_t detours;
+    };
+    // Actor-facing publication consumes one coherent measured snapshot, not
+    // an implicit role lookup. Unknown or absent owners return no data.
+    std::optional<NavigatorSnapshot> ReadNavigator(std::string_view actor_id) const;
+    // Physical camera-peer/contact compatibility and role-level test probes.
+    // Never use these scalar reads to publish a particular actor's pose.
     std::array<float,3> NavigatorFeet() const;
-    PlayerMotion ReadNavigatorMotion() const { return navigator_motion_; }
     bool NavigatorArrived() const { return navigator_route_.Arrived(); }
     std::uint64_t NavigatorDetours() const {return navigator_detours_;}
     void SetPlayerInput(float x, float z, bool jump);
@@ -110,6 +125,7 @@ private:
     std::uint64_t navigator_detours_{};
 
     JPH::Ref<JPH::CharacterVirtual> navigator_;
+    std::string navigator_actor_id_;
     PlayerMotion navigator_motion_;
 
 

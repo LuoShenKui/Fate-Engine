@@ -1,0 +1,15 @@
+Compile: src/player_camera.cpp
+Compile: tests/native_player_camera_test.cpp
+Link camera CPU regression
+Run camera CPU regression
+Actual routed actor clips follow boom without moving either role; opposite free orbit is exact.
+Camera target stayed in front of the door; moving the door restored the exact open-space camera without moving the player.
+Measured orbit: 0 degrees across 96 grounded moving frames.
+Measured orbit: 385.028 degrees across 96 grounded moving frames.
+Measured orbit: 385.028 degrees across 96 grounded moving frames.
+Measured orbit: 385.028 degrees across 96 grounded moving frames.
+Fixed, ordinary close-up, and both face-review orbits share every Jolt motion row and stop.
+Custom body target, exact V restoration, near face transition and wide framing passed.
+Authored 90-degree / 11-degree lens, default, V restore, zoom bounds and independent face focus height passed.
+V switches to the proven face lens, supports a low angle and a blocking wall, then restores the exact prior gameplay lens.
+Camera CPU regression PASS

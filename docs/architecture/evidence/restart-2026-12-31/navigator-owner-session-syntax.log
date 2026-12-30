@@ -1,0 +1,56 @@
+Compiler command uses actual configured release native session include paths and defines; syntax-only, no duplicate object generation.
+In file included from /tmp/fate-runtime-nav-owner/native/src/native_garment_proxy.h:3,
+                 from /tmp/fate-runtime-nav-owner/native/src/native_character_cloth.h:4,
+                 from /tmp/fate-runtime-nav-owner/native/src/native_session.cpp:8:
+/tmp/fate-runtime-nav-owner/native/src/native_authored_garment_proxy.h: In static member function ‘static std::optional<fate::npr::AuthoredGarmentProxy> fate::npr::AuthoredGarmentProxy::Build(std::span<const std::array<float, 3> >, std::span<const unsigned int>, std::span<const std::array<float, 3> >, std::span<const unsigned int>, float)’:
+/tmp/fate-runtime-nav-owner/native/src/native_authored_garment_proxy.h:102:33: warning: missing initializer for member ‘fate::npr::AuthoredGarmentProxy::Binding::weights’ [-Wmissing-field-initializers]
+  102 |             Binding b{id,0,{},{}};
+      |                                 ^
+/tmp/fate-runtime-nav-owner/native/src/native_garment_proxy.h: In static member function ‘static std::optional<fate::npr::GarmentProxy> fate::npr::GarmentProxy::Build(std::span<const std::array<float, 3> >, std::span<const unsigned int>, const V&, unsigned int, unsigned int)’:
+/tmp/fate-runtime-nav-owner/native/src/native_garment_proxy.h:34:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   34 |             if(id>=source.size())return std::nullopt;const auto& v=source[id];
+      |             ^~
+/tmp/fate-runtime-nav-owner/native/src/native_garment_proxy.h:34:54: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   34 |             if(id>=source.size())return std::nullopt;const auto& v=source[id];
+      |                                                      ^~~~~
+/tmp/fate-runtime-nav-owner/native/src/native_garment_proxy.h: In member function ‘bool fate::npr::GarmentProxy::Map(std::span<const std::array<float, 3> >, std::span<std::array<float, 3> >) const’:
+/tmp/fate-runtime-nav-owner/native/src/native_garment_proxy.h:121:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  121 |             if(b.source>=render.size())return false;const auto f=Frame(solved,b);if(!f)return false;
+      |             ^~
+/tmp/fate-runtime-nav-owner/native/src/native_garment_proxy.h:121:53: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  121 |             if(b.source>=render.size())return false;const auto f=Frame(solved,b);if(!f)return false;
+      |                                                     ^~~~~
+/tmp/fate-runtime-nav-owner/native/src/native_garment_proxy.h:123:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  123 |             if(!std::ranges::all_of(out,[](float n){return std::isfinite(n);}))return false;render[b.source]=out;
+      |             ^~
+/tmp/fate-runtime-nav-owner/native/src/native_garment_proxy.h:123:93: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  123 |             if(!std::ranges::all_of(out,[](float n){return std::isfinite(n);}))return false;render[b.source]=out;
+      |                                                                                             ^~~~~~
+In file included from /tmp/fate-runtime-nav-owner/native/src/native_character_cloth.h:5:
+/tmp/fate-runtime-nav-owner/native/src/native_garment_reference.h: In function ‘bool MakePelvisGarmentReference(std::span<const std::array<float, 3> >, std::span<const unsigned int>, const std::array<float, 16>&, const std::array<float, 16>&, const fate::npr::ContactVec3&, std::span<std::array<float, 3> >)’:
+/tmp/fate-runtime-nav-owner/native/src/native_garment_reference.h:33:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   33 |         if(id>=rest.size())return false;if(seen[id])continue;seen[id]=true;
+      |         ^~
+/tmp/fate-runtime-nav-owner/native/src/native_garment_reference.h:33:41: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   33 |         if(id>=rest.size())return false;if(seen[id])continue;seen[id]=true;
+      |                                         ^~
+In file included from /tmp/fate-runtime-nav-owner/native/src/native_character_cloth.h:6:
+/tmp/fate-runtime-nav-owner/native/src/native_cloth_body_mesh.h: In static member function ‘static std::optional<fate::npr::ClothBodyMesh> fate::npr::ClothBodyMesh::Build(std::span<const unsigned int>, std::span<const std::array<float, 2> >, const fate::npr::GarmentContactMask&)’:
+/tmp/fate-runtime-nav-owner/native/src/native_cloth_body_mesh.h:43:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   43 |         if(out.vertices.empty())return std::nullopt;return out;
+      |         ^~
+/tmp/fate-runtime-nav-owner/native/src/native_cloth_body_mesh.h:43:53: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   43 |         if(out.vertices.empty())return std::nullopt;return out;
+      |                                                     ^~~~~~
+/tmp/fate-runtime-nav-owner/native/src/native_cloth_body_mesh.h: In member function ‘std::optional<std::vector<std::array<float, 3> > > fate::npr::ClothBodyMesh::Pose(std::span<const std::array<float, 3> >) const’:
+/tmp/fate-runtime-nav-owner/native/src/native_cloth_body_mesh.h:55:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   55 |             if(!std::ranges::all_of(p,[](float x){return std::isfinite(x);}))return std::nullopt;out.push_back(p);
+      |             ^~
+/tmp/fate-runtime-nav-owner/native/src/native_cloth_body_mesh.h:55:98: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   55 |             if(!std::ranges::all_of(p,[](float x){return std::isfinite(x);}))return std::nullopt;out.push_back(p);
+      |                                                                                                  ^~~
+/tmp/fate-runtime-nav-owner/native/src/native_session.cpp: In function ‘int RunNativeSession(const std::optional<NativeProject>&, const std::optional<SceneGeometry>&, const ProjectBrick*, std::unique_ptr<WorldKernel>, const char*, bool, bool, NativeSmokeEvidence*, NativeSessionPurpose)’:
+/tmp/fate-runtime-nav-owner/native/src/native_session.cpp:2673:84: warning: comparison of integer expressions of different signedness: ‘int’ and ‘const long unsigned int’ [-Wsign-compare]
+ 2673 |         if (mood_probe && mood_mode=="cycle" && preview_frames>=1 && preview_frames<=mood_probe_last &&
+      |                                                                      ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+Actual native_session.cpp syntax compile PASS

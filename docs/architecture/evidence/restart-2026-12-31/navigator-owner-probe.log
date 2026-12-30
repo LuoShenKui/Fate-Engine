@@ -1,0 +1,18 @@
+Compile: src/physics_world.cpp
+Compile: tests/native_navigator_owner_test.cpp
+Link: native_navigator_owner_test
+Run: native_navigator_owner_test
+Keyed navigator: absent/wrong lookup and replacement rejected, caller key copy retained, 300 exact Jolt/Recast snapshots; max step=0.03 m
+Compile: tests/native_character_pair_physics_test.cpp
+Link: native_character_pair_physics_test
+Run: native_character_pair_physics_test
+CharacterPair,0,0,1,held=-0.6,min=0.599326,stopped=1,player_blocked=1,resumed=1
+CharacterPair,1,0,1,held=-0.6,min=0.599326,stopped=1,player_blocked=1,resumed=1
+CharacterPair,0,1,1,held=-0.6,min=0.599326,stopped=1,player_blocked=1,resumed=1
+CharacterPair,0,0,0,held=2.4,min=5,stopped=0,player_blocked=1,resumed=1
+LocalAvoidance,0,detours=1,min=0.6,lateral=0.918705,arrived=1
+LocalAvoidance,1,detours=1,min=0.6,lateral=0.918705,arrived=1
+DoorAwareAvoidance,0,detours=1,min=0.599993,lowest_z=0.452523,max_step=0.0300003,arrived=1
+DoorAwareAvoidance,1,detours=1,min=0.599993,lowest_z=0.452523,max_step=0.0300003,arrived=1
+BlockedNarrowDoor,detours=0,min=0.6,max_step=0.03,arrived=0,npc=-1.35,0
+Targeted navigator owner + existing actor contact regressions PASS

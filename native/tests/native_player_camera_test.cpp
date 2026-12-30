@@ -205,7 +205,7 @@ int CheckPeerClearance(const SceneGeometry& floor)
     PhysicsWorld world;
     if(!mesh.Bake(floor.CollisionPositions(),floor.CollisionTriangles())||
         !world.AddPlayer(floor,{0,.05F,0})||
-        !world.AddNavigator(floor,mesh,{0,.05F,-1.3F},{0,.05F,-3.F}))return 71;
+        !world.AddNavigator("peer",floor,mesh,{0,.05F,-1.3F},{0,.05F,-3.F}))return 71;
     FollowCameraSettings settings{0,11.F,3.6F};
     PlayerCamera legacy(settings);
     const auto legacy_shot=legacy.Place(world);

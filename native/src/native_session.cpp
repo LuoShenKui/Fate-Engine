@@ -629,14 +629,24 @@ int RunNativeSession(
         (scene_navigation?project->character_position:std::array<float,3>{});
     const auto routed_goal=additional_navigation?*additional->binding.character_route_goal:
         (scene_navigation?*project->character_route_goal:std::array<float,3>{});
-    if ((scene_navigation||additional_navigation) && (!geometry || !scene_navmesh.Bake(geometry->CollisionPositions(),geometry->CollisionTriangles()) ||
-        !physics.AddNavigator(*geometry,scene_navmesh,routed_position,routed_goal,true)))
+    const auto routed_actor_id=additional_navigation?std::string_view(additional->id):NativeActorMotionRegistry::PrimaryId;
+    // The loader already prevents two routed characters. Fail closed here as
+    // well for in-memory editor snapshots instead of assigning both to one capsule.
+    if ((scene_navigation&&additional_navigation)||((scene_navigation||additional_navigation) && (!geometry ||
+        !actor_states.Find(routed_actor_id) ||
+        !scene_navmesh.Bake(geometry->CollisionPositions(),geometry->CollisionTriangles()) ||
+        !physics.AddNavigator(routed_actor_id,*geometry,scene_navmesh,routed_position,routed_goal,true))))
     {
         std::cerr << "Authored scene character route is unreachable; actor was not moved.\n";
         renderer.reset();
         bgfx::shutdown();
         quit_sdl();
         return EXIT_FAILURE;
+    }
+    const auto initial_navigation=(scene_navigation||additional_navigation)?physics.ReadNavigator(routed_actor_id):std::nullopt;
+    if((scene_navigation||additional_navigation)&&!initial_navigation)
+    {
+        std::cerr<<"Authored route owner was not bound.\n";renderer.reset();bgfx::shutdown();quit_sdl();return EXIT_FAILURE;
     }
     const auto distance_to_door = [&](std::size_t index)
     {
@@ -1018,7 +1028,7 @@ int RunNativeSession(
     float navigation_largest_step = 0.F;
     float route_min_z = std::numeric_limits<float>::infinity();
     float route_max_z = -route_min_z;
-    auto previous_navigation_feet = scene_navigation ? physics.NavigatorFeet() : std::array<float,3>{};
+    auto previous_navigation_feet=scene_navigation?initial_navigation->feet:std::array<float,3>{};
     int smoke_frames = 0;
     const int preview_frame_count=npc_cloth_probe ? 600 : idle_air_probe ? 360 : hem_settling_probe ? 240 : sole_probe ? 168 : 8;
     int preview_frames=0;
@@ -1121,6 +1131,13 @@ int RunNativeSession(
             const auto preparation_start=frame_cost.Start();
             if (renderer)
             {
+                // Capture actor-keyed physical state once after the fixed
+                // update, before launching any presentation preparation.
+                const auto primary_navigation=scene_navigation?physics.ReadNavigator(NativeActorMotionRegistry::PrimaryId):std::nullopt;
+                const auto peer_navigation=additional_navigation?physics.ReadNavigator(additional->id):std::nullopt;
+                if((scene_navigation&&!primary_navigation)||(additional_navigation&&!peer_navigation)||
+                    (project&&project->character_pose_hz_by_state&&locomotion&&!player_actor&&!primary_navigation))
+                {physics_ok=false;return;}
                 if (sprint_ribbon) renderer->SetSprintRibbon({});
                 CameraPlacement placed_camera{};
                 if (has_player)
@@ -1172,8 +1189,9 @@ int RunNativeSession(
                 };
                 if(additional_navigation)
                 {
-                    const auto feet=physics.NavigatorFeet();
-                    const auto measured=physics.ReadNavigatorMotion();
+                    const auto feet=peer_navigation->feet;
+                    const auto measured=peer_navigation->motion;
+                    const bool arrived=peer_navigation->arrived;
                     const auto speed=std::hypot(measured.world_x,measured.world_z);
                     if(speed>.05F)additional_state->yaw=CharacterFacingYaw(additional->binding.character->faces_negative_z,measured.world_x,measured.world_z);
                     const SpringActorFrame current{feet,additional_state->yaw};
@@ -1203,7 +1221,7 @@ int RunNativeSession(
                         return advanced;
                     };
                     const bool additional_plain=plain_presentation,additional_refresh=refresh_presentation_pose;
-                    const auto publish_additional=[&,additional_state,feet,measured,speed,published,additional_plain,additional_refresh,delta](bool advanced){
+                    const auto publish_additional=[&,additional_state,feet,measured,speed,published,additional_plain,additional_refresh,delta,arrived](bool advanced){
                         const auto pose=additional_spring_enabled&&!additional_state->spring.Pose().empty()?additional_state->spring.Pose():additional_state->motion.WorldPose();
                         physics_ok=advanced&&renderer->PlaceAdditionalActor(feet,additional_state->yaw)&&physics_ok;
                         if(published)
@@ -1254,7 +1272,7 @@ int RunNativeSession(
                         {
                             const auto pose=additional_state->motion.WorldPose();const auto* bytes=reinterpret_cast<const std::uint8_t*>(pose.data());
                             std::cout<<"AdditionalActorRoute,"<<preview_frames<<','<<additional->id<<','<<feet[0]<<','<<feet[1]
-                                <<','<<feet[2]<<','<<speed<<','<<measured.grounded<<','<<physics.NavigatorArrived()<<','
+                                <<','<<feet[2]<<','<<speed<<','<<measured.grounded<<','<<arrived<<','
                                 <<static_cast<int>(additional_state->motion.State())<<','<<additional_state->yaw<<','
                                 <<picosha2::hash256_hex_string(bytes,bytes+pose.size_bytes())<<'\n';
                         }
@@ -1333,11 +1351,11 @@ int RunNativeSession(
                     // The same measured Jolt state and hysteresis that the
                     // motion mixer consumes below; no guessed camera/motion
                     // velocity, no changes to simulation.
-                    const auto measured=player_actor?physics.ReadPlayerMotion():physics.ReadNavigatorMotion();
+                    const auto measured=player_actor?physics.ReadPlayerMotion():primary_navigation->motion;
                     bool state_can_advance=!actor_frame_time.held;
                     if(state_can_advance&&spring_enabled)
                     {
-                        auto position=player_actor?physics.PlayerFeet():physics.NavigatorFeet();
+                        auto position=player_actor?physics.PlayerFeet():primary_navigation->feet;
                         if(player_actor)for(unsigned i=0;i<3;++i)position[i]+=project->character_position[i];
                         const bool reset=previous_story_frame&&std::hypot(previous_story_frame->origin[0]-position[0],
                             previous_story_frame->origin[1]-position[1],previous_story_frame->origin[2]-position[2])>3.F;
@@ -2153,8 +2171,8 @@ int RunNativeSession(
                 }
                 if (scene_navigation)
                 {
-                    const auto feet = physics.NavigatorFeet();
-                    const auto measured = physics.ReadNavigatorMotion();
+                    const auto feet=primary_navigation->feet;
+                    const auto measured=primary_navigation->motion;
                     if (std::hypot(measured.world_x,measured.world_z) > 0.05F)
                         actor_yaw = CharacterFacingYaw(negative_z_actor,measured.world_x,measured.world_z);
                     renderer->PlaceCharacter(feet,actor_yaw);
@@ -2184,7 +2202,7 @@ int RunNativeSession(
                             }
                         }
                         navigator_walk_animation = navigator_walk_animation || motion.State() == CharacterMotionState::Moving;
-                        navigator_idle_animation = physics.NavigatorArrived() && motion.State() == CharacterMotionState::Idle;
+                        navigator_idle_animation = primary_navigation->arrived && motion.State() == CharacterMotionState::Idle;
                     }
                     if (smoke_test || npc_cloth_probe)
                     {
@@ -2357,7 +2375,7 @@ int RunNativeSession(
                     {
                         // Inspection-only observer. Never steer the routed actor
                         // or change its pose, cloth state, or previous game camera.
-                        const auto feet=physics.NavigatorFeet();
+                        const auto feet=primary_navigation->feet;
                         CameraPlacement observer{{feet[0]+2.1F,feet[1]+1.35F,feet[2]+1.2F},
                             {feet[0],feet[1]+.82F,feet[2]},true};
                         renderer->SetCamera(observer);
@@ -3261,19 +3279,21 @@ int RunNativeSession(
     }
     if ((smoke_test || npc_cloth_probe) && scene_navigation)
     {
-        const auto end = physics.NavigatorFeet();
+        const auto navigation=physics.ReadNavigator(NativeActorMotionRegistry::PrimaryId);
+        if(!navigation)return EXIT_FAILURE;
+        const auto end=navigation->feet;
         const auto expected = *project->character_route_goal;
         const auto remaining = std::hypot(end[0]-expected[0],end[2]-expected[2]);
         const auto routed_frames=preview_probe?static_cast<unsigned>(preview_frames):actor_frames;
         const auto expected_frames=preview_probe?static_cast<unsigned>(preview_frame_count):static_cast<unsigned>(smoke_frames);
-        std::cout << "Scene navigator: arrived=" << physics.NavigatorArrived() << ", remaining=" << remaining
+        std::cout << "Scene navigator: arrived=" << navigation->arrived << ", remaining=" << remaining
             << " m, travelled=" << navigation_travel_m << " m, largest step=" << navigation_largest_step
             << " m, z range=" << route_min_z << '/' << route_max_z << ", native actor-view frames=" << routed_frames << '\n';
-        std::cout<<"SceneNavigatorLocalDetours,"<<physics.NavigatorDetours()<<'\n';
+        std::cout<<"SceneNavigatorLocalDetours,"<<navigation->detours<<'\n';
         if (locomotion)
             std::cout << "Scene navigator animation walk and idle after arrival: " << navigator_walk_animation
                 << '/' << navigator_idle_animation << '\n';
-        if (!physics.NavigatorArrived() || remaining > 0.25F || navigation_largest_step > 0.05F ||
+        if (!navigation->arrived || remaining > 0.25F || navigation_largest_step > 0.05F ||
             (locomotion && (!navigator_walk_animation || !navigator_idle_animation)) ||
             (headless_smoke && routed_frames!=expected_frames)) return EXIT_FAILURE;
     }

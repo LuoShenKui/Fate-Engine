@@ -20,16 +20,28 @@ not modify registry membership or the primary pose. The existing main-thread
 publication/physics/render ordering and dual-actor async admission policy are
 unchanged.
 
-Not migrated in this step: the Jolt-backed cloth simulation owners and routed
-support solver retain their role-local lifetimes; the primary-only controller,
-hitstop, smear, ribbon and art pose systems retain their existing composition.
-The physics world still has one player and one scalar navigator. The renderer
+The single physical navigator now captures its actor owner key at successful
+`PhysicsWorld::AddNavigator` creation. `ReadNavigator(id)` returns a coherent
+snapshot of measured feet, motion, arrival and detours only for that exact
+owner; absence or unknown keys return no data. A second or replacement owner
+cannot change the existing route or capsule. The session takes matching route
+snapshots after the physics update and before launching pose preparation; it
+rejects an over-budget in-memory routed composition. Primary route ID is
+`primary`; the peer route ID is its exact descriptor key. Camera-peer physical
+clearance and Jolt contact algorithms still use their existing scalar role
+adapters, not actor pose publication.
+
+Not migrated: the Jolt-backed cloth simulation owners and routed support
+solver retain their role-local lifetimes; the primary-only controller, hitstop,
+smear, ribbon and art pose systems retain their existing composition. The
+physics world still has one player and one navigator capsule. The renderer
 still uses primary and additional role adapters (`SetAdditionalActor`, pose,
 expression and garment setters), including its existing stereo submission
 order. No additional backend or desktop requirement is introduced.
 
-Before increasing the actor limit, replace the scalar navigation/renderer role
-adapters with ID-addressed handles, migrate owned simulation resources with
-explicit destruction ordering, and validate scheduling, cross-actor contact,
-facial/exposure isolation and same-frame stereo publication on real multi-actor
-fixtures. Do not infer this acceptance from the CPU registry regression.
+Before increasing the actor limit, replace the one-slot navigation resource
+with a keyed multi-resource owner and migrate renderer role adapters,
+owned simulation resources and destruction ordering. Validate scheduling,
+cross-actor contact, facial/exposure isolation and same-frame stereo
+publication on real multi-actor fixtures. Do not infer this acceptance from
+the CPU registry and one-navigator ownership regressions.

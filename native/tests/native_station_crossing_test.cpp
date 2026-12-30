@@ -117,7 +117,7 @@ void VerifyGardenBoundary(const SceneGeometry& g,float side,float x,float y)
 void VerifyNavigator(const SceneGeometry& geometry,const NavigationMesh& mesh,const Point& from,const Point& to)
 {
     PhysicsWorld world;
-    Require(world.AddNavigator(geometry,mesh,from,to),"Create Recast-driven native Jolt navigator");
+    Require(world.AddNavigator("primary",geometry,mesh,from,to),"Create Recast-driven native Jolt navigator");
     for (int i=0;i<840 && !world.NavigatorArrived();++i)
     {
         Require(Step(world),"Navigate fixed step");
