@@ -35,12 +35,24 @@ def main(blender,template,legacy_glb,exe):
         receipt=json.loads((dest/"receipt.json").read_text())
         assert receipt["rig_rest_preserved"] and receipt["preflight"]["checks_pass"]
         assert receipt["meshes"][0]["source_vertices"]==6
+        assert receipt["uv0_correspondence"]["meshes"][0]["status"]=="no-source-uv"
         assert receipt["meshes"][0]["replaced_vertices"]>6
         assert receipt["meshes"][0]["canonical_material"]=="Fate_Head_Skin"
         assert all(e<=2e-6 for e in receipt["meshes"][0]["pose_checks"].values())
         assert receipt["preflight"]["inventory"]["authored_expression_bindings"]==2
         subprocess.run([exe,str(legacy_glb),str(dest/"character.glb")],check=True)
         before=sha(dest/"character.glb")
+        seam=d/"seam"
+        subprocess.run([blender,"-b","-t","1","--python-exit-code","2","--python",str(FIXTURE),"--",str(seam),"--uv-seam"],
+                       check=True,capture_output=True,text=True)
+        seam_out=d/"seam-bridged"
+        result=bridge(seam/"mapping.json",seam_out,seam/"source.blend")
+        if result.returncode:raise RuntimeError(result.stdout+result.stderr)
+        seam_receipt=json.loads((seam_out/"receipt.json").read_text())
+        assert seam_receipt["uv0_correspondence"]["meshes"][0]["split_source_vertex_count"]==2
+        subprocess.run([blender,"-b","-t","1","--python-exit-code","2","--python",
+                        str(ROOT/"tests/verify_original_dcc_uv0_fixture.py"),"--",str(seam/"source.blend"),str(seam_out)],check=True)
+        subprocess.run([exe,str(legacy_glb),str(seam_out/"character.glb"),"9"],check=True)
         base=json.loads(mapping.read_text())
         for case in ("reflection","nonuniform","wrong-role","body-replacement","missing-source","false-replacement","far-mapped","occupied"):
             r=copy.deepcopy(base);entry=r["meshes"][0];out=d/case

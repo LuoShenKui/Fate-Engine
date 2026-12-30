@@ -21,6 +21,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from preflight_original_dcc_glb import report
 from bind_original_dcc_expressions import bind
+from prove_original_dcc_uv0 import source_uv_snapshot, baked_triangles, prove
 
 ROLE_MATERIALS={
     "HeadSkin":"Fate_Head_Skin",
@@ -209,10 +210,12 @@ def bridge(template,source,mapping,output):
     # as unused material dependencies of an appended object.
     expect(all(i.as_pointer() in existing_images for i in bpy.data.images),
            "Source image dependencies are unsupported by the role-only head bridge")
+    uv_snapshots=[]
     for e,obj in zip(entries,dst.objects):
         expect(obj is not None,"Append of explicit art source failed")
         shape_names=bare_mesh(obj)
         base=positions(obj);authored_keys=keys_snapshot(obj)
+        uv_source=source_uv_snapshot(obj)
         original_material=obj.data.materials[0].name
         dest,mat=slots[e["export_node"]]
         old_count=len(dest.data.vertices) if dest else None
@@ -231,6 +234,7 @@ def bridge(template,source,mapping,output):
         obj.data.calc_loop_triangles()
         expect(obj.data.loop_triangles and all(t.area>1e-12 for t in obj.data.loop_triangles),
                f"{obj.name}: zero-area geometry in bound head mesh")
+        uv_snapshots.append((uv_source,baked_triangles(obj,uv_source)))
         obj.data.materials.clear();obj.data.materials.append(mat)
         obj.name=e["export_node"];expect(obj.name==e["export_node"],"Stable export node collision")
         obj.data.name=obj.name+"_IndependentMesh"
@@ -279,6 +283,7 @@ def bridge(template,source,mapping,output):
         receipt["glb_sha256"]=hashlib.sha256(raw).hexdigest()
         receipt["blend_sha256"]=digest(temp/"character.blend")
         receipt["preflight"]=preflight
+        receipt["uv0_correspondence"]=prove(raw,receipt["meshes"],uv_snapshots)
         (temp/"receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
         expect(not output.exists(),"Output appeared during bridging")
         temp.rename(output)

@@ -174,3 +174,55 @@ This cross-team proof verifies the studio export manifest/rigging/preflight
 interface only; the independent replacement proof above is the targeted
 native loader/Cook test. Neither synthetic mesh set represents accepted
 production art.
+
+## Verified source UV0 correspondence (v1, geometry only)
+
+The bridge also emits `receipt.json.uv0_correspondence` with version 1,
+the exact final GLB SHA-256 and one record per explicitly bound mesh.
+This is not a pigment/material revision, license attestation, artist
+acceptance, or signed runtime approval. Older receipts without this
+object and geometry-only records with `status: no-source-uv` or
+`unverified` must not authorize any runtime pigment mapping.
+
+A `verified` record identifies the exact source object, export node,
+canonical MaterialRole/material name, source neutral geometry SHA-256,
+exact named UV layer (same fingerprint and statistics algorithm as
+the pigment draft), and actual GLB node/mesh/primitive/material indices.
+The bridge collects source loops before binding and checks their UV
+fingerprint after baking; it triangulates the bound copy and compares
+the oriented triangle corner tuples (actual transformed position,
+actual UV) to the final GLB triangle streams. Blender's default Y-up
+conversion and glTF top-left UV convention are applied explicitly
+(`x,z,-y,u,1-v`, rounded to float32). Cyclic ordering is accepted;
+reversed winding, omitted or extra triangles, or altered UV/position
+do not certify. A unique matching UV chart is required; multiple
+equivalent source charts or duplicate coincident triangle corners
+cannot certify. The binder does not assume same source/export vertex
+numbers or the active render layer is necessarily TEXCOORD_0.
+
+Receipt `split_source_vertex_count` counts source vertices with more
+than one exported vertex among matched triangle corners (e.g. UV seams
+or other export splits). `triangle_correspondence_sha256` hashes
+the source triangle count as big-endian u32 followed by sorted
+source-loop triples and matching exported vertex triples (six
+big-endian u32 per source triangle). `export_stream_sha256` hashes
+export vertex count and index count as two big-endian u32, then each
+POSITION xyz + TEXCOORD_0 uv as five big-endian float32 in vertex
+order, then each draw index as big-endian u32. Regenerate this receipt
+by replaying the same source/mapping/template with Blender rather than
+editing it; downstream reviewed pigment import must pin the entire
+receipt, mapping, source and actual GLB digests, verify the named
+source fingerprints/role and independently check runtime stream bytes.
+
+Legacy meshes without source UVs remain valid for geometry-only
+intake. Unsupported UV encodings, absent or ambiguous UV0 charts
+are explicitly unverified instead of silently assuming UV0.
+There is no private-reference upload, automatic conversion of paint
+or signing operation. The optional synthetic Blender/native regression
+includes seven source vertices, two split source vertices, three
+triangles and nine actual exported vertices. It independently calls
+the artist pigment fingerprint functions and checks the exact
+correspondence receipt against the final GLB. It tests changed UV,
+position, reversed winding, canonical material mismatch, wrong source
+UV and ambiguous UV layer; original rig/body/shape-preservation tests
+remain enabled. This fixture is not accepted art.

@@ -42,7 +42,8 @@ bool SameRig(const SkinnedCharacter& x,const SkinnedCharacter& y){
 }
 int main(int argc,char** argv)
 {
-    if(argc!=3)return 1;
+    if(argc!=3&&argc!=4)return 1;
+    const std::size_t expected_vertices=argc==4?static_cast<std::size_t>(std::stoul(argv[3])):6;
     std::string error;
     auto original=LoadSkinnedCharacterBytes(Read(argv[1]),error);
     const auto art_raw=Read(argv[2]);
@@ -53,7 +54,7 @@ int main(int argc,char** argv)
     }
     const auto* old=Mesh(*original,"Fate_Head_Base_v01");const auto* head=Mesh(*art,"Fate_Head_Base_v01");
     if(!old||!head||original->vertex_streams[old->vertex_stream].size()<=art->vertex_streams[head->vertex_stream].size()||
-       art->vertex_streams[head->vertex_stream].size()!=6||!head->material||
+       art->vertex_streams[head->vertex_stream].size()!=expected_vertices||!head->material||
        art->materials[*head->material].name!="Fate_Head_Skin"||head->morph_targets.size()!=3)return 4;
     for(const auto& v:art->vertex_streams[head->vertex_stream]){
         float head_weight=0.F;
@@ -105,7 +106,7 @@ int main(int argc,char** argv)
     }
     if(!changed)return 16;
     std::cout<<"Existing skeleton inverse binds/rest hierarchy exact; "<<retained
-             <<" retained mesh streams and morphs exact; fresh head 6 vertices, canonical HeadSkin, rigid head skin; "
+             <<" retained mesh streams and morphs exact; fresh head "<<expected_vertices<<" vertices, canonical HeadSkin, rigid head skin; "
              <<"authored expression Cook/reload 12 mixes exact, "<<changed<<" moved samples\n";
     return 0;
 }
