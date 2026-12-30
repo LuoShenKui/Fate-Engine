@@ -398,6 +398,7 @@ target_include_directories(fate_native_project PUBLIC src)
 target_include_directories(fate_native_project SYSTEM PRIVATE
     "${cgltf_SOURCE_DIR}" "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_project PRIVATE picosha2 fate_native_character_motion fate_native_navigation fate_native_garment_contacts)
+include(cmake/studio_project_bundle_test.cmake)
 
 # Runtime consumers (including scene rendering and garment simulation) load
 # validated project data without the editor's mutation/serialization code.

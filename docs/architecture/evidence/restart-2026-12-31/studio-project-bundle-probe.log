@@ -1,0 +1,101 @@
+{"scene":"8f92e0e9711ca3ba6792c6c88ac28a5e3e3d7524521fc01f06c821a4b408942e","recipe":"672731a0a974db5d3199784d56f3095ea6316f93e46dc0ee5f8fd3d56b4a4f45","character":"de26e1f451c6c1658b25819456b21f7c6cb933c3754c0834465e79d7794d2826","material":"81239d29da6bda0f8e94ea5d93b847e6f7707324a58dd313322aff7379a915b9","motion":"4d317f24cdcf08caff4957c6fdfc1e8b045a3fa3263f79a950f309761ee2074d","skin_joint_count":38,"rig_sha256":"26cb38ee6d9dbcdc66ab2e79a600fa2bac126bff32c60f5eecfc4a05f76d6452","motion_pose_sha256":"477ff25260524701943a2f5af75d259a8662801ee3c3730c21fac04aa7d1b809","face_fields":{"Fate_Head_Skin":"3cf2ba891b921bf2913cf81918ea18b4d8b0f3fa926b424f2578acc352358aba"},"expressions":{"blink":[{"node":"Fate_StudioMockHead","target":"FATE_EXP_Blink","weight":1.0}]},"expression_samples":{"Fate_StudioMockHead":["e09ae338f3cad0240e14ef612d6d2d3ac3e0c509cb9c38aabe2809dc46fcca77","50d975cadd6efa30a8af8fbd320fb719cd0ec43b632c9dd4f5affaddb832e8e4","31ddbc375b89abe9caae696717c3f04cf329c09aad934fdc2b235a18fa32ea8d","31ddbc375b89abe9caae696717c3f04cf329c09aad934fdc2b235a18fa32ea8d","6037d5499d1bd2411fc93df4282317d2a5273a4db239ceacdf162859c9836fb7","e09ae338f3cad0240e14ef612d6d2d3ac3e0c509cb9c38aabe2809dc46fcca77"]},"moved_expression_samples":16}
+Original template rig, actual Ozz motion and signed material/mask match Studio-bound mock Project.
+Signed Cooked mock Project retains exact scheduled authored blink vertex samples.
+Rejected: public redistribution of owner-original asset
+Relocated native closure gate consumed exact signed Project, GLB, motion, material and expression samples.
+Rejected: bundle checksum mismatch
+Rejected: project dependency is not listed
+{
+  "baseline": {
+    "scene": "8f92e0e9711ca3ba6792c6c88ac28a5e3e3d7524521fc01f06c821a4b408942e",
+    "recipe": "672731a0a974db5d3199784d56f3095ea6316f93e46dc0ee5f8fd3d56b4a4f45",
+    "character": "0882f55b1737a81336904d19f6a6d32d1b7312a8f7c1280a5486566b40409f74",
+    "material": "689fe5b9840e17bb7891bafbaf1ed412839f076756962f4b8761b0bec9dd9ba2",
+    "motion": "4d317f24cdcf08caff4957c6fdfc1e8b045a3fa3263f79a950f309761ee2074d",
+    "skin_joint_count": 38,
+    "rig_sha256": "26cb38ee6d9dbcdc66ab2e79a600fa2bac126bff32c60f5eecfc4a05f76d6452",
+    "motion_pose_sha256": "477ff25260524701943a2f5af75d259a8662801ee3c3730c21fac04aa7d1b809",
+    "face_fields": {
+      "Fate_Head_Skin": "3cf2ba891b921bf2913cf81918ea18b4d8b0f3fa926b424f2578acc352358aba"
+    },
+    "expressions": {},
+    "expression_samples": {},
+    "moved_expression_samples": 0
+  },
+  "bound": {
+    "scene": "8f92e0e9711ca3ba6792c6c88ac28a5e3e3d7524521fc01f06c821a4b408942e",
+    "recipe": "672731a0a974db5d3199784d56f3095ea6316f93e46dc0ee5f8fd3d56b4a4f45",
+    "character": "efe816e132855ee80ce4a01ae999c9d661efa186e43d1c2da18021e6c293219f",
+    "material": "689fe5b9840e17bb7891bafbaf1ed412839f076756962f4b8761b0bec9dd9ba2",
+    "motion": "4d317f24cdcf08caff4957c6fdfc1e8b045a3fa3263f79a950f309761ee2074d",
+    "skin_joint_count": 38,
+    "rig_sha256": "26cb38ee6d9dbcdc66ab2e79a600fa2bac126bff32c60f5eecfc4a05f76d6452",
+    "motion_pose_sha256": "477ff25260524701943a2f5af75d259a8662801ee3c3730c21fac04aa7d1b809",
+    "face_fields": {
+      "Fate_Head_Skin": "3cf2ba891b921bf2913cf81918ea18b4d8b0f3fa926b424f2578acc352358aba"
+    },
+    "expressions": {
+      "blink": [
+        {
+          "node": "Fate_StudioMockHead",
+          "target": "FATE_EXP_Blink",
+          "weight": 1.0
+        }
+      ]
+    },
+    "expression_samples": {
+      "Fate_StudioMockHead": [
+        "e09ae338f3cad0240e14ef612d6d2d3ac3e0c509cb9c38aabe2809dc46fcca77",
+        "50d975cadd6efa30a8af8fbd320fb719cd0ec43b632c9dd4f5affaddb832e8e4",
+        "31ddbc375b89abe9caae696717c3f04cf329c09aad934fdc2b235a18fa32ea8d",
+        "31ddbc375b89abe9caae696717c3f04cf329c09aad934fdc2b235a18fa32ea8d",
+        "6037d5499d1bd2411fc93df4282317d2a5273a4db239ceacdf162859c9836fb7",
+        "e09ae338f3cad0240e14ef612d6d2d3ac3e0c509cb9c38aabe2809dc46fcca77"
+      ]
+    },
+    "moved_expression_samples": 16
+  },
+  "cooked": {
+    "scene": "8f92e0e9711ca3ba6792c6c88ac28a5e3e3d7524521fc01f06c821a4b408942e",
+    "recipe": "672731a0a974db5d3199784d56f3095ea6316f93e46dc0ee5f8fd3d56b4a4f45",
+    "character": "de26e1f451c6c1658b25819456b21f7c6cb933c3754c0834465e79d7794d2826",
+    "material": "81239d29da6bda0f8e94ea5d93b847e6f7707324a58dd313322aff7379a915b9",
+    "motion": "4d317f24cdcf08caff4957c6fdfc1e8b045a3fa3263f79a950f309761ee2074d",
+    "skin_joint_count": 38,
+    "rig_sha256": "26cb38ee6d9dbcdc66ab2e79a600fa2bac126bff32c60f5eecfc4a05f76d6452",
+    "motion_pose_sha256": "477ff25260524701943a2f5af75d259a8662801ee3c3730c21fac04aa7d1b809",
+    "face_fields": {
+      "Fate_Head_Skin": "3cf2ba891b921bf2913cf81918ea18b4d8b0f3fa926b424f2578acc352358aba"
+    },
+    "expressions": {
+      "blink": [
+        {
+          "node": "Fate_StudioMockHead",
+          "target": "FATE_EXP_Blink",
+          "weight": 1.0
+        }
+      ]
+    },
+    "expression_samples": {
+      "Fate_StudioMockHead": [
+        "e09ae338f3cad0240e14ef612d6d2d3ac3e0c509cb9c38aabe2809dc46fcca77",
+        "50d975cadd6efa30a8af8fbd320fb719cd0ec43b632c9dd4f5affaddb832e8e4",
+        "31ddbc375b89abe9caae696717c3f04cf329c09aad934fdc2b235a18fa32ea8d",
+        "31ddbc375b89abe9caae696717c3f04cf329c09aad934fdc2b235a18fa32ea8d",
+        "6037d5499d1bd2411fc93df4282317d2a5273a4db239ceacdf162859c9836fb7",
+        "e09ae338f3cad0240e14ef612d6d2d3ac3e0c509cb9c38aabe2809dc46fcca77"
+      ]
+    },
+    "moved_expression_samples": 16
+  },
+  "bundle_files": 15,
+  "bundle_manifest_sha256": "f5c63064e4c61b79ac582c2b0317c4bc08a61273ded23f9e2ad7557d98fd1c78",
+  "cook": {
+    "source_asset_sha256": "efe816e132855ee80ce4a01ae999c9d661efa186e43d1c2da18021e6c293219f",
+    "source_identity_sha256": "",
+    "cooked_asset_sha256": "de26e1f451c6c1658b25819456b21f7c6cb933c3754c0834465e79d7794d2826"
+  },
+  "public_redistribution": "rejected",
+  "lost_mask_and_tampered_glb": "rejected",
+  "runtime_scope": "native file integrity, signed project closure, actual CPU Cook/Ozz/facial samples; test-only binary; no gameplay, physics, graphics, artist acceptance"
+}
