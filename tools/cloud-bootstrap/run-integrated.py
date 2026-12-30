@@ -55,6 +55,12 @@ BASE_GROUPS = tuple(GROUPS)
 GROUPS.update({
     "trigger-editor": ("trigger_zone_editor vulkan_trigger_zone_editor",
                        "trigger_zone_editor_test trigger_zone_editor_ui_test", ""),
+    "trigger-door-actions": ("vulkan_trigger_door_actions vulkan_trigger_door_action_ui",
+                             "trigger_zone_editor_test trigger_zone_editor_ui_test", ""),
+    "original-body-diagnostics": ("original_body_v02_endpoints original_body_v03_contact",
+                                  "original_body_v02_endpoint_test original_body_v03_contact_test",
+                                  "ORIGINAL_BODY_V02_BASELINE_PROJECT ORIGINAL_BODY_V02_DIAGNOSTIC_PROJECT "
+                                  "ORIGINAL_BODY_V03_BASELINE_PROJECT ORIGINAL_BODY_V03_DIAGNOSTIC_PROJECT"),
     "skin-known-rejections": ("original_skin_geometry_known_rejections",
                               "original_skin_pose_dump",
                               "ORIGINAL_SKIN_BASELINE ORIGINAL_SKIN_V1 ORIGINAL_SKIN_V2"),

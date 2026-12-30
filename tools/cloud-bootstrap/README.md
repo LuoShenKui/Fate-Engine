@@ -124,3 +124,26 @@ interaction passed in the full integrated run; this does not retroactively
 change the failed receipt from 4caedc79. All of these are technical results,
 not acceptance of character artwork, physical GPU performance, or the full
 engine test suite.
+
+The subsequent b70e880 integration includes two additional selectable
+groups. Keep the 50-test selection above and add:
+
+```bash
+--group trigger-door-actions --group original-body-diagnostics \
+--fixture ORIGINAL_BODY_V02_BASELINE_PROJECT="$PRIVATE_ORIGINAL_EDITABLE" \
+--fixture ORIGINAL_BODY_V02_DIAGNOSTIC_PROJECT="$PRIVATE_V02_EDITABLE" \
+--fixture ORIGINAL_BODY_V03_BASELINE_PROJECT="$PRIVATE_V02_PHYSICAL" \
+--fixture ORIGINAL_BODY_V03_DIAGNOSTIC_PROJECT="$PRIVATE_V03_PHYSICAL"
+```
+
+The resulting selection is 54 CTests and 38 explicit native targets. The
+trigger-door group runs real shipping player action composition and actual
+SDL editor Door-ID/action-link interactions. The body diagnostic group runs
+the existing native identity endpoint comparison of the original and V02
+editable Projects, and the actual cooked V02/V03 native contact region
+comparison, including newly selected triangle indices and preserved UV0
+mask/garment ownership. These gates do **not** admit a body or animation
+as globally skin-valid or artist-approved. The old original arm-skin known
+rejection gate remains in the selection. The 47-test historical
+`--all-focused` choice is deliberately unchanged; selection of all newer
+groups must remain explicit.
