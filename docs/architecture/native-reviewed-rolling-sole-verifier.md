@@ -59,3 +59,20 @@ forged local/world points, matrices, marker positions, same-point evidence, time
 missing ground, held samples, deleted/duplicated frames, missing completion, false
 eligibility, inactive correction and tampered signed Move bytes. This is not an
 actual native data result; no production or visual approval.
+
+## Prepared actual old Move diagnostic (not new gait admission)
+
+The read-only signed contract verifier independently accepted a private
+clone of the original V03 Project with both reviewed pivot contracts
+explicitly opted in. Existing 49 files, V03 model SHA and signed original
+Move bytes stay unchanged; only a separate diagnostic descriptor switches
+the old fixed support offsets to reviewed landmark/phase data. The
+diagnostic descriptor SHA-256 is
+`2dc102f405cdc6ba480d167972505c70108daf4fc3443933f5df44c9b1b4d5aa`.
+The unmodified original legacy descriptor is rejected by the independent
+reviewed reader for missing reviewed contracts, and a private stale-Move
+negative descriptor is rejected for mismatch of its exact signed digest.
+The reproducible private fixture staging source is
+`native/tests/stage_reviewed_rolling_sole_diagnostic.py`.
+Actual linked editor trace and contact output have not run yet: the old
+gait can legitimately fail the new measured rolling contact gate.
