@@ -229,3 +229,32 @@ These are actual Blender geometry/deformation results, not a final
 appearance pass. The native 360° silhouette, intentional paint marks
 and hairstyle coherence still require review; do not sign or merge a
 production character on numerical results alone.
+
+### Exact artist source-to-export UV0 proof (L04)
+
+Use the existing binder triangle-corner correspondence on the actual
+applied Blender study, not just numeric UV bounds:
+
+```sh
+blender -b -t 1 --disable-autoexec --python-exit-code 2 \
+  --python native/authoring/character/prove_original_hair_wrap_uv0.py -- \
+  /private/contact-passed-l04-study /private/new-uv0-proof.json
+```
+
+Actual L04 proof verified all 7,104 oriented triangles / 21,312 source
+corners, 3,554 applied vertices / 3,552 polygons / 14,208 UV loops, 384
+source vertex seam splits → 3,938 exported vertices, exact named
+`Fate_Hair_Wrap_UV0`, canonical HairBase original material/node.
+Source UV topology SHA
+`3d5b56576f98a1f7469de54498117e589a87a9a3702eb3e27dbe2e14c703611f`,
+neutral geometry SHA
+`a087ae7a30303f6451e934fdd471d13da5534ec23c22df02a9d734bd7d753db7`,
+actual exported stream SHA
+`5303b1905cf0ecedde6982a77965a3a24265ed5aef90013953f89277b586f693`,
+triangle correspondence SHA
+`c7deb42aef653aaa0a38082c265357f0797cdee584d3a03627e5766ca6798ab4`.
+The unsigned original GLB remains
+`a4ce6bc2d152433a75b987495c1ff64f38a9e5ef9a408d7c8c1daca21a0d331a`.
+This proof anchors the actual applied geometry and UV0; it does not
+implicitly approve a later hair material, new signed v3 composition,
+or final character art.
