@@ -17,7 +17,7 @@ import review_combined_base_face as C
 
 def sha(p):return A.sha(p.read_bytes())
 
-def test(d,blender,source,bound,project,face_cli,combined_cli):
+def test(d,blender,source,bound,project,face_cli,combined_cli,reviewed_cook_cli=None,physical_template=None):
     def draft(script,out):
         subprocess.run([blender,"-b",str(source),"--disable-autoexec","-t","2","--python-exit-code","2",
                         "--python",str(P/script),"--",str(out)],check=True,capture_output=True,text=True,timeout=90)
@@ -79,6 +79,38 @@ def test(d,blender,source,bound,project,face_cli,combined_cli):
                       r["native_review"]["face_closure_sha256"]],capture_output=True,text=True)
     assert p.returncode!=0 and "binary streams" in p.stderr
     print("Rejected native independent binary delta")
+    if reviewed_cook_cli and physical_template:
+        # Separate explicit existing reviewed physical Cook. No hidden signed
+        # asset rewrite: the exact combined source runtime hash is reviewed,
+        # then the original physical template is applied in a new folder.
+        cook_out=d/"combined-physical"
+        args=(str(combined),str(physical_template),n["new_asset_sha256"])
+        def cook_cli(*parts):
+            q=subprocess.run([str(reviewed_cook_cli),*parts],capture_output=True,text=True,check=True,timeout=180)
+            return json.loads(q.stdout)
+        cook_review=cook_cli("review",*args)
+        cooked=cook_cli("cook",*args,cook_review["review_sha256"],str(cook_out))
+        assert cooked["native_cook_verified"] and cooked["native_loader_verified"]
+        assert not cooked["physical_simulation_verified"] and not cooked["visual_accepted"]
+        physical_doc=json.loads((cook_out/"cooked.project.json").read_text())
+        actor=physical_doc["character"]
+        manifest=cook_out/actor["asset_manifest"]
+        runtime=json.loads(manifest.read_text())["runtime"]
+        cooked_glb=manifest.parent/runtime["entry"]
+        g=B.GLB(cooked_glb.read_bytes())
+        mat=next(i for i in g.doc["materials"] if i.get("name")=="Fate_Head_Skin")
+        ti=mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+        image=g.doc["images"][g.doc["textures"][ti]["source"]]
+        _,off,count=g.view(image["bufferView"])
+        assert A.sha(g.buf[off:off+count])==n["base_png_sha256"]
+        material_profile=cook_out/actor["material_profile"]["path"]
+        field=json.loads(material_profile.read_text())["materials"]["Fate_Head_Skin"]["face_field"]
+        assert sha(material_profile.parent/field["png"])==field["sha256"]==n["face_field_sha256"]
+        ex=g.doc["extensions"]["FATE_npr_expression"]["expressions"]
+        assert set(ex)=={"blink","smile"} and all(len(ex[k])==1 and ex[k][0]["node"]=="Fate_Head_Base_v01" for k in ex)
+        assert sha(cooked_glb)==cooked["cooked_glb_sha256"]
+        print("Combined original physical Cook/cold load exact HeadSkin Base PNG and Face field SHA, v3 blink/smile retained:",
+              cooked["cooked_glb_sha256"],cooked["cooked_project_sha256"],cooked["cooked_closure_sha256"])
     assert all(sha(p)==h for p,h in inputs.items())
     print("Combined original synthetic Base + signed Face candidate verified through original native transaction; seven negatives non-destructive.")
 

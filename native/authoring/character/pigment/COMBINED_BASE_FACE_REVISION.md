@@ -75,3 +75,18 @@ archive-gated native regression generates independent synthetic Blender
 base and Face map reviews, creates each candidate, composes them, and
 checks stale approval, wrong receipts, occupied output, changed GLB,
 changed Face closure and a direct native binary delta rejection.
+
+The optional archive-gated regression separately invokes the existing
+reviewed physical Cook on its composed private Project, after another
+exact test-only review digest. It verifies the cold-validated cooked
+GLB's actual embedded Base PNG bytes and the cooked material profile's
+external Face field file digest are unchanged; semantic v3 blink/smile
+remain present. The actual synthetic B05 sample produced cooked GLB
+`6c15458e8ee23aaeaf2ff757bccf03d8f9216583c7e57537888378a18aad9616`,
+Project `4eb5a88cae9cf1be7edf16da49013c04ac5ab894c44c8220c914cc31978a3866`
+and 46-file closure
+`d247ea8468b038bb0934db6f6853b8454870cce9b5ecf9727828d53cafaf20d3`.
+Base PNG `d1dce61e029cf877a5dc840897aab55078e466cf731027ca89a618134814e231`
+and Face field `0d975bf9fe0db852d537e3b8a1c8db6ea9ccf3d31f20fd9fb64b21f9cee135f4`
+were both byte-exact. These are synthetic technical proof hashes, not
+production art or physics/GPU acceptance.

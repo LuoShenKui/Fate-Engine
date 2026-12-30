@@ -63,7 +63,8 @@ def main(blender,b25,n130,exe,workflow_cli=None,face_cli=None,combined_cli=None)
                 template/"physical-template.project.json",workflow_cli).strip())
         if face_cli and combined_cli:
             print(run(sys.executable,"-B",TEST/"native_artist_combined_base_face_test.py",blender,
-                d/"head-fixture/source.blend",bridge,source/"dcc-source.project.json",face_cli,combined_cli).strip())
+                d/"head-fixture/source.blend",bridge,source/"dcc-source.project.json",face_cli,combined_cli,
+                workflow_cli,template/"physical-template.project.json").strip())
     print("Exact archive recovery, source digest negative, original B05 regeneration, independent DCC physical Cook/relocation passed.")
 
 if __name__=="__main__":main(*sys.argv[1:])
