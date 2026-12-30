@@ -1,0 +1,562 @@
+{
+  "scope": "read-only private topology statistics; no benchmark geometry transfer",
+  "source_sha256": "e9393266f429a4617e7b03f110334c4a3e757917610a795de720b8c29f4ddbb6",
+  "hands": {
+    "L": {
+      "topology": {
+        "vertices": 354,
+        "faces": 368,
+        "face_vertex_count": {
+          "4": 322,
+          "3": 46
+        },
+        "boundary_edges": 16,
+        "boundary_components": [
+          {
+            "vertices": 16,
+            "closed": true
+          }
+        ],
+        "nonmanifold_edges": 0,
+        "interior_valence": {
+          "4": 323,
+          "5": 4,
+          "6": 7,
+          "10": 4
+        },
+        "edge_count": 721
+      },
+      "rigid_hand_vertices": 51,
+      "rigid_palm_rows": [
+        {
+          "n": 13,
+          "longitudinal_mm": [
+            25.953643023967743,
+            27.286242693662643
+          ],
+          "width_mm": 51.99727974832058,
+          "depth_mm": 31.99812234379351
+        },
+        {
+          "n": 13,
+          "longitudinal_mm": [
+            70.85151970386505,
+            72.34569638967514
+          ],
+          "width_mm": 63.99387773126364,
+          "depth_mm": 25.99847037345171
+        },
+        {
+          "n": 25,
+          "longitudinal_mm": [
+            91.067835688591,
+            92.51845628023148
+          ],
+          "width_mm": 63.99302091449499,
+          "depth_mm": 21.998707903549075
+        }
+      ],
+      "semantic_counts": {
+        "SEM_DigitJoint_Index.L": 10,
+        "SEM_DigitJoint_Little.L": 10,
+        "SEM_DigitJoint_Middle.L": 10,
+        "SEM_DigitJoint_Ring.L": 10,
+        "SEM_DigitJoint_Thumb.L": 6,
+        "SEM_PalmFingerRoot.L": 25,
+        "SEM_WristRing.L": 16
+      },
+      "digit": {
+        "Thumb": {
+          "bones": [
+            "Fate_Thumb1.L",
+            "Fate_Thumb2.L"
+          ],
+          "first_length_mm": 30.24996817111969,
+          "second_length_mm": 24.74997565150261,
+          "weights": [
+            {
+              "influences": {
+                "Fate_Hand.L": 0.15,
+                "Fate_Thumb1.L": 0.85
+              },
+              "vertex_count": 6
+            },
+            {
+              "influences": {
+                "Fate_Hand.L": 0.55,
+                "Fate_Thumb1.L": 0.45
+              },
+              "vertex_count": 6
+            },
+            {
+              "influences": {
+                "Fate_Hand.L": 0.85,
+                "Fate_Thumb1.L": 0.15
+              },
+              "vertex_count": 6
+            },
+            {
+              "influences": {
+                "Fate_Thumb1.L": 0.5,
+                "Fate_Thumb2.L": 0.5
+              },
+              "vertex_count": 12
+            },
+            {
+              "influences": {
+                "Fate_Thumb2.L": 1.0
+              },
+              "vertex_count": 13
+            }
+          ],
+          "root_parent": "Fate_Hand.L",
+          "second_parent": "Fate_Thumb1.L"
+        },
+        "Index": {
+          "bones": [
+            "Fate_Index1.L",
+            "Fate_Index2.L"
+          ],
+          "first_length_mm": 33.549971878528595,
+          "second_length_mm": 27.45000831782818,
+          "weights": [
+            {
+              "influences": {
+                "Fate_Hand.L": 0.25,
+                "Fate_Index1.L": 0.75
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Index1.L": 0.5,
+                "Fate_Index2.L": 0.5
+              },
+              "vertex_count": 20
+            },
+            {
+              "influences": {
+                "Fate_Index1.L": 1.0
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Index2.L": 1.0
+              },
+              "vertex_count": 21
+            }
+          ],
+          "root_parent": "Fate_Hand.L",
+          "second_parent": "Fate_Index1.L"
+        },
+        "Middle": {
+          "bones": [
+            "Fate_Middle1.L",
+            "Fate_Middle2.L"
+          ],
+          "first_length_mm": 39.05000910162926,
+          "second_length_mm": 31.949959695339203,
+          "weights": [
+            {
+              "influences": {
+                "Fate_Hand.L": 0.25,
+                "Fate_Middle1.L": 0.75
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Middle1.L": 0.5,
+                "Fate_Middle2.L": 0.5
+              },
+              "vertex_count": 20
+            },
+            {
+              "influences": {
+                "Fate_Middle1.L": 1.0
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Middle2.L": 1.0
+              },
+              "vertex_count": 21
+            }
+          ],
+          "root_parent": "Fate_Hand.L",
+          "second_parent": "Fate_Middle1.L"
+        },
+        "Ring": {
+          "bones": [
+            "Fate_Ring1.L",
+            "Fate_Ring2.L"
+          ],
+          "first_length_mm": 35.749975591897964,
+          "second_length_mm": 29.250001534819603,
+          "weights": [
+            {
+              "influences": {
+                "Fate_Hand.L": 0.25,
+                "Fate_Ring1.L": 0.75
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Ring1.L": 0.5,
+                "Fate_Ring2.L": 0.5
+              },
+              "vertex_count": 20
+            },
+            {
+              "influences": {
+                "Fate_Ring1.L": 1.0
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Ring2.L": 1.0
+              },
+              "vertex_count": 21
+            }
+          ],
+          "root_parent": "Fate_Hand.L",
+          "second_parent": "Fate_Ring1.L"
+        },
+        "Little": {
+          "bones": [
+            "Fate_Little1.L",
+            "Fate_Little2.L"
+          ],
+          "first_length_mm": 26.950005441904068,
+          "second_length_mm": 22.049978375434875,
+          "weights": [
+            {
+              "influences": {
+                "Fate_Hand.L": 0.25,
+                "Fate_Little1.L": 0.75
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Little1.L": 0.5,
+                "Fate_Little2.L": 0.5
+              },
+              "vertex_count": 20
+            },
+            {
+              "influences": {
+                "Fate_Little1.L": 1.0
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Little2.L": 1.0
+              },
+              "vertex_count": 21
+            }
+          ],
+          "root_parent": "Fate_Hand.L",
+          "second_parent": "Fate_Little1.L"
+        }
+      },
+      "palm_finger_root_count": 25,
+      "hand_skeleton_bones": [
+        "Fate_Hand.L",
+        "Fate_Index1.L",
+        "Fate_Index2.L",
+        "Fate_Little1.L",
+        "Fate_Little2.L",
+        "Fate_Middle1.L",
+        "Fate_Middle2.L",
+        "Fate_Ring1.L",
+        "Fate_Ring2.L",
+        "Fate_Thumb1.L",
+        "Fate_Thumb2.L"
+      ]
+    },
+    "R": {
+      "topology": {
+        "vertices": 354,
+        "faces": 368,
+        "face_vertex_count": {
+          "4": 322,
+          "3": 46
+        },
+        "boundary_edges": 16,
+        "boundary_components": [
+          {
+            "vertices": 16,
+            "closed": true
+          }
+        ],
+        "nonmanifold_edges": 0,
+        "interior_valence": {
+          "4": 323,
+          "5": 4,
+          "6": 7,
+          "10": 4
+        },
+        "edge_count": 721
+      },
+      "rigid_hand_vertices": 51,
+      "rigid_palm_rows": [
+        {
+          "n": 13,
+          "longitudinal_mm": [
+            25.953643023967743,
+            27.286242693662643
+          ],
+          "width_mm": 51.99727974832058,
+          "depth_mm": 31.99812234379351
+        },
+        {
+          "n": 13,
+          "longitudinal_mm": [
+            70.85151970386505,
+            72.34569638967514
+          ],
+          "width_mm": 63.99387773126364,
+          "depth_mm": 25.99847037345171
+        },
+        {
+          "n": 25,
+          "longitudinal_mm": [
+            91.067835688591,
+            92.51845628023148
+          ],
+          "width_mm": 63.99302091449499,
+          "depth_mm": 21.998707903549075
+        }
+      ],
+      "semantic_counts": {
+        "SEM_DigitJoint_Index.R": 10,
+        "SEM_DigitJoint_Little.R": 10,
+        "SEM_DigitJoint_Middle.R": 10,
+        "SEM_DigitJoint_Ring.R": 10,
+        "SEM_DigitJoint_Thumb.R": 6,
+        "SEM_PalmFingerRoot.R": 25,
+        "SEM_WristRing.R": 16
+      },
+      "digit": {
+        "Thumb": {
+          "bones": [
+            "Fate_Thumb1.R",
+            "Fate_Thumb2.R"
+          ],
+          "first_length_mm": 30.24996817111969,
+          "second_length_mm": 24.74997565150261,
+          "weights": [
+            {
+              "influences": {
+                "Fate_Hand.R": 0.15,
+                "Fate_Thumb1.R": 0.85
+              },
+              "vertex_count": 6
+            },
+            {
+              "influences": {
+                "Fate_Hand.R": 0.55,
+                "Fate_Thumb1.R": 0.45
+              },
+              "vertex_count": 6
+            },
+            {
+              "influences": {
+                "Fate_Hand.R": 0.85,
+                "Fate_Thumb1.R": 0.15
+              },
+              "vertex_count": 6
+            },
+            {
+              "influences": {
+                "Fate_Thumb1.R": 0.5,
+                "Fate_Thumb2.R": 0.5
+              },
+              "vertex_count": 12
+            },
+            {
+              "influences": {
+                "Fate_Thumb2.R": 1.0
+              },
+              "vertex_count": 13
+            }
+          ],
+          "root_parent": "Fate_Hand.R",
+          "second_parent": "Fate_Thumb1.R"
+        },
+        "Index": {
+          "bones": [
+            "Fate_Index1.R",
+            "Fate_Index2.R"
+          ],
+          "first_length_mm": 33.549971878528595,
+          "second_length_mm": 27.45000831782818,
+          "weights": [
+            {
+              "influences": {
+                "Fate_Hand.R": 0.25,
+                "Fate_Index1.R": 0.75
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Index1.R": 0.5,
+                "Fate_Index2.R": 0.5
+              },
+              "vertex_count": 20
+            },
+            {
+              "influences": {
+                "Fate_Index1.R": 1.0
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Index2.R": 1.0
+              },
+              "vertex_count": 21
+            }
+          ],
+          "root_parent": "Fate_Hand.R",
+          "second_parent": "Fate_Index1.R"
+        },
+        "Middle": {
+          "bones": [
+            "Fate_Middle1.R",
+            "Fate_Middle2.R"
+          ],
+          "first_length_mm": 39.05000910162926,
+          "second_length_mm": 31.949959695339203,
+          "weights": [
+            {
+              "influences": {
+                "Fate_Hand.R": 0.25,
+                "Fate_Middle1.R": 0.75
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Middle1.R": 0.5,
+                "Fate_Middle2.R": 0.5
+              },
+              "vertex_count": 20
+            },
+            {
+              "influences": {
+                "Fate_Middle1.R": 1.0
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Middle2.R": 1.0
+              },
+              "vertex_count": 21
+            }
+          ],
+          "root_parent": "Fate_Hand.R",
+          "second_parent": "Fate_Middle1.R"
+        },
+        "Ring": {
+          "bones": [
+            "Fate_Ring1.R",
+            "Fate_Ring2.R"
+          ],
+          "first_length_mm": 35.749975591897964,
+          "second_length_mm": 29.250001534819603,
+          "weights": [
+            {
+              "influences": {
+                "Fate_Hand.R": 0.25,
+                "Fate_Ring1.R": 0.75
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Ring1.R": 0.5,
+                "Fate_Ring2.R": 0.5
+              },
+              "vertex_count": 20
+            },
+            {
+              "influences": {
+                "Fate_Ring1.R": 1.0
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Ring2.R": 1.0
+              },
+              "vertex_count": 21
+            }
+          ],
+          "root_parent": "Fate_Hand.R",
+          "second_parent": "Fate_Ring1.R"
+        },
+        "Little": {
+          "bones": [
+            "Fate_Little1.R",
+            "Fate_Little2.R"
+          ],
+          "first_length_mm": 26.950005441904068,
+          "second_length_mm": 22.049978375434875,
+          "weights": [
+            {
+              "influences": {
+                "Fate_Hand.R": 0.25,
+                "Fate_Little1.R": 0.75
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Little1.R": 0.5,
+                "Fate_Little2.R": 0.5
+              },
+              "vertex_count": 20
+            },
+            {
+              "influences": {
+                "Fate_Little1.R": 1.0
+              },
+              "vertex_count": 10
+            },
+            {
+              "influences": {
+                "Fate_Little2.R": 1.0
+              },
+              "vertex_count": 21
+            }
+          ],
+          "root_parent": "Fate_Hand.R",
+          "second_parent": "Fate_Little1.R"
+        }
+      },
+      "palm_finger_root_count": 25,
+      "hand_skeleton_bones": [
+        "Fate_Hand.R",
+        "Fate_Index1.R",
+        "Fate_Index2.R",
+        "Fate_Little1.R",
+        "Fate_Little2.R",
+        "Fate_Middle1.R",
+        "Fate_Middle2.R",
+        "Fate_Ring1.R",
+        "Fate_Ring2.R",
+        "Fate_Thumb1.R",
+        "Fate_Thumb2.R"
+      ]
+    }
+  }
+}

@@ -1,0 +1,1008 @@
+{
+  "kind": "fate.original.artist_hand_pose_source.v1",
+  "source": {
+    "kind": "fate.original.artist_hand_topology_source.v1",
+    "mesh": "Synthetic_hand_patch",
+    "rig": "Synthetic_Fate_two_bone_hand",
+    "side": "L",
+    "rig_rest_sha256": "a6ed7054782ecb2b47da12094c82eebea98704861fc40775fe8922c99a1a64b3",
+    "vertices": 446,
+    "quads": 408,
+    "triangles": 856,
+    "wrist_boundary_edges": 34,
+    "paths": {
+      "WRIST_JOIN": [
+        0,
+        1,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16,
+        18,
+        20,
+        22,
+        24,
+        26,
+        28,
+        30,
+        32,
+        34,
+        36,
+        38,
+        40,
+        42,
+        44,
+        46,
+        48,
+        50,
+        52,
+        54,
+        56,
+        58,
+        60,
+        62,
+        64,
+        66
+      ],
+      "PALM_SUPPORT": [
+        2,
+        3,
+        67,
+        65,
+        63,
+        61,
+        59,
+        57,
+        55,
+        53,
+        51,
+        49,
+        47,
+        45,
+        43,
+        41,
+        39,
+        37,
+        35,
+        33,
+        31,
+        29,
+        27,
+        25,
+        23,
+        21,
+        19,
+        17,
+        15,
+        13,
+        11,
+        9,
+        7,
+        5
+      ],
+      "Thumb_MCP_IN": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208
+      ],
+      "Thumb_MCP_OUT": [
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216
+      ],
+      "Thumb_IP_IN": [
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224
+      ],
+      "Thumb_IP_CENTER": [
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232
+      ],
+      "Thumb_IP_OUT": [
+        233,
+        234,
+        235,
+        236,
+        237,
+        238,
+        239,
+        240
+      ],
+      "Index_MCP_IN": [
+        250,
+        251,
+        252,
+        253,
+        254,
+        255,
+        256,
+        257
+      ],
+      "Index_MCP_OUT": [
+        258,
+        259,
+        260,
+        261,
+        262,
+        263,
+        264,
+        265
+      ],
+      "Index_IP_IN": [
+        266,
+        267,
+        268,
+        269,
+        270,
+        271,
+        272,
+        273
+      ],
+      "Index_IP_CENTER": [
+        274,
+        275,
+        276,
+        277,
+        278,
+        279,
+        280,
+        281
+      ],
+      "Index_IP_OUT": [
+        282,
+        283,
+        284,
+        285,
+        286,
+        287,
+        288,
+        289
+      ],
+      "Middle_MCP_IN": [
+        299,
+        300,
+        301,
+        302,
+        303,
+        304,
+        305,
+        306
+      ],
+      "Middle_MCP_OUT": [
+        307,
+        308,
+        309,
+        310,
+        311,
+        312,
+        313,
+        314
+      ],
+      "Middle_IP_IN": [
+        315,
+        316,
+        317,
+        318,
+        319,
+        320,
+        321,
+        322
+      ],
+      "Middle_IP_CENTER": [
+        323,
+        324,
+        325,
+        326,
+        327,
+        328,
+        329,
+        330
+      ],
+      "Middle_IP_OUT": [
+        331,
+        332,
+        333,
+        334,
+        335,
+        336,
+        337,
+        338
+      ],
+      "Ring_MCP_IN": [
+        348,
+        349,
+        350,
+        351,
+        352,
+        353,
+        354,
+        355
+      ],
+      "Ring_MCP_OUT": [
+        356,
+        357,
+        358,
+        359,
+        360,
+        361,
+        362,
+        363
+      ],
+      "Ring_IP_IN": [
+        364,
+        365,
+        366,
+        367,
+        368,
+        369,
+        370,
+        371
+      ],
+      "Ring_IP_CENTER": [
+        372,
+        373,
+        374,
+        375,
+        376,
+        377,
+        378,
+        379
+      ],
+      "Ring_IP_OUT": [
+        380,
+        381,
+        382,
+        383,
+        384,
+        385,
+        386,
+        387
+      ],
+      "Little_MCP_IN": [
+        397,
+        398,
+        399,
+        400,
+        401,
+        402,
+        403,
+        404
+      ],
+      "Little_MCP_OUT": [
+        405,
+        406,
+        407,
+        408,
+        409,
+        410,
+        411,
+        412
+      ],
+      "Little_IP_IN": [
+        413,
+        414,
+        415,
+        416,
+        417,
+        418,
+        419,
+        420
+      ],
+      "Little_IP_CENTER": [
+        421,
+        422,
+        423,
+        424,
+        425,
+        426,
+        427,
+        428
+      ],
+      "Little_IP_OUT": [
+        429,
+        430,
+        431,
+        432,
+        433,
+        434,
+        435,
+        436
+      ],
+      "DORSAL_KNUCKLE_ARC": [
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164
+      ],
+      "WEB_Thumb_Index": [
+        204,
+        166,
+        167,
+        170,
+        257
+      ],
+      "WEB_Index_Middle": [
+        253,
+        178,
+        177,
+        306
+      ],
+      "WEB_Middle_Ring": [
+        302,
+        186,
+        185,
+        355
+      ],
+      "WEB_Ring_Little": [
+        351,
+        194,
+        193,
+        404
+      ]
+    },
+    "landmarks": {
+      "Thumb_KNUCKLE": 201,
+      "Thumb_PAD": 241,
+      "Thumb_TIP": 249,
+      "Index_KNUCKLE": 250,
+      "Index_PAD": 290,
+      "Index_TIP": 298,
+      "Middle_KNUCKLE": 299,
+      "Middle_PAD": 339,
+      "Middle_TIP": 347,
+      "Ring_KNUCKLE": 348,
+      "Ring_PAD": 388,
+      "Ring_TIP": 396,
+      "Little_KNUCKLE": 397,
+      "Little_PAD": 437,
+      "Little_TIP": 445
+    },
+    "digits": {
+      "Thumb": {
+        "rings": [
+          {
+            "role": "Thumb_MCP_IN",
+            "vertices": [
+              201,
+              202,
+              203,
+              204,
+              205,
+              206,
+              207,
+              208
+            ],
+            "axial_over_digit1": 0.12499994179233959,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.44999998807907104,
+              "Fate_Thumb1.L": 0.550000011920929,
+              "Fate_Thumb2.L": 0.0
+            }
+          },
+          {
+            "role": "Thumb_MCP_OUT",
+            "vertices": [
+              209,
+              210,
+              211,
+              212,
+              213,
+              214,
+              215,
+              216
+            ],
+            "axial_over_digit1": 0.41666657612141716,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.15000000596046448,
+              "Fate_Thumb1.L": 0.8500000238418579,
+              "Fate_Thumb2.L": 0.0
+            }
+          },
+          {
+            "role": "Thumb_IP_IN",
+            "vertices": [
+              217,
+              218,
+              219,
+              220,
+              221,
+              222,
+              223,
+              224
+            ],
+            "axial_over_digit1": 0.7916667119392914,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Thumb1.L": 0.8500000238418579,
+              "Fate_Thumb2.L": 0.15000000596046448
+            }
+          },
+          {
+            "role": "Thumb_IP_CENTER",
+            "vertices": [
+              225,
+              226,
+              227,
+              228,
+              229,
+              230,
+              231,
+              232
+            ],
+            "axial_over_digit1": 1.0,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Thumb1.L": 0.5,
+              "Fate_Thumb2.L": 0.5
+            }
+          },
+          {
+            "role": "Thumb_IP_OUT",
+            "vertices": [
+              233,
+              234,
+              235,
+              236,
+              237,
+              238,
+              239,
+              240
+            ],
+            "axial_over_digit1": 1.250000038805107,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Thumb1.L": 0.15000000596046448,
+              "Fate_Thumb2.L": 0.8500000238418579
+            }
+          }
+        ],
+        "bones": [
+          "Fate_Thumb1.L",
+          "Fate_Thumb2.L"
+        ]
+      },
+      "Index": {
+        "rings": [
+          {
+            "role": "Index_MCP_IN",
+            "vertices": [
+              250,
+              251,
+              252,
+              253,
+              254,
+              255,
+              256,
+              257
+            ],
+            "axial_over_digit1": 0.12499978657191184,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.44999998807907104,
+              "Fate_Index1.L": 0.550000011920929,
+              "Fate_Index2.L": 0.0
+            }
+          },
+          {
+            "role": "Index_MCP_OUT",
+            "vertices": [
+              258,
+              259,
+              260,
+              261,
+              262,
+              263,
+              264,
+              265
+            ],
+            "axial_over_digit1": 0.41666657612141716,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.15000000596046448,
+              "Fate_Index1.L": 0.8500000238418579,
+              "Fate_Index2.L": 0.0
+            }
+          },
+          {
+            "role": "Index_IP_IN",
+            "vertices": [
+              266,
+              267,
+              268,
+              269,
+              270,
+              271,
+              272,
+              273
+            ],
+            "axial_over_digit1": 0.7916665567188637,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Index1.L": 0.8500000238418579,
+              "Fate_Index2.L": 0.15000000596046448
+            }
+          },
+          {
+            "role": "Index_IP_CENTER",
+            "vertices": [
+              274,
+              275,
+              276,
+              277,
+              278,
+              279,
+              280,
+              281
+            ],
+            "axial_over_digit1": 1.0,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Index1.L": 0.5,
+              "Fate_Index2.L": 0.5
+            }
+          },
+          {
+            "role": "Index_IP_OUT",
+            "vertices": [
+              282,
+              283,
+              284,
+              285,
+              286,
+              287,
+              288,
+              289
+            ],
+            "axial_over_digit1": 1.2499998835846793,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Index1.L": 0.15000000596046448,
+              "Fate_Index2.L": 0.8500000238418579
+            }
+          }
+        ],
+        "bones": [
+          "Fate_Index1.L",
+          "Fate_Index2.L"
+        ]
+      },
+      "Middle": {
+        "rings": [
+          {
+            "role": "Middle_MCP_IN",
+            "vertices": [
+              299,
+              300,
+              301,
+              302,
+              303,
+              304,
+              305,
+              306
+            ],
+            "axial_over_digit1": 0.12499978657191184,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.44999998807907104,
+              "Fate_Middle1.L": 0.550000011920929,
+              "Fate_Middle2.L": 0.0
+            }
+          },
+          {
+            "role": "Middle_MCP_OUT",
+            "vertices": [
+              307,
+              308,
+              309,
+              310,
+              311,
+              312,
+              313,
+              314
+            ],
+            "axial_over_digit1": 0.41666657612141716,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.15000000596046448,
+              "Fate_Middle1.L": 0.8500000238418579,
+              "Fate_Middle2.L": 0.0
+            }
+          },
+          {
+            "role": "Middle_IP_IN",
+            "vertices": [
+              315,
+              316,
+              317,
+              318,
+              319,
+              320,
+              321,
+              322
+            ],
+            "axial_over_digit1": 0.7916665567188637,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Middle1.L": 0.8500000238418579,
+              "Fate_Middle2.L": 0.15000000596046448
+            }
+          },
+          {
+            "role": "Middle_IP_CENTER",
+            "vertices": [
+              323,
+              324,
+              325,
+              326,
+              327,
+              328,
+              329,
+              330
+            ],
+            "axial_over_digit1": 1.0,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Middle1.L": 0.5,
+              "Fate_Middle2.L": 0.5
+            }
+          },
+          {
+            "role": "Middle_IP_OUT",
+            "vertices": [
+              331,
+              332,
+              333,
+              334,
+              335,
+              336,
+              337,
+              338
+            ],
+            "axial_over_digit1": 1.2499998835846793,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Middle1.L": 0.15000000596046448,
+              "Fate_Middle2.L": 0.8500000238418579
+            }
+          }
+        ],
+        "bones": [
+          "Fate_Middle1.L",
+          "Fate_Middle2.L"
+        ]
+      },
+      "Ring": {
+        "rings": [
+          {
+            "role": "Ring_MCP_IN",
+            "vertices": [
+              348,
+              349,
+              350,
+              351,
+              352,
+              353,
+              354,
+              355
+            ],
+            "axial_over_digit1": 0.12499978657191184,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.44999998807907104,
+              "Fate_Ring1.L": 0.550000011920929,
+              "Fate_Ring2.L": 0.0
+            }
+          },
+          {
+            "role": "Ring_MCP_OUT",
+            "vertices": [
+              356,
+              357,
+              358,
+              359,
+              360,
+              361,
+              362,
+              363
+            ],
+            "axial_over_digit1": 0.41666657612141716,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.15000000596046448,
+              "Fate_Ring1.L": 0.8500000238418579,
+              "Fate_Ring2.L": 0.0
+            }
+          },
+          {
+            "role": "Ring_IP_IN",
+            "vertices": [
+              364,
+              365,
+              366,
+              367,
+              368,
+              369,
+              370,
+              371
+            ],
+            "axial_over_digit1": 0.7916665567188637,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Ring1.L": 0.8500000238418579,
+              "Fate_Ring2.L": 0.15000000596046448
+            }
+          },
+          {
+            "role": "Ring_IP_CENTER",
+            "vertices": [
+              372,
+              373,
+              374,
+              375,
+              376,
+              377,
+              378,
+              379
+            ],
+            "axial_over_digit1": 1.0,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Ring1.L": 0.5,
+              "Fate_Ring2.L": 0.5
+            }
+          },
+          {
+            "role": "Ring_IP_OUT",
+            "vertices": [
+              380,
+              381,
+              382,
+              383,
+              384,
+              385,
+              386,
+              387
+            ],
+            "axial_over_digit1": 1.2499998835846793,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Ring1.L": 0.15000000596046448,
+              "Fate_Ring2.L": 0.8500000238418579
+            }
+          }
+        ],
+        "bones": [
+          "Fate_Ring1.L",
+          "Fate_Ring2.L"
+        ]
+      },
+      "Little": {
+        "rings": [
+          {
+            "role": "Little_MCP_IN",
+            "vertices": [
+              397,
+              398,
+              399,
+              400,
+              401,
+              402,
+              403,
+              404
+            ],
+            "axial_over_digit1": 0.12499978657191184,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.44999998807907104,
+              "Fate_Little1.L": 0.550000011920929,
+              "Fate_Little2.L": 0.0
+            }
+          },
+          {
+            "role": "Little_MCP_OUT",
+            "vertices": [
+              405,
+              406,
+              407,
+              408,
+              409,
+              410,
+              411,
+              412
+            ],
+            "axial_over_digit1": 0.41666657612141716,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.15000000596046448,
+              "Fate_Little1.L": 0.8500000238418579,
+              "Fate_Little2.L": 0.0
+            }
+          },
+          {
+            "role": "Little_IP_IN",
+            "vertices": [
+              413,
+              414,
+              415,
+              416,
+              417,
+              418,
+              419,
+              420
+            ],
+            "axial_over_digit1": 0.7916665567188637,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Little1.L": 0.8500000238418579,
+              "Fate_Little2.L": 0.15000000596046448
+            }
+          },
+          {
+            "role": "Little_IP_CENTER",
+            "vertices": [
+              421,
+              422,
+              423,
+              424,
+              425,
+              426,
+              427,
+              428
+            ],
+            "axial_over_digit1": 1.0,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Little1.L": 0.5,
+              "Fate_Little2.L": 0.5
+            }
+          },
+          {
+            "role": "Little_IP_OUT",
+            "vertices": [
+              429,
+              430,
+              431,
+              432,
+              433,
+              434,
+              435,
+              436
+            ],
+            "axial_over_digit1": 1.2499998835846793,
+            "mean_named_weights": {
+              "Fate_Hand.L": 0.0,
+              "Fate_Little1.L": 0.15000000596046448,
+              "Fate_Little2.L": 0.8500000238418579
+            }
+          }
+        ],
+        "bones": [
+          "Fate_Little1.L",
+          "Fate_Little2.L"
+        ]
+      }
+    },
+    "explicit_role": "HandSkin",
+    "geometry_weights_uv_sha256": "8b1b537ba67c9c90a6d251f4348f31b2030f79226aebb63de83e61243594cd88",
+    "source_topology_pass": true,
+    "wrist_body_mapping_verified": false,
+    "native_binding_verified": false,
+    "artist_acceptance": false,
+    "signed_project_created": false
+  },
+  "action": "Synthetic_Fate_two_bone_handAction",
+  "action_sha256": "9f97353e92c91efb3477c590687da5d9d0a61b25e02d3f3520229d386dff53bf",
+  "explicit_key_times": [
+    1.0,
+    1.25,
+    2.0,
+    3.0
+  ],
+  "samples": [
+    {
+      "frame": null,
+      "linear_skin_max_error_m": 7.508562643358995e-09,
+      "min_area_ratio": 1.0,
+      "min_transported_orientation_dot": 0.9999998211860657,
+      "nonadjacent_self_pairs": 0,
+      "collider_pairs": 0,
+      "evaluated_collider_sha256": "f8e428cd8bbfaa4d38f6c7c8a68aea467f1c49d625e753e53e66c6c3eb5fcdea"
+    },
+    {
+      "frame": 1.0,
+      "linear_skin_max_error_m": 7.508562643358995e-09,
+      "min_area_ratio": 1.0,
+      "min_transported_orientation_dot": 0.9999998211860657,
+      "nonadjacent_self_pairs": 0,
+      "collider_pairs": 0,
+      "evaluated_collider_sha256": "f8e428cd8bbfaa4d38f6c7c8a68aea467f1c49d625e753e53e66c6c3eb5fcdea"
+    },
+    {
+      "frame": 1.125,
+      "linear_skin_max_error_m": 7.508562643358995e-09,
+      "min_area_ratio": 0.9756957891185376,
+      "min_transported_orientation_dot": 0.999954087248625,
+      "nonadjacent_self_pairs": 0,
+      "collider_pairs": 0,
+      "evaluated_collider_sha256": "f8e428cd8bbfaa4d38f6c7c8a68aea467f1c49d625e753e53e66c6c3eb5fcdea"
+    },
+    {
+      "frame": 1.25,
+      "linear_skin_max_error_m": 7.693987172962308e-09,
+      "min_area_ratio": 0.9268430684513913,
+      "min_transported_orientation_dot": 0.9995844138320535,
+      "nonadjacent_self_pairs": 0,
+      "collider_pairs": 0,
+      "evaluated_collider_sha256": "f8e428cd8bbfaa4d38f6c7c8a68aea467f1c49d625e753e53e66c6c3eb5fcdea"
+    },
+    {
+      "frame": 1.625,
+      "linear_skin_max_error_m": 7.54098163019011e-09,
+      "min_area_ratio": 0.8360174361878434,
+      "min_transported_orientation_dot": 0.9978993767872453,
+      "nonadjacent_self_pairs": 0,
+      "collider_pairs": 0,
+      "evaluated_collider_sha256": "f8e428cd8bbfaa4d38f6c7c8a68aea467f1c49d625e753e53e66c6c3eb5fcdea"
+    },
+    {
+      "frame": 2.0,
+      "linear_skin_max_error_m": 7.679882693323606e-09,
+      "min_area_ratio": 0.8192880053376596,
+      "min_transported_orientation_dot": 0.9974436592310667,
+      "nonadjacent_self_pairs": 0,
+      "collider_pairs": 0,
+      "evaluated_collider_sha256": "f8e428cd8bbfaa4d38f6c7c8a68aea467f1c49d625e753e53e66c6c3eb5fcdea"
+    },
+    {
+      "frame": 2.5,
+      "linear_skin_max_error_m": 7.680764982107414e-09,
+      "min_area_ratio": 0.9118174070558489,
+      "min_transported_orientation_dot": 0.9993959525600076,
+      "nonadjacent_self_pairs": 0,
+      "collider_pairs": 0,
+      "evaluated_collider_sha256": "f8e428cd8bbfaa4d38f6c7c8a68aea467f1c49d625e753e53e66c6c3eb5fcdea"
+    },
+    {
+      "frame": 3.0,
+      "linear_skin_max_error_m": 7.508562643358995e-09,
+      "min_area_ratio": 1.0,
+      "min_transported_orientation_dot": 0.9999998211860657,
+      "nonadjacent_self_pairs": 0,
+      "collider_pairs": 0,
+      "evaluated_collider_sha256": "f8e428cd8bbfaa4d38f6c7c8a68aea467f1c49d625e753e53e66c6c3eb5fcdea"
+    }
+  ],
+  "sampled_source_pose_pass": true,
+  "collider": "Synthetic_collision_witness",
+  "whole_body_clearance_verified": false,
+  "continuous_motion_verified": false,
+  "native_binding_verified": false,
+  "artist_acceptance": false
+}

@@ -1,0 +1,29 @@
+{
+  "scope": "read-only private topology statistics; no benchmark geometry transfer",
+  "source_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+  "benchmark": {
+    "object": "CC0 stylized hand construction (private analysis only)",
+    "topology": {
+      "vertices": 871,
+      "faces": 880,
+      "face_vertex_count": {
+        "4": 858,
+        "3": 22
+      },
+      "boundary_edges": 0,
+      "boundary_components": [],
+      "nonmanifold_edges": 0,
+      "interior_valence": {
+        "22": 1,
+        "4": 822,
+        "3": 26,
+        "5": 22
+      },
+      "edge_count": 1749
+    },
+    "modifiers": [],
+    "shape_key_count": 0,
+    "rigged": false,
+    "vertex_groups_count": 0
+  }
+}

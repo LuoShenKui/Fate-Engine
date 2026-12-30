@@ -1,0 +1,8 @@
+{
+  "scope": "original V03 missing explicit patch semantic labels, not art verdict",
+  "source_sha256": "e9393266f429a4617e7b03f110334c4a3e757917610a795de720b8c29f4ddbb6",
+  "source_unchanged": true,
+  "negatives": {
+    "unlabeled_original_v03": "Missing explicit edge semantic WRIST_JOIN"
+  }
+}
