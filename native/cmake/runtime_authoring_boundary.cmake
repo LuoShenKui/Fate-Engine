@@ -52,6 +52,9 @@ function(fate_assert_runtime_authoring_boundary)
         if(fate_native_authoring IN_LIST runtime_dependencies)
             message(FATAL_ERROR "Fate architecture: ${root} must not depend on fate_native_authoring (directly or transitively)")
         endif()
+        if(fate_native_motion_audition IN_LIST runtime_dependencies)
+            message(FATAL_ERROR "Fate architecture: ${root} must not depend on unsigned editor Motion audition")
+        endif()
     endforeach()
 
     # A copied authoring translation unit can evade a target-edge test.

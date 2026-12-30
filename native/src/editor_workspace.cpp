@@ -411,6 +411,7 @@ void EditorWorkspace::AdoptPreparedProject(NativeEditSession next,std::unique_pt
     preview_outline_supersample_ = false;
     if (orbit_) orbit_->grabbed_panel.reset();
     motion_.reset();
+    ClearMotionAudition();
     ResetMotionSpringPreview();
     preview_seconds_=0.F;
     preview_pose_hz_.reset();
@@ -538,12 +539,166 @@ void EditorWorkspace::ResetMotionSpringPreview()
     motion_preview_spring_seconds_=0.F;
 }
 
+void EditorWorkspace::ClearMotionAudition()
+{
+    motion_audition_.reset();
+    audition_signed_motion_.reset();
+    audition_candidate_motion_.reset();
+    motion_audition_path_.fill(0);
+    motion_audition_browser_={};
+    motion_audition_selection_.clear();
+    motion_audition_error_.clear();
+    motion_audition_phase_=0.F;
+    motion_audition_candidate_=true;
+    motion_audition_popup_open_=false;
+}
+
+bool EditorWorkspace::RestoreSignedMotionPreview()
+{
+    const auto& project=edit_.Project();
+    if (!scene_ || !project.character) return false;
+    // The paused signed preview is still owned by the original motion or
+    // secondary preview object. Do not resample or advance springs to restore.
+    if (motion_preview_springs_ && !motion_preview_springs_->Pose().empty())
+        return scene_->SetCharacterPose(motion_preview_springs_->Pose());
+    if (motion_ && !motion_->WorldPose().empty())
+        return scene_->SetCharacterPose(motion_->WorldPose());
+    return scene_->SetCharacterPose(project.character->bind_world);
+}
+
+void EditorWorkspace::DrawMotionAudition(const CharacterMotionClip& signed_clip,bool locked)
+{
+    if (motion_audition_) ImGui::SetNextItemOpen(true,ImGuiCond_Always);
+    motion_audition_popup_open_=false;
+    if (!ImGui::TreeNode("Motion audition A/B (unsigned)")) return;
+    ImGui::TextWrapped("Read-only raw poses at the same normalized phase. No binding, root curves, springs, physics, save or Play changes.");
+    const auto& project=edit_.Project();
+    const bool blocked=locked || preview_playing_ || !edit_.HasSource() || !project.character;
+    ImGui::BeginDisabled(blocked);
+    ImGui::SetNextItemWidth(250.F);
+    ImGui::InputTextWithHint("Motion JSON","Explicit .motion.json path",motion_audition_path_.data(),motion_audition_path_.size());
+    ImGui::SameLine();
+    if(ImGui::Button("Browse...##audition"))
+    {
+        motion_audition_browser_={};
+        motion_audition_selection_.clear();
+        ReadImportDirectory(motion_audition_browser_,edit_.ProjectFolder(),false,true);
+        ImGui::OpenPopup("Choose Unsigned Motion");
+    }
+    if(ImGui::BeginPopupModal("Choose Unsigned Motion",nullptr,ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        motion_audition_popup_open_=true;
+        ImGui::TextUnformatted("Choose an ordinary .motion.json file for raw inspection only.");
+        if(const auto selected=DrawImportDirectory(motion_audition_browser_,motion_audition_selection_,false,true))
+            motion_audition_selection_=*selected;
+        const auto raw=motion_audition_selection_.u8string();
+        const bool valid=!raw.empty() && std::u8string_view(raw).ends_with(u8".motion.json") && raw.size()<motion_audition_path_.size();
+        ImGui::BeginDisabled(!valid);
+        if(ImGui::Button("Use File##audition"))
+        {
+            motion_audition_path_.fill(0);
+            std::ranges::copy(raw,motion_audition_path_.begin());
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if(ImGui::Button("Cancel##audition"))ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    ImGui::BeginDisabled(!motion_audition_path_[0]);
+    if(ImGui::Button("Load unsigned audition"))
+    {
+        try
+        {
+            auto candidate=NativeMotionAudition::Open(edit_.ProjectFolder(),
+                std::filesystem::u8path(motion_audition_path_.data()),*project.character,motion_audition_error_);
+            if(candidate)
+            {
+                auto a=std::make_unique<NativeCharacterMotion>();
+                auto b=std::make_unique<NativeCharacterMotion>();
+                const float phase=motion_audition_ ? motion_audition_phase_ :
+                    std::clamp(preview_seconds_/signed_clip.duration_seconds,0.F,1.F);
+                if(a->Initialize(*project.character,signed_clip) && b->Initialize(*project.character,candidate->clip) &&
+                    a->SampleLoop(NativeMotionAudition::SecondsAtPhase(phase,signed_clip.duration_seconds)) &&
+                    b->SampleLoop(NativeMotionAudition::SecondsAtPhase(phase,candidate->clip.duration_seconds)))
+                {
+                    if(scene_->SetCharacterPose(b->WorldPose()))
+                    {
+                        motion_audition_=std::move(candidate);
+                        audition_signed_motion_=std::move(a);
+                        audition_candidate_motion_=std::move(b);
+                        motion_audition_phase_=phase;
+                        motion_audition_candidate_=true;
+                        motion_audition_error_.clear();
+                    }
+                    else
+                    {
+                        if(motion_audition_)
+                        {
+                            auto& prior=motion_audition_candidate_?audition_candidate_motion_:audition_signed_motion_;
+                            (void)scene_->SetCharacterPose(prior->WorldPose());
+                        }
+                        else (void)RestoreSignedMotionPreview();
+                        motion_audition_error_="The viewport rejected the unsigned pose. The saved Project is unchanged.";
+                    }
+                }
+                else motion_audition_error_="The current rig cannot sample this unsigned motion.";
+            }
+        }
+        catch(const std::exception& e){motion_audition_error_=e.what();}
+    }
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
+    if(blocked&&!motion_audition_) ImGui::TextDisabled("Pause normal preview and finish the camera/drag interaction first.");
+    if(motion_audition_)
+    {
+        ImGui::Text("Unsigned: %s",motion_audition_->source_name.c_str());
+        ImGui::TextDisabled("SHA256 %.16s | %.3fs | %zu tracks",motion_audition_->sha256.c_str(),
+            motion_audition_->clip.duration_seconds,motion_audition_->clip.tracks.size());
+        ImGui::BeginDisabled(locked);
+        const float previous_phase=motion_audition_phase_;
+        const bool previous_candidate=motion_audition_candidate_;
+        int chosen=motion_audition_candidate_?1:0;
+        bool changed=ImGui::RadioButton("A: bound raw",&chosen,0);
+        ImGui::SameLine();
+        changed=ImGui::RadioButton("B: unsigned raw",&chosen,1)||changed;
+        motion_audition_candidate_=chosen!=0;
+        changed=ImGui::SliderFloat("Normalized phase",&motion_audition_phase_,0.F,1.F,"%.3f",ImGuiSliderFlags_AlwaysClamp)||changed;
+        if(changed)
+        {
+            auto& motion=motion_audition_candidate_?audition_candidate_motion_:audition_signed_motion_;
+            const auto duration=motion_audition_candidate_?motion_audition_->clip.duration_seconds:signed_clip.duration_seconds;
+            if(!motion->SampleLoop(NativeMotionAudition::SecondsAtPhase(motion_audition_phase_,duration))||
+                !scene_->SetCharacterPose(motion->WorldPose()))
+            {
+                motion_audition_candidate_=previous_candidate;
+                motion_audition_phase_=previous_phase;
+                auto& prior=previous_candidate?audition_candidate_motion_:audition_signed_motion_;
+                const auto before=previous_candidate?motion_audition_->clip.duration_seconds:signed_clip.duration_seconds;
+                if(prior->SampleLoop(NativeMotionAudition::SecondsAtPhase(previous_phase,before)))
+                    (void)scene_->SetCharacterPose(prior->WorldPose());
+                motion_audition_error_="The unsigned sample could not be presented.";
+            }
+        }
+        if(ImGui::Button("Close audition"))
+        {
+            if(RestoreSignedMotionPreview())ClearMotionAudition();
+            else motion_audition_error_="The saved preview could not be restored.";
+        }
+        ImGui::EndDisabled();
+        ImGui::TextDisabled("Close audition before Play. No unsigned data is written.");
+    }
+    if(!motion_audition_error_.empty()) ImGui::TextWrapped("%s",motion_audition_error_.c_str());
+    ImGui::TreePop();
+}
+
 void EditorWorkspace::DrawMotionPreview()
 {
     const auto& project=edit_.Project();
     if (!project.character || (!project.character_motion && !project.character_locomotion))
     {
         motion_.reset();
+        ClearMotionAudition();
         ResetMotionSpringPreview();
         preview_playing_=false;
         return;
@@ -561,6 +716,10 @@ void EditorWorkspace::DrawMotionPreview()
     if (restore_panel_states_) ImGui::SetNextItemOpen(motion_open_,ImGuiCond_Always);
     if (toggle && !locked && !ImGui::IsAnyItemActive()) ImGui::SetNextItemOpen(true,ImGuiCond_Always);
     motion_open_=ImGui::CollapsingHeader("Character motion preview");
+    if (motion_open_) DrawMotionAudition(*clip,locked);
+    // The unsigned clip only drives the explicit raw audition viewport. Do
+    // not advance, replace or reset the signed preview/spring state here.
+    if (motion_audition_ || motion_audition_popup_open_) return;
     const bool toggle_shortcut=toggle && !locked && !ImGui::IsAnyItemActive();
     const auto ensure_motion=[&] {
         if (motion_) return true;

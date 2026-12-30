@@ -37,7 +37,7 @@ endif()
 
 # Existing conservative target closure guard, including generator expressions.
 fate_link_target_closure(fate_native_player player_dependencies)
-foreach(forbidden fate_native_authoring fate_native_editor_workspace fate_native_editor_input
+foreach(forbidden fate_native_authoring fate_native_editor_workspace fate_native_motion_audition fate_native_editor_input
         fate_native_editor_renderer fate_native_imgui_core)
     if(forbidden IN_LIST player_dependencies)
         message(FATAL_ERROR "Fate architecture: player must not depend on ${forbidden}")

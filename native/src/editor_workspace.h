@@ -1,6 +1,7 @@
 #pragma once
 
 #include "native_glb_motion.h"
+#include "native_motion_audition.h"
 #include "native_edit_session.h"
 #include "native_asset_inspection.h"
 #include "editor_export.h"
@@ -53,7 +54,7 @@ public:
     bool PlayRequested() const { return play_; }
     bool CanPlay() const
     {
-        return !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
+        return !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
@@ -216,6 +217,9 @@ private:
     void RefreshRoutePreview();
     void ToggleObservationCamera();
     void DrawMotionPreview();
+    void DrawMotionAudition(const CharacterMotionClip& signed_clip,bool locked);
+    bool RestoreSignedMotionPreview();
+    void ClearMotionAudition();
     void ResetMotionSpringPreview();
     void DrawLocomotionBinding();
     void DrawPlayerTurnAuthoring();
@@ -337,6 +341,16 @@ private:
     };
     std::optional<OrbitPreview> orbit_;
     std::unique_ptr<NativeCharacterMotion> motion_;
+    // Transient editor-only raw audition. Keep the normal signed preview and
+    // any paused secondary preview object intact; never forward to Play.
+    std::optional<NativeMotionAudition> motion_audition_;
+    std::unique_ptr<NativeCharacterMotion> audition_signed_motion_,audition_candidate_motion_;
+    std::array<char,1024> motion_audition_path_{};
+    ImportDirectory motion_audition_browser_;
+    std::filesystem::path motion_audition_selection_;
+    std::string motion_audition_error_;
+    float motion_audition_phase_=0.F;
+    bool motion_audition_candidate_=true,motion_audition_popup_open_=false;
     std::unique_ptr<NativeCharacterSpringPose> motion_preview_springs_;
     CharacterSecondaryClock motion_preview_spring_clock_;
     std::optional<CharacterPoseExposure> motion_preview_spring_exposure_;
