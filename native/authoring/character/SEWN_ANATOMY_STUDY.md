@@ -227,3 +227,29 @@ or current V03/V04b native dynamic proof transfer. Original closed
 collision reference remains separate and explicit named semantic/static
 identity ownership and lower native contact lineage require independent
 review only if actual visual quality justifies continued integration.
+
+### A05 actual matched DCC visual — reject this artist rest anatomy
+
+Actual original overlapping-sleeve source versus A05 continuous sewn
+source rendered in the same imported Blender scene, 3+3 neutral
+420×420 Cycles CPU front/45°/profile images, exact matched camera
+matrices, hair/clothing deliberately hidden for anatomy. Actual original
+and sewn source objects toggled visibility, never rendered semantic
+pieces simultaneously. Input editable source hash unchanged; actual
+raw receipt SHA
+`333f79e10c776b78291807607a0e2059a0ebb5b594996ec6a7925bb6e45d5aaf`.
+Actual DCC only, not Fate NPR or accepted game imagery.
+
+Visual verdict **reject this A05 artist rest anatomy**, even though
+complete source topology/pose/contact gates pass. The old intersecting
+neck sleeve is genuinely replaced by continuous connected geometry, but
+the newly authored lower chin/neck transition visibly forms an angular
+projecting wedge/double-chin lip at 45° and profile, with conspicuous
+horizontal under-chin step in front. This is not a natural coherent
+mature anime contour. Real technical seam topology/ownership/pose method
+is useful, not a production character. Do not proceed to native asset
+binding or select this rest mesh as the default; the underlying artist
+rest jaw/neck contour needs deliberate separate art authoring, not
+additional skin-weight or tested-contact threshold tweaks. Prior V03 and
+F02 separate technical native assets unchanged. Raw DCC visual evidence
+and private original reference remain private.
