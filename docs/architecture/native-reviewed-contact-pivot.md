@@ -68,8 +68,10 @@ between the old and new ankle-local point transformed at the **same current
 reference pose**. That difference is a rolling contact transition, not
 actor travel; genuine translation remains measurable. Preserve authored Y
 and orientation (reject >3mm solver Y deviation), leg lengths, physical
-root, original support cap, protected spring/cloth branches and existing
-pose collision callback. If either phase is airborne/discontinuous,
+root, original support cap and only the actual bounded reference rebase
+(not a blanket extra .18m allowance on held/publication bridges), protected
+spring/cloth branches and existing pose collision callback. Finite singular
+or nonaffine displayed/reference ankle bases fail closed. If either phase is airborne/discontinuous,
 release immediately without legacy held-release grace. The editor displays
 the reviewed contact contract read-only, and existing descriptor save
 preserves its authored JSON when other fields are unchanged.

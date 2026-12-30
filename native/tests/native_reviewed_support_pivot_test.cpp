@@ -130,6 +130,19 @@ void CheckHeld(const ReviewedSupportContactPivot& pivot,const CharacterMatrix* a
     Require(!skin.Apply(pose,{.02F,0,0},0,.125F,true,false,base,0,publish,{},nullptr,.125F)&&pose==base,
         "invalid reference does not poison new contact anchor");
     pose=base;
+    // A finite but degenerate displayed or reference basis is equally
+    // invalid, even if it maps a landmark to the ankle without NaNs.
+    auto singular=base;singular[3][0]=singular[3][1]=singular[3][2]=0;
+    pose=singular;
+    Require(!skin.Apply(pose,{.02F,0,0},0,.125F,true,false,base,0,publish,{},nullptr,.125F)&&pose==singular,
+        "singular displayed ankle fails closed");
+    pose=base;
+    Require(!skin.Apply(pose,{.02F,0,0},0,.125F,true,false,singular,0,publish,{},nullptr,.125F)&&pose==base,
+        "singular reference ankle fails closed");
+    Require(!skin.Apply(pose,{.02F,0,0},0,.125F,true,false,base,0,publish,{},nullptr,.125F)&&pose==base,
+        "singular basis does not poison anchor");
+    pose=base;
+
     Require(!skin.Apply(pose,{.03F,0,0},0,.4375F,true,false,base,.18F,held,{},nullptr,.375F)&&
         pose==base&&!skin.InRelease(),"live airborne no hidden held bridge");
     Require(!skin.Apply(pose,{.04F,0,0},0,.125F,true,false,base,.18F,held,{},nullptr,.4375F)&&
@@ -140,6 +153,21 @@ void CheckHeld(const ReviewedSupportContactPivot& pivot,const CharacterMatrix* a
     Require(!skin.Apply(pose,{0,0,0},0,.3125F,true)&&pose==base,"initial same toe capture");
     Require(skin.Apply(pose,{.10F,0,0},0,.33F,true)&&std::abs(pose[3][12]+.10F)>.012F&&
         std::abs(pose[3][12])<=.08001F,"real production Skin pivot cannot hide same-toe actor drift over cap");
+    // Exercise the actual production held and publication bridge with
+    // a real previous correction/grace, but zero measured reference rebase.
+    // A large caller allowance does NOT expand the verified cap on its own.
+    for(const auto timing:{held,publish})
+    {
+        skin.Reset();pose=base;
+        Require(!skin.Apply(pose,{0,0,0},0,.3125F,true,false,base,.18F,publish,{},nullptr,.3125F),"capture shown toe");
+        Require(skin.Apply(pose,{.02F,0,0},0,.32F,true,false,base,.18F,held,{},nullptr,.3125F),"establish real prior support");
+        pose=base;
+        Require(skin.Apply(pose,{.10F,0,0},0,.33F,true,false,base,.18F,timing,{},nullptr,.3125F)&&
+            skin.LastSolve().bridge_requested&&!skin.LastSolve().bridge_solved&&
+            std::abs(pose[3][12])<=.08001F&&std::abs(pose[3][12]+.10F)>.012F,
+            "held/publication bridge cannot mask actual drift without measured rebase");
+    }
+
     std::cout<<"12Hz exposed phase controls pivot; actual named landmark basis, immutable flight/root/orientation and strict cap PASS\n";
 }
 

@@ -17,6 +17,19 @@ float Length(P p) { return std::hypot(p[0],p[1],p[2]); }
 P Pos(const CharacterMatrix& m) { return {m[12],m[13],m[14]}; }
 P Yaw(P p,float c,float s) { return {c*p[0]-s*p[2],p[1],s*p[0]+c*p[2]}; }
 
+bool ValidPivotBasis(const CharacterMatrix& m)
+{
+    if(!std::ranges::all_of(m,[](float v){return std::isfinite(v);})||
+        std::abs(m[3])>1e-5F||std::abs(m[7])>1e-5F||std::abs(m[11])>1e-5F||std::abs(m[15]-1.F)>1e-5F)return false;
+    const P a{m[0],m[1],m[2]},b{m[4],m[5],m[6]},c{m[8],m[9],m[10]};
+    const float la=Length(a),lb=Length(b),lc=Length(c);
+    const float determinant=std::abs(Dot(a,Cross(b,c)));
+    // No silent zero/singular finite basis mapping a verified sole to the
+    // ankle. Permit actual non-unit rig scale, require a valid affine basis.
+    return la>1e-4F&&lb>1e-4F&&lc>1e-4F&&std::isfinite(determinant)&&
+        determinant>.01F*la*lb*lc;
+}
+
 struct Swing
 {
     P cross;
@@ -138,8 +151,8 @@ bool NativeSupportSkin::Apply(std::span<CharacterMatrix> pose,SupportPoint origi
         const auto shown=SampleReviewedSupportContactPivot(pivot,chain_.window,exposed_phase.value_or(phase));
         if(!eligible||discontinuity||!current||!shown||(timing&&!exposed_phase)||
             !std::isfinite(Length(animated.hip))||!std::isfinite(Length(animated.knee))||
-            !std::isfinite(Length(animated.ankle))||
-            (!reference.empty()&&(!std::isfinite(Length(Pos(reference[ankle])))||
+            !std::isfinite(Length(animated.ankle))||!ValidPivotBasis(pose[ankle])||
+            (!reference.empty()&&(!ValidPivotBasis(reference[ankle])||
                 !(max_rebase_m>=0.F&&max_rebase_m<=.18F))))
         {Reset();return false;}
         auto progress=phase-chain_.window.begin;if(progress<0.F)progress+=1.F;
@@ -175,6 +188,22 @@ bool NativeSupportSkin::Apply(std::span<CharacterMatrix> pose,SupportPoint origi
         contact_offset_world=Sub(*actual,animated.ankle);
     }
     const auto contact_point=[&](P ankle_world) { return Add(ankle_world,contact_offset_world); };
+    // The reviewed contract may only add the actual bounded reference
+    // rebase, never a blanket .18m allowance in held/publication bridging.
+    // Both contact points are evaluated at the same actor origin.
+    float correction_cap=chain_.max_correction_m+.18F; // byte-identical legacy arithmetic
+    if(chain_.contact_pivot)
+    {
+        float measured_rebase=0.F;
+        if(!reference.empty())
+        {
+            auto travel=Sub(Add(world(Pos(reference[ankle])),reference_pivot_offset),contact_point(animated.ankle));
+            travel[1]=0.F;const auto d=Length(travel);
+            if(!std::isfinite(d)){Reset();return false;}
+            measured_rebase=std::min(max_rebase_m,d);
+        }
+        correction_cap=chain_.max_correction_m+measured_rebase;
+    }
     const auto calibrated=reference.empty() ? std::nullopt :
         std::optional{SupportFootReference{world(Pos(reference[ankle])),max_rebase_m}};
     auto correction=chain_.contact_pivot ?
@@ -223,7 +252,7 @@ bool NativeSupportSkin::Apply(std::span<CharacterMatrix> pose,SupportPoint origi
                 auto target=Sub(Add(previous,Scale(travel,budget/distance)),contact_offset_world);
                 target[1]=raw[1];
                 // Cap the bridge independently and do not carry large offsets into swing.
-                const float cap=chain_.max_correction_m+.18F;
+                const float cap=correction_cap;
                 const auto offset=Sub(target,animated.ankle);
                 if (Length(offset)<=cap)
                     if (auto solved=SolveSupportLeg(animated,target,cap))
@@ -289,7 +318,7 @@ bool NativeSupportSkin::Apply(std::span<CharacterMatrix> pose,SupportPoint origi
         {
             auto target=requested.ankle;
             target[1]+=lift;
-            if (auto alternate=SolveSupportLeg(animated,target,chain_.max_correction_m+.18F);alternate&&stage(*alternate))
+            if (auto alternate=SolveSupportLeg(animated,target,correction_cap);alternate&&stage(*alternate))
             {
                 correction=std::move(alternate);
                 accepted=true;
@@ -324,7 +353,7 @@ bool NativeSupportSkin::Apply(std::span<CharacterMatrix> pose,SupportPoint origi
             }
         }
         const auto delta=Sub(requested.ankle,animated.ankle);
-        const float cap=chain_.max_correction_m+.18F;
+        const float cap=correction_cap;
         for (unsigned step=1;!accepted && step<8;++step)
         {
             const auto factor=static_cast<float>(8-step)/8.F;

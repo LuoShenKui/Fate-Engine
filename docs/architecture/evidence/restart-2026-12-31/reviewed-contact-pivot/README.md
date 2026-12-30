@@ -25,3 +25,17 @@ The existing signed Move and original project were unchanged. Actual
 full parser positive and negative cases, editor/session linkage,
 presented-body and new full-run motion/cloth visual acceptance remain
 separate. No new gait admission or asset signing.
+
+## Independent review follow-up (source checkpoint, execution pending)
+
+Subsequent independent code review found that the actual held-pose bridge
+and retry paths retained a blanket legacy +.18m allowance even for an
+opt-in reviewed pivot, and that finite but singular ankle matrices could
+collapse a verified point into the ankle. The historical focused result
+above remains valid only for its exact prior binary. Revised source
+caps reviewed bridge/retries at the normal amount plus actual measured
+bounded horizontal rebase; the legacy path remains unchanged. Revised
+tests expressly exercise held and published timing with .10m true drift
+and zero actual rebase, as well as finite singular displayed/reference
+bases. Require actual relink and execution; no pass or native full-run
+admission claimed from this source checkpoint.
