@@ -95,3 +95,49 @@ Original V03 body/cloth prior results remain separate; perform actual
 Jolt and final submitted-pose tests before any product decision.
 No final art, real hair spring simulation or hardware performance
 claim.
+
+## Final actual multi-clip contact, preservation and relocated physics
+
+The strengthened actual native dump/BVH ran all three exact matching
+original/V1/V2 projects: **99/99 Ozz phases per hair surface**, both
+L04 wrap and F02 fringe under their distinct root exception policies.
+Each hair surface also tested four actual native skinned mixed face
+poses at every sampled phase, 396 per hair / 792 total checks,
+including closed lids and smile combinations; **zero** prohibited
+face/cross-mesh, self or lower cap overlaps. Original cap-root
+intentional overlap only: L04 up to 495, F02 up to 162. F02 worst
+root gap .571239mm, min area ratio .9995129 and min transported
+orientation .99999979; L04 worst root gap 2.2610564mm, min area
+.7997368 and min orientation .98333977. All existing strict hard
+thresholds unchanged. Actual final native contact receipts:
+| Clip | L04 wrap receipt SHA-256 | F02 fringe receipt SHA-256 |
+|---|---|---|
+| Original | f02cbfa7dd3da91f911d249d4f077253a404616aa5bdc32fb526d2de426840e5 | 3d0bfc0102a2e521d48804592dd38183f5a4f50f074f53de57cd34698a2ffa4c |
+| V1 | a8521fd861f484560ce0fdcc735922abcd530c982b8e94959f4f24b1d481a355 | cce822effe835dd4ccba7a4ac0fe0f6efe9ce79649de98a68a4acff932baa6ff |
+| V2 | 51972b07c0221bcfd0989e7506db957312b10ed8d5b2537a1ac66c6b15e2f5b0 | bebd2ccc794edc0bb69cdd3a6c26a16c4c346bdceb5fd7b39d8160ea9289b348 |
+
+Exact existing independently evaluated V03 body samples matched
+**762,894** actual native skinned position samples (254,298 per clip).
+Receipt original c5ad0d7cde31fa74fd342d1ced36095d59d09d2a54c391b1d66d0738ee48321c,
+V1 89cfefc9f18cc55868e736c2a6ff4852e3a9bf1e0ea0c06ba88b4532cc8ad6ca,
+V2 c96ab7089db16262974d80f5fe81e01a973ef1ef3d40122fa299241a8c42ce46.
+
+All three exact F02 native Jolt physical tests passed 168 logic/336
+physics ticks, 34 held pose publications, 4.125m root, support83,
+zero pin/min-clearance residual. Corresponding prior V03/L04 CPU
+physical metrics unchanged: original/V1 cage .143285871, map
+.157436609; V2 cage .143285275, map .157437027. Independent complete
+49-file relocated private directory clone (46 consumed signed closure)
+all files byte-exact inventory 4fc064be457a6ec6b8ef9f1baa4e3a02b714a9d15bc36a915075f9d75536ff1c,
+actual native cold load and physical trace byte-exact
+6b42e752ec08254b451883b3c52a377a214eab9c5b6e45def02d4638fe844a19;
+receipt ccda7dfb7ded95c1d844fd14767de6070676e9a90d6336d8dd28a2bb992df0f7.
+
+Actual 15 separate F02 negative rejection checks passed wrong five
+receipt digests, stale approval, occupied output, wrong three old
+native modes and five rehashed false semantic/visual claims; original
+inputs immutable. Existing L04 12-case exact composition and native
+motion negative regression replayed successfully against common
+compaction and new independent F02 CLI. No default replacement,
+visual approval, hair physics simulation, actual final submitted
+pose contact or hardware FPS claimed.
