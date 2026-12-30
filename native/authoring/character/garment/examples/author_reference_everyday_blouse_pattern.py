@@ -68,22 +68,55 @@ def add_panel(name,segments,path_defs,arranger,flip=False,grid=.023):
   for iy in range(1,math.ceil((hi[1]-lo[1])/grid)):
    x=lo[0]+ix*grid;y=lo[1]+iy*grid;p=Vector((x,y))
    if inside(x,y) and min(edge_dist(p,a,b)for a,b in zip(poly,poly[1:]+poly[:1]))>grid*.32:pts.append(p)
- # Blender's actual CDT preserves declared boundary edge geometry.
- edges=[(i,(i+1)%n)for i in range(n)];vv,ee,ff,ov,oe,of=delaunay_2d_cdt(pts,edges,[list(range(n))],1,1e-7,True)
- assert all(len(q)==3 for q in ff)
+ # Robust exact-boundary constrained triangulation: CDT on designer
+ # corners only (dense virtually-collinear samples previously caused
+ # actual 3.54e-11 area sliver). Reinsert *every* exact dense seam vertex
+ # into the proper boundary chord triangle as fan; no seam resampling,
+ # geometry change or reduced area gate.
+ coarse=[]
+ for i in range(n):
+  a,b,c=poly[(i-1)%n],poly[i],poly[(i+1)%n];u=b-a;v=c-b
+  cross=abs(u.x*v.y-u.y*v.x);distance=cross/max(1e-12,(c-a).length)
+  if distance>1e-6 or u.dot(v)<=0:coarse.append(i)
+ assert len(coarse)>=3
+ ci=[pts[i]for i in coarse]+pts[n:];nc=len(coarse);ce=[(i,(i+1)%nc)for i in range(nc)]
+ vv,ee,ff,ov,oe,of=delaunay_2d_cdt(ci,ce,[list(range(nc))],1,1e-7,True)
+ vv=list(vv);assert all(len(q)==3 for q in ff)
+ # Blender CDT returns some hull triangles outside explicitly supplied
+ # concave outline for this output mode. Keep only triangles whose
+ # centroid lies strictly inside the actual artist polygon, then exact
+ # coarse boundary owner must be unique. Never discard valid seam IDs.
+ F0=[]
+ for q in ff:
+  c=sum((vv[i]for i in q),Vector((0,0)))/3
+  if inside(c.x,c.y):F0.append(tuple(q))
  idmap={}
  for k,rows in enumerate(ov):
   for j in rows:
-   if j<n:idmap[j]=k
+   if j<nc:idmap[coarse[j]]=k
+ assert len(idmap)==nc
+ retri=0
+ for j,a in enumerate(coarse):
+  b=coarse[(j+1)%nc];chain=[];k=(a+1)%n
+  while k!=b:chain.append(k);k=(k+1)%n
+  if not chain:continue
+  A=idmap[a];B=idmap[b];owner=[i for i,q in enumerate(F0)if A in q and B in q];assert len(owner)==1,(name,a,b,owner)
+  i=owner[0];tip=next(x for x in F0[i]if x not in (A,B));F0.pop(i);row=[A]
+  for k in chain:
+   assert k not in idmap;idmap[k]=len(vv);vv.append(poly[k].copy());row.append(idmap[k]);retri+=1
+  row.append(B)
+  F0.extend((a,b,tip)for a,b in zip(row,row[1:]))
  assert len(idmap)==n
+ used=sorted({i for t in F0 for i in t});assert set(idmap.values())<=set(used),'Artist seam vertex unused after triangulation';remap={i:j for j,i in enumerate(used)};vv=[vv[i]for i in used];F0=[tuple(remap[i]for i in q)for q in F0];idmap={k:remap[v]for k,v in idmap.items()}
+ edges=[(i,(i+1)%n)for i in range(n)]
  # Source polygon orientation from actual CDT, explicitly desired material
  # orientation in arranged pose; artist pattern remains nondegenerate.
  F=[]
- for q in ff:
+ for q in F0:
   center=sum((vv[i]for i in q),Vector((0,0)))/3
   assert inside(center.x,center.y)
   area=(vv[q[1]]-vv[q[0]]).cross(vv[q[2]]-vv[q[0]]) if False else (vv[q[1]].x-vv[q[0]].x)*(vv[q[2]].y-vv[q[0]].y)-(vv[q[1]].y-vv[q[0]].y)*(vv[q[2]].x-vv[q[0]].x)
-  assert abs(area)>1e-9
+  assert abs(area)>1e-9,(name,tuple(q),area,[list(vv[i])for i in q],[ov[i]for i in q])
   desired=area<0 if flip else area>0;F.append(tuple(q)if desired else tuple(reversed(q)))
  boundary_actual=Counter(tuple(sorted((a,b)))for q in F for a,b in zip(q,q[1:]+q[:1]))
  assert all(boundary_actual[tuple(sorted((idmap[a],idmap[b])))]==1 for a,b in edges),'CDT changed declared boundary'
@@ -92,7 +125,7 @@ def add_panel(name,segments,path_defs,arranger,flip=False,grid=.023):
   row=[idmap[i]for i in mapping[seg]]
   if reverse:row=rev(row)
   seam.append({'id':name_id,'side':side_id,'vertices':row})
- data={'name':name,'flat':[Vector((q.x,q.y,0))for q in vv],'faces':F,'seams':seam,'arranged':[arranger(q)for q in vv],'orientation_flip_for_world':flip,'boundary_count':n,'bounds_xy':[lo,hi]}
+ data={'name':name,'flat':[Vector((q.x,q.y,0))for q in vv],'faces':F,'seams':seam,'arranged':[arranger(q)for q in vv],'orientation_flip_for_world':flip,'boundary_count':n,'cdt_boundary_sliver_retriangulations':retri,'bounds_xy':[lo,hi]}
  pieces[name]=data;return data
 # Artist's 3D staging guides, not a cloth fit solved from body. Explicit
 # loose front/back drape curve and broad shoulder/waist volume; physical
@@ -201,7 +234,7 @@ for name,sides in sorted(all_paths.items()):
  seam_checks.append({'id':name,'A':A,'B':B,'max_length_mismatch_m':err})
 # Recipe original independent patterns and source arrangement, no original
 # body vertices/images in portable source file.
-recipe={'kind':'independent_artist_reference_open_collar_blouse_pattern_sample','source_body_snapshot_sha256':body_hash,'source_body_private_sha256':source,'artist_intent':'mature everyday button-front open pointed collar blouse, no vest/bow; independent front/back/sleeves/collar/placket, not user reference reconstruction','flat_piece_count':len(pieces),'pieces':{n:{'flat_xyz_m':[list(v)for v in d['flat']],'arranged_world_xyz_m':[list(v)for v in d['arranged']],'faces':d['faces'],'seams':d['seams'],'boundary_count':d['boundary_count']}for n,d in pieces.items()},'actual_artist_tool_recorded_seams':seam_checks,'flat_layout':layout,'native_cage_signed':False,'runtime_accepted':False,'visual_accepted':False}
+recipe={'kind':'independent_artist_reference_open_collar_blouse_pattern_sample','source_body_snapshot_sha256':body_hash,'source_body_private_sha256':source,'artist_intent':'mature everyday button-front open pointed collar blouse, no vest/bow; independent front/back/sleeves/collar/placket, not user reference reconstruction','flat_piece_count':len(pieces),'pieces':{n:{'flat_xyz_m':[list(v)for v in d['flat']],'arranged_world_xyz_m':[list(v)for v in d['arranged']],'faces':d['faces'],'seams':d['seams'],'boundary_count':d['boundary_count'],'cdt_boundary_sliver_retriangulations':d['cdt_boundary_sliver_retriangulations']}for n,d in pieces.items()},'actual_artist_tool_recorded_seams':seam_checks,'flat_layout':layout,'native_cage_signed':False,'runtime_accepted':False,'visual_accepted':False}
 (out/'artist-everyday-blouse-pattern-source.json').write_text(json.dumps(recipe,indent=2)+'\n')
 # Portable pattern-only independent source, explicit flat state for
 # opening with no original body/collider or input path. Artist may toggle

@@ -1,0 +1,32 @@
+{
+  "scope": "actual 0.4 Garment Studio original independent artist pattern sample with explicit matched boundary paths; private actual neutral source body initial arrangement; no accepted clothing/model",
+  "pattern_source_sha256": "acb1e392eb320824d60c8dcc38fcd7af3e44c72ba9062c3fcf0925202db9fb89",
+  "portable_pattern_only_sha256": "b26c0ee6947829badf96db72831834f1223b57f8936fcc6d6d8c56c4ef30d782",
+  "actual_panel_count": 9,
+  "actual_vertices": 1014,
+  "actual_triangles": 1614,
+  "actual_seam_paths": 18,
+  "actual_stitches": 166,
+  "max_flat_seam_edge_mismatch_m": 1.4939969667643327e-08,
+  "actual_initial_arranged_gap_max_m": 0.09720716763298425,
+  "actual_initial_body_pairs": 386,
+  "actual_initial_body_contact_by_panel": {
+    "Collar_R": 64,
+    "Back_R": 37,
+    "Front_R": 24,
+    "Sleeve_R": 70,
+    "Collar_L": 61,
+    "Back_L": 38,
+    "Front_L": 24,
+    "Sleeve_L": 68
+  },
+  "actual_initial_raw_self_pairs": 166,
+  "actual_initial_declared_same_seam_pairs": 24,
+  "actual_initial_nonseam_self_pairs": 142,
+  "actual_tool_preflight_pass": false,
+  "actual_tool_preflight_error": "Initial arranged panels intersect selected body collider: 386",
+  "actual_sequential_sewing_bake_performed": false,
+  "native_cage_signed": false,
+  "runtime_accepted": false,
+  "visual_accepted": false
+}
