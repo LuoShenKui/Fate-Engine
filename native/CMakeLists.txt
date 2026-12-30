@@ -719,6 +719,11 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME fate_native_peer_expression_integration
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_peer_expression_integration_test.py"
             "$<TARGET_FILE:fate_native_peer_expression_integration_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_executable(fate_native_reserved_expression_camera_test tests/native_reserved_expression_camera_test.cpp)
+    target_link_libraries(fate_native_reserved_expression_camera_test PRIVATE fate_native_project)
+    add_test(NAME fate_native_reserved_expression_camera
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_reserved_expression_camera_test.py"
+            "$<TARGET_FILE:fate_native_reserved_expression_camera_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_test(NAME fate_native_signed_camera_morph_binding
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_character_camera_morph_test.py"
             "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")

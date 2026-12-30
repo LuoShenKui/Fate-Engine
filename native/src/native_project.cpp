@@ -937,6 +937,11 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
                             if (std::ranges::find(allowed_morph_fields,it.key())==allowed_morph_fields.end())
                                 throw std::runtime_error("Unknown camera morph field on slot " + material.name);
                         const auto name = morph.at("target").get<std::string>();
+                        // Reserved Fate-authored expression targets have an
+                        // explicit expression owner. Do not also drive their
+                        // weights from a camera-dependent corrective.
+                        if (name.starts_with("FATE_EXP_"))
+                            throw std::runtime_error("Camera morph cannot target a reserved Fate expression on slot " + material.name);
                         const auto head_name = morph.at("head").get<std::string>();
                         const auto& names = character->node_names;
                         const auto head = std::ranges::find(names,head_name);
