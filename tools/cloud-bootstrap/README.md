@@ -283,3 +283,31 @@ dependency source checkouts, and recorded 39 explicit input fingerprints
 including23 whole isolated Project directories. No selected test or
 target was missing at configure. This initiation is not a claim that
 the build or new native tests passed; retain the final actual receipt.
+
+### Primary revision private fixture hardening
+
+The CPU revision stager validates ordinary portable relative asset manifest,
+exact `character.glb` payload (the test's explicit peer fixture filename),
+Recipe and signed material paths before any clone writes. It refuses symlink
+sources, reserved clone fixture names, output inside either original Project,
+and stale payload/material hashes. Both known owner-private V03/F02 inputs
+remain separate from the active test clone.
+
+On CPU exit 0, the direct integration runner now requires the exact six
+changed files: primary Project descriptor, peer-current manifest/payload,
+Brick Project descriptor, Brick lock and Brick manifest. No other file may
+be added, removed or changed. The hash-consistent peer and Brick alternatives
+must exactly match their pre-staged alternate files; final Project semantic
+documents must respectively preserve the original primary plus exact new
+scene peer and preserve the Brick Project except the reviewed primary link.
+Guard failure remains a nonzero direct integration result; CTests continue
+for independent evidence.
+
+Actual source-only tests:
+`python3 -B tools/cloud-bootstrap/test_primary_revision_staging_and_clone_guard.py`
+exit 0, synthetic proof log SHA
+`852dc64118f2d27ed62f53212d7762fe1d8c63771af06a0583556272f1ac3653`.
+A fresh actual explicit V03/F02 staging run also exited 0, 67 files in
+isolated clone; no native CPU or GPU execution was performed by this source
+hardening checkpoint. The next actual integrated run must exercise the
+end-state guard with its real transaction output.

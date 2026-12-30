@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Resume the verified native Linux cache. No fetch, checkout, install or push."""
 import argparse
+from primary_revision_clone_guard import verify_primary_revision_clone
 import collections
 import hashlib
 import json
@@ -382,12 +383,21 @@ def main():
             pre_ctest_code = rc or pre_ctest_code
             if rc == 0:
                 primary["clone_before"] = directory_manifest(clone)
+                project_name = supplied["PRIMARY_REVISION_UI_BASELINE"].name
+                initial_project = json.loads((clone / project_name).read_bytes())
+                initial_brick = json.loads((clone / "brick-revision.project.json").read_bytes())
                 rc = run("primary-revision-cpu", [str(build / "fate_native_primary_character_revision_test"),
-                        str(clone / supplied["PRIMARY_REVISION_UI_BASELINE"].name),
-                        "reviewed-character-revision/character.asset.json"])
+                        str(clone / project_name), "reviewed-character-revision/character.asset.json"])
                 primary["native_exit"] = rc
                 primary["clone_after"] = directory_manifest(clone)
                 pre_ctest_code = rc or pre_ctest_code
+                if rc == 0:
+                    try:
+                        primary["clone_delta_guard"] = verify_primary_revision_clone(clone, project_name,
+                            primary["clone_before"], primary["clone_after"], initial_project, initial_brick)
+                    except ValueError as exc:
+                        primary["clone_delta_guard_error"] = str(exc)
+                        pre_ctest_code = 2
             result["primary_revision_direct"] = primary
             write_receipt()
         statuses = {}

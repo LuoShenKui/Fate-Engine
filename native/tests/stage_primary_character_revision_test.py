@@ -2,6 +2,38 @@
 import copy,hashlib,json,shutil,struct,sys
 from pathlib import Path
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+
+def portable(path):
+    if type(path) is not str or not path or any(ord(c)<32 or ord(c)==127 or c in '\\:"<>|?*' for c in path):
+        raise ValueError("Nonportable relative fixture dependency")
+    if any(x in ("",".","..") for x in path.split("/")):
+        raise ValueError("Fixture dependency escaped local Project")
+    p=Path(path)
+    if p.is_absolute() or p.anchor:
+        raise ValueError("Fixture dependency escaped local Project")
+    return p
+
+def local_file(root,path):
+    p=root/portable(path)
+    if not p.is_file() or p.is_symlink() or p.resolve(strict=True)!=p or not p.is_relative_to(root):
+        raise ValueError("Expected ordinary local fixture dependency")
+    return p
+
+def checked_input(source):
+    root=source.parent
+    if source.is_symlink() or any(p.is_symlink() for p in root.rglob("*")):
+        raise ValueError("Private test input must not contain symlink")
+    doc=json.loads(source.read_text())
+    manifest=local_file(root,doc["character"]["asset_manifest"])
+    m=json.loads(manifest.read_text())
+    # Native CPU test intentionally overwrites peer-current/character.glb.
+    # Admit only that exact fixed payload name for this specific fixture.
+    if m["runtime"]["entry"]!="character.glb":
+        raise ValueError("Expected portable exact CharacterAsset payload character.glb")
+    runtime=local_file(manifest.parent,m["runtime"]["entry"])
+    if sha(runtime)!=m["runtime"]["sha256"]:
+        raise ValueError("Actual prepared runtime digest mismatch")
+    return doc,manifest,m,runtime
 def negative_fixture(runtime,new_m,out,old_name,new_name,expression):
     # Private intentionally incompatible but structurally valid model label
     # edit; do not mutate or promote the actual source asset.
@@ -25,20 +57,29 @@ def negative_fixture(runtime,new_m,out,old_name,new_name,expression):
     (out/m["runtime"]["entry"]).write_bytes(result)
     (out/"character.asset.json").write_text(json.dumps(m,indent=2)+"\n")
 def main(source,next_source,out):
-    if out.exists():raise ValueError("Choose new diagnostic folder.")
+    if out.exists() or out.is_relative_to(source.parent) or out.is_relative_to(next_source.parent):
+        raise ValueError("Choose new diagnostic folder outside both source Projects.")
     src=source.parent;candidate=next_source.parent
-    old=json.loads(source.read_text());new=json.loads(next_source.read_text())
-    old_manifest=src/old["character"]["asset_manifest"];new_manifest=candidate/new["character"]["asset_manifest"]
-    old_m=json.loads(old_manifest.read_text());new_m=json.loads(new_manifest.read_text())
-    if old_m["runtime"]["sha256"]==new_m["runtime"]["sha256"]:raise ValueError("Expected distinct independently cooked original assets.")
-    for root in (src,candidate):
-        if any(p.is_symlink()for p in root.rglob("*")):raise ValueError("Private test input must not contain symlink.")
+    old,old_manifest,old_m,old_runtime=checked_input(source)
+    new,new_manifest,new_m,runtime=checked_input(next_source)
+    if old_m["runtime"]["sha256"]==new_m["runtime"]["sha256"]:
+        raise ValueError("Expected distinct independently cooked original assets.")
+    # All source paths used below are validated before the first output write.
+    recipe_path=local_file(src,old["recipe"])
+    material_ref=old["character"]["material_profile"]
+    material=local_file(src,material_ref["path"])
+    if sha(material)!=material_ref["sha256"]:raise ValueError("Exact signed source material mismatch")
+    material_rel=portable(material_ref["path"])
+    reserved=("reviewed-character-revision","negative-model-owner","negative-expression-owner",
+              "peer-current","peer-alternate","brick-door","brick-revision.lock.json","brick-alternate.manifest.json",
+              "brick-alternate.lock.json","brick-revision.recipe.json","brick-revision.project.json","material-alternate.project.json",
+              material_rel.with_name("material-alternate-policy.json"))
+    if any((src/p).exists() for p in reserved):
+        raise ValueError("Reserved staging fixture already exists in source")
     shutil.copytree(src,out)
     folder=out/"reviewed-character-revision";folder.mkdir()
     shutil.copyfile(new_manifest,folder/"character.asset.json")
-    runtime=new_manifest.parent/new_m["runtime"]["entry"]
-    if sha(runtime)!=new_m["runtime"]["sha256"]:raise ValueError("Actual candidate runtime mismatch")
-    shutil.copyfile(runtime,folder/new_m["runtime"]["entry"])
+    shutil.copyfile(runtime,folder/"character.glb")
     negative_fixture(runtime,new_m,out/"negative-model-owner","Fate_Original_Bow_Knot","Fate_Original_Bow_Knot_TestOnly",False)
     negative_fixture(runtime,new_m,out/"negative-expression-owner","Fate_MouthLine","Fate_MouthLine_TestOnly",True)
     # Separate prepared peer folders, both genuine original Cooked assets.
@@ -47,7 +88,7 @@ def main(source,next_source,out):
     for dirname,m,man in (("peer-current",old_m,old_manifest),("peer-alternate",new_m,new_manifest)):
         p=out/dirname;p.mkdir()
         shutil.copyfile(man,p/"character.asset.json")
-        shutil.copyfile(man.parent/m["runtime"]["entry"],p/m["runtime"]["entry"])
+        shutil.copyfile(old_runtime if dirname=="peer-current" else runtime,p/"character.glb")
 
     # Actual original Door Brick default in a separate private Project,
     # plus a hash-consistent external alternative that leaves Project/Recipe
@@ -63,7 +104,7 @@ def main(source,next_source,out):
     (out/"brick-alternate.manifest.json").write_text(json.dumps(alternate,indent=2)+"\n")
     altlock=copy.deepcopy(lock);altlock["packages"][0]["checksum"]="sha256:"+sha(out/"brick-alternate.manifest.json")
     (out/"brick-alternate.lock.json").write_text(json.dumps(altlock,indent=2)+"\n")
-    recipe=json.loads((src/old["recipe"]).read_text());recipe["steps"].append({"brick":"fate.door.basic","position_meters":[4.5,0,2.4],"params":{}})
+    recipe=json.loads(recipe_path.read_text());recipe["steps"].append({"brick":"fate.door.basic","position_meters":[4.5,0,2.4],"params":{}})
     (out/"brick-revision.recipe.json").write_text(json.dumps(recipe,indent=2)+"\n")
     brickdoc=copy.deepcopy(old);brickdoc["recipe"]="brick-revision.recipe.json";brickdoc["brick_lockfile"]="brick-revision.lock.json"
     (out/"brick-revision.project.json").write_text(json.dumps(brickdoc,indent=2)+"\n")
@@ -71,10 +112,10 @@ def main(source,next_source,out):
     # Existing physical policy is signed in material profile, not GLB
     # extras. Stage a separate valid alternate policy and signed descriptor
     # for the stale-open-session rejection, without changing original profile.
-    material=src/old["character"]["material_profile"]["path"]
     policy=json.loads(material.read_text());g=policy["materials"]["Fate_Original_Pleated_Skirt"]["garment_contact"]
     g["jolt_vertex_radius_metres"]=.007 if g.get("jolt_vertex_radius_metres",.006)!=.007 else .008
-    altmat=out/old["character"]["material_profile"]["path"];altmat=altmat.with_name("material-alternate-policy.json")
+    altmat=(out/material_rel).with_name("material-alternate-policy.json")
+    if altmat.exists():raise ValueError("Alternate material fixture already exists")
     altmat.write_text(json.dumps(policy,indent=2)+"\n")
     alt=copy.deepcopy(old);alt["character"]["material_profile"]={"path":str(altmat.relative_to(out)),"sha256":sha(altmat)}
     (out/"material-alternate.project.json").write_text(json.dumps(alt,indent=2)+"\n")
