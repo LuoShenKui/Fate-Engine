@@ -258,3 +258,33 @@ The unsigned original GLB remains
 This proof anchors the actual applied geometry and UV0; it does not
 implicitly approve a later hair material, new signed v3 composition,
 or final character art.
+
+### L04 actual same-pose native visual review — technical candidate only
+
+The existing archived Linux Vulkan room, source pin `4caedc79`, binary
+SHA `e7ca70f8f2e9264cf5a5dad14184bd68da2d412d695658ca5245779a9f339a83`,
+rendered the L03 and L04 private diagnostic Project copies. Each has 24
+uncropped 640×480 raw frames: 0°, ±45°, ±90°, ±135°, 180° in each of all
+three original signed Fidelity profiles. Actual geometry digest changed
+from the exact L03 `ced7f342...` to L04 `a4ce6bc2...`; exact camera
+framing, 74 bind matrices, pose hash, signed material, scene/recipe,
+identity, Fidelity/ramp, artist/scene light, sampling and resolution
+matched for every pair. Every original input closure file hash remained
+unchanged. All eight viewpoints in each profile show actual changed
+pixels. Native raw review receipt SHA
+`67a896bbc7f2b42ddeb8fc38be9608705a1f8cdb3ee97ae291cf3f78f66838ea`.
+
+Visual human review of the actual eight-view Bishoujo A/B: the side
+silhouette is visibly narrower, and rear geometry has coherent broad
+longitudinal clump relief and tapered asymmetrical scalloped hem rather
+than a smooth oversized solid cape. The original broad stretched single
+highlight is replaced by longitudinal clump paint. This is a material
+improvement of the control-cage representation, sufficient for continued
+artist-editable technical study (not final hairstyle acceptance).
+The unchanged old fringe/crown silhouette remains angular and flat;
+side silhouette still reads as a continuous curtain, with a small
+cap transition detail and non-hand-drawn painted appearance. It is not
+the natural flowing side-parted heroine target, and neither the L03 nor
+L04 source should be accepted as final art. No original asset is replaced,
+no physical template or production character is signed by this review.
+Raw images remain private; the review was not an invented preview.
