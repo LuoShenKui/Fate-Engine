@@ -1,0 +1,76 @@
+# Original v3 artist-sewn anatomical source v1 (A04)
+
+Separate source-only revision after A03 rejected overlapping sleeve
+anatomy. No mathematical new head, no old contact gate relaxation, no
+native/cooked/signature admission. Exact original full-head v3 source
+GLB `b245adb770f17047e72b66af1ad2c122a69da2e6cfd36c6b6d37007b954ad8f4`.
+
+Actual source inventory: head 2,502 unique vertices, neck sleeve128,
+body6,982 UV-split→2,484 exact position-welded vertices, duplicate
+original skin and genuine morph rows byte-equivalent. Source head
+cut z1.451875 has exactly64 original boundary vertices (front .053m,
+back −.041m); body top open ring z1.425 exactly48 source unique
+vertices. The old independent lower head and body caps are removed;
+actual face above its cut and body below its obsolete cap retain
+original vertex topology, weights/morph endpoints and per-loop UVs.
+
+The actual explicit artist local under-chin/neck bridge uses three
+manually specified 16-landmark curves sampled to 64/64/48 control
+loops and an explicit 64→48 zipper transition. This is a local artist
+retopology of the source joint, not an independently generated head.
+The true upper source cut and lower source ring are retained, explicit
+ordered by actual original boundary-edge graph (not old numeric mesh
+IDs). Top seam original Head1, bottom body seam original Neck1;
+intermediate artist support weights and actual source morph deltas
+interpolate explicit seam lineage. Genuine v3 head/mouth smile exists
+unchanged above cut; source smile rows at cut are exactly zero, no new
+neck dynamic target inferred. Original body identity upper seam only
+actual Shoulder nonzero; new Neck semantic static channels explicitly
+`FATE_ID_ChinLength`, `FATE_ID_BodyShoulder`, no implicit runtime binding.
+
+One actual DCC continuous skin has per-face material roles and shared
+seam vertices. Named semantic pieces retain original Head/Neck/Body
+node names, one original material each, duplicate the canonical seam
+only across named roles with exact explicit position/normal/skin/
+all morph rows and source provenance map. Original closed physical
+body mesh is retained separately as a reference, neither the new open
+visible body nor old numeric garment contact indices are automatically
+bound. Native original cooker currently derives skirt physical body
+material-slot lower bounds and shares body/skirt stream; independent
+versioned visible seam/physical binding review remains mandatory. Prior
+V03/V04b dynamic approvals do not transfer.
+
+```
+blender -b -t 1 --python author_original_v3_sewn_anatomy.py -- "$V3" face_sewn_anatomy_v1.json "$SEWN"
+blender -b -t 1 --python audit_original_v3_sewn_anatomy.py -- "$V3" "$SEWN" "$SEWN/pose-review.json"
+```
+
+## Actual source bake — topology first, poses/contact/visual pending
+
+Actual Blender 4.3.2 built a continuous connected source 4,968 vertices,
+9,884 triangles (464 new bridge triangles), edge manifold with opposite
+orientation on shared edges and only two **original 26-vertex eye
+aperture boundary loops**. Actual retained Head 4,504 source triangles,
+removed old lower cap448; Body4,916 retained, obsolete upper cap48
+removed. Source semantic pieces actual Head2,437v/4,760tri, Neck160v/
+208tri, Body2,483v/4,916tri. Head↔Neck seam64 exact canonical rows;
+Neck↔Body seam48. Every piece stores explicit source global vertex
+lineage and exact canonical duplicated seam position, material-normal,
+named weights and semantic morph values. Separate original closed
+physical reference and retained visual-body source map recorded.
+
+- Actual editable sewn source Blender SHA `4c8758fc2b569adfa98084e331612395d0fc4bdb6e835ae9bc573035da5df142`
+- Actual source receipt SHA `b8a9afa1b022fb253cc1ef344db201ebb48f0405dd1c222425392b53fe527385`
+- Separate exact physical reference receipt SHA `2cd0602c3ab8f1e42b3bc446aff1f56727c8ba195b237abed5d79b741c68df3d`
+
+Independent source audit checks actual single vertex-link fans, face
+uniqueness/nonzero area/connected orientation per continuous and named
+pieces, exact retained source triangle/morph/UV lineage, actual DCC
+semantic seam positions/weights/normal direction and actual posed
+coincidence over 108 rig+identity/body cases and 15 real expression
+states, strict bridge nonadjacent self/retained external contact and
+bone-relative orientation. This is only the first actual source gate;
+full 243 face identity/smile/blink +9 body +81 combined anatomy cases,
+unchanged true eye coverage/depth and actual placed seam/pose evidence
+remain mandatory before any new native admission. Actual DCC source
+poses/visual are not accepted yet, no signing or production claim.
