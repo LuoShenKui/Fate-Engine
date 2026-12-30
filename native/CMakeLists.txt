@@ -420,6 +420,7 @@ target_include_directories(fate_native_authoring PRIVATE "${CMAKE_CURRENT_BINARY
 target_include_directories(fate_native_authoring SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_authoring PUBLIC fate_native_project
     PRIVATE picosha2 fate_native_character_motion fate_native_navigation)
+include(cmake/real_scene_actor_reload_test.cmake)
 
 # Reviewed private artist Face resource revision uses existing signed authoring.
 add_executable(fate_native_reviewed_face_field authoring/character/native_reviewed_face_field.cpp)
