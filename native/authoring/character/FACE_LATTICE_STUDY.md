@@ -1,0 +1,58 @@
+# Original v3 artist-editable anatomical face lattice study, A01
+
+Do not generate another mathematical cross-section head or replace the
+original native asset. Start with actual full-head original v3 GLB
+`b245adb770f17047e72b66af1ad2c122a69da2e6cfd36c6b6d37007b954ad8f4`
+from the verified genuine expression migration. The user reference
+remains a private three-view artistic benchmark; no image pixels,
+reference-derived texture or private file are serialized here.
+
+The source `face_lattice_v3_a01_anatomy.json` contains explicit artist
+control points in three actual Blender lattice objects: left/right
+orbital affine core with width .84, height .82 and slight outer rise
+about the original eye center; independent lower-face jaw/cheek/lip/
+nose/center chin support cage. Original topology remains intact. The
+orbit core transforms actual iris, original head aperture, true eyelid
+skin covers, ink and genuine blink expression endpoints together.
+The lower-face cage tapers lower outer jaw, preserves cheek fullness,
+supports recessed chin and nose projection, slightly widens mouth,
+without global face-length scaling. Iris texture proportion/color is
+separate remaining art work, not silently changed here.
+
+```
+blender -b -t 1 --python author_original_v3_face_lattice.py -- "$V3" face_lattice_v3_a01_anatomy.json "$A01"
+blender -b -t 1 --python audit_original_v3_face_lattice.py -- "$V3" "$A01" "$A01/contact-review.json"
+```
+
+The real Blender imported original model and actual artist Lattice
+modifiers are saved as `editable-lattice.blend`. The canonical GLB
+preserves old positions/index identifiers, UV, topology, skin weights,
+material/texture bytes, node/rig/inverse binds and genuine native v3
+expression binding metadata. Actual source points, normals and all
+morph target endpoints are deformed through the same actual DCC lattice
+modifiers, with original custom normals transported by local Jacobian.
+The canonical runtime output appends exact new face accessors (no
+original buffer bytes rewritten). The editable Blender mesh and actual
+shape key endpoints independently correspond to the source-point bake;
+no foreign mesh, inferred expression or procedural replacement head.
+
+## Actual bake evidence — contact/visual separate
+
+Blender 4.3.2 actual original v3 imported 15 named face regions, max
+actual displacement 8.521mm, minimum local lattice Jacobian .68694.
+Maximum actual editable Blender Basis correspondence error .361μm,
+maximum actual genuine morph endpoint correspondence error .477μm.
+All original native v3 binding metadata and exact original binary
+prefix retained, native structural GLB preflight passed.
+
+- Actual A01 canonical GLB SHA `1463ada58b006d3458d64312568b32dc3c39ce23b6301a3ec3f32e81a7614447`
+- Actual artist editable lattice Blender SHA `a79519939db6cdd89b07f5cd09b15abeda49e9d2df45541a13a997afcd12e81c`
+- Actual bake receipt SHA `a0cab6e2b92f9ca8847929afb605050ea70c1a0b995f22b644e2c89d13f84082`
+
+The existing original runtime historical eyelid projected coverage/depth
+verifier was directly executed on the actual A01 candidate: **PASS**,
+minimum eyelid-iris depth clearance .559mm left and .564mm right,
+maximum coverage ratio error ~2.53e-6 (<1e-4 original gate). This is
+not a full face contact pass; the independent 243 identity/smile/blink
+pose audit and actual native close 360 visual comparison remain required.
+No signed runtime asset, no product acceptance, no final artist approval.
