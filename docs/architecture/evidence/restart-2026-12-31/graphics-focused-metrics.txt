@@ -1,0 +1,9 @@
+Vulkan scene viewport framebuffer validated at 63x21 and 113x43
+ActorEffectExposure,motion-smear,1,1,1,brightened,416,0,416,black-leaks,0
+ActorEffectExposure,motion-smear,0,0,0,brightened,0,0,0,black-leaks,0
+ActorEffectExposure,motion-smear,1,0,0,brightened,416,0,0,black-leaks,0
+Smear native Vulkan: 416 changed pixels, held frame exact, moving camera alone unchanged, positive depth-off control, occluder restoration and expiration exact.
+ActorEffectExposure,sprint-ribbon,1,1,1,brightened,561,648,686,black-leaks,0
+ActorEffectExposure,sprint-ribbon,0,0,0,brightened,0,0,0,black-leaks,0
+ActorEffectExposure,sprint-ribbon,1,0,0,brightened,561,0,0,black-leaks,0
+Sprint ribbon native Vulkan: 686 changed pixels; repeat, front-wall occlusion and reset exact; held ribbon fades.
