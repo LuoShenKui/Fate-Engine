@@ -2,7 +2,9 @@
 #include "native_bundle.h"
 #include "native_bundle_receipt.h"
 #include "native_session.h"
+#ifndef FATE_NATIVE_PLAYER
 #include "look_capture.h"
+#endif
 #include "native_window.h"
 #include "scene_geometry.h"
 #include "physics_world.h"
@@ -25,6 +27,18 @@ using Receipt = NativeBundleReceipt;
 int Run(int argc, char** argv, Receipt* receipt)
 {
     std::string_view mode = argc > 1 ? argv[1] : "";
+#ifdef FATE_NATIVE_PLAYER
+    // The shipped entry supports signed Projects and portable bundles only.
+    // No editor, asset look capture, arbitrary GLB or authoring CLI path.
+    const bool bundle_mode=argc==2&&(mode=="--check-bundle"||mode=="--smoke-bundle"||mode=="--smoke-bundle-headless");
+    const bool project_entry=argc==3&&(mode=="--view-project"||mode=="--check-project"||
+        mode=="--check-world"||mode=="--smoke-project"||mode=="--smoke-project-headless");
+    if(argc!=1&&!bundle_mode&&!project_entry)
+    {
+        std::cerr<<"Fate player accepts signed Project or portable bundle launch/check/smoke only.\n";
+        return EXIT_FAILURE;
+    }
+#else
     if ((mode == "--edit-project" && argc == 3) || (mode == "--editor" && argc == 2))
     {
 #ifdef FATE_NATIVE_EDITOR
@@ -37,6 +51,7 @@ int Run(int argc, char** argv, Receipt* receipt)
 #ifdef FATE_NATIVE_EDITOR
     if (mode == "--smoke-editor-play" && argc == 3)
         return GetRequestedRenderer() == bgfx::RendererType::Vulkan ? VerifyEditorPlay(argv[2]) : EXIT_FAILURE;
+#endif
 #endif
     std::string bundled_project;
     std::unique_ptr<NativeBundle> bundle;
@@ -67,7 +82,9 @@ int Run(int argc, char** argv, Receipt* receipt)
                 return EXIT_FAILURE;
             }
         }
+#ifndef FATE_NATIVE_PLAYER
         else if (!receipt) bundled_project=BundledProjectPath(); // Legacy macOS Resources layout.
+#endif
         if (receipt && !bundle)
         {
             receipt->diagnostic="no portable bundle.json was found beside this runtime";
@@ -81,7 +98,11 @@ int Run(int argc, char** argv, Receipt* receipt)
                 bundle_headless ? "--smoke-project-headless" :
                 mode=="--smoke-bundle" ? "--smoke-project" : "--view-project";
         }
-        else if (explicit_bundle)
+        else if (explicit_bundle
+#ifdef FATE_NATIVE_PLAYER
+                 || argc==1
+#endif
+                )
         {
             std::cerr << "No packaged project was found beside this runtime.\n";
             return EXIT_FAILURE;
@@ -94,6 +115,7 @@ int Run(int argc, char** argv, Receipt* receipt)
         std::cerr << "Headless project smoke requires the Vulkan backend.\n";
         return EXIT_FAILURE;
     }
+#ifndef FATE_NATIVE_PLAYER
     if (argc == 4 && (mode == "--capture-looks" || mode == "--capture-look-motion" || mode == "--capture-look-orbit" || mode == "--capture-face-layers" || mode == "--capture-head-360"))
     {
         if (GetRequestedRenderer() != bgfx::RendererType::Vulkan)
@@ -110,14 +132,25 @@ int Run(int argc, char** argv, Receipt* receipt)
             mode=="--capture-look-motion" ? NativeLookCapture::Motion : NativeLookCapture::Still;
         return CaptureNativeLooks(*review,argv[3],capture);
     }
-    const bool check_save = argc == 4 && mode == "--check-save";
+#endif
+    const bool check_save =
+#ifdef FATE_NATIVE_PLAYER
+        false;
+#else
+        argc == 4 && mode == "--check-save";
+#endif
     const bool project_mode = headless_smoke || check_save || (project_file != nullptr &&
         (mode == "--check-project" || mode == "--check-world" || mode == "--check-navigator" || mode == "--view-project" || mode == "--smoke-project"));
     const bool check_world = project_mode && mode == "--check-world";
+#ifdef FATE_NATIVE_PLAYER
+    const bool view=project_mode&&mode=="--view-project";
+    const bool smoke_test=headless_smoke||(project_mode&&mode=="--smoke-project");
+#else
     const bool view = (argc == 3 && mode == "--view-glb") || (project_mode && mode == "--view-project");
     const bool inspect = argc == 3 && mode == "--inspect-glb";
     const bool smoke_test = headless_smoke || ((argc == 2 || argc == 3) && mode == "--smoke-test") ||
         (project_mode && mode == "--smoke-project");
+#endif
     std::optional<SceneGeometry> geometry;
     std::optional<NativeProject> project;
     if (project_mode)
@@ -182,6 +215,7 @@ int Run(int argc, char** argv, Receipt* receipt)
             return EXIT_SUCCESS;
         }
     }
+#ifndef FATE_NATIVE_PLAYER
     else if (inspect || view || (smoke_test && argc == 3))
     {
         std::string error;
@@ -198,8 +232,12 @@ int Run(int argc, char** argv, Receipt* receipt)
             return EXIT_SUCCESS;
         }
     }
+#endif
     if (argc != 1 && !smoke_test && !view && !check_world && !check_save)
     {
+#ifdef FATE_NATIVE_PLAYER
+        std::cerr<<"Fate player requires a signed Project or portable bundle.\n";
+#else
         std::cerr << "Usage: fate_native_room [--smoke-test [navigation-fixture.glb] | --inspect-glb FILE.glb | --view-glb FILE.glb]\n"
                      "       fate_native_room [--check-project | --check-world | --check-navigator | --view-project | --smoke-project] PROJECT.json\n"
                      "       fate_native_room --smoke-project-headless PROJECT.json  (Vulkan)\n"
@@ -208,6 +246,7 @@ int Run(int argc, char** argv, Receipt* receipt)
                      "       fate_native_room [--check-bundle | --smoke-bundle | --smoke-bundle-headless]\n"
                      "       fate_native_room [--check-bundle | --smoke-bundle-headless] --receipt NEW_FILE.json\n"
                      "       fate_native_room [--capture-looks | --capture-look-motion | --capture-look-orbit | --capture-face-layers | --capture-head-360] PROJECT.json NEW_DIRECTORY (Vulkan)\n";
+#endif
         return EXIT_FAILURE;
     }
 

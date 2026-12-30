@@ -168,11 +168,12 @@ add_library(fate_native_navigation STATIC src/navigation_mesh.cpp)
 target_include_directories(fate_native_navigation PUBLIC src)
 target_link_libraries(fate_native_navigation PRIVATE RecastNavigation::Recast RecastNavigation::Detour)
 
-add_executable(fate_native_room
+# Both entry points use the same game/session sources. The editor adds
+# look inspection and its authoring/UI translation units separately.
+set(fate_native_game_sources
     src/main.cpp
     src/app_paths.cpp
     src/native_bundle.cpp
-    src/look_capture.cpp
     src/native_session.cpp
     src/native_window.cpp
     src/animation_smoke.cpp
@@ -181,6 +182,7 @@ add_executable(fate_native_room
     src/player_camera.cpp
     src/world_kernel.cpp
 )
+add_executable(fate_native_room ${fate_native_game_sources} src/look_capture.cpp)
 
 find_program(FATE_CARGO_EXECUTABLE cargo REQUIRED)
 set(FATE_RUST_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/rust")
@@ -1746,4 +1748,5 @@ add_test(NAME fate_native_jolt_garment_cpu COMMAND fate_native_jolt_garment_test
 
 # All platform-specific targets and link edges have now been declared.
 include(cmake/runtime_authoring_boundary.cmake)
+include(cmake/native_player.cmake)
 fate_assert_runtime_authoring_boundary()

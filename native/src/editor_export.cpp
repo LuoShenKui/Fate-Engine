@@ -55,9 +55,9 @@ bool EditorExport::Start(const NativeEditSession& edit,const fs::path& root,
         const auto script=directory/"stage_native_project.py";
         auto executables=directory;
 #ifdef _WIN32
-        constexpr char python[]="python.exe", runtime[]="fate_native_room.exe", kernel[]="fate_world_kernel.exe";
+        constexpr char python[]="python.exe", runtime[]="fate_native_player.exe", kernel[]="fate_world_kernel.exe";
 #else
-        constexpr char python[]="python3", runtime[]="fate_native_room", kernel[]="fate_world_kernel";
+        constexpr char python[]="python3", runtime[]="fate_native_player", kernel[]="fate_world_kernel";
 #ifdef __APPLE__
         if (directory.filename()=="Resources" && directory.parent_path().filename()=="Contents")
             executables=directory.parent_path()/"MacOS";
@@ -66,7 +66,7 @@ bool EditorExport::Start(const NativeEditSession& edit,const fs::path& root,
         if (!fs::is_regular_file(script) || !fs::is_regular_file(executables/runtime) ||
             !fs::is_regular_file(executables/kernel))
         {
-            status="Export tools are not installed beside this editor build.";
+            status="Export requires the player-only runtime, world kernel and staging tool beside this editor build.";
             return false;
         }
         // No shell, and user-chosen paths are passed as opaque arguments.

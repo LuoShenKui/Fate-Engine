@@ -18,6 +18,16 @@ def run(*args):
 
 
 editor_test, source = (Path(arg).resolve() for arg in sys.argv[1:3])
+shipping_player = editor_test.with_name("fate_native_player" + editor_test.suffix)
+assert shipping_player.is_file(), "Editor export requires a built player companion"
+shipping_digest = hashlib.sha256(shipping_player.read_bytes()).hexdigest()
+
+def verify_shipping_player(path):
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == shipping_digest
+    rejected = subprocess.run([path, "--editor"], capture_output=True, text=True, timeout=20)
+    assert rejected.returncode != 0 and "Fate player accepts signed Project or portable bundle" in rejected.stderr
+    run(path, "--check-bundle")
+
 with tempfile.TemporaryDirectory(prefix="fate-editor-export-") as tmp:
     root = Path(tmp)
     for mode, expected in {
@@ -93,7 +103,7 @@ with tempfile.TemporaryDirectory(prefix="fate-editor-export-") as tmp:
             shifted = output.rename(root / "fidelity relocated")
             assert (shifted / "project/native/fixtures/navigation.project.json").read_bytes() == saved_project
             assert (shifted / "project/native/fixtures/navigation.recipe.json").read_bytes() == original_recipe
-            run(shifted / ("bin/fate_native_room" + editor_test.suffix), "--check-bundle")
+            verify_shipping_player(shifted / ("bin/fate_native_room" + editor_test.suffix))
         elif mode in {"dirty-then-save", "transform-then-save"}:
             saved = recipe.read_bytes()
             assert saved != original_recipe
@@ -107,9 +117,27 @@ with tempfile.TemporaryDirectory(prefix="fate-editor-export-") as tmp:
             shifted = output.rename(root / f"relocated {mode}")
             exported = shifted / "project/native/fixtures/navigation.recipe.json"
             assert exported.read_bytes() == saved
-            run(shifted / ("bin/fate_native_room" + editor_test.suffix), "--check-bundle")
+            verify_shipping_player(shifted / ("bin/fate_native_room" + editor_test.suffix))
         else:
             assert not output.exists()
             if mode != "stale":
                 assert recipe.read_bytes() == original_recipe
+    # A valid old-name runtime alone cannot satisfy export. Exercise a private
+    # copied editor driver so no executable in the real build is renamed.
+    missing = root / "missing player companion"
+    missing.mkdir()
+    isolated_driver = missing / editor_test.name
+    shutil.copy2(editor_test, isolated_driver)
+    shutil.copy2(shipping_player, missing / ("fate_native_room" + editor_test.suffix))
+    shutil.copy2(editor_test.with_name("fate_world_kernel" + editor_test.suffix),
+                 missing / ("fate_world_kernel" + editor_test.suffix))
+    shutil.copy2(source / "native/stage_native_project.py", missing / "stage_native_project.py")
+    folder = root / "missing player project"
+    project, _ = stage(folder, source)
+    output = root / "must not export without player"
+    rejected = subprocess.run([isolated_driver, project, folder, output, "dirty-then-save"],
+                              capture_output=True, text=True, timeout=30)
+    assert rejected.returncode != 0 and "Export requires the player-only runtime" in rejected.stderr
+    assert not output.exists()
+    print("Missing player companion correctly rejected, despite valid old-name runtime.")
     print("Saved editor bytes survived relocation; dirty, empty, stale, non-redistributable and invalid dependency cases did not publish.")

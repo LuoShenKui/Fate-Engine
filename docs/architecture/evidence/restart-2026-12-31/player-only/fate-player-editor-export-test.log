@@ -1,0 +1,27 @@
+Export failed: Recipe changed on disk. Reload it before exporting.
+
+Export failed: Project changed on disk. Reload it before exporting.
+
+Export failed: A staging bundle must have a new destination
+
+Export failed: Asset explicitly disallows redistribution
+
+Export failed: Project dependency checksum mismatch: navigation_ring.glb
+
+Export failed: [Errno 2] No such file or directory: '/tmp/fate-editor-export-0pnm9__7/source missing-payload/native/fixtures/props/navigation_ring.glb'
+
+Project or Recipe changed on disk; reopen before updating the Project descriptor.
+Verified standalone bundle exported.
+Fate bundle verified 16 file hashes and the exact project dependency closure.
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 0 verified Brick instance(s).
+Rust World Kernel verified the exact doorless Recipe snapshot and restore.
+Verified standalone bundle exported.
+Fate bundle verified 10 file hashes and the exact project dependency closure.
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 0 verified Brick instance(s).
+Rust World Kernel verified the exact doorless Recipe snapshot and restore.
+Verified standalone bundle exported.
+Fate bundle verified 10 file hashes and the exact project dependency closure.
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 0 verified Brick instance(s).
+Rust World Kernel verified the exact doorless Recipe snapshot and restore.
+Missing player companion correctly rejected, despite valid old-name runtime.
+Saved editor bytes survived relocation; dirty, empty, stale, non-redistributable and invalid dependency cases did not publish.
