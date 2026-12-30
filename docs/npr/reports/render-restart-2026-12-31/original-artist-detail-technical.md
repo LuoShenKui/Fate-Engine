@@ -72,3 +72,34 @@ is uncompiled/unexecuted; no visual or native product admission claim.
 Future first-author HairBase/eye data transaction must have explicit material
 and UV ownership and source approval; neither this diagnostic guide nor the
 compatibility overlay authorizes signing an F02 revision.
+
+## Exact integrated 276 result and oracle correction (not aggregate PASS)
+At e7ec88771c609fa7afbbc27c12981d31f5136305, actual Linux Vulkan test142
+failed in 11.69s at eligible Eye mask containment; retain this result:
+
+| Feature/view | Visible old support | Changed RGB | Changed final alpha | Outside support | Outline overlap |
+|---|---:|---:|---:|---:|---:|
+| Original F02 Hair frontal | 10172 | 722 | 0 | 0 | 0 |
+| Original F02 Hair oblique | 11941 | 1132 | 0 | 0 | 0 |
+| Original F02 Hair rear | 25342 | 2979 | 0 | 0 | 0 |
+| Eligible compatibility Eye left | 12 | 19 | 0 | 7 | 0 |
+| Eligible compatibility Eye right | 14 | 21 | 0 | 7 | 0 |
+
+All source-disabled and restored pixel arrays exact. The original Hair
+technical positive passes independently, but the Eye support gate did not.
+The previous mask compared dark source-texture black/white RGB only with the
+feature off. It cannot represent the existing shader's deliberate alpha
+response or reliably identify dim quantized RGB. Correct the independent
+oracle by decoding the exact signed overlay texture, preserving every alpha
+byte and replacing RGB only with white. Re-encode/re-decode and require exact
+RGBA witness, clone sampler/image binding to the selected slot only. Render
+independent black/white extremes with actual source alpha and actual authored
+alpha response off/on, compare each to separate same-geometry zero-opacity
+overlay; preserve native depth, stencil, occlusion, camera, pose and blending.
+No dilation or union with actual feature-under-test pixels; all changed source
+RGB/alpha pixels must be in this independent support, with zero outline overlap
+and exact source/restored buffers. Retain the earlier exact mask as an
+independent measurement, separately report new support and changed pixels
+explainable only by alpha-response support. This is a test-oracle change,
+not a renderer/material behavior or acceptance threshold change. Its actual
+compile/renderer evidence is still pending; until then Eye remains failed.

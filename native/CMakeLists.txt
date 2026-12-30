@@ -1222,7 +1222,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
         set(FATE_NATIVE_NPR_HAIR_DIAGNOSTIC_GUIDE "" CACHE FILEPATH "Explicit unsigned F02 technical HairBase scalar guide (not production asset)")
         if(FATE_NATIVE_NPR_STAGE_PROJECT AND FATE_NATIVE_NPR_WINDOW_TAGGED_PROJECT AND FATE_NATIVE_NPR_HAIR_DIAGNOSTIC_GUIDE)
             add_executable(fate_native_artist_detail_technical_test tests/native_artist_detail_technical_test.cpp)
-            target_link_libraries(fate_native_artist_detail_technical_test PRIVATE fate_native_scene_renderer fate_native_project picosha2)
+            target_link_libraries(fate_native_artist_detail_technical_test PRIVATE fate_native_scene_renderer fate_native_project picosha2 bimg_decode bimg bx)
             add_test(NAME fate_native_vulkan_artist_detail_technical
                 COMMAND fate_native_artist_detail_technical_test "${FATE_NATIVE_NPR_STAGE_PROJECT}"
                     "${FATE_NATIVE_NPR_HAIR_DIAGNOSTIC_GUIDE}" "${FATE_NATIVE_NPR_WINDOW_TAGGED_PROJECT}")

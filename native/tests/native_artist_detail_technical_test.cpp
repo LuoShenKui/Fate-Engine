@@ -3,6 +3,10 @@
 #include "native_project.h"
 #include "scene_renderer.h"
 #include <picosha2.h>
+#include <bimg/decode.h>
+#include <bx/allocator.h>
+#include <bx/readerwriter.h>
+#include <bx/error.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -84,47 +88,149 @@ std::vector<CaptureSet> RenderStages(const NativeProject& p,const SkinnedCharact
     return sets;
 }
 
+// Independent overlay support witness: copy the actual source image's
+// alpha byte for byte, replace only RGB with white to avoid the old dark
+// texture contrast/8-bit quantization blind spot. Texture/sampler ownership
+// is cloned to keep other material users untouched. No coverage dilation,
+// alpha remapping, or source/user data writes.
+struct PngWriter final:bx::WriterI
+{
+    std::vector<std::uint8_t> bytes;
+    std::int32_t write(const void* data,std::int32_t size,bx::Error*) override
+    {
+        if(size<0)return 0;
+        const auto* first=static_cast<const std::uint8_t*>(data);
+        bytes.insert(bytes.end(),first,first+size);return size;
+    }
+};
+bool EyeWhiteAlphaWitness(SkinnedCharacter& candidate,std::size_t target)
+{
+    auto& material=candidate.materials.at(target);
+    if(!material.base_texture||*material.base_texture>=candidate.textures.size()||material.texture_palette)return false;
+    auto texture=candidate.textures.at(*material.base_texture);
+    if(texture.image>=candidate.images.size())return false;
+    const auto& source=candidate.images[texture.image];
+    bx::DefaultAllocator allocator;
+    auto* raw=bimg::imageParse(&allocator,source.encoded.data(),static_cast<std::uint32_t>(source.encoded.size()),bimg::TextureFormat::RGBA8);
+    if(!raw)return false;
+    const auto width=raw->m_width,height=raw->m_height;
+    if(!width||!height||width>4096||height>4096||raw->m_size!=std::size_t(width)*height*4)
+    {bimg::imageFree(raw);return false;}
+    const auto* data=static_cast<const std::uint8_t*>(raw->m_data);
+    std::vector<std::uint8_t> white(data,data+raw->m_size);
+    std::size_t nonzero=0,partial=0,zero=0;
+    for(std::size_t i=0;i<white.size();i+=4)
+    {
+        white[i]=white[i+1]=white[i+2]=255;
+        nonzero+=white[i+3]!=0;partial+=white[i+3]!=0&&white[i+3]!=255;zero+=white[i+3]==0;
+    }
+    bimg::imageFree(raw);
+    if(!nonzero||!partial||!zero)return false;
+    PngWriter output;bx::Error error;
+    const auto written=bimg::imageWritePng(&output,width,height,width*4,white.data(),bimg::TextureFormat::RGBA8,false,&error);
+    if(!error.isOk()||written<=0||output.bytes.empty())return false;
+    auto* replay=bimg::imageParse(&allocator,output.bytes.data(),static_cast<std::uint32_t>(output.bytes.size()),bimg::TextureFormat::RGBA8);
+    if(!replay)return false;
+    const auto* roundtrip=static_cast<const std::uint8_t*>(replay->m_data);
+    const bool exact=replay->m_width==width&&replay->m_height==height&&replay->m_size==white.size()&&
+        std::equal(white.begin(),white.end(),roundtrip);
+    bimg::imageFree(replay);
+    if(!exact)return false;
+    texture.image=static_cast<std::uint32_t>(candidate.images.size());
+    candidate.images.push_back({"Fate_Independent_Eye_Alpha_Witness","image/png",std::move(output.bytes)});
+    material.base_texture=static_cast<std::uint32_t>(candidate.textures.size());
+    candidate.textures.push_back(texture);
+    std::cout<<"Eligible Eye alpha witness original nonzero/partial/zero texels="<<nonzero<<'/'<<partial<<'/'<<zero
+        <<", exact alpha byte replay and cloned source sampler.\n";
+    return true;
+}
+
 bool VerifyLocal(const NativeProject& p,const SkinnedCharacter& source,const SkinnedCharacter& edited,
     std::size_t target,const std::vector<CameraPlacement>& cameras,bool eye)
 {
-    auto black=source,white=source;
+    auto white=source;
+    if(eye&&!EyeWhiteAlphaWitness(white,target))return false;
+    auto black=white;
+    std::optional<SkinnedCharacter> absent;
+    if(eye)absent=white;
     auto& m0=black.materials.at(target);auto& m1=white.materials.at(target);
     // Independent actual visible material support: preserve alpha/mode and
     // geometry. Hair is opaque, so remove only its base texture in the mask
-    // control; Eye is an actual blended texture, keep its exact source alpha.
+    // control. Eye uses the exact alpha-preserving white texture above;
+    // its independent color extremes include both authored alpha response
+    // states and are tested against a zero-opacity overlay control.
     if(!eye){m0.base_texture.reset();m1.base_texture.reset();}
     for(unsigned i=0;i<3;++i){m0.base_color[i]=0.F;m1.base_color[i]=1.F;}
-    m0.eye_catchlight=m1.eye_catchlight=0.F;
+    if(!eye)m0.eye_catchlight=m1.eye_catchlight=0.F;
     m0.authored_base_rgb.reset();m1.authored_base_rgb.reset();
+    if(absent){auto& no=absent->materials.at(target);no.base_color[3]=0.F;no.eye_catchlight=0.F;}
     const auto original=RenderStages(p,source,cameras,eye,false);
-    const auto control_black=RenderStages(p,black,cameras,eye,false);
-    const auto control_white=RenderStages(p,white,cameras,eye,false);
+    const auto control_black=RenderStages(p,black,cameras,eye,eye);
+    const auto control_white=RenderStages(p,white,cameras,eye,eye);
+    const auto control_absent=absent?RenderStages(p,*absent,cameras,eye,false):std::vector<CaptureSet>{};
+    std::vector<CaptureSet> old_black,old_white;
+    if(eye)
+    {
+        // Retain the exact failed first oracle as evidence, not as a gate
+        // or a source of mask pixels.
+        auto dark=source,light=source;
+        for(unsigned i=0;i<3;++i){dark.materials[target].base_color[i]=0.F;light.materials[target].base_color[i]=1.F;}
+        for(auto* m:{&dark.materials[target],&light.materials[target]})
+        {m->eye_catchlight=0.F;m->authored_base_rgb.reset();}
+        old_black=RenderStages(p,dark,cameras,eye,false);
+        old_white=RenderStages(p,light,cameras,eye,false);
+    }
     const auto active=RenderStages(p,edited,cameras,eye,true);
     if(original.size()!=cameras.size()||control_black.size()!=cameras.size()||
-        control_white.size()!=cameras.size()||active.size()!=cameras.size())return false;
+        control_white.size()!=cameras.size()||active.size()!=cameras.size()||
+        (eye&&(control_absent.size()!=cameras.size()||old_black.size()!=cameras.size()||old_white.size()!=cameras.size())))return false;
     std::size_t total_rgb=0,total_alpha=0,total_outside=0,total_outline=0;
     for(std::size_t j=0;j<cameras.size();++j)
     {
         const auto& a=active[j];const auto& b=control_black[j].off;const auto& c=control_white[j].off;
         if(a.off!=original[j].off||a.off.size()!=b.size()||a.off.size()!=c.size())return false;
-        std::size_t rgb=0,alpha=0,outside=0,outline=0,support=0;
+        if(eye&&(control_absent[j].off.size()!=a.off.size()||control_black[j].on.size()!=a.off.size()||
+            control_white[j].on.size()!=a.off.size()||
+            old_black[j].off.size()!=a.off.size()||old_white[j].off.size()!=a.off.size()))return false;
+        std::size_t rgb=0,alpha=0,outside=0,outline=0,support=0,disabled_support=0,alpha_aware_only=0;
+        std::size_t old_support=0,old_outside=0,only_alpha_response=0;
         unsigned min_x=w,min_y=h,max_x=0,max_y=0;
         for(std::size_t k=0;k<a.off.size();++k)
         {
-            const bool inside=b[k]!=c[k];
+            bool inside=b[k]!=c[k];
+            disabled_support+=inside;
+            bool old_inside=inside,alpha_response_only=false;
+            if(eye)
+            {
+                old_inside=old_black[j].off[k]!=old_white[j].off[k];
+                old_support+=old_inside;
+                // Compare extreme RGB sentinels against independent zero-
+                // opacity overlay, in both original and authored alpha-
+                // response states. Every sentinel still uses exact UV,
+                // alpha, sampler, scene depth/stencil/lid, and blend order.
+                // Never union the feature-under-test's changed pixels.
+                const auto& empty=control_absent[j].off[k];
+                const bool coverage_disabled=b[k]!=empty||c[k]!=empty;
+                const bool coverage=coverage_disabled||control_black[j].on[k]!=empty||control_white[j].on[k]!=empty;
+                alpha_response_only=coverage&&!coverage_disabled;
+                alpha_aware_only+=coverage&&!inside;inside=coverage;
+            }
             support+=inside;
             const bool color= !std::equal(a.off[k].begin(),a.off[k].begin()+3,a.on[k].begin());
             const bool opacity=a.off[k][3]!=a.on[k][3];
             rgb+=color;alpha+=opacity;
             if(!color&&!opacity)continue;
             outside+=!inside;
+            if(eye){old_outside+=!old_inside;only_alpha_response+=alpha_response_only;}
             outline+=a.off[k]!=a.outline_off[k];
             min_x=std::min(min_x,unsigned(k%w));max_x=std::max(max_x,unsigned(k%w));
             const unsigned row=unsigned(k/w);const unsigned y=bgfx::getCaps()->originBottomLeft?h-1-row:row;
             min_y=std::min(min_y,y);max_y=std::max(max_y,y);
         }
         std::cout<<(eye?"EligibleEyeOverlay":"OriginalF02HairBand")<<",view="<<j
-            <<",actual_visible_slot_support="<<support<<",rgb="<<rgb<<",final_alpha="<<alpha
+            <<",actual_visible_slot_support="<<support<<",disabled_rgb_support="<<disabled_support
+            <<",alpha_aware_only="<<alpha_aware_only<<",legacy_support="<<old_support<<",legacy_outside="<<old_outside
+            <<",changed_only_in_alpha_response_support="<<only_alpha_response<<",rgb="<<rgb<<",final_alpha="<<alpha
             <<",outside="<<outside<<",outline_overlap="<<outline<<",bounds="<<min_x<<','<<min_y<<','<<max_x<<','<<max_y
             <<",source_disabled_exact=1,restored_exact=1\n";
         if(!support)return false;
