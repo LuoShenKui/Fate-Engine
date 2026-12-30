@@ -247,5 +247,27 @@
   "technical_acceptance_complete": false,
   "motion_admitted": false,
   "artist_approved": false,
-  "hardware_fps_accepted": false
+  "hardware_fps_accepted": false,
+  "offline_actual_visual_review": {
+    "frame_raw_sha256": {
+      "v03_v2": {
+        "26": "10b487c710e0b96cb3302ccaa08a6c8ea47606cae4b7edc858976884156ab81a",
+        "49": "d80d7d97144224bec634bdbd1ae9aa8d8605cec6b6bcf408f8b1a42cbd061f3f",
+        "60": "54be0c1d004f9287909771188f8f2a6c81aca06970fe576f90367bff058dde66",
+        "71": "f396bb2251dc249b30e47a69ea9d32925767a5ade49cf1b60a7a4cb5a2f3df76",
+        "93": "74a50b2e042fb71991a02f16c5296ed2cd4f33853519edabfc93b204d88a7640",
+        "105": "6b0711e9b66a3ac0eb7ab362b6291a41ed7bc091f4fc8cd2e4fc611ef2931508"
+      },
+      "v03_fullrun": {
+        "26": "e5957d010db58b4811cbcafdc0226c13ec24a9bb02904880a2c414e0a87b46cb",
+        "49": "79d72bcf798acd664af0346619976e9006bb5da0fb4f7622b44c01648a2cc524",
+        "60": "552e016048a67fa52dd44e57030e2c0ef8564d4c82e2203b2416170bca8dfaff",
+        "71": "a325182e101c3674d7831bcfcfcfeda918a7a810c14f330d5cebf2f048b73003",
+        "93": "d061f17280452e417a5c49079f67a81e7c30d8e7606a7d343752c85bc98e950b",
+        "105": "b4fb9aee9c1ae296e1d44557df7675c99ca9e260063b4d6d675e1ba02e02d0af"
+      }
+    },
+    "scope": "same logical frames and camera schedule, different gait phase, not pixel or phase equivalence; original legacy hair; private images withheld",
+    "artist_approved": false
+  }
 }
