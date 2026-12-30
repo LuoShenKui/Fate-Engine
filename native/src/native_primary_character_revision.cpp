@@ -233,12 +233,20 @@ std::optional<NativeEditSession> NativeEditSession::ReplaceReviewedPrimaryCharac
                 Need(a.erase(project_name)==1,"Original Project dependency not captured.");
                 // Candidate uses the proposed in-memory descriptor, no new
                 // on-disk Project file is created during validation.
-                Need(a.erase(Text(old.revision.manifest))==1&&a.erase(Text(old.runtime))==1&&
-                     b.erase(Text(replacement.revision.manifest))==1&&b.erase(Text(replacement.runtime))==1&&a==b,
-                     "Replacement changes another consumed Project dependency; use separate reviewed revision.");
-                Need(prior.files.at(Text(old.revision.manifest)).sha==expected.manifest_sha256&&
-                     candidate.files.at(Text(replacement.revision.manifest)).sha==reviewed.manifest_sha256,
-                     "Reviewed original/candidate manifest changed during native validation.");
+                const auto old_manifest=Text(old.revision.manifest),old_payload=Text(old.runtime),
+                           new_manifest=Text(replacement.revision.manifest),new_payload=Text(replacement.runtime);
+                Need(a.contains(old_manifest)&&a.contains(old_payload)&&b.contains(new_manifest)&&b.contains(new_payload)&&
+                     a.at(old_manifest).sha==expected.manifest_sha256&&b.at(new_manifest).sha==reviewed.manifest_sha256&&
+                     a.at(old_payload).sha==expected.runtime_sha256&&b.at(new_payload).sha==reviewed.runtime_sha256,
+                     "Reviewed original/candidate manifest or runtime changed during actual validation.");
+                // A peer may still consume the old model, or already consume
+                // the selected new model. Shared dependencies must still
+                // agree byte-for-byte; only these explicit path additions or
+                // removals are allowed, never any other closure change.
+                for(const auto& [k,v]:a)if(auto it=b.find(k);it!=b.end())
+                    Need(it->second==v,"Shared consumed dependency changed during validation.");
+                for(const auto& k:{old_manifest,old_payload,new_manifest,new_payload}){a.erase(k);b.erase(k);}
+                Need(a==b,"Replacement changes another consumed Project dependency; use separate reviewed revision.");
                 return !prepare||prepare(next,diagnostic);
             }catch(const std::exception& e){diagnostic=e.what();return false;}
         },&candidate,[&](std::string& diagnostic){
