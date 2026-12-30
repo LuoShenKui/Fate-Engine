@@ -118,7 +118,7 @@ int Run(int argc, char** argv, Receipt* receipt)
         return EXIT_FAILURE;
     }
 #ifndef FATE_NATIVE_PLAYER
-    if (argc == 4 && (mode == "--capture-looks" || mode == "--capture-look-motion" || mode == "--capture-look-orbit" || mode == "--capture-face-layers" || mode == "--capture-head-360"))
+    if (argc == 4 && (mode == "--capture-looks" || mode == "--capture-look-motion" || mode == "--capture-look-orbit" || mode == "--capture-face-layers" || mode == "--capture-head-360" || mode == "--capture-npr-stages"))
     {
         if (GetRequestedRenderer() != bgfx::RendererType::Vulkan)
         {
@@ -128,7 +128,8 @@ int Run(int argc, char** argv, Receipt* receipt)
         std::string error;
         const auto review = LoadNativeProject(project_file,error);
         if (!review) { std::cerr << error << '\n'; return EXIT_FAILURE; }
-        const auto capture=mode=="--capture-head-360" ? NativeLookCapture::Head360 :
+        const auto capture=mode=="--capture-npr-stages" ? NativeLookCapture::NprStages :
+            mode=="--capture-head-360" ? NativeLookCapture::Head360 :
             mode=="--capture-face-layers" ? NativeLookCapture::FaceLayers :
             mode=="--capture-look-orbit" ? NativeLookCapture::Orbit :
             mode=="--capture-look-motion" ? NativeLookCapture::Motion : NativeLookCapture::Still;
@@ -261,7 +262,7 @@ int Run(int argc, char** argv, Receipt* receipt)
                      "       fate_native_room --check-save PROJECT.json SNAPSHOT.json\n"
                      "       fate_native_room [--check-bundle | --smoke-bundle | --smoke-bundle-headless]\n"
                      "       fate_native_room [--check-bundle | --smoke-bundle-headless] --receipt NEW_FILE.json\n"
-                     "       fate_native_room [--capture-looks | --capture-look-motion | --capture-look-orbit | --capture-face-layers | --capture-head-360] PROJECT.json NEW_DIRECTORY (Vulkan)\n";
+                     "       fate_native_room [--capture-looks | --capture-look-motion | --capture-look-orbit | --capture-face-layers | --capture-head-360 | --capture-npr-stages] PROJECT.json NEW_DIRECTORY (Vulkan)\n";
 #endif
         return EXIT_FAILURE;
     }

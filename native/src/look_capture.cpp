@@ -1,6 +1,7 @@
 #include "look_capture.h"
 #include "native_project.h"
 #include "scene_renderer.h"
+#include "npr_stage_compare.h"
 
 #include <bimg/bimg.h>
 #include <bx/file.h>
@@ -130,6 +131,140 @@ bool CaptureHead360(const NativeProject& project,SceneRenderer& renderer,SceneVi
     complete<<evidence.dump(2)<<char(10);complete.close();return static_cast<bool>(complete);
 }
 
+// One genuinely isolated stage at a time, on the same signed primary
+// character and fixed bind-pose head camera used by Head360. The renderer
+// instance is review-local and never mutates a signed Project.
+bool CaptureNprStages(const NativeProject& project,SceneRenderer& renderer,SceneViewportTarget& viewport,
+    std::uint32_t head,const std::filesystem::path& output)
+{
+    const auto& actor=*project.character;
+    const auto* profile=project.SelectedFidelity();
+    if(!profile||profile->viewport_samples!=1U||!project.additional_actors.empty()||
+        head>=actor.bind_world.size()||head>=actor.node_names.size()||
+        actor.node_names[head].empty()||std::ranges::count(actor.node_names,actor.node_names[head])!=1||
+        !renderer.SetCharacterPoseExpression(actor.bind_world,{}))return false;
+    renderer.ApplyFidelity(*profile);
+    const bool scene_ink=renderer.OutlineEnabled();
+    if(scene_ink!=profile->outlines)return false;
+    const auto pose_json=json(actor.bind_world).dump();
+    const auto pose_sha=picosha2::hash256_hex_string(pose_json.begin(),pose_json.end());
+    const auto& anchor=actor.bind_world[head];const auto p=project.character_position;
+    constexpr float radius=.55F,head_center_offset=.105F,elevation=.018F,q=.7071067811865475244F;
+    const float front=actor.faces_negative_z?-1.F:1.F;
+    const std::array pivot{p[0]+anchor[12],p[1]+anchor[13]+head_center_offset,p[2]+anchor[14]};
+    if(!std::ranges::all_of(pivot,[](float f){return std::isfinite(f);}))return false;
+    enum class Kind { Eye, Hair, Face, Reveal, ActorOutline, CameraMorph, ActorKey, FaceKey };
+    struct Stage {Kind kind;const char* id;bool configured,color_only;const char* scope;};
+    const auto actor_key=profile->IndependentActorKeyLight();
+    const std::array stages{
+        Stage{Kind::Eye,"eye-detail",profile->eye,true,"Only Eye material detail; authored transparency unchanged"},
+        Stage{Kind::Hair,"hair-detail",profile->hair,true,"Only Hair material detail; alpha-tested geometry unchanged"},
+        Stage{Kind::Face,"face-detail",profile->face,true,"Only Face material detail/field, independent Face key retained"},
+        Stage{Kind::Reveal,"face-layer-reveal",renderer.SupportsCharacterFaceLayerPreview(),false,
+            "Only stencil/depth-gated face reveal; ordinary transparency retained"},
+        Stage{Kind::ActorOutline,"actor-outline",scene_ink,false,"Only actor hull and its outline coverage; scene/door ink retained"},
+        Stage{Kind::CameraMorph,"authored-camera-morph",std::ranges::any_of(actor.primitives,[](const auto& primitive)
+            {return !primitive.camera_morphs.empty();}),false,"Only explicitly authored camera morph; other camera correction retained"},
+        Stage{Kind::ActorKey,"independent-actor-key",actor_key.has_value(),false,
+            "Actor key falls back to scene key, including light-dependent actor outline width; Face key, exposure and shadow tint retained"},
+        Stage{Kind::FaceKey,"independent-face-key",profile->face_key.has_value(),true,
+            "Only independent Face/Skin key including its optional tint disabled; actor key retained"}};
+    const auto toggle=[&](Kind k,bool enabled) {
+        switch(k)
+        {
+        case Kind::Eye: renderer.SetCharacterEyeDetailEnabled(enabled);break;
+        case Kind::Hair: renderer.SetCharacterHairDetailEnabled(enabled);break;
+        case Kind::Face: renderer.SetCharacterFaceDetailEnabled(enabled);break;
+        case Kind::Reveal: renderer.SetCharacterFaceLayersEnabled(enabled);break;
+        case Kind::ActorOutline: renderer.SetActorOutlineReviewEnabled(enabled);break;
+        case Kind::CameraMorph: renderer.SetCharacterCameraMorphEnabled(enabled);break;
+        case Kind::ActorKey: return renderer.SetActorKeyLight(enabled?actor_key:std::nullopt,profile->actor_key_space);
+        case Kind::FaceKey: return renderer.SetFaceKeyLight(enabled?profile->face_key:std::nullopt);
+        }
+        return true;
+    };
+    struct Angle {int degrees;float sin_angle,cos_angle;};
+    constexpr std::array angles{Angle{0,0.F,1.F},Angle{45,q,q},Angle{180,0.F,-1.F}};
+    const auto face_key=profile->face_key?
+        json{{"direction",profile->face_key->direction},{"space",ActorKeySpaceName(profile->face_key->space)},
+            {"tint_linear",profile->face_key->tint_linear?json(*profile->face_key->tint_linear):json(nullptr)}}:json(nullptr);
+    json evidence{{"schema","fate.native.npr-stage-review.v1"},{"capture_mode","primary_head_stage_ab_a"},
+        {"scene_sha256",project.scene_runtime_sha256},{"recipe_sha256",project.recipe_sha256},
+        {"character_sha256",project.character_runtime_sha256},{"material_sha256",project.character_material_sha256},
+        {"identity_sha256",project.character_identity_sha256},{"anchor_node",actor.node_names[head]},{"anchor_node_index",head},
+        {"pose",{{"kind","bind"},{"matrices_sha256",pose_sha},{"matrix_count",actor.bind_world.size()},
+            {"expression","neutral"},{"animation_advanced",false},{"physics_advanced",false}}},
+        {"framing",{{"camera_target",pivot},{"horizontal_radius_m",radius},{"target_offset_y_m",head_center_offset},
+            {"eye_offset_y_m",elevation},{"vertical_fov_degrees",55.F},{"near_m",.05F},{"far_m",120.F},
+            {"resolution",{width,height}},{"crop","none"},{"faces_negative_z",actor.faces_negative_z}}},
+        {"fidelity",{{"id",profile->id},{"preset_sha256",profile->signed_preset_sha256},
+            {"ramp_sha256",profile->signed_ramp_sha256},{"viewport_samples",profile->viewport_samples},
+            {"scene_key_light",profile->SceneKeyLight()},{"actor_key_light",actor_key?json(*actor_key):json(nullptr)},
+            {"actor_key_space",ActorKeySpaceName(profile->actor_key_space)},{"face_key",face_key},
+            {"actor_exposure_linear",profile->actor_exposure_linear},{"actor_shadow_tint_linear",
+                profile->actor_shadow_tint_linear?json(*profile->actor_shadow_tint_linear):json(nullptr)},
+            {"scene_outline_enabled",scene_ink}}},
+        {"renderer","Vulkan offscreen"},{"pixel_encoding","sRGB from linear RGBA8 scene target"},
+        {"scope","Read-only static primary actor and scene geometry; closed default doors; no scene peers, animation, physics or product/art acceptance"},
+        {"project_modified",false},{"visual_accepted",false},{"views",json::array()}};
+    bool completed=true;
+    std::size_t active_count=0,observed_count=0;
+    for(const auto& angle:angles)
+    {
+        const CameraPlacement camera{{pivot[0]+radius*angle.sin_angle,pivot[1]+elevation,
+            pivot[2]+front*radius*angle.cos_angle},pivot,true};
+        renderer.SetCamera(camera);
+        const auto stem="stage-"+std::to_string(angle.degrees);
+        std::vector<std::uint8_t> baseline;
+        const auto capture=[&](std::string name,std::vector<std::uint8_t>& raw)->std::optional<json> {
+            std::string digest,linear;
+            if(!WriteLook(renderer,viewport,output/name,digest,linear,&raw))return {};
+            return json{{"file",std::move(name)},{"sha256",std::move(digest)},{"linear_rgba_sha256",std::move(linear)}};
+        };
+        const auto base=capture(stem+"-baseline.png",baseline);
+        if(!base)return false;
+        json view{{"azimuth_degrees",angle.degrees},{"camera_eye",camera.eye},{"camera_target",camera.target},
+            {"pose_matrices_sha256",pose_sha},{"baseline",*base},{"stages",json::array()}};
+        for(const auto& stage:stages)
+        {
+            json record{{"id",stage.id},{"configured",stage.configured},{"color_only",stage.color_only},{"scope",stage.scope}};
+            if(!stage.configured){record["status"]="inactive";view["stages"].push_back(std::move(record));continue;}
+            ++active_count;
+            std::vector<std::uint8_t> off,replay;
+            if(!toggle(stage.kind,false))return false;
+            const bool scene_ink_off=renderer.OutlineEnabled()==scene_ink;
+            const auto isolated=capture(stem+"-"+stage.id+"-off.png",off);
+            // Restore even if the disabled capture failed.
+            if(!toggle(stage.kind,true)||!isolated)return false;
+            const bool scene_ink_replay=renderer.OutlineEnabled()==scene_ink;
+            const auto restored=capture(stem+"-"+stage.id+"-restored.png",replay);
+            if(!restored)return false;
+            const auto diff=fate::npr::CompareStagePixels(baseline,off,width,height,bgfx::getCaps()->originBottomLeft);
+            if(!diff)return false;
+            const bool exact=baseline==replay && (*base)["sha256"]==(*restored)["sha256"] &&
+                (*base)["linear_rgba_sha256"]==(*restored)["linear_rgba_sha256"];
+            const bool scene_ink_retained=scene_ink_off&&scene_ink_replay;
+            const auto status=fate::npr::StageReviewStatus(true,exact&&scene_ink_retained,stage.color_only,*diff);
+            completed &= status!="failed";
+            observed_count += status=="observed";
+            record.update(json{{"status",status},{"disabled",*isolated},{"restored",*restored},
+                {"baseline_replay_exact",exact},{"scene_outline_state_retained",scene_ink_retained},
+                {"changed_rgb_pixels",diff->changed_rgb},{"changed_alpha_pixels",diff->changed_alpha},
+                {"maximum_linear_rgb_delta_8bit",diff->maximum_rgb_delta},{"changed_rgb_bounds_png_inclusive",
+                    diff->rgb_bounds?json(*diff->rgb_bounds):json(nullptr)}});
+            view["stages"].push_back(std::move(record));
+        }
+        evidence["views"].push_back(std::move(view));
+    }
+    evidence["result"]=completed?"completed":"failed";
+    evidence["active_stage_view_cases"]=active_count;evidence["observed_stage_view_cases"]=observed_count;
+    // An unobserved stage is not failure or proof of visual quality; a
+    // failed restoration/isolation is a real diagnostic failure.
+    std::ofstream receipt(output/"npr-stage-review.json",std::ios::binary);
+    receipt<<evidence.dump(2)<<char(10);receipt.close();
+    return completed&&static_cast<bool>(receipt);
+}
+
 bool CaptureFaceLayerPairs(const NativeProject& project,SceneRenderer& renderer,SceneViewportTarget& viewport,
     std::uint32_t head,const std::filesystem::path& output)
 {
@@ -223,6 +358,7 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
     const bool orbit=mode==NativeLookCapture::Orbit;
     const bool face_layers=mode==NativeLookCapture::FaceLayers;
     const bool head360=mode==NativeLookCapture::Head360;
+    const bool npr_stages=mode==NativeLookCapture::NprStages;
     if (!project.character || project.fidelity_profiles.empty())
     {
         std::cerr << "Look review needs a verified Project character and authored Fidelity presets.\n";
@@ -238,8 +374,14 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
         std::cerr << "Face-layer comparison requires verified Walk and authored Sprint clips.\n";
         return EXIT_FAILURE;
     }
+    if(npr_stages&&(!project.SelectedFidelity()||project.SelectedFidelity()->viewport_samples!=1U||
+        !project.additional_actors.empty()))
+    {
+        std::cerr<<"NPR stage review requires a selected 1x Fidelity and single primary actor.\n";
+        return EXIT_FAILURE;
+    }
     std::optional<std::uint32_t> orbit_head;
-    if (orbit || face_layers || head360)
+    if (orbit || face_layers || head360 || npr_stages)
     {
         for (const auto& material : project.character->materials)
         {
@@ -282,6 +424,7 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
         }
         if (face_layers) return CaptureFaceLayerPairs(project,renderer,viewport,*orbit_head,native_output);
         if (head360) return CaptureHead360(project,renderer,viewport,*orbit_head,native_output);
+        if (npr_stages) return CaptureNprStages(project,renderer,viewport,*orbit_head,native_output);
         std::vector<float> sample_times;
         NativeCharacterMotion motion;
         if (project.character_motion)
@@ -376,7 +519,8 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(SceneRenderer::viewport_view+1);
     bgfx::shutdown();
-    if (!ok) std::cerr << (face_layers ?
+    if (!ok) std::cerr << (npr_stages ?
+        "NPR stage review failed; inspect npr-stage-review.json if completed.\n" : face_layers ?
         "Face-layer comparison failed; inspect the JSON receipt if it was completed.\n" :
         "Look review did not finish; do not use a directory without look-review.json.\n");
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;

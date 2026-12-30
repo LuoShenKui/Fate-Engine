@@ -850,7 +850,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
     if (hard_depth_only) return;
     if (anime_enabled_ && outline_enabled_)
     {
-        if (display_scene && draw_character_ && has_stencil && !plain_character_presentation_)
+        if (display_scene && draw_character_ && has_stencil && !plain_character_presentation_ && actor_outline_review_enabled_)
         {
             if(pair)
             {

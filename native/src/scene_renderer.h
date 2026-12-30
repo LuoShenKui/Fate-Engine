@@ -204,6 +204,9 @@ public:
     bool ApplyPresentationMood(const NativeFidelityProfile& profile,std::string_view id);
     void SetViewportSamples(unsigned samples) { viewport_samples_ = samples; }
     void SetActorOutlinePreview(const ActorOutlineStyle& style) { actor_outline_style_ = style; }
+    // Editor-only isolated look comparison; no change to scene/door outlines
+    // or signed style. Restored by the capture harness after each review.
+    void SetActorOutlineReviewEnabled(bool enabled) { actor_outline_review_enabled_=enabled; }
     bool SetAnimeEnabled(bool enabled);
     void SetRampLightY(float y);
     bool SetRampLightDirection(const std::array<float,3>& direction);
@@ -339,6 +342,7 @@ private:
     const AnimeRampProfile* profile_ = nullptr;
     bool anime_enabled_ = false;
     bool outline_enabled_ = false;
+    bool actor_outline_review_enabled_ = true;
     ActorOutlineStyle actor_outline_style_;
     unsigned viewport_samples_ = 1;
     bool runtime_supersample_=false;

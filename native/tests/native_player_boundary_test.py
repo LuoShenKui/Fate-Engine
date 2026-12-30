@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix="fate-player-boundary-") as name:
         ("--editor",), ("--edit-project", project), ("--smoke-editor-play", project),
         ("--capture-looks", project, output), ("--capture-look-motion", project, output),
         ("--capture-look-orbit", project, output), ("--capture-face-layers", project, output),
-        ("--capture-head-360", project, output),
+        ("--capture-head-360", project, output), ("--capture-npr-stages", project, output),
         ("--inspect-glb", root / "native/fixtures/navigation_ring.glb"),
         ("--view-glb", root / "native/fixtures/navigation_ring.glb"),
         ("--check-save", project, output),
