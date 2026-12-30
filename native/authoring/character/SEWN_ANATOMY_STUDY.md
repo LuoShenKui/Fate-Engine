@@ -74,3 +74,44 @@ full 243 face identity/smile/blink +9 body +81 combined anatomy cases,
 unchanged true eye coverage/depth and actual placed seam/pose evidence
 remain mandatory before any new native admission. Actual DCC source
 poses/visual are not accepted yet, no signing or production claim.
+
+### Actual first 108+15 source pose audit — rejected (bridge area only)
+
+Initial independent pre-pose audit stopped on exact decimal JSON versus
+Blender IEEE f32 storage: actual head↔neck canonical vertex 4856 position
+exact, authored Head .60 / Neck .40 stored as exact f32
+.6000000238418579 / .4000000059604645. Actual duplicate semantic weights
+exactly match each other and deterministic IEEE f32 serialization (no
+numeric tolerance widened). Original initial failure and actual read-only
+row diagnosis preserved. Rerun with exact f32 canonical encoding.
+
+Independent actual Blender source audit verifies continuous and each
+semantic piece connected and one vertex-link fan; no duplicate or zero
+area; exact actual original two eye apertures and 64/48 semantic role
+intersections from actual vertex attributes. Retained original rest
+positions and UV corner rows error exactly 0; retained original posed
+vertex lineage independently compared to actual hidden original source
+objects under same rig and identity, max .438μm. Actual canonical
+shared weights exact f32, stored DCC corner normal difference maximum
+8.99e-5 vector units (Blender split-normal encoding; canonical intended
+shared normal row explicit, later actual native float rows must match).
+Actual original historical source blink projected coverage/depth PASS;
+unchanged original DCC eye/lid/ink/MouthLine source Basis and true
+expression endpoints correspond ≤.119μm. Actual seam coincidence
+**exact 0m** across all 108 actual head/neck/chest identity/body poses
+and 15 genuine original blink/smile states. Zero nonadjacent bridge
+self, retained cross-role head/body, external old hair/collar/bow/vest
+and unrelated same-role source pairs.
+
+However **40 actual bridge area failures** in 8 `head_other` poses
+combined with ChinLength=1 (5 triangles each). Actual minimum bridge
+area ratio .085151 (<.15 gate); minimum blended-bone-relative orientation
+.48416 (> .15 gate; no actual orientation reversal). Strict first sewn
+source gate rejects, despite notable real topology/pose continuity.
+Actual independent raw source audit SHA
+`2dc5bb1f5e3727e17f5ba04596b15ad60b2e41c37d2ad459a2e0828042e45349`.
+No extended pass, no native binding, no visual acceptance. The untouched
+full 243 face +9 body +81 combined extra actual state gate is implemented
+as explicit `--extended` only after first source passes; actual old
+blink coverage/depth also checked in matched DCC neutral states. Source
+must fix bridge compression coherently without lowering .15 gate.
