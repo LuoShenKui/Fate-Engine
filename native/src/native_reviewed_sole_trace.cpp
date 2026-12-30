@@ -49,6 +49,8 @@ struct NativeReviewedSoleTrace::Impl
     const SkinnedCharacter* asset{};
     std::array<Side,2> sides;
     unsigned frames{};
+    std::optional<std::uint32_t> visual_root,visual_root_parent;
+    std::vector<std::array<float,2>> lateral_keys,height_keys;
 };
 
 NativeReviewedSoleTrace::NativeReviewedSoleTrace(const NativeProject& project,const NativeProjectSource& source)
@@ -84,6 +86,41 @@ NativeReviewedSoleTrace::NativeReviewedSoleTrace(const NativeProject& project,co
                 J::array({record.markers[1].primitive,record.markers[1].vertex}),
                 J::array({record.markers[2].primitive,record.markers[2].vertex})})}};
         std::cout<<"ReviewedSoleContract,"<<contract.dump()<<'\n';
+    }
+    // Preserve exact old rolling v1 contract. Optional reviewed lateral root
+    // gets a separate diagnostic family, not new mandatory old-schema keys.
+    if(!project.character_locomotion->reviewed_move_visual_root_x_curve.empty())
+    {
+        const auto& names=candidate->asset->node_names;
+        const auto found=std::ranges::find(names,"Fate_Root");
+        Require(found!=names.end()&&std::ranges::count(names,"Fate_Root")==1,
+            "reviewed visual root trace needs exact named original root");
+        const auto node=static_cast<std::uint32_t>(found-names.begin());
+        const auto parent=candidate->asset->node_parents.at(node);
+        const CharacterMatrix identity{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+        const auto near_identity=[&](const CharacterMatrix& m)
+        {
+            if(!Finite(m))return false;
+            for(unsigned i=0;i<16;++i)if(std::abs(m[i]-identity[i])>1e-5F)return false;
+            return true;
+        };
+        Require(parent&&names.at(*parent)=="Fate_HeadRig_v01"&&
+            near_identity(candidate->asset->bind_world.at(node))&&near_identity(candidate->asset->bind_world.at(*parent)),
+            "reviewed visual root and armature frame does not match verified original native identity");
+        candidate->visual_root=node;candidate->visual_root_parent=parent;
+        candidate->lateral_keys=project.character_locomotion->reviewed_move_visual_root_x_curve;
+        candidate->height_keys=project.character_locomotion->move_visual_root_y_curve;
+        const auto& raw=locomotion.at("reviewed_move_visual_root_x_curve");
+        Require(raw.at("move_sha256")==move&&
+            raw.at("keys").get<std::vector<std::array<float,2>>>()==candidate->lateral_keys&&
+            locomotion.at("move_visual_root_y_curve").get<std::vector<std::array<float,2>>>()==candidate->height_keys,
+            "reviewed visual root trace requires exact loaded source curves");
+        const J contract={{"schema","fate.native.reviewed-visual-root-contract.v1"},{"actor","primary"},
+            {"project_sha256",project_digest},{"character_sha256",project.character_runtime_sha256},{"move_sha256",move},
+            {"root_node",node},{"root_name",names.at(node)},{"parent_node",*parent},{"parent_name",names.at(*parent)},
+            {"root_bind_model",candidate->asset->bind_world.at(node)},{"parent_bind_model",candidate->asset->bind_world.at(*parent)},
+            {"lateral_profile",raw},{"height_curve",locomotion.at("move_visual_root_y_curve")}};
+        std::cout<<"ReviewedVisualRootContract,"<<contract.dump()<<'\n';
     }
     impl_=std::move(candidate);
 }
@@ -183,6 +220,29 @@ bool NativeReviewedSoleTrace::Capture(const SceneRenderer& renderer,const Physic
             }
             else record.previous.reset(); // Adjacent active sample only; every inactive row remains in trace.
             std::cout<<"ReviewedSolePivot,"<<row.dump()<<'\n';
+        }
+        if(self.visual_root)
+        {
+            const auto& root=gpu.current_pose_.at(*self.visual_root);
+            const auto& parent=gpu.current_pose_.at(*self.visual_root_parent);
+            const auto world=Compose(model,root);
+            Require(Finite(root)&&Finite(parent)&&Finite(world),"nonfinite final renderer reviewed visual root");
+            // Sampled expectations are explicitly distinct from the actual
+            // final renderer matrix. No substitution/clamp; verifier measures
+            // actual presented root, including held samples and transitions.
+            J x=nullptr,y=nullptr;
+            if(frame.shown)
+            {
+                x=SampleMoveVisualRootYCurve(self.lateral_keys,frame.shown->phase)*frame.shown->weight;
+                y=SampleMoveVisualRootYCurve(self.height_keys,frame.shown->phase)*frame.shown->weight;
+            }
+            const J row={{"schema","fate.native.reviewed-visual-root-pose.v1"},{"frame",frame.frame},{"actor","primary"},
+                {"pose_revision",gpu.PoseRevision()},{"shown_phase",Optional(frame.shown,&CharacterWalkPoseSample::phase)},
+                {"shown_weight",Optional(frame.shown,&CharacterWalkPoseSample::weight)},{"shown_state",State(frame.shown)},
+                {"published",frame.published},{"discontinuity",frame.discontinuity},{"hitstop",frame.hitstop},
+                {"actor_model",model},{"parent_pose",parent},{"root_pose",root},{"root_world",world},{"actor_feet",frame.actor_feet},
+                {"sampled_root_x",x},{"sampled_root_y",y}};
+            std::cout<<"ReviewedVisualRootPose,"<<row.dump()<<'\n';
         }
         ++self.frames;
         return true;

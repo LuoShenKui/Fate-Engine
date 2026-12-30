@@ -27,3 +27,14 @@ parser, actual published 12Hz contact, Jolt, cloth, body and art review
 remain required. No new gait is signed/admitted. The actual renderer
 trace must expose both live and held authored root phases/displacements
 for independent verification; no inference from physical actor motion.
+
+The editor-only trace emits separate opt-in `ReviewedVisualRootContract`
+and `ReviewedVisualRootPose` records without modifying original reviewed
+sole JSON fields. Exact signed Move and both raw curves, final renderer
+root and parent model matrices, root world matrix and actor model/feet
+are published alongside actual shown phase and weight, publication,
+discontinuity and hitstop. Both root and parent receive the same model
+offset; parent-relative root should remain native rest identity, not
+a second translation. Raw evidence is independent of expected X/Y
+samples. Source only; another independent verifier and actual linked
+native trace are required.
