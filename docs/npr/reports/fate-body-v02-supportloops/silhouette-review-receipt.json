@@ -1,0 +1,18 @@
+{
+  "scope": "actual B05 neutral clay same camera full body front/profile at offline native keys1 and9, plus skin-only shoulder/elbow close camera at key1. No new art, native render or physical acceptance",
+  "source_private_study_sha256": "79443784cdc050beb0256e3ebb9b6023a46733b220d690d4c59f1e80a5452fe6",
+  "actual_images_sha256": {
+    "original-01-front.png": "ce01d6b2a9b31a93b2d038e2304659b71338b80a0358cd2f4bec15d3ea694e71",
+    "original-01-profile.png": "83bfafd11ff80b26aecd68c746f55f3d788047075fdacdacd86f06bc53dea7b3",
+    "candidate-01-front.png": "03d410d384b7a41f52f0c88fb30b300048827601371f8238b6105fbde85ccd44",
+    "candidate-01-profile.png": "120ada462393015fbcbbeb36dded4af8d7fe4fb51ab2a5837f7f082c27fae8f0",
+    "original-09-front.png": "c3f271d683e88193ded16d61fba0ffcc45f4f76d4a27d5700db6dc39233a70f7",
+    "original-09-profile.png": "dab1279d0c9655936ec7fda69d2d70c8d86dd29770d4b6bcf53115d3e18e7724",
+    "candidate-09-front.png": "a27ecb0dae2efd232ca62fbcdd3d86e4f1d002c8d442112095c93f08524e3e48",
+    "candidate-09-profile.png": "f3e520c59e24597372175de65871d296da34340df31d7641929307f4dfec5d80",
+    "original-01-shoulder-elbow-skin-close.png": "293fd43b5a3848578f2c3347f6435021b1df6d941594150e92651b524907bb1c",
+    "candidate-01-shoulder-elbow-skin-close.png": "a26226f9399f20d53ffca97d840894bc85607daf575a1ba028208faac82ed447"
+  },
+  "source_unchanged": true,
+  "visual_accepted": false
+}
