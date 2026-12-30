@@ -165,3 +165,32 @@ GLB preflight passed. No gate threshold changed.
 This is strictly a source-geometry contact proof, no actual visual
 acceptance. Independent F02 versus F04 native camera review remains
 required; F02 and L04 technical diagnostic revisions unchanged.
+
+### F04 actual native visual review — rejected as selected hairstyle
+
+Actual original F02 and F04 private diagnostic Projects each rendered
+24 uncropped 640×480 images using the same archived `4caedc79` Linux
+Vulkan offscreen room (executable SHA
+`e7ca70f8f2e9264cf5a5dad14184bd68da2d412d695658ca5245779a9f339a83`).
+Exact same 68 whole-node bind matrices and hash
+`7499919e24029b69f207a5b7aaa472b9eb50bfca80e1a0f30c7eabd25a88484d`,
+camera, scene, recipe, identity, material, signed Fidelity/ramp,
+scene/actor light, sampling, expression and no elapsed animation or
+physics. Actual F04 input closure unchanged. F04 raw look receipt SHA
+`65ad7b027b054aebd70f08109a7aa6bfd6066fde49c3870324d8ded890a2eb10`.
+6 of 8 views changed per profile: 180° and −135° remain pixel-exact
+in all three profiles; Bishoujo actual changed pixel counts clockwise
+6,188 / 3,983 / 1,535 / 175 / 0 / 0 / 1,482 / 5,184.
+
+Private actual eight-view comparison shows improved crown/root continuity,
+but the extended broad fringe now blocks one eye at an oblique angle
+and reads as a blunt dangling flap in profile. The opposite lock has a
+short vertical pointed end. The higher crown does not yet create a
+convincing drawn side part. F02's overall face readability and cleaner
+fringe are preferable. Therefore **F04 rejected as the next selected
+hairstyle**, despite every source structural gate passing. No F04 signing,
+physical composition, artistic approval or default replacement. Retain
+F02 separate approved technical diagnostic, not final art. If a more
+natural hairstyle is pursued, use an independently authored coherent
+crown/fringe volume with deliberately art-directed face reveal, not
+further incremental cap patching. Raw native images remain private.
