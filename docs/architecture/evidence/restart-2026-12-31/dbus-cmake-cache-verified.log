@@ -1,0 +1,6 @@
+DBUS_CFLAGS:INTERNAL=-I/workspace/scratch/3ab0858d5905/fate-build-agent/tools/apt/sysroot/usr/../usr/include/dbus-1.0;-I/workspace/scratch/3ab0858d5905/fate-build-agent/tools/apt/sysroot/usr/../usr/lib/x86_64-linux-gnu/dbus-1.0/include;-I/workspace/scratch/3ab0858d5905/fate-build-agent/tools/apt/sysroot/usr/../usr/include
+DBUS_CFLAGS_I:INTERNAL=
+DBUS_CFLAGS_OTHER:INTERNAL=
+DBUS_FOUND:INTERNAL=1
+DBUS_INCLUDE_DIRS:INTERNAL=/workspace/scratch/3ab0858d5905/fate-build-agent/tools/apt/sysroot/usr/../usr/include/dbus-1.0;/workspace/scratch/3ab0858d5905/fate-build-agent/tools/apt/sysroot/usr/../usr/lib/x86_64-linux-gnu/dbus-1.0/include;/workspace/scratch/3ab0858d5905/fate-build-agent/tools/apt/sysroot/usr/../usr/include
+DBUS_LIBRARY_DIRS:INTERNAL=/workspace/scratch/3ab0858d5905/fate-build-agent/tools/apt/sysroot/usr/../usr/lib/x86_64-linux-gnu

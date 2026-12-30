@@ -11,5 +11,7 @@ export CFLAGS="-I$FATE_SYSROOT/include"
 export CXXFLAGS="-I$FATE_SYSROOT/include"
 export LDFLAGS="-L$FATE_SYSROOT_LIB"
 export PKG_CONFIG_PATH="$FATE_SYSROOT_LIB/pkgconfig:$FATE_SYSROOT/share/pkgconfig"
+# The extracted .pc files contain /usr prefixes; resolve them inside this sysroot.
+export PKG_CONFIG_SYSROOT_DIR="$FATE_SYSROOT/.."
 export LD_LIBRARY_PATH="$FATE_SYSROOT_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export VK_DRIVER_FILES="$FATE_SYSROOT/share/vulkan/icd.d/lvp_icd.json"

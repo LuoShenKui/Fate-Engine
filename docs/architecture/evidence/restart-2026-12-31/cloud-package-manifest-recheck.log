@@ -7,6 +7,7 @@ libglvnd-dev_1.7.0-1+b2_amd64.deb: OK
 libglx-dev_1.7.0-1+b2_amd64.deb: OK
 libopengl-dev_1.7.0-1+b2_amd64.deb: OK
 libpulse-dev_17.0+dfsg1-2+b1_amd64.deb: OK
+libsystemd-dev_257.13-1~deb13u1_amd64.deb: OK
 libudev-dev_257.13-1~deb13u1_amd64.deb: OK
 libvulkan-dev_1.4.309.0-1_amd64.deb: OK
 libx11-dev_2%3a1.8.12-1_amd64.deb: OK

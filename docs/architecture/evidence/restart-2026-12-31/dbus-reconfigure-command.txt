@@ -1,0 +1,2 @@
+source tools/activate.sh
+cmake -S repo/native -B build -U "DBUS_*" -U "__pkg_config_checked_DBUS" -U "pkgcfg_lib_DBUS_*" -DFETCHCONTENT_UPDATES_DISCONNECTED=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON
