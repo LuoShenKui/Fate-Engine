@@ -14,6 +14,7 @@ on:
       - ".github/workflows/native-runtime.yml"
       - "tools/check_dependency_compliance.py"
       - "tools/tests/test_native_workflow_inputs.py"
+      - "tools/native_motion/**"
       - "protocol/compliance/**"
   pull_request:
     branches:
@@ -28,6 +29,7 @@ on:
       - ".github/workflows/native-runtime.yml"
       - "tools/check_dependency_compliance.py"
       - "tools/tests/test_native_workflow_inputs.py"
+      - "tools/native_motion/**"
       - "protocol/compliance/**"
   workflow_dispatch:
 
