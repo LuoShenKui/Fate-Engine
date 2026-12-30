@@ -1,0 +1,44 @@
+{
+  "scope": "actual source Body-v03 final rejected grip2 key1 low-area ownership (repeats all33), not production",
+  "source_private_grip_sha256": "27b6dcd4adbfeceea542e9d53b305929759f5060b74d8d98e63b9724e93e9f72",
+  "low_area_triangles": [
+    {
+      "triangle": 5881,
+      "source_face": 3039,
+      "original_rest_area_m2": 2.502370654736341e-05,
+      "evaluated_area_m2": 1.8090395058696225e-06,
+      "ratio": 0.07229302751155502,
+      "vertex_ids": [
+        2458,
+        2459,
+        2464
+      ],
+      "vertices": [
+        {
+          "id": 2458,
+          "deform_weights": {
+            "Fate_Hand.R": 0.15000000596046448,
+            "Fate_Thumb1.R": 0.8500000238418579
+          },
+          "semantic_groups": {}
+        },
+        {
+          "id": 2459,
+          "deform_weights": {
+            "Fate_Thumb1.R": 0.5,
+            "Fate_Thumb2.R": 0.5
+          },
+          "semantic_groups": {}
+        },
+        {
+          "id": 2464,
+          "deform_weights": {
+            "Fate_Thumb1.R": 0.5,
+            "Fate_Thumb2.R": 0.5
+          },
+          "semantic_groups": {}
+        }
+      ]
+    }
+  ]
+}

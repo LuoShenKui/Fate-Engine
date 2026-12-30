@@ -1,0 +1,115 @@
+{
+  "scope": "actual Body-v03 Blender rest mesh rigid source sole landmark vertices, child joint ankle-local coordinates; must map/verify exact signed native GLB split vertex/rest inverse bind before runtime admission",
+  "body_v03_positions_sha256": "bd842531d00f0ffbf106df3e1f8f25d14754987a64f8765b8f14784597d8c35c",
+  "body_v03_weights_sha256": "f757a38dd1b3f0308a0931a0765e9a8b545de4f2965a410943cf191f9057df0a",
+  "rig_rest_signature": "01064a0fd465ced21f5a2106e46ac29c9e07d95cfb8299b5842815865ffffdd0",
+  "landmarks": {
+    "L": {
+      "heel": {
+        "source_vertex_id": 1026,
+        "ankle_rest_bone_local_xyz_m": [
+          -0.00219425605610013,
+          -0.0019689472392201424,
+          0.07956300675868988
+        ],
+        "bone_name": "Fate_Foot.L",
+        "deform_weights": {
+          "Fate_Foot.L": 1.0
+        },
+        "rest_vertex_relative_ankle_world_blender_xyz_m": [
+          -0.0021942704916000366,
+          0.03787010908126831,
+          -0.07000000029802322
+        ]
+      },
+      "flat": {
+        "source_vertex_id": 1038,
+        "ankle_rest_bone_local_xyz_m": [
+          1.1542949707177286e-08,
+          0.07812567055225372,
+          0.04100464656949043
+        ],
+        "bone_name": "Fate_Foot.L",
+        "deform_weights": {
+          "Fate_Foot.L": 1.0
+        },
+        "rest_vertex_relative_ankle_world_blender_xyz_m": [
+          0.0,
+          -0.050999999046325684,
+          -0.07199999690055847
+        ]
+      },
+      "toe": {
+        "source_vertex_id": 1010,
+        "ankle_rest_bone_local_xyz_m": [
+          -0.002251072321087122,
+          0.14392395317554474,
+          0.005240192636847496
+        ],
+        "bone_name": "Fate_Foot.L",
+        "deform_weights": {
+          "Fate_Foot.L": 1.0
+        },
+        "rest_vertex_relative_ankle_world_blender_xyz_m": [
+          -0.002251081168651581,
+          -0.12586328387260437,
+          -0.07000000029802322
+        ]
+      }
+    },
+    "R": {
+      "heel": {
+        "source_vertex_id": 1427,
+        "ankle_rest_bone_local_xyz_m": [
+          0.00219425605610013,
+          -0.0019689472392201424,
+          0.07956300675868988
+        ],
+        "bone_name": "Fate_Foot.R",
+        "deform_weights": {
+          "Fate_Foot.R": 1.0
+        },
+        "rest_vertex_relative_ankle_world_blender_xyz_m": [
+          0.0021942704916000366,
+          0.03787010908126831,
+          -0.07000000029802322
+        ]
+      },
+      "flat": {
+        "source_vertex_id": 1455,
+        "ankle_rest_bone_local_xyz_m": [
+          -1.1542949707177286e-08,
+          0.07812567055225372,
+          0.04100464656949043
+        ],
+        "bone_name": "Fate_Foot.R",
+        "deform_weights": {
+          "Fate_Foot.R": 1.0
+        },
+        "rest_vertex_relative_ankle_world_blender_xyz_m": [
+          0.0,
+          -0.050999999046325684,
+          -0.07199999690055847
+        ]
+      },
+      "toe": {
+        "source_vertex_id": 1443,
+        "ankle_rest_bone_local_xyz_m": [
+          0.002251072321087122,
+          0.14392395317554474,
+          0.005240192636847496
+        ],
+        "bone_name": "Fate_Foot.R",
+        "deform_weights": {
+          "Fate_Foot.R": 1.0
+        },
+        "rest_vertex_relative_ankle_world_blender_xyz_m": [
+          0.002251081168651581,
+          -0.12586328387260437,
+          -0.07000000029802322
+        ]
+      }
+    }
+  },
+  "native_admitted": false
+}

@@ -1,0 +1,154 @@
+{
+  "scope": "actual offline rejected grip source Body-v03 frame1 nonadjacent true BVH candidate pairs, no native art acceptance",
+  "source_private_grip_sha256": "c3b240e61d6d35b3e9bf198f444dd9a9fe072a2ef09413a0350ac2f7b175916d",
+  "pairs": [
+    {
+      "triangle_ids": [
+        5856,
+        5866
+      ],
+      "triangles": [
+        {
+          "triangle_vertex_ids": [
+            2164,
+            2148,
+            2447
+          ],
+          "vertices": [
+            {
+              "id": 2164,
+              "deform_weights": {
+                "Fate_Hand.R": 0.8500000238418579,
+                "Fate_Thumb1.R": 0.15000000596046448
+              },
+              "semantic_groups": {}
+            },
+            {
+              "id": 2148,
+              "deform_weights": {
+                "Fate_Hand.R": 0.8500000238418579,
+                "Fate_Thumb1.R": 0.15000000596046448
+              },
+              "semantic_groups": {}
+            },
+            {
+              "id": 2447,
+              "deform_weights": {
+                "Fate_Hand.R": 0.550000011920929,
+                "Fate_Thumb1.R": 0.44999998807907104
+              },
+              "semantic_groups": {}
+            }
+          ]
+        },
+        {
+          "triangle_vertex_ids": [
+            2451,
+            2452,
+            2458
+          ],
+          "vertices": [
+            {
+              "id": 2451,
+              "deform_weights": {
+                "Fate_Hand.R": 0.550000011920929,
+                "Fate_Thumb1.R": 0.44999998807907104
+              },
+              "semantic_groups": {}
+            },
+            {
+              "id": 2452,
+              "deform_weights": {
+                "Fate_Hand.R": 0.550000011920929,
+                "Fate_Thumb1.R": 0.44999998807907104
+              },
+              "semantic_groups": {}
+            },
+            {
+              "id": 2458,
+              "deform_weights": {
+                "Fate_Hand.R": 0.15000000596046448,
+                "Fate_Thumb1.R": 0.8500000238418579
+              },
+              "semantic_groups": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "triangle_ids": [
+        5856,
+        5869
+      ],
+      "triangles": [
+        {
+          "triangle_vertex_ids": [
+            2164,
+            2148,
+            2447
+          ],
+          "vertices": [
+            {
+              "id": 2164,
+              "deform_weights": {
+                "Fate_Hand.R": 0.8500000238418579,
+                "Fate_Thumb1.R": 0.15000000596046448
+              },
+              "semantic_groups": {}
+            },
+            {
+              "id": 2148,
+              "deform_weights": {
+                "Fate_Hand.R": 0.8500000238418579,
+                "Fate_Thumb1.R": 0.15000000596046448
+              },
+              "semantic_groups": {}
+            },
+            {
+              "id": 2447,
+              "deform_weights": {
+                "Fate_Hand.R": 0.550000011920929,
+                "Fate_Thumb1.R": 0.44999998807907104
+              },
+              "semantic_groups": {}
+            }
+          ]
+        },
+        {
+          "triangle_vertex_ids": [
+            2452,
+            2453,
+            2458
+          ],
+          "vertices": [
+            {
+              "id": 2452,
+              "deform_weights": {
+                "Fate_Hand.R": 0.550000011920929,
+                "Fate_Thumb1.R": 0.44999998807907104
+              },
+              "semantic_groups": {}
+            },
+            {
+              "id": 2453,
+              "deform_weights": {
+                "Fate_Hand.R": 0.15000000596046448,
+                "Fate_Thumb1.R": 0.8500000238418579
+              },
+              "semantic_groups": {}
+            },
+            {
+              "id": 2458,
+              "deform_weights": {
+                "Fate_Hand.R": 0.15000000596046448,
+                "Fate_Thumb1.R": 0.8500000238418579
+              },
+              "semantic_groups": {}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

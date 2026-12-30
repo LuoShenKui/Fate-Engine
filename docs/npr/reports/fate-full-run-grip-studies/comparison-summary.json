@@ -1,0 +1,128 @@
+{
+  "scope": "actual offline Body-v03 relaxed grip digit-only rejected experiments; source immutable; no native sign",
+  "original_fullrun_recipe_sha256": "535913a2d79293f495b63f6fe730b3631fe0c4834591ba2a2de2734d1510b89b",
+  "grip1_recipe_sha256": "d9d023067cdbc80f1c25f2a26bb9fe2d929aefdf44f99a622c1209df25246434",
+  "grip2_recipe_sha256": "f5ee96a9af5201b3e6b9bb604c50be1b287357e7b18cdf9413b559aacafdd349",
+  "actual_non_digit_pose_keys_exact": true,
+  "native_admitted": false,
+  "visual_accepted": false,
+  "metrics": {
+    "old": {
+      "self_pairs": [
+        0,
+        0
+      ],
+      "degenerate": [
+        0,
+        0
+      ],
+      "min_area_ratio": [
+        0.16288933521609023,
+        0.29207740518776903
+      ],
+      "low_area": [
+        0,
+        0
+      ],
+      "all_inverse": [
+        0,
+        0
+      ],
+      "min_orientation": [
+        0.20553225371986628,
+        0.7354774499176528
+      ],
+      "thumb_lateral_m_minmax": [
+        0.058811210095882416,
+        0.07493095844984055
+      ],
+      "thumb_handlocal_z_m_minmax": [
+        -0.045417625457048416,
+        -0.030222119763493538
+      ],
+      "longest_finger_forward_m_minmax": [
+        0.135517418384552,
+        0.13551761209964752
+      ],
+      "max_body_skinned_garment_pairs": 0
+    },
+    "grip1": {
+      "self_pairs": [
+        2,
+        2
+      ],
+      "degenerate": [
+        0,
+        0
+      ],
+      "min_area_ratio": [
+        0.16288933521609023,
+        0.2577435789283158
+      ],
+      "low_area": [
+        0,
+        0
+      ],
+      "all_inverse": [
+        0,
+        0
+      ],
+      "min_orientation": [
+        0.193329356610775,
+        0.19341664388775826
+      ],
+      "thumb_lateral_m_minmax": [
+        0.03957393765449524,
+        0.039574310183525085
+      ],
+      "thumb_handlocal_z_m_minmax": [
+        0.010555395856499672,
+        0.010555509477853775
+      ],
+      "longest_finger_forward_m_minmax": [
+        0.11424553394317627,
+        0.11424572020769119
+      ],
+      "max_body_skinned_garment_pairs": 0
+    },
+    "grip2": {
+      "self_pairs": [
+        0,
+        0
+      ],
+      "degenerate": [
+        0,
+        0
+      ],
+      "min_area_ratio": [
+        0.07228331163366526,
+        0.07231323036053404
+      ],
+      "low_area": [
+        1,
+        1
+      ],
+      "all_inverse": [
+        0,
+        0
+      ],
+      "min_orientation": [
+        0.20553225371986628,
+        0.42369299195706844
+      ],
+      "thumb_lateral_m_minmax": [
+        0.038757290691137314,
+        0.03875771164894104
+      ],
+      "thumb_handlocal_z_m_minmax": [
+        0.003379205474629998,
+        0.003379323985427618
+      ],
+      "longest_finger_forward_m_minmax": [
+        0.11424553394317627,
+        0.11424572020769119
+      ],
+      "max_body_skinned_garment_pairs": 0
+    }
+  }
+}
