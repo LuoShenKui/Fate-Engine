@@ -1,0 +1,27 @@
+{
+  "source": "new original landmark-controlled connected quad patches; no old asset",
+  "hair": false,
+  "textures": false,
+  "booleans": false,
+  "verts": 2869,
+  "faces": 2924,
+  "quads": 2726,
+  "boundary_edges": 88,
+  "nonmanifold_nonboundary_edges": 0,
+  "loop_design": {
+    "eye_L": {
+      "segments": 44,
+      "skin_rings": 4
+    },
+    "eye_R": {
+      "segments": 44,
+      "skin_rings": 4
+    },
+    "mouth": {
+      "segments": 46,
+      "lip_rings": 4
+    }
+  },
+  "visual_acceptance": false,
+  "runtime_acceptance": false
+}
