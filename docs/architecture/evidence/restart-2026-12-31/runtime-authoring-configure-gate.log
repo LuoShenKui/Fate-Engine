@@ -1,0 +1,33 @@
+UpdateCTestConfiguration  from :/tmp/fate-root-boundary-native-build/DartConfiguration.tcl
+Test project /tmp/fate-root-boundary-native-build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: fate_native_runtime_authoring_boundary
+
+1: Test command: /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12 "-B" "/workspace/scratch/3ab0858d5905/fate-restart-integration/native/tests/native_runtime_authoring_boundary_test.py" "/workspace/scratch/3ab0858d5905/fate-build-agent/tools/python/cmake/data/bin/cmake" "Ninja"
+1: Working Directory: /tmp/fate-root-boundary-native-build
+1: Test timeout computed to be: 150
+1: positive: exit=0; runtime/authoring target boundary verified
+1: direct: exit=1; fate_native_scene_renderer must not depend on
+1: transitive: exit=1; fate_native_jolt_garment must not depend on
+1: alias: exit=1; fate_native_viewport must not depend on
+1: duplicate: exit=1; project duplicates an authoring source
+1: missing: exit=1; authoring must reuse the validated runtime project loader
+1/1 Test #1: fate_native_runtime_authoring_boundary ...   Passed    4.49 sec
+
+The following tests passed:
+	fate_native_runtime_authoring_boundary
+
+100% tests passed out of 1
+
+Total Test time (real) =   4.50 sec
+
+Actual fresh CMake configure/generate (pinned local dependency sources), separately from test fixture:
+-- Fate architecture: runtime/authoring target boundary verified
+-- Configuring done (51.3s)
+-- Generating done (0.5s)

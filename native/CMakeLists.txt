@@ -209,6 +209,10 @@ if(FATE_NATIVE_CHECK_METAL_SHADER_SOURCE)
     endif()
 endif()
 if(Python3_Interpreter_FOUND)
+    add_test(NAME fate_native_runtime_authoring_boundary
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_runtime_authoring_boundary_test.py"
+            "${CMAKE_COMMAND}" "${CMAKE_GENERATOR}")
+    set_tests_properties(fate_native_runtime_authoring_boundary PROPERTIES TIMEOUT 150)
     add_test(NAME fate_native_package_closure
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_native_project_test.py")
     add_test(NAME fate_native_original_dcc_preflight
@@ -1727,3 +1731,7 @@ add_test(NAME fate_native_garment_authoring_reject_unknown COMMAND fate_native_g
 add_executable(fate_native_jolt_garment_test tests/native_jolt_garment_test.cpp)
 target_link_libraries(fate_native_jolt_garment_test PRIVATE fate_native_jolt_garment fate_native_character_motion bimg_decode bimg bx fate_native_garment_contacts)
 add_test(NAME fate_native_jolt_garment_cpu COMMAND fate_native_jolt_garment_test --self-test)
+
+# All platform-specific targets and link edges have now been declared.
+include(cmake/runtime_authoring_boundary.cmake)
+fate_assert_runtime_authoring_boundary()
