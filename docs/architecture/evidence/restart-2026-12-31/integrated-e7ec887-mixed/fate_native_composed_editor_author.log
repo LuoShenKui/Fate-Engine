@@ -1,0 +1,41 @@
+fate_native_composed_editor_author
+----------------------------------------------------------
+CompositionSaved,static-1,composition_npc,zone_ui,side_door,static-npc
+{
+  "author_only": true,
+  "asset_identity": {
+    "primary_sha256": "8128c4a6785976ad3ca53d385612a3e06799d201d5c8a075701d9f6cd9113160",
+    "npc_sha256": "4aac3f2b47680e1c0f140acd6cfbca11f58e19e904777c83e025d677a80a78a5",
+    "owner_only": false,
+    "project_sha256": "aaabad1b06d4276bb4e25085361df3992418088d23b64bf942d87120c894972a",
+    "recipe_sha256": "d7b88de110ae5397496c0711481847a6e380078fc92c4f5594ce38f8bbc3d496"
+  },
+  "source_changes": [
+    "native/fixtures/navigation.project.json",
+    "native/fixtures/navigation.recipe.json"
+  ],
+  "source_additions": [
+    "native/fixtures/brick-trigger-2ff20cc27ac4968642d2edf34721c3b3d63a9de06590cdf725425ecb5967e044.lock.json",
+    "native/fixtures/fate-trigger-zone-98b1f61674fb71920d2a17794d19511fb95945b4d0ad1aca9148300ec21d3ecf",
+    "native/fixtures/fate-trigger-zone-98b1f61674fb71920d2a17794d19511fb95945b4d0ad1aca9148300ec21d3ecf/manifest.json"
+  ],
+  "world_layout_sha256": "28d9ed36ea52277f6b6a105acc8cb507947881b5f1c118b5846cd9e3518e91de",
+  "static_npc": true,
+  "loaded_placement": {
+    "player_start_m": [
+      5.25,
+      0.05,
+      0.45
+    ],
+    "npc_start_m": [
+      2.0,
+      0.0,
+      0.800000011920929
+    ],
+    "spawn_separation_m": 3.269174208931768,
+    "scope": "saved start placement only; not actual physics separation or collision acceptance"
+  }
+}
+
+Test time =   0.49 sec
+Test Passed.

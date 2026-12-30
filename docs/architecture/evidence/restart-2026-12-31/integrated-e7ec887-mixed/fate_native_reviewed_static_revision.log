@@ -1,0 +1,6 @@
+fate_native_reviewed_static_revision
+----------------------------------------------------------
+Actual reviewed static replacement: real changed GLB, stable instance transform/ID/color/shadow/collision and other rows; bounds, stale source/candidate, wrong hash/path/unsupported roles refused; exact Undo/Redo, Save and cold native reopen. No reusable bytes changed.
+
+Test time =   0.41 sec
+Test Passed.

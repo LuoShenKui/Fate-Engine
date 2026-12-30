@@ -1,0 +1,6 @@
+fate_native_motion_audition
+----------------------------------------------------------
+Actual Ozz normalized audition A/B snapshot, canonical source and same-size reload, immutable Project, 10 negative cases PASS
+
+Test time =   0.02 sec
+Test Passed.

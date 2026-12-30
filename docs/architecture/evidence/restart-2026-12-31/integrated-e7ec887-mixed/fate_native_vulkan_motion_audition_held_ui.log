@@ -1,0 +1,13 @@
+fate_native_vulkan_motion_audition_held_ui
+----------------------------------------------------------
+read-only unsigned active, saved preview untouched
+CMake Error at native/tests/stage_character_render.cmake:617 (execute_process):
+  execute_process failed command indexes:
+
+    1: "Child return code: 3"
+
+
+
+
+Test time =   3.68 sec
+Test Failed.

@@ -1,0 +1,7 @@
+fate_native_transition_preview_original
+----------------------------------------------------------
+Actual signed Project direct preview comparison 24 replay samples PASS
+Actual Ozz 540 exhaustive scrub samples; signed settings immutable, 36/144 held exposure, draft and reject cases PASS
+
+Test time =   0.54 sec
+Test Passed.

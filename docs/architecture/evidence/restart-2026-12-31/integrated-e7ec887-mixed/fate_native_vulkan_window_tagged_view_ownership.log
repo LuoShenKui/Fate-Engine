@@ -1,0 +1,11 @@
+fate_native_vulkan_window_tagged_view_ownership
+----------------------------------------------------------
+Dedicated window raster exact to legacy isolated 2x renderer control.
+Existing tagged compatibility reveal positive: window=60, preview=11, exact restored with actor outline on.
+Independent window 2x and viewport 1x actual GPU targets exact; preview_first=0, roles=1, face-layer capability=1, shadow builds unchanged=0/0/0
+Independent window 2x and viewport 1x actual GPU targets exact; preview_first=1, roles=1, face-layer capability=1, shadow builds unchanged=0/0/0
+Aliased native resolve rejected before any attachment mutation; existing viewport pixels exact.
+Sequential tagged pair-only and ordinary depth owners, positive reveal and peer motion, exact recreated raster.
+
+Test time =   6.02 sec
+Test Passed.

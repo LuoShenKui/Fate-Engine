@@ -1,0 +1,21 @@
+fate_native_vulkan_composed_editor_game
+----------------------------------------------------------
+CompositionSaved,static-1,composition_npc,zone_ui,side_door,static-npc
+CompositionExport,public,Verified standalone bundle exported.
+Traceback (most recent call last):
+  File "native/tests/native_composed_editor_game_test.py", line 105, in <module>
+    if __name__=='__main__':main()
+                            ^^^^^^
+  File "native/tests/native_composed_editor_game_test.py", line 104, in main
+    with tempfile.TemporaryDirectory(prefix='fate-composed-editor-game-') as t:print(json.dumps(run(a,Path(t)),indent=2))
+                                                                                                ^^^^^^^^^^^^^^
+  File "native/tests/native_composed_editor_game_test.py", line 86, in run
+    direct=invoke(runtime,'--smoke-project-headless',project,env=env,timeout=300);direct_edges=actions(direct)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "native/tests/native_composed_editor_game_test.py", line 26, in invoke
+    assert r.returncode==expected,(r.returncode,args,r.stdout[-6000:],r.stderr[-6000:])
+           ^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: (1, (PosixPath('[BUILD_WORKSPACE]/build/fate_native_room'), '--smoke-project-headless', PosixPath('[BUILD_WORKSPACE]/scratch/fate-composed-editor-game-i5uaz3b1/source/native/fixtures/navigation.project.json')), 'Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).\nBrick fate.door.basic@0.1.1 locked=true\nBrick fate.door.basic@0.1.1 locked=false\nBrick fate.trigger_zone.basic@0.1.0\nRust World Kernel verified denial, unlock, interaction, and snapshot replay.\nFate Native Room GPU bootstrap started.\nActual renderer: Vulkan\nVulkan offscreen rendering; no desktop swap chain.\nFate Anime Ramp profile: fate.anime.programmable-cel\nAdditionalActorBinding,composition_npc,false,0,,true,true\nNativeParallelActorPrepare,serial\nNativeTriggerZone,zone_ui,enter,0\nNativeTriggerDoorAction,zone_ui,OnEnter,side_door,OnUsed\nNativeTriggerZone,zone_ui,leave,0\nNativeTriggerDoorAction,zone_ui,OnLeave,side_door,OnUsed\nOpening door 0 left 1 sibling collision bodies closed.\n', 'Open-door character probe failed: feet y=0, z=2.64666\nDoor state, collision, or GPU pose synchronization failed.\n')
+
+Test time =   1.33 sec
+Test Failed.

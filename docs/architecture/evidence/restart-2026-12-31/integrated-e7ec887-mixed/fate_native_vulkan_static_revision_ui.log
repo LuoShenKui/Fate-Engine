@@ -1,0 +1,6 @@
+fate_native_vulkan_static_revision_ui
+----------------------------------------------------------
+Actual static revision SDL/Vulkan: hierarchy selected, unsafe refused, exact old/new hashes, staged Apply, real changed geometry, Undo/Redo, Save Recipe and cold reopen, stable instance and other assets. No art approval.
+
+Test time =   2.99 sec
+Test Passed.

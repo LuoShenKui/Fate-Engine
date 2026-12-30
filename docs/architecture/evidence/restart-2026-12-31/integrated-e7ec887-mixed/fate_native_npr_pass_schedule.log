@@ -1,0 +1,6 @@
+fate_native_npr_pass_schedule
+----------------------------------------------------------
+Native pass order: distinct runtime raster/viewport slots, shadow/UI/owned stereo/depth dependencies and cap permutations passed.
+
+Test time =   0.00 sec
+Test Passed.

@@ -1,0 +1,6 @@
+fate_native_vulkan_motion_audition_ui
+----------------------------------------------------------
+read-only unsigned active, saved preview untouched
+
+Test time =   6.80 sec
+Test Failed.

@@ -1,0 +1,11 @@
+fate_native_vulkan_artist_detail_technical
+----------------------------------------------------------
+Original F02 Eye remains opaque/unavailable; only exact reviewed technical UV guide on HairBase copy.
+OriginalF02HairBand,view=0,actual_visible_slot_support=10172,rgb=722,final_alpha=0,outside=0,outline_overlap=0,bounds=90,91,229,168,source_disabled_exact=1,restored_exact=1
+OriginalF02HairBand,view=1,actual_visible_slot_support=11941,rgb=1132,final_alpha=0,outside=0,outline_overlap=0,bounds=87,94,215,172,source_disabled_exact=1,restored_exact=1
+OriginalF02HairBand,view=2,actual_visible_slot_support=25342,rgb=2979,final_alpha=0,outside=0,outline_overlap=0,bounds=90,123,230,176,source_disabled_exact=1,restored_exact=1
+EligibleEyeOverlay,view=0,actual_visible_slot_support=12,rgb=19,final_alpha=0,outside=7,outline_overlap=0,bounds=149,120,190,123,source_disabled_exact=1,restored_exact=1
+EligibleEyeOverlay,view=1,actual_visible_slot_support=14,rgb=21,final_alpha=0,outside=7,outline_overlap=0,bounds=137,120,180,123,source_disabled_exact=1,restored_exact=1
+
+Test time =  11.69 sec
+Test Failed.
