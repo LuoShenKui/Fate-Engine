@@ -71,3 +71,30 @@ cage0.14821, mapped0.15974, clearance0.003999 m, retry0,residual0), but
 hand audit absent and the old X/Y root/sole rejection remains unchanged.
 No actual new fullrun or editor hand recorder execution is claimed at
 this source checkpoint.
+
+### Exact same-candidate decoded visual root
+
+A separate
+`native/authoring/character/verify_fullrun_candidate_visual_root_relative.py`
+checks the explicitly approved fullrun's exact signed three clips and
+candidate rig. In the candidate Move, the exact 17 uniform root rotation
+keys must be constant identity; the parent and Idle/Air root tracks remain
+unanimated. This is distinct from the historical old absent-track oracle.
+The actual independent no-X candidate probe executable receives only the
+exact candidate Project, never the rendered trace, and its deterministic
+output must match the earlier independently captured native CPU receipt
+byte-for-byte. All source files remain exact.
+
+Against the actual completed 168-frame candidate trace, re-evaluate
+absolute signed bind unchanged and separately compare actual basis to the
+independently decoded same-candidate reference at unchanged 2e-6 precision.
+The actual rolling contact outcome is independently preserved, including
+structural or measured rejection. Relative visual root cannot imply
+sole/physical/artistic acceptance. This checkpoint's source inspection of
+the exact signed Project and independent candidate native CPU receipt
+succeeded; actual rendered candidate comparison remains pending.
+
+Actual same-candidate oracle binary SHA
+`80834939e3d283e92c8309840aef5756015feba8c8d05496881df8cedea5ab91`;
+prior oracle receipt SHA
+`8884750334afd986424f8b7527a45d3d7e00f7f5ab91647de53706872c90e5ab`.
