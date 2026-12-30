@@ -4097,16 +4097,21 @@ bool NativeEditSession::ApplyStaticEdit(const StaticEdit& change,bool backwards,
         else if (replacement) instances.insert(entry,*replacement);
         else return false;
         std::optional<NativeProject> next;
-        if(change.reviewed_revision){
-            VerifyReviewedStaticHistory();VerifyReviewedStaticRevision(change.reviewed_revision->first);VerifyReviewedStaticRevision(change.reviewed_revision->second);
+        if(change.reviewed_revision||HasReviewedStaticHistory()){
+            // Ordinary subsequent static edits must not weaken an active
+            // reviewed revision's exact source/dependency boundary.
+            VerifyReviewedStaticHistory();
+            if(change.reviewed_revision){VerifyReviewedStaticRevision(change.reviewed_revision->first);VerifyReviewedStaticRevision(change.reviewed_revision->second);}
             auto recipe=nlohmann::ordered_json::parse(source_->recipe_bytes);WriteStaticInstances(recipe,instances);OpenedRevisionSeal prepared;
             next=ValidateReviewedStaticRecipe(recipe.dump(),error,prepared);if(!next)return false;
             if(next->static_instances!=instances||next->scene_runtime_sha256!=project_.scene_runtime_sha256)throw std::runtime_error("Reviewed static candidate changed another scene placement or the environment.");
             // Do not silently change collision mode/footprint. The authored
             // mesh collider is rederived by the native loader, no copied indices.
-            if(expected&&expected->mesh_collision&&(change.index>=project_.static_box_fits.size()||change.index>=next->static_box_fits.size()||!project_.static_box_fits[change.index]||project_.static_box_fits[change.index]!=next->static_box_fits[change.index]))
+            if(change.reviewed_revision&&expected&&expected->mesh_collision&&(change.index>=project_.static_box_fits.size()||change.index>=next->static_box_fits.size()||!project_.static_box_fits[change.index]||project_.static_box_fits[change.index]!=next->static_box_fits[change.index]))
                 throw std::runtime_error("Reviewed mesh replacement changed its derived bounds; separate collision review required.");
-            VerifyReviewedStaticRevision(change.reviewed_revision->first);VerifyReviewedStaticRevision(change.reviewed_revision->second);VerifySavedStaticReviewSeal();VerifyPreparedStaticRecipeSeal(prepared);
+            VerifyReviewedStaticHistory();
+            if(change.reviewed_revision){VerifyReviewedStaticRevision(change.reviewed_revision->first);VerifyReviewedStaticRevision(change.reviewed_revision->second);}
+            VerifyPreparedStaticRecipeSeal(prepared);
         }else next=ValidateStaticPlacement(instances,error);
         if (!next) return false;
         project_.geometry=std::move(next->geometry);

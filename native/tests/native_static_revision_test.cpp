@@ -26,17 +26,32 @@ int main(int argc,char** argv){
         Need(edit->ReplaceReviewedStaticAsset("prop",*original,*replacement,error),error);
         auto after=before;after[0].manifest=replacement->manifest.generic_string();after[0].runtime_sha256=replacement->runtime_sha256;const auto changed_geometry=edit->Project().geometry.positions;
         Need(edit->Project().static_instances==after&&changed_geometry!=geometry&&edit->IsDirty()&&ReadNativeSourceFile(recipe)==recipe_before,"Apply failed to preserve instance properties/source or real geometry did not change");
+        const auto changed_revision=edit->GeometryRevision();const auto staged_unchanged=[&](){return edit->Project().static_instances==after&&edit->Project().geometry.positions==changed_geometry&&edit->GeometryRevision()==changed_revision&&edit->IsDirty()&&ReadNativeSourceFile(recipe)==recipe_before;};
+        // A hash-consistent old manifest or new candidate metadata changed
+        // after Apply must not enter an ordinary edit, history or Save.
+        Write(spare,spare_bytes+" ");Need(!edit->MoveStaticInstance("visual",{42.F,0.F,0.F},error)&&staged_unchanged()&&!edit->Undo(&error)&&staged_unchanged()&&!edit->Save(error)&&staged_unchanged(),"Stale source escaped through ordinary edit, Undo or Save after reviewed Apply");Write(spare,spare_bytes);
+        Write(manifest,manifest_bytes+" ");Need(!edit->MoveStaticInstance("visual",{42.F,0.F,0.F},error)&&staged_unchanged()&&!edit->Undo(&error)&&staged_unchanged(),"Stale reviewed candidate escaped through ordinary edit or Undo");Write(manifest,manifest_bytes);
         Need(edit->Undo(&error)&&edit->Project().static_instances==before&&edit->Project().geometry.positions==geometry&&!edit->IsDirty(),error);
         Write(manifest,manifest_bytes+" ");Need(!edit->Redo(&error)&&edit->Project().static_instances==before&&!edit->IsDirty(),"Stale candidate redo applied");Write(manifest,manifest_bytes);
         Need(edit->Redo(&error)&&edit->Project().static_instances==after&&edit->Project().geometry.positions==changed_geometry,error);
         Write(manifest,manifest_bytes+" ");Need(!edit->Save(error)&&edit->IsDirty()&&ReadNativeSourceFile(recipe)==recipe_before,"Stale candidate saved");Write(manifest,manifest_bytes);
         Need(edit->Save(error)&&!edit->IsDirty(),error);auto opened=NativeEditSession::Open(project,error);Need(opened&&opened->Project().static_instances==after&&opened->Project().geometry.positions==changed_geometry,error);
         Need(edit->Undo(&error)&&edit->Project().static_instances==before&&edit->IsDirty(),error);Need(edit->Redo(&error)&&edit->Project().static_instances==after&&!edit->IsDirty(),error);
+        // Existing ordinary static and unrelated spawn drafts must remain
+        // separate. A guarded static rebuild/Undo/Redo must not overwrite
+        // a nonstatic draft with the saved Recipe's previous value.
+        const std::array<float,3> spawn{5.4F,.05F,.45F},new_position{42.F,0.F,0.F};
+        Need(edit->SetPlayerSpawn(spawn)&&edit->MoveStaticInstance("visual",new_position,error),error);
+        auto moved_rows=after;moved_rows[1].position=new_position;
+        Need(edit->Project().static_instances==moved_rows&&edit->Project().player_spawn==spawn&&edit->Undo(&error)&&edit->Project().static_instances==after&&edit->Project().player_spawn==spawn&&edit->Redo(&error)&&edit->Project().static_instances==moved_rows&&edit->Project().player_spawn==spawn,"Ordinary history dropped unrelated spawn draft");
+        const auto after_ordinary=edit->Project().geometry.positions;const auto before_ordinary_save=ReadNativeSourceFile(recipe);
+        Write(manifest,manifest_bytes+" ");Need(!edit->Save(error)&&edit->Project().static_instances==moved_rows&&edit->Project().player_spawn==spawn&&edit->Project().geometry.positions==after_ordinary&&ReadNativeSourceFile(recipe)==before_ordinary_save,"Ordinary Save bypassed previous reviewed candidate seal");Write(manifest,manifest_bytes);
+        Need(edit->Save(error),error);opened=NativeEditSession::Open(project,error);Need(opened&&opened->Project().static_instances==moved_rows&&opened->Project().player_spawn==spawn&&opened->Project().geometry.positions==after_ordinary,error);after=moved_rows;
         // Visual-only ordinary object can use a different footprint because it
         // has no collider. All old presentation settings still exact.
         auto visual=edit->CurrentStaticAssetRevision("visual",error);Need(bool(visual),error);
         Need(edit->ReplaceReviewedStaticAsset("visual",*visual,*moved,error),error);auto final=after;final[1].manifest=moved->manifest.generic_string();final[1].runtime_sha256=moved->runtime_sha256;
-        Need(edit->Project().static_instances==final&&edit->Save(error),error);opened=NativeEditSession::Open(project,error);Need(opened&&opened->Project().static_instances==final&&!opened->Project().static_instances[1].mesh_collision&&ReadNativeSourceFile(project)==descriptor,error);
+        Need(edit->Project().static_instances==final&&edit->Save(error),error);opened=NativeEditSession::Open(project,error);Need(opened&&opened->Project().static_instances==final&&opened->Project().player_spawn==spawn&&!opened->Project().static_instances[1].mesh_collision&&ReadNativeSourceFile(project)==descriptor,error);
         std::cout<<"Actual reviewed static replacement: real changed GLB, stable instance transform/ID/color/shadow/collision and other rows; bounds, stale source/candidate, wrong hash/path/unsupported roles refused; exact Undo/Redo, Save and cold native reopen. No reusable bytes changed.\n";return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
