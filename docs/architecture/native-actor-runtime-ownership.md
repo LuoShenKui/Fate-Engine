@@ -31,6 +31,17 @@ rejects an over-budget in-memory routed composition. Primary route ID is
 clearance and Jolt contact algorithms still use their existing scalar role
 adapters, not actor pose publication.
 
+`NativeActorFrameInputs` captures a fresh immutable set after the fixed
+physics update and before either actor begins preparation. It resolves
+primary player or routed primary and routed peer by their actor keys; the
+player snapshot carries measured movement, feet, sprint sequence/active
+state and turn-drive sample, while the route snapshot carries measured
+movement, feet, arrival and detours. The runtime's adaptive exposure, turning,
+support, cloth/body pose and ribbon code consume this same snapshot rather
+than reading the physical controller again mid-preparation. Camera-only
+players, clip-only actors and unknown IDs are not assigned physical actor
+inputs. No physics stepping or camera/door queries are changed.
+
 `NativeActorSimulationRegistry` owns each signed actor's optional Jolt garment
 and its existing autonomous peer routed support state, keyed from the sealed
 motion registry. It is constructed after the session's PhysicsWorld registers

@@ -6,6 +6,7 @@
 #include "native_actor_prepare_policy.h"
 #include "native_actor_motion_registry.h"
 #include "native_actor_simulation_registry.h"
+#include "native_actor_frame_inputs.h"
 #include "native_character_cloth.h"
 #include "native_presented_cloth_ticks.h"
 #include "stereo_inspection_camera.h"
@@ -1142,10 +1143,13 @@ int RunNativeSession(
             {
                 // Capture actor-keyed physical state once after the fixed
                 // update, before launching any presentation preparation.
-                const auto primary_navigation=scene_navigation?physics.ReadNavigator(NativeActorMotionRegistry::PrimaryId):std::nullopt;
-                const auto peer_navigation=additional_navigation?physics.ReadNavigator(additional->id):std::nullopt;
-                if((scene_navigation&&!primary_navigation)||(additional_navigation&&!peer_navigation)||
-                    (project&&project->character_pose_hz_by_state&&locomotion&&!player_actor&&!primary_navigation))
+                const auto physical_frame=NativeActorFrameInputs::Capture(actor_states,physics,player_actor,
+                    scene_navigation,additional_navigation);
+                if(!physical_frame){physics_ok=false;return;}
+                const auto* primary_input=physical_frame->Find(NativeActorMotionRegistry::PrimaryId);
+                const auto* peer_navigation=additional_navigation?physical_frame->Find(additional->id):nullptr;
+                if((player_actor&&!primary_input)||(scene_navigation&&!primary_input)||(additional_navigation&&!peer_navigation)||
+                    (project&&project->character_pose_hz_by_state&&locomotion&&!primary_input))
                 {physics_ok=false;return;}
                 if (sprint_ribbon) renderer->SetSprintRibbon({});
                 CameraPlacement placed_camera{};
@@ -1336,16 +1340,16 @@ int RunNativeSession(
                 const bool turn_step_was_active=turn_step_clock.Sample().weight>0.F;
                 if(player_actor&&locomotion&&locomotion->turn_steps)
                 {
-                    const auto feet=physics.PlayerFeet();
+                    const auto feet=primary_input->feet;
                     if(previous_story_frame&&std::hypot(previous_story_frame->origin[0]-feet[0]-project->character_position[0],
                         previous_story_frame->origin[1]-feet[1]-project->character_position[1],
                         previous_story_frame->origin[2]-feet[2]-project->character_position[2])>3.F)
                         turn_step_clock.Reset();
-                    const auto drive=physics.ReadPlayerTurnDrive();
+                    const auto drive=primary_input->turn_drive;
                     const auto intent=drive?std::optional{NativeTurnStepIntent{drive->heading_yaw,drive->target_yaw,
                         drive->pivoting,drive->input_active}}:std::nullopt;
                     physics_ok=turn_step_clock.Advance(actor_delta,(*locomotion->turn_steps)[0].duration_seconds,
-                        intent,physics.ReadPlayerMotion().grounded,physics.PlayerSprintApplied(),actor_frame_time.held)&&physics_ok;
+                        intent,primary_input->motion.grounded,primary_input->sprint_applied,actor_frame_time.held)&&physics_ok;
                     current_turn_step=turn_step_clock.Sample();
                     if(sole_probe)
                         std::cout<<std::setprecision(9)<<"StreetTurnStep,"<<preview_frames<<','<<current_turn_step.direction<<','
@@ -1362,11 +1366,11 @@ int RunNativeSession(
                     // The same measured Jolt state and hysteresis that the
                     // motion mixer consumes below; no guessed camera/motion
                     // velocity, no changes to simulation.
-                    const auto measured=player_actor?physics.ReadPlayerMotion():primary_navigation->motion;
+                    const auto measured=primary_input->motion;
                     bool state_can_advance=!actor_frame_time.held;
                     if(state_can_advance&&spring_enabled)
                     {
-                        auto position=player_actor?physics.PlayerFeet():primary_navigation->feet;
+                        auto position=primary_input->feet;
                         if(player_actor)for(unsigned i=0;i<3;++i)position[i]+=project->character_position[i];
                         const bool reset=previous_story_frame&&std::hypot(previous_story_frame->origin[0]-position[0],
                             previous_story_frame->origin[1]-position[1],previous_story_frame->origin[2]-position[2])>3.F;
@@ -1378,7 +1382,7 @@ int RunNativeSession(
                     else if(state_can_advance)refine_advance=actor_delta;
                     adaptive_state=state_can_advance?
                         SelectCharacterMotionState(motion.State(),std::hypot(measured.world_x,measured.world_z),
-                            measured.grounded,player_actor&&physics.PlayerSprintApplied(),locomotion->sprint_clip.has_value()):motion.State();
+                            measured.grounded,player_actor&&primary_input->sprint_applied,locomotion->sprint_clip.has_value()):motion.State();
                     selected_pose_hz=(*project->character_pose_hz_by_state)[static_cast<std::size_t>(*adaptive_state)];
                 }
                 const bool base_publication=!actor_frame_time.held &&
@@ -1569,11 +1573,11 @@ int RunNativeSession(
                 renderer->AdvanceDoorUseFeedback(delta);
                 if (player_actor)
                 {
-                    const auto measured = physics.ReadPlayerMotion();
+                    const auto measured = primary_input->motion;
                     const auto speed = std::hypot(measured.world_x,measured.world_z);
                     const auto desired_yaw=speed>.08F ?
                         std::optional{CharacterFacingYaw(negative_z_actor,measured.world_x,measured.world_z)}:std::nullopt;
-                    if(const auto drive=physics.ReadPlayerTurnDrive();drive)
+                    if(const auto drive=primary_input->turn_drive;drive)
                     {
                         actor_yaw=CharacterFacingYaw(negative_z_actor,std::sin(drive->heading_yaw),std::cos(drive->heading_yaw));
                         if(sole_probe)
@@ -1590,12 +1594,12 @@ int RunNativeSession(
                                 <<heading_turn.Target()<<','<<heading_turn.Turning()<<'\n';
                     }
                     else if(desired_yaw) actor_yaw=*desired_yaw;
-                    auto position = physics.PlayerFeet();
+                    auto position = primary_input->feet;
                     for (std::size_t i = 0; i < 3; ++i) position[i] += project->character_position[i];
                     renderer->PlaceCharacter(position,actor_yaw);
                     if (locomotion)
                     {
-                        physics_ok = advance_locomotion(speed,measured.grounded,{position,actor_yaw},physics.PlayerSprintApplied()) && physics_ok;
+                        physics_ok = advance_locomotion(speed,measured.grounded,{position,actor_yaw},primary_input->sprint_applied) && physics_ok;
                         // Worker has touched only the NPC's own simulation.
                         // Join on main before any shared renderer readback or submit.
                         finish_parallel_additional();
@@ -1644,7 +1648,7 @@ int RunNativeSession(
                                 else support_unexposed_travel=std::min(.18F,support_unexposed_travel+travel);
                                 const auto exposed=displayed_walk_sample.value_or(CharacterWalkPoseSample{});
                                 const auto sample=held_support ? motion.WalkPoseSample().value_or(CharacterWalkPoseSample{}) : exposed;
-                                const bool eligible=!turn_step_active && measured.grounded && !physics.PlayerSprintApplied() &&
+                                const bool eligible=!turn_step_active && measured.grounded && !primary_input->sprint_applied &&
                                     motion.State()==CharacterMotionState::Moving &&
                                     sample.state==CharacterMotionState::Moving && sample.weight>=.95F &&
                                     exposed.state==CharacterMotionState::Moving && exposed.weight>=.95F;
@@ -1715,7 +1719,7 @@ int RunNativeSession(
                                 const bool left=apply_support(0);
                                 const bool right=apply_support(1);
                                 std::span<const CharacterMatrix> presented=corrected_display_pose;
-                                const bool ordinary_move= !discontinuity && measured.grounded && !physics.PlayerSprintApplied() &&
+                                const bool ordinary_move= !discontinuity && measured.grounded && !primary_input->sprint_applied &&
                                     motion.State()==CharacterMotionState::Moving &&
                                     speed>=.95F*project->player_move_speed_mps && speed<=1.05F*project->player_move_speed_mps;
                                 if (authored_publication || discontinuity) ordinary_hem_exposure=ordinary_move;
@@ -1729,7 +1733,7 @@ int RunNativeSession(
                                     // restore the same authored exposure.
                                     const bool moving=motion.State()==CharacterMotionState::Moving&&
                                         speed>=.95F*project->player_move_speed_mps&&speed<=1.1F*project->player_move_speed_mps;
-                                    const bool ordinary=!turn_step_active&&!discontinuity&&measured.grounded&&!physics.PlayerSprintApplied()&&
+                                    const bool ordinary=!turn_step_active&&!discontinuity&&measured.grounded&&!primary_input->sprint_applied&&
                                         (moving||(!authored_publication&&swing_was_submitted));
                                     for (std::size_t side=0;side<2;++side)
                                     {
@@ -1806,7 +1810,7 @@ int RunNativeSession(
                                     const auto state=motion.State();
                                     const auto result=stop_swing.AdvanceAndApply(stop_swing_pose,actor_delta,
                                         state==CharacterMotionState::Moving,state==CharacterMotionState::Idle,
-                                        !turn_step_active&&!discontinuity&&measured.grounded&&!physics.PlayerSprintApplied(),
+                                        !turn_step_active&&!discontinuity&&measured.grounded&&!primary_input->sprint_applied,
                                         authored_publication,[&](std::span<const CharacterMatrix> candidate) {
                                             if(!spring_enabled)return true;
                                             const auto before=spring_pose.MaxContactPenetration(presented);
@@ -2030,7 +2034,7 @@ int RunNativeSession(
                                 bx::mtxSRT(model.data(),1,1,1,0,actor_yaw,0,position[0],position[1],position[2]);
                                 const auto posed=spring_enabled && !spring_pose.Pose().empty() ?
                                     spring_pose.Pose() : motion.WorldPose();
-                                const auto opened=player_ribbon.Advance(sprint_ribbon_time,physics.PlayerSprintSequence(),
+                                const auto opened=player_ribbon.Advance(sprint_ribbon_time,primary_input->sprint_sequence,
                                     publish_pose,posed,model);
                                 const auto strip=player_ribbon.Visible(sprint_ribbon_time);
                                 physics_ok=renderer->SetSprintRibbon(strip) && physics_ok;
@@ -2059,13 +2063,13 @@ int RunNativeSession(
                                     }
                                 }
                             }
-                            else player_ribbon.Reset(physics.PlayerSprintSequence());
+                            else player_ribbon.Reset(primary_input->sprint_sequence);
                             sprint_ribbon_time+=delta;
                         }
 
                         if (sprint_smear)
                         {
-                            const auto sequence=physics.PlayerSprintSequence();
+                            const auto sequence=primary_input->sprint_sequence;
                             if (sequence!=seen_sprint)
                             {
                                 const bool armed=!plain_presentation && player_smear.BeginAction(sprint_smear_time,sprint_smear->action);
@@ -2170,7 +2174,7 @@ int RunNativeSession(
                                 std::cout << "StreetAirPhase," << preview_frames << ',' << air->phase << ',' << air->weight
                                           << ',' << static_cast<unsigned>(air->state) << '\n';
                         }
-                        const auto foot_y = physics.PlayerFeet()[1];
+                        const auto foot_y = primary_input->feet[1];
                         if (motion.State() == CharacterMotionState::Airborne && foot_y > (*project->player_spawn)[1] + 0.30F)
                             observed_player_jump = true;
                         if (observed_player_jump && measured.grounded &&
@@ -2182,8 +2186,8 @@ int RunNativeSession(
                 }
                 if (scene_navigation)
                 {
-                    const auto feet=primary_navigation->feet;
-                    const auto measured=primary_navigation->motion;
+                    const auto feet=primary_input->feet;
+                    const auto measured=primary_input->motion;
                     if (std::hypot(measured.world_x,measured.world_z) > 0.05F)
                         actor_yaw = CharacterFacingYaw(negative_z_actor,measured.world_x,measured.world_z);
                     renderer->PlaceCharacter(feet,actor_yaw);
@@ -2213,7 +2217,7 @@ int RunNativeSession(
                             }
                         }
                         navigator_walk_animation = navigator_walk_animation || motion.State() == CharacterMotionState::Moving;
-                        navigator_idle_animation = primary_navigation->arrived && motion.State() == CharacterMotionState::Idle;
+                        navigator_idle_animation = primary_input->arrived && motion.State() == CharacterMotionState::Idle;
                     }
                     if (smoke_test || npc_cloth_probe)
                     {
@@ -2386,7 +2390,7 @@ int RunNativeSession(
                     {
                         // Inspection-only observer. Never steer the routed actor
                         // or change its pose, cloth state, or previous game camera.
-                        const auto feet=primary_navigation->feet;
+                        const auto feet=primary_input->feet;
                         CameraPlacement observer{{feet[0]+2.1F,feet[1]+1.35F,feet[2]+1.2F},
                             {feet[0],feet[1]+.82F,feet[2]},true};
                         renderer->SetCamera(observer);

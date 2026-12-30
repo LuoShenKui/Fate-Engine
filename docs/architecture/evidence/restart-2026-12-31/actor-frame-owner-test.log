@@ -1,0 +1,4 @@
+300 paired and 200 routed-primary Jolt/Recast frames exact; prior snapshots immutable; independent sprint, turn, arrival and actor-key checks PASS
+
+CPU binary SHA-256 666980e68201fdb4fef4731d96ad39e2025639fa39335769f37d1cd95f753510
+Merged actual configured native_session syntax PASS, log SHA-256 042d986496ee5cc81c2ad99af7e3d718eb3c1c212a0b2b8d84c46609267b4e4b. Full GPU/native link pending separately.

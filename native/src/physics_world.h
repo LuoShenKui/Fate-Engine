@@ -78,6 +78,22 @@ public:
     PlayerCheckpoint CapturePlayerCheckpoint(float facing) const;
     void ApplyPlayerCheckpoint(const PlayerCheckpoint& state);
     PlayerMotion ReadPlayerMotion() const { return player_motion_; }
+    struct PlayerPresentationSnapshot
+    {
+        std::array<float,3> feet;
+        PlayerMotion motion;
+        bool sprint_applied;
+        std::uint64_t sprint_sequence;
+        std::optional<NativePlayerTurnDriveSample> turn_drive;
+    };
+    // The current one-player controller may only drive the fixed primary
+    // actor. A camera-only player is not automatically bound by this read.
+    std::optional<PlayerPresentationSnapshot> ReadPlayerPresentation(std::string_view actor_id) const
+    {
+        if(actor_id!="primary"||!player_)return std::nullopt;
+        return PlayerPresentationSnapshot{PlayerFeet(),ReadPlayerMotion(),PlayerSprintApplied(),
+            PlayerSprintSequence(),ReadPlayerTurnDrive()};
+    }
     float CameraBoomFraction(const std::array<float, 3>& focus, const std::array<float, 3>& boom) const;
     float CameraPeerFraction(const std::array<float,3>& focus,const std::array<float,3>& boom) const;
     bool HasCameraPeer() const { return player_ && navigator_; }
