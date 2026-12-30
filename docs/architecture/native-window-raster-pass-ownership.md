@@ -91,7 +91,10 @@ Opt-in actual native graphics regression
 F02 1x runtime-supersampled fixture and optionally existing signed
 owned dual fixture. It captures an actual dedicated 2x window
 raster and an ordinary 1x viewport independently, with distinct
-sizes and view transforms. Then queues both separately owned
+sizes and view transforms. The dedicated raster must also exactly
+match the prior ordinary viewport's isolated actual 2x producer at
+the same camera/pose/style, preventing a consistently wrong new
+route from passing the same-frame comparison. Then queues both separately owned
 targets in one graphics frame, in both submission orders, tests
 their actual raw readback images are independently byte-exact to
 their isolated controls, confirms shadow cache state unchanged,

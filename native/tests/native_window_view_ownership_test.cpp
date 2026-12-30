@@ -54,7 +54,7 @@ bool Verify(const NativeProject& project)
     if(!project.character||!project.SelectedFidelity()||project.SelectedFidelity()->viewport_samples!=1||
         project.additional_actors.size()>1)return false;
     SceneRenderer renderer;
-    SceneViewportTarget window,preview;
+    SceneViewportTarget window,preview,legacy_raster;
     const auto p=project.character_position;
     if(!renderer.Initialize(project.geometry,false)||!renderer.SetCharacter(*project.character,p)||
         !renderer.SetCharacterPoseExpression(project.character->bind_world,{}))return false;
@@ -75,14 +75,22 @@ bool Verify(const NativeProject& project)
     const CameraPlacement a{{center[0],center[1]+1.48F,center[2]+front*2.8F},target,true};
     const CameraPlacement b{{center[0]+.63F,center[1]+1.65F,center[2]+front*2.45F},target,true};
     renderer.SetCamera(a);
+    // Historical isolated producer worked when viewport view3 had only one
+    // owner. It is the positive same-camera/material/stencil reference.
+    const auto legacy_window=ReadOne(renderer.SubmitViewport(legacy_raster,window_w,window_h,true,nullptr,true),
+        read_window,window_w*2,window_h*2);
     const auto separately_window=ReadOne(renderer.SubmitWindowRasterViewport(window,window_w,window_h),
         read_window,window_w*2,window_h*2);
+    if(!Varied(legacy_window)||legacy_raster.Width()!=window_w*2||legacy_raster.Height()!=window_h*2||
+        legacy_window!=separately_window)
+    {std::cerr<<"New dedicated raster differs from legacy isolated 2x viewport producer.\n";return false;}
     renderer.SetCamera(b);
     const auto separately_preview=ReadOne(renderer.SubmitViewport(preview,preview_w,preview_h),
         read_preview,preview_w,preview_h);
     if(!Varied(separately_window)||!Varied(separately_preview)||
         window.Width()!=window_w*2||window.Height()!=window_h*2||
         preview.Width()!=preview_w||preview.Height()!=preview_h)return false;
+    std::cout<<"Dedicated window raster exact to legacy isolated 2x renderer control.\n";
     const auto shadow=std::array{renderer.StaticShadowBuildCount(),renderer.ActorShadowBuildCount()};
     for(bool preview_first:{false,true})
     {
