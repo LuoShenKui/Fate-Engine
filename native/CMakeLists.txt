@@ -249,6 +249,9 @@ add_test(NAME fate_native_actor_key_space COMMAND fate_native_actor_key_space_te
 add_executable(fate_native_npr_stage_compare_test tests/native_npr_stage_compare_test.cpp)
 target_include_directories(fate_native_npr_stage_compare_test PRIVATE src)
 add_test(NAME fate_native_npr_stage_compare COMMAND fate_native_npr_stage_compare_test)
+add_executable(fate_native_npr_pass_schedule_test tests/native_npr_pass_schedule_test.cpp)
+target_include_directories(fate_native_npr_pass_schedule_test PRIVATE src)
+add_test(NAME fate_native_npr_pass_schedule COMMAND fate_native_npr_pass_schedule_test)
 if(Python3_Interpreter_FOUND)
     add_test(NAME fate_native_npr_stage_png_decode
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_npr_stage_png_decode_test.py")
@@ -1172,6 +1175,17 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_npr_stage_review_test.py"
                     "$<TARGET_FILE:fate_native_room>" "${FATE_NATIVE_NPR_STAGE_PROJECT}" ${npr_stage_args})
             set_tests_properties(fate_native_vulkan_npr_stage_review PROPERTIES TIMEOUT 420 LABELS graphics)
+        endif()
+        if(FATE_NATIVE_NPR_STAGE_PROJECT)
+            add_executable(fate_native_window_view_ownership_test tests/native_window_view_ownership_test.cpp)
+            target_link_libraries(fate_native_window_view_ownership_test PRIVATE fate_native_scene_renderer fate_native_project)
+            set(window_view_projects "${FATE_NATIVE_NPR_STAGE_PROJECT}")
+            if(FATE_NATIVE_NPR_STAGE_NEGATIVE_PROJECT)
+                list(APPEND window_view_projects "${FATE_NATIVE_NPR_STAGE_NEGATIVE_PROJECT}")
+            endif()
+            add_test(NAME fate_native_vulkan_window_view_ownership
+                COMMAND fate_native_window_view_ownership_test ${window_view_projects})
+            set_tests_properties(fate_native_vulkan_window_view_ownership PROPERTIES TIMEOUT 120 LABELS graphics)
         endif()
         fate_native_shader_header(depth_probe "fs_npr_depth_probe"
             "${FATE_NATIVE_SHADER_SOURCE_DIR}/fs_npr_depth_probe.sc" "${FATE_NATIVE_SHADER_VARYING}")

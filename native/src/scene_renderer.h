@@ -17,6 +17,7 @@
 #include "native_smear_attachment.h"
 #include "native_ribbon_history.h"
 #include "native_render_actor_slots.h"
+#include "native_npr_pass_schedule.h"
 
 struct SceneGeometry;
 
@@ -35,13 +36,18 @@ public:
     // Submit the same scene to a panel-owned render target. Sample the returned
     // borrowed color in a later view, once per frame; do not resize/destroy the
     // target between scene submission and the consumer's submission.
-    static constexpr bgfx::ViewId viewport_view = 3;
+    static constexpr bgfx::ViewId viewport_view = fate::npr::viewport_color;
     // The editor can request 2x rasterization while keeping single-sample depth.
     // The caller resolves to the original logical size only if the target is 2x.
     bgfx::TextureHandle SubmitViewport(SceneViewportTarget& target, std::uint32_t width, std::uint32_t height,
         bool supersample_preview = false,
         std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations = nullptr,
         bool runtime_request = false);
+    // Dedicated runtime-window 2x producer slots and depth ownership. Never
+    // overwrite the ordinary editor/diagnostic viewport in the same graphics
+    // frame. Returned raster is borrowed; caller targets must remain distinct.
+    bgfx::TextureHandle SubmitWindowRasterViewport(SceneViewportTarget& target,
+        std::uint32_t width,std::uint32_t height);
     // Explicit bounded two-instance preview. Caller owns the independent second
     // GPU instance and its immutable asset/pose for this frame; no project binding yet.
     struct ActorPairSubmission
@@ -52,7 +58,7 @@ public:
         bool reveal=true;
         bool casts_shadow=true;
     };
-    static constexpr bgfx::ViewId actor_pair_scene_view=15;
+    static constexpr bgfx::ViewId actor_pair_scene_view=fate::npr::pair_color;
     // Owned instance for original scene viewport. Asset lifetime remains with
     // the project, and its pose/exposure are independent of the primary.
     bool SetAdditionalActor(std::string_view actor_id,const SkinnedCharacter& asset,std::array<float,3> position,float yaw);
@@ -96,8 +102,8 @@ public:
     // Two eyes submitted to distinct views in the SAME graphics frame.
     // Pose, camera-derived deformation center and static/actor shadows are
     // shared; each eye owns separate color/stencil/hard-depth attachments.
-    static constexpr std::array<bgfx::ViewId,2> stereo_scene_views{9,11};
-    static constexpr std::array<bgfx::ViewId,2> stereo_occluder_views{8,10};
+    static constexpr std::array<bgfx::ViewId,2> stereo_scene_views{fate::npr::stereo_left_color,fate::npr::stereo_right_color};
+    static constexpr std::array<bgfx::ViewId,2> stereo_occluder_views{fate::npr::stereo_left_depth,fate::npr::stereo_right_depth};
     std::optional<std::array<bgfx::TextureHandle,2>> SubmitStereoInspectionPair(
         std::array<SceneViewportTarget,2>& targets,const CameraPlacement& observer,
         std::uint16_t width,std::uint16_t height,float ipd=.064F,float raster_scale=1.F);
@@ -111,7 +117,7 @@ public:
     bgfx::TextureHandle SubmitResolvedViewport(SceneViewportTarget& raster,SceneViewportTarget& output,
         std::uint16_t width,std::uint16_t height,
         std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations=nullptr);
-    static constexpr bgfx::ViewId resolve_view=4;
+    static constexpr bgfx::ViewId resolve_view=fate::npr::viewport_resolve;
     // Render only hard participants of the current pose and camera: opaque
     // world and actor, alpha-tested hair except explicitly tagged front bangs.
     // A foreign actor is a full occluder, including its own tagged bangs.
@@ -230,6 +236,9 @@ public:
     bool OutlineEnabled() const;
 
 private:
+    bgfx::TextureHandle SubmitViewportRoute(SceneViewportTarget& target,std::uint32_t width,std::uint32_t height,
+        bool supersample_preview,std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations,
+        bool runtime_request,bool window_raster);
     CharacterGpu::CameraGeometry BuildCharacterCameraGeometry(
         std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations = nullptr) const;
     bgfx::TextureHandle SubmitActorPairViewportViews(SceneViewportTarget& target,
@@ -252,7 +261,7 @@ private:
     bool EnsureBoxMesh();
     bool SupportsRuntimeSupersampling() const;
     bool ResolveScene(bgfx::TextureHandle source,bgfx::FrameBufferHandle output,
-        std::uint16_t width,std::uint16_t height);
+        std::uint16_t width,std::uint16_t height,bgfx::ViewId output_view=resolve_view);
     void SubmitSceneShadow(const ActorPairSubmission* second=nullptr);
     void SubmitStaticSceneShadow();
     void SubmitActorShadow(const ActorPairSubmission* second=nullptr);
@@ -353,7 +362,8 @@ private:
     bool runtime_supersample_warned_=false, runtime_supersample_active_=false, scene_resolve_submitted_=false;
     bgfx::ProgramHandle scene_resolve_program_=BGFX_INVALID_HANDLE;
     bgfx::UniformHandle scene_resolve_sampler_=BGFX_INVALID_HANDLE, scene_resolve_size_=BGFX_INVALID_HANDLE;
-    SceneViewportTarget window_supersample_target_;
+    SceneViewportTarget window_supersample_target_,window_raster_occlusion_,window_raster_peer_occlusion_;
+    bool window_raster_submitted_=false,window_raster_resolve_submitted_=false;
     unsigned runtime_resolved_width_{},runtime_resolved_height_{};
     float light_y_ = 0.5F;
     std::array<float,3> light_direction_{0.F,0.5F,0.8660254F};
