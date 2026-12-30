@@ -1,0 +1,268 @@
+{
+  "kind": "actual_f02_shared_uv_occupancy_artist_diagnostic",
+  "glb_sha256": "2a9d1838b8269bb9aa8ef33181e9fa2e9188e13033ddbe27732466512bde94b2",
+  "material_sha256": "6b393dac930d3b86cbc80b54ac0e4a3c2286cdc0ecea2f3c0425751ad30f760f",
+  "fringe_cage_sha256": "c7322bdc22c4d895421cc97da0ff6450a2b48e4f1d20dad3343896500aac0cf6",
+  "wrap_cage_sha256": "72b8b38a628fa1d6465cf07c02082d704a8ce5603e47ac8234ca6db160b3a2df",
+  "texel_grid": [
+    512,
+    512
+  ],
+  "sample_rule": "triangle strict interior at UV texel centers, finite-grid occupancy diagnostic only; no exact continuous overlap claim, adjacent edges excluded",
+  "mesh_statistics": {
+    "Fate_Hair_BackSideShell_Study": {
+      "uv_min": [
+        0.05000000074505806,
+        -1.1920928955078125e-07
+      ],
+      "uv_max": [
+        0.9500001072883606,
+        1.0
+      ],
+      "triangles": 7104,
+      "degenerate_uv_triangles": 384,
+      "out_of_unit_triangle_count": 123,
+      "absolute_uv_triangle_area_sum": 10.885802508221067,
+      "texel_centers_covered": 234845,
+      "unit_atlas_fraction": 0.8958625793457031,
+      "covered_texels_with_multiple_triangle_interiors": 234845,
+      "max_triangle_interior_multiplicity": 14,
+      "mean_triangle_interior_multiplicity": 12.153301113500394,
+      "vertices": 3938,
+      "material": "Fate_Hair_Base",
+      "material_semantic": "Hair",
+      "alpha_mode": "OPAQUE",
+      "has_base_texture": true,
+      "signed_eye_catchlight_present": false,
+      "signed_hair_band_present": false,
+      "eye_catchlight_source_eligible": false,
+      "uv0_stream_sha256": "caa4311d2da3ca4afbbac3596436f15772e609516e0f3c0c1c032404206fbb46"
+    },
+    "Fate_Hair_AsymmetricFringe_Study": {
+      "uv_min": [
+        0.05000000074505806,
+        0.009999871253967285
+      ],
+      "uv_max": [
+        0.9500001072883606,
+        0.9700000286102295
+      ],
+      "triangles": 2496,
+      "degenerate_uv_triangles": 140,
+      "out_of_unit_triangle_count": 0,
+      "absolute_uv_triangle_area_sum": 3.13600077436825,
+      "texel_centers_covered": 226320,
+      "unit_atlas_fraction": 0.86334228515625,
+      "covered_texels_with_multiple_triangle_interiors": 226320,
+      "max_triangle_interior_multiplicity": 4,
+      "mean_triangle_interior_multiplicity": 3.6340579710144927,
+      "vertices": 1252,
+      "material": "Fate_Hair_Base",
+      "material_semantic": "Hair",
+      "alpha_mode": "OPAQUE",
+      "has_base_texture": true,
+      "signed_eye_catchlight_present": false,
+      "signed_hair_band_present": false,
+      "eye_catchlight_source_eligible": false,
+      "uv0_stream_sha256": "caa896bc087de12d391850e157917cb38827fbbb9b26e666b63d4fc93874afaa"
+    },
+    "Fate_Eye_Surface_L": {
+      "uv_min": [
+        0.0390625,
+        0.05639445781707764
+      ],
+      "uv_max": [
+        0.9609375,
+        0.8846452832221985
+      ],
+      "triangles": 130,
+      "degenerate_uv_triangles": 0,
+      "out_of_unit_triangle_count": 0,
+      "absolute_uv_triangle_area_sum": 0.5828684964151987,
+      "texel_centers_covered": 152798,
+      "unit_atlas_fraction": 0.5828781127929688,
+      "covered_texels_with_multiple_triangle_interiors": 0,
+      "max_triangle_interior_multiplicity": 1,
+      "mean_triangle_interior_multiplicity": 1.0,
+      "vertices": 79,
+      "material": "Fate_Eye_Surface",
+      "material_semantic": "Eye",
+      "alpha_mode": "OPAQUE",
+      "has_base_texture": true,
+      "signed_eye_catchlight_present": false,
+      "signed_hair_band_present": false,
+      "eye_catchlight_source_eligible": false,
+      "uv0_stream_sha256": "710601b8fb40ffe6a6f284ea5d8409b21096d416b2d97659eaecacdc0fcdfa98"
+    },
+    "Fate_Eye_Surface_R": {
+      "uv_min": [
+        0.0390625,
+        0.05639445781707764
+      ],
+      "uv_max": [
+        0.9609375,
+        0.8846452832221985
+      ],
+      "triangles": 130,
+      "degenerate_uv_triangles": 0,
+      "out_of_unit_triangle_count": 0,
+      "absolute_uv_triangle_area_sum": 0.5828684964151969,
+      "texel_centers_covered": 152798,
+      "unit_atlas_fraction": 0.5828781127929688,
+      "covered_texels_with_multiple_triangle_interiors": 0,
+      "max_triangle_interior_multiplicity": 1,
+      "mean_triangle_interior_multiplicity": 1.0,
+      "vertices": 79,
+      "material": "Fate_Eye_Surface",
+      "material_semantic": "Eye",
+      "alpha_mode": "OPAQUE",
+      "has_base_texture": true,
+      "signed_eye_catchlight_present": false,
+      "signed_hair_band_present": false,
+      "eye_catchlight_source_eligible": false,
+      "uv0_stream_sha256": "cccc70a541ac3711d90300679b82b8eba456cd6fe0700f30039162f117bfbc9a"
+    },
+    "Fate_Hair_Cap_Original": {
+      "uv_min": [
+        0.0,
+        0.0
+      ],
+      "uv_max": [
+        0.984375,
+        1.0
+      ],
+      "triangles": 1216,
+      "degenerate_uv_triangles": 64,
+      "out_of_unit_triangle_count": 0,
+      "absolute_uv_triangle_area_sum": 1.96875,
+      "texel_centers_covered": 258048,
+      "unit_atlas_fraction": 0.984375,
+      "covered_texels_with_multiple_triangle_interiors": 258048,
+      "max_triangle_interior_multiplicity": 2,
+      "mean_triangle_interior_multiplicity": 2.0,
+      "vertices": 641,
+      "material": "Fate_Hair_Cap_Painted",
+      "material_semantic": "Hair",
+      "alpha_mode": "OPAQUE",
+      "has_base_texture": true,
+      "signed_eye_catchlight_present": false,
+      "signed_hair_band_present": false,
+      "eye_catchlight_source_eligible": false,
+      "uv0_stream_sha256": "fa68ee1eaa9ae55e7227cb45781f11d78263ecd9a2d5c661a044294df930d650"
+    }
+  },
+  "paired_atlas_overlap": {
+    "Fate_Hair_BackSideShell_Study + Fate_Hair_AsymmetricFringe_Study": {
+      "both": 226120,
+      "union": 235045,
+      "overlap_fraction_of_union": 0.9620285477249038,
+      "overlap_fraction_of_first": 0.9628478358065958,
+      "overlap_fraction_of_second": 0.9991162955107812
+    },
+    "Fate_Eye_Surface_L + Fate_Eye_Surface_R": {
+      "both": 134198,
+      "union": 171398,
+      "overlap_fraction_of_union": 0.7829612947642329,
+      "overlap_fraction_of_first": 0.8782706579929057,
+      "overlap_fraction_of_second": 0.8782706579929057
+    }
+  },
+  "artist_fringe_islands": [
+    {
+      "name": "BroadSweep",
+      "u": [
+        0.05,
+        0.95
+      ],
+      "v": [
+        0.03,
+        0.99
+      ]
+    },
+    {
+      "name": "NarrowSweep",
+      "u": [
+        0.1,
+        0.9
+      ],
+      "v": [
+        0.08,
+        0.96
+      ]
+    }
+  ],
+  "artist_wrap_clump_island_count": 7,
+  "artist_wrap_clump_island_ranges": [
+    {
+      "u": [
+        0.08,
+        0.92
+      ],
+      "v": [
+        0.0,
+        0.98
+      ]
+    },
+    {
+      "u": [
+        0.12,
+        0.93
+      ],
+      "v": [
+        0.06,
+        1.0
+      ]
+    },
+    {
+      "u": [
+        0.05,
+        0.94
+      ],
+      "v": [
+        0.02,
+        0.97
+      ]
+    },
+    {
+      "u": [
+        0.1,
+        0.94
+      ],
+      "v": [
+        0.09,
+        1.0
+      ]
+    },
+    {
+      "u": [
+        0.07,
+        0.95
+      ],
+      "v": [
+        0.03,
+        0.98
+      ]
+    },
+    {
+      "u": [
+        0.1,
+        0.92
+      ],
+      "v": [
+        0.08,
+        1.0
+      ]
+    },
+    {
+      "u": [
+        0.12,
+        0.82
+      ],
+      "v": [
+        0.0,
+        0.94
+      ]
+    }
+  ],
+  "interpretation": "Existing shared HairBase repeated atlas can demonstrate repeating scalar band response only; not per-lock independent pigment. Actual Eye material OPAQUE default not eligible for positive native eye_catchlight; explicit real reviewed blended Eye overlay remains separate. No texture, geometry, signature or artistic approval created."
+}
