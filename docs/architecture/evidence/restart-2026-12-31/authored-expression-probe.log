@@ -1,0 +1,13 @@
+Authored blink+smile: 12 native mix states, original/cooked exact, static target indices compacted, tamper rejected
+Rejected: Invalid original Fate expression layout.
+Rejected: Invalid original Fate expression layout.
+Rejected: Invalid original Fate expression layout.
+Rejected: Invalid original Fate expression layout.
+Rejected: Invalid original Fate expression layout.
+Rejected: Invalid original Fate expression layout.
+Rejected: Invalid original Fate expression layout.
+Rejected: Invalid original Fate expression layout.
+Rejected: Fate expression target requires explicit metadata.
+Authored blink+smile: 12 native mix states, original/cooked exact, static target indices compacted, tamper rejected
+Original legacy static cook OK
+Authored v3 native import/cook, 9 native negatives, DCC bridge BIN preservation and 3 CLI negatives passed.

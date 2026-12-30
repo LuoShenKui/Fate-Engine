@@ -458,8 +458,8 @@ The editor cannot currently accept an independently sculpted bust as a
 playable character by merely giving it old target names. Keep the editable
 Blender asset and authored expression shapes. Bind the mesh to an explicit
 rig and Fate material semantics, finish body/outfit/physics attachment
-roles, and preserve new authored blink/smile via a future validated
-expression path. Do not rename expression shapes as FATE_ID_ just to pass
+roles, and preserve new authored blink/smile via the explicitly versioned authored
+expression path below. Do not rename expression shapes as FATE_ID_ just to pass
 the legacy cooker; this would silently discard motion. The subsequent
 actual signed loader, same-rig/motion/cloth template compatibility, native
 Cook cold reload, real editor/game captures, and artistic acceptance are
@@ -499,3 +499,93 @@ The new standalone protocol regression passed 11 tests on cloud Python
 validation, malformed container, skin, weight/index, buffer view, multi-
 primitive and expression rejection. CMake registers that same script;
 full native configure/build/CTest has not been rerun by this preflight.
+
+## Authored expression bridge v3 (independent DCC topology)
+
+The first independently authored expression protocol preserves real
+position-only blink and smile shape keys through the original native GLB
+loader and Cook, while keeping static FATE_ID_ identity separate. The
+legacy generated eyelid v2 format, its original strict eight-mesh contract
+and the old static cooker remain distinct.
+
+For a **rigged** authored character, finish material/rig/body and clothing
+contracts before exporting an ordinary GLB from Blender. Export actual
+shape-key positions (set `export_morph=True`, `export_morph_normal=False`,
+and disable animation weights export). Save a separate explicit mapping:
+
+```json
+{
+  "version": 1,
+  "expressions": {
+    "blink": [{"node": "AuthoredLidMesh", "authored_target": "Original_Blink"}],
+    "smile": [{"node": "AuthoredMouthMesh", "authored_target": "Original_Smile"}]
+  }
+}
+```
+
+```sh
+python3 native/authoring/character/bind_original_dcc_expressions.py source.glb bindings.json bound.glb
+python3 native/authoring/character/preflight_original_dcc_glb.py bound.glb
+```
+
+The CLI exclusively creates a **new** file and does not change source
+geometry, inverse bind matrices, weights, image bytes, or the packed
+Blender scene. It renames only the explicitly bound target names,
+preserves static identities, and writes `FATE_npr_expression` version 3 with
+`expressions: { "blink": [{"node":"AuthoredLidMesh","target":"FATE_EXP_Blink"}], … }`.
+The native importer resolves stable semantic node/target pairs on the
+actual imported mesh (not a fixed vertex numbering or target index).
+All reserved dynamic targets require exactly one owner; static names
+cannot alias expression groups.
+
+The native v3 contract admits one or both groups, maximum 64 mesh bindings
+per group, 65,536 affected-stream vertices and 200,000 triangles total.
+Each primitive and stream must be unique, affected triangles must use
+rigid Fate_Head skinning, each position delta must be at most 25 mm,
+neutral target defaults are required, and every moved vertex must be
+referenced. Current v3 admits **position-only** targets and rejects
+normal/tangent expression streams rather than silently dropping them.
+For overlapping faces, the first slice allows both groups on one mesh
+only when they affect disjoint triangles. Continuous projected triangle
+orientation is bounded by an analytic quadratic minimum over each full
+weight range, not a few sampled states. This does not certify hair/skin
+collisions, eyelid closure, expression likeness or illustrated shading.
+Native identity edits still pass their existing signed face-region and
+dynamic-overlap guards.
+
+The original cook preserves authored target accessor bytes and explicit v3
+groups while baking/removing static controls. The post-cook native import
+compares exact expression deltas and semantic binds even if target indices
+were compacted. The original physical Project cook retains only the
+source-authored facial presentation when v3 is used; it does not synthesize
+legacy v2 eyelids or borrow a different template's expression settings.
+The physical rig/scene and signed garment checks remain mandatory.
+Users can configure `facial_presentation` explicitly using the existing Project
+schema; the bridge does not invent cosmetic presets, sign paths or enable
+runtime display by itself.
+
+### Targeted evidence, restart 2026-12-31
+
+Cloud C++20 targeted compile and link used pinned cgltf, Ozz JSON and
+PicoSHA2 source headers. Executed the actual importer/cooker on new
+synthetic independent head topology with one static and two authored
+expression targets. All 12 blink × smile mixed states produced **exact**
+source/cooked native positions/normals, including the shifted target indices
+after dropping the static identity. Nine importer negatives rejected:
+missing bind, unknown/aliased target, duplicate bind, overlapping triangle
+support, bounded-but-inverting triangle, non-head skin influence,
+nonzero target default and missing metadata. The direct Cook also rejected
+tampered source digest and modified in-memory binding. The real DCC CLI
+mapping of ordinary shape names passed the same native proof, preserved the
+BIN chunk byte-for-byte and rejected three invalid CLI cases without
+overwriting output. The real B04 Blender-authored dressed GLB (SHA-256
+`0882f55b1737a81336904d19f6a6d32d1b7312a8f7c1280a5486566b40409f74`)
+still passed the legacy static Cook and stripped all legacy static targets.
+The standalone DCC preflight's existing 11 unit tests also passed.
+
+The regression is registered as `fate_native_original_authored_expression`
+and can be run from a built native project with CTest. These are targeted
+native library proofs only; full engine build, signed Project transaction,
+actual runtime GPU captures and original art study rigging are separate.
+The recovered offline study still has no skin and is not accepted by this
+bridge or claimed visually approved.

@@ -24,7 +24,7 @@ void Float(std::string& b,float v){Require(std::isfinite(v),"Nonfinite cooked ve
 std::string Digest(std::string_view b){return picosha2::hash256_hex_string(b.begin(),b.end());}
 struct Glb {
     J doc;std::string bin;
-    explicit Glb(std::string_view raw)
+    explicit Glb(std::string_view raw,bool allow_authored=false)
     {
         Require(raw.size()<=64*1024*1024&&U32(raw,0)==0x46546c67&&U32(raw,4)==2&&U32(raw,8)==raw.size(),"Invalid original GLB");
         const auto size=U32(raw,12);Require(size%4==0&&size<=raw.size()-20&&U32(raw,16)==0x4e4f534a,"Invalid GLB JSON");
@@ -33,7 +33,18 @@ struct Glb {
         Require(U32(raw,pos+4)==0x004e4942&&pos+8+len==raw.size(),"Expected a single embedded GLB buffer");
         bin=raw.substr(pos+8,len);
         Require(doc.at("buffers").size()==1&&!doc.at("buffers")[0].contains("uri"),"Embedded source only");
-        Require(!doc.contains("extensionsUsed")||doc["extensionsUsed"].empty(),"Original cook does not support GLB extensions");
+        Require(!doc.contains("extensionsRequired")||doc["extensionsRequired"].empty(),"Original cook does not support required GLB extensions");
+        if(doc.contains("extensionsUsed")&&!doc["extensionsUsed"].empty())
+            Require(allow_authored&&AuthoredExpressionLayout(),"Original cook does not support other GLB extensions");
+        if(doc.contains("extensions")&&!doc["extensions"].empty())
+            Require(allow_authored&&AuthoredExpressionLayout(),"Original cook does not support other GLB extensions");
+    }
+    bool AuthoredExpressionLayout() const
+    {
+        return doc.contains("extensionsUsed")&&doc["extensionsUsed"]==J::array({"FATE_npr_expression"})&&
+            doc.contains("extensions")&&doc["extensions"].is_object()&&doc["extensions"].size()==1&&
+            doc["extensions"].contains("FATE_npr_expression")&&
+            doc["extensions"]["FATE_npr_expression"].at("version")==3;
     }
     unsigned Add(std::string bytes,unsigned ctype,const char* type,std::size_t count,unsigned target,std::optional<J> min={},std::optional<J> max={})
     {
@@ -347,11 +358,22 @@ std::optional<NativeOriginalCharacterCook> CookOriginalCharacterGlb(const Native
     {
         Require(saved.character&&Digest(raw)==saved.character_runtime_sha256,"Original source digest mismatch");
         const auto& a=*saved.character;
-        Require(!a.authored_vrm0_springs&&!a.face_width_identity&&!a.appearance_identity&&a.expressions.empty()&&a.garment_contacts.empty(),"Only editable original nonphysical identity assets are supported");
+        Glb g(raw,true);const bool authored=g.AuthoredExpressionLayout();
+        Require(!a.authored_vrm0_springs&&!a.face_width_identity&&!a.appearance_identity&&
+            (authored?!a.expressions.empty():a.expressions.empty())&&a.garment_contacts.empty(),"Only editable original nonphysical identity assets are supported");
         Require(std::ranges::find(a.node_names,"Fate_Head")!=a.node_names.end(),"Fate original skeleton required");
         auto base=LoadSkinnedCharacterBytes(raw,error);Require(base.has_value(),"Original source importer rejected GLB");
         Require(SameRig(a,*base)&&a.primitives.size()==base->primitives.size(),"Original rig or topology changed");
-        Glb g(raw);auto& meshes=g.doc.at("meshes");Require(meshes.size()==a.primitives.size(),"Original one primitive per mesh expected");
+        auto& meshes=g.doc.at("meshes");Require(meshes.size()==a.primitives.size(),"Original one primitive per mesh expected");
+        Require(a.expressions.size()==base->expressions.size(),"Original authored expression groups changed");
+        for(std::size_t i=0;i<a.expressions.size();++i){
+            const auto& x=a.expressions[i];const auto& y=base->expressions[i];
+            Require(x.id==y.id&&x.binary==y.binary&&x.binds.size()==y.binds.size(),"Original authored expression groups changed");
+            for(std::size_t k=0;k<x.binds.size();++k){
+                const auto& u=x.binds[k];const auto& v=y.binds[k];
+                Require(u.mesh==v.mesh&&u.target==v.target&&u.weight==v.weight,"Original authored expression binding changed");
+            }
+        }
         for(const auto& anim:g.doc.value("animations",J::array()))for(const auto& c:anim.at("channels"))
             Require(c.at("target").at("path")!="weights","Animated morphs cannot be cooked as identity");
         std::optional<std::size_t> body,skirt;
@@ -376,8 +398,23 @@ std::optional<NativeOriginalCharacterCook> CookOriginalCharacterGlb(const Native
             {
                 auto& names=m.at("extras").at("targetNames");
                 Require(names.size()==gp["targets"].size(),"Original morph catalog mismatch");
-                for(const auto& name:names)Require(StaticTarget(name.get<std::string>()),"Dynamic expression cannot be discarded");
-                gp.erase("targets");m.erase("weights");m["extras"].erase("targetNames");g.doc.at("nodes").at(p.node).erase("weights");
+                J kept_names=J::array(),kept_targets=J::array();
+                for(std::size_t t=0;t<names.size();++t){
+                    const auto name=names[t].get<std::string>();
+                    if(StaticTarget(name))continue;
+                    Require(authored&&name.starts_with("FATE_EXP_")&&node!="Fate_BaseBody_v01"&&node!="Fate_Original_Pleated_Skirt",
+                        "Dynamic expression cannot be discarded");
+                    kept_names.push_back(name);kept_targets.push_back(gp["targets"][t]);
+                }
+                m.erase("weights");g.doc.at("nodes").at(p.node).erase("weights");
+                if(kept_names.empty()){gp.erase("targets");m["extras"].erase("targetNames");}
+                else{
+                    // Version three references explicit node/target names, so
+                    // the loader remaps compacted indices after static bake.
+                    gp["targets"]=std::move(kept_targets);m["extras"]["targetNames"]=std::move(kept_names);
+                    m["weights"]=J::array();
+                    for(std::size_t t=0;t<gp["targets"].size();++t)m["weights"].push_back(0.);
+                }
             }
         }
         Require(body&&skirt&&*body!=*skirt,"Original physical body/skirt pair missing");
@@ -410,7 +447,18 @@ std::optional<NativeOriginalCharacterCook> CookOriginalCharacterGlb(const Native
         for(std::size_t i=0;i<a.primitives.size();++i)
         {
             const auto& p=a.primitives[i];const auto& r=reloaded->primitives[i];
-            Require(p.mesh==r.mesh&&p.node==r.node&&p.skin==r.skin&&p.material==r.material&&r.morph_targets.empty()&&p.indices.size()==r.indices.size(),"Cooked mesh mapping changed");
+            Require(p.mesh==r.mesh&&p.node==r.node&&p.skin==r.skin&&p.material==r.material&&p.indices.size()==r.indices.size(),"Cooked mesh mapping changed");
+            std::size_t expression_targets=0;
+            for(const auto& t:p.morph_targets)if(authored&&t.name.starts_with("FATE_EXP_"))
+            {
+                Require(expression_targets<r.morph_targets.size(),"Cooked authored expression lost");
+                const auto& v=r.morph_targets[expression_targets++];
+                Require(t.name==v.name&&t.default_weight==v.default_weight&&t.position&&v.position&&
+                    !t.normal&&!v.normal&&!t.tangent&&!v.tangent&&
+                    a.morph_delta_streams.at(*t.position)==reloaded->morph_delta_streams.at(*v.position),
+                    "Cooked authored expression delta changed");
+            }
+            Require(expression_targets==r.morph_targets.size(),"Unexpected cooked dynamic targets");
             const std::size_t offset=i==*skirt?bv.size():0;
             const auto& old=a.vertex_streams.at(p.vertex_stream);const auto& cooked=reloaded->vertex_streams.at(r.vertex_stream);
             Require(cooked.size()>=offset+old.size(),"Cooked stream too small");
@@ -425,6 +473,18 @@ std::optional<NativeOriginalCharacterCook> CookOriginalCharacterGlb(const Native
                 }
             }
             for(std::size_t j=0;j<p.indices.size();++j)Require(p.indices[j]+offset==r.indices[j],"Cooked triangle differs from source");
+        }
+        Require(reloaded->expressions.size()==a.expressions.size(),"Cooked authored expression groups changed");
+        for(std::size_t i=0;i<a.expressions.size();++i){
+            const auto& x=a.expressions[i];const auto& y=reloaded->expressions[i];
+            Require(x.id==y.id&&x.binary==y.binary&&x.binds.size()==y.binds.size(),"Cooked authored expression groups changed");
+            for(std::size_t k=0;k<x.binds.size();++k){
+                const auto& u=x.binds[k];const auto& v=y.binds[k];
+                Require(u.mesh==v.mesh&&u.weight==v.weight&&
+                    a.primitives.at(u.mesh).morph_targets.at(u.target).name==
+                        reloaded->primitives.at(v.mesh).morph_targets.at(v.target).name,
+                    "Cooked semantic expression bind changed");
+            }
         }
         auto hash=Digest(bytes);error.clear();return NativeOriginalCharacterCook{std::move(bytes),saved.character_runtime_sha256,saved.character_identity_sha256,std::move(hash)};
     }
@@ -508,7 +568,14 @@ static std::optional<std::filesystem::path> CookOriginalCharacterProjectMode(
         const auto& source_rt=manifest.at("runtime");
         auto baked=CookOriginalCharacterGlb(*fresh,author.Read(smpath.parent_path()/Relative(source_rt.at("entry"))),error);
         if(!baked)return std::nullopt;
-        if(animated_eyelids){
+        const bool authored_expressions=!fresh->character->expressions.empty();
+        if(authored_expressions){
+            // Exact source-authored presentation is independent of the
+            // physical template and does not depend on generated v2 eyelids.
+            if(sa.contains("facial_presentation"))da["facial_presentation"]=sa.at("facial_presentation");
+            else da.erase("facial_presentation");
+        }
+        else if(animated_eyelids){
             baked->glb=AddOriginalEyelids(baked->glb,error);
             baked->cooked_sha256=Digest(baked->glb);
             da["facial_presentation"]={{"blink",{{"id","blink"},{"period_seconds",3.2},{"duration_seconds",.24}}}};

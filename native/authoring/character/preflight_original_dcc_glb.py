@@ -16,6 +16,7 @@ from pathlib import Path
 
 LIMIT = 64 * 1024 * 1024
 STATIC_PREFIXES = ("FATE_ID_", "FATE_BODY_DRAFT_", "FATE_EYE_DRAFT_")
+EXPRESSION_TARGETS = {"blink": "FATE_EXP_Blink", "smile": "FATE_EXP_Smile"}
 BODY = "Fate_BaseBody_v01"
 SKIRT = "Fate_Original_Pleated_Skirt"
 SHAPES = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -106,6 +107,35 @@ class GLB:
         return n, c, rows
 
 
+def authored_expression_layout(doc):
+    """The only extension accepted by the original cook is semantic v3."""
+    if doc.get("extensionsRequired"):
+        raise ValueError("Required GLB extensions are unsupported")
+    if not doc.get("extensionsUsed") and not doc.get("extensions"):
+        return set()
+    expect(doc.get("extensionsUsed") == ["FATE_npr_expression"] and
+           set(doc.get("extensions", {})) == {"FATE_npr_expression"},
+           "Expected only authored Fate expression extension")
+    ext = doc["extensions"]["FATE_npr_expression"]
+    expect(isinstance(ext, dict) and set(ext) == {"version", "expressions"}
+           and type(ext["version"]) is int and ext["version"] == 3,
+           "Only independently authored version 3 is accepted by input cook")
+    groups = ext["expressions"]
+    expect(isinstance(groups, dict) and groups and groups.keys() <= EXPRESSION_TARGETS.keys(),
+           "Expected named blink/smile expression groups")
+    binds = set()
+    for id, group in groups.items():
+        expect(isinstance(group, list) and 0 < len(group) <= 64, "Invalid expression group size")
+        for b in group:
+            expect(isinstance(b, dict) and set(b) == {"node", "target"}
+                   and b["target"] == EXPRESSION_TARGETS[id] and isinstance(b["node"], str)
+                   and 0 < len(b["node"]) <= 128, "Invalid semantic expression bind")
+            key = (b["node"], b["target"])
+            expect(key not in binds, "Duplicate semantic expression bind")
+            binds.add(key)
+    return binds
+
+
 def report(raw):
     result = {"schema": 1, "asset_sha256": hashlib.sha256(raw).hexdigest(), "checks_pass": False,
               "native_loader_verified": False, "native_cook_verified": False,
@@ -124,12 +154,17 @@ def report(raw):
         inv = result["inventory"]
         inv.update(meshes=len(meshes), nodes=len(nodes), skins=len(skins), materials=len(mats),
                    images=len(images), primitives=sum(len(m["primitives"]) for m in meshes),
-                   morph_bindings=0, dynamic_or_unknown_morph_bindings=0, vertices=0, triangles=0)
+                   morph_bindings=0, dynamic_or_unknown_morph_bindings=0, authored_expression_bindings=0,
+                   vertices=0, triangles=0)
         expect(0 < len(nodes) <= 65536 and len(meshes) <= 4096
                and len(mats) <= 4096 and len(skins) <= 4096 and len(images) <= 1024,
                "Asset structure outside native limits")
-        if d.get("extensionsUsed") or d.get("extensionsRequired") or d.get("extensions"):
-            issue("extensions", "Current original cooker expects extension-free GLB")
+        try:
+            expected_expression_binds = authored_expression_layout(d)
+        except ValueError as e:
+            issue("extensions", str(e))
+            expected_expression_binds = set()
+        actual_expression_binds = set()
         if not skins:
             issue("missing_skin", "No skeletal palette; static art is not a rigged Fate character")
         if not any(n.get("name") == "Fate_Head" for n in nodes):
@@ -181,10 +216,25 @@ def report(raw):
                 names = m.get("extras", {}).get("targetNames", [])
                 if len(names) != len(targets) or len(set(names)) != len(names):
                     issue("morph_catalog", f"{label}: target names missing, duplicate, or count mismatch")
-                rejected = [t for t in names if not isinstance(t, str) or not t.startswith(STATIC_PREFIXES)]
-                inv["dynamic_or_unknown_morph_bindings"] += len(rejected)
+                dynamic = [t for t in names if not isinstance(t, str) or not t.startswith(STATIC_PREFIXES)]
+                inv["dynamic_or_unknown_morph_bindings"] += len(dynamic)
+                rejected = []
+                for t in dynamic:
+                    bind = (node.get("name"), t)
+                    if bind in expected_expression_binds:
+                        if bind in actual_expression_binds or node.get("name") in (BODY, SKIRT):
+                            issue("expression_binding", f"{label}: duplicate or physical role expression")
+                        actual_expression_binds.add(bind)
+                        inv["authored_expression_bindings"] += 1
+                        index = names.index(t)
+                        if index >= len(targets) or set(targets[index]) != {"POSITION"} or any(
+                            len(weights) != len(names) or weights[index] != 0
+                            for weights in (m.get("weights", [0]*len(names)), node.get("weights", [0]*len(names)))):
+                            issue("expression_binding", f"{label}: expression requires neutral position-only target")
+                    else:
+                        rejected.append(t)
                 if rejected:
-                    issue("dynamic_morphs", f"{label}: legacy cook rejects, must preserve via explicit new expression binding: {rejected}")
+                    issue("dynamic_morphs", f"{label}: cook requires explicit authored expression binding: {rejected}")
                 try:
                     expect(p.get("mode", 4) == 4, "Expected TRIANGLES")
                     n, _, positions = asset.accessor(attr["POSITION"], "VEC3", [5126])
@@ -225,6 +275,8 @@ def report(raw):
                         physical[node_name] = (n, mat, attr, node.get("skin"))
                 except (ValueError, KeyError, TypeError, IndexError, struct.error) as e:
                     issue("primitive_invalid", f"{label}: {e}")
+        if actual_expression_binds != expected_expression_binds:
+            issue("expression_binding", "Authored expression metadata has unresolved bindings")
         if BODY not in physical or SKIRT not in physical:
             issue("missing_body_skirt", "Legacy physical Cook requires authored body and pleated skirt streams")
         else:

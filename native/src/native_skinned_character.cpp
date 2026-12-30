@@ -363,6 +363,118 @@ std::optional<std::vector<CharacterExpression>> DecodeVrmExpressions(std::string
     catch (const std::runtime_error&) { return std::nullopt; }
 }
 
+// Version 3 is the independently authored DCC path. Bind explicit semantic
+// target names to nodes, not to the legacy eyelid mesh numbering. First slice:
+// continuous position-only blink/smile on non-shared, rigid-head triangles.
+// A triangle cannot be touched by both groups; this proves arbitrary combined
+// weights using each group's exact one-variable orientation minimum.
+std::optional<std::vector<CharacterExpression>> DecodeFateAuthoredExpressions(const nlohmann::json& j,
+    const SkinnedCharacter& model)
+{
+    using J=nlohmann::json;
+    if(!j.is_object()||j.size()!=2||!j.at("expressions").is_object())return std::nullopt;
+    const auto& groups=j.at("expressions");
+    if(groups.empty()||groups.size()>2)return std::nullopt;
+    using V=std::array<double,3>;
+    const auto sub=[](V a,V b){return V{a[0]-b[0],a[1]-b[1],a[2]-b[2]};};
+    const auto cross=[](V a,V b){return V{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};};
+    const auto dot=[](V a,V b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];};
+    const auto head=std::ranges::find(model.node_names,"Fate_Head");
+    if(head==model.node_names.end()||std::ranges::count(model.node_names,"Fate_Head")!=1)return std::nullopt;
+    const auto head_index=static_cast<std::size_t>(head-model.node_names.begin());
+    std::set<std::pair<std::uint32_t,std::uint32_t>> bound;
+    std::set<std::pair<std::uint32_t,std::size_t>> affected_triangles;
+    std::set<std::uint32_t> streams;
+    std::size_t vertices=0,triangles=0,binds=0;
+    std::vector<CharacterExpression> result;
+    for(const auto& [id,list]:groups.items())
+    {
+        const std::string_view target_name=id=="blink"?"FATE_EXP_Blink":id=="smile"?"FATE_EXP_Smile":"";
+        if(target_name.empty()||!list.is_array()||list.empty()||list.size()>64)return std::nullopt;
+        CharacterExpression expr{id,false,{}};
+        bool group_visible=false;
+        for(const auto& entry:list)
+        {
+            if(++binds>128||!entry.is_object()||entry.size()!=2||
+                !entry.at("node").is_string()||!entry.at("target").is_string()||entry.at("target")!=target_name)
+                return std::nullopt;
+            const auto name=entry.at("node").get<std::string>();
+            if(name.empty()||name.size()>128||name=="Fate_BaseBody_v01"||name=="Fate_Original_Pleated_Skirt"||
+                std::ranges::count(model.node_names,name)!=1)return std::nullopt;
+            const auto node=std::ranges::find(model.node_names,name)-model.node_names.begin();
+            const SkinnedPrimitive* p=nullptr;
+            for(const auto& q:model.primitives)if(q.node==node){if(p)return std::nullopt;p=&q;}
+            if(!p||!p->material||*p->material>=model.materials.size()||p->skin>=model.skins.size()||
+                p->vertex_stream>=model.vertex_streams.size()||
+                std::ranges::count(model.primitives,p->mesh,&SkinnedPrimitive::mesh)!=1||
+                std::ranges::count(model.primitives,p->vertex_stream,&SkinnedPrimitive::vertex_stream)!=1)
+                return std::nullopt;
+            const auto t=std::ranges::find(p->morph_targets,target_name,&CharacterMorphTarget::name);
+            if(t==p->morph_targets.end()||std::ranges::count(p->morph_targets,target_name,&CharacterMorphTarget::name)!=1||
+                t->default_weight!=0.F||!t->position||t->normal||t->tangent||
+                *t->position>=model.morph_delta_streams.size())return std::nullopt;
+            const auto ti=static_cast<std::uint32_t>(t-p->morph_targets.begin());
+            if(!bound.emplace(p->mesh,ti).second)return std::nullopt;
+            const auto& v=model.vertex_streams[p->vertex_stream];
+            const auto& d=model.morph_delta_streams[*t->position];
+            const auto& skin=model.skins[p->skin];
+            if(v.empty()||v.size()!=d.size()||p->indices.empty()||p->indices.size()%3)return std::nullopt;
+            if(streams.insert(p->vertex_stream).second){
+                if(v.size()>65536-vertices||p->indices.size()/3>200000-triangles)return std::nullopt;
+                vertices+=v.size();triangles+=p->indices.size()/3;
+            }
+            std::vector<bool> moved(v.size()),covered(v.size());
+            bool visible=false;
+            for(std::size_t k=0;k<v.size();++k){
+                if(!Finite(d[k]))return std::nullopt;
+                const V dv{d[k][0],d[k][1],d[k][2]};
+                if(dot(dv,dv)>.025*.025)return std::nullopt;
+                moved[k]=dot(dv,dv)>0.;
+                visible|=moved[k];
+            }
+            if(!visible)return std::nullopt;
+            group_visible=true;
+            const auto area=[&](std::size_t i,double w){
+                const auto at=[&](std::uint32_t k){
+                    return V{v[k].position[0]+w*d[k][0],v[k].position[1]+w*d[k][1],v[k].position[2]+w*d[k][2]};
+                };
+                const auto a=at(p->indices[i]),b=at(p->indices[i+1]),c=at(p->indices[i+2]);
+                return cross(sub(b,a),sub(c,a));
+            };
+            for(std::size_t i=0;i<p->indices.size();i+=3){
+                const std::array ids{p->indices[i],p->indices[i+1],p->indices[i+2]};
+                if(std::ranges::any_of(ids,[&](auto k){return k>=v.size();}))return std::nullopt;
+                if(!std::ranges::any_of(ids,[&](auto k){return moved[k];}))continue;
+                if(!affected_triangles.emplace(p->vertex_stream,i).second)return std::nullopt;
+                for(auto k:ids){
+                    covered[k]=true;
+                    for(unsigned n=0;n<4;++n)
+                        if(v[k].weights[n]>0.F&&(v[k].joints[n]>=skin.size()||skin[v[k].joints[n]].node!=head_index))
+                            return std::nullopt;
+                }
+                const auto zero=area(i,0.);
+                const double denominator=dot(zero,zero);
+                if(!std::isfinite(denominator)||denominator<=1e-22)return std::nullopt;
+                const double h=dot(area(i,.5),zero)/denominator,end=dot(area(i,1.),zero)/denominator;
+                const double q=2.*(1.+end-2.*h),l=end-1.-q;
+                const double stationary=q>0.?std::clamp(-l/(2.*q),0.,1.):0.;
+                if(!std::isfinite(h)||!std::isfinite(end)||std::min({1.,end,1.+l*stationary+q*stationary*stationary})<=.05)
+                    return std::nullopt;
+            }
+            for(std::size_t k=0;k<v.size();++k)if(moved[k]&&!covered[k])return std::nullopt;
+            expr.binds.push_back({p->mesh,ti,1.F});
+        }
+        if(!group_visible)return std::nullopt;
+        result.push_back(std::move(expr));
+    }
+    // Reserved expression channels must have exactly one explicit owner.
+    for(const auto& p:model.primitives)
+        for(std::size_t t=0;t<p.morph_targets.size();++t)
+            if(p.morph_targets[t].name.starts_with("FATE_EXP_")&&!bound.contains({p.mesh,static_cast<std::uint32_t>(t)}))
+                return std::nullopt;
+    return result;
+}
+
 // Fate-authored expression metadata is independent of VRM. Version two
 // admits only original cooked eyelid covers and ink; the head and iris
 // surfaces are static and are not members of the expression. Dynamic expressions must not alias authoring identities.
@@ -376,7 +488,9 @@ std::optional<std::vector<CharacterExpression>> DecodeFateExpressions(std::strin
             if(depth>12) throw std::runtime_error("Fate expression nesting exceeds limit.");
             return true;
         });
-        if(!j.is_object()||j.size()!=2||!j.at("version").is_number_integer()||j.at("version")!=2) return std::nullopt;
+        if(!j.is_object()||j.size()!=2||!j.at("version").is_number_integer())return std::nullopt;
+        if(j.at("version")==3)return DecodeFateAuthoredExpressions(j,model);
+        if(j.at("version")!=2)return std::nullopt;
         const auto& list=j.at("blink");
         if(!list.is_array()||list.size()!=8) return std::nullopt;
         const std::set<std::string> required{"Fate_EyelidSkin_Upper_L","Fate_EyelidSkin_Lower_L","Fate_EyelidSkin_Upper_R","Fate_EyelidSkin_Lower_R",
