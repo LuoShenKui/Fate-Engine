@@ -287,3 +287,34 @@ routes still require actual review.
 
     cd native/tools
     python3 -B -m unittest -v test_author_face_painted_shadow
+
+### Inspect an original head through a fixed 360° pose
+
+For a signed original character Project with one consistent verified Face rig
+anchor and authored Fidelity presets, run:
+
+```sh
+build/native/fate_native_room --capture-head-360 PROJECT.json OUT/new-head-review
+```
+
+This is the existing offscreen Vulkan look-capture renderer, not a new
+modeling or camera system. It explicitly freezes the original neutral bind
+pose (even if the source declares a motion clip), resets expression mix,
+and covers front, ±45°, ±90°, ±135° and rear. Every authored Fidelity preset
+uses the same head-relative metric target, 0.55 m horizontal radius, 55°
+vertical FOV and un-cropped 640×480 raster. View-dependent artist correction
+and authored style-specific lighting remain visible; the receipt distinguishes
+the shared bind pose from per-view rendering. The command does not step
+physics/animation or modify the saved Project. The completed review records
+the exact pose matrix hash, signed material/project asset and Fidelity
+identities, camera coordinates, projection/crop contract, PNG and linear
+framebuffer digests. A directory without the completion receipt is incomplete.
+
+For the original's separately reviewed material candidate, use the opt-in
+`native/tests/native_head_inspection_test.py RUNTIME SOURCE_PROJECT
+CANDIDATE_PROJECT NEW_OUTPUT` to verify both sets of real image hashes,
+matching camera/pose/Fidelity metadata, distinct exact azimuths, and original
+input files unchanged. Technical angle/framing checks are not an artistic
+sign-off. The existing original B05 figure still has visible aesthetic and
+geometry defects (including detached collar bow at side views); this access
+does not approve or fix those defects.

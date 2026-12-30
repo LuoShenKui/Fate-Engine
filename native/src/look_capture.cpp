@@ -64,6 +64,72 @@ bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
     return !input.bad();
 }
 
+// Fixed native bind-pose head inspection. No timeline, cloth, animation,
+// player input, or camera easing is advanced; only the review-local camera and
+// authored Fidelity are changed. Stable metric framing makes comparisons honest.
+bool CaptureHead360(const NativeProject& project,SceneRenderer& renderer,SceneViewportTarget& viewport,
+    std::uint32_t head,const std::filesystem::path& output)
+{
+    const auto& actor=*project.character;
+    if(head>=actor.bind_world.size()||head>=actor.node_names.size()||
+        actor.node_names[head].empty()||std::ranges::count(actor.node_names,actor.node_names[head])!=1||
+        actor.bind_world.empty())return false;
+    if(!renderer.SetCharacterPoseExpression(actor.bind_world,{}))return false;
+    // Hash the actual bind-world matrices in a stable JSON representation; no
+    // implicit motion time, actor-local mutation, or previous frame state.
+    const auto pose_json=json(actor.bind_world).dump();
+    const auto pose_sha=picosha2::hash256_hex_string(pose_json.begin(),pose_json.end());
+    const auto& anchor=actor.bind_world[head];const auto p=project.character_position;
+    constexpr float radius=.55F,head_center_offset=.105F,elevation=.018F,fov=55.F;
+    const float front=actor.faces_negative_z?-1.F:1.F;
+    const std::array pivot{p[0]+anchor[12],p[1]+anchor[13]+head_center_offset,p[2]+anchor[14]};
+    if(!std::ranges::all_of(pivot,[](float f){return std::isfinite(f);}))return false;
+    constexpr float q=.7071067811865475244F;
+    struct Angle{int degrees;float sin_angle,cos_angle;};
+    // Exact quadrant directions avoid tiny sin(pi) drift in the rear/profile.
+    constexpr std::array angles{Angle{0,0.F,1.F},Angle{45,q,q},Angle{90,1.F,0.F},
+        Angle{135,q,-q},Angle{180,0.F,-1.F},Angle{-135,-q,-q},Angle{-90,-1.F,0.F},Angle{-45,-q,q}};
+    json evidence{{"schema","fate.native.head-inspection.v1"},{"capture_mode","head360_bind_pose"},
+        {"scene_sha256",project.scene_runtime_sha256},{"recipe_sha256",project.recipe_sha256},
+        {"character_sha256",project.character_runtime_sha256},{"material_sha256",project.character_material_sha256},
+        {"identity_sha256",project.character_identity_sha256},{"anchor_node",actor.node_names[head]},{"anchor_node_index",head},
+        {"pose",{{"kind","bind"},{"matrices_sha256",pose_sha},{"matrix_count",actor.bind_world.size()},
+            {"sample_seconds",nullptr},{"expression","neutral"},{"animation_advanced",false},{"physics_advanced",false}}},
+        {"framing",{{"camera_target",pivot},{"horizontal_radius_m",radius},{"target_offset_y_m",head_center_offset},
+            {"eye_offset_y_m",elevation},{"vertical_fov_degrees",fov},{"near_m",.05F},{"far_m",120.F},
+            {"resolution",{width,height}},{"crop","none"},{"faces_negative_z",actor.faces_negative_z},
+            {"azimuth_convention","0 front, positive world +X, 180 rear; fixed actor front in bind pose"}}},
+        {"renderer","Vulkan offscreen"},{"pixel_encoding","sRGB from linear RGBA8 scene target"},
+        {"scope","Native static technical art inspection; not animation, physics, hardware FPS, or artistic acceptance"},
+        {"project_modified",false},{"visual_accepted",false},{"images",json::array()}};
+    if(project.fidelity_profiles.empty())return false;
+    for(std::size_t look=0;look<project.fidelity_profiles.size();++look)
+    {
+        const auto& style=project.fidelity_profiles[look];
+        renderer.ApplyFidelity(style);
+        for(const auto& angle:angles)
+        {
+            const CameraPlacement cam{{pivot[0]+radius*angle.sin_angle,pivot[1]+elevation,
+                pivot[2]+front*radius*angle.cos_angle},pivot,true};
+            renderer.SetCamera(cam);
+            const auto name="look-"+std::to_string(look+1)+"-head-"+std::to_string(angle.degrees)+".png";
+            std::string digest,linear;
+            if(!WriteLook(renderer,viewport,output/name,digest,linear))return false;
+            evidence["images"].push_back({{"file",name},{"profile",style.id},{"azimuth_degrees",angle.degrees},
+                {"camera_eye",cam.eye},{"camera_target",cam.target},{"pose_matrices_sha256",pose_sha},
+                {"preset_sha256",style.signed_preset_sha256},{"ramp_sha256",style.signed_ramp_sha256},
+                {"viewport_samples",style.viewport_samples},{"pixels",{width,height}},
+                {"scene_key_light",style.SceneKeyLight()},{"actor_key_light",style.IndependentActorKeyLight()
+                    ?json(*style.IndependentActorKeyLight()):json(nullptr)},
+                {"actor_key_space",ActorKeySpaceName(style.actor_key_space)},
+                {"sha256",std::move(digest)},{"linear_rgba_sha256",std::move(linear)}});
+        }
+    }
+    // Publish completion receipt only after all views were rendered.
+    std::ofstream complete(output/"look-review.json",std::ios::binary);
+    complete<<evidence.dump(2)<<char(10);complete.close();return static_cast<bool>(complete);
+}
+
 bool CaptureFaceLayerPairs(const NativeProject& project,SceneRenderer& renderer,SceneViewportTarget& viewport,
     std::uint32_t head,const std::filesystem::path& output)
 {
@@ -156,6 +222,7 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
     const bool sample_motion=mode==NativeLookCapture::Motion;
     const bool orbit=mode==NativeLookCapture::Orbit;
     const bool face_layers=mode==NativeLookCapture::FaceLayers;
+    const bool head360=mode==NativeLookCapture::Head360;
     if (!project.character || project.fidelity_profiles.empty())
     {
         std::cerr << "Look review needs a verified Project character and authored Fidelity presets.\n";
@@ -172,7 +239,7 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
         return EXIT_FAILURE;
     }
     std::optional<std::uint32_t> orbit_head;
-    if (orbit || face_layers)
+    if (orbit || face_layers || head360)
     {
         for (const auto& material : project.character->materials)
         {
@@ -214,6 +281,7 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
                 return false;
         }
         if (face_layers) return CaptureFaceLayerPairs(project,renderer,viewport,*orbit_head,native_output);
+        if (head360) return CaptureHead360(project,renderer,viewport,*orbit_head,native_output);
         std::vector<float> sample_times;
         NativeCharacterMotion motion;
         if (project.character_motion)

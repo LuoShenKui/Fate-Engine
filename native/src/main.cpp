@@ -94,7 +94,7 @@ int Run(int argc, char** argv, Receipt* receipt)
         std::cerr << "Headless project smoke requires the Vulkan backend.\n";
         return EXIT_FAILURE;
     }
-    if (argc == 4 && (mode == "--capture-looks" || mode == "--capture-look-motion" || mode == "--capture-look-orbit" || mode == "--capture-face-layers"))
+    if (argc == 4 && (mode == "--capture-looks" || mode == "--capture-look-motion" || mode == "--capture-look-orbit" || mode == "--capture-face-layers" || mode == "--capture-head-360"))
     {
         if (GetRequestedRenderer() != bgfx::RendererType::Vulkan)
         {
@@ -104,7 +104,8 @@ int Run(int argc, char** argv, Receipt* receipt)
         std::string error;
         const auto review = LoadNativeProject(project_file,error);
         if (!review) { std::cerr << error << '\n'; return EXIT_FAILURE; }
-        const auto capture=mode=="--capture-face-layers" ? NativeLookCapture::FaceLayers :
+        const auto capture=mode=="--capture-head-360" ? NativeLookCapture::Head360 :
+            mode=="--capture-face-layers" ? NativeLookCapture::FaceLayers :
             mode=="--capture-look-orbit" ? NativeLookCapture::Orbit :
             mode=="--capture-look-motion" ? NativeLookCapture::Motion : NativeLookCapture::Still;
         return CaptureNativeLooks(*review,argv[3],capture);
@@ -206,7 +207,7 @@ int Run(int argc, char** argv, Receipt* receipt)
                      "       fate_native_room --check-save PROJECT.json SNAPSHOT.json\n"
                      "       fate_native_room [--check-bundle | --smoke-bundle | --smoke-bundle-headless]\n"
                      "       fate_native_room [--check-bundle | --smoke-bundle-headless] --receipt NEW_FILE.json\n"
-                     "       fate_native_room [--capture-looks | --capture-look-motion | --capture-look-orbit | --capture-face-layers] PROJECT.json NEW_DIRECTORY (Vulkan)\n";
+                     "       fate_native_room [--capture-looks | --capture-look-motion | --capture-look-orbit | --capture-face-layers | --capture-head-360] PROJECT.json NEW_DIRECTORY (Vulkan)\n";
         return EXIT_FAILURE;
     }
 
