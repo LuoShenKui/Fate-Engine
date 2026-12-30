@@ -88,6 +88,21 @@ Asset ReadAsset(const fs::path& root,const fs::path& relative){
     Need(Digest(runtime)&&FileStamp(payload,128U*1024U*1024U).sha==runtime,"CharacterAsset payload does not match its existing manifest digest.");
     return {{manifest.lexically_relative(root),Hash(bytes),runtime},payload.lexically_relative(root),std::move(j)};
 }
+struct StaticReviewedAsset {NativeEditSession::StaticAssetRevision revision;fs::path payload;J metadata;};
+StaticReviewedAsset ReadStaticAsset(const fs::path& root,const fs::path& relative){
+    const auto manifest=Local(root,relative);const auto size=fs::file_size(manifest);
+    Need(size>0&&size<=1024U*1024U,"Static asset manifest exceeds review budget.");
+    std::ifstream input(manifest,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
+    Need(bool(input.read(bytes.data(),static_cast<std::streamsize>(bytes.size())))&&input.peek()==std::char_traits<char>::eof()&&!input.bad(),"Static asset manifest changed while reading.");
+    auto j=J::parse(bytes);
+    Need(j.at("asset").at("type")=="SceneAsset"&&j.at("runtime").at("format")=="glb"&&j.at("dependencies").is_array()&&j.at("dependencies").empty(),"Reviewed replacement requires an embedded cooked SceneAsset.");
+    const auto rel=fs::u8path(j.at("runtime").at("entry").get<std::string>());
+    Need(!rel.has_root_path()&&!rel.empty()&&std::ranges::all_of(rel,[](const auto& q){return q!="."&&q!=".."&&!q.empty();}),"Static payload must be local and relative without traversal.");
+    auto payload=Local(root,(manifest.parent_path().lexically_relative(root)/rel).lexically_normal());
+    const auto runtime=j.at("runtime").at("sha256").get<std::string>();
+    Need(Digest(runtime)&&FileStamp(payload,64U*1024U*1024U).sha==runtime,"Static GLB checksum differs from its manifest.");
+    return {{manifest.lexically_relative(root),Hash(bytes),runtime},payload.lexically_relative(root),std::move(j)};
+}
 void RequireUncatalogued(const NativeProject& p,const J& doc){
     Need(p.character&&!p.empty_scene&&p.character_identity_sha256.empty()&&
          !doc.at("character").contains("identity_profile"),"An active signed identity requires a separately reviewed identity rebind.");
@@ -342,5 +357,77 @@ std::optional<NativeEditSession> NativeEditSession::ReplaceReviewedPrimaryCharac
             try{prior.Check();candidate.Check();return true;}
             catch(const std::exception& e){diagnostic=e.what();return false;}
         },&prepared_seal);
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
+// Existing Recipe edit lifecycle, with exact review seals carried through
+// Apply, Undo, Redo and Save. The runtime descriptor and asset bytes stay untouched.
+void NativeEditSession::VerifySavedStaticReviewSeal() const
+{
+    Need(source_&&opened_revision_seal_,"Reopen the saved local Project before reviewing a static revision.");
+    const auto root=fs::canonical(source_->project_path.parent_path());
+    for(const auto& [name,stamp]:*opened_revision_seal_){auto actual=FileStamp(Local(root,fs::u8path(name)),stamp.second);Need(actual.sha==stamp.first&&actual.bytes==stamp.second,"Saved source dependency changed; reopen and review explicitly.");}
+}
+void NativeEditSession::VerifyReviewedStaticRevision(const StaticAssetRevision& revision) const
+{
+    const auto root=fs::canonical(source_->project_path.parent_path());
+    Need(ReadStaticAsset(root,revision.manifest).revision==revision,"Reviewed static manifest/runtime revision changed; review again.");
+}
+bool NativeEditSession::HasReviewedStaticHistory() const
+{
+    const auto contains=[](const auto& history){return std::ranges::any_of(history,[](const auto& item){const auto* e=std::get_if<StaticEdit>(&item);return e&&e->reviewed_revision.has_value();});};
+    return contains(undo_)||contains(redo_);
+}
+void NativeEditSession::VerifyReviewedStaticHistory() const
+{
+    VerifySavedStaticReviewSeal();
+    for(const auto* history:{&undo_,&redo_})for(const auto& item:*history)if(const auto* e=std::get_if<StaticEdit>(&item);e&&e->reviewed_revision){VerifyReviewedStaticRevision(e->reviewed_revision->first);VerifyReviewedStaticRevision(e->reviewed_revision->second);}
+}
+std::optional<NativeEditSession::StaticAssetRevision> NativeEditSession::ReviewStaticAssetRevision(const fs::path& manifest,std::string& error) const
+{
+    try{
+        Need(source_&&!IsDirty(),"Save and reopen the Project before reviewing static replacement.");VerifySavedStaticReviewSeal();
+        auto r=ReadStaticAsset(fs::canonical(source_->project_path.parent_path()),manifest);error.clear();return r.revision;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<NativeEditSession::StaticAssetRevision> NativeEditSession::CurrentStaticAssetRevision(std::string_view id,std::string& error) const
+{
+    try{
+        const auto found=std::ranges::find(project_.static_instances,id,&NativeStaticInstance::id);
+        Need(found!=project_.static_instances.end()&&!found->collision_box&&!found->collision_partition&&!found->presentation_background,"Select an ordinary static instance without a manually authored collision box, partition or background.");
+        auto r=ReviewStaticAssetRevision(fs::u8path(found->manifest),error);if(!r)return std::nullopt;
+        Need(r->runtime_sha256==found->runtime_sha256,"Current static revision changed; reopen.");return r;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+bool NativeEditSession::ReplaceReviewedStaticAsset(std::string_view id,const StaticAssetRevision& expected,const StaticAssetRevision& reviewed,std::string& error)
+{
+    try{
+        auto current=CurrentStaticAssetRevision(id,error);if(!current)return false;
+        Need(*current==expected&&expected.manifest!=reviewed.manifest&&expected.runtime_sha256!=reviewed.runtime_sha256,"Current revision is stale or the replacement is unchanged.");
+        const auto root=fs::canonical(source_->project_path.parent_path());const auto old=ReadStaticAsset(root,expected.manifest),newer=ReadStaticAsset(root,reviewed.manifest);
+        Need(old.revision==expected&&newer.revision==reviewed&&old.payload!=newer.payload&&old.metadata.at("license")==newer.metadata.at("license")&&old.metadata.at("compatibility")==newer.metadata.at("compatibility"),"Reviewed replacement manifest/runtime/license or compatibility changed.");
+        const auto found=std::ranges::find(project_.static_instances,id,&NativeStaticInstance::id);auto next=*found;
+        next.manifest=Text(reviewed.manifest);next.runtime_sha256=reviewed.runtime_sha256;
+        return RecordStaticEdit({static_cast<std::size_t>(found-project_.static_instances.begin()),*found,std::move(next),std::pair{expected,reviewed}},error);
+    }catch(const std::exception& e){error=e.what();return false;}
+}
+void NativeEditSession::VerifyPreparedStaticRecipeSeal(const OpenedRevisionSeal& prepared) const
+{
+    const auto root=fs::canonical(source_->project_path.parent_path());const auto recipe=Text(source_->recipe_path.lexically_relative(root));
+    for(const auto& [name,stamp]:prepared)if(name!=recipe){auto actual=FileStamp(Local(root,fs::u8path(name)),stamp.second);Need(actual.sha==stamp.first&&actual.bytes==stamp.second,"Prepared static scene dependency changed before publication.");}
+}
+std::optional<NativeProject> NativeEditSession::ValidateReviewedStaticRecipe(const std::string& recipe,std::string& error,OpenedRevisionSeal& prepared) const
+{
+    try{
+        VerifySavedStaticReviewSeal();const auto root=fs::canonical(source_->project_path.parent_path());Closure gate(root);
+        auto next=ValidateNativeProjectRecipe(*source_,recipe,error,&gate);if(!next)return std::nullopt;
+        gate.Check();VerifySavedStaticReviewSeal();
+        // In-memory descriptor/Recipe overrides are intentionally not observed
+        // by the loader; retain their exact separately checked bytes.
+        const auto key=[&](const fs::path& p){return Text(p.lexically_relative(root));};
+        prepared.clear();for(const auto& [name,s]:gate.files)prepared.emplace(name,std::pair{s.sha,s.bytes});
+        prepared.emplace(key(source_->project_path),std::pair{Hash(source_->project_bytes),source_->project_bytes.size()});
+        prepared.emplace(key(source_->recipe_path),std::pair{Hash(recipe),recipe.size()});
+        return next;
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }

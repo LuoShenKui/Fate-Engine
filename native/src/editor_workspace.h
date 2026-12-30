@@ -71,6 +71,12 @@ private:
     void DrawOpenProject(bool show_button,bool requested);
     void DrawFirstEnvironment();
     void DrawSceneAssetPicker();
+    bool DrawStaticRevision(const NativeStaticInstance& instance);
+    std::array<char,1024> static_revision_manifest_{};
+    std::vector<std::string> static_revision_choices_;
+    std::optional<NativeEditSession::StaticAssetRevision> static_revision_old_,static_revision_new_;
+    std::filesystem::path static_revision_project_;
+    std::string static_revision_id_,static_revision_error_;
     void DrawCookedAssetInspector(bool show_button,bool requested);
     std::array<char,1024> inspected_asset_manifest_{};
     std::vector<std::string> inspected_asset_choices_;

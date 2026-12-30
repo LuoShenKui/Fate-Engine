@@ -446,6 +446,16 @@ public:
     bool HasFaceKeyOverride() const;
     bool ClearFaceKeyOverride();
 
+    // Exact technical review of a Project-local cooked SceneAsset. This is
+    // an ordinary Recipe draft edit, not new signing or artwork approval.
+    struct StaticAssetRevision {
+        std::filesystem::path manifest;
+        std::string manifest_sha256,runtime_sha256;
+        bool operator==(const StaticAssetRevision&) const = default;
+    };
+    std::optional<StaticAssetRevision> ReviewStaticAssetRevision(const std::filesystem::path& manifest,std::string& error) const;
+    std::optional<StaticAssetRevision> CurrentStaticAssetRevision(std::string_view id,std::string& error) const;
+    bool ReplaceReviewedStaticAsset(std::string_view id,const StaticAssetRevision& current,const StaticAssetRevision& reviewed,std::string& error);
     bool PlaceStaticInstance(const std::filesystem::path& manifest,const std::array<float,3>& position,
         std::string& error);
     // Duplicate the authored instance, not an uncommitted Inspector draft.
@@ -593,7 +603,14 @@ private:
     {
         std::size_t index;
         std::optional<NativeStaticInstance> before,after;
+        std::optional<std::pair<StaticAssetRevision,StaticAssetRevision>> reviewed_revision;
     };
+    bool HasReviewedStaticHistory() const;
+    void VerifySavedStaticReviewSeal() const;
+    void VerifyReviewedStaticRevision(const StaticAssetRevision& revision) const;
+    void VerifyReviewedStaticHistory() const;
+    void VerifyPreparedStaticRecipeSeal(const OpenedRevisionSeal& prepared) const;
+    std::optional<NativeProject> ValidateReviewedStaticRecipe(const std::string& recipe,std::string& error,OpenedRevisionSeal& prepared) const;
     struct SpawnEdit
     {
         std::optional<std::array<float,3>> before;

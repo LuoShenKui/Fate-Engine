@@ -3274,6 +3274,42 @@ bool EditorWorkspace::SyncStaticGeometry()
     return true;
 }
 
+bool EditorWorkspace::DrawStaticRevision(const NativeStaticInstance& instance)
+{
+    const bool blocked=edit_.IsDirty()||drag_.has_value()||export_.Running()||instance.collision_box||instance.collision_partition||instance.presentation_background;
+    ImGui::BeginDisabled(blocked);
+    if(ImGui::Button("Replace Reviewed Static Asset...")){
+        static_revision_id_=instance.id;static_revision_project_=edit_.ProjectFile();static_revision_error_.clear();
+        static_revision_manifest_.fill('\0');static_revision_choices_.clear();static_revision_new_.reset();
+        static_revision_old_=edit_.CurrentStaticAssetRevision(instance.id,static_revision_error_);
+        ImGui::OpenPopup("Reviewed Static Asset Replacement");
+    }
+    ImGui::EndDisabled();
+    if(ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)&&blocked)ImGui::SetTooltip("Use a saved ordinary static instance. Box, partition and background require separate collision review.");
+    if(!ImGui::BeginPopupModal("Reviewed Static Asset Replacement",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return false;
+    bool applied=false;
+    ImGui::TextWrapped("Replace only %s, preserving ID, transform, color, shadow and collision mode. Mesh bounds must match. Apply stages a Recipe edit; Save publishes it. No asset files are rewritten.",static_revision_id_.c_str());
+    const auto unchanged=static_revision_project_==edit_.ProjectFile()&&static_revision_id_==instance.id&&!blocked;
+    if(!unchanged)ImGui::TextDisabled("Selection or saved state changed; close and review again.");
+    const auto show=[](const char* label,const auto& r){if(r){ImGui::TextUnformatted(label);ImGui::TextWrapped("%s",r->manifest.generic_string().c_str());ImGui::TextWrapped("Manifest SHA-256: %s",r->manifest_sha256.c_str());ImGui::TextWrapped("GLB SHA-256: %s",r->runtime_sha256.c_str());}};
+    show("Current revision",static_revision_old_);
+    ImGui::BeginDisabled(!unchanged||!static_revision_old_);
+    DrawCookedAssetPicker(static_revision_manifest_,static_revision_choices_,"Project-relative reviewed SceneAsset manifest","Browse replacement assets","Static revision choices",false);
+    const auto chosen=std::filesystem::u8path(static_revision_manifest_.data());if(static_revision_new_&&static_revision_new_->manifest!=chosen)static_revision_new_.reset();
+    if(ImGui::Button("Review candidate hashes"))static_revision_new_=edit_.ReviewStaticAssetRevision(chosen,static_revision_error_);
+    show("Candidate revision (observed hashes; Apply runs full loader)",static_revision_new_);
+    ImGui::BeginDisabled(!static_revision_new_||!static_revision_old_||static_revision_new_==static_revision_old_);
+    if(ImGui::Button("Apply reviewed static replacement")){
+        if(edit_.ReplaceReviewedStaticAsset(static_revision_id_,*static_revision_old_,*static_revision_new_,static_revision_error_)){
+            applied=true;ImGui::CloseCurrentPopup();if(SyncStaticGeometry())status_="Reviewed static replacement staged. Use Undo or Save.";
+        }
+    }
+    ImGui::EndDisabled();ImGui::EndDisabled();
+    if(!static_revision_error_.empty())ImGui::TextWrapped("%s",static_revision_error_.c_str());
+    if(ImGui::Button("Close"))ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();return applied;
+}
+
 void EditorWorkspace::DrawStaticPlacement()
 {
     if (!edit_.HasSource() || edit_.Project().empty_scene) return;
@@ -5259,6 +5295,7 @@ void EditorWorkspace::DrawInspector()
             ImGui::TextWrapped("%s",current->id.c_str());
             ImGui::TextDisabled("Position (m): X, Y, Z");
             ImGui::TextWrapped("%s",current->manifest.c_str());
+            if(DrawStaticRevision(*current)){ImGui::EndDisabled();ImGui::End();return;}
             ImGui::SetNextItemWidth(-1.F);
             ImGui::InputFloat3("##InstancePosition",static_edit_position_.data(),"%.2f");
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("Position in metres (X, Y, Z)");

@@ -225,6 +225,8 @@ std::optional<NativeProject> LoadNativeProjectWithFileAccess(const char* path,st
 // Validate an in-memory Recipe through the same loader used by disk and bundles.
 std::optional<NativeProject> ValidateNativeProjectRecipe(const NativeProjectSource& source,
     const std::string& recipe,std::string& error);
+std::optional<NativeProject> ValidateNativeProjectRecipe(const NativeProjectSource& source,
+    const std::string& recipe,std::string& error,NativeProjectFileAccess* gate);
 
 // Read a project-local static Scene Asset's declared revision. Project validation
 // will independently verify the GLB payload before authoring accepts it.

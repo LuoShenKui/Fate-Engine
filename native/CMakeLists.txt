@@ -923,6 +923,14 @@ add_executable(fate_native_static_geometry_placement_test tests/static_geometry_
 target_link_libraries(fate_native_static_geometry_placement_test PRIVATE fate_native_project)
 add_test(NAME fate_native_static_geometry_placement_test COMMAND fate_native_static_geometry_placement_test)
 
+if(Python3_Interpreter_FOUND)
+    add_executable(fate_native_static_revision_test tests/native_static_revision_test.cpp)
+    target_link_libraries(fate_native_static_revision_test PRIVATE fate_native_authoring)
+    add_test(NAME fate_native_reviewed_static_revision COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_revision_test.py" "$<TARGET_FILE:fate_native_static_revision_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    set_tests_properties(fate_native_reviewed_static_revision PROPERTIES TIMEOUT 160 RUN_SERIAL TRUE)
+endif()
+
 add_executable(fate_native_empty_project_test tests/empty_project_test.cpp)
 target_link_libraries(fate_native_empty_project_test PRIVATE fate_native_authoring)
 add_test(NAME fate_native_editor_empty_project

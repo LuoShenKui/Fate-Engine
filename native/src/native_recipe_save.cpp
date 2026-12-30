@@ -4096,7 +4096,18 @@ bool NativeEditSession::ApplyStaticEdit(const StaticEdit& change,bool backwards,
         else if (expected) instances.erase(entry);
         else if (replacement) instances.insert(entry,*replacement);
         else return false;
-        auto next=ValidateStaticPlacement(instances,error);
+        std::optional<NativeProject> next;
+        if(change.reviewed_revision){
+            VerifyReviewedStaticHistory();VerifyReviewedStaticRevision(change.reviewed_revision->first);VerifyReviewedStaticRevision(change.reviewed_revision->second);
+            auto recipe=nlohmann::ordered_json::parse(source_->recipe_bytes);WriteStaticInstances(recipe,instances);OpenedRevisionSeal prepared;
+            next=ValidateReviewedStaticRecipe(recipe.dump(),error,prepared);if(!next)return false;
+            if(next->static_instances!=instances||next->scene_runtime_sha256!=project_.scene_runtime_sha256)throw std::runtime_error("Reviewed static candidate changed another scene placement or the environment.");
+            // Do not silently change collision mode/footprint. The authored
+            // mesh collider is rederived by the native loader, no copied indices.
+            if(expected&&expected->mesh_collision&&(change.index>=project_.static_box_fits.size()||change.index>=next->static_box_fits.size()||!project_.static_box_fits[change.index]||project_.static_box_fits[change.index]!=next->static_box_fits[change.index]))
+                throw std::runtime_error("Reviewed mesh replacement changed its derived bounds; separate collision review required.");
+            VerifyReviewedStaticRevision(change.reviewed_revision->first);VerifyReviewedStaticRevision(change.reviewed_revision->second);VerifySavedStaticReviewSeal();VerifyPreparedStaticRecipeSeal(prepared);
+        }else next=ValidateStaticPlacement(instances,error);
         if (!next) return false;
         project_.geometry=std::move(next->geometry);
         project_.static_instances=std::move(next->static_instances);
@@ -4420,7 +4431,14 @@ bool NativeEditSession::Save(std::string& error)
         const auto destination = fs::canonical(source_->recipe_path.parent_path()) /
             source_->recipe_path.filename();
         DescriptorWriteSlot slot(destination);
-        if (step_templates_!=persisted_templates_ || changed_static || changed_spawn || changed_camera || changed_facing || changed_scene_lights || changed_scene_shadows || changed_scene_wind)
+        std::optional<OpenedRevisionSeal> reviewed_static_seal;
+        if(HasReviewedStaticHistory()){
+            VerifyReviewedStaticHistory();reviewed_static_seal.emplace();
+            auto candidate=ValidateReviewedStaticRecipe(bytes,error,*reviewed_static_seal);
+            if(!candidate)return false;
+            if(candidate->static_instances!=saved_static_instances||candidate->scene_runtime_sha256!=project_.scene_runtime_sha256)throw std::runtime_error("Reviewed static candidate changed before saving.");
+        }
+        if (!reviewed_static_seal && (step_templates_!=persisted_templates_ || changed_static || changed_spawn || changed_camera || changed_facing || changed_scene_lights || changed_scene_shadows || changed_scene_wind))
         {
             auto candidate=ValidateNativeProjectRecipe(*source_,bytes,error);
             if (!candidate) return false;
@@ -4447,10 +4465,11 @@ bool NativeEditSession::Save(std::string& error)
         }
         // Never truncate the original. This is an atomic replacement on
         // supported local filesystems, not a power-loss durability guarantee.
+        if(reviewed_static_seal){VerifyReviewedStaticHistory();VerifyPreparedStaticRecipeSeal(*reviewed_static_seal);}
         fs::rename(slot.Pending(), destination);
 
         source_->recipe_bytes.swap(bytes);
-        opened_revision_seal_.reset();
+        opened_revision_seal_=std::move(reviewed_static_seal);
         persisted_positions_.swap(saved_positions);
         persisted_templates_.swap(saved_templates);
         persisted_actor_lights_.swap(saved_actor_lights);

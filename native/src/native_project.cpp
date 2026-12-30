@@ -2925,8 +2925,13 @@ std::optional<NativeProject> LoadNativeProjectWithFileAccess(const char* path,st
 std::optional<NativeProject> ValidateNativeProjectRecipe(const NativeProjectSource& source,
     const std::string& recipe,std::string& error)
 {
+    return ValidateNativeProjectRecipe(source,recipe,error,nullptr);
+}
+std::optional<NativeProject> ValidateNativeProjectRecipe(const NativeProjectSource& source,
+    const std::string& recipe,std::string& error,NativeProjectFileAccess* gate)
+{
     const auto path=source.project_path.u8string();
-    return LoadNativeProjectImpl(reinterpret_cast<const char*>(path.c_str()),error,nullptr,nullptr,
+    return LoadNativeProjectImpl(reinterpret_cast<const char*>(path.c_str()),error,nullptr,gate,
         false,&source.project_bytes,&recipe);
 }
 
