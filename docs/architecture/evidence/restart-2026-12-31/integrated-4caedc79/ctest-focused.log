@@ -1,0 +1,116 @@
+Test project <build-workspace>/build
+      Start  90: fate_native_original_dcc_physical_cook
+ 1/47 Test  #90: fate_native_original_dcc_physical_cook ...................   Passed  113.92 sec
+      Start 148: fate_native_vulkan_character_occluder_depth
+      Start 139: fate_native_vulkan_ramp_normal_guide
+ 2/47 Test #139: fate_native_vulkan_ramp_normal_guide .....................   Passed   16.57 sec
+      Start 150: fate_native_vulkan_owned_pair_stereo
+ 3/47 Test #150: fate_native_vulkan_owned_pair_stereo .....................   Passed   12.88 sec
+      Start 140: fate_native_ramp_normal_guide_authoring
+ 4/47 Test #140: fate_native_ramp_normal_guide_authoring ..................   Passed    2.47 sec
+      Start 118: fate_native_editor_export
+ 5/47 Test #148: fate_native_vulkan_character_occluder_depth ..............   Passed   38.21 sec
+      Start 149: fate_native_vulkan_actor_pair_occlusion
+ 6/47 Test #118: fate_native_editor_export ................................   Passed    6.57 sec
+      Start 137: fate_native_vulkan_motion_smear
+ 7/47 Test #137: fate_native_vulkan_motion_smear ..........................   Passed    2.54 sec
+      Start 138: fate_native_vulkan_sprint_ribbon
+ 8/47 Test #149: fate_native_vulkan_actor_pair_occlusion ..................   Passed    4.18 sec
+      Start   1: fate_native_runtime_authoring_boundary
+ 9/47 Test #138: fate_native_vulkan_sprint_ribbon .........................   Passed    2.57 sec
+      Start 211: fate_native_player_boundary
+10/47 Test   #1: fate_native_runtime_authoring_boundary ...................   Passed    2.30 sec
+      Start 113: fate_native_vulkan_editor_scene_character_authoring
+11/47 Test #211: fate_native_player_boundary ..............................   Passed    2.12 sec
+      Start 126: fate_native_vulkan_editor_bind_character
+12/47 Test #126: fate_native_vulkan_editor_bind_character .................   Passed    1.04 sec
+      Start  19: fate_native_vulkan_offscreen
+13/47 Test  #19: fate_native_vulkan_offscreen .............................   Passed    0.32 sec
+      Start 212: fate_native_player_headless
+14/47 Test #113: fate_native_vulkan_editor_scene_character_authoring ......   Passed    2.47 sec
+      Start  87: fate_native_original_authored_expression
+15/47 Test #212: fate_native_player_headless ..............................   Passed    0.24 sec
+      Start 112: fate_native_vulkan_editor_workspace
+16/47 Test #112: fate_native_vulkan_editor_workspace ......................   Passed    0.77 sec
+      Start  95: fate_native_artist_pigment_resource_assembly
+17/47 Test  #87: fate_native_original_authored_expression .................   Passed    0.98 sec
+      Start  96: fate_native_artist_pigment_synthetic_signed_loader
+18/47 Test  #96: fate_native_artist_pigment_synthetic_signed_loader .......   Passed    0.12 sec
+      Start  57: fate_native_character_pair_physics
+19/47 Test  #57: fate_native_character_pair_physics .......................   Passed    0.32 sec
+      Start  20: fate_native_vulkan_viewport_target
+20/47 Test  #95: fate_native_artist_pigment_resource_assembly .............   Passed    0.51 sec
+      Start  91: fate_native_peer_expression_integration
+21/47 Test  #20: fate_native_vulkan_viewport_target .......................   Passed    0.16 sec
+      Start  92: fate_native_reserved_expression_camera
+22/47 Test  #91: fate_native_peer_expression_integration ..................   Passed    0.23 sec
+      Start  58: fate_native_navigator_owner
+23/47 Test  #58: fate_native_navigator_owner ..............................   Passed    0.07 sec
+      Start  59: fate_native_actor_frame_inputs
+24/47 Test  #92: fate_native_reserved_expression_camera ...................   Passed    0.16 sec
+      Start  11: fate_native_world_kernel
+25/47 Test  #11: fate_native_world_kernel .................................   Passed    0.03 sec
+      Start  10: fate_native_project_load
+26/47 Test  #10: fate_native_project_load .................................   Passed    0.01 sec
+      Start   7: fate_native_glb_import
+27/47 Test   #7: fate_native_glb_import ...................................   Passed    0.00 sec
+      Start 210: fate_native_player_world
+28/47 Test #210: fate_native_player_world .................................   Passed    0.02 sec
+      Start  69: fate_native_spring_yaw_wrap
+29/47 Test  #69: fate_native_spring_yaw_wrap ..............................   Passed    0.01 sec
+      Start 203: fate_native_original_physical_cloth_reject_nonphysical
+30/47 Test  #59: fate_native_actor_frame_inputs ...........................   Passed    0.10 sec
+      Start  34: fate_native_project_readonly
+31/47 Test #203: fate_native_original_physical_cloth_reject_nonphysical ...   Passed    0.02 sec
+      Start 209: fate_native_player_project
+32/47 Test  #34: fate_native_project_readonly .............................   Passed    0.01 sec
+      Start  53: fate_native_character_ramp_guide
+33/47 Test #209: fate_native_player_project ...............................   Passed    0.01 sec
+      Start 104: fate_native_actor_motion_registry
+34/47 Test  #53: fate_native_character_ramp_guide .........................   Passed    0.01 sec
+      Start 105: fate_native_render_actor_slots
+35/47 Test #104: fate_native_actor_motion_registry ........................   Passed    0.01 sec
+      Start 206: fate_native_static_actor_ground_cpu
+36/47 Test #105: fate_native_render_actor_slots ...........................   Passed    0.01 sec
+      Start 213: fate_native_trigger_zone_compose
+37/47 Test #206: fate_native_static_actor_ground_cpu ......................   Passed    0.02 sec
+      Start 214: fate_native_vulkan_trigger_zone_compose
+38/47 Test #213: fate_native_trigger_zone_compose .........................   Passed    0.32 sec
+39/47 Test #214: fate_native_vulkan_trigger_zone_compose ..................   Passed    2.69 sec
+      Start  88: fate_native_original_dcc_head_bridge
+40/47 Test  #88: fate_native_original_dcc_head_bridge .....................   Passed   36.70 sec
+      Start  33: fate_native_real_scene_actor_reload
+41/47 Test  #33: fate_native_real_scene_actor_reload ......................   Passed   14.06 sec
+      Start  89: fate_native_original_dcc_base_color
+42/47 Test  #89: fate_native_original_dcc_base_color ......................   Passed   10.16 sec
+      Start 202: fate_native_original_physical_cloth_keyed_ownership
+43/47 Test #202: fate_native_original_physical_cloth_keyed_ownership ......   Passed    4.00 sec
+      Start 201: fate_native_original_physical_cloth_project
+44/47 Test #201: fate_native_original_physical_cloth_project ..............   Passed    2.64 sec
+      Start  32: fate_native_studio_project_bundle
+45/47 Test  #32: fate_native_studio_project_bundle ........................   Passed    0.97 sec
+      Start 207: fate_native_static_actor_ground_real
+46/47 Test #207: fate_native_static_actor_ground_real .....................   Passed    3.97 sec
+      Start 208: fate_native_static_actor_ground_editor_ui
+47/47 Test #208: fate_native_static_actor_ground_editor_ui ................***Failed    4.39 sec
+Traceback (most recent call last):
+  File "<build-workspace>/repo/native/tests/native_static_actor_ground_project_test.py", line 32, in <module>
+    main()
+  File "<build-workspace>/repo/native/tests/native_static_actor_ground_project_test.py", line 22, in main
+    subprocess.run([str(executable), str(descriptor)] +
+  File "<python-runtime>/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['<build-workspace>/build/fate_native_editor_workspace_test', '<build-workspace>/scratch/fate-static-actor-ground-ffflvxl3/project/physical-template.project.json', '--scene-character-ground-snap-ui']' returned non-zero exit status 3.
+
+
+98% tests passed, 1 tests failed out of 47
+
+Label Time Summary:
+graphics            =  89.01 sec*proc (14 tests)
+original_creator    =  30.04 sec*proc (7 tests)
+
+Total Test time (real) = 242.65 sec
+
+The following tests FAILED:
+	208 - fate_native_static_actor_ground_editor_ui (Failed) graphics original_creator
+Errors while running CTest
