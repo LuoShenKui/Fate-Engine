@@ -303,7 +303,7 @@ blender -b --python export_original_hair_wrap_contact_map.py -- "$STUDY" "$UV_PR
 Actual L04 applied source: 53 explicitly selected inner cap-root vertices
 map to 59 actual exported UV-split vertices, and all 3,938 GLB vertices
 map uniquely to 3,554 authored source vertices. The exact 7,104 oriented
-triangle correspondence, canonical material/node, export stream and signed
+triangle correspondence, canonical material/node, export stream and exact
 contact-bound artifact digests replayed. The contact-bound UV proof SHA
 `b8e43ff00c12126b880b1de4193203ab09cbf271cb7485280199248f506dfdfb`,
 contact map SHA
