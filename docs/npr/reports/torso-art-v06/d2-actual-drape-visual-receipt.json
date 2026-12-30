@@ -1,0 +1,11 @@
+{
+  "scope": "actual rejected explicit source-ID welded diagnostic preview, neutral same camera as analytic C, no closure/dynamic/native/visual approval",
+  "private_actual_drape_source_sha256": "171dab9958086aae2fb0786a5533b5010c06476c5daaecb159d9a86d9d1d19d1",
+  "images_sha256": {
+    "drape-neutral-front.png": "34358b3a18193b91990d015bd417051ae01714325aafc7346f80e11af27bdc1d",
+    "drape-neutral-quarter.png": "cab8f7064f492eaf2e421beb9ddb13791d607b0106f8efd19705eb246a42e577",
+    "drape-neutral-profile.png": "45d85b3ea5c00b3025f6ae1e98fb463d7798a5905550b0ec33459f576320a330"
+  },
+  "source_unchanged": true,
+  "visual_accepted": false
+}
