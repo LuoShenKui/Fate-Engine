@@ -1,0 +1,21 @@
+{
+  "artist_approved": false,
+  "base_review_sha256": "f1578bac59b5889c4ebf52552b29494a176ebe0fd43b39f67be0747a6803be6f",
+  "cross_state200": {
+    "owned_model_matrices_changed": 4070,
+    "protected_model_matrices_exact": 3200,
+    "rigid_sole_markers_exact": 1200
+  },
+  "direct33": {
+    "owned_model_matrices_changed": 726,
+    "protected_model_matrices_exact": 528,
+    "rigid_sole_markers_exact": 198
+  },
+  "motion_admitted": false,
+  "old_project_sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6",
+  "owned_native_source_tracks_changed": 22,
+  "pass": true,
+  "protected_native_source_tracks_exact": 16,
+  "scope": "actual unsigned wrist derivative independent native protected equality; no Project staging or runtime/visual acceptance",
+  "wrist_review_sha256": "934eb72ef712d162a22541a4c04efdde7de461ccf517594ecc7697b98c779342"
+}
