@@ -76,3 +76,36 @@ The reproducible private fixture staging source is
 `native/tests/stage_reviewed_rolling_sole_diagnostic.py`.
 Actual linked editor trace and contact output have not run yet: the old
 gait can legitimately fail the new measured rolling contact gate.
+
+## Direct old-Move execution diagnostic (not a CTest pass)
+
+The known Body-v03 original Move is deliberately not a reviewed new run.
+`native/tests/stage_reviewed_rolling_sole_diagnostic.py` clones its exact
+private signed asset and creates a reviewed-pivot diagnostic descriptor plus
+one stale Move digest negative. It preserves every original source file.
+Use the matching staging receipt with
+`native/tests/run_reviewed_rolling_sole_diagnostic.py` and the exact archived
+editor, player, and companion Rust kernel SHA-256 values (see `--help`).
+The direct runner insists on a fresh private output directory outside staged
+inputs, validates all binary and fixture hashes, strips ambient QA/smoke
+flags, retains the native logs and independent receipt, and separately checks:
+
+- editor legacy offset project refuses reviewed tracing without emitting rows;
+- stale Move digest refuses before any trace;
+- actual reviewed editor native smoke completes 168 submissions, two signed
+  contracts, 336 pivot rows and one complete summary;
+- independent verifier binds all data and measures unchanged contact limits;
+- shipping player runs the same diagnostic with the QA flag but emits no
+  editor-only reviewed sole rows.
+
+A classified execution receipt differentiates native/structural refusal
+(exit 2), complete actual structurally valid trace with failed contact
+(exit 1), and strict contact pass (exit 0). Even exit 0 is not motion admission,
+skin/cloth/360° or artistic acceptance. Raw logs remain owner-private; nothing
+automatically enters an acceptance CTest or production project.
+
+Initial driver preflight: Python AST and help path succeeded. Actual wrong
+archived binary SHA was refused before launching any native GPU process or
+creating an output directory. Log SHA256
+`3c579277712739a2e7017a53e5620d6dc1df023e5d3842b76c023b7892f532a2`.
+Actual native execution is pending the next linked editor/player.
