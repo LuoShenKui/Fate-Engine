@@ -23,6 +23,17 @@ need(5<=nr<=32 and 6<=nc<=64 and len(thickness)==nr and all(.001<=x<=.015 for x 
      all(len(row)==nc and all(len(p)==3 and all(math.isfinite(x) for x in p) for p in row) for row in rows),'Invalid quad cage')
 need(all(.04<=math.hypot(x,y)<=.27 and 1.2<=z<=1.70 for row in rows for x,y,z in row),'Cage outside original head/shoulder envelope')
 need(all(rows[i][j][2]>rows[i+1][j][2] for i in range(nr-1) for j in range(nc)), 'Cage rows must progress crown to hem')
+relief=definition.get('outer_surface_thickness_m',[[value]*nc for value in thickness])
+need(len(relief)==nr and all(len(row)==nc and all(math.isfinite(x) and .001<=x<=.018 for x in row)for row in relief),
+     'Explicit artist outer clump surface relief invalid')
+islands=definition.get('clump_uv_islands',[]);seams=definition.get('artist_clump_boundary_columns',[])
+if islands:
+    need(islands[0]['columns'][0]==0 and islands[-1]['columns'][1]==nc-1 and
+         all(x['columns'][0]<x['columns'][1] and all(type(y)is int and 0<=y<nc for y in x['columns']) and
+             all(len(x[k])==2 and 0<=x[k][0]<x[k][1]<=1 for k in ('u','v'))for x in islands) and
+         all(a['columns'][1]==b['columns'][0]for a,b in zip(islands,islands[1:])) and
+         seams==[islands[0]['columns'][0]]+[x['columns'][1]for x in islands], 'Explicit contiguous artist clump UV islands invalid')
+
 out=out.resolve();need(not out.exists() and out.parent.is_dir() and not out.is_relative_to(source.resolve()),'Choose fresh study directory');out.mkdir()
 bpy.ops.wm.open_mainfile(filepath=str(source/'candidate.blend'),use_scripts=False)
 rig=bpy.data.objects['Fate_HeadRig_v01'];cap=bpy.data.objects['Fate_Hair_Cap_Original'];mat=bpy.data.materials[definition['role']]
@@ -44,7 +55,7 @@ for layer in (0,1):
                 loc,normal,idx,d=cap_tree.ray_cast(origin,-radial,.30)
                 need(loc is not None,'Artist root ray misses actual cap at column '+str(c))
                 q=loc-radial*.0008
-            v.append(tuple(q+radial*thickness[r]*layer));uv.append((c/(nc-1),r/(nr-1)))
+            v.append(tuple(q+radial*relief[r][c]*layer));uv.append((c/(nc-1),r/(nr-1)))
 for layer in (0,1):
     for r in range(nr-1):
         for c in range(nc-1):
@@ -58,8 +69,31 @@ name='Fate_Hair_BackSideShell_Study';mesh=bpy.data.meshes.new(name);mesh.from_py
 bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(mesh);bm.free();mesh.update()
 o=bpy.data.objects.new(name,mesh);bpy.context.scene.collection.objects.link(o);o.parent=rig;mesh.materials.append(mat)
 for p in mesh.polygons:p.use_smooth=True
+# Stable artist cage coordinates stay separate from the paint UV seams;
+# Blender subdivision interpolates them for later clearance/topology review.
+cu=mesh.attributes.new('ART_CageU','FLOAT','POINT');cv=mesh.attributes.new('ART_CageV','FLOAT','POINT')
+for i,(u,vv)in enumerate(uv):cu.data[i].value=u;cv.data[i].value=vv
 lay=mesh.uv_layers.new(name='Fate_Hair_Wrap_UV0')
-for l in mesh.loops:lay.data[l.index].uv=uv[l.vertex_index]
+# Artist-approved lock islands are polygon-local: adjacent locks retain
+# joined geometry while their painted band direction and phase are
+# independently editable in the UV editor. No procedural image noise.
+for poly in mesh.polygons:
+    cols=[(mesh.loops[i].vertex_index%n)%nc for i in poly.loop_indices]
+    column=sum(cols)/len(cols)
+    island=next((x for x in islands if x['columns'][0]<=column<=x['columns'][1]),None)
+    for i in poly.loop_indices:
+        u,vv=uv[mesh.loops[i].vertex_index]
+        if island:
+            left,right=island['columns'];local=min(1.,max(0.,(u*(nc-1)-left)/(right-left)))
+            u=island['u'][0]+local*(island['u'][1]-island['u'][0])
+            vv=island['v'][0]+vv*(island['v'][1]-island['v'][0])
+        lay.data[i].uv=(u,vv)
+if seams:
+    seam_group=o.vertex_groups.new(name='ART_HairClumpBoundary')
+    seam_group.add([i for i in range(len(v))if (i%n)%nc in seams],1,'REPLACE')
+    tip_group=o.vertex_groups.new(name='ART_HairClumpHem')
+    tip_group.add([i for i in range(len(v))if (i%n)//nc==nr-1],1,'REPLACE')
+
 # Explicit artist weight envelope: scalp rows remain exactly Head-bound;
 # long hems may follow the existing neck/chest support. This is standard
 # editable skinning, not a secondary hair solver or hidden movement.
@@ -81,6 +115,9 @@ root_vertices=set(range(nc))|set(range(n,n+nc))
 for e in mesh.edges:
     if set(e.vertices)<=root_vertices:crease.data[e.index].value=1.
     elif all((i%n) in boundary for i in e.vertices):crease.data[e.index].value=.25
+    elif seams and all(i>=n for i in e.vertices) and (e.vertices[0]%n)%nc==(e.vertices[1]%n)%nc and (e.vertices[0]%n)%nc in seams:
+        e.use_seam=True;crease.data[e.index].value=.30
+
 sub=o.modifiers.new('Artist surface subdivision','SUBSURF');sub.levels=2;sub.render_levels=2
 skin=o.modifiers.new('Existing original head rigid mount','ARMATURE');skin.object=rig
 o['FateArtTopology']='One connected editable quad side/back curtain, original HairBase role'
@@ -100,6 +137,6 @@ need(sha(source/'candidate.glb')==definition['source_glb_sha256'] and sha(source
      'Original source changed during study')
 (out/'study-receipt.json').write_text(json.dumps({'version':1,'kind':'unsigned_unaccepted_artist_wrap_shell_study',
     'source_glb_sha256':receipt['candidate_glb_sha256'],'source_blend_sha256':receipt['candidate_blend_sha256'],
-    'cage_sha256':sha(cage),'artist_skin_weights_by_row':weights,'old_hair_roles':sorted(old),'new_hair_node':name,'canonical_material':definition['role'],
+    'cage_sha256':sha(cage),'artist_clump_uv_islands':islands,'artist_skin_weights_by_row':weights,'old_hair_roles':sorted(old),'new_hair_node':name,'canonical_material':definition['role'],
     'editable_blend_sha256':sha(out/'editable-cage.blend'),'applied_blend_sha256':sha(out/'applied-study.blend'),
     'study_glb_sha256':sha(out/'candidate.glb'),'contact_verified':False,'visual_accepted':False,'signed_runtime':False},indent=2)+'\n')

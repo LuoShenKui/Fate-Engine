@@ -177,3 +177,55 @@ deformation-safe editable base as technical art infrastructure, not a
 signed character. Sculpt coherent broad asymmetrical lock contours,
 tapered hem and genuine per-lock highlight/line art with the same strict
 contact and orientation gates; never accept a mesh on numeric tests alone.
+
+## L04 artist layered cage — strict contact gate passed, visual pending
+
+L03's rejected cape silhouette was not fixed with another shader or
+procedural texture. The actual L03 clearance diagnostic
+`audit_original_hair_cage_clearance.py` re-evaluates the existing
+hair/body at twelve yaw/pitch/neck/chest and body endpoint cases and
+records the minimum nearest-skin clearance per original cage row/column.
+The actual rear/hem gaps were 60–102mm in several lower columns, while
+scalp roots remained 4–6mm from skin. Receipt SHA:
+`d53e0a5e851d2873a1b62c3e9ac83b27b25cf28deb062c6e55672c18792d0db8`.
+This is a diagnostic margin, not a replacement for strict intersection
+and posed deformation tests.
+
+The explicit L04 artist-editable cage
+`hair_wrap_cage_b05_l04_layered.json` draws seven broad joined clump
+columns with physically sculpted outer relief ridge/valley geometry,
+more narrow asymmetric back/side volume, a deliberately varied tapered
+hem and independent per-lock UV paint islands/phases into the existing
+original HairBase artwork. No new image/noise/shader or procedural
+swept tube is introduced. The cage boundary/tip artist groups are
+explicit; stable cage coordinates remain separate from paint UV seams
+for continued artist editing and clearance review. Root attachment and
+the exact L03 neck/chest hem weight envelope remain. The old original
+front fringe is still a separate known aesthetic weakness, not silently
+accepted.
+
+Actual original B05 L04 source replay and 108 full contact/orientation
+cases passed:
+- Applied connected closed manifold: 3,554 vertices / 7,104 triangles,
+  53 explicit inner cap roots, no neutral self/degenerate.
+- Zero skin/ear/body triangle intersections, zero posed nonadjacent
+  self-intersection pairs, zero lower retained hair-layer intersections.
+- Minimum actual posed triangle area ratio .534402 and blended-bone-
+  relative orientation .907044; cap root maximum 2.261mm.
+- Exact non-target mesh/morph streams, rig/IBMs, semantic material
+  and original resolved texture/image bytes; actual native GLB preflight.
+- Actual triangle count unchanged after export; explicit independent UV
+  islands split the native export from 3,554 to 3,938 vertices. This is a
+  seam split, not a change to source cage topology. Export attributes
+  remain original POSITION/NORMAL/TEXCOORD_0/JOINTS_0/WEIGHTS_0.
+
+The editable low-poly cage .blend SHA is
+`e48a35ea766608cdee592a06f8d9d15e6c669eaac3687dbf339357cc2e7c8fe3`.
+Applied unsigned L04 GLB SHA
+`a4ce6bc2d152433a75b987495c1ff64f38a9e5ef9a408d7c8c1daca21a0d331a`,
+strict contact receipt SHA
+`ed68fccdc53d17be94dbe5ea6ce126b05e9493cbe848d17f948dabc0b6821a9e`.
+These are actual Blender geometry/deformation results, not a final
+appearance pass. The native 360° silhouette, intentional paint marks
+and hairstyle coherence still require review; do not sign or merge a
+production character on numerical results alone.
