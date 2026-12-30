@@ -1,0 +1,1 @@
+exact shader-body arithmetic: 81608 old/new pigment and alpha cases passed; 19800 old full-bright blackout negative-control samples had nonzero coverage/pigment. No rasterizer.

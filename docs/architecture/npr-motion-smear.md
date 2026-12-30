@@ -132,3 +132,19 @@ nor the non-NPR view draws the ribbon. There is no dedicated ribbon authoring
 widget. The `fate_native_vulkan_sprint_ribbon` regression uses the original
 character and checks fixed-camera A/B, exact replay, front-wall occlusion,
 fade while holding the same geometry, and exact reset.
+
+### Actor exposure contract for non-emissive motion marks
+
+Smear and ribbon are motion marks attached to the primary actor, not light
+sources. Each native draw binds the *current* actor linear exposure
+(same state as the body, eye, hair and outer ink), and multiplies the
+fragment RGB after the authored pigment. Coverage/alpha, geometry, depth
+test, stencil and held-history behavior are unchanged. The signed default
+`[1,1,1]` preserves the previous daylight appearance; total-dark `[0,0,0]`
+cannot add coloured pixels to black; mixed RGB grades suppress the matching
+channels. Updating a mood must immediately grade a still-held effect.
+The native fixed A/B Vulkan smear and ribbon tests now also use a test-only
+dark environment and white, zero and red-only actor exposure. Positive
+controls must visibly brighten red and blue, zeroed channels must never
+brighten, and day off/on readbacks must be restored exactly. A test-only
+mood is coverage evidence, not a claim of artist-approved action staging.

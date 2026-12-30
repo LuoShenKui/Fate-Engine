@@ -191,7 +191,7 @@ SceneRenderer::~SceneRenderer()
     if (bgfx::isValid(ribbon_program_)) bgfx::destroy(ribbon_program_);
     if (bgfx::isValid(smear_program_)) bgfx::destroy(smear_program_);
     for (const auto uniform : {geometry_color_, ramp_colors_, ramp_stops_, ramp_light_, ramp_options_,
-        outline_viewport_, outline_ink_, smear_head_, smear_tail_, smear_side_, smear_paint_})
+        outline_viewport_, outline_ink_, smear_head_, smear_tail_, smear_side_, smear_paint_, actor_effect_exposure_})
     {
         if (bgfx::isValid(uniform)) bgfx::destroy(uniform);
     }
@@ -236,6 +236,7 @@ bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels
     peer_shadow_map_=bgfx::createUniform("u_peerShadowMap",bgfx::UniformType::Vec4);
     outline_program_ = create_program(vs_outline, fs_outline);
     ribbon_program_ = create_program(vs_sprint_ribbon, fs_sprint_ribbon);
+    actor_effect_exposure_=bgfx::createUniform("u_actorEffectExposure",bgfx::UniformType::Vec4);
     scene_resolve_program_=create_program(vs_scene_resolve,fs_scene_resolve);
     scene_resolve_sampler_=bgfx::createUniform("s_sceneResolve",bgfx::UniformType::Sampler);
     scene_resolve_size_=bgfx::createUniform("u_sceneResolveSize",bgfx::UniformType::Vec4);
@@ -479,6 +480,7 @@ bool SceneRenderer::SetMotionSmear(std::optional<NativeSmearExposure::Sample> sa
     if (!sample) return true;
     if (!draw_character_ || !bgfx::isValid(smear_program_) || !bgfx::isValid(smear_head_) ||
         !bgfx::isValid(smear_tail_) || !bgfx::isValid(smear_side_) || !bgfx::isValid(smear_paint_) ||
+        !bgfx::isValid(actor_effect_exposure_) ||
         !std::isfinite(half_width) || half_width<.002F || half_width>.15F ||
         !std::ranges::all_of(paint,[](float t){ return std::isfinite(t) && t>=0.F && t<=1.F; })) return false;
     const auto& [a,b]=*sample;
@@ -496,7 +498,8 @@ bool SceneRenderer::SetSprintRibbon(std::span<const NativeRibbonHistory::Vertex>
 {
     ribbon_size_=0;
     if (strip.empty()) return true;
-    if (!bgfx::isValid(ribbon_program_) || strip.size()<4 || strip.size()>ribbon_.size() || strip.size()%2)
+    if (!bgfx::isValid(ribbon_program_) || !bgfx::isValid(actor_effect_exposure_) ||
+        strip.size()<4 || strip.size()>ribbon_.size() || strip.size()%2)
         return false;
     const auto unit=[](float v) { return std::isfinite(v) && v>=0.F && v<=1.F; };
     for (const auto& v:strip)
@@ -523,6 +526,11 @@ void SceneRenderer::SubmitSprintRibbon(bgfx::ViewId view) const
         std::copy_n(reinterpret_cast<const std::uint8_t*>(packed),sizeof(packed),buffer.data+i*layout.getStride());
     }
     bgfx::setVertexBuffer(0,&buffer);
+    // Use the current primary actor exposure on each draw, not the exposure
+    // at trail creation. The ribbon is a non-emissive artistic motion mark.
+    const auto& exposure=character_.Exposure();
+    const float grade[]{exposure[0],exposure[1],exposure[2],1.F};
+    bgfx::setUniform(actor_effect_exposure_,grade);
     // After opaque depth in a sequential view. Double-sided, no depth or stencil writes.
     bgfx::setState(color_writes | BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_BLEND_ALPHA |
         BGFX_STATE_MSAA | BGFX_STATE_PT_TRISTRIP);
@@ -555,6 +563,9 @@ void SceneRenderer::SubmitMotionSmear(bgfx::ViewId view,const std::array<float,3
     bgfx::setUniform(smear_tail_,tail);
     bgfx::setUniform(smear_side_,side);
     bgfx::setUniform(smear_paint_,smear_color_.data());
+    const auto& exposure=character_.Exposure();
+    const float grade[]{exposure[0],exposure[1],exposure[2],1.F};
+    bgfx::setUniform(actor_effect_exposure_,grade);
     // Depth-tested against scene and actor. This effect never modifies depth or stencil.
     bgfx::setState(color_writes | (smear_probe_depth_disabled_ ? BGFX_STATE_DEPTH_TEST_ALWAYS : BGFX_STATE_DEPTH_TEST_LESS) |
         BGFX_STATE_BLEND_ALPHA | BGFX_STATE_MSAA);

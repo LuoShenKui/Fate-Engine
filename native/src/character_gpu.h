@@ -78,6 +78,7 @@ public:
     enum class Pass { Color, HardDepth, BangsStencil, Reveal, HardDepthAll };
     void SetImpactFrame(float amount) { impact_amount_=amount; }
     void SetExposure(std::array<float,3> rgb) { exposure_linear_=rgb; }
+    const std::array<float,3>& Exposure() const { return exposure_linear_; }
     bool HasFaceLayers() const { return face_layers_; }
     void Submit(bgfx::ViewId view, const std::array<float, 3>& position, float yaw,
         const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,

@@ -45,6 +45,53 @@ Image Capture(SceneRenderer& scene, SceneViewportTarget& target,
     return ready == UINT32_MAX ? Image{} : std::move(pixels);
 }
 
+// Verify the submitted graphic fragment, not only CharacterGpu's color pass.
+// A test-only fixed dark scene provides a positive control for bright pigment;
+// any suppressed channel may darken the backdrop but must never brighten it.
+// Retain the same held trail through independent actor grades and restore day.
+template<class SetEffect>
+bool VerifyActorEffectExposure(SceneRenderer& renderer,SceneViewportTarget& target,
+    const NativeFidelityProfile& style,const Image& day_off,const Image& day_on,
+    SetEffect set_effect,std::string_view label)
+{
+    auto probe=style;
+    const std::string id="effect-exposure-probe";
+    const auto key=style.IndependentActorKeyLight().value_or(style.key_light);
+    probe.actor_moods={{id,id,key,style.actor_key_space,
+        style.actor_shadow_tint_linear.value_or(std::array{1.F,1.F,1.F}),style.face_key}};
+    probe.scene_moods={{id,style.SceneKeyLight(),{0.F,0.F,0.F},{0.F,0.F,0.F},NativeSceneShadowStyle{0.F}}};
+    if(!set_effect(true))return false;
+    for(const auto& grade : {std::array{1.F,1.F,1.F},std::array{0.F,0.F,0.F},std::array{1.F,0.F,0.F}})
+    {
+        probe.actor_moods.front().exposure_linear=grade;
+        // First capture the still-live mark immediately after the mood edit.
+        if(!renderer.ApplyPresentationMood(probe,id))return false;
+        const auto on=Capture(renderer,target);
+        if(on.empty() || !set_effect(false))return false;
+        const auto off=Capture(renderer,target);
+        if(on.size()!=off.size() || !set_effect(true) || Capture(renderer,target)!=on)return false;
+        std::array<std::size_t,3> brightened{};
+        std::size_t black_leaks=0;
+        for(std::size_t i=0;i<off.size();++i)
+        {
+            for(unsigned c=0;c<3;++c)brightened[c]+=on[i][c]>off[i][c];
+            if(grade==std::array{0.F,0.F,0.F} && !off[i][0] && !off[i][1] && !off[i][2])
+                black_leaks+=on[i][0] || on[i][1] || on[i][2];
+        }
+        std::cout<<"ActorEffectExposure,"<<label<<','<<grade[0]<<','<<grade[1]<<','<<grade[2]
+            <<",brightened,"<<brightened[0]<<','<<brightened[1]<<','<<brightened[2]
+            <<",black-leaks,"<<black_leaks<<'\n';
+        // The white positive control must brighten both red and blue: the
+        // subsequent suppression cases detect an omitted exposure uniform.
+        if(grade==std::array{1.F,1.F,1.F} && (!brightened[0] || !brightened[2]))return false;
+        if(grade[0]==1.F && !brightened[0])return false;
+        for(unsigned c=0;c<3;++c)if(grade[c]==0.F && brightened[c])return false;
+        if(black_leaks)return false;
+    }
+    renderer.ApplyFidelity(style);
+    return Capture(renderer,target)==day_on && set_effect(false) && Capture(renderer,target)==day_off;
+}
+
 bool VerifyMotionSmearImage(const NativeProject& project)
 {
     if (!project.character || !project.SelectedFidelity()) return false;
@@ -94,6 +141,9 @@ bool VerifyMotionSmearImage(const NativeProject& project)
         std::cerr<<"Smear fixed A/B changed "<<changed<<" pixels.\n";
         return false;
     }
+    if(!VerifyActorEffectExposure(renderer,target,*project.SelectedFidelity(),off,on,[&](bool enable){
+        return renderer.SetMotionSmear(enable ? mark : std::nullopt,.065F,{1.F,.16F,.72F,1.F});
+    },"motion-smear"))return false;
     const DoorPose occluder{{p[0]+.50F,y,p[2]+front*.90F},0.F};
     if (!renderer.SetDoorPose(occluder)) return false;
     const auto blocked=Capture(renderer,target);
@@ -155,6 +205,9 @@ bool VerifySprintRibbonImage(const NativeProject& project)
         std::cerr<<"Sprint ribbon fixed A/B changed "<<changed<<" pixels.\n";
         return false;
     }
+    if(!VerifyActorEffectExposure(renderer,target,*project.SelectedFidelity(),off,visible,[&](bool enable){
+        return enable ? renderer.SetSprintRibbon(strip) : renderer.SetSprintRibbon({});
+    },"sprint-ribbon"))return false;
     if (!renderer.SetDoorPose({{p[0]+.50F,y,p[2]+front*.90F},0.F})) return false;
     const auto occluded=Capture(renderer,target);
     if (occluded.empty() || occluded==off || !renderer.SetSprintRibbon(strip) ||

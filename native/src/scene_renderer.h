@@ -365,6 +365,7 @@ private:
     bgfx::UniformHandle smear_head_=BGFX_INVALID_HANDLE, smear_tail_=BGFX_INVALID_HANDLE,
         smear_side_=BGFX_INVALID_HANDLE, smear_paint_=BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle ribbon_program_ = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle actor_effect_exposure_=BGFX_INVALID_HANDLE;
     std::array<NativeRibbonHistory::Vertex,NativeRibbonHistory::max_vertices> ribbon_;
     std::uint32_t ribbon_size_{};
     std::optional<NativeSmearExposure::Sample> motion_smear_;
