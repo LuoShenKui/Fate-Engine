@@ -147,3 +147,12 @@ as globally skin-valid or artist-approved. The old original arm-skin known
 rejection gate remains in the selection. The 47-test historical
 `--all-focused` choice is deliberately unchanged; selection of all newer
 groups must remain explicit.
+
+Supply each `*.project.json` input from its own explicitly authorized,
+isolated materialized Project directory. The receipt fingerprints its entire
+directory before and after, including assets, recipes and locks, because
+different signed bodies can deliberately use byte-identical relative-path
+Project descriptors. The full directory manifest is a conservative input
+fingerprint, not an alternative to the native loader's verified dependency
+closure. Avoid unrelated files and symlinks in the provided fixture directories;
+those will make the exact receipt fail or become unnecessarily broad.

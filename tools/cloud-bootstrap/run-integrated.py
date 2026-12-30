@@ -104,19 +104,33 @@ def verify_checkout(repo, commit, tree):
         raise ValueError("checkout is dirty, including untracked files; inspect before continuing")
 
 
+def directory_manifest(path):
+    entries = {}
+    for item in sorted(path.rglob("*")):
+        if item.is_symlink():
+            raise ValueError(f"fixture has a symlink; supply a materialized closure: {item}")
+        if item.is_file():
+            entries[item.relative_to(path).as_posix()] = sha(item)
+    if not entries:
+        raise ValueError(f"empty fixture directory: {path}")
+    return entries
+
+
 def fixtures_digest(path):
     if path.is_file():
-        return {"path": str(path), "sha256": sha(path)}
+        result = {"path": str(path), "sha256": sha(path)}
+        # For an explicitly authorized isolated Project directory, descriptor
+        # bytes alone cannot identify different signed bodies with the same
+        # project-relative paths. Hash the complete declared directory as well.
+        if path.name.endswith(".project.json"):
+            files = directory_manifest(path.parent)
+            result["project_directory_files"] = files
+            result["project_directory_manifest_sha256"] = hashlib.sha256(
+                json.dumps(files, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()
+        return result
     if path.is_dir():
-        entries = {}
-        for item in sorted(path.rglob("*")):
-            if item.is_symlink():
-                raise ValueError(f"fixture has a symlink; supply a materialized closure: {item}")
-            if item.is_file():
-                entries[item.relative_to(path).as_posix()] = sha(item)
-        if not entries:
-            raise ValueError(f"empty fixture directory: {path}")
-        return {"path": str(path), "files": entries}
+        return {"path": str(path), "files": directory_manifest(path)}
     raise ValueError(f"fixture does not exist: {path}")
 
 
