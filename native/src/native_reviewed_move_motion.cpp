@@ -46,7 +46,8 @@ bool ValidatePose(const NativeProject& old,const NativeProject& next,std::string
         const auto& a=*old.character_locomotion;const auto& b=*next.character_locomotion;
         Need(SameClip(a.clips[0],b.clips[0])&&SameClip(a.clips[2],b.clips[2])&&
             a.move_speed_mps==b.move_speed_mps&&a.blend_seconds==b.blend_seconds&&a.walk_cycle_meters==b.walk_cycle_meters&&
-            a.move_visual_root_y_curve==b.move_visual_root_y_curve&&a.transition_blend==b.transition_blend&&
+            a.move_visual_root_y_curve==b.move_visual_root_y_curve&&
+            a.reviewed_move_visual_root_x_curve==b.reviewed_move_visual_root_x_curve&&a.transition_blend==b.transition_blend&&
             a.air_one_shot==b.air_one_shot&&a.clips[1].duration_seconds==b.clips[1].duration_seconds&&
             bool(a.sprint_clip)==bool(b.sprint_clip)&&bool(a.turn_steps)==bool(b.turn_steps),
             "Reviewed Move changed Idle/Air, speed, phase or transition settings");

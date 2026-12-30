@@ -28,6 +28,7 @@ struct NativeCharacterMotion::Backend
     CharacterLocomotionTransitionBlend transition_blend;
     std::optional<float> walk_cycle_meters;
     std::vector<std::array<float,2>> move_visual_root_y_curve;
+    std::vector<std::array<float,2>> reviewed_move_visual_root_x_curve;
     std::optional<CharacterWalkPoseSample> walk_pose;
     bool air_one_shot=false;
     std::optional<CharacterAirPoseSample> air_pose;
@@ -58,6 +59,20 @@ bool ValidMoveVisualRootYCurve(std::span<const std::array<float,2>> keys)
     return true;
 }
 
+bool ValidReviewedMoveVisualRootXCurve(std::span<const std::array<float,2>> keys,
+    std::span<const std::array<float,2>> height_keys)
+{
+    if (keys.empty()) return true; // Existing Projects are unchanged.
+    // Exact reviewed V03 run clock: 17 uniform phases, both curves periodic.
+    // No arbitrary lateral authoring, root-motion or widened displacement.
+    if (keys.size()!=17U || height_keys.size()!=keys.size() ||
+        !ValidMoveVisualRootYCurve(keys) || !ValidMoveVisualRootYCurve(height_keys)) return false;
+    for (std::size_t i=0;i<keys.size();++i)
+        if (keys[i][0]!=static_cast<float>(i)/16.F || keys[i][0]!=height_keys[i][0] ||
+            std::abs(keys[i][1])>.02F) return false;
+    return true;
+}
+
 float SampleMoveVisualRootYCurve(std::span<const std::array<float,2>> keys,float phase)
 {
     if (keys.empty()) return 0.F;
@@ -81,6 +96,8 @@ bool NativeCharacterMotion::InitializeLocomotion(const SkinnedCharacter& charact
     if (!std::isfinite(locomotion.move_speed_mps) || locomotion.move_speed_mps <= 0 ||
         !std::isfinite(locomotion.blend_seconds) || locomotion.blend_seconds <= 0 ||
         !ValidMoveVisualRootYCurve(locomotion.move_visual_root_y_curve) ||
+        !ValidReviewedMoveVisualRootXCurve(locomotion.reviewed_move_visual_root_x_curve,
+            locomotion.move_visual_root_y_curve) ||
         !ValidLocomotionTransitionBlend(locomotion.transition_blend)) return false;
     if (locomotion.walk_cycle_meters &&
         !(*locomotion.walk_cycle_meters>=CharacterLocomotion::min_walk_cycle_meters &&
@@ -100,6 +117,7 @@ bool NativeCharacterMotion::InitializeLocomotion(const SkinnedCharacter& charact
     backend_->transition_blend=locomotion.transition_blend;
     backend_->walk_cycle_meters=locomotion.walk_cycle_meters;
     backend_->move_visual_root_y_curve=locomotion.move_visual_root_y_curve;
+    backend_->reviewed_move_visual_root_x_curve=locomotion.reviewed_move_visual_root_x_curve;
     backend_->air_one_shot=locomotion.air_one_shot;
     return AdvanceLocomotion(0,0,true);
 }
@@ -268,6 +286,12 @@ bool NativeCharacterMotion::AdvanceLocomotion(float dt, float speed, bool ground
         const auto y=SampleMoveVisualRootYCurve(b.move_visual_root_y_curve,ratios[1])*b.weights[1];
         if (y!=0.F)
             for (auto& matrix:b.world) matrix[13]+=y;
+    }
+    if (!b.reviewed_move_visual_root_x_curve.empty())
+    {
+        const auto x=SampleMoveVisualRootYCurve(b.reviewed_move_visual_root_x_curve,ratios[1])*b.weights[1];
+        if (x!=0.F)
+            for (auto& matrix:b.world) matrix[12]+=x;
     }
     b.walk_pose = CharacterWalkPoseSample{ratios[1],b.weights[1],b.state};
     b.air_pose = CharacterAirPoseSample{ratios[2],b.weights[2],b.state};

@@ -945,7 +945,7 @@ std::optional<NativeEditSession> NativeEditSession::ConfigurePlayerLocomotion(
                 (transition_blend&&*transition_blend!=project_.character_locomotion->transition_blend)))
                 throw std::runtime_error("Clear the authored turn motion pair before changing its Idle/Move source, speed, or blend.");
 
-            if (!same_move && (current.contains("walk_cycle_meters") || current.contains("walk_support") || current.contains("move_visual_root_y_curve") || current.contains("move_visual_swing_arc")))
+            if (!same_move && (current.contains("walk_cycle_meters") || current.contains("walk_support") || current.contains("move_visual_root_y_curve") || current.contains("reviewed_move_visual_root_x_curve") || current.contains("move_visual_swing_arc")))
                 throw std::runtime_error(current.contains("move_visual_swing_arc") ?
                     "Clear the authored walk stride, foot contacts and visual height before replacing the Move clip. Also clear the Move swing arc." :
                     "Clear the authored walk stride, foot contacts and visual height before replacing the Move clip.");
@@ -3050,6 +3050,7 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureWalkCycleDistance(
                 const auto& verified=candidate.character_locomotion;
                 if (!candidate.character || !verified || verified->walk_cycle_meters!=meters ||
                     verified->move_visual_root_y_curve!=original->move_visual_root_y_curve ||
+                    verified->reviewed_move_visual_root_x_curve!=original->reviewed_move_visual_root_x_curve ||
                     verified->move_speed_mps!=original->move_speed_mps ||
                     verified->blend_seconds!=original->blend_seconds ||
                     candidate.character_pose_hz!=project_.character_pose_hz ||
@@ -3091,6 +3092,7 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureMoveVisualRootYCurv
             [&](const NativeProject& candidate,std::string& diagnostic) {
                 const auto& actual=candidate.character_locomotion;
                 if (!candidate.character || !actual || actual->move_visual_root_y_curve!=keys ||
+                    actual->reviewed_move_visual_root_x_curve!=original->reviewed_move_visual_root_x_curve ||
                     actual->walk_cycle_meters!=original->walk_cycle_meters ||
                     actual->move_speed_mps!=original->move_speed_mps ||
                     actual->blend_seconds!=original->blend_seconds ||
@@ -3147,6 +3149,7 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureMoveVisualSwingArc(
                     candidate.character_walk_support!=project_.character_walk_support ||
                     candidate.character_pose_hz!=project_.character_pose_hz ||
                     actual->move_visual_root_y_curve!=original->move_visual_root_y_curve ||
+                    actual->reviewed_move_visual_root_x_curve!=original->reviewed_move_visual_root_x_curve ||
                     actual->walk_cycle_meters!=original->walk_cycle_meters ||
                     actual->move_speed_mps!=original->move_speed_mps ||
                     actual->blend_seconds!=original->blend_seconds ||
@@ -3309,6 +3312,7 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureWalkSupport(
                     candidate.character_walk_support!=support ||
                     actual->walk_cycle_meters!=original->walk_cycle_meters ||
                     actual->move_visual_root_y_curve!=original->move_visual_root_y_curve ||
+                    actual->reviewed_move_visual_root_x_curve!=original->reviewed_move_visual_root_x_curve ||
                     actual->move_speed_mps!=original->move_speed_mps ||
                     actual->blend_seconds!=original->blend_seconds ||
                     candidate.character_pose_hz!=project_.character_pose_hz ||

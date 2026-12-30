@@ -72,6 +72,10 @@ struct CharacterLocomotion
     // Optional periodic authored model-space height; only the Move layer
     // uses this. It never changes Jolt's capsule, camera, or gameplay root.
     std::vector<std::array<float,2>> move_visual_root_y_curve;
+    // Versioned reviewed Move lateral curve, in character model +X meters.
+    // The signed Project loader binds it to the exact Move digest and both
+    // rolling sole contracts. Never a gameplay/world displacement.
+    std::vector<std::array<float,2>> reviewed_move_visual_root_x_curve;
     // Optional one-shot Air presentation: restart on takeoff, clamp, hold on landing blend.
     // Off by default for existing projects. It never feeds gameplay/physics.
     bool air_one_shot=false;
@@ -82,6 +86,8 @@ struct CharacterLocomotion
 };
 
 bool ValidMoveVisualRootYCurve(std::span<const std::array<float,2>> keys);
+bool ValidReviewedMoveVisualRootXCurve(std::span<const std::array<float,2>> keys,
+    std::span<const std::array<float,2>> height_keys);
 float SampleMoveVisualRootYCurve(std::span<const std::array<float,2>> keys,float phase);
 
 class NativeCharacterMotion

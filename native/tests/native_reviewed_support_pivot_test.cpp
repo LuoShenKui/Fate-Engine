@@ -33,6 +33,58 @@ ReviewedSupportContactPivot Pivot(bool r,std::string move)
     p.keys={{0,0},{.15625F,0},{.3125F,1},{.46875F,1},{.625F,1},{.78125F,2},{.9375F,2},{1,2}};
     return p;
 }
+const std::array<float,17> v03_heights{-.04F,-.058F,-.055F,-.0465F,-.038F,-.0325F,-.027F,-.005F,
+    -.04F,-.058F,-.055F,-.0465F,-.038F,-.0325F,-.027F,-.005F,-.04F};
+const std::array<float,17> v03_laterals{.018F,.02F,.018F,.014F,.01F,.005F,0.F,-.006F,
+    -.018F,-.02F,-.018F,-.014F,-.01F,-.005F,0.F,.006F,.018F};
+std::vector<std::array<float,2>> Curve(const std::array<float,17>& values)
+{
+    std::vector<std::array<float,2>> result;
+    for(std::size_t i=0;i<values.size();++i)result.push_back({float(i)/16.F,values[i]});
+    return result;
+}
+void CheckReviewedLateral(const SkinnedCharacter& rig,CharacterLocomotion locomotion)
+{
+    locomotion.move_visual_root_y_curve=Curve(v03_heights);
+    locomotion.reviewed_move_visual_root_x_curve.clear();
+    auto proposed=locomotion;proposed.reviewed_move_visual_root_x_curve=Curve(v03_laterals);
+    NativeCharacterMotion ordinary,reviewed;
+    Require(ordinary.InitializeLocomotion(rig,locomotion)&&reviewed.InitializeLocomotion(rig,proposed),
+        "actual Ozz reviewed lateral initialization");
+    unsigned nonzero=0,held=0;std::vector<CharacterMatrix> exposed;
+    for(unsigned frame=0;frame<200;++frame)
+    {
+        const bool grounded=!(frame>=80&&frame<90);
+        const float speed=(frame>=15&&frame<125)||(frame>=150&&frame<190)?locomotion.move_speed_mps:0.F;
+        Require(ordinary.AdvanceLocomotion(1.F/60.F,speed,grounded)&&reviewed.AdvanceLocomotion(1.F/60.F,speed,grounded),
+            "actual Ozz lateral frame");
+        const auto a=ordinary.WalkPoseSample(),b=reviewed.WalkPoseSample();
+        Require(a&&b&&a->phase==b->phase&&a->weight==b->weight&&a->state==b->state&&ordinary.State()==reviewed.State()&&
+            ordinary.BlendWeights()==reviewed.BlendWeights(),"visual lateral cannot change logical clock/blend/state");
+        const float x=SampleMoveVisualRootYCurve(proposed.reviewed_move_visual_root_x_curve,b->phase)*b->weight;
+        nonzero+=std::abs(x)>.001F;
+        const auto old=ordinary.WorldPose(),next=reviewed.WorldPose();
+        Require(old.size()==next.size()&&!old.empty(),"actual Ozz lateral matrix count");
+        for(std::size_t i=0;i<old.size();++i)
+        {
+            auto expected=old[i];if(x!=0.F)expected[12]+=x;
+            Require(expected==next[i],"actual Ozz lateral changes only model-X translation; all other bytes exact");
+        }
+        // Isolated 60/12 sample-hold control; NOT native session/physical closure.
+        if(frame%5U==0)exposed.assign(next.begin(),next.end());
+        else {Require(!exposed.empty(),"held exposure exists");++held;}
+    }
+    Require(nonzero>50&&held==160,"actual meaningful Ozz reviewed lateral samples");
+    auto invalid=proposed;invalid.reviewed_move_visual_root_x_curve[1][1]=.021F;
+    Require(!reviewed.InitializeLocomotion(rig,invalid),"reject lateral beyond 20mm");
+    invalid=proposed;invalid.reviewed_move_visual_root_x_curve.back()[1]=.01F;
+    Require(!reviewed.InitializeLocomotion(rig,invalid),"reject nonperiodic lateral");
+    invalid=proposed;invalid.reviewed_move_visual_root_x_curve[1][0]=.03F;
+    Require(!reviewed.InitializeLocomotion(rig,invalid),"reject different lateral clock");
+    invalid=proposed;invalid.move_visual_root_y_curve.clear();
+    Require(!reviewed.InitializeLocomotion(rig,invalid),"reject missing height clock");
+    std::cout<<"Actual Ozz 200 samples, lateral-only matrix equivalence and invalid profiles PASS\n";
+}
 void CheckMath(const ReviewedSupportContactPivot& pivot)
 {
     Require(ValidReviewedSupportContactPivot(pivot),"actual reviewed phase/landmarks");
@@ -254,6 +306,29 @@ void CheckAsset(const std::filesystem::path& path)
     Require(!verify(malformed),"full loader rejects stale signed Move");
     malformed=proposed;malformed["character"]["locomotion"]["walk_support"]["left"]["max_correction_m"]=.1;
     Require(!verify(malformed),"full loader rejects increased reviewed correction cap");
+    auto lateral=proposed;
+    auto& m=lateral["character"]["locomotion"];
+    m["move_visual_root_y_curve"]=Curve(v03_heights);
+    m["reviewed_move_visual_root_x_curve"]={{"version",1},{"move_sha256",digest},{"keys",Curve(v03_laterals)}};
+    const auto loaded_lateral=verify(lateral);
+    Require(loaded_lateral&&loaded_lateral->character_locomotion&&
+        loaded_lateral->character_locomotion->reviewed_move_visual_root_x_curve==Curve(v03_laterals),
+        "actual signed Project parser accepts explicit lateral profile with both rolling contracts");
+    CheckReviewedLateral(*loaded_lateral->character,*loaded_lateral->character_locomotion);
+    for(unsigned invalid=0;invalid<7;++invalid)
+    {
+        auto bad=lateral;auto& modes=bad["character"]["locomotion"];
+        auto& profile=modes["reviewed_move_visual_root_x_curve"];
+        if(invalid==0)profile["move_sha256"]=std::string(64,'0');
+        else if(invalid==1)profile["version"]=2;
+        else if(invalid==2)profile["keys"][1][1]=.021;
+        else if(invalid==3)profile["keys"][1][0]=.03;
+        else if(invalid==4)profile["keys"][16][1]=0;
+        else if(invalid==5)modes.erase("walk_support");
+        else modes.erase("move_visual_root_y_curve");
+        Require(!verify(bad),"reject malformed/unbound reviewed lateral profile in actual Project");
+    }
+
     Require(Read(path)==original_bytes,"in-memory parser tests must not modify fixture");
     std::cout<<"Real native Project in-memory reviewed schema positive and negative cases PASS; original descriptor exact\n";
 #endif
@@ -266,6 +341,13 @@ int main(int argc,char** argv)
         Require(argc==1||argc==2,"optional signed actual diagnostic Project");
         const auto p=Pivot(false,std::string(64,'0'));
         CheckMath(p);CheckHeld(p);
+        // Default CPU test also exercises actual Ozz sampling. The signed
+        // Project fixture below repeats this test against all actual V03 joints.
+        SkinnedCharacter rig;rig.bind_local={At(0,0,0),At(.1F,.3F,0)};
+        rig.node_parents={std::nullopt,0U};
+        const CharacterMotionClip still{.66666665F,{{0,{{0,{0,0,0,1}},{.66666665F,{0,0,0,1}}}}}};
+        CharacterLocomotion loc{};loc.clips={still,still,still};loc.move_speed_mps=1.875F;loc.blend_seconds=.12F;
+        loc.walk_cycle_meters=1.25F;CheckReviewedLateral(rig,loc);
         if(argc==2)CheckAsset(std::filesystem::u8path(argv[1]));
         return 0;
     }

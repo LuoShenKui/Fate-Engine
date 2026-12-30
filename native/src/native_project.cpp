@@ -2125,6 +2125,33 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
                         throw std::runtime_error("Walk support chains must not overlap.");
                     result.character_walk_support=chains;
                 }
+                if (modes.contains("reviewed_move_visual_root_x_curve"))
+                {
+                    const auto& profile=modes.at("reviewed_move_visual_root_x_curve");
+                    // Reviewed model-space displacement, not an alternative
+                    // player/root-motion controller. Both signed sole profiles
+                    // must refer to the same Move; older or routed clips cannot opt in.
+                    if (!result.character_binds_player || !result.character_walk_support ||
+                        !(*result.character_walk_support)[0].contact_pivot ||
+                        !(*result.character_walk_support)[1].contact_pivot ||
+                        !locomotion->walk_cycle_meters || result.character_pose_hz!=12 ||
+                        result.character_pose_hz_by_state ||
+                        !profile.is_object() || profile.size()!=3U ||
+                        !profile.at("version").is_number_integer() || profile.at("version")!=1 ||
+                        !profile.at("move_sha256").is_string() ||
+                        profile.at("move_sha256")!=modes.at("move").at("sha256") ||
+                        !profile.at("keys").is_array() || profile.at("keys").size()!=17U)
+                        throw std::runtime_error("Reviewed visual lateral root requires the exact Move, both rolling sole contracts, calibrated fixed 12Hz player and 17 keys.");
+                    for (const auto& key:profile.at("keys"))
+                    {
+                        if (!key.is_array() || key.size()!=2U || !key[0].is_number() || !key[1].is_number())
+                            throw std::runtime_error("Reviewed visual lateral root expects numeric [phase,meters].");
+                        locomotion->reviewed_move_visual_root_x_curve.push_back({key[0].get<float>(),key[1].get<float>()});
+                    }
+                    if (!ValidReviewedMoveVisualRootXCurve(locomotion->reviewed_move_visual_root_x_curve,
+                        locomotion->move_visual_root_y_curve))
+                        throw std::runtime_error("Reviewed visual lateral root needs matching 17 phase height keys, periodic endpoints and at most 20mm model-X displacement.");
+                }
                 if (modes.contains("move_visual_swing_arc"))
                 {
                     const auto& style=modes.at("move_visual_swing_arc");
