@@ -19,6 +19,50 @@ int main(int argc,char** argv)
 {
     try
     {
+        if(argc==3&&std::string_view(argv[2])=="--actions")
+        {
+            std::string error;auto edit=NativeEditSession::Open(argv[1],error);
+            Require(edit&&edit->Project().bricks.size()==2&&edit->Project().bricks[1].door_instance_id=="side_door","explicit stable Door ID");
+            auto installed=edit->InstallTriggerZoneBrick(error);Require(bool(installed),"install TriggerZone");
+            edit=std::move(installed);
+            const fs::path recipe=fs::path(argv[1]).parent_path()/"navigation.recipe.json";
+            const auto prior=ReadNativeSourceFile(recipe);
+            NativeTriggerZone zone{"zone_ui",{.5F,1.F,.45F},true};
+            const std::array<float,3> center{5.25F,.5F,1.35F};
+            Require(edit->AddTriggerZone(zone,center,error)&&edit->Save(error),"save unbound zone");
+            const auto unbound=ReadNativeSourceFile(recipe);
+            zone.enter_door="missing";
+            Require(!edit->ConfigureSelectedTriggerZone(zone,center,error)&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==unbound,"missing target no write");
+            zone.enter_door="side_door";zone.leave_door="side_door";
+            Require(edit->ConfigureSelectedTriggerZone(zone,center,error)&&edit->IsDirty()&&ReadNativeSourceFile(recipe)==unbound,"link-only draft");
+            Require(edit->Undo()&&!edit->IsDirty()&&edit->Project().bricks[2].trigger_zone->enter_door.empty(),"link-only undo");
+            Require(edit->Redo()&&edit->IsDirty()&&edit->Project().bricks[2].trigger_zone->leave_door=="side_door","link-only redo");
+            Require(edit->Save(error)&&!edit->IsDirty(),"atomic link save");
+            const auto saved=ReadNativeSourceFile(recipe);
+            auto valid=json::parse(saved);
+            Require(valid.at("steps").at(0)==json::parse(prior).at("steps").at(0)&&
+                valid.at("steps").at(1)==json::parse(prior).at("steps").at(1),"door templates unchanged");
+            Require(valid.at("params").at("event_links").size()==2,"existing Recipe event_links serialization");
+            auto cold=NativeEditSession::Open(argv[1],error);
+            Require(cold&&cold->Project().bricks[2].trigger_zone->enter_door=="side_door"&&
+                cold->Project().bricks[2].trigger_zone->leave_door=="side_door","cold bindings");
+            for(int bad=0;bad<5;++bad)
+            {
+                auto fixture=valid;
+                auto& links=fixture["params"]["event_links"];
+                if(bad==0)links.push_back(links.at(0));
+                if(bad==1)links[0]["action"]="Unlock";
+                if(bad==2)links[0]["to"]="missing";
+                if(bad==3)links[0]["from"]="side_door";
+                if(bad==4)fixture["steps"][0]["instance_id"]="side_door";
+                Write(recipe,fixture.dump());
+                Require(!NativeEditSession::Open(argv[1],error),"invalid action graph accepted");
+            }
+            Write(recipe,saved);
+            Require(bool(NativeEditSession::Open(argv[1],error)),"restored valid graph");
+            std::cout<<"Explicit stable Door binding, link-only Apply/Undo/Redo, signed Save and cold reopen, five invalid graph rejections PASS\n";
+            return 0;
+        }
         Require(argc==2,"project required");
         std::string error;
         auto edit=NativeEditSession::Open(argv[1],error);

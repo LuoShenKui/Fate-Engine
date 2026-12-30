@@ -3,6 +3,7 @@
 #include "app_paths.h"
 #include "native_project.h"
 #include "physics_world.h"
+#include "door_pose.h"
 
 #include <SDL3/SDL.h>
 #include <picosha2.h>
@@ -30,8 +31,29 @@ json TriggerLayout(const NativeProject& project)
         if(brick.trigger_zone)
         {
             const auto& trigger=*brick.trigger_zone;
-            triggers.push_back({{"id",trigger.instance_id},{"center",brick.position},
-                {"half_extents",trigger.half_extents},{"enabled",trigger.enabled}});
+            json row={{"id",trigger.instance_id},{"center",brick.position},
+                {"half_extents",trigger.half_extents},{"enabled",trigger.enabled}};
+            auto links=json::array();
+            for(const auto& [event,target]:std::array<std::pair<const char*,std::string>,2>{{
+                {"OnEnter",trigger.enter_door},{"OnLeave",trigger.leave_door}}})
+            {
+                if(target.empty())continue;
+                std::size_t index=0;
+                for(const auto& door:project.bricks)
+                {
+                    if(!door.locked)continue;
+                    if(door.door_instance_id==target)
+                    {
+                        auto center=door.position;center[0]+=door_half_size[0];
+                        links.push_back({{"event",event},{"action","Interact"},{"door",index},
+                            {"door_id",target},{"interaction_center",center}});
+                        break;
+                    }
+                    ++index;
+                }
+            }
+            if(!links.empty())row["links"]=std::move(links);
+            triggers.push_back(std::move(row));
         }
     return triggers;
 }
@@ -42,7 +64,8 @@ bool InitialTriggerSnapshot(const json& snapshot,const NativeProject& project)
     if(layout.empty())return true;
     try
     {
-        if(snapshot.at("version")!=2||snapshot.at("recipe")!=project.recipe_id||
+        const bool bound=std::ranges::any_of(layout,[](const auto& row){return row.contains("links");});
+        if(snapshot.at("version")!=(bound?3:2)||snapshot.at("recipe")!=project.recipe_id||
             !snapshot.at("trigger_zones").is_array()||snapshot.at("trigger_zones").size()!=layout.size())return false;
         for(std::size_t i=0;i<layout.size();++i)
         {
@@ -52,10 +75,22 @@ bool InitialTriggerSnapshot(const json& snapshot,const NativeProject& project)
             const auto& state=actual.at("state");
             // Rust serializes f32 using its shortest decimal; compare the
             // actual declared meter values in the shared float representation.
-            if(config.size()!=4||config.at("id")!=expected.at("id")||config.at("enabled")!=expected.at("enabled")||
+            if(config.size()!=expected.size()||config.at("id")!=expected.at("id")||config.at("enabled")!=expected.at("enabled")||
                 config.at("center").get<std::array<float,3>>()!=expected.at("center").get<std::array<float,3>>()||
                 config.at("half_extents").get<std::array<float,3>>()!=expected.at("half_extents").get<std::array<float,3>>()||
                 state!=json{{"enabled",expected.at("enabled")},{"occupied",false},{"has_bounds",true}})return false;
+            if(expected.contains("links"))
+            {
+                const auto& a=config.at("links");const auto& e=expected.at("links");
+                if(!a.is_array()||a.size()!=e.size())return false;
+                for(std::size_t j=0;j<e.size();++j)
+                {
+                    auto saved=a.at(j),authored=e.at(j);
+                    if(saved.at("interaction_center").get<std::array<float,3>>()!=authored.at("interaction_center").get<std::array<float,3>>())return false;
+                    saved.erase("interaction_center");authored.erase("interaction_center");
+                    if(saved!=authored)return false;
+                }
+            }
         }
         return true;
     }
@@ -164,7 +199,8 @@ bool WorldKernel::Start(const NativeProject& project)
         if(!project.player_spawn||project.empty_scene)return false;
         // Bind the native save layout to the exact authored trigger geometry
         // and enabled default; unchanged door-only hashes keep their old bytes.
-        layout["trigger_zone_schema"]="fate.world.trigger-layout.v1";
+        const bool bound=std::ranges::any_of(trigger_layout,[](const auto& row){return row.contains("links");});
+        layout["trigger_zone_schema"]=bound?"fate.world.trigger-layout.v2":"fate.world.trigger-layout.v1";
         layout["trigger_zones"]=trigger_layout;
         initialize["trigger_zones"]=std::move(trigger_layout);
     }

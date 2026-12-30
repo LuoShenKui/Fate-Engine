@@ -1,0 +1,14 @@
+Actual Rust test suite: 30 passed, one preexisting ignored. Actual old/new
+release kernel response bytes identical for Door-only v1 (842 bytes,
+SHA256 ddd27a048a43d58f8408210e8bb84af2e47373e30b815a60d1247a641a891d0d)
+and trigger-only v2 (1832 bytes, SHA256
+43ea940b2261678679419a86a5d08bae113e5d5f6d7180e3afdacb024162ab8b).
+Actual source-matched configured CMake C++ syntax pass for Project loader,
+Recipe save, editor workspace/session, native session/world kernel and
+CPU/editor tests; raw syntax log SHA256
+1da34f28c11aa09b69aa726146eb9cbfbd800e84927aa810bbf3ced0ced8992d.
+
+The new native full link, actual signed scene player/relocated package and
+real editor action-link click gate are pending. This is not a native
+functional or production acceptance claim. Current integrated candidate
+build remains pinned to the preceding source.

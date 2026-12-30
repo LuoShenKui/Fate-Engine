@@ -4503,6 +4503,7 @@ void EditorWorkspace::FillTriggerDraft(const ProjectBrick& brick,std::size_t ste
     trigger_draft_.position=brick.position;
     trigger_draft_.half_extents=zone.half_extents;
     trigger_draft_.enabled=zone.enabled;
+    trigger_draft_.enter_door=zone.enter_door;trigger_draft_.leave_door=zone.leave_door;
 }
 
 void EditorWorkspace::DrawTriggerInspector()
@@ -4517,7 +4518,8 @@ void EditorWorkspace::DrawTriggerInspector()
         const auto& committed=trigger_draft_.committed;
         if(trigger_draft_.step!=step||!committed||!committed->trigger_zone||committed->position!=brick.position||
             committed->trigger_zone->instance_id!=zone.instance_id||
-            committed->trigger_zone->half_extents!=zone.half_extents||committed->trigger_zone->enabled!=zone.enabled)
+            committed->trigger_zone->half_extents!=zone.half_extents||committed->trigger_zone->enabled!=zone.enabled||
+            committed->trigger_zone->enter_door!=zone.enter_door||committed->trigger_zone->leave_door!=zone.leave_door)
             FillTriggerDraft(brick,*step);
     }
     auto& draft=trigger_draft_;
@@ -4527,10 +4529,28 @@ void EditorWorkspace::DrawTriggerInspector()
     ImGui::InputFloat3("Trigger center (m)",draft.position.data(),"%.2f");
     ImGui::InputFloat3("Trigger half extents (m)",draft.half_extents.data(),"%.2f");
     ImGui::Checkbox("Trigger enabled",&draft.enabled);
+    const auto select_door=[&](const char* label,std::string& target)
+    {
+        if(ImGui::BeginCombo(label,target.empty()?"None":target.c_str()))
+        {
+            if(ImGui::Selectable("None",target.empty()))target.clear();
+            for(const auto& door:project.bricks)
+                if(door.locked&&!door.door_instance_id.empty()&&
+                    ImGui::Selectable(door.door_instance_id.c_str(),target==door.door_instance_id))
+                    target=door.door_instance_id;
+            ImGui::EndCombo();
+        }
+    };
+    if(std::ranges::any_of(project.bricks,[](const auto& b){return b.locked&&!b.door_instance_id.empty();}))
+    {
+        select_door("OnEnter: Interact",draft.enter_door);
+        select_door("OnLeave: Interact",draft.leave_door);
+        ImGui::TextWrapped("Uses ordinary Door interaction: locked and out-of-range actions are denied.");
+    }
     ImGui::TextWrapped("Apply validates and commits the Recipe draft. Save writes it to disk.");
     if(ImGui::Button("Apply trigger draft"))
     {
-        const NativeTriggerZone zone{draft.id.data(),draft.half_extents,draft.enabled};
+        const NativeTriggerZone zone{draft.id.data(),draft.half_extents,draft.enabled,draft.enter_door,draft.leave_door};
         std::string error;
         const bool changed=draft.adding?edit_.AddTriggerZone(zone,draft.position,error):
             edit_.ConfigureSelectedTriggerZone(zone,draft.position,error);

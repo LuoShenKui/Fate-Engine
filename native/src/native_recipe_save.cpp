@@ -3770,7 +3770,12 @@ bool NativeEditSession::CaptureStepTemplates(std::string& error)
         const auto& steps=recipe.at("steps");
         if (steps.size()!=project_.bricks.size()) throw std::runtime_error("Recipe step count changed during open");
         for (std::size_t i=0;i<steps.size();++i)
-            step_templates_.push_back({steps.at(i).dump(),project_.bricks[i].position});
+        {
+            StepTemplate entry{steps.at(i).dump(),project_.bricks[i].position};
+            if(const auto& z=project_.bricks[i].trigger_zone)
+            {entry.enter_door=z->enter_door;entry.leave_door=z->leave_door;}
+            step_templates_.push_back(std::move(entry));
+        }
         persisted_templates_=step_templates_;
         return true;
     }
@@ -3900,6 +3905,20 @@ std::optional<NativeEditSession> NativeEditSession::InstallTriggerZoneBrick(
 
 namespace
 {
+void WriteTriggerEventLinks(nlohmann::ordered_json& recipe,const auto& templates)
+{
+    auto links=nlohmann::ordered_json::array();
+    for(std::size_t i=0;i<templates.size();++i)
+    {
+        for(const auto& [edge,target]:std::array<std::pair<const char*,std::string>,2>{{
+            {"OnEnter",templates[i].enter_door},{"OnLeave",templates[i].leave_door}}})
+            if(!target.empty())
+                links.push_back({{"from",recipe.at("steps").at(i).at("instance_id")},
+                    {"to",target},{"event",edge},{"action","Interact"}});
+    }
+    if(!links.empty()||(recipe.contains("params")&&recipe.at("params").is_object()&&recipe.at("params").contains("event_links")))
+        recipe["params"]["event_links"]=std::move(links);
+}
 nlohmann::ordered_json TriggerRecipeStep(const NativeTriggerZone& zone,const std::array<float,3>& position)
 {
     return {{"brick","fate.trigger_zone.basic"},{"instance_id",zone.instance_id},
@@ -3927,6 +3946,7 @@ std::optional<NativeProject> NativeEditSession::ValidateTriggerSteps(
                 entry["position_meters"]=positions[i];
             recipe["steps"].push_back(std::move(entry));
         }
+        WriteTriggerEventLinks(recipe,templates);
         recipe["player_spawn_meters"]=*project_.player_spawn;
         auto validated=ValidateNativeProjectRecipe(*source_,recipe.dump(),error);
         if(validated&&validated->scene_runtime_sha256!=project_.scene_runtime_sha256)
@@ -3940,7 +3960,7 @@ bool NativeEditSession::AddTriggerZone(const NativeTriggerZone& zone,const std::
 {
     if(step_templates_.size()!=project_.bricks.size()){error="Recipe history out of sync.";return false;}
     auto next=step_templates_;
-    StepTemplate authored{TriggerRecipeStep(zone,position).dump(),position};
+    StepTemplate authored{TriggerRecipeStep(zone,position).dump(),position,false,zone.enter_door,zone.leave_door};
     next.push_back(authored);
     std::vector<std::array<float,3>> positions;
     for(const auto& b:project_.bricks)positions.push_back(b.position);
@@ -3955,10 +3975,11 @@ bool NativeEditSession::ConfigureSelectedTriggerZone(const NativeTriggerZone& zo
     if(!selected_||*selected_>=project_.bricks.size()||step_templates_.size()!=project_.bricks.size()||
         !project_.bricks[*selected_].trigger_zone){error="Select a TriggerZone first.";return false;}
     const auto step=*selected_;const auto& current=project_.bricks[step];const auto& original=*current.trigger_zone;
-    if(zone.instance_id==original.instance_id&&zone.half_extents==original.half_extents&&zone.enabled==original.enabled&&position==current.position)
+    if(zone.instance_id==original.instance_id&&zone.half_extents==original.half_extents&&zone.enabled==original.enabled&&zone.enter_door==original.enter_door&&
+        zone.leave_door==original.leave_door&&position==current.position)
     {error="TriggerZone is unchanged.";return false;}
     auto next=step_templates_;
-    StepTemplate authored{TriggerRecipeStep(zone,position).dump(),position};
+    StepTemplate authored{TriggerRecipeStep(zone,position).dump(),position,false,zone.enter_door,zone.leave_door};
     next[step]=authored;
     std::vector<std::array<float,3>> positions;
     for(const auto& b:project_.bricks)positions.push_back(b.position);
@@ -4238,6 +4259,7 @@ bool NativeEditSession::Save(std::string& error)
             steps.push_back(std::move(entry));
             saved_positions.push_back(position);
         }
+        WriteTriggerEventLinks(recipe,step_templates_);
         auto saved_actor_lights = project_.actor_key_light_overrides;
         if (saved_actor_lights != persisted_actor_lights_)
         {

@@ -103,6 +103,7 @@ private:
         std::array<char,65> id{};
         std::array<float,3> position{},half_extents{.5F,1.F,.5F};
         bool enabled=true,adding=false;
+        std::string enter_door,leave_door;
         std::optional<std::size_t> step;
         std::optional<ProjectBrick> committed;
     };

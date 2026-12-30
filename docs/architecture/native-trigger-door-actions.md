@@ -1,0 +1,46 @@
+# Native Recipe TriggerZone → Door interaction
+
+The existing Recipe workflow graph uses `params.event_links` with `from` and `to`
+instance IDs (see `editor/app/src/workflow/graph-validation.ts`). Native implements
+only an acyclic subset with explicit edge and action names:
+
+```json
+{
+  "params": {
+    "event_links": [
+      {"from":"entry_zone","to":"side_door","event":"OnEnter","action":"Interact"},
+      {"from":"entry_zone","to":"side_door","event":"OnLeave","action":"Interact"}
+    ]
+  }
+}
+```
+
+The Door's existing signed Brick step must explicitly contain
+`"instance_id":"side_door"`. Anonymous legacy Doors remain ordinary interactive
+Doors but are not eligible targets; no ordinal guessing or silent ID rewrite.
+All explicit Brick IDs must be unique. Source must be a signed TriggerZone,
+target a signed Door, one action per edge, at most 128 links. Unsupported
+actions, unknown endpoints, wrong types and any reverse/cyclic links are
+rejected. The native Trigger Inspector can select explicit existing Door IDs.
+The normal Apply/Undo/Redo/Save uses the same verified Recipe loader and atomic
+save; no changes are made to either Brick manifest. Door IDs are presently
+authored through the Recipe, not a separate GUI identity editor.
+
+The Rust world config receives the resolved Door index, stable ID and exact
+interaction center (closed hinge plus half width). The kernel samples actual
+Jolt player feet, executes in fixed-sample/Recipe order, and invokes the existing
+DoorBrick::interact method as player. It does not unlock, override state or
+invent remote authorization. Disabled Door, locked Door and distance >1.5m all
+deny via ordinary OnDenied; disabled zones publish no edges. Occupancy hold
+publishes neither repeated edge nor action. Successful interactions toggle;
+OnEnter/OnLeave is not an automatic open/close semantic. Native applies action
+results using the existing Door collider, renderer, audio and use-feedback
+path. Physics still samples up to four fixed substeps per host frame; resulting
+Door poses are applied before presentation, not midway through that batch.
+
+Existing no-trigger snapshots stay v1; unbound TriggerZone snapshots stay v2;
+bound snapshots are v3 with resolved link layout in each config. Layout hashes
+and Rust restore validation reject altered binding/geometry. Cold restore
+preserves occupancy and Door state without replaying a held action. Old kernels
+cannot silently accept a new bound layout. This is not a general scripting
+engine, NPC trigger system, arbitrary state mutation or visual acceptance.

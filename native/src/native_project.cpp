@@ -494,6 +494,14 @@ ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path
     }
     if (brick.id == "fate.door.basic")
     {
+        if(step.contains("instance_id"))
+        {
+            const auto id=step.at("instance_id").get<std::string>();
+            if(id.empty()||id.size()>64||!std::ranges::all_of(id,[](unsigned char ch){
+                return (ch>='a'&&ch<='z')||(ch>='0'&&ch<='9')||ch=='_'||ch=='-';
+            }))throw std::runtime_error(selector+": invalid Door instance_id");
+            brick.door_instance_id=id;
+        }
         if (!std::ranges::all_of(params.items(), [](const auto& item) { return item.key() == "locked"; }))
         {
             throw std::runtime_error(selector + ": only the locked parameter is supported");
@@ -2678,14 +2686,44 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
             if (!settings.Valid()) throw std::runtime_error("Recipe follow_camera settings outside supported bounds.");
             result.follow_camera=settings;
         }
-        std::set<std::string> trigger_ids;
+        std::set<std::string> trigger_ids, instance_ids;
         for (const auto& step : recipe.at("steps"))
         {
             auto brick=LoadBrick(step,lockfile.at("packages"),lockfile_path,gate);
             if(brick.trigger_zone&&(!result.player_spawn||result.empty_scene||
                 !trigger_ids.insert(brick.trigger_zone->instance_id).second||trigger_ids.size()>64))
                 throw std::runtime_error("Trigger zones require a player spawn, at most 64 unique IDs, and a scene.");
+            const auto id=brick.trigger_zone?brick.trigger_zone->instance_id:brick.door_instance_id;
+            if(!id.empty()&&!instance_ids.insert(id).second)
+                throw std::runtime_error("Duplicate explicit Recipe Brick instance_id: "+id);
             result.bricks.push_back(std::move(brick));
+        }
+        // Same event_links container and from/to endpoint vocabulary as the
+        // existing Recipe graph validator. Native supports only this acyclic,
+        // explicit TriggerZone edge -> Door Interact subset.
+        if(recipe.contains("params")&&recipe.at("params").is_object()&&recipe.at("params").contains("event_links"))
+        {
+            const auto& links=recipe.at("params").at("event_links");
+            if(!links.is_array()||links.size()>128)
+                throw std::runtime_error("Recipe params.event_links must be a bounded array");
+            for(const auto& link:links)
+            {
+                if(!link.is_object()||link.size()!=4||!link.contains("from")||!link.contains("to")||
+                    !link.contains("event")||!link.contains("action")||link.at("action")!="Interact")
+                    throw std::runtime_error("Unsupported native Recipe event link");
+                const auto from=link.at("from").get<std::string>(),to=link.at("to").get<std::string>();
+                auto source=std::ranges::find_if(result.bricks,[&](const auto& b){
+                    return b.trigger_zone&&b.trigger_zone->instance_id==from;});
+                const auto target=std::ranges::find_if(result.bricks,[&](const auto& b){
+                    return b.locked&&!b.door_instance_id.empty()&&b.door_instance_id==to;});
+                if(source==result.bricks.end()||target==result.bricks.end()||
+                    (link.at("event")!="OnEnter"&&link.at("event")!="OnLeave")||
+                    !std::ranges::all_of(target->position,[](float v){return std::abs(v)<=100000.F;}))
+                    throw std::runtime_error("Invalid native event link source, target, or edge");
+                auto& binding=link.at("event")=="OnEnter"?source->trigger_zone->enter_door:source->trigger_zone->leave_door;
+                if(!binding.empty())throw std::runtime_error("Duplicate native TriggerZone edge action");
+                binding=to;
+            }
         }
 
         if (project.contains("character") &&

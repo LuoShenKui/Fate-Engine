@@ -30,6 +30,25 @@ enum Request {
     },
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+enum TriggerEdge { OnEnter, OnLeave }
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+enum TriggerAction { Interact }
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct TriggerDoorLink {
+    event: TriggerEdge,
+    action: TriggerAction,
+    door: usize,
+    door_id: String,
+    interaction_center: [f32; 3],
+}
+
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 &&
+        id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_' || c == b'-')
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct TriggerZoneConfig {
@@ -37,12 +56,13 @@ struct TriggerZoneConfig {
     center: [f32; 3],
     half_extents: [f32; 3],
     enabled: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    links: Vec<TriggerDoorLink>,
 }
 
 impl TriggerZoneConfig {
     fn valid(&self) -> bool {
-        !self.id.is_empty() && self.id.len() <= 64 &&
-            self.id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_' || c == b'-') &&
+        valid_id(&self.id) &&
             self.center.iter().all(|x| x.is_finite() && x.abs() <= 100000.0) &&
             self.half_extents.iter().all(|x| x.is_finite() && *x >= 0.05 && *x <= 1000.0)
     }
@@ -90,6 +110,12 @@ fn create_door(index: usize, state: DoorState) -> DoorBrick {
 }
 
 impl Session {
+    fn snapshot_version(&self) -> u32 {
+        if self.trigger_zones.is_empty() { 1 }
+        else if self.trigger_zones.iter().any(|(z,_)| !z.links.is_empty()) { 3 }
+        else { 2 }
+    }
+
     fn dispatch(&mut self, request: Request) -> Result<Value, &'static str> {
         if self.recipe.is_empty() && !matches!(request, Request::Initialize { .. }) {
             return Err("initialize the kernel first");
@@ -102,6 +128,21 @@ impl Session {
                 let mut ids = std::collections::HashSet::new();
                 if trigger_zones.len() > 64 || !trigger_zones.iter().all(|z| z.valid() && ids.insert(&z.id)) {
                     return Err("invalid or duplicate trigger zone layout");
+                }
+                let mut targets = std::collections::HashMap::new();
+                let mut target_ids = std::collections::HashMap::new();
+                for z in &trigger_zones {
+                    let mut edges = std::collections::HashSet::new();
+                    for link in &z.links {
+                        if link.door >= doors.len() || !valid_id(&link.door_id) ||
+                            ids.contains(&link.door_id) || !edges.insert(&link.event) ||
+                            !link.interaction_center.iter().all(|v| v.is_finite() && v.abs() <= 100001.0) ||
+                            targets.insert(link.door, (&link.door_id, link.interaction_center))
+                                .is_some_and(|old| old != (&link.door_id, link.interaction_center)) ||
+                            target_ids.insert(&link.door_id, link.door).is_some_and(|old| old != link.door) {
+                            return Err("invalid or duplicate trigger door binding");
+                        }
+                    }
                 }
                 self.recipe = recipe;
                 self.trigger_zones = trigger_zones.into_iter().map(|config| {
@@ -134,14 +175,27 @@ impl Session {
                     return Err("invalid trigger zone sample batch");
                 }
                 let mut edges = Vec::new();
+                let mut actions = Vec::new();
+                let bound = self.snapshot_version() == 3;
                 for (index, feet) in samples.into_iter().enumerate() {
                     for (config, brick) in &mut self.trigger_zones {
                         if let Some(event) = brick.sample_player_occupancy(config.contains(feet)) {
                             edges.push(json!({"id": config.id, "sample": index, "occupied": brick.state.occupied, "event": event}));
+                            let edge = if brick.state.occupied { TriggerEdge::OnEnter } else { TriggerEdge::OnLeave };
+                            for link in config.links.iter().filter(|l| l.event == edge) {
+                                let door = &mut self.doors[link.door];
+                                let distance = (0..3).map(|i| (feet[i] - link.interaction_center[i]).powi(2)).sum::<f32>().sqrt();
+                                door.scene.update_actor_distance(distance);
+                                let result = door.interact(InteractInput { actor_id: "player".into() });
+                                actions.push(json!({"ok":true,"source":config.id,"edge":edge,"sample":index,
+                                    "target":link.door_id,"door":link.door,"event":result,"state":door.state}));
+                            }
                         }
                     }
                 }
-                Ok(json!({"ok": true, "events": edges}))
+                let mut reply = json!({"ok": true, "events": edges});
+                if bound { reply["actions"] = json!(actions); }
+                Ok(reply)
             }
             Request::Interact {
                 door,
@@ -165,7 +219,7 @@ impl Session {
             Request::Snapshot => Ok(json!({
                 "ok": true,
                 "snapshot": Snapshot {
-                    version: if self.trigger_zones.is_empty() { 1 } else { 2 },
+                    version: self.snapshot_version(),
                     recipe: self.recipe.clone(),
                     doors: self.doors.iter().map(|door| door.state.clone()).collect(),
                     trigger_zones: self.trigger_zones.iter().map(|(config, brick)| TriggerZoneSnapshot {
@@ -174,7 +228,7 @@ impl Session {
                 }
             })),
             Request::Restore { snapshot } => {
-                if snapshot.version != (if self.trigger_zones.is_empty() { 1 } else { 2 })
+                if snapshot.version != self.snapshot_version()
                     || snapshot.recipe != self.recipe
                     || snapshot.doors.len() != self.doors.len()
                     || snapshot.trigger_zones.len() != self.trigger_zones.len()
@@ -223,7 +277,7 @@ mod tests {
 
     fn zone(id: &str, center: f32, enabled: bool) -> TriggerZoneConfig {
         TriggerZoneConfig { id: id.into(), center: [center, 0.0, 0.0],
-            half_extents: [1.0, 1.0, 1.0], enabled }
+            half_extents: [1.0, 1.0, 1.0], enabled, links: vec![] }
     }
     fn initialize(triggers: Vec<TriggerZoneConfig>) -> Request {
         Request::Initialize { recipe: "route".into(), doors: vec![true], trigger_zones: triggers }
@@ -281,6 +335,67 @@ mod tests {
         assert!(restarted.dispatch(restore(held["snapshot"].clone())).is_ok());
         assert_eq!(restarted.dispatch(samples(&[0.0])).unwrap()["events"],json!([]));
         assert_eq!(restarted.dispatch(Request::Snapshot).unwrap(),held);
+    }
+
+    fn link(edge: TriggerEdge, door: usize, id: &str, center: f32) -> TriggerDoorLink {
+        TriggerDoorLink { event:edge, action:TriggerAction::Interact, door,
+            door_id:id.into(), interaction_center:[center,0.0,0.0] }
+    }
+    fn bound_initialize(zones: Vec<TriggerZoneConfig>) -> Request {
+        Request::Initialize { recipe:"bound".into(), doors:vec![false,true,false], trigger_zones:zones }
+    }
+    #[test]
+    fn bound_actions_use_existing_door_interact_and_restore_without_retrigger() {
+        let mut a=zone("a",0.0,true);
+        a.links=vec![link(TriggerEdge::OnEnter,0,"entry",0.0),link(TriggerEdge::OnLeave,0,"entry",0.0)];
+        let mut b=zone("b",0.0,true);
+        b.links=vec![link(TriggerEdge::OnEnter,1,"locked",0.0),link(TriggerEdge::OnLeave,2,"remote",10.0)];
+        let mut disabled=zone("disabled",0.0,false);
+        disabled.links=vec![link(TriggerEdge::OnEnter,0,"entry",0.0)];
+        let config=vec![a.clone(),b.clone(),disabled];
+        let mut session=Session::default();
+        let mut duplicate=a.clone();duplicate.links.push(link(TriggerEdge::OnEnter,2,"remote",10.0));
+        assert!(session.dispatch(bound_initialize(vec![duplicate])).is_err());
+        let mut unknown=a.clone();unknown.links[0].door=9;
+        assert!(session.dispatch(bound_initialize(vec![unknown])).is_err());
+        let mut alias=a.clone();alias.links[0].door_id="a".into();
+        assert!(session.dispatch(bound_initialize(vec![alias])).is_err());
+        assert!(session.dispatch(bound_initialize(config.clone())).is_ok());
+        let first=session.dispatch(samples(&[-3.0,0.0,0.0])).unwrap();
+        assert_eq!(first["actions"].as_array().unwrap().len(),2);
+        assert_eq!(first["actions"][0]["source"],"a");
+        assert_eq!(first["actions"][0]["event"]["event"],"OnUsed");
+        assert_eq!(first["actions"][0]["state"]["open"],true);
+        assert_eq!(first["actions"][1]["source"],"b");
+        assert_eq!(first["actions"][1]["event"]["event"],"OnDenied");
+        assert_eq!(first["actions"][1]["state"]["locked"],true);
+        let held=session.dispatch(Request::Snapshot).unwrap()["snapshot"].clone();
+        assert_eq!(held["version"],3);
+        let mut restarted=Session::default();
+        restarted.dispatch(bound_initialize(config)).unwrap();
+        restarted.dispatch(restore(held.clone())).unwrap();
+        assert_eq!(restarted.dispatch(samples(&[0.0,0.0])).unwrap()["actions"],json!([]));
+        assert_eq!(restarted.dispatch(Request::Snapshot).unwrap()["snapshot"],held);
+        let mut tampered=held.clone();tampered["trigger_zones"][0]["config"]["links"][0]["door"]=json!(2);
+        assert!(restarted.dispatch(restore(tampered)).is_err());
+        let mut old=held.clone();old["version"]=json!(2);
+        assert!(restarted.dispatch(restore(old)).is_err());
+        let left=restarted.dispatch(samples(&[1.2,2.0])).unwrap();
+        assert_eq!(left["actions"].as_array().unwrap().len(),2);
+        assert_eq!(left["actions"][0]["event"]["event"],"OnUsed");
+        assert_eq!(left["actions"][0]["state"]["open"],false);
+        assert_eq!(left["actions"][1]["event"]["event"],"OnDenied");
+        assert_eq!(left["actions"][1]["state"]["open"],false);
+        assert!(left["actions"][1]["event"]["payload"].as_str().unwrap().contains("out_of_trigger"));
+        // Existing disabled door rule also applies to event action via the
+        // authoritative restored door state (not merely disabled source zone).
+        let mut state=restarted.dispatch(Request::Snapshot).unwrap()["snapshot"].clone();
+        state["doors"][0]["enabled"]=json!(false);
+        restarted.dispatch(restore(state)).unwrap();
+        let next=restarted.dispatch(samples(&[0.0])).unwrap();
+        assert_eq!(next["actions"][0]["event"]["event"],"OnDenied");
+        assert_eq!(next["actions"][0]["event"]["payload"],"reason=disabled");
+        assert_eq!(next["actions"][0]["state"]["open"],false);
     }
 
     #[test]

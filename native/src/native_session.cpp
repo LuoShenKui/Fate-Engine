@@ -620,6 +620,8 @@ int RunNativeSession(
     };
     const bool has_player = project && project->player_spawn.has_value();
     const bool has_triggers=project&&std::ranges::any_of(project->bricks,[](const auto& brick){return brick.trigger_zone.has_value();});
+    const bool has_trigger_actions=project&&std::ranges::any_of(project->bricks,[](const auto& b){
+        return b.trigger_zone&&(!b.trigger_zone->enter_door.empty()||!b.trigger_zone->leave_door.empty());});
     if(has_triggers&&(!has_player||!world_kernel))
     {
         std::cerr<<"Trigger zones require the configured player and World Kernel.\n";
@@ -1126,9 +1128,24 @@ int RunNativeSession(
                 const auto reply=world_kernel->SampleTriggerZones(trigger_samples);
                 physics_ok=reply.value("ok",false)&&reply.contains("events")&&reply.at("events").is_array();
                 if(physics_ok)
+                {
                     for(const auto& edge:reply.at("events"))
                         std::cout<<"NativeTriggerZone,"<<edge.at("id").get<std::string>()<<','
                             <<(edge.at("occupied").get<bool>()?"enter":"leave")<<','<<edge.at("sample").get<unsigned>()<<'\n';
+                    if(has_trigger_actions)
+                    {
+                        if(!reply.contains("actions")||!reply.at("actions").is_array()){physics_ok=false;return;}
+                        for(const auto& action:reply.at("actions"))
+                        {
+                            const auto index=action.at("door").get<std::size_t>();
+                            if(index>=doors.size()||doors[index]->door_instance_id!=action.at("target").get<std::string>()||
+                                !apply_use(action,index)){physics_ok=false;return;}
+                            std::cout<<"NativeTriggerDoorAction,"<<action.at("source").get<std::string>()<<','
+                                <<action.at("edge").get<std::string>()<<','<<action.at("target").get<std::string>()<<','
+                                <<action.at("event").at("event").get<std::string>()<<'\n';
+                        }
+                    }
+                }
             }
             frame_cost.Physics(started);
         });

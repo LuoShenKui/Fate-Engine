@@ -504,6 +504,7 @@ private:
         std::string json;
         std::array<float,3> authored_position;
         bool force_position{};
+        std::string enter_door, leave_door;
         bool operator==(const StepTemplate&) const = default;
     };
 

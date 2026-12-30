@@ -26,6 +26,7 @@ struct NativeTriggerZone
     std::string instance_id;
     std::array<float,3> half_extents{};
     bool enabled=true;
+    std::string enter_door, leave_door; // Explicit authored Door instance identities.
 };
 
 struct ProjectBrick
@@ -35,6 +36,7 @@ struct ProjectBrick
     std::optional<bool> locked;
     std::array<float, 3> position{};
     std::optional<NativeTriggerZone> trigger_zone;
+    std::string door_instance_id;
 };
 
 struct NativeStaticInstance
