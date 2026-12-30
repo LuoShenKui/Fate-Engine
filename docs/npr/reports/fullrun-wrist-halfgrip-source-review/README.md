@@ -9,3 +9,9 @@ Reproduce with exact private original V03 editable fullrun (SHA f484f4ea...), ex
     blender -b ORIGINAL_FULLRUN.blend -t 1 --python-exit-code 3 --python native/authoring/character/keypose/full-run-grip-studies/author_wrist_halfgrip_v03.py -- ORIGINAL_RECIPE.json PRIOR_REJECTED_GRIP2.json NEW_PRIVATE_DIRECTORY
 
 The separate matched-render script source is syntax-checked only at this checkpoint; visual results not yet run. This is source geometry, not final native gait, presented hand/garment runtime, artistic approval, signing or production default. Existing native fullrun must first pass its actual original hand and garment checks.
+
+### Actual matched source imagery and unsigned native conversion
+
+The 12 actual neutral-clay hand views at three matched prior poses, identical view between old and candidate at each chosen phase, were independently inspected. The thumb is less straight and fingers more curled, wrist/forearm stays continuous, but the hand still reads claw-like/too open, especially frame 60/105; angular broad palm and knuckle topology are significant visual blockers. **Not approved artwork or a new default.** The actual Blender images are private; exact hashes, matched phase/side and actual source receipt are retained in the sanitized JSON. This is actual source Workbench imagery, not the engine.
+
+The exact d43 standalone unsigned native Ozz probe tested the separate unsigned derivative: direct 1,254 matrices and 198 sole markers, max joint .2983mm and sole .204913mm; settled .2867/.215582mm, actual source oracle 33 samples, 16 protected native rotation tracks exact, protected Blender model matrix max delta 0, 330 source head pairs. Both root curves/clock unchanged. All original limits and 5 malformed-decode/legacy guard negatives pass. No new Project staging, no signing or native physical/visual acceptance.

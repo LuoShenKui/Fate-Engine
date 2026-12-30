@@ -1,0 +1,94 @@
+{
+  "scope": "Actual private matched source Blender render and unsigned native Ozz conversion only; source not artist approved or staged.",
+  "actual_render_receipt_sha256": "8b392cf36e4cf235a0ac1d8e73c2ded5420f7006e0b0adb5317f71c011c91714",
+  "actual_source_sheet_sha256": "d586e0714b6d646b56ace2eae1719b94a8564364a47e131ca67077f9142cfb59",
+  "actual_render_log_sha256": "5a90f408a7535522c440be26f229d4d8b1fa9ed3472ef17695eeb6de7c720dfe",
+  "camera_phase_side": {
+    "frame49_palm_threequarter": {
+      "phase": 0.849999845,
+      "anatomical_side": "R"
+    },
+    "frame49_back_threequarter": {
+      "phase": 0.849999845,
+      "anatomical_side": "R"
+    },
+    "frame60_palm_threequarter": {
+      "phase": 0.224999711,
+      "anatomical_side": "L"
+    },
+    "frame60_back_threequarter": {
+      "phase": 0.224999711,
+      "anatomical_side": "L"
+    },
+    "frame105_palm_threequarter": {
+      "phase": 0.34999916,
+      "anatomical_side": "L"
+    },
+    "frame105_back_threequarter": {
+      "phase": 0.34999916,
+      "anatomical_side": "L"
+    }
+  },
+  "actual_rendered_images_sha256": {
+    "frame49-R-palm_threequarter-original.png": "4df3b54c3290afef5c987b3b9a9f816049f62a6c04b155103200d6b177fc3d90",
+    "frame49-R-palm_threequarter-wrist_halfgrip.png": "f345208cc57a956bef58e9e6e4a7b3ed98affc9f4cdeb0137b7d623d7ff83747",
+    "frame49-R-back_threequarter-original.png": "40bf818b1d476ac65f47cfbe7313c9f58ad3cd06c0e6882c934235e8ab153798",
+    "frame49-R-back_threequarter-wrist_halfgrip.png": "4150930c8085d9d854fb5b81a495d4773fbb03d9db6b18a934bc4c27f20f9d03",
+    "frame60-L-palm_threequarter-original.png": "eccc41eead9839d3c8db6980df916f649b4c02f483c52831f3d4792b8d9a50d3",
+    "frame60-L-palm_threequarter-wrist_halfgrip.png": "01d69af37e92dc718c436d35d736de033e46b8bb0ef7f2fc24de677e908809e2",
+    "frame60-L-back_threequarter-original.png": "866b7b4a5b635d63b3636d44e16c91b3ad1427f63926bee6647cf29c5df0935f",
+    "frame60-L-back_threequarter-wrist_halfgrip.png": "346537958639acc533da17cf9c46c8b05c1b7f7af25099719fec05bb03a23d86",
+    "frame105-L-palm_threequarter-original.png": "8e3d3fd5cea61d5e0496c9dd08db216dd0fdb8bea339436da9091256d0d1fefe",
+    "frame105-L-palm_threequarter-wrist_halfgrip.png": "41910cd5e80df7da182081e85ef9297ee38dc6d306896ac1cfe7320e056ddffd",
+    "frame105-L-back_threequarter-original.png": "f94732ae4481c0f76be976e081e835c95ec24aa6fd3ed8063800a179dce092d7",
+    "frame105-L-back_threequarter-wrist_halfgrip.png": "8f0bad6c9627b7eb674d7036de53bcfcfbd9265606f53bb8a39c446fe5bb1c63"
+  },
+  "native_motion_draft_sha256": "fd0eb3c2215f26bc83ee60c3bb355e809258892b964baba4ef5ba95662d04404",
+  "native_unsigned_review_sha256": "934eb72ef712d162a22541a4c04efdde7de461ccf517594ecc7697b98c779342",
+  "private_blender_oracle_sha256": "2396e3bc5e020db97794c4986994192525a9b5c80b9fa415a48c165e553eccb2",
+  "actual_source_review_log_sha256": "e08b6e51f8c432189489c275fc6e9d3551db3b914ee49154be1b32ba0251b186",
+  "actual_source_review": {
+    "protected_native_rotation_tracks_exact": 16,
+    "protected_model_matrix_max_delta": 0.0,
+    "source_head_pairs_verified": 330,
+    "actual_root_offset_max_error_m": 2.384185791015625e-07
+  },
+  "actual_unsigned_ozz_log_sha256": "28fcdead6375fb10de1294ffb8c976dc95b2a1491f41cedbf534d78a1775e51d",
+  "actual_unsigned_ozz": {
+    "direct_rotation_samples": {
+      "matrices": 1254,
+      "max_basis_element_error": 0.0005954466760158539,
+      "max_joint_origin_error_m": 0.000298286807576664,
+      "max_sole_marker_error_m": 0.0002049132363451832,
+      "rigid_sole_markers": 198,
+      "worst_basis": "Fate_Thumb2.L:28",
+      "worst_joint": "Fate_Index2.L:18",
+      "worst_sole": "Fate_Foot.L:16"
+    },
+    "legacy_guard_rejected_unsigned_new_baseline": true,
+    "malformed_native_decoder_negatives_rejected": 5,
+    "max_allowed_basis_element_error": 0.004,
+    "max_allowed_origin_and_sole_error_m": 0.001,
+    "max_phase_error": 4.76837158203125e-07,
+    "max_sampled_root_error_m": 2.874514717438881e-07,
+    "old_move_sha256": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64",
+    "old_project_sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6",
+    "pass": true,
+    "private_blender_reference_sha256": "2396e3bc5e020db97794c4986994192525a9b5c80b9fa415a48c165e553eccb2",
+    "review_sha256": "934eb72ef712d162a22541a4c04efdde7de461ccf517594ecc7697b98c779342",
+    "runtime_sha256": "dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9",
+    "scope": "actual unsigned original V03 Ozz conversion only; no Project staging, physical, visual or gait admission",
+    "settled_visual_root_samples": {
+      "matrices": 1254,
+      "max_basis_element_error": 0.0005964543670415878,
+      "max_joint_origin_error_m": 0.0002867269480033743,
+      "max_sole_marker_error_m": 0.00021558164306346707,
+      "rigid_sole_markers": 198,
+      "worst_basis": "Fate_Thumb2.L:28",
+      "worst_joint": "Fate_Index2.L:18",
+      "worst_sole": "Fate_Foot.L:16"
+    }
+  },
+  "native_admitted": false,
+  "visual_accepted": false
+}
