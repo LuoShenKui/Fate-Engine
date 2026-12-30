@@ -31,3 +31,82 @@ blender -b -t 2 --python-exit-code 2 --python test_artist_pigment.py -- /path/to
 - Negative tests: same guide file bytes, renamed/re-encoded exact pixels, deleted-guide persistence and copied guide into registered canvas; missing attestation; wrong semantic role; colored mask; changed reviewed pixels; neutral geometry/UV changes; existing output directory.
 - PNG exact normalized stored channel bytes verified by decoding clean exported chunks; manifest only explicit approved maps. Four clean output maps packed into **synthetic portable proof .blend**, not the original working scene. Copied proof .blend to isolated directory with no maps folder; independently reopened and actual render pixels matched exactly. See receipts and actual preview.
 - No actual production pigment/character acceptance. This is technical art infrastructure.
+
+## Offline reviewed resource assembly (separate from the Blender add-on)
+
+Use `assemble_pigment_bundle.py` after the artist reviews the exported draft and
+communicates the exact approved manifest SHA-256. The digest is a byte anchor,
+not a human identity/signature or evidence the model looks good. A complete
+bundle can be assembled with the standard Python library alone:
+
+```
+python3 -B assemble_pigment_bundle.py approved-draft/ fresh-resources/ \
+  --manifest-sha256 <exact-approved-pigment-manifest-digest>
+```
+
+The tool verifies the exact v1 review schema, explicit origin/review records,
+current file SHA and decoded RGBA review SHA, strict CRC/PNG chunks, relative
+canonical map paths, no symlinks or unlisted files, bounded pixels and source UV
+metadata. All maps belonging to one export node must have identical role, named
+UV layer, UV statistics/fingerprint and reviewed neutral geometry hash. It does
+not inspect the private authoring `.blend`, authenticate people or infer rights.
+It emits only verified resource files and an unsigned receipt; a fresh output
+is required, with the complete receipt published last. It never changes the
+source draft, GLB, original material or saved Project.
+
+- **Base:** clean sRGB RGBA8 copied byte-exact; requires an explicit base texture
+  binding in the eventual signed GLB.
+- **Face:** requires all three independently reviewed same-size grayscale maps
+  for a HeadSkin node: R threshold, G protection, B painted shadow. Assemble an
+  opaque linear RGBA8 PNG (max native 1 MiB). This is the authored threshold field
+  used by Fate's face shader, not a geometric signed distance field. Missing
+  channels block the face group instead of inventing artwork. Runtime binding
+  still requires verified Face/Skin slot, unique head rig node, UV0 or the exact
+  verified atlas rectangle and explicitly authored lighting/paint parameters.
+- **Hair:** reviewed scalar gray PNG is copied byte-exact. Existing runtime
+  `hair_band.image` requires a unique **embedded GLB image name** and explicit
+  Hair slot/band parameters; an external PNG path is not that binding.
+- **Ink:** only consider ordinary HairBase/HairDetail role candidates, never
+  HeadSkin/EyeSurface/facial lines. The approved input must explicitly represent
+  high-valued **stroke centerline seed texels**, not a filled-width/coverage mask.
+  Add `--ink-centerline --ink-threshold 128 --ink-max-distance 16` only when that
+  statement is true for the reviewed map (choose the actual threshold/range).
+  A square 64–1024 scalar draft with some but not all seed pixels is required.
+  Exact integer two-pass squared Euclidean distance to the nearest seed center
+  is clamped to the declared range (integer texels 8–64) and rounded to nearest
+  Gray8 on [0,255]. A broad seed mask stays broad: there is no thinning or
+  inferred centerline. The output matches the existing native unsigned-distance
+  PNG/CRC envelope; it is **not a signed distance field or a signed material**.
+  A textured ordinary opaque/masked Hair/Cloth/Skin slot with bounded UV0,
+  correct resolution/range, artist half-width (0.5 to range/4), tint and strength
+  must still be explicitly bound. Protected face SDF, eye, facial layers and
+  blending are excluded by the runtime contract.
+
+Default operation refuses any blocked or incomplete group without writing an
+output; `--allow-incomplete` explicitly permits independent verified resources
+with a `blocked` list and `incomplete:true` receipt. For the published synthetic
+artist proof, this correctly produces only base and hair: face protection and
+painted-shadow reviews are missing, and the raw HeadSkin ink role is protected.
+The receipt preserves each resource's source node/role/UV layer/fingerprints,
+source reviewed map hashes and provenance label. An **independent** source-to-GLB
+UV0 receipt still has to account for named UV selection, Blender V orientation,
+seam-split vertex ordering, exact neutral geometry and material-role mapping.
+A numeric array hash comparing different source/export representations is not
+proof. All emitted receipts state `uv0_verified:false`,
+`signed_runtime_materials:false`, `runtime_accepted:false`.
+
+### Resource verification
+
+```
+python3 -B test_assemble_pigment_bundle.py
+python3 -B test_native_resource_fixture.py /path/to/fate_native_room
+```
+
+The first runs independent synthetic pixel/negative controls, deterministic
+output replay, and exact distance vs brute force. The second constructs **only
+an isolated synthetic skinned triangle** with explicit UV0, embeds assembled
+hair/base resources, and creates a test-only signed face/ink profile using the
+existing native Project schema. It invokes the real `--check-project` entry
+point on this synthetic fixture and a deliberately wrong signed ink resolution.
+This compatibility proof is not a procedure that signs real artist drafts or
+proves their geometry UV mapping, nor is it a rendered art/physical GPU gate.

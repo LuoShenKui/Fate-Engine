@@ -755,6 +755,13 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME fate_native_signed_surface_ink
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_surface_ink_project_test.py"
             "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    add_test(NAME fate_native_artist_pigment_resource_assembly
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/authoring/character/pigment/test_assemble_pigment_bundle.py")
+    add_test(NAME fate_native_artist_pigment_synthetic_signed_loader
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/authoring/character/pigment/test_native_resource_fixture.py"
+            "$<TARGET_FILE:fate_native_room>")
+    set_tests_properties(fate_native_artist_pigment_resource_assembly PROPERTIES TIMEOUT 30)
+    set_tests_properties(fate_native_artist_pigment_synthetic_signed_loader PROPERTIES TIMEOUT 120)
 endif()
 set(FATE_NATIVE_TEST_SHINO_VRM "" CACHE FILEPATH "Optional pinned CC0 Shino native character acceptance fixture")
 if(FATE_NATIVE_TEST_SHINO_VRM)

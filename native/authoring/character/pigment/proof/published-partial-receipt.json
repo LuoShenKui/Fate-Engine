@@ -1,0 +1,157 @@
+{
+  "blocked": [
+    {
+      "export_node": "Fate_PigmentMockHead",
+      "material_role": "HeadSkin",
+      "reason": "Incomplete face channels; explicitly review missing face_protection_draft, face_painted_shadow_draft",
+      "reviewed_neutral_geometry_sha256": "4faaf13a1cdb4dd9c059c8448baee1003c82ec64178f115c115af48fa25a1863",
+      "source_semantics": [
+        "face_threshold_draft"
+      ],
+      "uv_layer": "UVMap",
+      "uv_stats": {
+        "active_render_uv": true,
+        "loops": 4,
+        "polygons": 1,
+        "uv_layer_index": 0,
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "vertices": 4
+      },
+      "uv_topology_sha256": "5da099d977c4f7a65b0a45a34c6afe9974ff96baa705688badfd9964ca81c808"
+    },
+    {
+      "export_node": "Fate_PigmentMockHead",
+      "material_role": "HeadSkin",
+      "reason": "Source role is protected face/eye/facial line; native surface ink only supports ordinary textured opaque/masked Skin/Hair/Cloth",
+      "reviewed_neutral_geometry_sha256": "4faaf13a1cdb4dd9c059c8448baee1003c82ec64178f115c115af48fa25a1863",
+      "source_semantics": [
+        "surface_ink_draft"
+      ],
+      "uv_layer": "UVMap",
+      "uv_stats": {
+        "active_render_uv": true,
+        "loops": 4,
+        "polygons": 1,
+        "uv_layer_index": 0,
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "vertices": 4
+      },
+      "uv_topology_sha256": "5da099d977c4f7a65b0a45a34c6afe9974ff96baa705688badfd9964ca81c808"
+    }
+  ],
+  "incomplete": true,
+  "kind": "unsigned_artist_material_resource_bundle",
+  "resources": [
+    {
+      "export_node": "Fate_PigmentMockHair",
+      "height": 128,
+      "material_role": "HairBase",
+      "path": "resources/Fate_PigmentMockHair__hair_band_gray8.png",
+      "required_runtime_binding": {
+        "channels": "linear scalar mask copied byte-exact; not an external hair-band profile",
+        "required_fields": [
+          "verified UV0",
+          "unique embedded image name",
+          "center",
+          "width",
+          "softness",
+          "strength",
+          "optional view_response/highlight_tint/mask_mips"
+        ],
+        "resource_use": "unique named embedded GLB image for hair_band.image",
+        "target_semantic": "Hair"
+      },
+      "resource_kind": "hair_band_gray8",
+      "reviewed_neutral_geometry_sha256": "4faaf13a1cdb4dd9c059c8448baee1003c82ec64178f115c115af48fa25a1863",
+      "sha256": "686816dbd15c41408839e64719d891cd766582b467f65a9bdf86416f0ae52557",
+      "source_reviewed_maps": [
+        {
+          "artist_label": "Synthetic QA Artist",
+          "map_semantic": "hair_band_draft",
+          "reviewed_rgba_pixel_sha256": "067c68570569053fd57054b21fd5ba0f7083e075680afe4ab06aa13692c79932",
+          "reviewed_utc": "2026-12-30T18:20:48.993854+00:00",
+          "sha256": "686816dbd15c41408839e64719d891cd766582b467f65a9bdf86416f0ae52557"
+        }
+      ],
+      "uv_layer": "UVMap",
+      "uv_stats": {
+        "active_render_uv": true,
+        "loops": 4,
+        "polygons": 1,
+        "uv_layer_index": 0,
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "vertices": 4
+      },
+      "uv_topology_sha256": "5da099d977c4f7a65b0a45a34c6afe9974ff96baa705688badfd9964ca81c808",
+      "width": 128
+    },
+    {
+      "export_node": "Fate_PigmentMockHead",
+      "height": 128,
+      "material_role": "HeadSkin",
+      "path": "resources/Fate_PigmentMockHead__base_color.png",
+      "required_runtime_binding": {
+        "requires": "explicit role and source-to-runtime UV0 mapping; preserve signed alpha/material schema",
+        "resource_use": "embedded GLB baseColorTexture"
+      },
+      "resource_kind": "base_color",
+      "reviewed_neutral_geometry_sha256": "4faaf13a1cdb4dd9c059c8448baee1003c82ec64178f115c115af48fa25a1863",
+      "sha256": "803f61717c815b5db10ee56a0c5eb50173d0f710db499ab2bc1fb3b109c8b439",
+      "source_reviewed_maps": [
+        {
+          "artist_label": "Synthetic QA Artist",
+          "map_semantic": "base_color",
+          "reviewed_rgba_pixel_sha256": "db81c0974cfcde21976ad18137ce7a5ca054fb8582ca99f6734e667fbc805d96",
+          "reviewed_utc": "2026-12-30T18:20:48.903768+00:00",
+          "sha256": "803f61717c815b5db10ee56a0c5eb50173d0f710db499ab2bc1fb3b109c8b439"
+        }
+      ],
+      "uv_layer": "UVMap",
+      "uv_stats": {
+        "active_render_uv": true,
+        "loops": 4,
+        "polygons": 1,
+        "uv_layer_index": 0,
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "vertices": 4
+      },
+      "uv_topology_sha256": "5da099d977c4f7a65b0a45a34c6afe9974ff96baa705688badfd9964ca81c808",
+      "width": 128
+    }
+  ],
+  "runtime_accepted": false,
+  "scope": "Byte and reviewed-pixel digest verification, not human authorship authentication or current artist geometry acceptance.",
+  "signed_runtime_materials": false,
+  "source_draft_manifest_sha256": "1a829257f177f4b5080466c88506aaee7806ad66532f6b2c0adedde6660353dc",
+  "uv0_verified": false,
+  "uv_binding_requirement": "Independent source-to-export receipt must verify named source UV fingerprint, neutral geometry, node and role against actual target GLB TEXCOORD_0 (including seam splits and V orientation). No automatic binder or signing.",
+  "version": 1
+}

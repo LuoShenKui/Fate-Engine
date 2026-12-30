@@ -1,0 +1,3 @@
+Actual signed Project loader assigned face RGBA, embedded hair scalar and unsigned distance PNG bytes exactly.
+Synthetic signed face/hair/ink compatibility load accepted (not real source UV0 proof).
+Correctly signed wrong-resolution synthetic ink rejected by native format gate.

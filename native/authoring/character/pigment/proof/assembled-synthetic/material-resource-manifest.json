@@ -1,0 +1,222 @@
+{
+  "blocked": [],
+  "incomplete": false,
+  "kind": "unsigned_artist_material_resource_bundle",
+  "resources": [
+    {
+      "export_node": "Fate_TestFace",
+      "height": 64,
+      "material_role": "HeadSkin",
+      "path": "resources/Fate_TestFace__base_color.png",
+      "required_runtime_binding": {
+        "requires": "explicit role and source-to-runtime UV0 mapping; preserve signed alpha/material schema",
+        "resource_use": "embedded GLB baseColorTexture"
+      },
+      "resource_kind": "base_color",
+      "reviewed_neutral_geometry_sha256": "37aa37b98e02eb3b9eb239f2887434ddc052065889e626b664dc16bf8d328f32",
+      "sha256": "a0b5f52df20be9a3b29c303f6cf8661943a45d9398879c5e602282a20ee00940",
+      "source_reviewed_maps": [
+        {
+          "artist_label": "Synthetic QA Artist",
+          "map_semantic": "base_color",
+          "reviewed_rgba_pixel_sha256": "e073d22425f48bbe5d347b2525d97763b438036e5fc1beaa244b068f1005ec6b",
+          "reviewed_utc": "2026-12-30T18:01:00+00:00",
+          "sha256": "a0b5f52df20be9a3b29c303f6cf8661943a45d9398879c5e602282a20ee00940"
+        }
+      ],
+      "uv_layer": "ArtistUV",
+      "uv_stats": {
+        "active_render_uv": true,
+        "loops": 4,
+        "polygons": 1,
+        "uv_layer_index": 0,
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "vertices": 4
+      },
+      "uv_topology_sha256": "bdc94e43290ce89fa0ead1fb768975fb153866ce76b50e59b911e5b363a78cd4",
+      "width": 64
+    },
+    {
+      "export_node": "Fate_TestFace",
+      "height": 64,
+      "material_role": "HeadSkin",
+      "path": "resources/Fate_TestFace__face_field_rgba8.png",
+      "required_runtime_binding": {
+        "channels": "R reviewed illumination threshold; G reviewed protection; B reviewed painted-shadow; A=255. Threshold field, not geometric signed distance.",
+        "required_fields": [
+          "unique head rig node",
+          "softness",
+          "seam",
+          "shadow",
+          "light",
+          "optional painted_shadow strength/tint",
+          "verified UV0 or verified uv_rect"
+        ],
+        "resource_use": "external signed face_field.png/sha256 after explicit integration",
+        "target_region": "Face",
+        "target_semantic": "Skin"
+      },
+      "resource_kind": "face_field_rgba8",
+      "reviewed_neutral_geometry_sha256": "37aa37b98e02eb3b9eb239f2887434ddc052065889e626b664dc16bf8d328f32",
+      "sha256": "95d8484605c6da9ce00cf2d082dcca5a7399f42957252a84e111bf7b91c4e382",
+      "source_reviewed_maps": [
+        {
+          "artist_label": "Synthetic QA Artist",
+          "map_semantic": "face_threshold_draft",
+          "reviewed_rgba_pixel_sha256": "1b3abcf162750fd855b51ae6531c7195a008607d16deed2ccf965a446a5f5325",
+          "reviewed_utc": "2026-12-30T18:01:00+00:00",
+          "sha256": "327f2c71363cecfef42b0020f4935b447176245756b6815b3fb738ff44e8457d"
+        },
+        {
+          "artist_label": "Synthetic QA Artist",
+          "map_semantic": "face_protection_draft",
+          "reviewed_rgba_pixel_sha256": "a3b204017fedc3d341f549a885861ca163eaa48d2db3952e5c906d8634a0d4e1",
+          "reviewed_utc": "2026-12-30T18:01:00+00:00",
+          "sha256": "48d985ecc90391673ddb7ca553d356c32fe8bbc7ba16bb8109472309195ed235"
+        },
+        {
+          "artist_label": "Synthetic QA Artist",
+          "map_semantic": "face_painted_shadow_draft",
+          "reviewed_rgba_pixel_sha256": "8949c5163bf57cf183e62b1f7067f9841480c7279bd3971bb59d9783afdcba86",
+          "reviewed_utc": "2026-12-30T18:01:00+00:00",
+          "sha256": "6936b0fdef5c412fdf47fea75f0df2bf70eb3a4522de5fe2c45dfa0bb4d9ed0a"
+        }
+      ],
+      "uv_layer": "ArtistUV",
+      "uv_stats": {
+        "active_render_uv": true,
+        "loops": 4,
+        "polygons": 1,
+        "uv_layer_index": 0,
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "vertices": 4
+      },
+      "uv_topology_sha256": "bdc94e43290ce89fa0ead1fb768975fb153866ce76b50e59b911e5b363a78cd4",
+      "width": 64
+    },
+    {
+      "export_node": "Fate_TestHair",
+      "height": 64,
+      "material_role": "HairBase",
+      "path": "resources/Fate_TestHair__hair_band_gray8.png",
+      "required_runtime_binding": {
+        "channels": "linear scalar mask copied byte-exact; not an external hair-band profile",
+        "required_fields": [
+          "verified UV0",
+          "unique embedded image name",
+          "center",
+          "width",
+          "softness",
+          "strength",
+          "optional view_response/highlight_tint/mask_mips"
+        ],
+        "resource_use": "unique named embedded GLB image for hair_band.image",
+        "target_semantic": "Hair"
+      },
+      "resource_kind": "hair_band_gray8",
+      "reviewed_neutral_geometry_sha256": "92554006c748f2b9b76b0611e9dca8c63f9f778d99a1cb38f391ce446fd01ff3",
+      "sha256": "b9f86ba0a1150d8f716ef9b4c7c7359b34d8d8806360ae0e2dd4850d696c59fc",
+      "source_reviewed_maps": [
+        {
+          "artist_label": "Synthetic QA Artist",
+          "map_semantic": "hair_band_draft",
+          "reviewed_rgba_pixel_sha256": "dd7475c7a05437add08b4c2d2e665a02aa807635533c5c68e25ed1f28a526eeb",
+          "reviewed_utc": "2026-12-30T18:01:00+00:00",
+          "sha256": "b9f86ba0a1150d8f716ef9b4c7c7359b34d8d8806360ae0e2dd4850d696c59fc"
+        }
+      ],
+      "uv_layer": "ArtistUV",
+      "uv_stats": {
+        "active_render_uv": true,
+        "loops": 4,
+        "polygons": 1,
+        "uv_layer_index": 0,
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "vertices": 4
+      },
+      "uv_topology_sha256": "a82d1a6a59654577bc48d3de170d3ab8b25407416825dc33f63b63e4a35c30ff",
+      "width": 64
+    },
+    {
+      "distance_encoding": {
+        "centerline_attestation_required": true,
+        "max_distance_texels": 16,
+        "metric": "exact Euclidean distance to nearest attested seed texel center, clamp and round nearest Gray8",
+        "resolution": 64,
+        "seed_count": 3,
+        "seed_threshold_inclusive": 128,
+        "signed_distance": false
+      },
+      "export_node": "Fate_TestHair",
+      "height": 64,
+      "material_role": "HairBase",
+      "path": "resources/Fate_TestHair__surface_ink_unsigned_distance_gray8.png",
+      "required_runtime_binding": {
+        "requirements": [
+          "ordinary textured opaque/masked Hair/Cloth/Skin with exact bounded UV0",
+          "not face SDF, eye, facial role or blended",
+          "explicit half_width_texels in [0.5,max_distance/4] and strength/tint_linear_rgb in [0,1]"
+        ],
+        "resource_use": "external internal_ink_distance PNG after explicit signed integration"
+      },
+      "resource_kind": "surface_ink_unsigned_distance_gray8",
+      "reviewed_neutral_geometry_sha256": "92554006c748f2b9b76b0611e9dca8c63f9f778d99a1cb38f391ce446fd01ff3",
+      "sha256": "4937c25f3c533ef00ceb32a56c5ab9f02a281576f56f37a8fd810217930bfd95",
+      "source_reviewed_maps": [
+        {
+          "artist_label": "Synthetic QA Artist",
+          "map_semantic": "surface_ink_draft",
+          "reviewed_rgba_pixel_sha256": "4ff219661ae7b947a6806bf94c51cb763895180cc0d7130df25775eb329d13ab",
+          "reviewed_utc": "2026-12-30T18:01:00+00:00",
+          "sha256": "282f7626a87d7a0031c0eb1fe1b70efaeede59a4bb1731bc78a64b1197b301fd"
+        }
+      ],
+      "uv_layer": "ArtistUV",
+      "uv_stats": {
+        "active_render_uv": true,
+        "loops": 4,
+        "polygons": 1,
+        "uv_layer_index": 0,
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "vertices": 4
+      },
+      "uv_topology_sha256": "a82d1a6a59654577bc48d3de170d3ab8b25407416825dc33f63b63e4a35c30ff",
+      "width": 64
+    }
+  ],
+  "runtime_accepted": false,
+  "scope": "Byte and reviewed-pixel digest verification, not human authorship authentication or current artist geometry acceptance.",
+  "signed_runtime_materials": false,
+  "source_draft_manifest_sha256": "e185ca6046cfcbaccba4ed9561134309ffec05ecf3001220bcf52dc742d9aa21",
+  "uv0_verified": false,
+  "uv_binding_requirement": "Independent source-to-export receipt must verify named source UV fingerprint, neutral geometry, node and role against actual target GLB TEXCOORD_0 (including seam splits and V orientation). No automatic binder or signing.",
+  "version": 1
+}

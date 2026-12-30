@@ -1,0 +1,11 @@
+{
+  "synthetic_only": true,
+  "artist_reference_ingested": false,
+  "native_loader_base": "37382e124dcdc91e21d26ead55d814aba176792b plus ramp guide authoring",
+  "native_loader_probe_sha256": "b8a97e085a2d98387ca4051d1d8829f41b157d5fe3aecf162180322f80c99dbe",
+  "native_format_acceptance": true,
+  "native_shader_gpu_acceptance": false,
+  "real_source_uv0_verified": false,
+  "synthetic_signed_profile_only": true,
+  "loader_log": "Actual signed Project loader assigned face RGBA, embedded hair scalar and unsigned distance PNG bytes exactly.\nSynthetic signed face/hair/ink compatibility load accepted (not real source UV0 proof).\nCorrectly signed wrong-resolution synthetic ink rejected by native format gate.\n"
+}
