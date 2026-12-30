@@ -44,6 +44,16 @@ target_include_directories(fate_native_motion_audition_test SYSTEM PRIVATE "${oz
 target_link_libraries(fate_native_motion_audition_test PRIVATE fate_native_motion_audition picosha2)
 add_test(NAME fate_native_motion_audition
     COMMAND fate_native_motion_audition_test "${CMAKE_CURRENT_BINARY_DIR}/motion-audition-test")
+# Read-only transition composition preview, not a runtime graph or Project transaction.
+add_library(fate_native_transition_preview STATIC src/native_transition_preview.cpp)
+target_include_directories(fate_native_transition_preview PUBLIC src)
+target_link_libraries(fate_native_transition_preview PUBLIC fate_native_character_motion)
+add_executable(fate_native_transition_preview_test tests/native_transition_preview_test.cpp)
+target_link_libraries(fate_native_transition_preview_test PRIVATE fate_native_transition_preview fate_native_project)
+add_test(NAME fate_native_transition_preview COMMAND fate_native_transition_preview_test)
+if(FATE_NATIVE_TEST_MOTION_AUDITION_PROJECT)
+    add_test(NAME fate_native_transition_preview_original COMMAND fate_native_transition_preview_test "${FATE_NATIVE_TEST_MOTION_AUDITION_PROJECT}")
+endif()
 add_library(fate_native_editor_workspace STATIC src/editor_workspace.cpp src/editor_export.cpp src/editor_layout_preferences.cpp)
 target_include_directories(fate_native_editor_workspace SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_editor_renderer
