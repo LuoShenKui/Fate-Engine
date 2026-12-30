@@ -176,3 +176,25 @@ Actual synthetic/negative/independent-diagnostic receipt SHA
 `c33cfff09c2ea6268e736cc169de7a83e46afb5dac08783b89d5147b7c8ff66e`.
 Cold reopen source-only witness is a distinct check. Private upstream
 asset, source receipt, actual screenshots/reference remain private.
+
+A further actual regression made private source/CC0 diagnostics optional:
+the synthetic structural operator test can run with just a new output
+directory. Optional actual source and CC0 files verified again; on
+the isolated appended A05 object, clearing its modifier in memory
+also reaches the missing explicit artist-label rejection, validating
+raw source topology rather than merely failing on its rig modifier.
+Neither actual file was edited. Final fixture source SHA
+`626c08436876d5f42e3f12aa42e5eeb1b3c877e3ae22f29ca2b4eceb97ed0d76`
+and optional-diagnostics actual receipt SHA
+`f5c3924f0736f597c4273eb4d825a2b7a4669704abb2b24d0daf3c418e7b1a6e`.
+
+First independent cold witness rejected the saved valid fixture because
+Blender 4.3.2 reported its freshly loaded source as dirty. It was not
+a pass. Corrected the CLI to enforce background execution and explicitly
+reopen the exact saved path with embedded scripts disabled, rechecking
+source bytes before/after, rather than using the unreliable dirty flag.
+Actual independent corrected cold reopen **passed**: witness exactly
+matches every prior actual synthetic receipt field, with the exact
+saved source file SHA newly added. Cold witness SHA
+`310399a1516cfe64b2fc56c2394f9164a93ed4d527ab4417a7a0c32686d6bcd2`.
+No visual/rig/native/sign acceptance.

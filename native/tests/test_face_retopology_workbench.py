@@ -12,6 +12,7 @@ spec = importlib.util.spec_from_file_location("fate_face_retopology_workbench", 
 w = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(w)
 args = sys.argv[sys.argv.index("--")+1:]
+assert len(args) in (1,3), "Use -- OUTPUT [ORIGINAL_BLEND CC0_BENCHMARK_BLEND]"
 out = Path(args[0])
 assert out.is_dir()
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -99,10 +100,18 @@ def inspect_library(path,name):
             "existing_modifier_count":len(obj.modifiers),
             "status":"diagnostic-only: no explicit original artist labels"}
     reject(name,lambda:w.audit(obj),"modifier" if obj.modifiers else "Missing explicit")
+    if obj.modifiers:
+        # Only on the isolated appended in-memory inspection object; never
+        # modify the private original source file or approve this raw rest.
+        obj.modifiers.clear()
+        reject(name+" (raw draft)",lambda:w.audit(obj),"Missing explicit")
+        result["raw_draft_check"]="Raw topology reaches missing explicit artist labels; rig not verified"
     return result
-original=inspect_library(Path(args[1]),"Fate_ArtistContinuous_HeadNeckBody_Study")
-benchmark=inspect_library(Path(args[2]),"GEO-head_stylized")
-assert original["vertices"]==4968 and benchmark["vertices"]==4118
+original=benchmark=None
+if len(args)==3:
+    original=inspect_library(Path(args[1]),"Fate_ArtistContinuous_HeadNeckBody_Study")
+    benchmark=inspect_library(Path(args[2]),"GEO-head_stylized")
+    assert original["vertices"]==4968 and benchmark["vertices"]==4118
 with (out/"test-receipt.json").open("x") as fh:
     json.dump({"synthetic":positive,"negative":negatives,"actual_original":original,
                "private_CC0_benchmark":benchmark},fh,indent=2)

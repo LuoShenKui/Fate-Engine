@@ -349,11 +349,22 @@ def main():
         return
     need(len(args) == 3 and args[0] == "audit", "Use -- audit OBJECT NEW_RECEIPT")
     source = Path(bpy.data.filepath)
-    need(source.is_file() and not bpy.data.is_dirty, "Reopen a saved artist source revision first")
+    need(source.is_file(), "Open a saved artist source revision first")
+    need(bpy.app.background, "Source witness CLI operates only on a separate background Blender")
+    # Blender may mark a freshly loaded file dirty during internal version
+    # migration. Never trust the current in-memory scene or discard a live UI
+    # edit; reopen the exact saved file independently in background, with
+    # embedded source scripts disabled, and bind its bytes before/after.
+    source = source.resolve()
+    with source.open("rb") as fh:
+        digest = hashlib.file_digest(fh, "sha256").hexdigest()
+    bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False, use_scripts=False)
+    need(Path(bpy.data.filepath).resolve() == source, "Cold source reopen mismatch")
     obj = bpy.data.objects.get(args[1])
     receipt = audit(obj)
     with source.open("rb") as fh:
-        receipt["source_blend_sha256"] = hashlib.file_digest(fh, "sha256").hexdigest()
+        need(hashlib.file_digest(fh, "sha256").hexdigest() == digest, "Source changed during review")
+    receipt["source_blend_sha256"] = digest
     path = Path(args[2])
     need(path.parent.is_dir() and not path.exists() and not path.is_symlink(), "Choose new receipt")
     with path.open("x", encoding="utf-8") as fh:
