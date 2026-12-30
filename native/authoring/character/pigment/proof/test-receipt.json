@@ -1,0 +1,19 @@
+{
+  "synthetic_mock_only": true,
+  "runtime_accepted": false,
+  "maps": 4,
+  "tests": [
+    "direct known guide bytes rejection",
+    "renamed/re-encoded exact pixel guide rejection incl removed guide hash retention and copied guide pixels in registered canvas",
+    "explicit author attestation required",
+    "wrong role rejected",
+    "non-grayscale mask rejected",
+    "stale pixel review rejected",
+    "UV topology change invalidates registration and neutral geometry edit invalidates review",
+    "actual Texture Paint mode and active exact UV/image on independent copy",
+    "geometry staging remains exactly two original source meshes with no images",
+    "clean bundle only approved map PNGs+manifest, normalized pixel bytes exact",
+    "overwrite rejected",
+    "portable proof packs only four clean synthetic authored output maps"
+  ]
+}
