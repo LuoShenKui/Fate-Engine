@@ -51,6 +51,8 @@ bool NativeSupportSkin::Bind(std::span<const std::optional<std::uint32_t>> paren
         !(begin>=0 && begin<1 && end>=0 && end<1 && fade>0 && fade<=length*.5F) ||
         !(chain.max_correction_m>0 && chain.max_correction_m<=.12F) ||
         !std::isfinite(Length(chain.contact_offset_m)) || Length(chain.contact_offset_m)>.4F ||
+        (chain.contact_pivot&&(chain.contact_offset_m!=SupportPoint{}||!ValidReviewedSupportContactPivot(*chain.contact_pivot)||
+            chain.max_correction_m>.08F||chain.max_planted_slip_mps>.12F||chain.max_support_edge_slip_mps>.6F)) ||
         !std::isfinite(chain.max_knee_swivel_degrees) || chain.max_knee_swivel_degrees<0.F ||
         chain.max_knee_swivel_degrees>12.F ||
         !std::isfinite(chain.max_planted_slip_mps) || chain.max_planted_slip_mps<.06F || chain.max_planted_slip_mps>.24F ||
@@ -104,10 +106,12 @@ bool NativeSupportSkin::Disjoint(const NativeSupportSkin& first,const NativeSupp
 bool NativeSupportSkin::Apply(std::span<CharacterMatrix> pose,SupportPoint origin,float yaw,
     float phase,bool eligible,bool discontinuity,std::span<const CharacterMatrix> reference,float max_rebase_m,
     std::optional<HeldSupportTiming> timing,
-    const std::function<bool(std::span<const CharacterMatrix>)>& accepts_pose,const SupportSurfaceFeedback* surface)
+    const std::function<bool(std::span<const CharacterMatrix>)>& accepts_pose,const SupportSurfaceFeedback* surface,
+    std::optional<float> exposed_phase)
 {
     in_release_=false;
     last_solve_={};
+    if(chain_.contact_pivot&&surface){Reset();return false;} // Fixed-toe routed feedback is a different contract.
     if(surface&&(!surface->contact||!accepts_pose||!std::isfinite(surface->max_lift_m)||
                  surface->max_lift_m<0.F||surface->max_lift_m>.003F))
     {Reset();return false;}
@@ -122,13 +126,48 @@ bool NativeSupportSkin::Apply(std::span<CharacterMatrix> pose,SupportPoint origi
     const auto model=[&](P p) { return Yaw(Sub(p,origin),c,-s); };
     const auto h=Pos(pose[hip]),k=Pos(pose[knee]),a=Pos(pose[ankle]);
     const SupportLeg animated{world(h),world(k),world(a)};
-    const auto& offset=chain_.contact_offset_m;
+    auto offset=chain_.contact_offset_m;
+    P reference_pivot_offset{},migration{};
+    if(chain_.contact_pivot)
+    {
+        // The rig is held at its exposed phase; never move a pivot using a
+        // future unexposed foot orientation. Both the live and exposed phase
+        // must lie in contact, otherwise release immediately (no grace).
+        const auto& pivot=*chain_.contact_pivot;
+        const auto current=SampleReviewedSupportContactPivot(pivot,chain_.window,phase);
+        const auto shown=SampleReviewedSupportContactPivot(pivot,chain_.window,exposed_phase.value_or(phase));
+        if(!eligible||discontinuity||!current||!shown||(timing&&!exposed_phase)||
+            !std::isfinite(Length(animated.hip))||!std::isfinite(Length(animated.knee))||
+            !std::isfinite(Length(animated.ankle))||
+            (!reference.empty()&&(!std::isfinite(Length(Pos(reference[ankle])))||
+                !(max_rebase_m>=0.F&&max_rebase_m<=.18F))))
+        {Reset();return false;}
+        auto progress=phase-chain_.window.begin;if(progress<0.F)progress+=1.F;
+        if(last_pivot_progress_&&progress<*last_pivot_progress_)Reset();
+        offset=*shown;
+        const auto& basis=reference.empty()?pose[ankle]:reference[ankle];
+        const auto transform=[&](P local) {
+            return Yaw({basis[0]*local[0]+basis[4]*local[1]+basis[8]*local[2],
+                basis[1]*local[0]+basis[5]*local[1]+basis[9]*local[2],
+                basis[2]*local[0]+basis[6]*local[1]+basis[10]*local[2]},c,s);
+        };
+        reference_pivot_offset=transform(offset);
+        if(last_pivot_)migration=transform(Sub(offset,*last_pivot_));
+        if(!std::isfinite(Length(reference_pivot_offset))||Length(reference_pivot_offset)>.4F||
+            !std::isfinite(Length(migration))||Length(migration)>.4F)
+        {Reset();return false;}
+        migration[1]=0.F;
+        if(last_pivot_&&last_shown_contact_)last_shown_contact_=Add(*last_shown_contact_,migration);
+        last_pivot_=offset;last_pivot_progress_=progress;
+    }
     const auto& ankle_matrix=pose[ankle];
     const P contact_offset_model{
         ankle_matrix[0]*offset[0]+ankle_matrix[4]*offset[1]+ankle_matrix[8]*offset[2],
         ankle_matrix[1]*offset[0]+ankle_matrix[5]*offset[1]+ankle_matrix[9]*offset[2],
         ankle_matrix[2]*offset[0]+ankle_matrix[6]*offset[1]+ankle_matrix[10]*offset[2]};
     auto contact_offset_world=Yaw(contact_offset_model,c,s);
+    if(chain_.contact_pivot&&(!std::isfinite(Length(contact_offset_world))||Length(contact_offset_world)>.4F))
+    {Reset();return false;}
     if(surface)
     {
         const auto actual=surface->contact(pose,ankle);
@@ -136,9 +175,12 @@ bool NativeSupportSkin::Apply(std::span<CharacterMatrix> pose,SupportPoint origi
         contact_offset_world=Sub(*actual,animated.ankle);
     }
     const auto contact_point=[&](P ankle_world) { return Add(ankle_world,contact_offset_world); };
-    auto correction=foot_.Step(animated,phase,chain_.window,
-        chain_.max_correction_m,eligible,discontinuity,reference.empty() ? std::nullopt :
-            std::optional{SupportFootReference{world(Pos(reference[ankle])),max_rebase_m}});
+    const auto calibrated=reference.empty() ? std::nullopt :
+        std::optional{SupportFootReference{world(Pos(reference[ankle])),max_rebase_m}};
+    auto correction=chain_.contact_pivot ?
+        foot_.StepContactPivot(animated,phase,chain_.window,chain_.max_correction_m,eligible,discontinuity,
+            contact_offset_world,reference_pivot_offset,migration,calibrated) :
+        foot_.Step(animated,phase,chain_.window,chain_.max_correction_m,eligible,discontinuity,calibrated);
     const auto advance_held_bridge=[&] {
         if (!timing || !eligible || discontinuity ||
             !(timing->display_delta_seconds>0 && timing->display_delta_seconds<=.05F))
@@ -199,6 +241,7 @@ bool NativeSupportSkin::Apply(std::span<CharacterMatrix> pose,SupportPoint origi
     if (!correction) return false;
 
     const auto stage=[&](const SupportLeg& leg) {
+        if(chain_.contact_pivot&&std::abs(leg.ankle[1]-animated.ankle[1])>.003F)return false;
         if (accepts_pose) pending_.assign(pose.begin(),pose.end());
     const auto k2=model(leg.knee),a2=model(leg.ankle);
     const auto thigh=Between(Sub(k,h),Sub(k2,h));

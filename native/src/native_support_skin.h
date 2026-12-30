@@ -2,6 +2,7 @@
 
 #include "native_skinned_character.h"
 #include "native_support_foot.h"
+#include "native_support_contact_pivot.h"
 #include <functional>
 
 struct SupportSkinChain
@@ -21,6 +22,7 @@ struct SupportSkinChain
     // Separate ongoing-support edge budget. The default preserves the
     // legacy held bridge; it never constrains a released swing or new contact.
     float max_support_edge_slip_mps=3.6F;
+    std::optional<ReviewedSupportContactPivot> contact_pivot;
     bool operator==(const SupportSkinChain&) const = default;
 };
 
@@ -58,8 +60,8 @@ public:
         std::span<const CharacterMatrix> reference = {}, float max_rebase_m = 0.F,
         std::optional<HeldSupportTiming> timing = std::nullopt,
         const std::function<bool(std::span<const CharacterMatrix>)>& accepts_pose={},
-        const SupportSurfaceFeedback* surface=nullptr);
-    void Reset() { foot_.Reset(); last_shown_contact_.reset(); grace_seconds_=0; in_release_=false; }
+        const SupportSurfaceFeedback* surface=nullptr,std::optional<float> exposed_phase=std::nullopt);
+    void Reset() { foot_.Reset(); last_shown_contact_.reset(); last_pivot_.reset(); last_pivot_progress_.reset(); grace_seconds_=0; in_release_=false; }
     bool InRelease() const { return in_release_; }
     const SupportSolveTrace& LastSolve() const { return last_solve_; }
     static bool Disjoint(const NativeSupportSkin& first, const NativeSupportSkin& second);
@@ -69,6 +71,8 @@ private:
     std::vector<CharacterMatrix> pending_;
     NativeSupportFoot foot_;
     std::optional<SupportPoint> last_shown_contact_;
+    std::optional<SupportPoint> last_pivot_;
+    std::optional<float> last_pivot_progress_;
     float grace_seconds_=0;
     bool in_release_=false;
     SupportSolveTrace last_solve_{};

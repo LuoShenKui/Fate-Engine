@@ -68,6 +68,57 @@ std::optional<SupportLeg> NativeSupportFoot::Step(const SupportLeg& animated, fl
     return SolveSupportLeg(animated,desired,(cap+rebase)*blend);
 }
 
+std::optional<SupportLeg> NativeSupportFoot::StepContactPivot(const SupportLeg& animated,float phase,
+    SupportWindow window,float cap,bool eligible,bool discontinuity,SupportPoint displayed_offset,
+    SupportPoint reference_offset,SupportPoint migration,std::optional<SupportFootReference> reference)
+{
+    const auto release=[&]() -> std::optional<SupportLeg> { Reset();return {}; };
+    if(!eligible||discontinuity||!Ratio(phase)||!Ratio(window.begin)||!Ratio(window.end)||
+        !(cap>0.F&&cap<=.12F)||!Finite(animated.hip)||!Finite(animated.knee)||!Finite(animated.ankle)||
+        !Finite(displayed_offset)||!Finite(reference_offset)||!Finite(migration)||
+        Length(displayed_offset)>.4F||Length(reference_offset)>.4F||Length(migration)>.4F)
+        return release();
+    const float length=Wrap(window.end-window.begin),progress=Wrap(phase-window.begin);
+    if(!(window.fade>0.F&&window.fade<=length*.5F)||progress>=length)return release();
+    const auto raw_contact=Add(animated.ankle,displayed_offset);
+    auto reference_contact=raw_contact;
+    float rebase=0.F;
+    if(reference)
+    {
+        if(!Finite(reference->ankle)||!(reference->max_rebase_m>=0.F&&reference->max_rebase_m<=.18F))
+            return release();
+        auto travel=Sub(Add(reference->ankle,reference_offset),raw_contact);
+        travel[1]=0.F; // Authored vertical motion remains authoritative.
+        const auto distance=Length(travel);
+        if(!std::isfinite(distance))return release();
+        rebase=std::min(reference->max_rebase_m,distance);
+        if(distance>epsilon)reference_contact=Add(raw_contact,Scale(travel,rebase/distance));
+    }
+    // The pivot is a changing rigid point, not a changing root. Move the
+    // anchor only by the old→new local point difference evaluated at the
+    // exact same current pose. Genuine actor translation is never subtracted.
+    if(!pivot_anchor_||(pivot_progress_&&progress<*pivot_progress_))
+        pivot_anchor_=reference_contact;
+    else
+    {
+        migration[1]=0.F;
+        pivot_anchor_=Add(*pivot_anchor_,migration);
+    }
+    pivot_progress_=progress;
+    auto offset=Sub(*pivot_anchor_,reference_contact);offset[1]=0.F;
+    const auto distance=Length(offset);
+    if(!std::isfinite(distance))return release();
+    const auto blend=Smooth(std::min({1.F,progress/window.fade,(length-progress)/window.fade}));
+    if((distance<=epsilon&&rebase<=epsilon)||blend<=0.F)return {};
+    const auto planted=distance<=epsilon?reference_contact:
+        Add(reference_contact,Scale(offset,std::min(cap,distance)/distance));
+    auto desired=Add(animated.ankle,Scale(Sub(planted,raw_contact),blend));
+    desired[1]=animated.ankle[1];
+    auto leg=SolveSupportLeg(animated,desired,(cap+rebase)*blend);
+    if(leg&&std::abs(leg->ankle[1]-animated.ankle[1])>.003F)return {};
+    return leg;
+}
+
 std::optional<SupportLeg> SolveSupportLeg(const SupportLeg& animated,P desired,float max_displacement_m)
 {
     if (!Finite(animated.hip) || !Finite(animated.knee) || !Finite(animated.ankle) || !Finite(desired) ||

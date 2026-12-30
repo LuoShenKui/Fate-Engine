@@ -35,9 +35,18 @@ public:
     std::optional<SupportLeg> Step(const SupportLeg& animated, float phase, SupportWindow window,
         float max_correction_m, bool eligible, bool discontinuity = false,
         std::optional<SupportFootReference> reference = std::nullopt);
-    void Reset() { anchor_.reset(); previous_progress_.reset(); }
+    // Reviewed rolling pivot path: world-space contact offsets and only the
+    // old→new pivot difference measured at the same pose. Does not change
+    // the legacy ankle path or permit vertical root/anchor edits.
+    std::optional<SupportLeg> StepContactPivot(const SupportLeg& animated,float phase,SupportWindow window,
+        float max_correction_m,bool eligible,bool discontinuity,SupportPoint displayed_offset,
+        SupportPoint reference_offset,SupportPoint pivot_migration,
+        std::optional<SupportFootReference> reference=std::nullopt);
+    void Reset() { anchor_.reset(); previous_progress_.reset(); pivot_anchor_.reset(); pivot_progress_.reset(); }
 
 private:
     std::optional<SupportPoint> anchor_;
     std::optional<float> previous_progress_;
+    std::optional<SupportPoint> pivot_anchor_;
+    std::optional<float> pivot_progress_;
 };

@@ -11,6 +11,7 @@
 #include "native_project_files.h"
 #include "native_builtin_fidelity.h"
 #include "native_builtin_trigger_zone.h"
+#include "native_support_pivot_geometry.h"
 #include "navigation_mesh.h"
 
 #include <json.hpp>
@@ -3211,6 +3212,12 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureWalkSupport(
                 };
                 if (chain.contact_offset_m!=SupportPoint{})
                     value[side==0 ? "left" : "right"]["contact_offset_m"]=chain.contact_offset_m;
+                if(chain.contact_pivot)
+                {
+                    if(!ValidateReviewedSupportPivotGeometry(*project_.character,chain.nodes[2],*chain.contact_pivot))
+                        throw std::runtime_error("Reviewed pivot no longer matches the signed rig and material.");
+                    value[side==0 ? "left" : "right"]["contact_pivot"]=SerializeReviewedSupportPivot(*chain.contact_pivot);
+                }
                 if (chain.max_knee_swivel_degrees>0.F)
                     value[side==0 ? "left" : "right"]["max_knee_swivel_degrees"]=chain.max_knee_swivel_degrees;
                 if (chain.reproject_springs_on_publication)
@@ -3227,6 +3234,9 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureWalkSupport(
                 {
                     const auto& prior=modes.at("walk_support").at(side_name);
                     auto& next=value.at(side_name);
+                    if(chain.contact_pivot&&prior.contains("contact_pivot")&&project_.character_walk_support&&
+                        (*project_.character_walk_support)[side].contact_pivot==chain.contact_pivot)
+                        next["contact_pivot"]=prior.at("contact_pivot"); // keep exact authored review numerics
                     // Authored explicit defaults are also legitimate signed
                     // data. Preserve them when unchanged, but still remove
                     // a previously nondefault field when reset to default.
@@ -3242,7 +3252,7 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureWalkSupport(
                         prior.at("reproject_springs_on_publication").is_boolean() &&
                         prior.at("reproject_springs_on_publication").get<bool>()==chain.reproject_springs_on_publication)
                         next["reproject_springs_on_publication"]=prior.at("reproject_springs_on_publication");
-                    if (!next.contains("contact_offset_m") && prior.contains("contact_offset_m") &&
+                    if (!chain.contact_pivot&&!next.contains("contact_offset_m") && prior.contains("contact_offset_m") &&
                         prior.at("contact_offset_m").is_array() && prior.at("contact_offset_m").size()==3)
                     {
                         const auto& old=prior.at("contact_offset_m");

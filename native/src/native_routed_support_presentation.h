@@ -23,6 +23,7 @@ public:
     {
         Reset();
         bound_=false;
+        if (chains[0].contact_pivot||chains[1].contact_pivot)return false; // Reviewed rolling contact is player-only.
         if (!skin_[0].Bind(rig.node_parents,chains[0]) ||
             !skin_[1].Bind(rig.node_parents,chains[1]) ||
             !NativeSupportSkin::Disjoint(skin_[0],skin_[1])) return false;

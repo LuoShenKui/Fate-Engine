@@ -15,6 +15,7 @@
 #include "native_character_spring_pose.h"
 #include "native_project_files.h"
 #include "locomotion_surface_probe.h"
+#include "native_support_pivot_geometry.h"
 
 #include <json.hpp>
 #include <picosha2.h>
@@ -2061,7 +2062,7 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
                         const auto& source=settings.at(side==0 ? "left" : "right");
                         const auto& names=source.at("nodes");
                         const auto& phase=source.at("phase");
-                        if (!source.is_object() || source.size()!=3U+static_cast<unsigned>(source.contains("contact_offset_m"))+static_cast<unsigned>(source.contains("max_knee_swivel_degrees"))+static_cast<unsigned>(source.contains("reproject_springs_on_publication"))+static_cast<unsigned>(source.contains("max_planted_slip_mps"))+static_cast<unsigned>(source.contains("max_support_edge_slip_mps")) || !names.is_array() || names.size()!=3 ||
+                        if (!source.is_object() || source.size()!=3U+static_cast<unsigned>(source.contains("contact_offset_m"))+static_cast<unsigned>(source.contains("max_knee_swivel_degrees"))+static_cast<unsigned>(source.contains("reproject_springs_on_publication"))+static_cast<unsigned>(source.contains("max_planted_slip_mps"))+static_cast<unsigned>(source.contains("max_support_edge_slip_mps"))+static_cast<unsigned>(source.contains("contact_pivot")) || !names.is_array() || names.size()!=3 ||
                             !phase.is_array() || phase.size()!=3)
                             throw std::runtime_error("Walk support needs three direct nodes, three phase values and max_correction_m.");
                         auto& chain=chains[side];
@@ -2083,6 +2084,13 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
                             if (!offset.is_array() || offset.size()!=3 || !std::ranges::all_of(offset,[](const auto& v) { return v.is_number(); }))
                                 throw std::runtime_error("Walk support contact_offset_m expects numeric ankle-local XYZ.");
                             chain.contact_offset_m=ParsePosition(offset);
+                        }
+                        if(source.contains("contact_pivot"))
+                        {
+                            if(!result.character_binds_player||source.contains("contact_offset_m"))
+                                throw std::runtime_error("Reviewed contact pivot is player-only and exclusive of the constant-offset contract.");
+                            chain.contact_pivot=ParseReviewedSupportPivot(source.at("contact_pivot"),*result.character,chain.nodes[2],
+                                modes.at("move").at("sha256").get<std::string>());
                         }
                         if (source.contains("max_knee_swivel_degrees"))
                         {
@@ -2111,6 +2119,8 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
                         if (!validation[side].Bind(result.character->node_parents,chain,result.character_spring_roots))
                             throw std::runtime_error("Walk support has an invalid chain, phase window or correction limit.");
                     }
+                    if(bool(chains[0].contact_pivot)!=bool(chains[1].contact_pivot))
+                        throw std::runtime_error("Reviewed rolling contact requires both player foot contracts.");
                     if (!NativeSupportSkin::Disjoint(validation[0],validation[1]))
                         throw std::runtime_error("Walk support chains must not overlap.");
                     result.character_walk_support=chains;

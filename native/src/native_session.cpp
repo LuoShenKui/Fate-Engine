@@ -1763,7 +1763,7 @@ int RunNativeSession(
                                         };
                                     }
                                     const bool applied=support_skin[side].Apply(corrected_display_pose,position,actor_yaw,
-                                        sample.phase,eligible,discontinuity,reference,rebase,timing,accepts_pose);
+                                        sample.phase,eligible,discontinuity,reference,rebase,timing,accepts_pose,nullptr,exposed.phase);
                                     if (applied && alternative)
                                     {
                                         // Keep all corrected non-spring bones, and publish only the

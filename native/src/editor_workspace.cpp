@@ -1038,6 +1038,13 @@ void EditorWorkspace::DrawMotionPreview()
                     auto& contact=(*value)[side];
                     ImGui::PushID(static_cast<int>(side));
                     ImGui::TextUnformatted(side==0 ? "Left foot" : "Right foot");
+                    if(contact.contact_pivot)
+                    {
+                        ImGui::TextWrapped("Reviewed rolling sole pivot v1. Signed Move, rig landmarks and phase window are read-only here.");
+                        ImGui::TextDisabled("Phase %.3f – %.3f; correction %.3f m",contact.window.begin,contact.window.end,contact.max_correction_m);
+                        ImGui::PopID();continue;
+                    }
+
                     const char* ankle=contact.nodes[2]<names.size() ? names[contact.nodes[2]].c_str() : "Choose an ankle";
                     ImGui::SetNextItemWidth(220.F);
                     if (ImGui::BeginCombo("Ankle node",ankle,ImGuiComboFlags_HeightLarge))
