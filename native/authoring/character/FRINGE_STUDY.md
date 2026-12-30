@@ -92,3 +92,28 @@ unapproved. This is an improved artist-editable technical study, not
 the final supplied-reference hairstyle or an accepted production
 character. Raw native screenshots remain private; no source assets or
 existing signed default were replaced by this diagnostic.
+
+### Exact F02 UV0 and native source root map
+
+The existing hair UV0 proof and exact export contact-map tools accept the
+strict F02 role as a separate explicit kind, without reusing the wrap's
+contact-area policy. Replay from the actual F02 study:
+
+```
+blender -b --python prove_original_hair_wrap_uv0.py -- "$F02" "$UV_PROOF"
+blender -b --python export_original_hair_wrap_contact_map.py -- "$F02" "$UV_PROOF" "$CONTACT_MAP"
+```
+
+Actual F02 canonical `Fate_Hair_AsymmetricFringe_Study` / `Fate_Hair_Base`:
+2,496 exact oriented UV0 triangles, 1,252 source vertices mapped uniquely
+to 1,252 actual exported vertices (no UV split), all 30 selected artist
+inner roots preserved. Exact contact-bound UV0 proof SHA
+`d1dd993b392fc29b8e1aa9241d5725e8e3b85820cc1733018d6db5909f2e508a`;
+actual native contact map SHA
+`d3c14f9c6cb57d4d7676c2c87913a921624ad44ddf80b601e641c3c59668aa2a`.
+The separate `fate.original.fringe-contact-map.v1` explicitly supplies
+`cap_only_all_triangle_vertices_near_artist_root_points`, root distance
+15mm; it does not permit any other retained hair, skin or nonroot cap
+contact. Exact semantic retired node list is seven `Fate_Fringe_00` …
+`06`, not inherited numeric mesh IDs. This source map is not a native
+posed physics pass, final visual acceptance or signed default character.

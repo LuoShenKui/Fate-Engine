@@ -1,4 +1,4 @@
-"""Exact existing binder correspondence for applied artist hair-wrap study.
+"""Exact existing binder correspondence for applied artist wrap or fringe study.
 No implicit source UV inference, signed profile, final art acceptance.
 """
 import bpy,sys,json,hashlib
@@ -12,7 +12,9 @@ def need(ok,message):
 receipt=json.loads((study/'study-receipt.json').read_text())
 contact=json.loads((study/'contact-review.json').read_text())
 applied=study/'applied-study.blend';glb=study/'candidate.glb'
-need(receipt['kind']=='unsigned_unaccepted_artist_wrap_shell_study' and not receipt['signed_runtime'] and
+kinds={'unsigned_unaccepted_artist_wrap_shell_study':('artist_hair_wrap_contact_review','Fate_Hair_BackSideShell_Study'),
+       'unsigned_unaccepted_artist_fringe_study':('artist_fringe_contact_review','Fate_Hair_AsymmetricFringe_Study')}
+need(kinds.get(receipt['kind'])==(contact['kind'],receipt['new_hair_node']) and not receipt['signed_runtime'] and
      contact['full_hair_contact_gate'] and receipt['study_glb_sha256']==contact['study_glb_sha256']==sha(glb) and
      receipt['applied_blend_sha256']==sha(applied),'Exact actual contact-passed unsigned study required')
 need(not out.exists() and not out.is_symlink(),'Choose new proof receipt')
