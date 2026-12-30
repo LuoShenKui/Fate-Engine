@@ -1,0 +1,163 @@
+{
+  "actual_expected_exit": 2,
+  "eye": {
+    "alpha": "OPAQUE",
+    "base_image_declared_name": "Fate_Original_Iris_Jewel",
+    "existing_hair_band": false,
+    "eye_catchlight_eligible": false,
+    "glb_sha256": "2a9d1838b8269bb9aa8ef33181e9fa2e9188e13033ddbe27732466512bde94b2",
+    "kind": "first_hair_band_material_preflight",
+    "overlap_estimate_only": true,
+    "owners": [
+      {
+        "export_node": "Fate_Eye_Surface_L",
+        "export_stream_sha256": "cbe883fc8f48c72abac9db67eb657600993e265dca93df3ebab69164d797caa0",
+        "export_triangle_count": 130,
+        "export_vertex_count": 79,
+        "glb_material_index": 5,
+        "glb_mesh_index": 7,
+        "glb_node_index": 45,
+        "glb_primitive_index": 0,
+        "sampled_interior_alias_centers": 0,
+        "sampled_uv_centers": 38193,
+        "uv_degenerate_triangles": 0,
+        "uv_max": [
+          0.9609375,
+          0.8846452832221985
+        ],
+        "uv_min": [
+          0.0390625,
+          0.05639445781707764
+        ]
+      },
+      {
+        "export_node": "Fate_Eye_Surface_R",
+        "export_stream_sha256": "44ac0489052fca611e4f5c9b4e8c4388d7d88510de980c14c6f992cf33f016c1",
+        "export_triangle_count": 130,
+        "export_vertex_count": 79,
+        "glb_material_index": 5,
+        "glb_mesh_index": 8,
+        "glb_node_index": 46,
+        "glb_primitive_index": 0,
+        "sampled_interior_alias_centers": 0,
+        "sampled_uv_centers": 38193,
+        "uv_degenerate_triangles": 0,
+        "uv_max": [
+          0.9609375,
+          0.8846452832221985
+        ],
+        "uv_min": [
+          0.0390625,
+          0.05639445781707764
+        ]
+      }
+    ],
+    "pair_sampled_overlap": [
+      {
+        "a": "Fate_Eye_Surface_L",
+        "b": "Fate_Eye_Surface_R",
+        "fraction_smaller": 0.8783284895137853,
+        "overlap_centers": 33546,
+        "union_centers": 42840
+      }
+    ],
+    "policy": "independent",
+    "profile_sha256": "6b393dac930d3b86cbc80b54ac0e4a3c2286cdc0ecea2f3c0425751ad30f760f",
+    "refusal": "Eye catchlight is opaque or lacks textured blended overlay",
+    "runtime_accepted": false,
+    "semantic": "Eye",
+    "signed_runtime_materials": false,
+    "slot": "Fate_Eye_Surface",
+    "technical_preflight_pass": false,
+    "uv_center_grid": 256,
+    "version": 1,
+    "visual_accepted": false,
+    "writes_performed": false
+  },
+  "hair": {
+    "alpha": "OPAQUE",
+    "base_image_declared_name": "Fate_Original_Hair_Lock_Paint",
+    "existing_hair_band": false,
+    "eye_catchlight_eligible": false,
+    "glb_sha256": "2a9d1838b8269bb9aa8ef33181e9fa2e9188e13033ddbe27732466512bde94b2",
+    "kind": "first_hair_band_material_preflight",
+    "overlap_estimate_only": true,
+    "owners": [
+      {
+        "export_node": "Fate_Hair_BackSideShell_Study",
+        "export_stream_sha256": "5303b1905cf0ecedde6982a77965a3a24265ed5aef90013953f89277b586f693",
+        "export_triangle_count": 7104,
+        "export_vertex_count": 3938,
+        "glb_material_index": 0,
+        "glb_mesh_index": 31,
+        "glb_node_index": 70,
+        "glb_primitive_index": 0,
+        "sampled_interior_alias_centers": 58714,
+        "sampled_uv_centers": 58714,
+        "uv_degenerate_triangles": 384,
+        "uv_max": [
+          0.9500001072883606,
+          1.0
+        ],
+        "uv_min": [
+          0.05000000074505806,
+          -1.1920928955078125e-07
+        ]
+      },
+      {
+        "export_node": "Fate_Hair_AsymmetricFringe_Study",
+        "export_stream_sha256": "67b083430405556a447fec51fc512e4fbbec526ec2113fe192bbd671dd720d0f",
+        "export_triangle_count": 2496,
+        "export_vertex_count": 1252,
+        "glb_material_index": 0,
+        "glb_mesh_index": 32,
+        "glb_node_index": 71,
+        "glb_primitive_index": 0,
+        "sampled_interior_alias_centers": 56350,
+        "sampled_uv_centers": 56350,
+        "uv_degenerate_triangles": 140,
+        "uv_max": [
+          0.9500001072883606,
+          0.9700000286102295
+        ],
+        "uv_min": [
+          0.05000000074505806,
+          0.009999871253967285
+        ]
+      }
+    ],
+    "pair_sampled_overlap": [
+      {
+        "a": "Fate_Hair_BackSideShell_Study",
+        "b": "Fate_Hair_AsymmetricFringe_Study",
+        "fraction_smaller": 0.9992014196983141,
+        "overlap_centers": 56305,
+        "union_centers": 58759
+      }
+    ],
+    "policy": "independent",
+    "profile_sha256": "6b393dac930d3b86cbc80b54ac0e4a3c2286cdc0ecea2f3c0425751ad30f760f",
+    "refusal": "Shared material requires a single explicitly reviewed common mask or separately reviewed independent material/UV layout; sampled non-overlap is not proof",
+    "runtime_accepted": false,
+    "semantic": "Hair",
+    "signed_runtime_materials": false,
+    "slot": "Fate_Hair_Base",
+    "technical_preflight_pass": false,
+    "uv_center_grid": 256,
+    "version": 1,
+    "visual_accepted": false,
+    "writes_performed": false
+  },
+  "kind": "first_hair_band_preflight_actual_read_only_evidence",
+  "limitations": [
+    "256-square texel-center overlap is a sampled diagnostic, not exact no-overlap proof. Independent policy refuses any shared material, not merely sampled overlap.",
+    "Actual F02 independent HairBase and opaque Eye are refused; no artist source scalar or approved common-mask review exists.",
+    "No GLB/profile/Project mutation, no signing, no shader change, no production acceptance."
+  ],
+  "private_source_files": 49,
+  "private_source_inventory_sha256": "7428f8c841ca960fdb0a45698b43ef2657c78bd8dc4b1bad99fcf15b2688611d",
+  "synthetic_positive_scope": "actual repository synthetic skin GLB and explicit source-corner proof, independent reviewed Gray8 and deliberate same-mask all-owner policy; no Blender/art approval or signed candidate",
+  "synthetic_test_cases": 4,
+  "synthetic_test_log_sha256": "57fb72f54c8a0780c43e5532a5354a8bf990348787f5a2bc495aac8a4818c3be",
+  "version": 1
+}
