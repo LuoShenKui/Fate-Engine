@@ -125,7 +125,9 @@ SceneRenderer::~SceneRenderer()
     if(owned_pair_view_submitted_||owned_pair_window_submitted_||stereo_owned_pair_submitted_)OrderShadowViews();
     if (bgfx::isValid(window_character_occlusion_.Framebuffer()))
         bgfx::resetView(NativeWindowOccluderView);
-    if (bgfx::isValid(character_occlusion_.Framebuffer()))
+    // Both ordinary mono and an owned-pair mono pass bind view 2.
+    // Pair-only renderers have never allocated the ordinary depth target.
+    if (bgfx::isValid(character_occlusion_.Framebuffer())||bgfx::isValid(owned_pair_primary_depth_.Framebuffer()))
         bgfx::resetView(viewport_occluder_view);
     if(stereo_pair_submitted_)
         for(unsigned i=0;i<2;++i)

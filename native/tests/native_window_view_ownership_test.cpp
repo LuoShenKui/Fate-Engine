@@ -139,7 +139,13 @@ bool Verify(const NativeProject& project,bool require_tagged=false)
         std::cout<<"Existing tagged compatibility reveal positive: window="<<window_changed
             <<", preview="<<preview_changed<<", exact restored with actor outline on.\n";
     }
-    const auto shadow=std::array{renderer.StaticShadowBuildCount(),renderer.ActorShadowBuildCount()};
+    const auto shadow=std::array{renderer.StaticShadowBuildCount(),renderer.ActorShadowBuildCount(),renderer.PeerShadowBuildCount()};
+    if(profile)
+        if(const auto configured=profile->EffectiveSceneShadows();configured&&configured->strength>0.F)
+        {
+            if(!renderer.SceneShadowsActive()||!shadow[0])return false;
+            if(configured->actor_cast&&(!renderer.ActorShadowActive()||!shadow[1]))return false;
+        }
     for(bool preview_first:{false,true})
     {
         // Actual same graphics frame with two different view transforms,
@@ -158,7 +164,7 @@ bool Verify(const NativeProject& project,bool require_tagged=false)
         while(bgfx::frame()<std::max(read_a.ready,read_b.ready)){}
         bgfx::resetView(read_window);bgfx::resetView(read_preview);
         if(read_a.image!=separately_window||read_b.image!=separately_preview||
-            shadow!=std::array{renderer.StaticShadowBuildCount(),renderer.ActorShadowBuildCount()})
+            shadow!=std::array{renderer.StaticShadowBuildCount(),renderer.ActorShadowBuildCount(),renderer.PeerShadowBuildCount()})
         {
             std::cerr<<"Native same-frame view owner mismatch: preview_first="<<preview_first
                 <<", window_exact="<<(read_a.image==separately_window)
@@ -167,7 +173,7 @@ bool Verify(const NativeProject& project,bool require_tagged=false)
         }
         std::cout<<"Independent window 2x and viewport 1x actual GPU targets exact; preview_first="<<preview_first
             <<", roles="<<1+project.additional_actors.size()<<", face-layer capability="<<layers
-            <<", shadow builds unchanged="<<shadow[0]<<'/'<<shadow[1]<<'\n';
+            <<", shadow builds unchanged="<<shadow[0]<<'/'<<shadow[1]<<'/'<<shadow[2]<<'\n';
     }
     // Reject the same-owner read/write resolve without changing dimensions,
     // handle, texture bytes, or publishing a new attachment.
@@ -178,6 +184,57 @@ bool Verify(const NativeProject& project,bool require_tagged=false)
         ReadOne(preview.Color(),read_preview,preview_w,preview_h)!=separately_preview)return false;
     std::cout<<"Aliased native resolve rejected before any attachment mutation; existing viewport pixels exact.\n";
     bgfx::resetView(SceneRenderer::viewport_view);
+    return true;
+}
+
+// The exact existing tagged compatibility input is instanced twice in an
+// isolated renderer test (not a new signed Project or Fate design). A
+// pair-only owner allocates owned_pair_primary_depth_, never the ordinary
+// mono depth. Finish every graphics frame, destroy the real owner, then
+// recreate pair and ordinary owners. This is a sequential lifetime control,
+// not permission to destroy an owner while another submitted frame uses it.
+bool VerifyTaggedOwnerLifecycle(const NativeProject& project)
+{
+    if(!project.character||!project.anime_ramp||!project.additional_actors.empty())return false;
+    constexpr std::uint16_t size=320;
+    const auto p=project.character_position;
+    const float front=project.character->faces_negative_z?-1.F:1.F;
+    auto rear=p;rear[2]-=.20F*front;
+    const CameraPlacement camera{{p[0],p[1]+1.48F,p[2]+front*.72F},{p[0],p[1]+1.39F,p[2]},true};
+    auto run=[&](bool pair)->Image {
+        SceneViewportTarget target;
+        SceneRenderer owner;
+        if(!owner.Initialize(project.geometry,false)||!owner.SetCharacter(*project.character,p)||
+            !owner.SetCharacterPoseExpression(project.character->bind_world,{}))return {};
+        if(pair&&(!owner.SetAdditionalActor("tagged_lifecycle_peer",*project.character,rear,0.F)||
+            !owner.SetAdditionalActorPoseExpression("tagged_lifecycle_peer",project.character->bind_world,{})))return {};
+        owner.SetAnimeProfile(&*project.anime_ramp);
+        if(!owner.SetAnimeEnabled(true)||!owner.SupportsCharacterFaceLayerPreview())return {};
+        owner.SetOutlineEnabled(true);owner.SetViewportSamples(1);owner.SetCamera(camera);
+        auto capture=[&]{return ReadOne(owner.SubmitViewport(target,size,size),read_preview,size,size);};
+        auto a=capture();
+        owner.SetCharacterFaceLayersEnabled(false);const auto off=capture();
+        owner.SetCharacterFaceLayersEnabled(true);const auto again=capture();
+        if(!Varied(a)||off.size()!=a.size()||off==a||again!=a)return {};
+        if(pair)
+        {
+            auto moved=rear;moved[0]+=.22F;
+            if(!owner.PlaceAdditionalActor("tagged_lifecycle_peer",moved,0.F))return {};
+            const auto b=capture();
+            if(b.size()!=a.size()||b==a||
+                !owner.PlaceAdditionalActor("tagged_lifecycle_peer",rear,0.F)||capture()!=a)return {};
+        }
+        // The render targets and owner are distinct per invocation; all
+        // queued readbacks have already finished before either is destroyed.
+        bgfx::resetView(SceneRenderer::viewport_view);
+        return a;
+    };
+    const auto first=run(true); // pair-only positive depth/stencil owner
+    const auto solo=run(false); // new ordinary mono positive owner
+    const auto second=run(true);
+    const auto solo_again=run(false);
+    if(first.empty()||solo.empty()||first!=second||solo!=solo_again)return false;
+    std::cout<<"Sequential tagged pair-only and ordinary depth owners, positive reveal and peer motion, exact recreated raster.\n";
     return true;
 }
 }
@@ -193,7 +250,7 @@ int main(int argc,char** argv)
     {
         std::string error;const auto p=LoadNativeProject(argv[i],error);
         if(!p){std::cerr<<error<<'\n';ok=false;}
-        else ok=Verify(*p,tagged);
+        else ok=Verify(*p,tagged)&&(!tagged||VerifyTaggedOwnerLifecycle(*p));
     }
     bgfx::shutdown();
     return ok?0:1;
