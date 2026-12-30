@@ -1,0 +1,7 @@
+fate_native_vulkan_asset_inspection_ui
+----------------------------------------------------------
+Actual cooked asset SDL/Vulkan inspector: unsafe path refused, bound exact runtime/material/Face/motion shown, distinct unbound no inferred profiles, saved and viewport model unchanged. No art approval.
+
+Test time =  11.38 sec
+----------------------------------------------------------
+Test Passed.
