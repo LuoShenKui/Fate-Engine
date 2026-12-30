@@ -1,0 +1,1 @@
+Compiler command uses actual configured release native session include paths and defines; syntax-only, no duplicate object generation.

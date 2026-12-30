@@ -4,6 +4,7 @@
 #include "native_impact_frame.h"
 #include "native_frame_cost.h"
 #include "native_actor_prepare_policy.h"
+#include "native_actor_motion_registry.h"
 #include "native_character_cloth.h"
 #include "native_presented_cloth_ticks.h"
 #include "stereo_inspection_camera.h"
@@ -479,7 +480,14 @@ int RunNativeSession(
         bgfx::setViewRect(NativeWindowSceneView, 0, 0, static_cast<std::uint16_t>(width), static_cast<std::uint16_t>(height));
     }
 
-    const auto* additional=project&&!project->additional_actors.empty()?&project->additional_actors.front():nullptr;
+    NativeActorMotionRegistry actor_states;
+    if(!actor_states.Initialize(project?&*project:nullptr))
+    {
+        std::cerr<<"Native actor state requires at most one uniquely keyed secondary actor and a primary rig.\n";
+        bgfx::shutdown();quit_sdl();return EXIT_FAILURE;
+    }
+    const auto* additional=actor_states.PeerBinding();
+    auto* additional_state=additional?actor_states.Find(additional->id):nullptr;
     std::unique_ptr<SceneRenderer> renderer;
     if (geometry)
     {
@@ -668,38 +676,34 @@ int RunNativeSession(
     if (sprint_profile) door_ok=physics.ConfigurePlayerSprint(*sprint_profile) && door_ok;
     const auto* practice=project && project->character_practice_hitstop ? &*project->character_practice_hitstop : nullptr;
     if (practice) door_ok=physics.ConfigurePracticeTarget({1,practice->target_center}) && door_ok;
-    NativeCharacterMotion motion,additional_motion;
+    // Empty-scene smoke has no actor and keeps an inert local pose state.
+    // Real actors own separate state by descriptor identity for this session.
+    NativeActorMotionState no_primary_actor(project?project->character_pose_hz:0);
+    auto* primary_state=actor_states.Find(NativeActorMotionRegistry::PrimaryId);
+    auto& primary_pose=primary_state?*primary_state:no_primary_actor;
+    auto& motion=primary_pose.motion;
     const auto* additional_clip=additional?additional->binding.character_motion.get():nullptr;
     const auto* additional_locomotion=additional?additional->binding.character_locomotion.get():nullptr;
-    float additional_yaw=additional?additional->yaw_degrees*.017453292519943295F:0.F;
-    CharacterPoseExposure additional_exposure(additional?additional->binding.character_pose_hz:0);
-    CharacterSecondaryClock additional_spring_clock;
-    NativeCharacterSpringPose additional_spring;
+    if(additional_state)additional_state->yaw=additional->yaw_degrees*.017453292519943295F;
     const bool additional_spring_enabled=additional&&!additional->binding.character_spring_roots.empty();
-    std::optional<SpringActorFrame> additional_previous_frame;
     const auto* additional_facial=additional&&additional->binding.character_facial_presentation?&*additional->binding.character_facial_presentation:nullptr;
-    double additional_facial_time=0.;
-    std::vector<CharacterMatrix> additional_display_pose;
     NativeRoutedSupportPresentation additional_support;
     const auto* additional_walk_support=additional&&additional->binding.character_walk_support?
         &*additional->binding.character_walk_support:nullptr;
-    std::vector<NativeCharacterCloth::Vec> additional_display_cloth;
-    std::vector<CharacterExpressionAmount> additional_display_face;
     if(additional)std::cout<<"AdditionalActorBinding,"<<additional->id<<','<<bool(additional_clip)<<','
         <<(additional_clip?additional_clip->duration_seconds:0.F)<<','<<additional->binding.character_motion_sha256<<','
         <<smoke_test<<','<<headless_smoke<<'\n';
-    float additional_seconds=0.F;
-    CharacterPoseExposure pose_exposure(project ? project->character_pose_hz : 0);
+    auto& pose_exposure=primary_pose.exposure;
     const auto* facial=project && project->character_facial_presentation ? &*project->character_facial_presentation : nullptr;
-    double facial_seconds=0.;
-    std::vector<CharacterExpressionAmount> facial_display;
+    auto& facial_seconds=primary_pose.facial_seconds;
+    auto& facial_display=primary_pose.display_face;
     std::array<float,4> facial_motion_display{1.F,0.F,0.F,0.F};
-    std::vector<CharacterMatrix> authored_display_pose;
-    CharacterSecondaryClock spring_clock;
-    NativeCharacterSpringPose spring_pose;
-    std::optional<SpringActorFrame> previous_story_frame;
+    auto& authored_display_pose=primary_pose.display_pose;
+    auto& spring_clock=primary_pose.spring_clock;
+    auto& spring_pose=primary_pose.spring;
+    auto& previous_story_frame=primary_pose.previous_frame;
     const bool spring_enabled=project && !project->character_spring_roots.empty();
-    float character_seconds = 0.0F;
+    auto& character_seconds=primary_pose.clip_seconds;
     const auto* clip = project && project->character_motion ? project->character_motion.get() : nullptr;
     const auto* clip_smear=project && project->character_clip_smear ? &*project->character_clip_smear : nullptr;
     const auto* clip_hitstop=project && project->character_clip_hitstop ? &*project->character_clip_hitstop : nullptr;
@@ -763,7 +767,8 @@ int RunNativeSession(
 
     const bool negative_z_actor = project && project->character && project->character->faces_negative_z;
     bool support_reset_pending=false;
-    float actor_yaw = CharacterSpawnFacingYaw(negative_z_actor,
+    auto& actor_yaw=primary_pose.yaw;
+    actor_yaw=CharacterSpawnFacingYaw(negative_z_actor,
         player_actor ? project->player_spawn_facing_degrees : std::nullopt);
     NativeHeadingTurn heading_turn;
     NativeTurnStepClock turn_step_clock;
@@ -904,9 +909,9 @@ int RunNativeSession(
             !player_ribbon.Bind(*project->character,*sprint_ribbon,physics.PlayerSprintSequence()))) ||
         (sprint_smear && (!project->character || !player_smear.Bind(*project->character,sprint_smear->attachment_node,sprint_smear->offset))) ||
         (clip && (!project->character || !motion.Initialize(*project->character,*clip))) ||
-        (additional_clip&&(!additional->binding.character||!additional_motion.Initialize(*additional->binding.character,*additional_clip))) ||
-        (additional_locomotion&&(!additional->binding.character||!additional_motion.InitializeLocomotion(*additional->binding.character,*additional_locomotion))) ||
-        (additional_spring_enabled&&!additional_spring.Bind(*additional->binding.character,additional->binding.character_spring_roots,
+        (additional_clip&&(!additional->binding.character||!additional_state->motion.Initialize(*additional->binding.character,*additional_clip))) ||
+        (additional_locomotion&&(!additional->binding.character||!additional_state->motion.InitializeLocomotion(*additional->binding.character,*additional_locomotion))) ||
+        (additional_spring_enabled&&!additional_state->spring.Bind(*additional->binding.character,additional->binding.character_spring_roots,
             additional->binding.character_spring_root_motion_scale,additional->binding.character_spring_bend_preference_degrees)) ||
         (locomotion && (!project->character || !motion.InitializeLocomotion(*project->character,*locomotion))))
     {
@@ -920,7 +925,7 @@ int RunNativeSession(
     // The authored cloth exposure is simulation data, not the selected
     // plain/NPR draw cache. Keep it while plain presentation is visible so
     // prospective art-pose guards and held restoration use the same sample.
-    std::vector<NativeCharacterCloth::Vec> canonical_cloth_exposure;
+    auto& canonical_cloth_exposure=primary_pose.display_cloth;
     if(project && project->character)
     {
         for(std::size_t i=0;i<project->character->garment_contacts.size();++i)
@@ -1170,24 +1175,24 @@ int RunNativeSession(
                     const auto feet=physics.NavigatorFeet();
                     const auto measured=physics.ReadNavigatorMotion();
                     const auto speed=std::hypot(measured.world_x,measured.world_z);
-                    if(speed>.05F)additional_yaw=CharacterFacingYaw(additional->binding.character->faces_negative_z,measured.world_x,measured.world_z);
-                    const SpringActorFrame current{feet,additional_yaw};
-                    const bool published=additional_exposure.PublishThisFrame(delta);
-                    const auto compute=[&,current,delta,speed,measured]() {
+                    if(speed>.05F)additional_state->yaw=CharacterFacingYaw(additional->binding.character->faces_negative_z,measured.world_x,measured.world_z);
+                    const SpringActorFrame current{feet,additional_state->yaw};
+                    const bool published=additional_state->exposure.PublishThisFrame(delta);
+                    const auto compute=[&,additional_state,current,delta,speed,measured]() {
                         auto tick=[&](float dt,const SpringActorFrame& sampled){
-                            if(!additional_locomotion||!additional_motion.AdvanceLocomotion(dt,speed,measured.grounded,false))return false;
-                            if(additional_cloth&&!additional_cloth->Advance(additional_motion.WorldPose(),{sampled.origin,sampled.yaw_radians},dt,scene_wind))return false;
-                            return !additional_spring_enabled||additional_spring.Advance60(additional_motion.WorldPose(),sampled,scene_wind);
+                            if(!additional_locomotion||!additional_state->motion.AdvanceLocomotion(dt,speed,measured.grounded,false))return false;
+                            if(additional_cloth&&!additional_cloth->Advance(additional_state->motion.WorldPose(),{sampled.origin,sampled.yaw_radians},dt,scene_wind))return false;
+                            return !additional_spring_enabled||additional_state->spring.Advance60(additional_state->motion.WorldPose(),sampled,scene_wind);
                         };
                         bool advanced=false;
                         if(additional_spring_enabled)
                         {
-                            auto prior=additional_previous_frame.value_or(current);
+                            auto prior=additional_state->previous_frame.value_or(current);
                             if(std::hypot(prior.origin[0]-current.origin[0],prior.origin[1]-current.origin[1],prior.origin[2]-current.origin[2])>3.F)
-                            {additional_spring.Reset();additional_spring_clock.Reset();prior=current;}
-                            additional_previous_frame=current;
+                            {additional_state->spring.Reset();additional_state->spring_clock.Reset();prior=current;}
+                            additional_state->previous_frame=current;
                             const auto turn=std::remainder(current.yaw_radians-prior.yaw_radians,2.F*std::numbers::pi_v<float>);
-                            advanced=additional_spring_clock.AdvanceInterpolated(delta,[&](float step,float fraction){
+                            advanced=additional_state->spring_clock.AdvanceInterpolated(delta,[&](float step,float fraction){
                                 auto sampled=prior;
                                 for(unsigned axis=0;axis<3;++axis)sampled.origin[axis]=std::lerp(prior.origin[axis],current.origin[axis],fraction);
                                 sampled.yaw_radians+=fraction*turn;
@@ -1198,36 +1203,36 @@ int RunNativeSession(
                         return advanced;
                     };
                     const bool additional_plain=plain_presentation,additional_refresh=refresh_presentation_pose;
-                    const auto publish_additional=[&,feet,measured,speed,published,additional_plain,additional_refresh,delta](bool advanced){
-                        const auto pose=additional_spring_enabled&&!additional_spring.Pose().empty()?additional_spring.Pose():additional_motion.WorldPose();
-                        physics_ok=advanced&&renderer->PlaceAdditionalActor(feet,additional_yaw)&&physics_ok;
+                    const auto publish_additional=[&,additional_state,feet,measured,speed,published,additional_plain,additional_refresh,delta](bool advanced){
+                        const auto pose=additional_spring_enabled&&!additional_state->spring.Pose().empty()?additional_state->spring.Pose():additional_state->motion.WorldPose();
+                        physics_ok=advanced&&renderer->PlaceAdditionalActor(feet,additional_state->yaw)&&physics_ok;
                         if(published)
                         {
-                            additional_display_pose.assign(pose.begin(),pose.end());
-                            if(additional_cloth)additional_display_cloth=additional_cloth->DisplayMesh();
-                            if(additional_facial)additional_display_face=SampleFacialPresentation(*additional_facial,additional_facial_time);
+                            additional_state->display_pose.assign(pose.begin(),pose.end());
+                            if(additional_cloth)additional_state->display_cloth=additional_cloth->DisplayMesh();
+                            if(additional_facial)additional_state->display_face=SampleFacialPresentation(*additional_facial,additional_state->facial_seconds);
                         }
-                        additional_facial_time+=delta;
+                        additional_state->facial_seconds+=delta;
                         if(additional_walk_support)
-                            physics_ok=advanced&&additional_support.Advance(additional_motion.WorldPose(),
-                                additional_motion.WalkPoseSample(),feet,additional_yaw,delta,measured.grounded,published)&&physics_ok;
+                            physics_ok=advanced&&additional_support.Advance(additional_state->motion.WorldPose(),
+                                additional_state->motion.WalkPoseSample(),feet,additional_state->yaw,delta,measured.grounded,published)&&physics_ok;
                         if(published||additional_plain||additional_refresh||additional_walk_support)
                         {
-                            const auto display=additional_plain?additional_motion.WorldPose():
-                                (additional_walk_support?additional_support.Pose():std::span<const CharacterMatrix>(additional_display_pose));
+                            const auto display=additional_plain?additional_state->motion.WorldPose():
+                                (additional_walk_support?additional_support.Pose():std::span<const CharacterMatrix>(additional_state->display_pose));
                             if(additional_cloth)
                             {
                                 const auto cloth=additional_plain?std::span<const NativeCharacterCloth::Vec>{}:
-                                    std::span<const NativeCharacterCloth::Vec>(additional_display_cloth);
+                                    std::span<const NativeCharacterCloth::Vec>(additional_state->display_cloth);
                                 physics_ok=renderer->SetAdditionalActorGarmentSimulation(additional_cloth->GarmentIndex(),cloth)&&physics_ok;
                             }
                             if(additional_facial&&!additional_plain)
-                                physics_ok=renderer->SetAdditionalActorPoseExpression(display,additional_display_face)&&physics_ok;
+                                physics_ok=renderer->SetAdditionalActorPoseExpression(display,additional_state->display_face)&&physics_ok;
                             else physics_ok=renderer->SetAdditionalActorPose(display)&&physics_ok;
                         }
                         if(headless_smoke||smoke_test)
                         {
-                            std::cout<<"AdditionalActorExposure,"<<preview_frames<<','<<published<<','<<additional_exposure.ActiveRate()<<'\n';
+                            std::cout<<"AdditionalActorExposure,"<<preview_frames<<','<<published<<','<<additional_state->exposure.ActiveRate()<<'\n';
                             if(additional_walk_support)
                             {
                                 const auto support_pose=additional_support.Pose();
@@ -1247,10 +1252,10 @@ int RunNativeSession(
                         }
                         if(smoke_test||headless_smoke)
                         {
-                            const auto pose=additional_motion.WorldPose();const auto* bytes=reinterpret_cast<const std::uint8_t*>(pose.data());
+                            const auto pose=additional_state->motion.WorldPose();const auto* bytes=reinterpret_cast<const std::uint8_t*>(pose.data());
                             std::cout<<"AdditionalActorRoute,"<<preview_frames<<','<<additional->id<<','<<feet[0]<<','<<feet[1]
                                 <<','<<feet[2]<<','<<speed<<','<<measured.grounded<<','<<physics.NavigatorArrived()<<','
-                                <<static_cast<int>(additional_motion.State())<<','<<additional_yaw<<','
+                                <<static_cast<int>(additional_state->motion.State())<<','<<additional_state->yaw<<','
                                 <<picosha2::hash256_hex_string(bytes,bytes+pose.size_bytes())<<'\n';
                         }
                     };
@@ -1268,16 +1273,16 @@ int RunNativeSession(
                 }
                 else if(additional_clip)
                 {
-                    physics_ok=additional_motion.SampleLoop(additional_seconds)&&
-                        renderer->SetAdditionalActorPose(additional_motion.WorldPose())&&physics_ok;
+                    physics_ok=additional_state->motion.SampleLoop(additional_state->clip_seconds)&&
+                        renderer->SetAdditionalActorPose(additional_state->motion.WorldPose())&&physics_ok;
                     if(smoke_test||headless_smoke)
                     {
-                        const auto pose=additional_motion.WorldPose();
+                        const auto pose=additional_state->motion.WorldPose();
                         const auto* bytes=reinterpret_cast<const std::uint8_t*>(pose.data());
-                        std::cout<<"AdditionalActorPose,"<<preview_frames<<','<<additional->id<<','<<additional_seconds<<','
+                        std::cout<<"AdditionalActorPose,"<<preview_frames<<','<<additional->id<<','<<additional_state->clip_seconds<<','
                             <<picosha2::hash256_hex_string(bytes,bytes+pose.size_bytes())<<'\n';
                     }
-                    additional_seconds=std::fmod(additional_seconds+delta,additional_clip->duration_seconds);
+                    additional_state->clip_seconds=std::fmod(additional_state->clip_seconds+delta,additional_clip->duration_seconds);
                 }
                 if (practice)
                 {
