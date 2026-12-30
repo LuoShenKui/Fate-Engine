@@ -1150,6 +1150,16 @@ if(FATE_NATIVE_SHADER_PROFILE)
                     "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             set_tests_properties(fate_native_vulkan_ramp_normal_guide PROPERTIES TIMEOUT 120 LABELS graphics)
+            add_executable(fate_native_edit_ramp_normal_guide_test tests/edit_ramp_normal_guide_test.cpp)
+            target_link_libraries(fate_native_edit_ramp_normal_guide_test PRIVATE fate_native_authoring)
+            target_include_directories(fate_native_edit_ramp_normal_guide_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+            add_test(NAME fate_native_ramp_normal_guide_authoring
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-ramp-normal-guide-authoring"
+                    "-DRAMP_GUIDE_AUTHORING=$<TARGET_FILE:fate_native_edit_ramp_normal_guide_test>"
+                    "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_ramp_normal_guide_authoring PROPERTIES TIMEOUT 120)
             if(Python3_Interpreter_FOUND)
                 add_test(NAME fate_native_vulkan_look_capture
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."

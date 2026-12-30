@@ -205,6 +205,10 @@ private:
     void DrawFaceLayerMaterialEditor();
     void DrawOutlineMaterialEditor();
     void DrawCharacterBaseColorEditor();
+    void DrawCharacterRampNormalGuideEditor();
+    std::string ramp_guide_slot_,ramp_guide_error_;
+    bool ramp_guide_enabled_{};
+    NativeEditSession::RampNormalGuideSetting ramp_guide_draft_;
     void DrawCharacterFacePaintedShadowEditor();
     std::string face_paint_slot_,face_paint_error_;
     bool face_paint_enabled_{};

@@ -715,8 +715,7 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
                         }
                         const auto slot=static_cast<std::uint32_t>(&material-character->materials.data());
                         if (!std::ranges::any_of(character->primitives,[&](const auto& p){return p.material==slot;}) ||
-                            material.semantic=="Eye" || material.region=="Face" || material.region=="Line" ||
-                            material.alpha==CharacterMaterial::Alpha::Blend || authored.contains("face_field") || authored.contains("face_layer"))
+                            !CanUseCharacterRampNormalGuide(material) || authored.contains("face_field") || authored.contains("face_layer"))
                             throw std::runtime_error("Ramp normal guide requires an ordinary opaque or masked material: "+material.name);
                         material.ramp_normal_guide=guide;
                     }

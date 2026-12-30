@@ -143,6 +143,22 @@ public:
     std::optional<NativeEditSession> ConfigureCharacterBaseColor(std::string_view slot,
         std::optional<std::array<float,3>> rgb,std::string& error,const DescriptorPreflight& prepare={}) const;
 
+    // Artist-facing slot and rig names, not mesh indexes or material JSON.
+    // A null setting or strength zero removes the optional guide. The saved
+    // source asset and previous profile stay immutable; preflight is required.
+    struct RampNormalGuideSetting
+    {
+        std::array<float,3> direction{0.F,0.F,1.F};
+        float strength=.65F;
+        std::string node; // empty: actor-local direction
+        bool operator==(const RampNormalGuideSetting&) const = default;
+    };
+    std::vector<std::string> CharacterRampNormalGuideSlots() const;
+    std::vector<std::string> CharacterRampNormalGuideNodes() const;
+    std::optional<RampNormalGuideSetting> CurrentCharacterRampNormalGuide(std::string_view slot) const;
+    std::optional<NativeEditSession> ConfigureCharacterRampNormalGuide(std::string_view slot,
+        std::optional<RampNormalGuideSetting> guide,std::string& error,const DescriptorPreflight& prepare) const;
+
     // Author the independent painted shadow in the blue channel of an existing signed Face field.
     std::optional<NativeEditSession> ConfigureCharacterFacePaintedShadow(std::string_view slot,
         std::optional<CharacterFacePaintedShadow> paint,std::string& error,const DescriptorPreflight& prepare={}) const;
@@ -425,7 +441,7 @@ private:
     std::optional<std::filesystem::path> CookOriginalCharacterMode(std::string& error,bool animated_eyelids) const;
     std::optional<NativeEditSession> ConfigureOriginalCatalogMember(std::string_view id,std::optional<std::string_view> family,
         std::string& error,const DescriptorPreflight& prepare,std::optional<std::string_view> height={}) const;
-    enum class MaterialRevisionKind { FaceRoles, OutlineWeights, CorrectivePitch, CameraMorph, BaseColor, HairStyle, GarmentSolver, FacePaintedShadow, ArtistRegion };
+    enum class MaterialRevisionKind { FaceRoles, OutlineWeights, CorrectivePitch, CameraMorph, BaseColor, HairStyle, GarmentSolver, FacePaintedShadow, ArtistRegion, RampNormalGuide };
     std::optional<NativeEditSession> WriteCharacterMaterialRevision(MaterialRevisionKind kind,
         const std::vector<std::string>& primary,const std::vector<std::string>& secondary,
         std::string& error,const DescriptorPreflight& prepare,
@@ -438,7 +454,8 @@ private:
         const std::optional<std::vector<std::string>>& waist_nodes=std::nullopt,
         const std::optional<std::string>& authored_cage_json=std::nullopt,
         std::optional<JoltFabricMaterial> fabric=std::nullopt,
-        std::optional<CharacterFacePaintedShadow> face_paint=std::nullopt) const;
+        std::optional<CharacterFacePaintedShadow> face_paint=std::nullopt,
+        std::optional<RampNormalGuideSetting> ramp_guide=std::nullopt) const;
     std::optional<NativeEditSession> PublishVerifiedDescriptor(const std::string& proposed,
         std::string& error,const DescriptorPreflight& prepare={}) const;
 

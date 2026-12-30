@@ -1,0 +1,9 @@
+valid: real signed native load accepted
+zero: real signed native load accepted
+zero-direction: rejected: Ramp normal guide needs bounded nonzero direction and strength [0,1]: F00_001_01_Tops_01_CLOTH
+strength-over: rejected: Ramp normal guide needs bounded nonzero direction and strength [0,1]: F00_001_01_Tops_01_CLOTH
+bool-strength: rejected: Invalid ramp normal guide schema: F00_001_01_Tops_01_CLOTH
+missing-joint: rejected: Ramp normal guide node must be a unique rig name: F00_001_01_Tops_01_CLOTH
+unknown-field: rejected: Invalid ramp normal guide schema: F00_001_01_Tops_01_CLOTH
+protected-face: rejected: Ramp normal guide requires an ordinary opaque or masked material: F00_000_00_Face_00_SKIN
+protected-eye: rejected: Ramp normal guide requires an ordinary opaque or masked material: F00_000_00_EyeWhite_00_EYE

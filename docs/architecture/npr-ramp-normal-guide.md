@@ -69,3 +69,33 @@ requests must be rejected by the normal project loader. Compatibility test
 only: original Fate DCC artwork, physical GPU and artist/product acceptance
 are separately gated. Editor UI authoring and independently sculpted
 per-vertex lighting/outline normal streams remain future work.
+
+## Native artist workflow
+
+In the saved Project's primary-character material Inspector, **Edit ramp
+normal guide** opens a dedicated draft. Pick a real assigned eligible slot;
+Face, Eye, Line, face-layer bindings and blended materials are intentionally
+absent. Set local XYZ direction, strength and Actor local or a unique
+imported rig node (selected from the rig names, not a numeric index). The
+control validates both the bounds and bind-pose directional resolution.
+Zero strength, disabling, or **Reset to geometric shading** removes the
+optional guide on Apply. Cancel never authors a revision. Current settings
+load from the signed profile on open or slot selection.
+
+**Apply ramp guide revision** calls the same `NativeEditSession` digest-backed
+material revision transaction used by other artist tools. This API requires a
+preflight callback; the actual editor prepares its existing scene renderer with
+the candidate before publishing the Project descriptor. Stale descriptors,
+malformed guides, no-ops, protected materials and a refused preflight leave the
+saved descriptor and earlier signed profiles untouched (no abandoned new
+revision file). Strength-only edits preserve unchanged JSON channels and rig
+name; only the selected slot's guide is authored. No GLB, texture, scene,
+Recipe or motion asset is replaced.
+
+`fate_native_ramp_normal_guide_authoring` stages the existing pinned CC0
+compatibility model in a disposable project and exercises the actual signed
+loader and authoring transaction: slot/node eligibility, invalid values,
+mandatory preflight, rollback, cold reopen, stale/no-op rejection, independent
+slot composition, strength-only change, zero reset, and exact content-addressed
+profile replay. This does not simulate actual mouse/viewport acceptance. Native
+UI and artistic approval remain separate graphics gates.

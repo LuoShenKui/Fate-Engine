@@ -1043,6 +1043,47 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureCharacterArtistRegi
         {std::string(region)},error,prepare);
 }
 
+std::vector<std::string> NativeEditSession::CharacterRampNormalGuideSlots() const
+{
+    std::vector<std::string> result;
+    if (!project_.character)return result;
+    const auto& actor=*project_.character;
+    std::vector<bool> used(actor.materials.size());
+    for(const auto& p:actor.primitives)if(p.material&&*p.material<used.size())used[*p.material]=true;
+    for(std::size_t i=0;i<actor.materials.size();++i)
+        if(used[i]&&CanUseCharacterRampNormalGuide(actor.materials[i]))result.push_back(actor.materials[i].name);
+    return result;
+}
+
+std::vector<std::string> NativeEditSession::CharacterRampNormalGuideNodes() const
+{
+    std::vector<std::string> result;
+    if(!project_.character)return result;
+    std::map<std::string_view,std::size_t> counts;
+    for(const auto& name:project_.character->node_names)if(!name.empty()&&name.size()<=1024)++counts[name];
+    for(const auto& [name,count]:counts)if(count==1)result.emplace_back(name);
+    return result;
+}
+
+std::optional<NativeEditSession::RampNormalGuideSetting> NativeEditSession::CurrentCharacterRampNormalGuide(std::string_view slot) const
+{
+    if(!project_.character)return std::nullopt;
+    const auto& actor=*project_.character;
+    const auto found=std::ranges::find(actor.materials,slot,&CharacterMaterial::name);
+    if(found==actor.materials.end()||!found->ramp_normal_guide)return std::nullopt;
+    const auto& guide=*found->ramp_normal_guide;
+    return RampNormalGuideSetting{guide.direction,guide.strength,guide.node ? actor.node_names.at(*guide.node) : std::string{}};
+}
+
+std::optional<NativeEditSession> NativeEditSession::ConfigureCharacterRampNormalGuide(std::string_view slot,
+    std::optional<RampNormalGuideSetting> guide,std::string& error,const DescriptorPreflight& prepare) const
+{
+    if(!prepare){error="Ramp normal guide requires a prepared renderer preflight.";return std::nullopt;}
+    return WriteCharacterMaterialRevision(MaterialRevisionKind::RampNormalGuide,{std::string(slot)},{},error,prepare,
+        std::nullopt,{},std::nullopt,std::nullopt,std::nullopt,std::nullopt,std::nullopt,std::nullopt,
+        std::nullopt,std::nullopt,guide);
+}
+
 std::optional<NativeEditSession> NativeEditSession::ConfigureCharacterBaseColor(
     std::string_view slot,std::optional<std::array<float,3>> rgb,std::string& error,
     const DescriptorPreflight& prepare) const
@@ -1236,7 +1277,8 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
     const std::vector<CameraMorphSetting>& morphs,std::optional<std::array<float,3>> rgb,
     std::optional<HairBandStyle> hair,std::optional<bool> physical_garment,std::optional<float> max_garment_excursion,
     const std::optional<std::vector<std::string>>& waist_nodes,const std::optional<std::string>& authored_cage_json,
-    std::optional<JoltFabricMaterial> fabric,std::optional<CharacterFacePaintedShadow> face_paint) const
+    std::optional<JoltFabricMaterial> fabric,std::optional<CharacterFacePaintedShadow> face_paint,
+    std::optional<RampNormalGuideSetting> ramp_guide) const
 {
     try
     {
@@ -1247,6 +1289,10 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
         const bool camera_morph=kind==MaterialRevisionKind::CameraMorph;
         const bool base_color=kind==MaterialRevisionKind::BaseColor;
         const bool artist_region=kind==MaterialRevisionKind::ArtistRegion;
+        const bool ramp_normal_guide=kind==MaterialRevisionKind::RampNormalGuide;
+        if(ramp_normal_guide&&(ReadNativeSourceFile(source_->project_path)!=source_->project_bytes||
+            ReadNativeSourceFile(source_->recipe_path)!=source_->recipe_bytes))
+            throw std::runtime_error("Project or Recipe changed on disk; reopen before editing the ramp normal guide.");
         const bool hair_style=kind==MaterialRevisionKind::HairStyle;
         const bool garment_solver=kind==MaterialRevisionKind::GarmentSolver;
         const bool painted_shadow=kind==MaterialRevisionKind::FacePaintedShadow;
@@ -1480,6 +1526,54 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
             }
             else field.erase("painted_shadow");
         }
+        else if (ramp_normal_guide)
+        {
+            const auto& slot=primary.at(0);
+            const auto eligible=CharacterRampNormalGuideSlots();
+            if(!prepare||!slots.contains(slot)||std::ranges::find(eligible,slot)==eligible.end())
+                throw std::runtime_error("Choose an ordinary opaque or masked assigned material and provide renderer preflight for a ramp normal guide.");
+            auto& authored=slots.at(slot);
+            const auto previous=CurrentCharacterRampNormalGuide(slot);
+            if(ramp_guide)
+            {
+                CharacterRampNormalGuide decoded{ramp_guide->direction,ramp_guide->strength,{}};
+                if(!ValidRampNormalGuide(decoded))
+                    throw std::runtime_error("Ramp normal guide needs bounded nonzero direction and strength [0,1].");
+                if(!ramp_guide->node.empty())
+                {
+                    const auto nodes=CharacterRampNormalGuideNodes();
+                    if(std::ranges::find(nodes,ramp_guide->node)==nodes.end())
+                        throw std::runtime_error("Ramp normal guide needs a unique existing rig node, or Actor local.");
+                    const auto& actor=*project_.character;
+                    decoded.node=static_cast<std::uint32_t>(std::ranges::find(actor.node_names,ramp_guide->node)-actor.node_names.begin());
+                    constexpr std::array<float,16> identity{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+                    auto active=decoded;active.strength=1.F;
+                    if(ResolveRampNormalGuide(active,identity.data(),actor.bind_world)[3]==0.F)
+                        throw std::runtime_error("Ramp normal guide node has a degenerate bind direction.");
+                }
+                if(ramp_guide->strength==0.F)ramp_guide.reset();
+            }
+            if(previous==ramp_guide)
+                throw std::runtime_error("The character already uses this ramp normal guide.");
+            if(!ramp_guide)authored.erase("ramp_normal_guide");
+            else
+            {
+                // A strength-only edit keeps original signed direction decimals,
+                // node and field order; edit only channels whose UI values changed.
+                if(!previous)authored["ramp_normal_guide"]={{"direction",ramp_guide->direction},{"strength",ramp_guide->strength}};
+                auto& guide=authored.at("ramp_normal_guide");
+                if(previous)
+                {
+                    for(unsigned i=0;i<3;++i)if(previous->direction[i]!=ramp_guide->direction[i])guide["direction"][i]=ramp_guide->direction[i];
+                    if(previous->strength!=ramp_guide->strength)guide["strength"]=ramp_guide->strength;
+                }
+                if(!previous||previous->node!=ramp_guide->node)
+                {
+                    if(ramp_guide->node.empty())guide.erase("node");
+                    else guide["node"]=ramp_guide->node;
+                }
+            }
+        }
         else if (artist_region)
         {
             const auto& slot=primary.at(0);
@@ -1522,6 +1616,7 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
                     camera_morph ? "The character already uses this camera morph." :
                     base_color ? "The character already uses this base color override." :
                     artist_region ? "The character already uses this artist region." :
+                    ramp_normal_guide ? "The character already uses this ramp normal guide." :
                     painted_shadow ? "The character already uses this painted face shadow." :
                     hair_style ? "The character already uses this hair style." :
                     garment_solver ? "The garment already uses this solver." :
@@ -1531,7 +1626,7 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
         const auto next_hash=digest(next_bytes);
         // Keep authored relative image references anchored to the source's
         // directory, never move/overwrite the old profile or any image file.
-        const auto destination=profile_path.parent_path()/((roles ? "face-roles-" : outlines ? "outline-weights-" : camera_morph ? "camera-morph-" : base_color ? "base-color-" : artist_region ? "artist-region-" : painted_shadow ? "face-paint-" : hair_style ? "hair-style-" : garment_solver ? "garment-solver-" : "corrective-pitch-")+next_hash+".json");
+        const auto destination=profile_path.parent_path()/((roles ? "face-roles-" : outlines ? "outline-weights-" : camera_morph ? "camera-morph-" : base_color ? "base-color-" : artist_region ? "artist-region-" : ramp_normal_guide ? "ramp-normal-guide-" : painted_shadow ? "face-paint-" : hair_style ? "hair-style-" : garment_solver ? "garment-solver-" : "corrective-pitch-")+next_hash+".json");
         const auto next_relative=destination.lexically_relative(root).generic_u8string();
         link["path"]=std::string(next_relative.begin(),next_relative.end());
         link["sha256"]=next_hash;

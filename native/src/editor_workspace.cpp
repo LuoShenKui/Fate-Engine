@@ -3243,6 +3243,108 @@ void EditorWorkspace::DrawCharacterBaseColorEditor()
     ImGui::EndPopup();
 }
 
+void EditorWorkspace::DrawCharacterRampNormalGuideEditor()
+{
+    if(!edit_.HasSource()||!edit_.Project().character||edit_.Project().character_material_sha256.empty())return;
+    const auto eligible=edit_.CharacterRampNormalGuideSlots();
+    const auto load=[&](const std::string& slot) {
+        ramp_guide_slot_=slot;
+        const auto saved=edit_.CurrentCharacterRampNormalGuide(slot);
+        ramp_guide_enabled_=saved.has_value();
+        ramp_guide_draft_=saved.value_or(NativeEditSession::RampNormalGuideSetting{});
+        ramp_guide_error_.clear();
+    };
+    ImGui::BeginDisabled(edit_.IsDirty()||drag_.has_value()||eligible.empty());
+    if(ImGui::Button("Edit ramp normal guide"))
+    {
+        load(eligible.front());ImGui::OpenPopup("Ramp normal guide");
+    }
+    ImGui::EndDisabled();
+    if(!ImGui::BeginPopupModal("Ramp normal guide",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return;
+    ImGui::TextWrapped("Guide the selected material's cel ramp without changing its geometric normals, outlines, or hair highlights.");
+    ImGui::SetNextItemWidth(285.F);
+    if(ImGui::BeginCombo("Material slot",ramp_guide_slot_.c_str()))
+    {
+        for(const auto& slot:eligible)if(ImGui::Selectable(slot.c_str(),slot==ramp_guide_slot_))load(slot);
+        ImGui::EndCombo();
+    }
+    if(std::ranges::find(eligible,ramp_guide_slot_)!=eligible.end())
+    {
+        const auto& actor=*edit_.Project().character;
+        const auto slot=std::ranges::find(actor.materials,ramp_guide_slot_,&CharacterMaterial::name);
+        if(slot!=actor.materials.end())ImGui::Text("Semantic: %s / %s",slot->semantic.c_str(),slot->region.c_str());
+        ImGui::Checkbox("Enable diffuse ramp guide",&ramp_guide_enabled_);
+        ImGui::BeginDisabled(!ramp_guide_enabled_);
+        ImGui::SetNextItemWidth(285.F);
+        ImGui::SliderFloat3("Local direction",ramp_guide_draft_.direction.data(),-1.F,1.F,"%.3f");
+        ImGui::SetNextItemWidth(285.F);
+        ImGui::SliderFloat("Strength",&ramp_guide_draft_.strength,0.F,1.F,"%.3f");
+        ImGui::SetNextItemWidth(285.F);
+        const auto nodes=edit_.CharacterRampNormalGuideNodes();
+        if(ImGui::BeginCombo("Direction space",ramp_guide_draft_.node.empty()?"Actor local":ramp_guide_draft_.node.c_str()))
+        {
+            if(ImGui::Selectable("Actor local (no rig node)",ramp_guide_draft_.node.empty()))ramp_guide_draft_.node.clear();
+            ImGui::Separator();
+            ImGuiListClipper clip;
+            clip.Begin(static_cast<int>(nodes.size()));
+            while(clip.Step())for(int i=clip.DisplayStart;i<clip.DisplayEnd;++i)
+            {
+                ImGui::PushID(i);
+                if(ImGui::Selectable(nodes[i].c_str(),nodes[i]==ramp_guide_draft_.node))ramp_guide_draft_.node=nodes[i];
+                ImGui::PopID();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::EndDisabled();
+        if(ImGui::Button("Reset to geometric shading"))
+        {
+            // Draft only. Apply below is the sole persistent operation.
+            ramp_guide_enabled_=false;ramp_guide_draft_=NativeEditSession::RampNormalGuideSetting{};
+        }
+        const bool zero=ramp_guide_draft_.strength==0.F;
+        const auto proposed=ramp_guide_enabled_&&!zero?std::optional{ramp_guide_draft_}:std::nullopt;
+        const auto previous=edit_.CurrentCharacterRampNormalGuide(ramp_guide_slot_);
+        CharacterRampNormalGuide decoded{ramp_guide_draft_.direction,ramp_guide_draft_.strength,{}};
+        bool valid=!proposed||ValidRampNormalGuide(decoded);
+        if(proposed&&!ramp_guide_draft_.node.empty())
+        {
+            const auto node=std::ranges::find(actor.node_names,ramp_guide_draft_.node);
+            valid=valid&&node!=actor.node_names.end()&&std::ranges::find(nodes,ramp_guide_draft_.node)!=nodes.end();
+            if(valid)
+            {
+                decoded.node=static_cast<std::uint32_t>(node-actor.node_names.begin());
+                constexpr std::array<float,16> identity{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+                auto active=decoded;active.strength=1.F;
+                valid=ResolveRampNormalGuide(active,identity.data(),actor.bind_world)[3]>0.F;
+            }
+        }
+        if(!valid)ImGui::TextColored(ImVec4(1.F,.55F,.45F,1.F),"Choose a valid nonzero direction, strength in [0,1] and valid rig node.");
+        else if(!proposed)ImGui::TextUnformatted("No guide: normal geometry supplies the diffuse ramp.");
+        ImGui::TextWrapped("All three NPR styles use their own palette. Only the guide binding is saved; strength zero removes it.");
+        ImGui::BeginDisabled(edit_.IsDirty()||drag_.has_value()||!valid||proposed==previous);
+        if(ImGui::Button("Apply ramp guide revision"))
+        {
+            auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+            auto next=edit_.ConfigureCharacterRampNormalGuide(ramp_guide_slot_,proposed,ramp_guide_error_,
+                [&](const NativeProject& candidate,std::string& error){
+                    if(PrepareScene(candidate,*renderer,doors))return true;
+                    error="The viewport could not load the ramp guide revision; the Project was not changed.";return false;
+                });
+            if(next)
+            {
+                AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+                status_="Saved signed ramp normal guide revision; original asset and outline normals unchanged.";
+                ImGui::CloseCurrentPopup();
+                ImGui::EndDisabled();ImGui::EndPopup();return;
+            }
+        }
+        ImGui::EndDisabled();
+    }
+    if(!ramp_guide_error_.empty())ImGui::TextWrapped("%s",ramp_guide_error_.c_str());
+    ImGui::SameLine();if(ImGui::Button("Cancel"))ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 void EditorWorkspace::DrawCharacterFacePaintedShadowEditor()
 {
     if (!edit_.HasSource() || !edit_.Project().character || edit_.Project().character_material_sha256.empty()) return;
@@ -4774,6 +4876,7 @@ void EditorWorkspace::DrawInspector()
         DrawCharacterIdentityEditor();
         DrawFaceLayerMaterialEditor();
         DrawCharacterBaseColorEditor();
+        DrawCharacterRampNormalGuideEditor();
         DrawCharacterFacePaintedShadowEditor();
         DrawCharacterGarmentSolverEditor();
         DrawCharacterHairStyleEditor();

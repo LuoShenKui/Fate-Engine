@@ -127,6 +127,15 @@ struct CharacterMaterial
     std::optional<CharacterRampNormalGuide> ramp_normal_guide;
 };
 
+// The diffuse guide must not take ownership from the specialized face/eye
+// pipeline. The loader also checks authored-but-not-yet-decoded fields and
+// assignment to actual primitives.
+inline bool CanUseCharacterRampNormalGuide(const CharacterMaterial& material)
+{
+    return material.semantic!="Eye" && material.region!="Face" && material.region!="Line" &&
+        material.alpha!=CharacterMaterial::Alpha::Blend && !material.face_field && material.face_layer==FaceLayerRole::None;
+}
+
 // Geometry/UV eligibility for a selected slot is checked by the Project
 // loader. This predicate keeps its material rules and the editor choices aligned.
 inline bool CanUseCharacterFaceLayerRole(const CharacterMaterial& material,FaceLayerRole role)
