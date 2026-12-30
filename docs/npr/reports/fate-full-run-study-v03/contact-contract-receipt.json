@@ -1,0 +1,143 @@
+{
+  "scope": "actual 33-sample new offline full run on Body-v03; no signed native or visual acceptance",
+  "speed_mps": 1.875,
+  "cycle_seconds": 0.6666666455566883,
+  "travel_per_cycle_m": 1.2499999604187906,
+  "per_leg_stance_fraction": 0.4,
+  "actual_flight_sample_indices": [
+    13,
+    14,
+    15,
+    29,
+    30,
+    31
+  ],
+  "intent_flight_sample_indices": [
+    13,
+    14,
+    15,
+    29,
+    30,
+    31
+  ],
+  "actual_flight_minimum_clearance_both_m": 0.023378029018640518,
+  "max_actual_swing_sole_clearance_m": 0.2350000548362732,
+  "knee_bend_deg_minmax": [
+    21.47224856007355,
+    106.82121213363354
+  ],
+  "ik_ankle_key_max_error_m": 2.4778081697696283e-07,
+  "stance_actual_sole_clearance_minmax_m": [
+    -0.0027585592865943913,
+    3.949508070945698e-05
+  ],
+  "max_same_vertex_stance_world_longitudinal_drift_m": 0.0004299891443224624,
+  "max_stance_ankle_lateral_spread_m": 0.000623658299446106,
+  "visual_root_vertical_minmax_m": [
+    -0.058,
+    -0.005000000000000001
+  ],
+  "visual_root_lateral_minmax_m": [
+    -0.02,
+    0.02
+  ],
+  "existing_compatible_candidate_recipe_fields_not_signed": {
+    "walk_cycle_meters": 1.25,
+    "move_visual_root_y_curve": [
+      [
+        0.0,
+        -0.04
+      ],
+      [
+        0.0625,
+        -0.058
+      ],
+      [
+        0.125,
+        -0.055
+      ],
+      [
+        0.1875,
+        -0.0465
+      ],
+      [
+        0.25,
+        -0.038
+      ],
+      [
+        0.3125,
+        -0.0325
+      ],
+      [
+        0.375,
+        -0.027
+      ],
+      [
+        0.4375,
+        -0.005000000000000001
+      ],
+      [
+        0.5,
+        -0.04
+      ],
+      [
+        0.5625,
+        -0.058
+      ],
+      [
+        0.625,
+        -0.055
+      ],
+      [
+        0.6875,
+        -0.0465
+      ],
+      [
+        0.75,
+        -0.038
+      ],
+      [
+        0.8125,
+        -0.0325
+      ],
+      [
+        0.875,
+        -0.027
+      ],
+      [
+        0.9375,
+        -0.005000000000000001
+      ],
+      [
+        1.0,
+        -0.04
+      ]
+    ]
+  },
+  "legacy_walk_support_unchanged_until_review": {
+    "left_phase": [
+      0.02,
+      0.38,
+      0.015
+    ],
+    "right_phase": [
+      0.52,
+      0.88,
+      0.015
+    ],
+    "contact_offset_ankle_local": [
+      0,
+      0.0692152753,
+      0.0455439053
+    ],
+    "max_correction_m": 0.08,
+    "max_planted_slip_mps": 0.12,
+    "max_support_edge_slip_mps": 0.6
+  },
+  "new_dynamic_heel_toe_pivot_required": true,
+  "native_walk_support_phase_validation_pending": true,
+  "existing_original_guard_not_compatible": true,
+  "source_skin_full_body_pass": true,
+  "source_skinned_garment_pass": true,
+  "physical_or_visual_accepted": false
+}

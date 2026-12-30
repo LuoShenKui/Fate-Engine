@@ -1,0 +1,15 @@
+{
+  "scope": "actual source-only independent full gait replay from separately recreated authorized Body-v03 original semantic geometry, same old original and V2 motion digests, no previous run draft loaded",
+  "script_sha256": "3315762b0bcff8a59f26137138056647ecf3a88bf745d0ffc3a7ecba90b91c57",
+  "body_v03_source_a_private_sha256": "e9393266f429a4617e7b03f110334c4a3e757917610a795de720b8c29f4ddbb6",
+  "body_v03_source_b_private_sha256": "dd25982b5c4628d3d071b224bb1cadbf88d6c56ac8b3bcfee87ec49de9283555",
+  "original_move_sha256": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64",
+  "prior_v2_sha256": "4b726fb6971bd463585fc131b5003bf6c5eae3abca92ddb4cb913e501fca175a",
+  "first_recipe_sha256": "535913a2d79293f495b63f6fe730b3631fe0c4834591ba2a2de2734d1510b89b",
+  "replay_recipe_sha256": "535913a2d79293f495b63f6fe730b3631fe0c4834591ba2a2de2734d1510b89b",
+  "recipe_byte_exact": true,
+  "body_skin_and_skinned_garment_gate_both_runs": true,
+  "actual_foot_contact_metrics_exact_replay": true,
+  "native_admitted": false,
+  "physical_or_visual_accepted": false
+}
