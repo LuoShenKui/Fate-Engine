@@ -1,0 +1,43 @@
+{
+  "kind": "fate.original.private_manual_artist_handoff.v1",
+  "old_calibrated_source_unchanged": true,
+  "source_sha256": "639574e67d04491838e006dceac9ed0b871845fbe5a44028383725044ddceb5d",
+  "new_private_workfile_sha256": "abede4513eed0c33c866f515dbb5b4e53a578904afed7468586a0c6fd3c1c65f",
+  "prior_registration_sha256": "0f4fbfc5e25c17c80894d0e95697001b4b744b2e20219e7380c4f68815530726",
+  "copied_external_guide_count": 3,
+  "comparator_objects": 3,
+  "comparator_meshes": 3,
+  "comparator_geometry_digest": "0fbbea3f027260bb8e00b5bda7a111a91ee22efa895f1d07db6d81c181c2e66d",
+  "comparison_source_witness_sha256": "f00cc2933d5be5353dcaf16959e488d1bd41f49ccf92462a20f3c9612a211d16",
+  "comparator_stage_refusal": "Non-artist mesh in export stage: MOCK_source_skin_sphere",
+  "comparison_hidden_render_and_view": true,
+  "empty_artist_collections": [
+    {
+      "name": "01_ARTIST_Head_Neck_Primary_Sculpt",
+      "object_count": 0
+    },
+    {
+      "name": "02_ARTIST_Hair_Primary_Sculpt",
+      "object_count": 0
+    },
+    {
+      "name": "03_ARTIST_Eye_Lid_Lip_Details",
+      "object_count": 0
+    },
+    {
+      "name": "04_ARTIST_Retopo_Review",
+      "object_count": 0
+    },
+    {
+      "name": "05_ARTIST_Hair_Secondary_Accents",
+      "object_count": 0
+    },
+    {
+      "name": "06_ARTIST_Approved_Neutral_Source",
+      "object_count": 0
+    }
+  ],
+  "generated_geometry": 0,
+  "visual_accepted": false,
+  "runtime_accepted": false
+}

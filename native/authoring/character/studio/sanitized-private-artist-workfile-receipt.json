@@ -1,0 +1,51 @@
+{
+  "kind": "fate.original.private_manual_artist_handoff.v1",
+  "old_calibrated_source_unchanged": true,
+  "source_sha256": "1c2b5f44817e8aebbd7a61fcc8e703f4334b27245ce295cf5bf774c3700fd206",
+  "new_private_workfile_sha256": "f9c7776644c100c8a0b6136b49c68c5419b33de8a02293f736ac2acd9f35e8df",
+  "prior_registration_sha256": "9f8a881f149b0dc9f4a288d07d53e16cd924b497146361d90d6c95d21dd82d0a",
+  "copied_external_guide_count": 3,
+  "comparator_objects": 50,
+  "comparator_meshes": 49,
+  "comparator_geometry_digest": "16d7ddd13348fcb197af5f4d90a73efa856cfc8f2cccf2534e5e5217f9c8575e",
+  "comparison_source_witness_sha256": "4198df8c7cde86b85ac6e5e9d1e4e2877896b09740b66d5e17924a618e88a9ad",
+  "comparison_hidden_render_and_view": true,
+  "empty_artist_collections": [
+    {
+      "name": "01_ARTIST_Head_Neck_Primary_Sculpt",
+      "object_count": 0
+    },
+    {
+      "name": "02_ARTIST_Hair_Primary_Sculpt",
+      "object_count": 0
+    },
+    {
+      "name": "03_ARTIST_Eye_Lid_Lip_Details",
+      "object_count": 0
+    },
+    {
+      "name": "04_ARTIST_Retopo_Review",
+      "object_count": 0
+    },
+    {
+      "name": "05_ARTIST_Hair_Secondary_Accents",
+      "object_count": 0
+    },
+    {
+      "name": "06_ARTIST_Approved_Neutral_Source",
+      "object_count": 0
+    }
+  ],
+  "generated_geometry": 0,
+  "visual_accepted": false,
+  "runtime_accepted": false,
+  "actual_existing_stage_refused_comparison_only": true,
+  "private_actual_workfile_proof_sha256": "92853b72d82b37be6b92b7352980dc35d46e3ad3d11bc3fd71f0c3c41e29901b",
+  "private_reference_pixels_or_user_coordinates_published": false,
+  "relocated_cold_pending": false,
+  "actual_relocated_cold_pass": true,
+  "actual_relocated_cold_receipt_sha256": "128c0b6053fc95e80d8eb69debd1b086dab926fa90563a6ed2da2df1af5a9964",
+  "cold_revalidated_relative_local_guide_count": 3,
+  "cold_comparator_meshes_exact": 49,
+  "cold_source_unchanged": true
+}

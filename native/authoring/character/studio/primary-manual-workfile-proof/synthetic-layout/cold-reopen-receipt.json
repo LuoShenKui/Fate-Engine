@@ -1,0 +1,11 @@
+{
+  "kind": "fate.original.private_manual_artist_handoff_cold.v1",
+  "workfile_sha256": "abede4513eed0c33c866f515dbb5b4e53a578904afed7468586a0c6fd3c1c65f",
+  "actual_saved_relative_guides_revalidated": 3,
+  "actual_empty_artist_collections": 6,
+  "comparator_meshes_exact": 3,
+  "comparator_hidden_and_stage_refused": true,
+  "source_unchanged": true,
+  "visual_accepted": false,
+  "runtime_accepted": false
+}
