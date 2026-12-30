@@ -186,3 +186,44 @@ blender -b -t 1 --python review_original_v3_sewn_anatomy.py -- "$SEWN" "$POSE_RE
 
 Actual DCC visual and prior full-body native dynamic evidence remain
 separate. No source signing, default replacement or production approval.
+
+### A05 full actual source extended identity/expression gate pass
+
+Actual separate Blender readback of A04 and A05 editable source `.blend`
+files, via `compare_original_v3_sewn_rest.py`, hashed every continuous
+rest POSITION row, ordered triangle index and UV loop value in canonical
+binary representation. Both actual hashes are **exactly identical**:
+`b39b583ae3510f1eba6dce6b43d9553618fed28ab2da7dee87f0b5a34a3f05a3`.
+This is direct actual geometry proof, not merely equal artist manifest.
+
+Actual independent full source review executed:
+
+```
+blender -b -t 1 --python compare_original_v3_sewn_rest.py -- "$A04" "$A05"
+blender -b -t 1 --python audit_original_v3_sewn_anatomy.py -- "$V3" "$A05" "$A05/extended-pose-review.json" --extended
+```
+
+Repeated first actual 108 rig/identity/body poses and15 genuine original
+expression states passed. Full additional333 actual states passed:
+243 original head identity/smile/blink, 9 original body endpoints and
+midpoint, 81 combined head/body identity endpoints and midpoint. Zero
+bridge nonadjacent self, retained cross-role or external contact, zero
+area/orientation failure. Actual exact semantic seam coincidence 0m
+through every state; retained original posed source correspondence
+maximum .438μm. Additional minimum bridge area .852953 face/combined
+and .999549 body; relative orientation ≥.997569 throughout extended.
+Direct actual DCC historical iris/lid coverage at all 9 original blink
+levels passed the original strict projected coverage/depth gate:
+minimum clearance L .559135mm / R .564478mm, max coverage ratio error
+6.87e-7 (< original1e-4). This verifies true original historical
+expression, not a procedural replacement or relaxed contact threshold.
+
+Actual full independent source pose/extended receipt SHA
+`dae7010d49721f5573bc1068df6c371a5f83b450196bbd63cd4854bfbe7afa4c`.
+Source-only continuous topology and actual DCC pose/contact gates now
+pass. Actual matched source-versus-sewn visual review still required;
+no native GLB binding, signed physical contact, product art acceptance
+or current V03/V04b native dynamic proof transfer. Original closed
+collision reference remains separate and explicit named semantic/static
+identity ownership and lower native contact lineage require independent
+review only if actual visual quality justifies continued integration.
