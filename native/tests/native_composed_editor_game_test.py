@@ -67,6 +67,14 @@ def run(args,path):
     assert doc['character']['binding']=='player' and offset==[0.,0.,0.] and spawn==[5.25,.05,.45] and doc['additional_actors'][0]['character']['binding']=='scene'
     player_start=[a+b for a,b in zip(spawn,offset)];separation=math.dist(player_start,peer);assert separation>3.,(player_start,peer,separation)
     placement={'player_start_m':player_start,'npc_start_m':peer,'spawn_separation_m':separation,'scope':'saved start placement only; not actual physics separation or collision acceptance'}
+    # Independently require actual indexed loaded geometry bound witness from
+    # the real cold NativeProject, in addition to exact authored transform.
+    rows=[list(map(float,line.split(',')[1:])) for line in log.splitlines()if line.startswith('CompositionPropBounds,')]
+    expected=[0.,0.,0.,9.,0.,9.,.25,.15,7.4,1.6,.15,8.75]
+    assert rows and all(len(r)==len(expected) and all(abs(a-b)<1.e-4 for a,b in zip(r,expected)) for r in rows),rows
+    placement.update({'environment_bounds_xyzxyz_m':rows[0][:6],'transformed_prop_bounds_xyzxyz_m':rows[0][6:],
+        'player_lane_x_clearance_from_prop_m':player_start[0]-rows[0][9],
+        'prop_bounds_scope':'actual cold indexed mesh bounds, not runtime collider intersection acceptance'})
     lock_doc=json.loads(lock.read_bytes());package=next(x for x in lock_doc['packages'] if x['package']=='fate.trigger_zone.basic');digest=package['checksum'].split(':')[1];folder=lock.parent/('fate-trigger-zone-'+digest);f_rel=folder.relative_to(src).as_posix();manifest=folder/'manifest.json';assert sha(manifest)==digest
     assert changed=={p_rel,r_rel} and added=={lock_rel,f_rel,f_rel+'/manifest.json'},(changed,added)
     cold=invoke(runtime,'--check-project',project);assert 'Additional actor composition_npc' in cold

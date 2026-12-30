@@ -1,0 +1,56 @@
+{
+  "schema": "fate.qa.composed-editor-game-276-fixture-rejection.v1",
+  "source_pin": "e7ec887",
+  "actual_previous_tests": {
+    "author_cpu_exit": 0,
+    "public_full_gpu_exit": 1,
+    "original_owner_full_gpu_exit": 1,
+    "public_ordinary_export_pass": true,
+    "original_ordinary_redistribution_denied": true,
+    "actual_trigger_actions": [
+      "zone_ui,OnEnter,side_door,OnUsed",
+      "zone_ui,OnLeave,side_door,OnUsed"
+    ],
+    "actual_open_door_sibling_collision_closed": true,
+    "actual_player_final_feet_yz_m": [
+      0,
+      2.64666
+    ],
+    "original_open_door_feet_predicate_pass": true,
+    "actual_aggregate_door_probe_pass": false,
+    "exact_failure_sections_sha256": [
+      "1e89c012bcfca8a726db17a975e49cfbd09de11ed9217e6e642bb0cc2101c5c7",
+      "75232c9fb6bbf31e12a9ca9a56041c09429ee780c35b618b8f84747516598b05"
+    ]
+  },
+  "diagnosis": {
+    "observed_actual_feet_threshold_pass": true,
+    "actual_specific_neutral_pixel_failure_confirmed": false,
+    "source_fixed_probe_bound_dependency": true,
+    "original_environment_xz_bounds_m": [
+      0,
+      9,
+      0,
+      9
+    ],
+    "prior_prop_expanded_xz_bounds_m": [
+      0,
+      22.5,
+      -4.5,
+      9
+    ],
+    "proposed_prop_bounds_xyzxyz_m": [
+      0.25,
+      0.15,
+      7.4,
+      1.6,
+      0.15,
+      8.75
+    ],
+    "expected_player_lane_x_clearance_m": 3.65,
+    "actual_corrected_test_executed": false
+  },
+  "runtime_logic_or_threshold_changed": false,
+  "motion_admitted": false,
+  "artist_approved": false
+}
