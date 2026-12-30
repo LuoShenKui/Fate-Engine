@@ -1,0 +1,9 @@
+Test project /workspace/scratch/3ab0858d5905/fate-build-agent/build
+    Start  2: fate_native_original_dcc_preflight
+1/2 Test  #2: fate_native_original_dcc_preflight ...   Passed    0.13 sec
+    Start 62: fate_native_spring_yaw_wrap
+2/2 Test #62: fate_native_spring_yaw_wrap ..........   Passed    0.01 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =   0.15 sec

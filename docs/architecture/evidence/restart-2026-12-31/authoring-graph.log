@@ -1,0 +1,54 @@
+fate_native_project Fate closure: ['fate_native_character_motion', 'fate_native_garment_contacts', 'fate_native_navigation', 'fate_native_project']
+fate_native_project_readonly_test Fate closure: ['fate_native_character_motion', 'fate_native_garment_contacts', 'fate_native_navigation', 'fate_native_project', 'fate_native_project_readonly_test']
+fate_native_scene_renderer Fate closure: ['fate_native_character_motion', 'fate_native_garment_contacts', 'fate_native_geometry_shaders', 'fate_native_navigation', 'fate_native_project', 'fate_native_scene_renderer', 'fate_native_viewport']
+fate_native_jolt_garment Fate closure: ['fate_native_character_motion', 'fate_native_garment_contacts', 'fate_native_jolt_garment', 'fate_native_navigation', 'fate_native_project']
+CMake generated targets with explicit/transitive authoring edge: 44
+fate_native_additional_actor_placement_test
+fate_native_additional_actor_route_test
+fate_native_authoring
+fate_native_camera_guard_authoring_test
+fate_native_character_appearance_editor_test
+fate_native_character_eye_shape_editor_test
+fate_native_character_face_width_editor_test
+fate_native_character_identity_editor_test
+fate_native_character_identity_preview_test
+fate_native_character_render_test
+fate_native_edit_clip_smear_test
+fate_native_edit_face_layers_test
+fate_native_edit_hair_style_test
+fate_native_edit_player_sprint_test
+fate_native_edit_player_turn_test
+fate_native_edit_practice_target_test
+fate_native_editor_append_test
+fate_native_editor_bind_character_test
+fate_native_editor_export_test
+fate_native_editor_image_test
+fate_native_editor_light_test
+fate_native_editor_project_workflow_test
+fate_native_editor_save_test
+fate_native_editor_test
+fate_native_editor_workspace
+fate_native_editor_workspace_test
+fate_native_empty_project_test
+fate_native_fidelity_switch_test
+fate_native_garment_authoring_test
+fate_native_original_creator_base_test
+fate_native_original_creator_body_test
+fate_native_original_creator_eyelids_test
+fate_native_original_creator_hair_test
+fate_native_original_creator_height_reject_test
+fate_native_original_creator_height_test
+fate_native_original_creator_motion_reject_test
+fate_native_original_creator_motion_test
+fate_native_original_creator_skin_test
+fate_native_pose_exposure_authoring_test
+fate_native_prop_collision_test
+fate_native_room
+fate_native_routed_actor_placement_test
+fate_native_scene_viewport_test
+fate_native_spring_roots_authoring_test
+fate_native_project_readonly_test link libraries ['libfate_native_project.a', 'libfate_native_character_motion.a', '_deps/ozz-build/src/animation/offline/libozz_animation_offline_r.a', '_deps/ozz-build/src/animation/runtime/libozz_animation_r.a', '_deps/ozz-build/src/base/libozz_base_r.a', 'libfate_native_navigation.a', '_deps/recast-build/Recast/libRecast.a', '_deps/recast-build/Detour/libDetour.a', 'libfate_native_garment_contacts.a']
+fate_native_editor_test link libraries ['libfate_native_authoring.a', 'libfate_native_project.a', 'libfate_native_garment_contacts.a', 'libfate_native_character_motion.a', '_deps/ozz-build/src/animation/offline/libozz_animation_offline_r.a', '_deps/ozz-build/src/animation/runtime/libozz_animation_r.a', '_deps/ozz-build/src/base/libozz_base_r.a', 'libfate_native_navigation.a', '_deps/recast-build/Recast/libRecast.a', '_deps/recast-build/Detour/libDetour.a']
+fate_native_original_creator_base_test link libraries ['libfate_native_authoring.a', 'libfate_native_project.a', 'libfate_native_garment_contacts.a', 'libfate_native_character_motion.a', '_deps/ozz-build/src/animation/offline/libozz_animation_offline_r.a', '_deps/ozz-build/src/animation/runtime/libozz_animation_r.a', '_deps/ozz-build/src/base/libozz_base_r.a', 'libfate_native_navigation.a', '_deps/recast-build/Recast/libRecast.a', '_deps/recast-build/Detour/libDetour.a']
+fate_native_original_creator_motion_reject_test link libraries ['libfate_native_authoring.a', 'libfate_native_project.a', 'libfate_native_garment_contacts.a', 'libfate_native_character_motion.a', '_deps/ozz-build/src/animation/offline/libozz_animation_offline_r.a', '_deps/ozz-build/src/animation/runtime/libozz_animation_r.a', '_deps/ozz-build/src/base/libozz_base_r.a', 'libfate_native_navigation.a', '_deps/recast-build/Recast/libRecast.a', '_deps/recast-build/Detour/libDetour.a']
+generated dependency/link proof PASS

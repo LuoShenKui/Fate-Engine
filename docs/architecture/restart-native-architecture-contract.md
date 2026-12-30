@@ -15,7 +15,7 @@ The native C++/SDL3/bgfx runtime remains the product; the existing Rust kernel o
 | Rendering | independent actor/scene light, semantic material response, depth/stencil/outline, non-emissive FX, actual presentation | asset authoring or authoritative simulation writes |
 | DCC and cook | editable original Blender asset, semantic skeleton/morph/material bindings, validated cooked runtime output | substituting offline renders for native runtime evidence; signing visually unaccepted experiments |
 
-Runtime consumers depend on the validated project interface only. Authoring depends on that same interface for transactional validation, not vice versa. Editor and game may share the renderer and motion systems, but camera/framing and draft look controls remain presentation state. The `fate_native_authoring` split is a staged architecture implementation under examination; its dependency graph and actual link must both pass before this boundary is marked delivered. This is not a claim that the existing editor-enabled executable is a stripped shipping binary.
+Runtime consumers depend on the validated project interface only. Authoring depends on that same interface for transactional validation, not vice versa. Editor and game may share the renderer and motion systems, but camera/framing and draft look controls remain presentation state. The `fate_native_authoring` split now has generated dependency graph and independent actual symbol/link/three-fixture execution proof. See [the evidence](evidence/restart-2026-12-31/README.md). Full integrated rebuild remains pending. This is not a claim that the existing editor-enabled executable is a stripped shipping binary.
 
 ## 2. A real artist-to-engine pipeline
 

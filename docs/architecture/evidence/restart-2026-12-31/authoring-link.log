@@ -1,0 +1,21 @@
+fate_native_project : 14 members ['anime_ramp.cpp.o', 'native_project.cpp.o', 'native_glb_motion.cpp.o', 'native_skinned_character.cpp.o', 'native_character_identity.cpp.o', 'native_original_character_cook.cpp.o', 'native_art_pose_topology.cpp.o', 'native_vrm_spring.cpp.o', 'native_character_spring_pose.cpp.o', 'spring_tip_step.cpp.o', 'native_motion_smear.cpp.o', 'native_smear_attachment.cpp.o', 'native_sprint_burst.cpp.o', 'scene_geometry.cpp.o']
+fate_native_authoring : 2 members ['native_edit_session.cpp.o', 'native_recipe_save.cpp.o']
+Original compiler objects reallocated exactly once; production .cpp and generated header exact to graph source baseline.
+link: fate_native_project_readonly_test ['libfate_native_project.a', 'libfate_native_character_motion.a', 'libozz_animation_offline_r.a', 'libozz_animation_r.a', 'libozz_base_r.a', 'libfate_native_navigation.a', 'libRecast.a', 'libDetour.a', 'libfate_native_garment_contacts.a']
+run: fate_native_project_readonly_test navigation.project.json
+Read-only project loader resolved signed scene, Recipe, Brick and ramp without authoring linkage
+fate_native_project_readonly_test PASS
+link: fate_native_editor_test ['libfate_native_authoring.a', 'libfate_native_project.a', 'libfate_native_garment_contacts.a', 'libfate_native_character_motion.a', 'libozz_animation_offline_r.a', 'libozz_animation_r.a', 'libozz_base_r.a', 'libfate_native_navigation.a', 'libRecast.a', 'libDetour.a']
+run: fate_native_editor_test navigation.project.json
+fate_native_editor_test PASS
+link: fate_native_empty_project_test ['libfate_native_authoring.a', 'libfate_native_project.a', 'libfate_native_garment_contacts.a', 'libfate_native_character_motion.a', 'libozz_animation_offline_r.a', 'libozz_animation_r.a', 'libozz_base_r.a', 'libfate_native_navigation.a', 'libRecast.a', 'libDetour.a']
+run: fate_native_empty_project_test .
+Authoring placed two props, isolated Play, restored precise geometry via undo/redo, rejected a broken save, and reopened the saved Recipe.
+Moved and removed static placements by stable ID, preserved Play projection, undo/redo order, and reopened the exact recorded result.
+Duplicated a transformed prop by pinned revision with a new ID, revalidated the asset, and preserved undo/redo, Play and reload.
+Per-instance linear base color validated independently of geometry; undo, save, reopen and default restore passed.
+Per-instance scene shadow casting preserves render/collision geometry, undo and cold reload.
+Raw static prop rejected bad geometry and duplicate overwrite; pinned import, undo/redo, save and source-offline reopen passed.
+Two translated static instances reopened identically through editor and runtime; duplicate IDs, stale revisions, outside manifests, and changed GLBs were rejected.
+Blank editor project, strict runtime rejection, verified environment binding, raw GLB import, failure cleanup, and editor/runtime reopen passed.
+fate_native_empty_project_test PASS
