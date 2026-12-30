@@ -760,8 +760,10 @@ if(Python3_Interpreter_FOUND)
     if(FATE_NATIVE_TEST_DCC_B25_ARCHIVE AND FATE_NATIVE_TEST_DCC_N130_ARCHIVE)
         find_program(FATE_NATIVE_DCC_BLENDER blender REQUIRED)
         add_executable(fate_native_original_dcc_physical_cook_test tests/native_original_dcc_physical_cook_test.cpp)
+        add_executable(fate_native_original_full_head_expression_test tests/native_original_full_head_expression_test.cpp)
+        target_link_libraries(fate_native_original_full_head_expression_test PRIVATE fate_native_project)
         add_dependencies(fate_native_original_dcc_physical_cook_test fate_native_dcc_reviewed_cook
-            fate_native_reviewed_face_field fate_native_reviewed_base_face_revision fate_native_reviewed_original_move)
+            fate_native_reviewed_face_field fate_native_reviewed_base_face_revision fate_native_reviewed_original_move fate_native_original_full_head_expression_test)
         target_include_directories(fate_native_original_dcc_physical_cook_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
         target_link_libraries(fate_native_original_dcc_physical_cook_test PRIVATE fate_native_project picosha2)
         add_test(NAME fate_native_original_dcc_physical_cook
@@ -770,7 +772,7 @@ if(Python3_Interpreter_FOUND)
                 "${FATE_NATIVE_TEST_DCC_N130_ARCHIVE}" "$<TARGET_FILE:fate_native_original_dcc_physical_cook_test>"
                 "$<TARGET_FILE:fate_native_dcc_reviewed_cook>"
                 "$<TARGET_FILE:fate_native_reviewed_face_field>" "$<TARGET_FILE:fate_native_reviewed_base_face_revision>"
-                "$<TARGET_FILE:fate_native_reviewed_original_move>")
+                "$<TARGET_FILE:fate_native_reviewed_original_move>" "$<TARGET_FILE:fate_native_original_full_head_expression_test>")
         set_tests_properties(fate_native_original_dcc_physical_cook PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE)
     elseif(FATE_NATIVE_TEST_DCC_B25_ARCHIVE OR FATE_NATIVE_TEST_DCC_N130_ARCHIVE)
         message(FATAL_ERROR "DCC physical Cook test needs both exact historical archives")

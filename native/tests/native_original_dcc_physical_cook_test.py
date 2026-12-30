@@ -23,7 +23,7 @@ def run(*cmd,expect_fail=False):
     return p.stdout
 
 
-def main(blender,b25,n130,exe,workflow_cli=None,face_cli=None,combined_cli=None,move_cli=None):
+def main(blender,b25,n130,exe,workflow_cli=None,face_cli=None,combined_cli=None,move_cli=None,full_head_probe=None):
     b25,n130=Path(b25).resolve(),Path(n130).resolve()
     with tempfile.TemporaryDirectory() as folder:
         d=Path(folder)
@@ -76,6 +76,10 @@ def main(blender,b25,n130,exe,workflow_cli=None,face_cli=None,combined_cli=None,
                 "--python",AUTH/"keypose/test_keypose_authoring.py","--",glb,old,motion)
             print(run(sys.executable,"-B",TEST/"native_reviewed_original_move_test.py",
                 original_project,motion/"motion-draft",move_cli).strip())
+        if full_head_probe and workflow_cli:
+            print(run(sys.executable,"-B",TEST/"native_original_full_head_expression_test.py",blender,
+                d/"painted/fate-original-body-v01.blend",d/"painted/fate-original-body-v01.glb",template,
+                workflow_cli,full_head_probe).strip())
     print("Exact archive recovery, source digest negative, original B05 regeneration, independent DCC physical Cook/relocation passed.")
 
 if __name__=="__main__":main(*sys.argv[1:])

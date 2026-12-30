@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "kind": "original_full_head_v3_expression_diagnostic",
+  "source_glb_sha256": "06c52a3e2d1ead930b97fb41c3508bb45aa5d24d10f0a0e600b3bf9a8ab74c76",
+  "legacy_b25_glb_sha256": "f00f14308bc02bf7640dcd1cba3369457b0bbb964d5d88312bd5d15d785422f1",
+  "editable_smile_glb_sha256": "b369b867796f253db1c9a0737b807e5f680adccb2b803b03549fd63ef3f27f50",
+  "glb_sha256": "b245adb770f17047e72b66af1ad2c122a69da2e6cfd36c6b6d37007b954ad8f4",
+  "rig_rest_preserved": true,
+  "original_neutral_streams_exact": 49,
+  "original_binary_prefix_exact": true,
+  "eye_aperture_neutral_neighbourhood_vertices_exact": 68,
+  "historical_blink_delta_exact": [
+    {
+      "node": "Fate_EyelidSkin_Lower_L",
+      "vertices": 174,
+      "max_displacement_m": 0.00863248804806926
+    },
+    {
+      "node": "Fate_EyelidSkin_Lower_R",
+      "vertices": 174,
+      "max_displacement_m": 0.008632488041420448
+    },
+    {
+      "node": "Fate_EyelidSkin_Upper_L",
+      "vertices": 174,
+      "max_displacement_m": 0.01602935368418672
+    },
+    {
+      "node": "Fate_EyelidSkin_Upper_R",
+      "vertices": 174,
+      "max_displacement_m": 0.0160293536890382
+    },
+    {
+      "node": "Fate_LowerLid_L",
+      "vertices": 50,
+      "max_displacement_m": 0.009606793497669705
+    },
+    {
+      "node": "Fate_LowerLid_R",
+      "vertices": 50,
+      "max_displacement_m": 0.009606793497669705
+    },
+    {
+      "node": "Fate_UpperLid_L",
+      "vertices": 50,
+      "max_displacement_m": 0.017819886986184513
+    },
+    {
+      "node": "Fate_UpperLid_R",
+      "vertices": 50,
+      "max_displacement_m": 0.017819886986184513
+    }
+  ],
+  "smile_source_deltas_exact": true,
+  "expression_mapping": {
+    "blink": [
+      {
+        "node": "Fate_EyelidSkin_Lower_L",
+        "authored_target": "FATE_EXP_Blink"
+      },
+      {
+        "node": "Fate_EyelidSkin_Lower_R",
+        "authored_target": "FATE_EXP_Blink"
+      },
+      {
+        "node": "Fate_EyelidSkin_Upper_L",
+        "authored_target": "FATE_EXP_Blink"
+      },
+      {
+        "node": "Fate_EyelidSkin_Upper_R",
+        "authored_target": "FATE_EXP_Blink"
+      },
+      {
+        "node": "Fate_LowerLid_L",
+        "authored_target": "FATE_EXP_Blink"
+      },
+      {
+        "node": "Fate_LowerLid_R",
+        "authored_target": "FATE_EXP_Blink"
+      },
+      {
+        "node": "Fate_UpperLid_L",
+        "authored_target": "FATE_EXP_Blink"
+      },
+      {
+        "node": "Fate_UpperLid_R",
+        "authored_target": "FATE_EXP_Blink"
+      }
+    ],
+    "smile": [
+      {
+        "node": "Fate_Head_Base_v01",
+        "authored_target": "Original_Smile"
+      },
+      {
+        "node": "Fate_MouthLine",
+        "authored_target": "Original_Smile"
+      }
+    ]
+  },
+  "preflight": {
+    "schema": 1,
+    "asset_sha256": "b245adb770f17047e72b66af1ad2c122a69da2e6cfd36c6b6d37007b954ad8f4",
+    "checks_pass": true,
+    "native_loader_verified": false,
+    "native_cook_verified": false,
+    "visual_accepted": false,
+    "issues": [],
+    "inventory": {
+      "meshes": 53,
+      "nodes": 92,
+      "skins": 1,
+      "materials": 18,
+      "images": 6,
+      "primitives": 53,
+      "morph_bindings": 22,
+      "dynamic_or_unknown_morph_bindings": 10,
+      "authored_expression_bindings": 10,
+      "vertices": 18173,
+      "triangles": 22626
+    }
+  },
+  "art_accepted": false,
+  "native_loader_verified": false,
+  "native_cook_verified": false
+}
