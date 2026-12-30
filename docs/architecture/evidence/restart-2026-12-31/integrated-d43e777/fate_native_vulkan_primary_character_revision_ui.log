@@ -1,0 +1,15 @@
+118/226 Testing: fate_native_vulkan_primary_character_revision_ui
+118/226 Test: fate_native_vulkan_primary_character_revision_ui
+Command: "<redacted-absolute-path>" "-B" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>"
+Directory: <redacted-absolute-path>
+"fate_native_vulkan_primary_character_revision_ui" start time: Dec 30 13:00 PST
+Output:
+----------------------------------------------------------
+Actual primary revision UI: unsafe path rejected, exact candidate digests shown, Close no write, SDL Apply/Undo/Redo prepared real viewport and loaded hashes, cold reopen after each PASS. Technical binding only, not artist approval.
+<end of output>
+Test time =  33.58 sec
+----------------------------------------------------------
+Test Passed.
+"fate_native_vulkan_primary_character_revision_ui" end time: Dec 30 13:00 PST
+"fate_native_vulkan_primary_character_revision_ui" time elapsed: 00:00:33
+----------------------------------------------------------

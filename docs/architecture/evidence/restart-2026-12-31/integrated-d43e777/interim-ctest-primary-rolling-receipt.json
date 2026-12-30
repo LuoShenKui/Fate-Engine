@@ -1,0 +1,284 @@
+{
+  "art_or_product_accepted": false,
+  "artifact_sha256": {
+    "_deps/bgfx_cmake-build/cmake/bgfx/shaderc": "bba91cee93e6ca3bc3bb33648d859d604f46bd66688416c90a1593419b0938cb",
+    "fate_native_actor_frame_inputs_test": "ab16aa02174f69fa9636050a5d1d734b23ebaacba5dd8f6b76c05c259876df5d",
+    "fate_native_actor_motion_registry_test": "a2d57212ba81bfbab953f35102ce3cb954e3684d2a2d37acf8ad3b0fa4aceb78",
+    "fate_native_character_pair_physics_test": "43d465d4c9d32b53be985bca8c2631e5bcbc6cce50352d55f988320af52ec161",
+    "fate_native_character_ramp_guide_test": "d4c140ea35709412c919462432da287ca0bc8b1462df53bd4b4ecc6c74c42101",
+    "fate_native_character_render_test": "63498839354424a5096ce5918f8bc9424f6c78c0b05c3847b910230293b7cdf0",
+    "fate_native_dcc_reviewed_cook": "616b663fe32189b00832364731862e84c975e653bdb75ac588fb563d456b3092",
+    "fate_native_edit_ramp_normal_guide_test": "708c7e390b6386d6274388a3d830432b4d334c0430574ccfc80266734865a5c9",
+    "fate_native_editor_bind_character_test": "2a4b08acc2f0b5aa6b807067e1e583f49bff2577676867fd8ae43637b5de9f13",
+    "fate_native_editor_export_test": "05c3eb5d10ef078936684108ebf6ef0258ee2e7af5e6aec2a492e2b0d6e820d5",
+    "fate_native_editor_workspace_test": "01a08476aa8eaaf9a9b9aa1ca088fbd7ada0f42e064c1ac22fe3b8b95599cf94",
+    "fate_native_navigator_owner_test": "a4fb3a81dde9c66166b5e5c3fcb513f3fdcacf85a1a7578f04df1ad7f80c5672",
+    "fate_native_npr_occluder_depth_test": "ff35ec202dbb5a7b5eecb58e1217c96b8dbb4601189fc2ae91992479122aeb43",
+    "fate_native_original_authored_expression_test": "829ca4cebb5b15d830739cfb74d3c93b901499c105a877580b48c8601cecb663",
+    "fate_native_original_body_v02_endpoint_test": "906c0a2b1dec4fc75497a55f0f39e2ddd949edae167ce89761f0e65027af3109",
+    "fate_native_original_body_v03_contact_test": "aeea89eed66a7c898b15b1b497875e772af4fe599bc182e5b9353ed10adfc076",
+    "fate_native_original_dcc_base_color_test": "2e287a55a6355309a283c72a41c4330281d56ff7663586f1ad351da7375fc2e2",
+    "fate_native_original_dcc_head_bridge_test": "6f5511ad63a2a4fc3f53fdf7bfb1cc1a0a8056cd5dbea3234b31488cf5fdf0e0",
+    "fate_native_original_dcc_physical_cook_test": "aadcacd45ceebfa6fed0c67fa81f037c7a82ab94f79ac3709f89b7c01c0eb5e7",
+    "fate_native_original_full_head_expression_test": "20142bc86557e01adeeecb30e41b7e2443667d6cca8dbe33054a3ce7b4808c46",
+    "fate_native_original_hair_l04_pose_dump": "ebb1520f47f84be7285d1bfc231b36965010ce0a2957aa7ea35adaaf8813f8d4",
+    "fate_native_original_physical_cloth_project_test": "0b84a10a411c16746550671d5977820c431ab1cce08bbea5b7de521f658dcce2",
+    "fate_native_original_skin_pose_dump": "c1a44659a1b4f82949037fac928e31d4e2d9da8ab6d22804f053694ede75e3f6",
+    "fate_native_peer_expression_integration_test": "d90fd0dee8a8f97f882dcd7b1da333ea4ca69762b80cf9bd3f12a92ae6e38daa",
+    "fate_native_player": "088f26366da918d4a1fc770c3ec57182335c7231f9a5f1d398d60c4bfe7fdccf",
+    "fate_native_primary_character_revision_test": "259c98dce54cc5e4bf31c9e63adda05097b2fe42f094b48cd4920ebea42813ff",
+    "fate_native_primary_character_revision_ui_test": "c6c5b2dd4fb266a8d782e3818fac47e00a226473bef4cab97f6176b70c48a0b4",
+    "fate_native_project_readonly_test": "3d837b44ca49c9aadeda9c7c020ad1504b6416a034172adb6fa9b5df9fe9e61e",
+    "fate_native_real_scene_actor_reload_test": "092e9f7da3d7db62fd27646b10e1b2823542bc862ab3f854e138e195fe36913d",
+    "fate_native_render_actor_slots_test": "862ad35c3274175c645950fbe9b94e9555c42a26e699179991ee4830d6f3239b",
+    "fate_native_reserved_expression_camera_test": "c09c2778f5664fde0b8a1721cc9fc7de08155d4d4de52cec80d23796a4b6c930",
+    "fate_native_reviewed_base_face_revision": "a9653b92b3130242b16c23f81b5af71e886291e6903fd12ea6c4f98bd0f086c3",
+    "fate_native_reviewed_face_field": "02977f3bc84167f3a611274728102a32b3d88fef2f66bc6ccb3e85a606c9f498",
+    "fate_native_reviewed_original_move": "81fd8688da169c98e9b2c2a93425982d492bbf88d674970b2f12638dee2c6f64",
+    "fate_native_reviewed_support_pivot_test": "819e5b306c5077ac4879fd88d4b27444d6a0f53d0ca2f737f2fb9e5b9553a537",
+    "fate_native_room": "8b81d27c0809dff95d7e80a3226f135268feed58a4b010d070c124cefd8ebd7d",
+    "fate_native_spring_yaw_wrap_test": "6ed8c3f23f1b417ca9bbb04947332cb0d1a23b141d37a453d0f4e9886d4f7e03",
+    "fate_native_static_actor_ground_test": "da333be743a20fe929554e2ccc3e210d1f4a64bdc403bf9e8a724df890bb545f",
+    "fate_native_studio_project_bundle_test": "4e4bec5e539be9f0ddf885f88c1a73e2bba3a8e3851a2a07bf63cd8da431fb1b",
+    "fate_native_trigger_zone_editor_test": "a54553f56cd08f84fd44b3cdf059e791fa6beba8fd13319b98add11e4499ee4f",
+    "fate_native_trigger_zone_editor_ui_test": "e597d29d658ea0a37751f5accbd2df7f57abbe12da1560469d45b6f723fe0a32",
+    "fate_native_trigger_zone_test": "394fb753da395cf08588de068541d59de979c3dbefe84d17dd9676d88356f214",
+    "fate_native_viewport_target_test": "32c8b9b713b6dc4a7bae71559c47ca05f8767c5b9661e15b2ade1c6b7df2c094",
+    "fate_world_kernel": "65a697113e3a93f0ec0ae075f7143161410672f6d08b0a46b2baff706e357320",
+    "stage_native_project.py": "84e7120a9f98b2523a1c506307e3a3ec4106c3007873d597175259edb1f2723b"
+  },
+  "commands": [
+    {
+      "exit": 0,
+      "log_sha256": "602231fe346e7eac38b0c417290db8b44f6fe1f3cd7f214eaa6bce1871de3c8b",
+      "name": "configure"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "44606f2e1f5ae75709fde0759ea13d1511cb0f548270e84aa9930d89434cb98c",
+      "name": "build"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "2804941ec05f368ffb99fdcc7c338c2023a2955ea38baaa86210a30fe92d1d8e",
+      "name": "primary-revision-stage"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "999b8262f0b0a5ba88eaa4fc19d94b12fedc658977ecb10fa6c5fb71630e0bc6",
+      "name": "primary-revision-cpu"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "050e8434972cb11ff2e9376320126fee644973ca64092d875e82709342f782cd",
+      "name": "ctest"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "66214c07aae8bd62d3a112b32ee8370c563e20472d9ed7c7ab2ca109d9a48d16",
+      "name": "reviewed-rolling-stage"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "c9cb07ac09791c5a627188c5129f6f89214256ce62ce4396e8394c8f0f15fbc4",
+      "name": "reviewed-rolling-execution"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "a7e143479c7eab435a263a80608453d1e92f6610b51185ec65097945b59c0597",
+      "name": "rust-test"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "7d4b831f2ea5d882fb7a9118974fb8364b79a680dca26cb605d3586a3822a50a",
+      "name": "rust-soak"
+    }
+  ],
+  "ctest_counts": {
+    "passed": 59
+  },
+  "ctest_elapsed_seconds": 352.94,
+  "ctest_exit": 0,
+  "ctest_junit_sha256": "227c78497174fc7145e9f58cc382bddcf3df241375720f80d4359b328d3b0786",
+  "ctest_log_sha256": "050e8434972cb11ff2e9376320126fee644973ca64092d875e82709342f782cd",
+  "ctest_status": {
+    "fate_native_actor_frame_inputs": "passed",
+    "fate_native_actor_motion_registry": "passed",
+    "fate_native_artist_pigment_resource_assembly": "passed",
+    "fate_native_artist_pigment_synthetic_signed_loader": "passed",
+    "fate_native_character_pair_physics": "passed",
+    "fate_native_character_ramp_guide": "passed",
+    "fate_native_editor_export": "passed",
+    "fate_native_glb_import": "passed",
+    "fate_native_navigator_owner": "passed",
+    "fate_native_original_authored_expression": "passed",
+    "fate_native_original_body_v02_endpoints": "passed",
+    "fate_native_original_body_v03_contact": "passed",
+    "fate_native_original_dcc_base_color": "passed",
+    "fate_native_original_dcc_head_bridge": "passed",
+    "fate_native_original_dcc_physical_cook": "passed",
+    "fate_native_original_physical_cloth_keyed_ownership": "passed",
+    "fate_native_original_physical_cloth_project": "passed",
+    "fate_native_original_physical_cloth_reject_nonphysical": "passed",
+    "fate_native_original_presented_body_geometry": "passed",
+    "fate_native_original_skin_geometry_known_rejections": "passed",
+    "fate_native_peer_expression_integration": "passed",
+    "fate_native_player_boundary": "passed",
+    "fate_native_player_headless": "passed",
+    "fate_native_player_project": "passed",
+    "fate_native_player_world": "passed",
+    "fate_native_project_load": "passed",
+    "fate_native_project_readonly": "passed",
+    "fate_native_ramp_normal_guide_authoring": "passed",
+    "fate_native_real_scene_actor_reload": "passed",
+    "fate_native_render_actor_slots": "passed",
+    "fate_native_reserved_expression_camera": "passed",
+    "fate_native_reviewed_rolling_sole_verifier": "passed",
+    "fate_native_reviewed_support_pivot": "passed",
+    "fate_native_reviewed_support_pivot_geometry": "passed",
+    "fate_native_runtime_authoring_boundary": "passed",
+    "fate_native_spring_yaw_wrap": "passed",
+    "fate_native_static_actor_ground_cpu": "passed",
+    "fate_native_static_actor_ground_editor_ui": "passed",
+    "fate_native_static_actor_ground_real": "passed",
+    "fate_native_studio_project_bundle": "passed",
+    "fate_native_trigger_zone_compose": "passed",
+    "fate_native_trigger_zone_editor": "passed",
+    "fate_native_vulkan_actor_pair_occlusion": "passed",
+    "fate_native_vulkan_character_occluder_depth": "passed",
+    "fate_native_vulkan_editor_bind_character": "passed",
+    "fate_native_vulkan_editor_scene_character_authoring": "passed",
+    "fate_native_vulkan_editor_workspace": "passed",
+    "fate_native_vulkan_motion_smear": "passed",
+    "fate_native_vulkan_offscreen": "passed",
+    "fate_native_vulkan_owned_pair_stereo": "passed",
+    "fate_native_vulkan_primary_character_revision_ui": "passed",
+    "fate_native_vulkan_ramp_normal_guide": "passed",
+    "fate_native_vulkan_sprint_ribbon": "passed",
+    "fate_native_vulkan_trigger_door_action_ui": "passed",
+    "fate_native_vulkan_trigger_door_actions": "passed",
+    "fate_native_vulkan_trigger_zone_compose": "passed",
+    "fate_native_vulkan_trigger_zone_editor": "passed",
+    "fate_native_vulkan_viewport_target": "passed",
+    "fate_native_world_kernel": "passed"
+  },
+  "ctest_verbose_sha256": "e36b9518f1706e91ab8d6a4884f0789f0ee41b4fc2a023a6c26824933b0f954c",
+  "dependencies": {
+    "Flecs": "fb55f3c25660425cfe1bc4cf5e6bff8b3f18a9b8",
+    "Jolt Physics": "cf16769bb0ede9c45d57d06068ff0689e9702f5c",
+    "PicoSHA2": "161cb3fc4170fa7a3eca9e582cebd27cc4d1fe29",
+    "Recast Navigation": "6dc1667f580357e8a2154c28b7867bea7e8ad3a7",
+    "SDL3": "4efb4a0d95e8187a77f2574d197e6843e483c5bf",
+    "bgfx": "61b4c8ba29208d443000a970c15680b58a38b6e4",
+    "bgfx.cmake": "9784f157d075413b13612c14c26d4c0893ab9f26",
+    "bimg": "8ac8ecf85671fb4923bf8e4ca53c1af38563298a",
+    "bx": "65b866cbbfca746c6b58ed65e4ca08d1aee90e2d",
+    "cgltf": "360db1a95480fe102ae9c69b27c5d101167ff5ba",
+    "miniaudio": "877ea4a7c2601c7b0f2a44e83dfac42e6470fea6",
+    "ozz-animation": "744eb9d99f606eda849acb0b1204f7a3dc20bca1"
+  },
+  "explicit_targets": 42,
+  "fixtures_after_pending": true,
+  "fixtures_before_count": 39,
+  "graphics_selected": 19,
+  "historical_failure_receipts_preserved": true,
+  "missing_targets": [],
+  "missing_tests": [],
+  "original_creator_selected": 9,
+  "player_symbol_boundary": "passed",
+  "primary_revision_cpu": {
+    "adds_or_removes": 0,
+    "after_files": 67,
+    "before_files": 67,
+    "exact_six_expected_changes": {
+      "brick-door/manifest.json": {
+        "after": "968f0caebd1b4f45551ea762d5d5957aaca132dacb1a7013ed4b0f2877e6992d",
+        "before": "fca3706e5dc4de68b14e00561d045d6a415c57c306a1a5fd37062441ab3b1af8"
+      },
+      "brick-revision.lock.json": {
+        "after": "56c3251f908e854a1a19e87fbaa9a4c4dc8ef3970dd77fdec090a8812f56871f",
+        "before": "3ce9dbabb597cdf2975b25b1b75b943f464ebc2924c2232c0836c254f6f7ce19"
+      },
+      "brick-revision.project.json": {
+        "after": "5af36fc47fa3cc8ac58e25f7c4bf6f26e74cf5290e5428b783b95166cc59319e",
+        "before": "52da8c30a73a868702f86b703c7e73753a48a97616585eeec3dd4c5abbd4bac0"
+      },
+      "cooked.project.json": {
+        "after": "b9025a4a086b21c9cfc9ffb65f6566bfc3e39fecac14d7835a8dd6e8b21bef95",
+        "before": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+      },
+      "peer-current/character.asset.json": {
+        "after": "5007016465bba266b2a67615944333dfe98ecda7a32cd170411779cdc29d63d3",
+        "before": "02b7df67a88f3cfa4fe37183905a8d3b9916519beddd1ca3791ca707e355aaf6"
+      },
+      "peer-current/character.glb": {
+        "after": "2a9d1838b8269bb9aa8ef33181e9fa2e9188e13033ddbe27732466512bde94b2",
+        "before": "dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9"
+      }
+    },
+    "native_exit": 0,
+    "stage_exit": 0
+  },
+  "primary_revision_ui": {
+    "actual_passed": true,
+    "actual_wrapper_asserted_all_other_clone_files_unchanged": true,
+    "actual_wrapper_asserted_original_source_and_candidate_unchanged": true,
+    "candidate_directory_manifest_sha256": "392fb92157ea889c90c383f99a5464f801fd15663670981e6cc6872ed2a9f3b9",
+    "candidate_manifest_sha256": "5007016465bba266b2a67615944333dfe98ecda7a32cd170411779cdc29d63d3",
+    "candidate_project_descriptor_sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6",
+    "elapsed_seconds": 33.58,
+    "expected_change": "only primary character asset_manifest relative link",
+    "expected_semantic_final_descriptor_sha256": "1955f3352e3573bc4d6a4af80244de54daeea8eb46a279efbcc615d542ded895",
+    "source_directory_manifest_sha256": "57b07b6c21d660ea9da11a49719c4839ca2b7df3ccebab7d7be0fe06c4614053",
+    "source_manifest_sha256": "02b7df67a88f3cfa4fe37183905a8d3b9916519beddd1ca3791ca707e355aaf6",
+    "source_project_descriptor_sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6",
+    "temporary_success_clone_retained": false,
+    "wrapper_source_sha256": "70ab3b5a33e089321928006b6faa56fd46f7e5af7b4407ba1d023d8deaf3f215"
+  },
+  "private_rolling_execution_receipt_sha256": "55f7f1d16d7450bc7daea450132348ecd723b62e646010b6c9d9d742dcd09ff1",
+  "redacted_focused_logs": {
+    "fate_native_original_presented_body_geometry": "df382aea7a74ff0ab42f2d9e1380129a1ef94572ae104dde50623d785fee5cb9",
+    "fate_native_reviewed_rolling_sole_verifier": "2e33ff078f1d6a139bbcd33c78d76c6490b87d278b045586c596e3e9923f8612",
+    "fate_native_reviewed_support_pivot": "6c0e775cf8a8f19f944a7cd6cc27c4a55e6eeda9d240f2b79d29592696f6fec8",
+    "fate_native_reviewed_support_pivot_geometry": "bf24d4c3ce25d497fe8060e9b4a8a2b0409f9d516a4cb757645fcbf994370804",
+    "fate_native_trigger_zone_compose": "99af5308ab81e0de4ab1d0c36b87f1d4269eaefc0006e17b26f0aebe8e90547f",
+    "fate_native_vulkan_primary_character_revision_ui": "526c3bb186788663b2b1e9d5bb15f2d575b596cb8fa24d0b049d2466e2af3be3",
+    "fate_native_vulkan_trigger_zone_compose": "58bdfea8f6491cbc3bb748f2ea6a179a6436c6853ab5f27626f382f89767638b",
+    "primary-revision-cpu": "999b8262f0b0a5ba88eaa4fc19d94b12fedc658977ecb10fa6c5fb71630e0bc6"
+  },
+  "registered_ctest": 226,
+  "rolling_actual_classification": "complete_strict_contact_pass",
+  "rolling_metrics_m": {
+    "left": {
+      "active_frames": 35,
+      "core_pairs": 28,
+      "core_slip_max_m": 8.455411790420106e-08,
+      "edge_pairs": 32,
+      "edge_slip_max_m": 0.009999994191613433,
+      "migration_max_m": 0.07489634641016917,
+      "raw_adjacent_max_m": 0.07489634955480094,
+      "vertical_error_max_m": 0.001031759589604414
+    },
+    "right": {
+      "active_frames": 39,
+      "core_pairs": 30,
+      "core_slip_max_m": 1.0335841450054106e-07,
+      "edge_pairs": 36,
+      "edge_slip_max_m": 0.009999995250605664,
+      "migration_max_m": 0.0748964118757315,
+      "raw_adjacent_max_m": 0.07489635430392663,
+      "vertical_error_max_m": 0.0012894565479840692
+    }
+  },
+  "rolling_motion_admitted": false,
+  "rolling_strict_contact_pass": true,
+  "rolling_structural_pass": true,
+  "sanitized_rolling_receipt_sha256": "0ec24cecc356e35cfbb85e574843e989c22085cd14c4c41a99de12e5e31fff08",
+  "scope": "interim actual CTest and CPU/rolling direct evidence; Rust/hair/final input recheck not complete",
+  "selected_ctest": 59,
+  "source_commit": "d43e777826f1175c9d4329bc56f7be717aa4841f",
+  "source_tree": "0861b9cfb32f5aa71ed349d15fb7e02384f3cd0d",
+  "strict_contact_receipt_sha256": "410e8b682d9f5a8cd108232f0cc60e3f5ba42cfad4bf2e546588f299ee0ec182",
+  "unselected_ctest": 167,
+  "whole_project_dirs_before": 23
+}

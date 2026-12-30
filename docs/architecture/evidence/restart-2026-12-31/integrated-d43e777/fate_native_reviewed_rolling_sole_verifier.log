@@ -1,0 +1,15 @@
+216/226 Testing: fate_native_reviewed_rolling_sole_verifier
+216/226 Test: fate_native_reviewed_rolling_sole_verifier
+Command: "<redacted-absolute-path>" "-B" "<redacted-absolute-path>"
+Directory: <redacted-absolute-path>
+"fate_native_reviewed_rolling_sole_verifier" start time: Dec 30 12:57 PST
+Output:
+----------------------------------------------------------
+Synthetic verifier sensitivity: rolling migration is not drift, genuine core/edge/vertical errors rejected; completeness, same-point evidence, signed identity, held exposure and inactive/apply controls PASS. No actual native/fullrun claim.
+<end of output>
+Test time =   0.38 sec
+----------------------------------------------------------
+Test Passed.
+"fate_native_reviewed_rolling_sole_verifier" end time: Dec 30 12:57 PST
+"fate_native_reviewed_rolling_sole_verifier" time elapsed: 00:00:00
+----------------------------------------------------------

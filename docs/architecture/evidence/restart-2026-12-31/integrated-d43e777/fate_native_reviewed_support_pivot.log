@@ -1,0 +1,18 @@
+75/226 Testing: fate_native_reviewed_support_pivot
+75/226 Test: fate_native_reviewed_support_pivot
+Command: "<redacted-absolute-path>"
+Directory: <redacted-absolute-path>
+"fate_native_reviewed_support_pivot" start time: Dec 30 12:57 PST
+Output:
+----------------------------------------------------------
+Controlled rolling contact corrected residual 0 mm; beyond cap same toe residual 20 mm (>12 mm gate)
+v03 actual authored phases/landmark offsets, unchanged root curve, rolling migration vs measurable real drift and caps PASS
+12Hz exposed phase controls pivot; actual named landmark basis, immutable flight/root/orientation and strict cap PASS
+Actual Ozz 200 samples, lateral-only matrix equivalence and invalid profiles PASS
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"fate_native_reviewed_support_pivot" end time: Dec 30 12:57 PST
+"fate_native_reviewed_support_pivot" time elapsed: 00:00:00
+----------------------------------------------------------
