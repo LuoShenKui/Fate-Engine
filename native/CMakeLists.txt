@@ -489,6 +489,15 @@ if(FATE_NATIVE_BUILD_L04_HAIR_POSE_AUDIT)
 endif()
 
 
+# Explicit unsigned Ozz review path; no Project staging, signatures, shipping
+# or render dependency. Optional source fixture is private and external.
+option(FATE_NATIVE_BUILD_FULLRUN_OZZ_PROBE "Build actual unsigned native fullrun Ozz diagnostic" OFF)
+if(FATE_NATIVE_BUILD_FULLRUN_OZZ_PROBE)
+    add_executable(fate_native_reviewed_fullrun_ozz_probe tests/native_reviewed_fullrun_ozz_probe.cpp)
+    target_include_directories(fate_native_reviewed_fullrun_ozz_probe SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+    target_link_libraries(fate_native_reviewed_fullrun_ozz_probe PRIVATE fate_native_project picosha2)
+endif()
+
 add_executable(fate_native_reviewed_base_face_revision authoring/character/native_reviewed_base_face_revision.cpp)
 target_include_directories(fate_native_reviewed_base_face_revision SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_reviewed_base_face_revision PRIVATE fate_native_authoring picosha2)

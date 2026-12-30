@@ -35,3 +35,19 @@ physics, cloth, 360° or artistic acceptance is claimed. The separately
 versioned reviewed lateral presentation contract and strict actual
 runtime trace must pass before this draft can be considered for a
 diagnostic native motion.
+
+## Unsigned actual Ozz diagnostic source (pending execution)
+
+The production signed loader retains its path and byte-digest verification
+and calls the same extracted read-only v1 JSON decoder. The opt-in
+`FATE_NATIVE_BUILD_FULLRUN_OZZ_PROBE` target uses that decoder directly
+on an unsigned in-memory review draft, never a new Project. Existing
+signed Move values and old guard must remain exact; malformed drafts
+must reject. Independent Blender reference generation applies actual
+authored corrections, 17 keys and 16 midpoint slerps and model root
+policy. The actual native probe is designed to compare all 38 named
+bone world matrices, 198 sole marker samples per path, and settled
+48Hz source phase with the reviewed ±20mm lateral and vertical
+curves. Origin/sole ≤1mm and basis element ≤.004 are the stated
+diagnostic limits, not a physical or visual gate. Actual reference
+export, compile, link and execution pending at this source checkpoint.
