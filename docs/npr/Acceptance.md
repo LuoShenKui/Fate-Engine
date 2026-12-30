@@ -584,11 +584,25 @@ Unity 配方选择入口为可选 `recipe.params.fidelity_profile = { "schema_ve
 | 验收项 | 源码 | 编译/装载 | 功能 | 视觉 | 实测或退出条件 |
 | --- | --- | --- | --- | --- | --- | --- |
 | RST01 原创头部 art 基础 | pass（独立原始源候选） | pass（Blender） | pass（A05 实际源 333 个组合，狭义几何） | **fail** | A05/A06 仍非自然人脸；必须重新作者雕刻/拓扑、真实多视角及口/眼/耳/颈与发型组合。禁止用几何单项通过代替。错旧身体 1280 vs V03 1792 不可迁移为签名资产。 |
-| RST01 显式语义 Retopo 工具 | pass | pass（安装 0.5） | pass（合成 830 四边形 8/14 标记/回选、独立冷重开、实际坏源拒绝） | blocked（实际角色） | [0.5 实际报告](reports/fate-authoring-retopo-v05/actual-0.5-technical-release.md)。单独作者 eyelid/rig/UV/Cook 另验。 |
+| RST01 显式语义 Retopo 工具 | pass | pass（安装 0.6，兼容 0.5） | pass（合成 830 四边形 8/14 标记/回选、独立冷重开、实际坏源拒绝） | blocked（实际角色） | [0.5 实际报告](reports/fate-authoring-retopo-v05/actual-0.5-technical-release.md)。单独作者 eyelid/rig/UV/Cook 另验。 |
 | RST02 服装作者工具、原有模块回归 | pass | pass（实际 Blender 4.3.2） | pass（独立两片式真缝合、12帧、13负例及0.4旧文件） | blocked（实际穿衣） | 原九片衬衫纸样可编辑冷重开，真实原身体初排布和宏变换均 fail，不烘焙。后续艺术排列、布料应变/接触与真实外观独立验收。 |
 | RST02 Native 服装 draft 技术门 | pass | pass（精确 b7d） | pass（168/336、4预期拒绝） | blocked | [b7d 证据](../architecture/evidence/restart-2026-12-31/integrated-b7d6fc8-configured/README.md) 未写入来源/签名，艺术通过后仍需真实对应资产的 Cook 和运行。 |
 | RST03 原始新 Fullrun 接触/身体/布料/相机 | pass | pass（精确 d43） | pass（168/336、12单目/24双目、74有效接触，25身体抽样；垂直≤1.240mm） | **fail**（手掌/手腕/肩部、脸/发仍不足） | [实际报告](reports/original-reviewed-fullrun-v03-d43-actual.md)。绝对 signed bind 根骨仍 fail；同候选 no-X 独立基线相对 pass 两项不得互替；手部见 abf 实际专项。 |
 | RST03 原手部/衣物接触 | pass（编辑器专用记录器） | pass（abf 精确构建） | pass（实际原 Fullrun 336 行×931 三角形，零交叉） | fail（原手型/腕/肩艺术） | [实际证据](reports/original-reviewed-fullrun-v03-abf-hand-actual.md)，58 输入不变，36 原图及身体快照与 d43 精确；原绝对根骨仍 fail，较新动作仍需实测。漏行未知，任何未批准穿插失败。保留旧 VRM 路径。 |
 | RST03 手腕半握拳源候选 | pass | pass（Blender） | pass（原/新各33样本、非手矩阵/6足底点精确，原门槛不变） | fail（实际源图尚不自然） | [实际源报告](reports/fullrun-wrist-halfgrip-source-review/README.md)。实际 12 张同相位源图仅适度改善，手仍呈爪状和多边形掌部，不达艺术门槛；仅可作为独立未签名动作源/解码研究。 |
-| RST04 原生资产检视器 | pass（源 checkpoint） | blocked | blocked | blocked | [契约](../architecture/cooked-asset-inspection.md)，实际本地绑定和未绑资产，坏摘要、路径穿越、关键依赖损坏、失败部分证据、SDL 实窗、源文件不改、player 边界。 |
-| RST05 按精确 pin 构建与可恢复性 | pass | pass（abf） | pass（63/63 选定；另30 Rust、30秒 soak、21直接专项，43输入不变） | blocked（实体硬件/产品） | [最终回执](../architecture/evidence/restart-2026-12-31/integrated-abf9637/README.md)。未选168不称已通过；后续 bc5 65专项实构建中。原始 master 保持，研发树独立拉取校验。 |
+| RST04 原生资产检视器 | pass | pass（bc5/251） | pass（实际 CPU、SDL/Vulkan、项目及视口模型不变） | blocked（美术/产品） | [实际 CPU/SDL 证据](../architecture/evidence/restart-2026-12-31/integrated-bc5e8c6/README.md) 与 [251 窄范围修正回归](../architecture/evidence/restart-2026-12-31/integrated-25fe06a/README.md)：资产版本匹配不等于完整变换/碰撞许可；Player 无检查器。 |
+| RST05 按精确 pin 构建与可恢复性 | pass | pass（251，51目标） | pass（70/70选定；另30 Rust、30秒 soak、21直接专项，48输入不变） | blocked（实体硬件/产品） | [最终回执](../architecture/evidence/restart-2026-12-31/integrated-25fe06a/README.md)。237注册中未选167，不称全量；原 master 保持，研发树独立拉取校验。 |
+
+
+### RST 当前进一步原生/艺术工具验收（不取代 V01–V10）
+
+| 验收项 | 源码 | 编译/装载 | 功能 | 视觉 | 退出条件与当前证据 |
+| --- | --- | --- | --- | --- | --- |
+| RST01 原创手部语义拓扑与源姿态工具 | pass | pass（Blender） | pass（合成结构446v/8实际姿态/12负例/冷开） | fail（当前原手） | [实际原手诊断](../../native/authoring/character/hand-retopo/diagnosis/topology-findings.md)，原始掌面稀疏、指根和拇指支撑不足；人工原创手部/腕部实际接缝、姿态、绑定另验。 |
+| RST01 原创多视图校准与独立体积审查 | pass | pass（Blender） | pass（实际12mm漂移拒绝/重配、合成7负例/冷开、原6真实图） | **fail** | [原始实际体积诊断](../../native/authoring/character/studio/reference-registration-proof/ACTUAL_ORIGINAL_NEUTRAL_ART_DIAGNOSIS.md)。人脸/头颈/主发量必须由美术正确塑造；不能从隐藏头骨轮廓强行推导用户手绘。 |
+| RST02 整合美术工具0.6 | pass | pass（实际安装） | pass（发片/眼睑实际负例及冷开、旧模块逐字节兼容） | blocked（最终艺术） | [0.6实际报告](reports/fate-authoring-hair-eyelid-v06/actual-0.6-technical-release.md)，发片仅辅助真实连续发量，眼睑合成结构并非最终角色。 |
+| RST04 静态资产原位替换 | pass（源码） | blocked | blocked | blocked | [契约](../architecture/reviewed-static-asset-replacement.md)；真实完整 preflight、旧/新摘要及源依赖 seal、稳定ID/布局、普通编辑/撤销/保存失败拒绝，CPU/SDL 下一 pin。 |
+| RST04 unsigned Motion Audition A/B | pass（源码） | pass（251 CPU） | pass（只限实际 Ozz 快照/解码） | blocked（真实新UI） | [CPU证据](../architecture/evidence/restart-2026-12-31/motion-audition/README.md)。实际发布12Hz矩阵与 solver newer pose 区分、静态体重建保留冻结A/B和恢复，新的SDL与 held exposure 尚待。 |
+| RST04 组合原生编辑→游戏 | pass | pass（bc5兼容CPU） | pass（实际作者/冷开/Rust快照） | blocked（实际玩家/游戏） | [两类实际作者CPU](reports/composed-editor-game-author-bc5.md)，场景静态道具+独立NPC+Trigger→Door，当前实际玩家与NPC间距3.269m；正常导出和源隐藏独立运行、真实碰撞和图像仍待。原私有资产许可保留不变。 |
+| RST03 NPR独立阶段 Classic/Bishoujo | pass | pass（251） | pass（实际 Vulkan同帧 A/B/A） | fail（当前艺术、未观察眼发） | [准确原生报告](../architecture/evidence/restart-2026-12-31/integrated-25fe06a/README.md)：Classic 6/6观察、Bishoujo 15有效8观察；无任何新眼发细节观察，当前不合格资产未带正确材质语义。实际场景描边隔离通过。 |
+| RST03 原生窗口2x视图资源归属 | pass（源码） | pass（定向语法，CPU调度） | blocked（实际GPU） | blocked | [具体架构冲突与契约](../architecture/native-window-raster-pass-ownership.md)，同帧窗口2x和独立viewport分别读回对比+原1路正例+alias拒绝+实际旧兼容额发透线专门正例，下个 pin。 |
