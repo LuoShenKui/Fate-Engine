@@ -1,0 +1,10 @@
+{
+  "actual_installed_extension": "0.6.0",
+  "source_sha256": "1597de064ce6e4e39fb1ba764c10e06c5794056152ceb097c1794018979d304c",
+  "exact_witness_sha256": "08c180dc36c1d83c9909507e8664f9f140d3b354abee1336602b7bf58d86901b",
+  "exact_cold_review": true,
+  "sample_count": 9,
+  "source_unchanged": true,
+  "artist_accepted": false,
+  "runtime_accepted": false
+}

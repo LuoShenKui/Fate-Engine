@@ -1,0 +1,349 @@
+{
+  "positive": {
+    "schema": "fate.original.artist-eyelid-source-review.v1",
+    "retopology_witness_sha256": "b47960e6d4e02cf3fa13e8172035a4629caa1876140034dc099808acb06d05a8",
+    "source_mesh": "Synthetic explicit paired eyelids",
+    "authored_blink_shape_key": "Artist_Blink",
+    "source_blink_shape_rows_sha256": "fea941bf532f2b43225310aecb90d1edba67352cf6abc89beec06e76c07345c8",
+    "sample_count": 9,
+    "sides": {
+      "L": {
+        "explicit_upper_lower_pairs": [
+          [
+            895,
+            889
+          ],
+          [
+            894,
+            890
+          ],
+          [
+            893,
+            891
+          ]
+        ],
+        "actual_orbital_triangle_count": 16,
+        "neutral_canthus_width_m": 0.012000002031214364,
+        "eye_collision_proxy": {
+          "object": "Synthetic_EyeProxy_L",
+          "world_aabb": [
+            [
+              0.054499998688697815,
+              0.0025000013411045074,
+              0.18449999392032623
+            ],
+            [
+              0.06549999862909317,
+              0.013499999418854713,
+              0.19550000131130219
+            ]
+          ],
+          "diameter_m": 0.011000007390975952,
+          "vertices": 114,
+          "triangles": 224,
+          "world_geometry_sha256": "01de52d71497d8920cbfe65bb02ed65402ef5c4483b54bd9baac778b3d1cc368",
+          "center_distance_over_canthus_width": 0.6666665908754629
+        },
+        "samples": [
+          {
+            "blink": 0.0,
+            "pair_gaps_over_canthus_width": [
+              0.5892563798460277,
+              0.8333323935219297,
+              0.589256379845946
+            ],
+            "minimum_signed_clearance_m": 0.003981207613833249,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.125,
+            "pair_gaps_over_canthus_width": [
+              0.5185454318164592,
+              0.733331949798132,
+              0.5185454318163661
+            ],
+            "minimum_signed_clearance_m": 0.003652322804555297,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.25,
+            "pair_gaps_over_canthus_width": [
+              0.4478344600420207,
+              0.6333340058801464,
+              0.44783446004191313
+            ],
+            "minimum_signed_clearance_m": 0.0033234598813578486,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.375,
+            "pair_gaps_over_canthus_width": [
+              0.3771234846614699,
+              0.5333323414150876,
+              0.37712348466134216
+            ],
+            "minimum_signed_clearance_m": 0.002994578713373386,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.5,
+            "pair_gaps_over_canthus_width": [
+              0.3064125237907707,
+              0.43333314035723625,
+              0.30641252379061346
+            ],
+            "minimum_signed_clearance_m": 0.002904444270825479,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.625,
+            "pair_gaps_over_canthus_width": [
+              0.23570156369256612,
+              0.33333395861014264,
+              0.23570156369236167
+            ],
+            "minimum_signed_clearance_m": 0.002789554789793758,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.75,
+            "pair_gaps_over_canthus_width": [
+              0.1649905957899322,
+              0.2333347668653315,
+              0.16499059578964015
+            ],
+            "minimum_signed_clearance_m": 0.0026746695875772275,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.875,
+            "pair_gaps_over_canthus_width": [
+              0.09428211467088757,
+              0.13333556631285004,
+              0.09428211467037648
+            ],
+            "minimum_signed_clearance_m": 0.002559781052696053,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 1.0,
+            "pair_gaps_over_canthus_width": [
+              0.023571149363171673,
+              0.03333389157821251,
+              0.023571149361127367
+            ],
+            "minimum_signed_clearance_m": 0.0023682981154706795,
+            "eyelid_eyeball_crossings": 0
+          }
+        ]
+      },
+      "R": {
+        "explicit_upper_lower_pairs": [
+          [
+            903,
+            897
+          ],
+          [
+            902,
+            898
+          ],
+          [
+            901,
+            899
+          ]
+        ],
+        "actual_orbital_triangle_count": 16,
+        "neutral_canthus_width_m": 0.01200000930716854,
+        "eye_collision_proxy": {
+          "object": "Synthetic_EyeProxy_R",
+          "world_aabb": [
+            [
+              0.24449999630451202,
+              0.0025000013411045074,
+              0.18449999392032623
+            ],
+            [
+              0.2554999887943268,
+              0.013499999418854713,
+              0.19550000131130219
+            ]
+          ],
+          "diameter_m": 0.011000007390975952,
+          "vertices": 114,
+          "triangles": 224,
+          "world_geometry_sha256": "23e977eac061049c05784cf72eac471e51e37ea8ec36562f13920ae106f2f539",
+          "center_distance_over_canthus_width": 0.6666661866561459
+        },
+        "samples": [
+          {
+            "blink": 0.0,
+            "pair_gaps_over_canthus_width": [
+              0.5892547792183385,
+              0.8333318882482958,
+              0.5892560225626883
+            ],
+            "minimum_signed_clearance_m": 0.003981207264587283,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.125,
+            "pair_gaps_over_canthus_width": [
+              0.5185438750366533,
+              0.7333315051576716,
+              0.51854511740721
+            ],
+            "minimum_signed_clearance_m": 0.0036523224553093314,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.25,
+            "pair_gaps_over_canthus_width": [
+              0.44783418850687295,
+              0.6333336218713438,
+              0.44783418850687295
+            ],
+            "minimum_signed_clearance_m": 0.0033234598813578486,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.375,
+            "pair_gaps_over_canthus_width": [
+              0.37712325600042007,
+              0.5333320180401987,
+              0.37712325600042007
+            ],
+            "minimum_signed_clearance_m": 0.0029945793212391436,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.5,
+            "pair_gaps_over_canthus_width": [
+              0.3064123380038007,
+              0.43333287761476735,
+              0.3064123380038007
+            ],
+            "minimum_signed_clearance_m": 0.0029044437978882343,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.625,
+            "pair_gaps_over_canthus_width": [
+              0.2357014207796578,
+              0.33333375650008207,
+              0.2357014207796578
+            ],
+            "minimum_signed_clearance_m": 0.002789555030176416,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.75,
+            "pair_gaps_over_canthus_width": [
+              0.16499049575104985,
+              0.2333346253876853,
+              0.16499049575104985
+            ],
+            "minimum_signed_clearance_m": 0.0026746693474706262,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 0.875,
+            "pair_gaps_over_canthus_width": [
+              0.09428205750439199,
+              0.13333548546762355,
+              0.09428205750439199
+            ],
+            "minimum_signed_clearance_m": 0.0025597808125894517,
+            "eyelid_eyeball_crossings": 0
+          },
+          {
+            "blink": 1.0,
+            "pair_gaps_over_canthus_width": [
+              0.023571135069254897,
+              0.03333387136690589,
+              0.023571135069254897
+            ],
+            "minimum_signed_clearance_m": 0.0023682981154706795,
+            "eyelid_eyeball_crossings": 0
+          }
+        ]
+      }
+    },
+    "triangle_shape_samples": [
+      {
+        "blink": 0.0,
+        "minimum_area_ratio": 1.0,
+        "minimum_orientation_dot": 0.9999998807907104
+      },
+      {
+        "blink": 0.125,
+        "minimum_area_ratio": 0.9464911295279321,
+        "minimum_orientation_dot": 0.9999998807907104
+      },
+      {
+        "blink": 0.25,
+        "minimum_area_ratio": 0.8929826125650631,
+        "minimum_orientation_dot": 0.9999998807907104
+      },
+      {
+        "blink": 0.375,
+        "minimum_area_ratio": 0.8394742185672225,
+        "minimum_orientation_dot": 0.9999998807907104
+      },
+      {
+        "blink": 0.5,
+        "minimum_area_ratio": 0.7859652899635815,
+        "minimum_orientation_dot": 0.9999998807907104
+      },
+      {
+        "blink": 0.625,
+        "minimum_area_ratio": 0.732457059023917,
+        "minimum_orientation_dot": 0.9999998807907104
+      },
+      {
+        "blink": 0.75,
+        "minimum_area_ratio": 0.6789478596481832,
+        "minimum_orientation_dot": 0.9999998807907104
+      },
+      {
+        "blink": 0.875,
+        "minimum_area_ratio": 0.6254411493318716,
+        "minimum_orientation_dot": 0.9999998807907104
+      },
+      {
+        "blink": 1.0,
+        "minimum_area_ratio": 0.5719323839562591,
+        "minimum_orientation_dot": 0.9999998807907104
+      }
+    ],
+    "thresholds": {
+      "min_neutral_gap_ratio": 0.08,
+      "max_closed_gap_ratio": 0.04,
+      "min_area_ratio": 0.15,
+      "min_orientation_dot_exclusive": 0.0,
+      "min_clearance_ratio": 0.0001,
+      "monotonic_eps": 1e-05,
+      "max_proxy_center_ratio": 2.0,
+      "min_proxy_diameter_ratio": 0.5,
+      "max_proxy_diameter_ratio": 3.0
+    },
+    "source_sampled_geometry_pass": true,
+    "projected_iris_lid_coverage_verified": false,
+    "continuous_animation_clearance_verified": false,
+    "artist_acceptance": false,
+    "rig_binding_verified": false,
+    "native_export_created": false,
+    "signed_project_created": false
+  },
+  "negative": {
+    "missing_pair": "Blink pairs must explicitly cover both arcs in inner-to-outer order",
+    "unrelated_pair": "Blink pair markers include non-aperture vertex or canthus",
+    "unrelated_shape": "Blink changes unrelated outside-orbital source geometry",
+    "incomplete_closure": "Blink pairs fail to close, side L",
+    "intersecting_proxy": "Actual eyelid/eyeball triangle crossing, side L, sample 0.0",
+    "swapped_proxies": "Declared eyeball proxy is swapped, far, or inconsistent in size with its aperture",
+    "wrong_shape_key": "Choose direct unmasked Blink shape relative to Basis supporting 0..1"
+  },
+  "synthetic_not_art": true,
+  "actual_installed_extension": "0.6.0",
+  "exact_packaged_retopo_callables": true
+}

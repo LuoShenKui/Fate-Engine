@@ -9,15 +9,27 @@
     "explicit geometry-only local workflow handoff panel",
     "original rig 12fps exposure editor with selected key reset and one-step undo; unsigned original-clock motion export",
     "optional local artist garment pattern panels, explicit seam paths, actual local sewing simulation and read-only rejected review; unsigned source-only draft manifest",
-    "optional local explicit face-retopology artist topology/landmark audit and source witness; no native binding or artist approval"
+    "optional local explicit face-retopology artist topology/landmark audit and source witness; no native binding or artist approval",
+    "Optional original hair plate controls for secondary flow and paint accents only, approved continuous art volume first; source-only root, UV, seam and overlap witness",
+    "Optional authored eyelid pair marking and cold explicit Blink sampled geometry review with separately selected closed proxies; no native or projection/artist approval",
+    "Exact packaged Retopo helper binding for canonical standalone eyelid module; no standalone alias replacement"
   ],
   "private_assets_included": false,
   "runtime_signing": false,
-  "extension_version": "0.5.0",
+  "extension_version": "0.6.0",
   "motion_git_blob": "61ffaf0451f5c4b2b9c15542806b376c6b2c1a23",
   "garment_git_blob": "6dc08f10cb646078eb573d9f797a00311b5883fa",
   "retopo_git_blob": "6c4f852e25d95f07026a62b892824a9f6604d874",
   "retopo_canonical_checkpoint": "abf9637",
   "retopo_canonical_source_sha256": "c51ea8ec2241bf54be0e9e863a811088f58db76a4967027645cf94b8aa95c9d6",
-  "retopo_canonical_test_sha256": "4f820aea1857be31275f07729a44ac899c73ec66340269353dabff548ebda4fe"
+  "retopo_canonical_test_sha256": "4f820aea1857be31275f07729a44ac899c73ec66340269353dabff548ebda4fe",
+  "hair_git_blob": "e0c6be8108461f27bec2018813fa649d802dbe74",
+  "hair_canonical_source_sha256": "66f591ca64521a979fc2bfc8c5c57a9e7e867adc95abffaaffcbcf1fcaa0ece6",
+  "hair_canonical_checkpoint": "2f166b2",
+  "eyelid_git_blob": "87a05095fccc07684521aa04af8794fcb4bf98de",
+  "eyelid_canonical_source_sha256": "478576124065b2ed147a6c61c123fcfc930d7dd353033ebdcbd7d5121d7abb26",
+  "eyelid_canonical_checkpoint": "remote233",
+  "eyelid_canonical_local_checkpoint": "4639b13",
+  "eyelid_canonical_test_sha256": "fbb2ab8f687c9a4ceeacb4db183501cea6552d7ca8647d159e137db56a67a92b",
+  "hair_canonical_test_sha256": "c9382bef98c484d4eca5c7ccb687cf16c00791afc21572f2d73b57ac8519648c"
 }

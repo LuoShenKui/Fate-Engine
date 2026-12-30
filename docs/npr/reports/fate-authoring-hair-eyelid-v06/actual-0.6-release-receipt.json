@@ -1,0 +1,33 @@
+{
+  "release": "0.6.0",
+  "actual_build_validate_install": true,
+  "package_zip_sha256": "a61d28f78c87cf7af845cca57a267be1ac46eb51b516a6b1570ec791bb9d5c93",
+  "previous_zip_byte_exact_sha256": "910b59c975246ef0a7b649c506d6871a9ed2d3a1b839ae99ab62fab17225f94a",
+  "actual_hair_installed_cold_review": true,
+  "actual_eyelid_installed_cold_review": true,
+  "actual_eyelid_first_cold_python_container_compare_rejected": true,
+  "canonical_review_untouched": true,
+  "actual_prior_retopo_garment_motion_art_pigment_handoff_pass": true,
+  "actual_receipts": {
+    "actual-0.6-technical-release.md": "6289e8a2a4803e61c38980da6ab22ed69818427b7c792aafec4ec94236312f0b",
+    "actual-eyelid-cold-reopen-receipt.json": "c9febb3b5d6cf9c60f98b4b873d616b1b4a1fcaacbc8f153a620d32126bd1ad0",
+    "actual-hair-cold-reopen-receipt.json": "abc8a1740bc690e77a025995ed4596bb0768c62e298e7c88acbb79b762ceefc3",
+    "actual-installed-eyelid-receipt.json": "0606396c7172ba398609f66f4a7da94d19ec97dcdecc3591c2c00b94e46e9e34",
+    "actual-installed-hair-receipt.json": "1c37f459b29ee1e2afaffc64768fb8d3dbfeb18eec73c908e77a2eabc3ce97df",
+    "actual-package-byte-receipt.json": "d7744f05826f19f25643b8372acbcad5dc2f55cc112f6ef1ea1bad340d39be54",
+    "actual-prior-art-pigment-regression.json": "75bcc2d3f1429a1dc3e61dbb801e7c190f29b37305974ad6b6a6567149864d40",
+    "actual-prior-garment-cold-reopen.json": "26124ae599d7d9cbc1713e5a3f7b2de23975fd178750a8c1abb1d24fbb966ebf",
+    "actual-prior-handoff-regression.json": "46f3d13bb8a87a7f877ba50b22b8aaab3836fea109919a4743c79ad00dc0703f",
+    "actual-prior-motion-regression.json": "c8e64370e864cd5c8d909d476300bcd72c943d4ff0603ba4561e4868e9fa7140",
+    "actual-prior-retopo-cold-reopen.json": "8066364ad6b9dac8c8b27620815a449e9e117e68b8db0f3dd879d63cdb1348d0"
+  },
+  "portable_synthetic_only": {
+    "Fate-eyelid-synthetic.blend": "1597de064ce6e4e39fb1ba764c10e06c5794056152ceb097c1794018979d304c",
+    "Fate-hair-plate-synthetic.blend": "b0f11ca392cfad4afc22ebc849194fd92c73b2dbf0856174ca104f888f8dda71",
+    "retopo-witness.json": "08c180dc36c1d83c9909507e8664f9f140d3b354abee1336602b7bf58d86901b"
+  },
+  "private_original_asset_bundled": false,
+  "artist_acceptance": false,
+  "native_signing": false,
+  "runtime_accepted": false
+}

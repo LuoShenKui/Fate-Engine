@@ -1,0 +1,13 @@
+{
+  "actual_installed_version": "0.6.0",
+  "all_prior_panels_registered": true,
+  "actual_private_original_draft_reopen": true,
+  "key_reset_and_undo_exact_candidate_digest": "7cb582b53e320ee75229b0891a51a99c2c8b8698c5228f878d226841e16dfc48",
+  "manual_pose_commit_undo_exact": true,
+  "protected_selected_reset_rejected": true,
+  "wrong_exposure_undo_rejected": true,
+  "addon_disable_enable_history_preserved": true,
+  "private_original_asset_bundled": false,
+  "source_blend_unmodified_sha256": "2be8dd0d5a2cecab51c5b45ae153674fe714fad1e1b64111006ac4823451d337",
+  "physical_visual_or_runtime_signed": false
+}

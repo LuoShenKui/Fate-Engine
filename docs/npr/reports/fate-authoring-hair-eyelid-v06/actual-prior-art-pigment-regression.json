@@ -1,0 +1,28 @@
+{
+  "actual_installed_version": "0.6.0",
+  "installed_module": "bl_ext.fate_local.fate_authoring",
+  "actual_install": true,
+  "enable_disable_reenable_cycles": 2,
+  "initial_empty_not_ready": true,
+  "stale_geometry_and_pigment_detected_independently": true,
+  "sample_persisted_entries": 3,
+  "source_meshes": 2,
+  "reviewed_draft_maps": 3,
+  "packed_explicit_synthetic_maps": 3,
+  "private_references": 0,
+  "portable_sample_sha256": "0e4d39ff6a26acbcb8d26b47b1d1078631fdbc9247ef17d0ac373156a89894e5",
+  "production_art": false,
+  "runtime_signing": false,
+  "tests": [
+    "installed extension registers both exact modules + readiness panels",
+    "cold empty status not staged/not registered",
+    "actual template frame and 3 camera/21 landmark studio",
+    "2 source roles incl explicit authored blink, exact UV",
+    "3 reviewed original synthetic drafts",
+    "independent geometry and pigment blocked-state negative controls",
+    "paint preview excluded from geometry stage",
+    "2 disable/re-enable cycles, source/data registrations survive",
+    "standalone coexistence rejected without unregistering it",
+    "saved clean portable sample with only explicitly packed synthetic maps"
+  ]
+}

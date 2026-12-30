@@ -1,0 +1,35 @@
+{
+  "previous_0.5_binary_unchanged": "910b59c975246ef0a7b649c506d6871a9ed2d3a1b839ae99ab62fab17225f94a",
+  "new_0.6_zip_sha256": "a61d28f78c87cf7af845cca57a267be1ac46eb51b516a6b1570ec791bb9d5c93",
+  "exact_prior_module_and_license_bytes": {
+    "LICENSE": "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172",
+    "fate_artist_garment.py": "a386d59825c919874b30215344ec1932676cc9fd30adf85a453455e0ce40ba87",
+    "fate_artist_pigment.py": "9cf3290e176517678888bf388687270442ab386a0fbfd041260a254d84adf5e9",
+    "fate_face_retopology_workbench.py": "c51ea8ec2241bf54be0e9e863a811088f58db76a4967027645cf94b8aa95c9d6",
+    "fate_keypose_authoring.py": "d95c4061f56a45a677afe31779ce3ef8d8eeb18c40c61ecf2fe112e71fe72fad",
+    "fate_technical_art_studio.py": "6e19b1ebeb20a550497f3f1d69b4f00fe0873ffa0d6e714677ffadb1a525af72",
+    "handoff.py": "bbfb47bc5e25f51cb694321da6ea9552b0b5e0252b1a2ee28ec04703a5aec8ef",
+    "readiness.py": "3298d4e736ab6681d1f583927d64ad4ffd074f7ad762fd0d47b3a20717de7bf5"
+  },
+  "exact_added_module_sha256": {
+    "fate_hair_plate.py": "66f591ca64521a979fc2bfc8c5c57a9e7e867adc95abffaaffcbcf1fcaa0ece6",
+    "fate_artist_eyelid_review.py": "478576124065b2ed147a6c61c123fcfc930d7dd353033ebdcbd7d5121d7abb26"
+  },
+  "all_new_zip_entry_sha256": {
+    "LICENSE": "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172",
+    "README.md": "6917cbeb5e1a4d10b9273c0e645182688cbca56eb5e9228789b43fef3832fcc6",
+    "__init__.py": "50949016a8dd4180a0a5dddf6c276a92a9306b2d422eb2068fe2a5d4356356bf",
+    "blender_manifest.toml": "206685d48ea8447d7ea8559d08182fb38239a1015718bd9a7e281306b2633ef6",
+    "fate_artist_eyelid_review.py": "478576124065b2ed147a6c61c123fcfc930d7dd353033ebdcbd7d5121d7abb26",
+    "fate_artist_garment.py": "a386d59825c919874b30215344ec1932676cc9fd30adf85a453455e0ce40ba87",
+    "fate_artist_pigment.py": "9cf3290e176517678888bf388687270442ab386a0fbfd041260a254d84adf5e9",
+    "fate_face_retopology_workbench.py": "c51ea8ec2241bf54be0e9e863a811088f58db76a4967027645cf94b8aa95c9d6",
+    "fate_hair_plate.py": "66f591ca64521a979fc2bfc8c5c57a9e7e867adc95abffaaffcbcf1fcaa0ece6",
+    "fate_keypose_authoring.py": "d95c4061f56a45a677afe31779ce3ef8d8eeb18c40c61ecf2fe112e71fe72fad",
+    "fate_technical_art_studio.py": "6e19b1ebeb20a550497f3f1d69b4f00fe0873ffa0d6e714677ffadb1a525af72",
+    "handoff.py": "bbfb47bc5e25f51cb694321da6ea9552b0b5e0252b1a2ee28ec04703a5aec8ef",
+    "readiness.py": "3298d4e736ab6681d1f583927d64ad4ffd074f7ad762fd0d47b3a20717de7bf5",
+    "source-provenance.json": "e5764709f3b4f51a7e81448f37bb5412116ab5e18b2e280d0dc32e10499de591"
+  },
+  "private_asset_bundled": false
+}

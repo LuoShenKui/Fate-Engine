@@ -1,0 +1,16 @@
+{
+  "actual_enabled_extension": "0.6.0",
+  "reopened_previous_0.4_portable_fixture": true,
+  "source_fixture_sha256": "b066d176c75bd41c6dc3ec0aacba489c08e705d037afdcec7ad1d5ba99a1e126",
+  "actual_source_panels_cold_reopened": true,
+  "explicit_paths_persisted": true,
+  "actual_measured_proof_persisted": true,
+  "actual_rejected_D2_readonly_summary_persisted": true,
+  "no_private_input_paths_in_fixture": true,
+  "source_manifest_reexport_sha256": "b7b5861cc375bf204383e019573a0a8739fdd28dc8a0b06bac0df49232354af3",
+  "source_manifest_exact_previous_export": true,
+  "all_previous_panels_registered": true,
+  "native_cage_signed": false,
+  "runtime_accepted": false,
+  "visual_accepted": false
+}

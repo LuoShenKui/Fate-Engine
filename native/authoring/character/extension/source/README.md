@@ -1,8 +1,8 @@
-# Fate Technical Art Authoring 0.5.0
+# Fate Technical Art Authoring 0.6.0
 One **local Blender 4.3+ extension** wrapping the original Fate Studio and Artist Pigment add-ons. Source files are byte-identical to published Fate Engine branch checkpoint e8a5c2d; the extension adds a unified manual readiness dashboard and explicit local geometry-only handoff. Original MPL-2.0 license retained. No network service, no automatic installation, no private assets, no runtime sign/Cook and no production character. The optional Handoff button runs only the existing local geometry bind tool on explicit request.
 
 ## 安装与使用
-1. 下载 `fate_authoring-0.5.0.zip`，无需解压。Blender 4.3 或更高版本：Preferences → Get Extensions 的下拉菜单 → **Install from Disk**，选择 ZIP 后启用。若之前已安装独立的 Fate Technical Art Studio / Fate Artist Pigment / Fate Original Key Pose Authoring / Fate Artist Garment Studio / Fate Face Retopology Workbench 插件，先禁用它们；合并扩展会拒绝冲突的重复注册，不改动已有插件或美术数据。
+1. 下载 `fate_authoring-0.6.0.zip`，无需解压。Blender 4.3 或更高版本：Preferences → Get Extensions 的下拉菜单 → **Install from Disk**，选择 ZIP 后启用。若之前已安装独立的 Fate Technical Art Studio / Fate Artist Pigment / Fate Original Key Pose Authoring / Fate Artist Garment Studio / Fate Face Retopology Workbench / Fate Hair Plates / Fate Artist Eyelid Review 插件，先禁用它们；合并扩展会拒绝冲突的重复注册，不改动已有插件或美术数据。
 2. 在 3D View 按 N 打开侧栏，选择 **Fate Art**（几何工作台）或 **Fate Pigment**（贴图工作台）。两处顶部的 **Fate Authoring Readiness** 面板提供同一份手动刷新状态。点击 Refresh authoring readiness；不要将快照当实时验收。
 3. 建议先打开配套 `Fate-authoring-portable-sample.blend`。它是两个简单测试球及三个原始模拟贴图的**非角色美术样例**，有 3 个正交相机、21 个标志点、实际 B04 骨骼静止矩阵、明确角色、UVMap、一个显式 blink 测试绑定和已审核的模拟贴图。它不是可用于游戏的人物。无需外部贴图目录即可打开；仅明确批准的模拟贴图被打包，没有参考图或私密路径。
 4. 新项目使用自己保存的原始 Blender 美术母模（不使用示例球体作为角色），Fate Art 初始化正交相机、导入授权本地参考、调整标志点、雕刻和重拓扑。几何体和中性表情外形应先通过人工视觉审查，之后才标记稳定 Fate 节点、canonical role 及动态形变绑定。
@@ -82,3 +82,45 @@ are not automatically admitted. Existing Garment/Art/Pigment/Motion/
 Handoff modules are unaffected; no automatic binding or external asset
 packing. The canonical module and exact standalone actual tests are
 version checked at packaging.
+
+
+## Fate Hair Plates (v0.6.0, secondary accents only)
+
+**First sculpt and artist-approve one coherent original crown/temple/nape
+volume.** Independent open curve plates are for secondary flow, silhouette
+accent or paint-line authoring, NOT a replacement hair volume. An actual
+original ten-guide bob trial was rejected visually (root arches and floating
+segmented strips) and geometrically (folds and intersections). No character
+art is bundled. The extension sidebar explicitly shows this limitation.
+
+Open Fate Hair in the 3D sidebar. Use an explicit static neutral scalp/outer
+mass mesh in metres; Add editable hair plate creates a new real Bezier guide
+near the cursor (root width axis, per-knot radius/tilt, explicit width and
+camber). Choose a role-marked material; select guides, build NEW preview,
+audit exact source reconstruction, root spacing/UV/seam/material and source
+overlaps, export a new review JSON only. Editing source or preview invalidates
+the witness. No arbitrary contact exceptions, no native rig/physics/signing.
+The synthetic two-strip sample is not hair art; see standalone Hair Plate
+readme and rejected-original-bob evidence for actual technical limitations.
+
+## Authored eyelid review (v0.6.0, source evidence only)
+
+Under Fate Retopo, complete explicit artist topology/landmarks and a saved
+source witness first. Choose two actual upper/lower closure pair vertices
+at each ordinal from inner to outer, mark each pair independently for L/R.
+Use artist-authored relative Blink shape key and separately authored explicit
+closed eye proxy for each side; no inferred pairing or generated animation.
+The canonical background saved-source review validates exact source/witness
+SHA and nine sampled positions with strict geometry and proxy contact.
+It does not assert projected iris/lid coverage, continuous animation,
+rig binding, native export, signing or art. Standalone exact CLI command:
+
+```sh
+blender -b saved-artist-source.blend -t 1 --python-exit-code 9   --python fate_artist_eyelid_review.py -- witness.json EXACT_WITNESS_SHA   Artist_Blink Exact_Eye_L Exact_Eye_R NEW_receipt.json
+```
+
+The installed extension includes the exact published standalone Retopo,
+Eyelid and Hair Plates source, with an explicit exact helper alias during
+package import only (any pre-existing standalone module is restored).
+No change to the prior Studio/Pigment/Motion/Garment/Retopo/Handoff/Readiness
+module bytes, and prior 0.5 ZIP remains unchanged.

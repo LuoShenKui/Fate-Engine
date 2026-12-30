@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "[LOCAL_TEST_ROOT]/native/authoring/character/extension/test_eyelid_reopen_06.py", line 14, in <module>
+    assert r==json.loads(receipt.read_text())["positive"] and sha(source)==before and sha(witness)==wsha
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+
+Error: script failed, file: '[LOCAL_TEST_ROOT]/native/authoring/character/extension/test_eyelid_reopen_06.py', exiting.
+Blender 4.3.2
+Read blend: "[LOCAL_TEST_ROOT]/eyelid-fixture/blink-source.blend"
+
+Blender quit
