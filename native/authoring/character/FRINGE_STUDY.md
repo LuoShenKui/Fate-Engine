@@ -117,3 +117,20 @@ The separate `fate.original.fringe-contact-map.v1` explicitly supplies
 contact. Exact semantic retired node list is seven `Fate_Fringe_00` …
 `06`, not inherited numeric mesh IDs. This source map is not a native
 posed physics pass, final visual acceptance or signed default character.
+
+### F03 higher crown/longer tapered temple attempt — rejected
+
+Separate `fringe_cage_b05_f03_crown_taper.json` is an explicit copy-derived
+artist control revision of F02 (original F02 SHA preserved), moving root
+strips higher on the actual existing cap and extending/tapering temple
+ends. Actual F03 GLB SHA
+`a7e4fa268850cc271a385613ed67807287151f720fc518f5935d8aa5bd0ade0c`;
+actual independent contact review SHA
+`98c2fa94d65672a70d9ba26733343cc934ac588b9050ab90fbe126df471207d7`.
+Exact non-target stream and native GLB preflight passed, all 108 skin/body/
+eye/brow cases clear and cap-root maximum .800mm. However 11 nonadjacent
+self triangle pairs in neutral repeated in all 108 poses (1,188 total),
+plus 77 actual cap pairs beyond explicit 15mm artist-root contact zone
+(8,316 total over 108 poses). Strict topology/posed layer gate failed;
+no native render, no signing, no F02 or L04 replacement. The failed cage
+is retained for exact diagnosis, not accepted art or a production asset.
