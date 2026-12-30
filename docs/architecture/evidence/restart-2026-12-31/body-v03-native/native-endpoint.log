@@ -1,0 +1,10 @@
+FATE_ID_BodyWaist,0,old=1,candidate=1,old_error=,candidate_error=
+FATE_ID_BodyWaist,0.5,old=1,candidate=1,old_error=,candidate_error=
+FATE_ID_BodyWaist,1,old=1,candidate=1,old_error=,candidate_error=
+FATE_ID_BodyShoulder,0,old=1,candidate=1,old_error=,candidate_error=
+FATE_ID_BodyShoulder,0.5,old=1,candidate=1,old_error=,candidate_error=
+FATE_ID_BodyShoulder,1,old=1,candidate=1,old_error=,candidate_error=
+FATE_ID_BodyLegBuild,0,old=1,candidate=1,old_error=,candidate_error=
+FATE_ID_BodyLegBuild,0.5,old=1,candidate=1,old_error=,candidate_error=
+FATE_ID_BodyLegBuild,1,old=1,candidate=1,old_error=,candidate_error=
+Native actual original identity endpoint comparison: accepted 9, rejected 0, changed outcomes 0

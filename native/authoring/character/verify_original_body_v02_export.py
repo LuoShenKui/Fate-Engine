@@ -17,9 +17,9 @@ from export_reviewed_original_body_v02 import content
 
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 
-def main(export,artist_map,receipt,out):
+def main(export,artist_map,receipt,out,version="v02"):
     r=json.loads(receipt.read_text());m=json.loads(artist_map.read_text())
-    glb=export/"body-v02.glb";expect(sha(glb)==r["body_glb_sha256"] and sha(artist_map)==r["artist_map_sha256"],"Exact exported body/map digest mismatch")
+    glb=export/f"body-{version}.glb";expect(sha(glb)==r["body_glb_sha256"] and sha(artist_map)==r["artist_map_sha256"],"Exact exported body/map digest mismatch")
     o=bpy.data.objects["Fate_BaseBody_v01"];rig=o.parent;actual,weights=content(o,rig)
     expect(actual==m["candidate_stream_digests"],"Saved actual body source differs from reviewed artist stream")
     g=GLB(glb.read_bytes());d=g.doc
@@ -81,7 +81,7 @@ def main(export,artist_map,receipt,out):
     expect(not any(triangles.values()) and len(source_to_export)==len(src.vertices),"Source body triangle/vertex omitted during export")
     expect(max_weight<=2e-6 and max_normal<=2e-5 and max_shape<=2e-7,
            f"Exported source weight/normal/identity endpoint tolerance exceeded: {max_weight}, {max_normal}, {max_shape}")
-    result={"schema":1,"kind":"body_v02_actual_source_to_export_correspondence","body_glb_sha256":sha(glb),
+    result={"schema":1,"kind":f"body_{version}_actual_source_to_export_correspondence","body_glb_sha256":sha(glb),
             "artist_map_sha256":sha(artist_map),"source_vertices":len(src.vertices),"export_vertices":len(pos),
             "triangles":expected_count,"split_source_vertices":sum(len(x)>1 for x in source_to_export.values()),
             "max_semantic_weight_error":max_weight,"max_normal_vector_error_after_exporter_rounding":max_normal,"exporter_normal_rounding_digits":ROUNDING_DIGIT,

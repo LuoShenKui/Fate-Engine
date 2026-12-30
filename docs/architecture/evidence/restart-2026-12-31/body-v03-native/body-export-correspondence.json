@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kind": "body_v03_actual_source_to_export_correspondence",
+  "body_glb_sha256": "bf21b1f37986a00c4dcc8c76a67935fdc67ee069f4b92012d9ac06c54eef355f",
+  "artist_map_sha256": "ad441694d7066005ae7599b58573dad8c748e79ca6c87f494496f4f84cc2e799",
+  "source_vertices": 2964,
+  "export_vertices": 7706,
+  "triangles": 5924,
+  "split_source_vertices": 2724,
+  "max_semantic_weight_error": 0.0,
+  "max_normal_vector_error_after_exporter_rounding": 0.0,
+  "exporter_normal_rounding_digits": 4,
+  "max_raw_normal_encoding_delta": 8.082882675719961e-05,
+  "max_identity_endpoint_delta_error_m": 0.0,
+  "exact_source_position_uv_triangles": true,
+  "native_admitted": false,
+  "visual_accepted": false
+}

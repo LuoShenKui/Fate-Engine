@@ -102,27 +102,27 @@ def verify_map(old,new,rig,newrig,m,r):
             "unaffected_normal_corners_verified":unchanged_normal,"support_adjacent_normal_corners_reviewed":reviewed_normal,
             "maximum_support_adjacent_normal_vector_delta":normal_max,"global_body_orientation_accepted":False}
 
-def main(study,map_path,receipt_path,study_sha,map_sha,receipt_sha,out):
+def main(study,map_path,receipt_path,study_sha,map_sha,receipt_sha,out,*,version="v02",verify=verify_map):
     need=expect
     need(not out.exists() and out.parent.is_dir(),"Choose fresh diagnostic export directory")
     need(sha(study)==study_sha and sha(map_path)==map_sha and sha(receipt_path)==receipt_sha,"Explicit reviewed artist inputs digest mismatch")
     source=Path(bpy.data.filepath);source_sha=sha(source)
     rig=bpy.data.objects["Fate_HeadRig_v01"];old=bpy.data.objects["Fate_BaseBody_v01"]
     m=json.loads(map_path.read_text());r=json.loads(receipt_path.read_text())
-    name="Fate_OriginalBody_Authoring_v02_UNAPPROVED"
+    name=f"Fate_OriginalBody_Authoring_{version}_UNAPPROVED"
     with bpy.data.libraries.load(str(study),link=False) as (a,b):
         need(name in a.objects,"Actual independent reviewed source body missing")
         b.objects=[name]
     new=b.objects[0];need(new and new.type=="MESH","Independent body load failed")
     mods=[x for x in new.modifiers if x.type=="ARMATURE"];need(len(mods)==1 and len(new.modifiers)==1,"Unexpected independent modifier stack")
     newrig=mods[0].object;need(newrig and newrig.type=="ARMATURE","Artist source original rig missing")
-    proof=verify_map(old,new,rig,newrig,m,r)
+    proof=verify(old,new,rig,newrig,m,r)
     need(len(old.data.materials)==1 and old.data.materials[0].name=="Fate_BaseBody_Neutral" and
          len(new.data.materials)==1,"Expected exact existing body role and one temporary artist material")
     # Explicit material transfer from original owner source, never import the
     # private clay graph into the runtime. Rebind reviewed same-rig weights.
     mat=old.data.materials[0];new.data.materials.clear();new.data.materials.append(mat)
-    old.name="Fate_BaseBody_v01_PRIVATE_BASELINE";new.name="Fate_BaseBody_v01";new.data.name="Fate_BaseBody_v02_DIAGNOSTIC"
+    old.name="Fate_BaseBody_v01_PRIVATE_BASELINE";new.name="Fate_BaseBody_v01";new.data.name=f"Fate_BaseBody_{version}_DIAGNOSTIC"
     new.parent=rig;new.matrix_parent_inverse=Matrix.Identity(4);new.matrix_basis=Matrix.Identity(4);mods[0].object=rig
     bpy.context.scene.collection.objects.link(new)
     if rig.animation_data:rig.animation_data_clear()
@@ -132,15 +132,15 @@ def main(study,map_path,receipt_path,study_sha,map_sha,receipt_sha,out):
     bpy.ops.object.select_all(action="DESELECT");new.select_set(True);rig.select_set(True);bpy.context.view_layer.objects.active=rig
     with tempfile.TemporaryDirectory(prefix=".fate-body-export-",dir=out.parent) as folder:
         stage=Path(folder)
-        bpy.ops.wm.save_as_mainfile(filepath=str(stage/"body-v02-export-source.blend"),compress=True)
-        bpy.ops.export_scene.gltf(filepath=str(stage/"body-v02.glb"),use_selection=True,export_format="GLB",export_skins=True,
+        bpy.ops.wm.save_as_mainfile(filepath=str(stage/f"body-{version}-export-source.blend"),compress=True)
+        bpy.ops.export_scene.gltf(filepath=str(stage/f"body-{version}.glb"),use_selection=True,export_format="GLB",export_skins=True,
             export_morph=True,export_morph_normal=False,export_animations=False,export_apply=False)
         need(sha(source)==source_sha and sha(study)==study_sha and sha(map_path)==map_sha and sha(receipt_path)==receipt_sha,
              "Original source or reviewed artist inputs changed")
         out.mkdir()
-        doc={"schema":1,"kind":"explicit_original_body_v02_diagnostic_export","source_blend_sha256":source_sha,
+        doc={"schema":1,"kind":f"explicit_original_body_{version}_diagnostic_export","source_blend_sha256":source_sha,
              "artist_study_sha256":study_sha,"artist_map_sha256":map_sha,"artist_receipt_sha256":receipt_sha,
-             "body_glb_sha256":sha(stage/"body-v02.glb"),"proof":proof,"rig_rest_preserved":True,
+             "body_glb_sha256":sha(stage/f"body-{version}.glb"),"proof":proof,"rig_rest_preserved":True,
              "explicit_original_body_material_role":"Fate_BaseBody_Neutral","native_admitted":False,"visual_accepted":False}
         (stage/"body-export-receipt.json").write_text(json.dumps(doc,indent=2)+"\n")
         for f in stage.iterdir():f.rename(out/f.name)

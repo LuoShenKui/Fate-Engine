@@ -1,0 +1,10 @@
+Rejected V02 unchanged-region route rejects V03 source
+Rejected wrong V03 source-export digest
+Rejected stale explicit V03 approval
+Rejected occupied V03 candidate destination
+Rejected V03 under V02 motion route
+Rejected V02 under V03 motion route
+Rejected changed V03 claim new_body_collision_triangles
+Rejected changed V03 claim physical_collision_region_reselected_from_new_body
+Rejected changed V03 claim exact_composed_source_lineage_verified
+Actual V03 separate source review and native Move negatives passed, original inputs immutable.

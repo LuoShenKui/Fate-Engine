@@ -456,6 +456,20 @@ elseif(FATE_NATIVE_TEST_ORIGINAL_BODY_V02_BASELINE_PROJECT OR FATE_NATIVE_TEST_O
     message(FATAL_ERROR "Body-v02 endpoint check requires original and reviewed diagnostic Project")
 endif()
 
+# V03 lower-body topology is explicitly a new physical diagnostic; compare
+# the native selected indices against actual cooked mesh, never old cage IDs.
+set(FATE_NATIVE_TEST_ORIGINAL_BODY_V03_BASELINE_PROJECT "" CACHE FILEPATH "Prior V02 independently cooked physical Project")
+set(FATE_NATIVE_TEST_ORIGINAL_BODY_V03_DIAGNOSTIC_PROJECT "" CACHE FILEPATH "V03 separately cooked physical Project")
+if(FATE_NATIVE_TEST_ORIGINAL_BODY_V03_BASELINE_PROJECT AND FATE_NATIVE_TEST_ORIGINAL_BODY_V03_DIAGNOSTIC_PROJECT)
+    add_executable(fate_native_original_body_v03_contact_test tests/native_original_body_v03_contact_test.cpp)
+    target_link_libraries(fate_native_original_body_v03_contact_test PRIVATE fate_native_project)
+    add_test(NAME fate_native_original_body_v03_contact COMMAND fate_native_original_body_v03_contact_test
+        "${FATE_NATIVE_TEST_ORIGINAL_BODY_V03_BASELINE_PROJECT}" "${FATE_NATIVE_TEST_ORIGINAL_BODY_V03_DIAGNOSTIC_PROJECT}")
+    set_tests_properties(fate_native_original_body_v03_contact PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+elseif(FATE_NATIVE_TEST_ORIGINAL_BODY_V03_BASELINE_PROJECT OR FATE_NATIVE_TEST_ORIGINAL_BODY_V03_DIAGNOSTIC_PROJECT)
+    message(FATAL_ERROR "Body-v03 contact check requires prior and new separately cooked physical Project")
+endif()
+
 
 add_executable(fate_native_reviewed_base_face_revision authoring/character/native_reviewed_base_face_revision.cpp)
 target_include_directories(fate_native_reviewed_base_face_revision SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")

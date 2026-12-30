@@ -51,6 +51,7 @@ struct Closure final:NativeProjectFileAccess{
 struct BodyCompatibility{
     fs::path original_rig,body_receipt,cook_receipt;
     std::string body_sha,cook_sha;
+    bool v03=false;
 };
 bool SameRestRig(const SkinnedCharacter& a,const SkinnedCharacter& b){
     if(a.skins.size()!=b.skins.size())return false;
@@ -70,12 +71,13 @@ bool SameRestRig(const SkinnedCharacter& a,const SkinnedCharacter& b){
     return true;
 }
 J VerifyBodyCompatibility(const BodyCompatibility& c,const J& artist,const NativeProject& p,const Closure& gate){
-    Need(Digest(c.body_sha)&&Digest(c.cook_sha),"Pin explicit Body-v02 and reviewed Cook receipts");
+    Need(Digest(c.body_sha)&&Digest(c.cook_sha),"Pin explicit body and reviewed Cook receipts");
     const auto br=Read(c.body_receipt,4U*1024U*1024U),cr=Read(c.cook_receipt,4U*1024U*1024U);
     Need(Hash(br)==c.body_sha&&Hash(cr)==c.cook_sha,"Body diagnostic/Cook receipt SHA mismatch");
     const auto b=J::parse(br),k=J::parse(cr);
-    Need(b.at("kind")=="reviewed_original_body_v02_diagnostic"&&b.at("diagnostic_only")==true&&
-         b.at("global_body_orientation_accepted")==false&&b.at("artwork_skin_guard_admitted")==false&&
+    const auto v03=c.v03;
+    Need(b.at("kind")== (v03?"reviewed_original_body_v03_diagnostic":"reviewed_original_body_v02_diagnostic")&&b.at("diagnostic_only")==true&&
+         b.at("global_body_orientation_accepted")==v03&&b.at("artwork_skin_guard_admitted")==false&&
          b.at("rig_rest_preserved")==true&&b.at("three_identity_endpoint_streams_exact")==true&&
          b.at("all_non_body_metadata_and_binary_prefix_exact")==true&&b.at("art_accepted")==false&&
          b.at("automatic_signing")==false&&k.at("stage")=="cooked"&&k.at("native_cook_verified")==true&&
@@ -84,6 +86,16 @@ J VerifyBodyCompatibility(const BodyCompatibility& c,const J& artist,const Nativ
          k.at("cooked_glb_sha256").get<std::string>()==p.character_runtime_sha256&&
          k.at("cooked_closure_sha256").get<std::string>()==Hash(J(gate.files).dump()),
          "Exact independently reviewed new-body diagnostic and native cooked closure required");
+    if(v03){
+        Need(b.at("physical_collision_region_reselected_from_new_body")==true&&
+             b.at("exact_composed_source_lineage_verified")==true&&
+             b.at("native_cook_required_to_rederive_collision")==true&&
+             b.at("historical_body_collision_triangles")==1280&&b.at("new_body_collision_triangles")==1792&&
+             p.character&&p.character->garment_contacts.size()==1&&
+             p.character->garment_contacts[0].body_indices.size()==1792U*3U&&
+             !p.character->garment_contacts[0].jolt_authored_cage&&!p.character->garment_contacts[0].under_layer,
+             "V03 changed lower body requires actual rederived native collision region, not copied old indices");
+    }
     const auto original=Read(c.original_rig,64U*1024U*1024U);
     Need(Hash(original)==artist.at("original_rig_glb_sha256").get<std::string>(),
          "Original artist motion rig SHA mismatch (do not modify its receipt)");
@@ -146,12 +158,14 @@ struct Pending {fs::path path;bool owned=false;~Pending(){if(owned){std::error_c
 int main(int argc,char** argv){
     try{
         Need(argc>=2,"Expected review or apply");std::string_view mode=argv[1];
-        const bool body=mode=="review-body"||mode=="apply-body",review_only=mode=="review"||mode=="review-body";
-        Need((mode=="review"&&argc==6)||(mode=="apply"&&argc==8)||(mode=="review-body"&&argc==11)||(mode=="apply-body"&&argc==13),
-             "review/apply PROJECT MOVE_ARTIST_DRAFT ARTIST_RECEIPT RECEIPT_SHA [APPROVAL_SHA OUTPUT]; review-body/apply-body additionally ORIGINAL_RIG BODY_RECEIPT BODY_SHA COOK_RECEIPT COOK_SHA [APPROVAL_SHA OUTPUT]");
+        const bool v03=mode=="review-body-v03"||mode=="apply-body-v03";
+        const bool body=mode=="review-body"||mode=="apply-body"||v03,
+                   review_only=mode=="review"||mode=="review-body"||mode=="review-body-v03";
+        Need((mode=="review"&&argc==6)||(mode=="apply"&&argc==8)||(body&&review_only&&argc==11)||(body&&!review_only&&argc==13),
+             "review/apply PROJECT MOVE_ARTIST_DRAFT ARTIST_RECEIPT RECEIPT_SHA [APPROVAL_SHA OUTPUT]; review-body/apply-body or review-body-v03/apply-body-v03 additionally ORIGINAL_RIG BODY_RECEIPT BODY_SHA COOK_RECEIPT COOK_SHA [APPROVAL_SHA OUTPUT]");
         auto source=fs::canonical(fs::u8path(argv[2])),clip=fs::u8path(argv[3]),artist=fs::u8path(argv[4]);
         std::optional<BodyCompatibility> compatibility;
-        if(body)compatibility=BodyCompatibility{fs::u8path(argv[6]),fs::u8path(argv[7]),fs::u8path(argv[9]),argv[8],argv[10]};
+        if(body)compatibility=BodyCompatibility{fs::u8path(argv[6]),fs::u8path(argv[7]),fs::u8path(argv[9]),argv[8],argv[10],v03};
         auto reviewed=Inspect(source,clip,artist,argv[5],compatibility?&*compatibility:nullptr);
         if(review_only){std::cout<<reviewed.receipt.dump(2)<<'\n';return 0;}
         auto approval=argv[body?11:6];

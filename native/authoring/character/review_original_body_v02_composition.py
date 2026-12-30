@@ -57,7 +57,7 @@ def collision_corners(g,bounds):
     expect(faces,"Original physical body collision region missing")
     return faces
 
-def inspect(args):
+def inspect(args,version="v02"):
     br=json.loads(exact(args.bound/"receipt.json",args.bound_receipt_sha256))
     target=exact(args.bound/"character.glb",br["glb_sha256"])
     expect(sha(target)==HEAD_APPAREL_SHA and br["kind"]=="unsigned_original_B05_apparel_delta_on_verified_v3" and
@@ -65,10 +65,10 @@ def inspect(args):
            "Expected exact prior independently verified full-head+apparel diagnostic")
     er=json.loads(exact(args.export/"body-export-receipt.json",args.export_receipt_sha256))
     cr=json.loads(exact(args.correspondence,args.correspondence_sha256))
-    source=exact(args.export/"body-v02.glb",er["body_glb_sha256"])
-    expect(er["kind"]=="explicit_original_body_v02_diagnostic_export" and cr["kind"]=="body_v02_actual_source_to_export_correspondence" and
+    source=exact(args.export/f"body-{version}.glb",er["body_glb_sha256"])
+    expect(er["kind"]==f"explicit_original_body_{version}_diagnostic_export" and cr["kind"]==f"body_{version}_actual_source_to_export_correspondence" and
            cr["body_glb_sha256"]==sha(source) and cr["artist_map_sha256"]==er["artist_map_sha256"] and
-           er["rig_rest_preserved"] and er["native_admitted"] is False and er["proof"]["global_body_orientation_accepted"] is False and
+           er["rig_rest_preserved"] and er["native_admitted"] is False and er["proof"]["global_body_orientation_accepted"] is (version=="v03") and
            cr["exact_source_position_uv_triangles"] and cr["max_semantic_weight_error"]==0 and
            cr["max_normal_vector_error_after_exporter_rounding"]==0 and cr["max_identity_endpoint_delta_error_m"]==0 and
            cr["native_admitted"] is False,"Explicit body source/export proof missing or falsely claimed global acceptance")
@@ -88,7 +88,24 @@ def inspect(args):
            "jolt_authored_cage" not in contact and "under_layer" not in contact,
            "Changed physical contract needs explicitly reviewed authored mapping, cannot infer old indices")
     cb=collision_corners(a,contact["body_bounds"]);cn=collision_corners(b,contact["body_bounds"])
-    expect(cb==cn,"New body changed actual historical collision region corner/UV/weights/identity endpoint set")
+    if version=="v02":
+        expect(cb==cn,"New body changed actual historical collision region corner/UV/weights/identity endpoint set")
+        region={"physical_body_collision_triangles_exact":sum(cb.values())}
+    else:
+        proof=er["proof"]
+        expect(version=="v03" and proof["composed_original_source_lineage_exact"] is True and
+               proof["old_and_new_identity_interpolation_exact"] is True and
+               proof["physical_collision_region_requires_recook"] is True and
+               proof["native_global_skin_admitted"] is False and
+               proof["original_B05_to_V02_proof"]["global_body_orientation_accepted"] is False and
+               cr["source_vertices"]==2964 and cr["triangles"]==5924,
+               "Require explicit original→V02→V03 actual mapped source and exporter proof")
+        expect(cb!=cn and sum(cn.values())>sum(cb.values()),"Expected explicit new lower-body collision region; never copy prior indices")
+        region={"historical_body_collision_triangles":sum(cb.values()),"new_body_collision_triangles":sum(cn.values()),
+                "historical_body_collision_corner_sha256":sha(enc(sorted(cb.items()))),
+                "new_body_collision_corner_sha256":sha(enc(sorted(cn.items()))),
+                "exact_composed_source_lineage_verified":True,"physical_collision_region_reselected_from_new_body":True,
+                "previous_body_v02_map_sha256":proof["previous_map_sha256"],"native_cook_required_to_rederive_collision":True}
     _,na,ma,p=primitive(a,BODY);_,nb,mb,q=primitive(b,BODY)
     expect(q["attributes"].keys()==p["attributes"].keys() and mb["extras"]["targetNames"]==ma["extras"]["targetNames"]==KEYS and
            len(q["targets"])==len(p["targets"])==3 and mb.get("weights",[0,0,0])==[0,0,0],
@@ -110,23 +127,23 @@ def inspect(args):
     expect(all(t.keys()==u.keys() and all(stream(b,i)==stream(g,u[k]) for k,i in t.items()) for t,u in zip(q["targets"],outp["targets"])),
            "Actual reviewed body identity endpoint data changed in composition")
     pre=report(result);expect(pre["checks_pass"],"New original body preflight rejected")
-    receipt={"schema":1,"kind":"reviewed_original_body_v02_diagnostic","source_glb_sha256":sha(target),
+    receipt={"schema":1,"kind":f"reviewed_original_body_{version}_diagnostic","source_glb_sha256":sha(target),
         "glb_sha256":sha(result),"body_export_sha256":sha(source),"body_export_receipt_sha256":args.export_receipt_sha256,
         "source_to_export_correspondence_sha256":args.correspondence_sha256,"bound_receipt_sha256":args.bound_receipt_sha256,
         "artist_map_sha256":er["artist_map_sha256"],"artist_receipt_sha256":er["artist_receipt_sha256"],
         "rig_rest_preserved":True,"original_body_material_texture_exact":True,
-        "all_non_body_metadata_and_binary_prefix_exact":True,"body_v02_source_export_exact":True,
-        "three_identity_endpoint_streams_exact":True,"physical_body_collision_triangles_exact":sum(cb.values()),
+        "all_non_body_metadata_and_binary_prefix_exact":True,f"body_{version}_source_export_exact":True,
+        "three_identity_endpoint_streams_exact":True,**region,
         "historical_physical_template_sha256":hash_file(pp),"historical_garment_profile_sha256":hash_file(mp),
         "historical_contact_contract_requires_native_revalidation":True,"artwork_skin_guard_admitted":False,
-        "global_body_orientation_accepted":False,"art_accepted":False,"visual_accepted":False,
+        "global_body_orientation_accepted":version=="v03","art_accepted":False,"visual_accepted":False,
         "automatic_signing":False,"diagnostic_only":True,"native_loader_verified":False,"native_cook_verified":False,
         "preflight":pre}
     receipt["approval_sha256"]=sha(enc(receipt))
     return result,receipt
 
-def run(args):
-    raw,r=inspect(args)
+def run(args,version="v02"):
+    raw,r=inspect(args,version)
     expect(all(not args.review_file.resolve().is_relative_to(p.resolve()) for p in (args.bound,args.export,args.physical_template)),
            "Choose review receipt outside original inputs")
     if args.command=="review":
@@ -138,9 +155,9 @@ def run(args):
     expect(out.parent.is_dir() and not out.exists() and not out.is_symlink() and
            all(not out.resolve().is_relative_to(p.resolve()) for p in (args.bound,args.export,args.physical_template)),
            "Choose new isolated diagnostic candidate output")
-    with tempfile.TemporaryDirectory(prefix=".fate-body-v02-",dir=out.parent) as folder:
+    with tempfile.TemporaryDirectory(prefix=f".fate-body-{version}-",dir=out.parent) as folder:
         stage=Path(folder);(stage/"character.glb").write_bytes(raw);(stage/"receipt.json").write_bytes(enc(r))
-        again=inspect(args)[1];expect(again==r,"Reviewed inputs changed during staging")
+        again=inspect(args,version)[1];expect(again==r,"Reviewed inputs changed during staging")
         out.mkdir();moved=[]
         try:
             for p in stage.iterdir():dest=out/p.name;p.rename(dest);moved.append(dest)
@@ -149,11 +166,13 @@ def run(args):
             out.rmdir();raise
     return r
 
-if __name__=="__main__":
+def cli(version="v02"):
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("command",choices=("review","apply"))
     for key in ("bound","export","correspondence","physical-template","review-file"):p.add_argument("--"+key,type=Path,required=True)
     for key in ("bound-receipt-sha256","export-receipt-sha256","correspondence-sha256"):p.add_argument("--"+key,required=True)
     p.add_argument("--output",type=Path);p.add_argument("--approve-review-sha256")
     args=p.parse_args()
-    try:print(json.dumps(run(args),indent=2))
-    except (ValueError,KeyError,OSError,TypeError) as e:p.exit(1,f"Body-v02 diagnostic rejected: {e}\n")
+    try:print(json.dumps(run(args,version),indent=2))
+    except (ValueError,KeyError,OSError,TypeError) as e:p.exit(1,f"Body-{version} diagnostic rejected: {e}\n")
+
+if __name__=="__main__":cli()
