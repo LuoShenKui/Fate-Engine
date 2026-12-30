@@ -88,3 +88,39 @@ checkouts, and executed no tests. A tiny independent CTest/JUnit negative
 probe verified real pass, failure and skip distinction. This does not claim
 whole-engine acceptance, art approval, hardware FPS, or a full fresh
 bootstrap rerun.
+
+At the succeeding exact integration
+`9b15e70b7c3cb4efda320d12cffeeb1fee8ed7e6`
+(tree `c3db778452de6effdb0fb3dddfe5120def5c3b6c`), the same workflow
+extends to two explicitly selected groups: `trigger-editor` and
+`skin-known-rejections`. For this 50-test integration replace
+`--all-focused` in the full fixture example with the following groups and
+three additional fixture paths:
+
+```bash
+--group core-player --group compat-vulkan --group original-authoring \
+--group original-physics --group real-actors --group trigger-world \
+--group trigger-editor --group skin-known-rejections \
+--fixture ORIGINAL_SKIN_BASELINE="$PRIVATE_ORIGINAL_BASELINE" \
+--fixture ORIGINAL_SKIN_V1="$PRIVATE_KNOWN_REJECT_V1" \
+--fixture ORIGINAL_SKIN_V2="$PRIVATE_KNOWN_REJECT_V2"
+```
+
+`--all-focused` intentionally remains the six historical 47-test subsets.
+The extra skin gate is a known-rejection regression, not artistic approval:
+it requires the original B25 baseline to pass and both previously rejected
+V1/V2 candidates to remain rejected under the strict native geometry audit.
+Blender is required explicitly for either the original-authoring or the
+skin-known-rejections subset. In current source the original-authoring subset
+also explicitly builds the full-head expression fixture test required by the
+original archive Cook gate.
+
+The actual runner at 9b15e70 completed with 36 explicit build targets, 50/50
+selected CTests passed (15 software Vulkan), 29 regular Rust tests plus
+30-second explicit soak passed, and 15 explicit input fixture digests
+unchanged (including one four-file peer directory). There were 217 registered
+CTest tests, 167 deliberately unselected. The corrected SDL Ground Snap
+interaction passed in the full integrated run; this does not retroactively
+change the failed receipt from 4caedc79. All of these are technical results,
+not acceptance of character artwork, physical GPU performance, or the full
+engine test suite.

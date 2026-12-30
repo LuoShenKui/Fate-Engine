@@ -51,6 +51,14 @@ GROUPS = {
     "trigger-world": ("trigger_zone_compose vulkan_trigger_zone_compose",
                       "trigger_zone_test player", ""),
 }
+BASE_GROUPS = tuple(GROUPS)
+GROUPS.update({
+    "trigger-editor": ("trigger_zone_editor vulkan_trigger_zone_editor",
+                       "trigger_zone_editor_test trigger_zone_editor_ui_test", ""),
+    "skin-known-rejections": ("original_skin_geometry_known_rejections",
+                              "original_skin_pose_dump",
+                              "ORIGINAL_SKIN_BASELINE ORIGINAL_SKIN_V1 ORIGINAL_SKIN_V2"),
+})
 PREFIX = "fate_native_"
 FIXTURE_PREFIX = "FATE_NATIVE_TEST_"
 DEP_NAMES = {
@@ -155,9 +163,12 @@ def main():
         raise ValueError("unexpected FetchContent base directory; do not silently switch cache")
     if any(v for k, v in cv.items() if k.startswith("FETCHCONTENT_SOURCE_DIR_")):
         raise ValueError("FetchContent overrides not supported in this exact cache workflow")
-    groups = sorted(GROUPS if args.all_focused else set(args.group))
+    groups = sorted(BASE_GROUPS if args.all_focused else set(args.group))
     tests = sorted({PREFIX + n for g in groups for n in GROUPS[g][0].split()})
     targets = sorted({PREFIX + n for g in groups for n in GROUPS[g][1].split()})
+    if "original-authoring" in groups and (source / "native/tests/native_original_full_head_expression_test.cpp").is_file():
+        targets.append(PREFIX + "original_full_head_expression_test")
+        targets.sort()
     required = {n for g in groups for n in GROUPS[g][2].split()}
     supplied = {}
     for pair in args.fixture:
@@ -167,8 +178,8 @@ def main():
         supplied[key] = Path(value).resolve(strict=True)
     if set(supplied) != required:
         raise ValueError(f"explicit fixture mismatch: missing={sorted(required-set(supplied))}, unused={sorted(set(supplied)-required)}")
-    if ("original-authoring" in groups) != bool(args.blender):
-        raise ValueError("supply --blender exactly when original-authoring selected")
+    if bool({"original-authoring", "skin-known-rejections"} & set(groups)) != bool(args.blender):
+        raise ValueError("supply --blender exactly when original-authoring or skin-known-rejections selected")
     if args.blender and (not args.blender.resolve(strict=True).is_file() or not os.access(args.blender, os.X_OK)):
         raise ValueError("missing or nonexecutable Blender")
     before = {k: fixtures_digest(p) for k, p in supplied.items()}
@@ -224,6 +235,13 @@ def main():
         fixture_flags += [f"-D{FIXTURE_PREFIX}STUDIO_BUNDLE_KERNEL={build / 'fate_world_kernel' if 'original-authoring' in groups else ''}"]
         if args.blender:
             fixture_flags.append(f"-DFATE_NATIVE_DCC_BLENDER={args.blender.resolve()}")
+        if "skin-known-rejections" in groups:
+            fixture_flags.extend(["-DFATE_NATIVE_TEST_ORIGINAL_SKIN_GATE=ON",
+                                  "-DFATE_NATIVE_TEST_ORIGINAL_SKIN_KNOWN_REJECTIONS=ON",
+                                  f"-DFATE_NATIVE_TEST_ORIGINAL_SKIN_BLENDER={args.blender.resolve()}"])
+        else:
+            fixture_flags.extend(["-DFATE_NATIVE_TEST_ORIGINAL_SKIN_GATE=OFF",
+                                  "-DFATE_NATIVE_TEST_ORIGINAL_SKIN_KNOWN_REJECTIONS=OFF"])
         code = run("configure", ["cmake", "-S", str(source / "native"), "-B", str(build),
                                   "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON", "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
                                   "-DFATE_NATIVE_TEST_VULKAN_OFFSCREEN=ON", *fixture_flags])
@@ -271,6 +289,7 @@ def main():
             if re.search(r"NativeEditSession|NativeEditorWorkspace|ImGui::|CaptureNative", symbols):
                 raise ValueError("shipping player contains forbidden editor/authoring/capture symbols")
             result["player_symbol_boundary"] = "passed"
+        write_receipt()
 
         junit = receipt / "ctest-junit.xml"
         code = run("ctest", ["ctest", "--test-dir", str(build), "--tests-from-file", str(selected_file),
@@ -287,7 +306,7 @@ def main():
             raise ValueError("JUnit actual test membership differs from selection")
         statuses = {}
         for case in cases:
-            if case.find("failure") is not None or case.find("error") is not None:
+            if case.find("failure") is not None or case.find("error") is not None or case.get("status") == "fail":
                 status = "failed"
             elif case.find("skipped") is not None or case.get("status") in ("notrun", "disabled"):
                 status = "not-run"
