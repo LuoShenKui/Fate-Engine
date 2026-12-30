@@ -30,3 +30,7 @@ No final integrated pass or art/native new gait admission yet.
 
 ### Selected actual CTest completion (same pinned source)
 The 62 selected tests completed with 0 failed and 0 skipped (356.86 s wall clock, including 19 graphics tests), out of 229 registered. The remaining 167 tests were not selected; this is not a full-suite claim. The actual native original garment draft and new relative visual-root verifier were included. Exact sanitized receipt `interim-ctest-build-direct-receipt.json` records per-test status/durations and actual log hashes. Old Move direct GPU, Rust, hair diagnostics and final input rehash remain pending. No visual/art/product approval.
+
+### Final actual technical receipt
+
+The pinned b7d run exited 0 with 37 recorded commands: 33 successful and four explicitly expected garment-negative nonzero exits verified against their rejection reasons. 62/62 selected native CTest, 30 Rust workspace tests plus a separate explicit 30-second soak, all 21 actual L04/F02 direct diagnostics, and the old signed Move reviewed rolling-sole direct native run passed. All 43 input fingerprints, including 25 whole Project directories, were identical before and after. The archived old signed Move proof is not acceptance of the new Fullrun proposal. No hardware or artistic/product approval. `final-technical-receipt.json` SHA 516cf4241bdf82f852921d5a3f7813f4734031353b1fe52aa3c8a3f227d23f27; exact runner source `run-integrated-b7d.py` SHA c4df6b2a764b4c8a288a8377d78a2ec5c00bb7475e450da5a155345e00a417cd.
