@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -475,6 +476,47 @@ std::optional<NativeEditSession> NativeEditSession::RemoveAdditionalSceneCharact
             {diagnostic="Removing a scene character unexpectedly changed another actor.";return false;}
             return !prepare||prepare(candidate,diagnostic);
         });
+    }
+    catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+
+std::optional<std::array<float,3>> NativeEditSession::SuggestAdditionalActorGroundPlacement(std::string_view id,
+    const std::array<float,3>& draft,std::string& error) const
+{
+    try
+    {
+        if(!source_||IsDirty())throw std::runtime_error("Save pending Recipe edits before snapping a scene character.");
+        if(!std::ranges::all_of(draft,[](float v){return std::isfinite(v)&&std::abs(v)<=12048.F;}))
+            throw std::runtime_error("Ground snap needs a finite supported draft position.");
+        const auto actor=std::ranges::find(project_.additional_actors,id,&NativeActorInstance::id);
+        if(actor==project_.additional_actors.end()||!actor->binding.character)
+            throw std::runtime_error("No additional scene character has this identity.");
+        const auto& binding=actor->binding;
+        if(binding.character_binds_player||binding.character_motion||binding.character_locomotion||binding.character_route_goal)
+            throw std::runtime_error("Ground snap is limited to static scene characters; routed and moving actors keep their authored support policy.");
+        const auto& character=*binding.character;
+        float bottom=std::numeric_limits<float>::infinity();
+        for(const auto& primitive:character.primitives)
+        {
+            const auto& stream=character.vertex_streams.at(primitive.vertex_stream);
+            const auto& skin=character.skins.at(primitive.skin);
+            for(const auto index:primitive.indices)
+            {
+                const auto skinned=SkinPosition(stream.at(index),skin,character.bind_world);
+                if(!skinned||!std::isfinite((*skinned)[1]))throw std::runtime_error("Could not evaluate the original bind-mesh bottom.");
+                bottom=std::min(bottom,(*skinned)[1]);
+            }
+        }
+        if(!std::isfinite(bottom)||std::abs(bottom)>.75F)
+            throw std::runtime_error("Static scene character has an unsupported local ground origin.");
+        auto foot=draft;foot[1]+=bottom;
+        const auto height=FindWalkableGroundHeight(project_.geometry.CollisionPositions(),
+            project_.geometry.CollisionTriangles(),foot);
+        if(!height)throw std::runtime_error("No unambiguous walkable collision surface at this exact X/Z within 0.75 m.");
+        auto snapped=draft;snapped[1]=*height-bottom;
+        if(!std::isfinite(snapped[1])||std::abs(snapped[1])>12048.F)
+            throw std::runtime_error("Snapped height is outside supported scene bounds.");
+        error.clear();return snapped;
     }
     catch(const std::exception& ex){error=ex.what();return std::nullopt;}
 }

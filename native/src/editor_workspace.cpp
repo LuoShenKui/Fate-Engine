@@ -4590,6 +4590,20 @@ void EditorWorkspace::DrawInspector()
             ImGui::InputFloat3("Position (m)",additional_position_draft_.data(),"%.2f");
             ImGui::InputFloat("Yaw (deg)",&additional_yaw_draft_,5.F,15.F,"%.1f");
             ImGui::TextDisabled(actor->binding.character_route_goal?"Scene anchored, routed locomotion.":"Scene anchored, standalone authored motion.");
+            ImGui::BeginDisabled(edit_.IsDirty()||actor->binding.character_motion||
+                actor->binding.character_locomotion||actor->binding.character_route_goal);
+            if(ImGui::Button("Snap draft Y to ground"))
+            {
+                std::string error;
+                const auto snap=edit_.SuggestAdditionalActorGroundPlacement(actor->id,additional_position_draft_,error);
+                if(snap)
+                {
+                    additional_position_draft_=*snap;
+                    status_="Draft Y snapped to the walkable collision surface. Apply actor placement to save.";
+                }
+                else status_=std::move(error);
+            }
+            ImGui::EndDisabled();
             const bool changed=additional_position_draft_!=actor->binding.character_position||
                 additional_yaw_draft_!=actor->yaw_degrees;
             bool replaced=false;

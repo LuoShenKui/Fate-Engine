@@ -123,6 +123,87 @@ bool VerifySceneCharacterAuthoringUi(const char* path,const char* manifest)
     return ok;
 }
 
+bool VerifyStaticActorGroundSnapUi(const char* path)
+{
+    std::string error;
+    auto edit=NativeEditSession::Open(path,error);
+    if(!edit||edit->Project().additional_actors.size()!=1){std::cerr<<error<<'\n';return false;}
+    const auto initial=ReadNativeSourceFile(path);
+    const auto actor=edit->Project().additional_actors.front();
+    const auto old=actor.binding.character_position;
+    const auto expected=edit->SuggestAdditionalActorGroundPlacement(actor.id,old,error);
+    if(!expected||*expected==old){std::cerr<<error<<'\n';return false;}
+    ImGui::CreateContext();
+    const bool ok=[&]{
+        auto& io=ImGui::GetIO();io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;
+        io.IniFilename=nullptr;io.DisplaySize={1280,760};
+        EditorImguiRenderer gui;
+        EditorWorkspace workspace(*edit);
+        SceneViewportTarget composite;
+        if(!gui.Initialize()||!workspace.Initialize()||!composite.Resize(1280,760))return false;
+        const auto draw=[&]{
+            ImGui::NewFrame();workspace.Draw();ImGui::Render();
+            bgfx::setViewFrameBuffer(4,composite.Framebuffer());
+            const bool result=gui.Submit(*ImGui::GetDrawData(),4,1280,760);
+            bgfx::frame();return result;
+        };
+        const auto mouse=[&](SDL_EventType type,const ImVec2& p){
+            SDL_Event e{};e.type=type;
+            if(type==SDL_EVENT_MOUSE_MOTION)
+            {e.motion.windowID=1;e.motion.x=p.x;e.motion.y=p.y;}
+            else{e.button.windowID=1;e.button.button=SDL_BUTTON_LEFT;e.button.x=p.x;e.button.y=p.y;}
+            return QueueEditorInput(e,1)&&draw();
+        };
+        const auto click=[&](const ImVec2& p){
+            return mouse(SDL_EVENT_MOUSE_MOTION,p)&&mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,p)&&
+                mouse(SDL_EVENT_MOUSE_BUTTON_UP,p)&&draw();
+        };
+        // Pinned ImGui's real debug-locate hook emits a green rectangle around
+        // the matching item ID. Use its submitted geometry for SDL interaction,
+        // not brittle pixel coordinates or a test-only editor control.
+        const auto click_item=[&](ImGuiWindow* window,const char* label,bool menu_bar=false){
+            if(!window||!window->Active)return false;
+            const auto target=menu_bar?ImHashStr(label,0,ImHashStr("##MenuBar",0,window->ID)):window->GetID(label);
+            const auto old_mouse=io.MousePos;
+            ImGui::DebugLocateItem(target);
+            if(!draw()||ImGui::GetCurrentContext()->DebugLocateId!=0)
+            {std::cerr<<"Could not locate real ImGui item: "<<label<<'\n';return false;}
+            const auto top=window->Pos,bottom=ImVec2{top.x+window->Size.x,top.y+window->Size.y};
+            float min_x=INFINITY,min_y=INFINITY,max_x=-INFINITY,max_y=-INFINITY;
+            for(const auto* list:ImGui::GetDrawData()->CmdLists)
+                for(const auto& v:list->VtxBuffer)
+                {
+                    if((v.col&0x00ffffffU)!=0x0000ff00U)continue;
+                    if(v.pos.x<top.x-4.F||v.pos.x>bottom.x+4.F||v.pos.y<top.y-4.F||v.pos.y>bottom.y+4.F)continue;
+                    if(std::abs(v.pos.x-old_mouse.x)<4.F&&std::abs(v.pos.y-old_mouse.y)<4.F)continue;
+                    min_x=std::min(min_x,v.pos.x);max_x=std::max(max_x,v.pos.x);
+                    min_y=std::min(min_y,v.pos.y);max_y=std::max(max_y,v.pos.y);
+                }
+            if(!(max_x>min_x&&max_y>min_y))
+            {std::cerr<<"No visible item rectangle for "<<label<<'\n';return false;}
+            return click({(min_x+max_x)*.5F,(min_y+max_y)*.5F});
+        };
+        if(!draw()||!draw()||!draw())return false;
+        const auto label="Character ("+actor.id+")";
+        if(!click_item(ImGui::FindWindowByName("Hierarchy"),label.c_str())||!draw()||
+            workspace.SelectedSceneCharacterId()!=actor.id)return false;
+        if(!click_item(ImGui::FindWindowByName("Inspector"),"Snap draft Y to ground")||
+            ReadNativeSourceFile(path)!=initial||edit->Project().additional_actors.front().binding.character_position!=old)
+            return false; // draft-only click must not publish
+        if(!click_item(ImGui::FindWindowByName("Inspector"),"Apply actor placement")||!draw())return false;
+        auto cold=NativeEditSession::Open(path,error);
+        if(!cold||cold->Project().additional_actors.size()!=1)return false;
+        const auto& placed=cold->Project().additional_actors.front();
+        if(placed.id!=actor.id||placed.binding.character_position!=*expected||placed.yaw_degrees!=actor.yaw_degrees||
+            placed.binding.character_runtime_sha256!=actor.binding.character_runtime_sha256)return false;
+        auto restored=cold->ConfigureAdditionalActorPlacement(actor.id,old,actor.yaw_degrees,error);
+        return restored&&ReadNativeSourceFile(path)==initial;
+    }();
+    ImGui::DestroyContext();
+    if(ok)std::cout<<"Actual native UI: explicit ground-snap draft button changed no file, Apply saved exact Y, cold reopen and manual restore passed.\n";
+    return ok;
+}
+
 bool VerifyOpenProject(const char* street,const char* second)
 {
     namespace fs=std::filesystem;
@@ -1292,6 +1373,7 @@ bool Verify(const char* path, bool check_save)
 
 int main(int argc, char** argv)
 {
+    const bool ground_ui=argc==3 && std::string_view(argv[2])=="--scene-character-ground-snap-ui";
     const bool peer_ui=argc==4 && std::string_view(argv[2])=="--scene-character-authoring-ui";
     const bool open_project=argc==4 && std::string_view(argv[2])=="--open-project";
     const bool dock_workspace=argc==3 && std::string_view(argv[2])=="--dock-workspace";
@@ -1305,20 +1387,20 @@ int main(int argc, char** argv)
     const bool orbit=argc==3 && std::string_view(argv[2])=="--observation-camera";
     const bool motion_preview=argc==3 && std::string_view(argv[2])=="--motion-preview";
     const bool light_preview=argc==3 && std::string_view(argv[2])=="--actor-light-preview";
-    if (!peer_ui && !open_project && !dock_workspace && !door_creation && !door_removal && !orbit && !motion_preview && !light_preview && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
+    if (!ground_ui && !peer_ui && !open_project && !dock_workspace && !door_creation && !door_removal && !orbit && !motion_preview && !light_preview && argc != 2 && !check_save && !route_overlay && !route_invalid && !outline_controls && !character_reload) return 1;
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
     if (!bgfx::init(init)) return 2;
     const bool ok = bgfx::getRendererType() == init.type &&
-        (peer_ui ? VerifySceneCharacterAuthoringUi(argv[1],argv[3]) : open_project ? VerifyOpenProject(argv[1],argv[3]) : dock_workspace ? VerifyDockWorkspace(argv[1]) : door_creation ? VerifyDoorCreation(argv[1]) : door_removal ? VerifyDoorRemoval(argv[1]) : orbit || motion_preview || light_preview ? VerifyObservationCamera(argv[1],motion_preview,light_preview) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
+        (ground_ui ? VerifyStaticActorGroundSnapUi(argv[1]) : peer_ui ? VerifySceneCharacterAuthoringUi(argv[1],argv[3]) : open_project ? VerifyOpenProject(argv[1],argv[3]) : dock_workspace ? VerifyDockWorkspace(argv[1]) : door_creation ? VerifyDoorCreation(argv[1]) : door_removal ? VerifyDoorRemoval(argv[1]) : orbit || motion_preview || light_preview ? VerifyObservationCamera(argv[1],motion_preview,light_preview) : character_reload ? VerifyCharacterReload(argv[1],argv[3],argv[4]) :
             outline_controls ? VerifyOutlineControls(argv[1]) :
             ((route_overlay || route_invalid) ? VerifyRouteOverlay(argv[1],route_overlay) : Verify(argv[1],check_save)));
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(4);
     bgfx::resetView(5);
     bgfx::shutdown();
-    if (ok && !peer_ui && !open_project && !dock_workspace && !door_creation && !door_removal && !orbit && !motion_preview && !light_preview && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
+    if (ok && !ground_ui && !peer_ui && !open_project && !dock_workspace && !door_creation && !door_removal && !orbit && !motion_preview && !light_preview && !route_overlay && !route_invalid && !outline_controls && !character_reload) std::cout << (check_save
         ? "Actual editor workspace: SDL shortcuts undo, redo, save and reopen the staged original Recipe.\n"
         : "Actual editor workspace: SDL shortcuts undo and redo the original Recipe door in memory.\n");
     return ok ? 0 : 3;

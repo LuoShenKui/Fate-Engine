@@ -202,6 +202,66 @@ std::vector<NavigationMesh::Point> NavigationMesh::FindAuthoredRoute(const Point
     return route;
 }
 
+std::optional<float> NavigationMesh::WalkableHeightAtXZ(const Point& point,float vertical_extent) const
+{
+    dtNavMeshQuery query;
+    if(!mesh_||!std::ranges::all_of(point,[](float v){return std::isfinite(v);})||
+        !std::isfinite(vertical_extent)||vertical_extent<=0.F||vertical_extent>1.F||
+        dtStatusFailed(query.init(mesh_,2048)))return std::nullopt;
+    dtQueryFilter filter;
+    filter.setIncludeFlags(walkable);
+    const Point extents{.01F,vertical_extent,.01F};
+    Point nearest{};
+    dtPolyRef poly=0;
+    bool over=false;
+    if(dtStatusFailed(query.findNearestPoly(point.data(),extents.data(),&filter,&poly,nearest.data(),&over))||
+        !poly||!over)return std::nullopt;
+    float height=0;
+    if(dtStatusFailed(query.getPolyHeight(poly,point.data(),&height))||
+        !std::isfinite(height)||std::abs(height-point[1])>vertical_extent)return std::nullopt;
+    return height;
+}
+
+std::optional<float> FindWalkableGroundHeight(std::span<const float> vertices,
+    std::span<const int> triangles,const NavigationMesh::Point& foot)
+{
+    constexpr double maximum_snap=.75; // authoring safety bound, not a controller step
+    constexpr double voxel_tolerance=.16; // refine the existing 0.1m Recast height cell
+    NavigationMesh mesh;
+    if(!std::ranges::all_of(foot,[](float v){return std::isfinite(v);})||
+        !mesh.Bake(vertices,triangles))return std::nullopt;
+    const auto nav=mesh.WalkableHeightAtXZ(foot,static_cast<float>(maximum_snap+voxel_tolerance));
+    if(!nav)return std::nullopt;
+    double best_error=voxel_tolerance;
+    std::optional<double> best;
+    bool ambiguous=false;
+    // Recast selects the walkable layer; only collision triangles with the
+    // same upward slope policy can provide the precise unquantized elevation.
+    for(std::size_t t=0;t<triangles.size();t+=3)
+    {
+        const auto* a=vertices.data()+3*triangles[t];
+        const auto* b=vertices.data()+3*triangles[t+1];
+        const auto* c=vertices.data()+3*triangles[t+2];
+        const double bx=double(b[0])-a[0],by=double(b[1])-a[1],bz=double(b[2])-a[2];
+        const double cx=double(c[0])-a[0],cy=double(c[1])-a[1],cz=double(c[2])-a[2];
+        const double nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx;
+        if(ny<=1.e-12||ny*ny<nx*nx+nz*nz)continue; // up-facing ≤45°
+        const double px=double(foot[0])-a[0],pz=double(foot[2])-a[2];
+        const double determinant=-ny;
+        const double u=(px*cz-pz*cx)/determinant,v=(bx*pz-bz*px)/determinant;
+        if(u < -1.e-6||v < -1.e-6||u+v > 1.+1.e-6)continue;
+        const double y=double(a[1])+u*by+v*cy;
+        const double error=std::abs(y-*nav);
+        if(!std::isfinite(y)||std::abs(y-foot[1])>maximum_snap||error>voxel_tolerance)continue;
+        // Coplanar adjacent triangles at shared edges are not ambiguous;
+        // competing real layers equally close to the nav cell are rejected.
+        if(best&&std::abs(error-best_error)<=1.e-4&&std::abs(y-*best)>.002)ambiguous=true;
+        if(!best||error<best_error-1.e-4){best=y;best_error=error;ambiguous=false;}
+    }
+    if(!best||ambiguous)return std::nullopt;
+    return static_cast<float>(*best);
+}
+
 bool VerifyNavigationDetour(std::span<const float> vertices, std::span<const int> triangles)
 {
     std::vector<float> generated_vertices;

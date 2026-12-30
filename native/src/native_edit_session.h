@@ -61,6 +61,12 @@ public:
     std::optional<NativeEditSession> RemoveAdditionalSceneCharacter(std::string_view id,
         std::string& error,const DescriptorPreflight& prepare={}) const;
 
+    // Read-only explicit inspector action for a static scene peer. Adjusts
+    // only a draft Y to the walkable collision surface and exact bind mesh
+    // bottom. The caller must separately Apply the returned transform.
+    std::optional<std::array<float,3>> SuggestAdditionalActorGroundPlacement(std::string_view id,
+        const std::array<float,3>& draft,std::string& error) const;
+
     // Position/yaw revision for an existing additional scene actor; retain
     // original primary, both signed assets and all unrelated descriptor data.
     std::optional<NativeEditSession> ConfigureAdditionalActorPlacement(std::string_view id,
