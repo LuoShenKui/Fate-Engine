@@ -311,3 +311,47 @@ A fresh actual explicit V03/F02 staging run also exited 0, 67 files in
 isolated clone; no native CPU or GPU execution was performed by this source
 hardening checkpoint. The next actual integrated run must exercise the
 end-state guard with its real transaction output.
+
+At ba3c835 (tree `d87641a8883be9d182ef92bf288e873cbf613f55`)
+the reviewed rolling-sole group additionally selects the independent
+synthetic visual-root verifier CTest. Keep the prior 59 selected tests
+and direct diagnostics, then include the new explicit native probes:
+
+```bash
+--group unsigned-fullrun-ozz --group garment-draft-review \
+--fixture FULLRUN_PROBE_PROJECT="$PRIVATE_EXACT_V03_BASELINE" \
+--fixture FULLRUN_PROBE_REVIEW="$PRIVATE_UNSIGNED_DCC_REVIEW" \
+--fixture FULLRUN_PROBE_REFERENCE="$PRIVATE_EXACT_BLENDER_ORACLE" \
+--fixture GARMENT_DRAFT_PROJECT="$PRIVATE_EXACT_V03_BASELINE"
+```
+
+These two groups enable the opt-in `fate_native_reviewed_fullrun_ozz_probe`
+and `fate_native_reviewed_garment_draft` / `fate_native_original_garment_draft_fixture`
+targets. The first uses the exact extracted production Motion v1 decoder
+on the unchanged signed source and unsigned 38-track/17-key candidate, with
+the exact private reviewed reference hashes pinned. It is a native Ozz
+conversion check only, not motion admission, signed Project publishing,
+physics, or visual acceptance.
+
+The second creates a fresh cage from the actual signed V03 source using
+the native fixture generator. It exercises the existing strict
+168-logic/336-Jolt physical gate through the no-publication draft wrapper,
+records exact generated draft/binary/receipt hashes and checks every
+sample. It also executes four expected refusal cases: invalid pin source,
+invalid triangle index, malformed JSON, and wrong digest. A verified
+negative retains its actual nonzero command exit; the aggregate diagnostic
+only passes if the expected rejection and unchanged inventories are
+verified. The exact original source Project is not edited. These direct
+diagnostics are not registered CTests and remain separately counted.
+
+The actual ba3 configure generated 227 registered tests, 60 selected
+(167 unselected), and all45 explicit targets with no missing selection.
+All12 cached source dependency pins verified. 43 explicit fixture
+fingerprints, including25 whole Project folders, were recorded before
+building. Native build then failed with missing `json.hpp` on the new
+optional garment fixture target. No CTest, native direct diagnostic,
+or Rust acceptance was executed for that source. Preserve the actual
+failed receipt; the isolated one-line pinned JSON include correction
+passed syntax and configure/generated-command verification but requires
+a separately pinned full build. Prior successful d43 evidence remains
+independent.

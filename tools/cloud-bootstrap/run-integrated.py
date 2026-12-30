@@ -3,6 +3,7 @@
 import argparse
 from primary_revision_clone_guard import verify_primary_revision_clone
 import collections
+import csv
 import hashlib
 import json
 import os
@@ -79,7 +80,11 @@ GROUPS.update({
     "primary-character-revision": (
         "vulkan_primary_character_revision_ui", "primary_character_revision_test primary_character_revision_ui_test",
         "PRIMARY_REVISION_UI_BASELINE PRIMARY_REVISION_UI_CANDIDATE"),
-    "reviewed-rolling-sole": ("reviewed_rolling_sole_verifier", "room player", "REVIEWED_PIVOT_PROJECT"),
+    "reviewed-rolling-sole": ("reviewed_rolling_sole_verifier reviewed_visual_root_verifier", "room player", "REVIEWED_PIVOT_PROJECT"),
+    "unsigned-fullrun-ozz": (
+        "", "reviewed_fullrun_ozz_probe", "FULLRUN_PROBE_PROJECT FULLRUN_PROBE_REVIEW FULLRUN_PROBE_REFERENCE"),
+    "garment-draft-review": (
+        "", "reviewed_garment_draft original_garment_draft_fixture", "GARMENT_DRAFT_PROJECT"),
     "skin-known-rejections": ("original_skin_geometry_known_rejections",
                               "original_skin_pose_dump",
                               "ORIGINAL_SKIN_BASELINE ORIGINAL_SKIN_V1 ORIGINAL_SKIN_V2"),
@@ -93,6 +98,8 @@ DEP_NAMES = {
     "bgfx": "bgfx", "bx": "bx", "bimg": "bimg",
 }
 KNOWN_INPUTS = {item for _, _, fixtures in GROUPS.values() for item in fixtures.split()}
+FULLRUN_REVIEW_SHA = "f1578bac59b5889c4ebf52552b29494a176ebe0fd43b39f67be0747a6803be6f"
+FULLRUN_REFERENCE_SHA = "1c5a9a0af2c089acc1e66fa007528de3a9731a283afe81fe2724aef5c58ac2ca"
 HAIR_F02_ROOT_MAP_SHA = "d3c14f9c6cb57d4d7676c2c87913a921624ad44ddf80b601e641c3c59668aa2a"
 HAIR_F02_SOURCE_SHA = "140b6999c64c21911f1f9c1273d5910a364641171941ef17fd131b7f130de38d"
 HAIR_L04_ROOT_MAP_SHA = "fa058038cde2a308c640cbef4bc172ab2f43f76bf0cc92ed6968ce79e7d10bc3"
@@ -243,6 +250,10 @@ def main():
         for key, digest in pinned.items():
             if before[key].get("sha256") != digest:
                 raise ValueError(f"exact reviewed L04 fixture hash mismatch: {key}")
+    if "unsigned-fullrun-ozz" in groups and (
+            before["FULLRUN_PROBE_REVIEW"].get("sha256") != FULLRUN_REVIEW_SHA or
+            before["FULLRUN_PROBE_REFERENCE"].get("sha256") != FULLRUN_REFERENCE_SHA):
+        raise ValueError("exact reviewed fullrun source/oracle hash mismatch")
     receipt.mkdir(parents=True, exist_ok=False)
     os.chmod(receipt, 0o700)
     result = {"commit": args.commit, "tree": args.tree, "groups": groups,
@@ -250,7 +261,9 @@ def main():
               "direct_diagnostics_selected": (["L04-baseline", "L04-v1", "L04-v2"] if "hair-l04-pose-audit" in groups else []) +
                                              (["F02-baseline", "F02-v1", "F02-v2"] if "hair-f02-pose-audit" in groups else []) +
                                              (["primary-character-revision-CPU"] if "primary-character-revision" in groups else []) +
-                                             (["reviewed-rolling-old-Move-classified"] if "reviewed-rolling-sole" in groups else []),
+                                             (["reviewed-rolling-old-Move-classified"] if "reviewed-rolling-sole" in groups else []) +
+                                             (["unsigned-fullrun-ozz"] if "unsigned-fullrun-ozz" in groups else []) +
+                                             (["garment-draft-review"] if "garment-draft-review" in groups else []),
               "jobs": args.jobs, "test_jobs": args.test_jobs, "configure_only": args.configure_only,
               "commands": [], "outcome": "incomplete"}
     def write_receipt():
@@ -292,7 +305,7 @@ def main():
             if actual != deps[name] or capture("git", "-C", str(checkout), "status", "--porcelain"):
                 raise ValueError(f"pinned dependency dirty or mismatched: {name}")
             result["dependencies"][name] = actual
-        fixture_flags = [f"-D{FIXTURE_PREFIX}{k}={supplied.get(k, '')}" for k in sorted(KNOWN_INPUTS) if not k.startswith("HAIR_")]
+        fixture_flags = [f"-D{FIXTURE_PREFIX}{k}={supplied.get(k, '')}" for k in sorted(KNOWN_INPUTS) if not k.startswith(("HAIR_", "FULLRUN_PROBE_", "GARMENT_DRAFT_"))]
         fixture_flags += [f"-D{FIXTURE_PREFIX}STUDIO_BUNDLE_KERNEL={build / 'fate_world_kernel' if 'original-authoring' in groups else ''}"]
         if args.blender:
             fixture_flags.append(f"-DFATE_NATIVE_DCC_BLENDER={args.blender.resolve()}")
@@ -312,6 +325,10 @@ def main():
                           else "-DFATE_NATIVE_BUILD_L04_HAIR_POSE_AUDIT=OFF"]
         fixture_flags += ["-DFATE_NATIVE_BUILD_PRIMARY_CHARACTER_REVISION_TEST=ON" if "primary-character-revision" in groups
                           else "-DFATE_NATIVE_BUILD_PRIMARY_CHARACTER_REVISION_TEST=OFF"]
+        fixture_flags += ["-DFATE_NATIVE_BUILD_FULLRUN_OZZ_PROBE=ON" if "unsigned-fullrun-ozz" in groups
+                          else "-DFATE_NATIVE_BUILD_FULLRUN_OZZ_PROBE=OFF",
+                          "-DFATE_NATIVE_BUILD_GARMENT_DRAFT_REVIEW=ON" if "garment-draft-review" in groups
+                          else "-DFATE_NATIVE_BUILD_GARMENT_DRAFT_REVIEW=OFF"]
         code = run("configure", ["cmake", "-S", str(source / "native"), "-B", str(build),
                                   "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON", "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
                                   "-DFATE_NATIVE_TEST_VULKAN_OFFSCREEN=ON", *fixture_flags])
@@ -399,6 +416,102 @@ def main():
                         primary["clone_delta_guard_error"] = str(exc)
                         pre_ctest_code = 2
             result["primary_revision_direct"] = primary
+            write_receipt()
+        if "unsigned-fullrun-ozz" in groups:
+            rc = run("unsigned-fullrun-ozz", [str(build / "fate_native_reviewed_fullrun_ozz_probe"),
+                     str(supplied["FULLRUN_PROBE_PROJECT"]), str(supplied["FULLRUN_PROBE_REVIEW"]),
+                     str(supplied["FULLRUN_PROBE_REFERENCE"])])
+            pre_ctest_code = rc or pre_ctest_code
+            probe_log = receipt / "unsigned-fullrun-ozz.log"
+            probe = {"exit": rc, "log_sha256": sha(probe_log)}
+            if rc == 0:
+                probe["actual"] = json.loads(probe_log.read_text())
+                if probe["actual"].get("pass") is not True or probe["actual"].get("malformed_native_decoder_negatives_rejected") != 5:
+                    pre_ctest_code = 2
+            result["unsigned_fullrun_ozz_direct"] = probe
+            write_receipt()
+
+        if "garment-draft-review" in groups:
+            root = receipt / "garment-draft"
+            root.mkdir()
+            generator = build / "fate_native_original_garment_draft_fixture"
+            binary = build / "fate_native_reviewed_garment_draft"
+            project = supplied["GARMENT_DRAFT_PROJECT"]
+            wrapper = source / "native/authoring/character/review_original_garment_draft.py"
+            draft = root / "periodic.json"
+            rc = run("garment-draft-generate", [str(generator), str(project)])
+            garment = {"generate_exit": rc}
+            pre_ctest_code = rc or pre_ctest_code
+            if rc == 0:
+                shutil.copyfile(receipt / "garment-draft-generate.log", draft)
+                cage = json.loads(draft.read_bytes())
+                if not (len(cage["vertices"]) == 168 and len(cage["triangles"]) == 864 and
+                        len(cage["pins"]) == 24 and cage["periodic_grid"] == [7, 24]):
+                    raise ValueError("actual generated original cage topology/cardinality changed")
+                garment["draft_sha256"] = sha(draft)
+                garment["cage_vertices"] = len(cage["vertices"])
+                garment["cage_triangles"] = len(cage["triangles"]) // 3
+                garment["cage_pins"] = len(cage["pins"])
+                def review_stage(name, candidate, expected):
+                    proof = root / f"{name}-receipt.json"
+                    status = run(f"garment-draft-{name}", [sys.executable, "-B", str(wrapper),
+                        "--binary", str(binary), "--binary-sha256", artifacts["fate_native_reviewed_garment_draft"],
+                        "--project", str(project), "--draft", str(candidate), "--draft-sha256", expected,
+                        "--slot", "Fate_Original_Pleated_Skirt", "--receipt", str(proof)])
+                    evidence = json.loads(proof.read_bytes()) if proof.is_file() else None
+                    return {"exit": status, "receipt_sha256": sha(proof) if evidence is not None else None,
+                            "actual": evidence}
+                def valid_dry_run(proof):
+                    return bool(proof and proof.get("original_inventory_unchanged") is True and
+                                proof.get("clone_inventory_unchanged") is True and
+                                proof.get("published") is False and proof.get("automatic_signing") is False and
+                                proof.get("visual_accepted") is False)
+                positive = review_stage("positive", draft, sha(draft))
+                d = positive["actual"]
+                positive_pass = positive["exit"] == 0 and valid_dry_run(d) and d.get("strict_physical_pass") is True
+                if positive_pass:
+                    lines = d["native_stdout"].splitlines()
+                    header = lines.index("frame,steps,published,speed,grounded,pin,cage,mapped,axis_clearance,move,initial_pairs,residual")
+                    rows = list(csv.DictReader(lines[header:header+169]))
+                    positive_pass = (len(rows) == 168 and
+                        all(int(row["frame"]) == i and int(row["steps"]) == 2*(i+1) and int(row["residual"]) == 0 and
+                            float(row["pin"]) < .002 and float(row["cage"]) < .5 and float(row["mapped"]) < .5 and
+                            float(row["axis_clearance"]) > -.04 and float(row["move"]) < .5 for i,row in enumerate(rows))
+                        and 32 <= sum(int(row["published"]) for row in rows) <= 35)
+                    garment["strict_summary"] = next(line for line in lines if line.startswith("SUMMARY "))
+                garment["positive"] = positive
+                garment["positive_pass"] = bool(positive_pass)
+                if not positive_pass:
+                    pre_ctest_code = 2
+                negatives = {}
+                for title, mutate, message in (
+                    ("pin", lambda x:x["pins"][0][1][0].__setitem__(0,999999999), "pin source or weight is invalid"),
+                    ("triangle", lambda x:x["triangles"].__setitem__(0,len(x["vertices"])), "triangle index outside cage")):
+                    bad = json.loads(draft.read_bytes())
+                    mutate(bad)
+                    path = root / f"{title}.json"
+                    path.write_text(json.dumps(bad)+"\n")
+                    negative = review_stage(title, path, sha(path))
+                    proof = negative["actual"]
+                    negative["expected_rejection_verified"] = bool(negative["exit"] != 0 and valid_dry_run(proof) and
+                        proof.get("strict_physical_pass") is False and message in proof.get("native_stderr",""))
+                    negatives[title] = negative
+                malformed = root / "malformed.json"
+                malformed.write_text('{"vertices":[')
+                negative = review_stage("malformed", malformed, sha(malformed))
+                proof = negative["actual"]
+                negative["expected_rejection_verified"] = bool(negative["exit"] != 0 and valid_dry_run(proof) and
+                    proof.get("strict_physical_pass") is False and "parse error" in proof.get("native_stderr",""))
+                negatives["malformed"] = negative
+                wrong = review_stage("wrong-digest", draft, "0"*64)
+                wrong["expected_rejection_verified"] = (wrong["exit"] != 0 and wrong["actual"] is None and
+                    "draft SHA256 mismatch" in (receipt/"garment-draft-wrong-digest.log").read_text())
+                negatives["wrong-digest"] = wrong
+                garment["expected_negatives"] = negatives
+                garment["all_expected_negatives_verified"] = all(v["expected_rejection_verified"] for v in negatives.values())
+                if not garment["all_expected_negatives_verified"]:
+                    pre_ctest_code = 2
+            result["garment_draft_direct"] = garment
             write_receipt()
         statuses = {}
         code = pre_ctest_code
