@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Resume the verified native Linux cache. No fetch, checkout, install or push."""
+import argparse
+import collections
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+# These explicit subsets are the 47 gates selected for source 4caedc79.
+# A new release gate is a deliberate list edit; registration alone isn't a pass.
+GROUPS = {
+    "core-player": (
+        """runtime_authoring_boundary player_project player_world player_boundary player_headless editor_export
+        actor_frame_inputs character_ramp_guide actor_motion_registry render_actor_slots navigator_owner
+        character_pair_physics project_readonly original_authored_expression peer_expression_integration
+        reserved_expression_camera spring_yaw_wrap glb_import project_load world_kernel""",
+        """room player editor_export_test actor_frame_inputs_test character_ramp_guide_test
+        actor_motion_registry_test render_actor_slots_test navigator_owner_test character_pair_physics_test
+        project_readonly_test original_authored_expression_test peer_expression_integration_test
+        reserved_expression_camera_test spring_yaw_wrap_test""", ""),
+    "compat-vulkan": (
+        """vulkan_offscreen vulkan_viewport_target vulkan_motion_smear vulkan_sprint_ribbon
+        vulkan_ramp_normal_guide ramp_normal_guide_authoring vulkan_editor_workspace
+        vulkan_editor_scene_character_authoring vulkan_editor_bind_character
+        vulkan_character_occluder_depth vulkan_actor_pair_occlusion vulkan_owned_pair_stereo""",
+        """room character_render_test editor_workspace_test editor_bind_character_test viewport_target_test
+        edit_ramp_normal_guide_test npr_occluder_depth_test""", "SHINO_VRM SHINO_WALK"),
+    "original-authoring": (
+        """original_dcc_head_bridge original_dcc_base_color original_dcc_physical_cook
+        artist_pigment_resource_assembly artist_pigment_synthetic_signed_loader studio_project_bundle""",
+        """original_dcc_head_bridge_test original_dcc_base_color_test original_dcc_physical_cook_test
+        studio_project_bundle_test dcc_reviewed_cook reviewed_face_field reviewed_base_face_revision
+        reviewed_original_move""",
+        """DCC_HEAD_TEMPLATE_BLEND DCC_HEAD_TEMPLATE_GLB DCC_B25_ARCHIVE DCC_N130_ARCHIVE
+        STUDIO_BUNDLE_TEMPLATE_GLB STUDIO_BUNDLE_BOUND_GLB"""),
+    "original-physics": (
+        """original_physical_cloth_project original_physical_cloth_keyed_ownership
+        original_physical_cloth_reject_nonphysical""",
+        "original_physical_cloth_project_test", "ORIGINAL_PHYSICAL_CLOTH_PROJECT"),
+    "real-actors": (
+        "real_scene_actor_reload static_actor_ground_cpu static_actor_ground_real static_actor_ground_editor_ui",
+        "real_scene_actor_reload_test static_actor_ground_test editor_workspace_test",
+        "REAL_ACTOR_PROJECT REAL_PEER_ASSET REAL_STATIC_GROUND_PROJECT"),
+    "trigger-world": ("trigger_zone_compose vulkan_trigger_zone_compose",
+                      "trigger_zone_test player", ""),
+}
+PREFIX = "fate_native_"
+FIXTURE_PREFIX = "FATE_NATIVE_TEST_"
+DEP_NAMES = {
+    "picosha2": "PicoSHA2", "cgltf": "cgltf", "ozz": "ozz-animation",
+    "recast": "Recast Navigation", "miniaudio": "miniaudio", "jolt": "Jolt Physics",
+    "flecs": "Flecs", "sdl3": "SDL3", "bgfx_cmake": "bgfx.cmake",
+    "bgfx": "bgfx", "bx": "bx", "bimg": "bimg",
+}
+KNOWN_INPUTS = {item for _, _, fixtures in GROUPS.values() for item in fixtures.split()}
+SHINO_SHA = "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5"
+
+
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def capture(*args, cwd=None):
+    return subprocess.check_output(args, cwd=cwd, text=True).strip()
+
+
+def cache_values(path):
+    values = {}
+    for line in path.read_text().splitlines():
+        match = re.match(r"^([^/:=][^:=]*):[^=]+=(.*)$", line)
+        if match:
+            values[match[1]] = match[2]
+    return values
+
+
+def verify_checkout(repo, commit, tree):
+    if capture("git", "-C", str(repo), "rev-parse", "HEAD") != commit:
+        raise ValueError("source commit differs; this runner never switches source")
+    if capture("git", "-C", str(repo), "rev-parse", "HEAD^{tree}") != tree:
+        raise ValueError("source tree differs")
+    if capture("git", "-C", str(repo), "status", "--porcelain"):
+        raise ValueError("checkout is dirty, including untracked files; inspect before continuing")
+
+
+def fixtures_digest(path):
+    if path.is_file():
+        return {"path": str(path), "sha256": sha(path)}
+    if path.is_dir():
+        entries = {}
+        for item in sorted(path.rglob("*")):
+            if item.is_symlink():
+                raise ValueError(f"fixture has a symlink; supply a materialized closure: {item}")
+            if item.is_file():
+                entries[item.relative_to(path).as_posix()] = sha(item)
+        if not entries:
+            raise ValueError(f"empty fixture directory: {path}")
+        return {"path": str(path), "files": entries}
+    raise ValueError(f"fixture does not exist: {path}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("workspace", type=Path)
+    parser.add_argument("commit")
+    parser.add_argument("tree")
+    parser.add_argument("receipt", type=Path, help="new directory outside source and build; private logs may contain fixture paths")
+    parser.add_argument("--group", choices=GROUPS, action="append",
+                        help="repeat for selected subsets; no default implicit gate")
+    parser.add_argument("--all-focused", action="store_true", help="exact union of the six named, 47-test subsets")
+    parser.add_argument("--fixture", action="append", default=[], metavar="KEY=ABSOLUTE_PATH")
+    parser.add_argument("--blender", type=Path, help="required explicitly for original-authoring")
+    parser.add_argument("--jobs", type=int, choices=(1, 2, 3), default=3)
+    parser.add_argument("--test-jobs", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--configure-only", action="store_true", help="verify cache, configure, test membership and receipt; do not build or execute CTest")
+    parser.add_argument("--rust", action="store_true", help="locked offline Rust tests + explicit 30-second soak")
+    args = parser.parse_args()
+    if args.configure_only and args.rust:
+        parser.error("--rust is not permitted with --configure-only")
+    if not (args.group or args.all_focused) or (args.group and args.all_focused):
+        parser.error("choose --group or --all-focused")
+    if not all(re.fullmatch("[0-9a-f]{40}", x) for x in (args.commit, args.tree)):
+        parser.error("commit and tree must be full 40-character lower-case SHA")
+    if platform.system() != "Linux" or platform.machine() != "x86_64":
+        parser.error("this receipt runner is validated only for cloud Linux x86_64")
+    ws = args.workspace.resolve(strict=True)
+    source = ws / "repo"
+    build = ws / "build"
+    cache = build / "CMakeCache.txt"
+    if not cache.is_file():
+        parser.error("bootstrap an existing configure/source cache before using disconnected runner")
+    # The activation script is intentionally sourced by caller, not copied from the
+    # candidate branch. Require its workspace paths to match exactly.
+    if Path(os.getenv("CARGO_HOME", "")).resolve() != ws / "tools/cargo":
+        parser.error("source WORKSPACE/tools/activate.sh in the calling Bash first")
+    if Path(os.getenv("TMPDIR", "")).resolve() != ws / "scratch":
+        parser.error("workspace scratch TMPDIR is mandatory")
+    receipt = args.receipt.resolve()
+    if receipt.is_relative_to(source) or receipt.is_relative_to(build):
+        parser.error("receipt must not be in source or build")
+    verify_checkout(source, args.commit, args.tree)
+    cv = cache_values(cache)
+    if Path(cv["CMAKE_HOME_DIRECTORY"]).resolve() != source / "native" or cv["CMAKE_GENERATOR"] != "Ninja":
+        raise ValueError("cache belongs to a different source or generator")
+    if cv["CMAKE_BUILD_TYPE"] != "Release":
+        raise ValueError("verified workflow requires Release cache")
+    if Path(cv["FETCHCONTENT_BASE_DIR"]).resolve() != build / "_deps":
+        raise ValueError("unexpected FetchContent base directory; do not silently switch cache")
+    if any(v for k, v in cv.items() if k.startswith("FETCHCONTENT_SOURCE_DIR_")):
+        raise ValueError("FetchContent overrides not supported in this exact cache workflow")
+    groups = sorted(GROUPS if args.all_focused else set(args.group))
+    tests = sorted({PREFIX + n for g in groups for n in GROUPS[g][0].split()})
+    targets = sorted({PREFIX + n for g in groups for n in GROUPS[g][1].split()})
+    required = {n for g in groups for n in GROUPS[g][2].split()}
+    supplied = {}
+    for pair in args.fixture:
+        key, sep, value = pair.partition("=")
+        if not sep or key not in KNOWN_INPUTS or key in supplied or not Path(value).is_absolute():
+            raise ValueError(f"invalid fixture argument: {pair}")
+        supplied[key] = Path(value).resolve(strict=True)
+    if set(supplied) != required:
+        raise ValueError(f"explicit fixture mismatch: missing={sorted(required-set(supplied))}, unused={sorted(set(supplied)-required)}")
+    if ("original-authoring" in groups) != bool(args.blender):
+        raise ValueError("supply --blender exactly when original-authoring selected")
+    if args.blender and (not args.blender.resolve(strict=True).is_file() or not os.access(args.blender, os.X_OK)):
+        raise ValueError("missing or nonexecutable Blender")
+    before = {k: fixtures_digest(p) for k, p in supplied.items()}
+    if "SHINO_VRM" in before and before["SHINO_VRM"].get("sha256") != SHINO_SHA:
+        raise ValueError("compatibility Shino fixture hash mismatch")
+
+    receipt.mkdir(parents=True, exist_ok=False)
+    os.chmod(receipt, 0o700)
+    result = {"commit": args.commit, "tree": args.tree, "groups": groups,
+              "selected_tests": tests, "targets": targets, "fixtures_before": before,
+              "jobs": args.jobs, "test_jobs": args.test_jobs, "configure_only": args.configure_only,
+              "commands": [], "outcome": "incomplete"}
+    def write_receipt():
+        (receipt / "receipt.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
+    def run(name, command):
+        log = receipt / f"{name}.log"
+        with log.open("w") as output:
+            code = subprocess.run(command, cwd=ws, stdout=output, stderr=subprocess.STDOUT,
+                                  check=False, env=env).returncode
+        result["commands"].append({"name": name, "argv": command, "exit": code, "log_sha256": sha(log)})
+        write_receipt()
+        return code
+
+    env = os.environ.copy()
+    runtime = ws / "scratch/runtime"
+    runtime.mkdir(exist_ok=True)
+    os.chmod(runtime, 0o700)
+    env.update(XDG_RUNTIME_DIR=str(runtime), LP_NUM_THREADS="2")
+    env.pop("DISPLAY", None)
+    env.pop("WAYLAND_DISPLAY", None)
+    try:
+        result["toolchain"] = {tool: {"path": shutil.which(tool), "version": capture(tool, "--version")}
+                               for tool in ("cmake", "ctest", "ninja", "c++", "gcc", "rustc", "cargo", "python3")}
+        result["toolchain"]["platform"] = platform.platform()
+        if args.blender:
+            result["toolchain"]["blender"] = {"path": str(args.blender.resolve()),
+                                               "version": capture(str(args.blender), "--version")}
+        locks = (source / "native/dependencies.lock.json", source / "runtime/door_core/Cargo.lock",
+                 source / "tools/cloud-bootstrap/debian-packages.sha256", ws / "tools/activate.sh")
+        result["lock_sha256"] = {str(p): sha(p) for p in locks}
+        # Verify actual pinned cache checkouts before fully disconnected CMake.
+        deps = {d["name"]: d["commit"] for d in json.loads(locks[0].read_text())["dependencies"] if "commit" in d}
+        result["dependencies"] = {}
+        for key, name in DEP_NAMES.items():
+            checkout = build / "_deps" / f"{key}-src"
+            if not (checkout / ".git").exists():
+                raise ValueError(f"dependency cache absent: {checkout}")
+            actual = capture("git", "-C", str(checkout), "rev-parse", "HEAD")
+            if actual != deps[name] or capture("git", "-C", str(checkout), "status", "--porcelain"):
+                raise ValueError(f"pinned dependency dirty or mismatched: {name}")
+            result["dependencies"][name] = actual
+        fixture_flags = [f"-D{FIXTURE_PREFIX}{k}={supplied.get(k, '')}" for k in sorted(KNOWN_INPUTS)]
+        fixture_flags += [f"-D{FIXTURE_PREFIX}STUDIO_BUNDLE_KERNEL={build / 'fate_world_kernel' if 'original-authoring' in groups else ''}"]
+        if args.blender:
+            fixture_flags.append(f"-DFATE_NATIVE_DCC_BLENDER={args.blender.resolve()}")
+        code = run("configure", ["cmake", "-S", str(source / "native"), "-B", str(build),
+                                  "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON", "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+                                  "-DFATE_NATIVE_TEST_VULKAN_OFFSCREEN=ON", *fixture_flags])
+        if code:
+            return code
+        result["cache_sha256"] = sha(cache)
+        listing = subprocess.check_output(["ctest", "--test-dir", str(build), "--show-only=json-v1"],
+                                          cwd=ws, env=env, text=True)
+        (receipt / "ctest-list.json").write_text(listing)
+        registered = {test["name"]: test for test in json.loads(listing)["tests"]}
+        missing = sorted(set(tests) - registered.keys())
+        result["registered_count"] = len(registered)
+        result["unselected_registered"] = sorted(registered.keys() - set(tests))
+        result["missing_tests"] = missing
+        write_receipt()
+        if missing:
+            raise ValueError(f"selected tests not registered: {missing}")
+        selected_file = receipt / "selected-tests.txt"
+        selected_file.write_text("\n".join(tests) + "\n")
+        if args.configure_only:
+            verify_checkout(source, args.commit, args.tree)
+            if {k: fixtures_digest(p) for k, p in supplied.items()} != before:
+                raise ValueError("explicit fixture bytes changed during configure")
+            result["outcome"] = "configured-only-no-execution"
+            return 0
+
+        code = run("build", ["cmake", "--build", str(build), "--target", *targets,
+                             "--parallel", str(args.jobs)])
+        if code:
+            return code
+        # Only hash actually expected target executables, not stale unselected ones.
+        artifacts = {n: sha(build / n) for n in targets}
+        for name in ("fate_world_kernel", "stage_native_project.py", "_deps/bgfx_cmake-build/cmake/bgfx/shaderc"):
+            if (build / name).is_file():
+                artifacts[name] = sha(build / name)
+        shaderc = cache_values(cache).get("FATE_NATIVE_HOST_SHADERC", "")
+        if shaderc:
+            host = Path(shaderc)
+            artifacts["explicit_host_shaderc"] = sha(host)
+            if artifacts["explicit_host_shaderc"] != cache_values(cache)["FATE_NATIVE_HOST_SHADERC_SHA256"].lower():
+                raise ValueError("explicit shaderc hash changed")
+        result["artifact_sha256"] = artifacts
+        if "fate_native_player" in targets:
+            symbols = capture("nm", "-C", str(build / "fate_native_player"))
+            if re.search(r"NativeEditSession|NativeEditorWorkspace|ImGui::|CaptureNative", symbols):
+                raise ValueError("shipping player contains forbidden editor/authoring/capture symbols")
+            result["player_symbol_boundary"] = "passed"
+
+        junit = receipt / "ctest-junit.xml"
+        code = run("ctest", ["ctest", "--test-dir", str(build), "--tests-from-file", str(selected_file),
+                             "--output-on-failure", "--output-junit", str(junit),
+                             "--parallel", str(args.test_jobs)])
+        last = build / "Testing/Temporary/LastTest.log"
+        if last.exists():
+            shutil.copyfile(last, receipt / "ctest-verbose.log")
+        if not junit.is_file():
+            raise ValueError("CTest produced no JUnit receipt")
+        cases = list(ET.parse(junit).getroot().iter("testcase"))
+        names = collections.Counter(case.attrib["name"] for case in cases)
+        if names != collections.Counter(tests):
+            raise ValueError("JUnit actual test membership differs from selection")
+        statuses = {}
+        for case in cases:
+            if case.find("failure") is not None or case.find("error") is not None:
+                status = "failed"
+            elif case.find("skipped") is not None or case.get("status") in ("notrun", "disabled"):
+                status = "not-run"
+            else:
+                status = "passed"
+            statuses[case.attrib["name"]] = status
+        result["ctest_status"] = statuses
+        result["ctest_counts"] = dict(collections.Counter(statuses.values()))
+        result["ctest_exit"] = code
+        if args.rust:
+            env["CARGO_TARGET_DIR"] = str(ws / "rust-test")
+            rust = ["cargo", "test", "--locked", "--offline", "--manifest-path",
+                    str(source / "runtime/door_core/Cargo.toml"), "--jobs", "1"]
+            code = run("rust-test", rust) or code
+            env["DOOR_SOAK_SECONDS"] = "30"
+            code = run("rust-soak", rust + ["door_runtime_stability_soak_entry", "--", "--ignored"]) or code
+        if any(s != "passed" for s in statuses.values()):
+            code = code or 8
+        result["fixtures_after"] = {k: fixtures_digest(p) for k, p in supplied.items()}
+        if result["fixtures_after"] != before:
+            raise ValueError("explicit input fixture bytes changed")
+        if capture("git", "-C", str(source), "diff", "HEAD", "--name-only"):
+            raise ValueError("tracked source changed during acceptance")
+        result["source_untracked_after"] = capture("git", "-C", str(source), "status", "--porcelain")
+        # Blender's embedded Python may emit untracked .pyc; never delete them here.
+        if code:
+            result["outcome"] = "failed"
+        else:
+            result["outcome"] = "selected-technical-tests-passed"
+        return code
+    except Exception as exc:
+        result["outcome"] = "failed"
+        result["error"] = str(exc)
+        print(f"Acceptance stopped: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        if result["outcome"] == "incomplete":
+            result["outcome"] = "failed-or-interrupted"
+        write_receipt()
+        print(f"Receipt: {receipt / 'receipt.json'}")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

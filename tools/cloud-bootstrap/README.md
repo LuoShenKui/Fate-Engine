@@ -9,3 +9,82 @@ bash tools/cloud-bootstrap/bootstrap-debian-cloud.sh /path/to/new-empty-workspac
 The optional Shino fixture is compatibility evidence only, not production art. The script was assembled from the actual 2026-12-31 cloud setup. Bash syntax and all 29 downloaded Debian package digests were verified against the actual setup; the combined script has not independently rerun end-to-end, so inspect its first fresh configure result instead of assuming success. It performs configuration, not compilation or acceptance. See [the build receipt](../../docs/npr/reports/native-restart-2026-12-31-build-receipt.md). If an existing workspace survives, do not reset it; use its original build and exact source receipt instead.
 
 The first integrated build initially stopped at SDL DBus headers even though both public and architecture headers existed. The extracted `.pc` file had `/usr` prefixes and required the missing pinned `libsystemd-dev`; an earlier CMake pkg-config cache misleadingly recorded DBUS_FOUND with empty include paths. The pinned package manifest now includes libsystemd-dev, activation explicitly sets `PKG_CONFIG_SYSROOT_DIR` to the extracted private sysroot, and the isolated configure was rerun after clearing only the DBUS pkg-config cache. Actual SDL preprocessing/configure and incremental renderer compilation passed; this does not imply a clean independent fresh bootstrap was rerun.
+
+## Resume exact cached acceptance (without downloading dependencies)
+
+The source-only `run-integrated.py` continues the same cloud workflow on a
+successfully bootstrapped Debian Linux x86-64 workspace. It **does not fetch or
+checkout** source, modify system packages, install tools, reset build caches,
+or upload anything. First place the exact reviewed commit in the existing
+workspace's `repo` checkout, verify it is clean, and obtain its separate tree SHA
+(`git rev-parse HEAD^{tree}`). Source and dependency identity are checked
+again by the runner before disconnected configure. Use a new receipt directory
+outside `repo` and `build`; logs and JSON may contain user-private local fixture
+paths and must not be committed verbatim to a public repository.
+
+```bash
+source "$WORKSPACE/tools/activate.sh"
+python3 -B "$WORKSPACE/repo/tools/cloud-bootstrap/run-integrated.py" \
+  "$WORKSPACE" "$COMMIT" "$TREE" "$WORKSPACE/evidence/new-receipt" \
+  --group core-player --group trigger-world --jobs 3 --test-jobs 2 --rust
+```
+
+Use `--configure-only` to check clean source, all 12 exact cached dependency
+checkouts, toolchain identity, disconnected configure, and registered test
+membership without any build or test execution. No passing test claim follows
+from a configure-only receipt. Omit `--rust` when configuring only. The same
+named subset may be repeated with another receipt directory after updating
+the source. The previous failed or incomplete receipt must be retained.
+
+The 47 selected gates from integrated source
+`4caedc791d55e322d985e0dce372ec26a609f875`
+are split into six named subsets: `core-player`, `compat-vulkan`,
+`original-authoring`, `original-physics`, `real-actors`, `trigger-world`.
+Specify one or more, or use `--all-focused`; no implicit full-suite pass.
+The full focused run requires all explicit fixture arguments:
+
+```bash
+source "$WORKSPACE/tools/activate.sh"
+python3 -B "$WORKSPACE/repo/tools/cloud-bootstrap/run-integrated.py" \
+  "$WORKSPACE" "$COMMIT" "$TREE" "$WORKSPACE/evidence/new-focused-receipt" \
+  --all-focused --jobs 3 --test-jobs 2 --rust --blender /usr/bin/blender \
+  --fixture SHINO_VRM="$COMPAT_VRM" --fixture SHINO_WALK="$COMPAT_WALK" \
+  --fixture DCC_HEAD_TEMPLATE_BLEND="$HEAD_BLEND" \
+  --fixture DCC_HEAD_TEMPLATE_GLB="$HEAD_GLB" \
+  --fixture DCC_B25_ARCHIVE="$PRIVATE_B25_ARCHIVE" \
+  --fixture DCC_N130_ARCHIVE="$PRIVATE_N130_ARCHIVE" \
+  --fixture STUDIO_BUNDLE_TEMPLATE_GLB="$STUDIO_TEMPLATE_GLB" \
+  --fixture STUDIO_BUNDLE_BOUND_GLB="$STUDIO_BOUND_GLB" \
+  --fixture ORIGINAL_PHYSICAL_CLOTH_PROJECT="$PRIVATE_PHYSICAL_PROJECT" \
+  --fixture REAL_ACTOR_PROJECT="$PRIVATE_ACTOR_PROJECT" \
+  --fixture REAL_PEER_ASSET="$PRIVATE_PEER_DIRECTORY" \
+  --fixture REAL_STATIC_GROUND_PROJECT="$PRIVATE_GROUND_PROJECT"
+```
+
+Every fixture value must be an existing absolute path; its digest (or
+directory manifest) is recorded before and after the test run. No
+fixture is downloaded by this runner. The Shino sample must match its pinned
+compatibility SHA: using it is *not* acceptance of the original art. Optional
+subsets require precisely their listed inputs. Missing tests or fixture inputs
+fail rather than being omitted silently. Other registered tests are listed as
+unselected, not counted as successful. The build targets and selected CTest
+names are exact; CTest's actual JUnit membership and each failed or skipped
+status are verified. The runtime symbol check is an additional guard, not a
+replacement for the registered architecture test. The receipt also records
+toolchain versions, pinned source/dependency hashes, build and test command
+exit codes, executable hashes, and input identity. Existing private caches
+are not reset. Any generated untracked Blender Python caches must be
+inspected by the operator before the next clean-source run; tracked source
+changes are errors.
+
+At 4caedc79, the actual original complete focused run compiled 32 targets and
+ran 47 selected CTests with **46 pass and 1 fail**, ground SDL UI return 3.
+This historical failure remains a failure independently of later isolated
+fixes. The Rust suite passed 29 regular tests plus the explicit 30-second
+ignored soak. The runner's separate configure-only validation at the same
+source selected exactly the 47 names that had been executed, found 214
+registered tests and 167 unselected, verified all 12 actual dependency
+checkouts, and executed no tests. A tiny independent CTest/JUnit negative
+probe verified real pass, failure and skip distinction. This does not claim
+whole-engine acceptance, art approval, hardware FPS, or a full fresh
+bootstrap rerun.
