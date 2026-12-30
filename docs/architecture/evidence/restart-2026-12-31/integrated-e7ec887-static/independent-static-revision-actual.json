@@ -1,0 +1,66 @@
+{
+  "fixtures": {
+    "assets": {
+      "candidate": {
+        "manifest_sha256": "f68a7426d35fb6352e1510336352d1d04c4d228b0324099d8ab34d2246d13978",
+        "runtime_sha256": "79a618560a5323aaa63e14540a5913d91be299d812d71cb9efd584d847a9c920"
+      },
+      "different-bounds": {
+        "manifest_sha256": "54f26c7a9622b0181a7df560a7e896d551558052ae0c5d7e4cbeb7188ac27142",
+        "runtime_sha256": "9c191a2384039db95d053a106fdf7b96587ebfaff0464246be0837890ec703c3"
+      },
+      "props": {
+        "manifest_sha256": "39da1da4043a03a12be5ffeb2fb3f20cfadaa536d446ec88748d5ca7eb8f9979",
+        "runtime_sha256": "8f92e0e9711ca3ba6792c6c88ac28a5e3e3d7524521fc01f06c821a4b408942e"
+      }
+    },
+    "descriptor_sha256": "6d3b822f5398a434d17aac163a7c076d3a68dae65f3e2503c78f2d62a9c42a46",
+    "files": 12,
+    "fixture_inventory_sha256": "54d9bfc6f5d28999ca749a2674280faffdec33c432c89f6a8012d3d9a9a9adba",
+    "initial_recipe_sha256": "68c805b6f5e39c56e88e55c7d67579537774907f49e8f8509439b58d4b4cd333",
+    "kind": "repository-owned synthetic navigation-ring geometry, no private art"
+  },
+  "kind": "reviewed_static_asset_actual_native_evidence",
+  "limits": [
+    "Normal static mesh replacement requires exact fitted bounds and full native loader; authored manual collision box, independent partition and background are not admitted.",
+    "Repo-owned synthetic scene only, no visual artistic or real project/user acceptance.",
+    "No source signing, reusable asset/Project descriptor writes, or default change; only temporary test Recipe was saved.",
+    "Other selected test failures are independent and not hidden by these two passing gates."
+  ],
+  "selected_suite": {
+    "count": 83,
+    "suite_status": "not asserted by this receipt; independent failures remain"
+  },
+  "source_commit": "e7ec88771c609fa7afbbc27c12981d31f5136305",
+  "source_tree": "f078020f2b3710aea9dcd8a0144f3d38bce4fa74",
+  "tests": {
+    "cpu": {
+      "binary_sha256": "4daa3dee9fd6c08e2b88a13584009a8f8988caa44dba197476c287d5b540738c",
+      "cases": [
+        "real corner change with exact fitted mesh bounds; stable ID/transform/color/shadow/collision and all other static instance rows",
+        "manual box and collision partition refused; changed mesh bounds rejected; unsafe path and wrong review hash refused",
+        "stale source and candidate manifest refused before Apply; after Apply refused ordinary move/Undo/Save; stale redo/save rejected without mutation",
+        "ordinary move plus unrelated spawn draft preserved across guarded Undo/Redo/Save/cold reopen; visual-only different bounds allowed",
+        "complete 12-file staged inventory unchanged except explicit saved Recipe; no asset or descriptor mutation"
+      ],
+      "passed": true,
+      "sanitized_stdout": "Actual reviewed static replacement: real changed GLB, stable instance transform/ID/color/shadow/collision and other rows; bounds, stale source/candidate, wrong hash/path/unsupported roles refused; exact Undo/Redo, Save and cold native reopen. No reusable bytes changed.",
+      "sanitized_stdout_sha256": "b3a0319d26fdfe4779539b0c22616a3fa3e8199ccd15478acaf29965dff60ad3",
+      "seconds": 0.41
+    },
+    "sdl_vulkan": {
+      "binary_sha256": "6c4d685138e4cf1dc352d63d456dc69907851a05bf8c25811ef802842d0367d8",
+      "cases": [
+        "actual SDL mouse hierarchy selection and unsafe path review refusal",
+        "current and candidate exact hashes displayed; actual staged mesh geometry changed with ready viewport",
+        "Edit Undo/Redo and File Save Recipe, cold reopen exact placement",
+        "complete fixture inventory unchanged except explicit saved Recipe"
+      ],
+      "passed": true,
+      "sanitized_stdout": "Actual static revision SDL/Vulkan: hierarchy selected, unsafe refused, exact old/new hashes, staged Apply, real changed geometry, Undo/Redo, Save Recipe and cold reopen, stable instance and other assets. No art approval.",
+      "sanitized_stdout_sha256": "522e92fa3a709f2755a2d6ee90f6a3134d12574b6d76d7112e842ca94551f0d9",
+      "seconds": 2.99
+    }
+  },
+  "version": 1
+}
