@@ -1823,6 +1823,7 @@ add_test(NAME fate_native_jolt_garment_cpu COMMAND fate_native_jolt_garment_test
 
 include(cmake/static_actor_ground_test.cmake)
 include(cmake/original_skin_gate_test.cmake)
+include(cmake/reviewed_rolling_sole_verifier_test.cmake)
 
 # All platform-specific targets and link edges have now been declared.
 include(cmake/runtime_authoring_boundary.cmake)
