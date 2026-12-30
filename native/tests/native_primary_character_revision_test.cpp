@@ -50,6 +50,15 @@ int main(int argc,char** argv){
         Write(recipe,recipe_bytes+" ");rejected=edit.ReplaceReviewedPrimaryCharacter(*current,*review,error);
         Write(recipe,recipe_bytes);Need(!rejected,"Stale Recipe admitted");check_unchanged();
         Need(!edit.ReviewPrimaryCharacterRevision("../outside.asset.json",error),"Unsafe path admitted");
+        for(const auto& negative:{"negative-model-owner/character.asset.json","negative-expression-owner/character.asset.json"}){
+            auto r=edit.ReviewPrimaryCharacterRevision(fs::u8path(negative),error);Need(bool(r),error);
+            auto candidate_doc=olddoc;candidate_doc["character"]["asset_manifest"]=negative;NativeProjectSource captured;
+            auto name=project.u8string();
+            auto valid_loader=ValidateNativeProjectDescriptor(reinterpret_cast<const char*>(name.c_str()),candidate_doc.dump(2)+'\n',error,captured);
+            Need(bool(valid_loader),"Private negative must pass generic native loader before compatibility guard: "+error);
+            Need(!edit.ReplaceReviewedPrimaryCharacter(*current,*r,error),"Native semantic role/owner compatibility guard admitted altered model");
+            check_unchanged();
+        }
         auto selected=edit.ReplaceReviewedPrimaryCharacter(*current,*review,error);Need(bool(selected),error);
         auto expected=olddoc;expected["character"]["asset_manifest"]=review->manifest.generic_string();
         Need(J::parse(ReadNativeSourceFile(project))==expected&&ReadNativeSourceFile(recipe)==recipe_bytes,"Unexpected descriptor links changed");
@@ -69,7 +78,7 @@ int main(int argc,char** argv){
         auto name=project.u8string();auto catalogedit=NativeEditSession::Open(reinterpret_cast<const char*>(name.c_str()),error);
         Need(!catalogedit||!catalogedit->CurrentPrimaryCharacterRevision(error),"Unreviewed active Cook catalog admitted");
         Write(project,expected.dump(2)+'\n');
-        std::cout<<"Actual reviewed primary revision Apply, cold reopen, reverse Undo, cold reopen, Redo, cold reopen; exact unrelated links and 10 rejection cases passed. No art approval.\n";
+        std::cout<<"Actual reviewed primary revision Apply, cold reopen, reverse Undo, cold reopen, Redo, cold reopen; exact unrelated links and 12 rejection cases passed. No art approval.\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
