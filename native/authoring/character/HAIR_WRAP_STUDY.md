@@ -288,3 +288,26 @@ the natural flowing side-parted heroine target, and neither the L03 nor
 L04 source should be accepted as final art. No original asset is replaced,
 no physical template or production character is signed by this review.
 Raw images remain private; the review was not an invented preview.
+
+### Exact native-contact export root and adjacency map
+
+For separately approved technical composition, do not transfer old numeric
+mesh IDs or weld seams by approximate position. Run the existing contact-
+bound UV correspondence replay, then exact artist-root/adjacency map:
+
+```
+blender -b --python prove_original_hair_wrap_uv0.py -- "$STUDY" "$UV_PROOF"
+blender -b --python export_original_hair_wrap_contact_map.py -- "$STUDY" "$UV_PROOF" "$CONTACT_MAP"
+```
+
+Actual L04 applied source: 53 explicitly selected inner cap-root vertices
+map to 59 actual exported UV-split vertices, and all 3,938 GLB vertices
+map uniquely to 3,554 authored source vertices. The exact 7,104 oriented
+triangle correspondence, canonical material/node, export stream and signed
+contact-bound artifact digests replayed. The contact-bound UV proof SHA
+`b8e43ff00c12126b880b1de4193203ab09cbf271cb7485280199248f506dfdfb`,
+contact map SHA
+`fa058038cde2a308c640cbef4bc172ab2f43f76bf0cc92ed6968ce79e7d10bc3`.
+This provides exact source adjacency across exported UV seams and actual
+root selection for a subsequent independent native pose audit; it is
+not itself a native pose or product quality gate, nor a signed asset.
