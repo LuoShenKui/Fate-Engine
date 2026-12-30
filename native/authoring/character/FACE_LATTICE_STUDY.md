@@ -140,3 +140,29 @@ blender -b -t 1 --python review_original_v3_face_lattice.py -- "$A02" "$DCC_REVI
 
 Actual DCC review and any subsequent native visual acceptance remain
 separate. No signed character or default replacement.
+
+### A02 actual unoccluded DCC visual review — anatomical study only
+
+Actual Blender 4.3.2 Cycles CPU rendered original and artist lattice
+from the same imported editable scene, 3+3 420×420 frames, same neutral
+pose and exact orthographic front/45°/profile camera matrices. The three
+actual Blender Lattice modifiers are toggled off/on; hair and cloth
+are deliberately hidden so the original anatomical contour is visible.
+This is a true DCC geometry comparison, **not Fate native NPR imagery**.
+All six raw images independently verified by receipt SHA; input editable
+source and canonical GLB hashes remained unchanged. Actual private DCC
+review receipt SHA
+`c6288354d7b89334215c3ed7780c947786f95df4e1b76d612945ec91c6f50f71`.
+
+The actual front and oblique aperture width/height are visibly reduced,
+less round, and nose/lip projection modestly stronger. Eye/brow angles
+risk a permanently stern expression; original iris paint remains too
+large/bright. The protected lower cap is now mechanically correct, but
+actual side-view chin continues to recede and jaw is still angular and
+pointed. This is not coherent enough to meet the mature anime reference,
+so **reject final art**. Preserve A02 as a verified artist-editable
+orbital/neck boundary technical study only; no signing/default or
+production approval. A truly coherent chin projection requires the
+head-neck attachment and its anatomy to be designed together, rather
+than lowering this strict contact gate or progressively excluding old
+cap points. Raw actual images and original user reference stay private.
