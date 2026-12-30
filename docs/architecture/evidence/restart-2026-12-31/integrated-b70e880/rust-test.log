@@ -1,0 +1,68 @@
+   Compiling door_core v0.1.0 (<build-workspace>/repo/runtime/door_core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.26s
+     Running unittests src/lib.rs (rust-test/debug/deps/door_core-73ae15e4d7cd3551)
+
+running 18 tests
+test tests::door_runtime_stability_soak_entry ... ignored, long-running soak entry, run explicitly in nightly
+test tests::engine_defaults_cover_gravity_and_three_cameras ... ok
+test tests::ladder_runtime_interact_and_validate_work ... ok
+test tests::lifecycle_entrypoints_and_required_events_exist ... ok
+test tests::low_freq_tick_event_can_be_triggered ... ok
+test tests::partition_switch_round_trip_keeps_door_state ... ok
+test tests::trigger_zone_runtime_interact_and_validate_work ... ok
+test tests::validate_and_on_validate_share_the_same_path ... ok
+test tests::validate_json_returns_structured_issues ... ok
+test tests::validate_reports_error_and_warning_levels ... ok
+test tests::interact_envelope_adapter_rejects_invalid_protocol_version ... ok
+test tests::door_scene_acceptance_flow_cover_trigger_lock_and_collision ... ok
+test tests::interact_and_lock_flow_matches_cpp_demo ... ok
+test tests::interact_envelope_adapter_rejects_missing_actor_id ... ok
+test tests::interact_envelope_adapter_rejects_invalid_type ... ok
+test tests::interact_envelope_adapter_round_trip ... ok
+test tests::interaction_events_and_validator_levels_are_covered ... ok
+test tests::door_runtime_stability_smoke_10k_ticks ... ok
+
+test result: ok. 17 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/bin/fate_world_kernel.rs (rust-test/debug/deps/fate_world_kernel-4bf5a5e8936471a2)
+
+running 4 tests
+test tests::door_only_snapshot_is_legacy_v1_exact_without_trigger_field ... ok
+test tests::initialized_recipe_can_have_no_door_bricks ... ok
+test tests::trigger_edges_are_authoritative_ordered_and_restore_exact_layout ... ok
+test tests::bound_actions_use_existing_door_interact_and_restore_without_retrigger ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/soak_runner.rs (rust-test/debug/deps/soak_runner-53212995cdbb28ba)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/module_layout.rs (rust-test/debug/deps/module_layout-d2f0dd39aabdaf55)
+
+running 1 test
+test module_split_surfaces_stable_runtime_entrypoints ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/runtime_core_foundation.rs (rust-test/debug/deps/runtime_core_foundation-a301e9b4299a75fa)
+
+running 8 tests
+test agent_mind_fate_state_and_task_records_are_serializable_runtime_contracts ... ok
+test dialogue_turns_are_deterministic_and_update_fate_and_tasks ... ok
+test disabled_runtime_ai_provider_never_emits_intents ... ok
+test local_runtime_ai_provider_emits_intent_but_world_changes_only_after_resolution ... ok
+test runtime_ai_feature_flag_can_be_disabled_without_breaking_world_tick ... ok
+test disabled_ai_still_runs_dialogue_in_rules_mode ... ok
+test runtime_host_bridge_supports_tick_signals_intents_events_and_snapshot_import_export ... ok
+test world_snapshot_round_trip_is_deterministic_for_same_seed_and_commands ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests door_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

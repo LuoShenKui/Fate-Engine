@@ -1,0 +1,183 @@
+Test project <build-workspace>/build
+      Start  92: fate_native_original_dcc_physical_cook
+ 1/54 Test  #92: fate_native_original_dcc_physical_cook ...................   Passed  128.52 sec
+      Start 150: fate_native_vulkan_character_occluder_depth
+      Start 141: fate_native_vulkan_ramp_normal_guide
+ 2/54 Test #141: fate_native_vulkan_ramp_normal_guide .....................   Passed   13.20 sec
+      Start 152: fate_native_vulkan_owned_pair_stereo
+ 3/54 Test #152: fate_native_vulkan_owned_pair_stereo .....................   Passed   12.87 sec
+      Start 142: fate_native_ramp_normal_guide_authoring
+ 4/54 Test #142: fate_native_ramp_normal_guide_authoring ..................   Passed    3.31 sec
+      Start 120: fate_native_editor_export
+ 5/54 Test #150: fate_native_vulkan_character_occluder_depth ..............   Passed   32.99 sec
+      Start 151: fate_native_vulkan_actor_pair_occlusion
+ 6/54 Test #120: fate_native_editor_export ................................   Passed    6.66 sec
+      Start 139: fate_native_vulkan_motion_smear
+ 7/54 Test #151: fate_native_vulkan_actor_pair_occlusion ..................   Passed    5.09 sec
+      Start 220: fate_native_vulkan_trigger_zone_editor
+ 8/54 Test #139: fate_native_vulkan_motion_smear ..........................   Passed    2.72 sec
+      Start 140: fate_native_vulkan_sprint_ribbon
+ 9/54 Test #140: fate_native_vulkan_sprint_ribbon .........................   Passed    2.41 sec
+      Start 217: fate_native_vulkan_trigger_zone_compose
+10/54 Test #217: fate_native_vulkan_trigger_zone_compose ..................   Passed    2.43 sec
+      Start 115: fate_native_vulkan_editor_scene_character_authoring
+11/54 Test #220: fate_native_vulkan_trigger_zone_editor ...................   Passed    6.07 sec
+      Start   1: fate_native_runtime_authoring_boundary
+12/54 Test #115: fate_native_vulkan_editor_scene_character_authoring ......   Passed    2.60 sec
+      Start 214: fate_native_player_boundary
+13/54 Test   #1: fate_native_runtime_authoring_boundary ...................   Passed    2.85 sec
+      Start 128: fate_native_vulkan_editor_bind_character
+14/54 Test #128: fate_native_vulkan_editor_bind_character .................   Passed    0.67 sec
+      Start  19: fate_native_vulkan_offscreen
+15/54 Test  #19: fate_native_vulkan_offscreen .............................   Passed    0.23 sec
+      Start  89: fate_native_original_authored_expression
+16/54 Test #214: fate_native_player_boundary ..............................   Passed    1.94 sec
+      Start 114: fate_native_vulkan_editor_workspace
+17/54 Test  #89: fate_native_original_authored_expression .................   Passed    0.32 sec
+      Start  97: fate_native_artist_pigment_resource_assembly
+18/54 Test #114: fate_native_vulkan_editor_workspace ......................   Passed    0.53 sec
+      Start 215: fate_native_player_headless
+19/54 Test  #97: fate_native_artist_pigment_resource_assembly .............   Passed    0.47 sec
+      Start  59: fate_native_character_pair_physics
+20/54 Test  #59: fate_native_character_pair_physics .......................   Passed    0.39 sec
+      Start  98: fate_native_artist_pigment_synthetic_signed_loader
+21/54 Test #215: fate_native_player_headless ..............................   Passed    0.45 sec
+      Start 216: fate_native_trigger_zone_compose
+22/54 Test  #98: fate_native_artist_pigment_synthetic_signed_loader .......   Passed    0.12 sec
+      Start  20: fate_native_vulkan_viewport_target
+23/54 Test  #20: fate_native_vulkan_viewport_target .......................   Passed    0.06 sec
+      Start  93: fate_native_peer_expression_integration
+24/54 Test  #93: fate_native_peer_expression_integration ..................   Passed    0.09 sec
+      Start  94: fate_native_reserved_expression_camera
+25/54 Test  #94: fate_native_reserved_expression_camera ...................   Passed    0.14 sec
+      Start 218: fate_native_trigger_zone_editor
+26/54 Test #216: fate_native_trigger_zone_compose .........................   Passed    0.37 sec
+      Start  60: fate_native_navigator_owner
+27/54 Test  #60: fate_native_navigator_owner ..............................   Passed    0.07 sec
+      Start  61: fate_native_actor_frame_inputs
+28/54 Test #218: fate_native_trigger_zone_editor ..........................   Passed    0.11 sec
+      Start  11: fate_native_world_kernel
+29/54 Test  #61: fate_native_actor_frame_inputs ...........................   Passed    0.06 sec
+      Start  10: fate_native_project_load
+30/54 Test  #10: fate_native_project_load .................................   Passed    0.01 sec
+      Start 213: fate_native_player_world
+31/54 Test  #11: fate_native_world_kernel .................................   Passed    0.03 sec
+      Start   7: fate_native_glb_import
+32/54 Test   #7: fate_native_glb_import ...................................   Passed    0.01 sec
+      Start 208: fate_native_static_actor_ground_cpu
+33/54 Test #208: fate_native_static_actor_ground_cpu ......................   Passed    0.01 sec
+      Start 205: fate_native_original_physical_cloth_reject_nonphysical
+34/54 Test #213: fate_native_player_world .................................   Passed    0.03 sec
+      Start  71: fate_native_spring_yaw_wrap
+35/54 Test #205: fate_native_original_physical_cloth_reject_nonphysical ...   Passed    0.01 sec
+36/54 Test  #71: fate_native_spring_yaw_wrap ..............................   Passed    0.01 sec
+      Start  90: fate_native_original_dcc_head_bridge
+37/54 Test  #90: fate_native_original_dcc_head_bridge .....................   Passed   34.32 sec
+      Start  33: fate_native_real_scene_actor_reload
+38/54 Test  #33: fate_native_real_scene_actor_reload ......................   Passed   13.83 sec
+      Start 210: fate_native_static_actor_ground_editor_ui
+39/54 Test #210: fate_native_static_actor_ground_editor_ui ................   Passed    7.42 sec
+      Start  91: fate_native_original_dcc_base_color
+40/54 Test  #91: fate_native_original_dcc_base_color ......................   Passed    7.66 sec
+      Start 211: fate_native_original_skin_geometry_known_rejections
+41/54 Test #211: fate_native_original_skin_geometry_known_rejections ......   Passed    6.97 sec
+      Start 204: fate_native_original_physical_cloth_keyed_ownership
+42/54 Test #204: fate_native_original_physical_cloth_keyed_ownership ......   Passed    2.93 sec
+      Start 209: fate_native_static_actor_ground_real
+43/54 Test #209: fate_native_static_actor_ground_real .....................   Passed    3.34 sec
+      Start 203: fate_native_original_physical_cloth_project
+44/54 Test #203: fate_native_original_physical_cloth_project ..............   Passed    3.61 sec
+      Start  32: fate_native_studio_project_bundle
+45/54 Test  #32: fate_native_studio_project_bundle ........................   Passed    0.71 sec
+      Start  36: fate_native_project_readonly
+      Start 212: fate_native_player_project
+46/54 Test  #36: fate_native_project_readonly .............................   Passed    0.01 sec
+      Start  55: fate_native_character_ramp_guide
+47/54 Test #212: fate_native_player_project ...............................   Passed    0.01 sec
+      Start 106: fate_native_actor_motion_registry
+48/54 Test  #55: fate_native_character_ramp_guide .........................   Passed    0.00 sec
+      Start 107: fate_native_render_actor_slots
+49/54 Test #106: fate_native_actor_motion_registry ........................   Passed    0.01 sec
+      Start 219: fate_native_vulkan_trigger_door_actions
+50/54 Test #107: fate_native_render_actor_slots ...........................   Passed    0.00 sec
+      Start 221: fate_native_vulkan_trigger_door_action_ui
+51/54 Test #219: fate_native_vulkan_trigger_door_actions ..................***Failed    3.29 sec
+Explicit Door ID draft/rename/Undo/Redo with no-write duplicate and referenced rejection, stable Door binding, link-only Apply/Undo/Redo, signed Save and cold reopen, five invalid graph rejections PASS
+Fate bundle verified 10 file hashes and the exact project dependency closure.
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).
+Brick fate.door.basic@0.1.1 locked=true
+Brick fate.door.basic@0.1.1 locked=false
+Brick fate.trigger_zone.basic@0.1.0
+Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+Staged 10 verified entries; project=project/native/fixtures/navigation.project.json
+Fate bundle verified 10 file hashes and the exact project dependency closure.
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).
+Brick fate.door.basic@0.1.1 locked=true
+Brick fate.door.basic@0.1.1 locked=false
+Brick fate.trigger_zone.basic@0.1.0
+Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+Fate Native Room GPU bootstrap started.
+Actual renderer: Vulkan
+Vulkan offscreen rendering; no desktop swap chain.
+Fate Anime Ramp profile: fate.anime.programmable-cel
+NativeParallelActorPrepare,serial
+NativeTriggerZone,zone_ui,enter,0
+NativeTriggerDoorAction,zone_ui,OnEnter,side_door,OnUsed
+NativeTriggerZone,zone_ui,leave,0
+NativeTriggerDoorAction,zone_ui,OnLeave,side_door,OnDenied
+Open-door character probe failed: feet y=0.275624, z=1.95
+Door state, collision, or GPU pose synchronization failed.
+Traceback (most recent call last):
+  File "<build-workspace>/repo/native/tests/native_trigger_zone_editor_fixture.py", line 48, in <module>
+    log=invoke(packaged,"--smoke-bundle-headless")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<build-workspace>/repo/native/tests/native_trigger_zone_editor_fixture.py", line 18, in invoke
+    assert result.returncode==0,(args,result.returncode,result.stdout,result.stderr)
+           ^^^^^^^^^^^^^^^^^^^^
+AssertionError: ((PosixPath('<build-workspace>/scratch/fate-trigger-editor-qhfqfffg/relocated bound game/bin/fate_native_room'), '--smoke-bundle-headless'), 1, 'Fate bundle verified 10 file hashes and the exact project dependency closure.\nFate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).\nBrick fate.door.basic@0.1.1 locked=true\nBrick fate.door.basic@0.1.1 locked=false\nBrick fate.trigger_zone.basic@0.1.0\nRust World Kernel verified denial, unlock, interaction, and snapshot replay.\nFate Native Room GPU bootstrap started.\nActual renderer: Vulkan\nVulkan offscreen rendering; no desktop swap chain.\nFate Anime Ramp profile: fate.anime.programmable-cel\nNativeParallelActorPrepare,serial\nNativeTriggerZone,zone_ui,enter,0\nNativeTriggerDoorAction,zone_ui,OnEnter,side_door,OnUsed\nNativeTriggerZone,zone_ui,leave,0\nNativeTriggerDoorAction,zone_ui,OnLeave,side_door,OnDenied\n', 'Open-door character probe failed: feet y=0.275624, z=1.95\nDoor state, collision, or GPU pose synchronization failed.\n')
+
+52/54 Test #221: fate_native_vulkan_trigger_door_action_ui ................***Failed    6.38 sec
+Actual SDL/ImGui install, add draft, typed ID/center/extents, wireframe, Apply, toggle, Undo/Redo, remove, Save, cold reopen and EditorExport PASS
+Fate bundle verified 10 file hashes and the exact project dependency closure.
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).
+Brick fate.door.basic@0.1.1 locked=true
+Brick fate.door.basic@0.1.1 locked=false
+Brick fate.trigger_zone.basic@0.1.0
+Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+Fate Native Room GPU bootstrap started.
+Actual renderer: Vulkan
+Vulkan offscreen rendering; no desktop swap chain.
+Fate Anime Ramp profile: fate.anime.programmable-cel
+NativeParallelActorPrepare,serial
+NativeTriggerZone,zone_ui,enter,0
+NativeTriggerDoorAction,zone_ui,OnEnter,side_door,OnUsed
+NativeTriggerZone,zone_ui,leave,0
+NativeTriggerDoorAction,zone_ui,OnLeave,side_door,OnDenied
+Open-door character probe failed: feet y=0.275624, z=1.95
+Door state, collision, or GPU pose synchronization failed.
+Traceback (most recent call last):
+  File "<build-workspace>/repo/native/tests/native_trigger_zone_editor_fixture.py", line 48, in <module>
+    log=invoke(packaged,"--smoke-bundle-headless")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<build-workspace>/repo/native/tests/native_trigger_zone_editor_fixture.py", line 18, in invoke
+    assert result.returncode==0,(args,result.returncode,result.stdout,result.stderr)
+           ^^^^^^^^^^^^^^^^^^^^
+AssertionError: ((PosixPath('<build-workspace>/scratch/fate-trigger-editor-118cb6hn/relocated bound game/bin/fate_native_room'), '--smoke-bundle-headless'), 1, 'Fate bundle verified 10 file hashes and the exact project dependency closure.\nFate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).\nBrick fate.door.basic@0.1.1 locked=true\nBrick fate.door.basic@0.1.1 locked=false\nBrick fate.trigger_zone.basic@0.1.0\nRust World Kernel verified denial, unlock, interaction, and snapshot replay.\nFate Native Room GPU bootstrap started.\nActual renderer: Vulkan\nVulkan offscreen rendering; no desktop swap chain.\nFate Anime Ramp profile: fate.anime.programmable-cel\nNativeParallelActorPrepare,serial\nNativeTriggerZone,zone_ui,enter,0\nNativeTriggerDoorAction,zone_ui,OnEnter,side_door,OnUsed\nNativeTriggerZone,zone_ui,leave,0\nNativeTriggerDoorAction,zone_ui,OnLeave,side_door,OnDenied\n', 'Open-door character probe failed: feet y=0.275624, z=1.95\nDoor state, collision, or GPU pose synchronization failed.\n')
+
+      Start  34: fate_native_original_body_v02_endpoints
+53/54 Test  #34: fate_native_original_body_v02_endpoints ..................   Passed    1.34 sec
+      Start  35: fate_native_original_body_v03_contact
+54/54 Test  #35: fate_native_original_body_v03_contact ....................   Passed    0.90 sec
+
+96% tests passed, 2 tests failed out of 54
+
+Label Time Summary:
+graphics            =  99.40 sec*proc (17 tests)
+original_creator    =  38.83 sec*proc (8 tests)
+
+Total Test time (real) = 267.66 sec
+
+The following tests FAILED:
+	219 - fate_native_vulkan_trigger_door_actions (Failed)  graphics
+	221 - fate_native_vulkan_trigger_door_action_ui (Failed) graphics
+Errors while running CTest
