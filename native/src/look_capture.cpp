@@ -152,7 +152,7 @@ bool CaptureNprStages(const NativeProject& project,SceneRenderer& renderer,Scene
     struct Stage {Kind kind;const char* id;bool configured,color_only;const char* scope;};
     const auto actor_key=profile->IndependentActorKeyLight();
     const std::array stages{
-        Stage{Kind::Eye,"eye-detail",profile->eye,true,"Only Eye material detail; authored transparency unchanged"},
+        Stage{Kind::Eye,"eye-detail",profile->eye,false,"Only eligible textured blended Eye catchlight; its authored overlay RGB and local alpha response, opaque geometry unchanged"},
         Stage{Kind::Hair,"hair-detail",profile->hair,true,"Only Hair material detail; alpha-tested geometry unchanged"},
         Stage{Kind::Face,"face-detail",profile->face,true,"Only Face material detail/field, independent Face key retained"},
         Stage{Kind::Reveal,"face-layer-reveal",renderer.SupportsCharacterFaceLayerPreview(),false,

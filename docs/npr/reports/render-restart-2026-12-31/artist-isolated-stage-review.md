@@ -32,9 +32,12 @@ actual sRGB PNG digests, changed RGB/alpha pixel counts, maximum
 8-bit linear RGB delta and inclusive changed RGB bounding box in
 PNG top-left convention.
 
-- Eye material detail; Hair material detail; Face field/detail:
-  individual existing production controls (color-only, so alpha
-  must be unchanged).
+- Eye material detail: existing explicitly eligible textured blended
+  catchlight overlay. The shader intentionally changes overlay RGB
+  and local alpha response, so the final RGBA changes are measured
+  rather than mislabeled color-only. Opaque eye geometry is ineligible.
+  Hair material detail and Face field/detail: individual existing
+  color-only controls, alpha must remain unchanged.
 - Face-layer reveal: existing actual stencil/depth-gated reveal
   switch, not blanket removal of ordinary transparency.
 - Actor outline: only actor outline hull/coverage skipped, using

@@ -1216,6 +1216,15 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 set_tests_properties(fate_native_vulkan_window_tagged_view_ownership PROPERTIES TIMEOUT 120 LABELS graphics)
             endif()
         endif()
+        set(FATE_NATIVE_NPR_HAIR_DIAGNOSTIC_GUIDE "" CACHE FILEPATH "Explicit unsigned F02 technical HairBase scalar guide (not production asset)")
+        if(FATE_NATIVE_NPR_STAGE_PROJECT AND FATE_NATIVE_NPR_WINDOW_TAGGED_PROJECT AND FATE_NATIVE_NPR_HAIR_DIAGNOSTIC_GUIDE)
+            add_executable(fate_native_artist_detail_technical_test tests/native_artist_detail_technical_test.cpp)
+            target_link_libraries(fate_native_artist_detail_technical_test PRIVATE fate_native_scene_renderer fate_native_project picosha2)
+            add_test(NAME fate_native_vulkan_artist_detail_technical
+                COMMAND fate_native_artist_detail_technical_test "${FATE_NATIVE_NPR_STAGE_PROJECT}"
+                    "${FATE_NATIVE_NPR_HAIR_DIAGNOSTIC_GUIDE}" "${FATE_NATIVE_NPR_WINDOW_TAGGED_PROJECT}")
+            set_tests_properties(fate_native_vulkan_artist_detail_technical PROPERTIES TIMEOUT 120 LABELS graphics)
+        endif()
         fate_native_shader_header(depth_probe "fs_npr_depth_probe"
             "${FATE_NATIVE_SHADER_SOURCE_DIR}/fs_npr_depth_probe.sc" "${FATE_NATIVE_SHADER_VARYING}")
         add_executable(fate_native_npr_occluder_depth_test tests/native_npr_occluder_depth_test.cpp ${depth_probe})
