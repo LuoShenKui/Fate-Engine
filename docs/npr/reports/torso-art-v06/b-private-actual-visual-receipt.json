@@ -1,0 +1,22 @@
+{
+  "scope": "actual same-camera original and V06b rejected separate blouse plus independently sculpted shoulder, neutral front/quarter/profile close and selected real fullrun key fullbody; Blender Workbench clay; no native or artistic acceptance",
+  "source_private_candidate_sha256": "8390753f35d8a6e4b5718fbca27eceaf6ff1d50d00841bb654a2a7be6d0ef990",
+  "actual_images_sha256": {
+    "original-neutral-front.png": "d8e4af55021696dafc9a51db05ddac001d355fcb0d06aac1d59e89264d9545b0",
+    "original-neutral-quarter.png": "9fc9e878f5c185c19a70befe8550986dfb8b2cd3b7bad8ed5720499415c973a8",
+    "original-neutral-profile.png": "ce321b157708bf39c611851534dcf986d58563b160c7ebe64c80700c3800426d",
+    "blouse-neutral-front.png": "a7ea5037e8dc6e0a3dea768901b6c96a4af64965f61d46055bcf5d1258a4f7d8",
+    "blouse-neutral-quarter.png": "ff6a5b34853fa7d6656f7859664f7a0b82334adeafdd76cb3fa53975d5822a76",
+    "blouse-neutral-profile.png": "4ce938437edb68ed6bac43182a116ba99b3baf6833f9feb076af83ed879677d7",
+    "original-run-front.png": "a226aacbbc3e0efe95d2c6ce5c6ee744c3ba037e1a676c5921d9ed12ddf8b77a",
+    "original-run-quarter.png": "70af8d16c5e56d06790382398505bebb8ee8d595ece2d2150916e6644c08ecd1",
+    "original-run-profile.png": "a35ddf73e18b485fff97f45e437ecde4a1733dff5b20623c8b07aa5bd93b7186",
+    "blouse-run-front.png": "76079fedd0ae74560d193220d90752a4ab16cf6412c4f0a64d3389cf0180a0c2",
+    "blouse-run-quarter.png": "84a75254a76631712863298fd552cbb041aa5fe67dd2756e27ab0c63ecf89b1d",
+    "blouse-run-profile.png": "fe944ac433d3d2a88269a7999d34c9203061d8fe3db6e50a3eb80f6f6697f465",
+    "original-neutral-shoulder-only-front.png": "95149a29c76e8ea949b88c853b896a09af61fd56446725f1e021165ae7c06663",
+    "shoulder-only-neutral-shoulder-only-front.png": "4d275e025115a578e94a2d5016cfa70c33427aaacf3a67b85bb1e37ec09a3867"
+  },
+  "source_unchanged": true,
+  "visual_accepted": false
+}
