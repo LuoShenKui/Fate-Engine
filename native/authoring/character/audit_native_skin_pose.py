@@ -88,7 +88,7 @@ def load(path):
     return d
 
 
-def audit(d, adjacency=None):
+def audit(d, adjacency=None, include_all_body=False):
     tris=[tuple(t) for t in d["triangles"]]
     rest=[Vector(p) for p in d["rest_positions"]]
     n=len(tris);flags=d["arm_flags"];regions=d["regions"]
@@ -112,10 +112,11 @@ def audit(d, adjacency=None):
             if adjacency(a,b):excluded+=1;continue
             pairs.add((a,b))
         arms={pair for pair in pairs if any(flags[i] for i in pair)}
-        proper=set()
-        for a,b in arms:
+        checked_crossings=set()
+        for a,b in (pairs if include_all_body else arms):
             if proper_crossing(tuple(pos[i] for i in tris[a]),tuple(pos[i] for i in tris[b])):
-                proper.add((a,b))
+                checked_crossings.add((a,b))
+        proper=checked_crossings&arms
         inversions={i for i in s["inverted"] if flags[i]}
         low_area={i for i in s["low_area"] if flags[i]}
         degenerate={i for i in s["zero_area"] if flags[i]}
@@ -130,6 +131,14 @@ def audit(d, adjacency=None):
              "min_transported_geometric_arm_normal_dot":s["min_arm_normal_dot"],
              "arm_overlap_regions":categories(arms),"confirmed_penetration_regions":categories(proper),
              "inversion_regions":dict(Counter(regions[i] for i in inversions))}
+        if include_all_body:
+            row.update({"confirmed_all_body_penetration_pairs":len(checked_crossings),
+                        "unconfirmed_touch_or_coplanar_all_body_pairs":len(pairs-checked_crossings),
+                        "inverse_all_body_triangles":len(s["inverted"]),
+                        "low_area_all_body_triangles":len(s["low_area"]),
+                        "degenerate_all_body_triangles":len(s["zero_area"]),
+                        "invalid_transport_all_body_triangles":len(s["invalid_reference"]),
+                        "inverse_nonarm_triangles":len(s["inverted"])-len(inversions)})
         rows.append(row)
         detailed.append((arms,proper,inversions,low_area,degenerate,invalid))
     return rows,detailed,adjacency
@@ -163,12 +172,33 @@ def classify(rows,detail,baseline,regions):
             "samples":rows,"same_phase_differences":diffs}
 
 
+def whole_body_summary(rows,d,baseline=None):
+    hard=("confirmed_all_body_penetration_pairs","inverse_all_body_triangles",
+          "low_area_all_body_triangles","degenerate_all_body_triangles","invalid_transport_all_body_triangles")
+    maxima={key:maximum(rows,key) for key in (*hard,"inverse_nonarm_triangles")}
+    result={"maxima":maxima,"absolute_defect_free":all(maxima[key]==0 for key in hard) and not d["rest_degenerate"]}
+    if baseline is not None:
+        flag=d["arm_flags"]
+        exact=[]
+        new=[]
+        for sample,old in zip(d["samples"],baseline["samples"]):
+            now_ids={i for i in sample["inverted"] if not flag[i]}
+            old_ids={i for i in old["inverted"] if not flag[i]}
+            exact.append(now_ids==old_ids)
+            new.append(len(now_ids-old_ids))
+        result["nonarm_inverse_face_sets_byte_equivalent_all_phases"]=all(exact)
+        result["max_new_nonarm_inverse_faces_same_phase"]=max(new)
+    return result
+
+
 def run(a):
     self_test()
     require(not a.output.exists(),"receipt must be new")
     base=load(a.baseline)
-    rows,details,adj=audit(base)
+    require(not a.require_all_body_valid or a.review_all_body,"strict whole-body option needs --review-all-body")
+    rows,details,adj=audit(base,include_all_body=a.review_all_body)
     variants={"baseline":classify(rows,details,details,base["regions"])}
+    if a.review_all_body:variants["baseline"]["whole_body_diagnostic"]=whole_body_summary(rows,base,base)
     signed={"baseline":{"project_sha256":base["project_sha256"],"motion_sha256":base["signed_move_sha256"]}}
     shared=("character_sha256","material_sha256","primitive","duration_seconds","source_indices",
             "rest_positions","triangles","regions","arm_flags","rest_degenerate")
@@ -177,8 +207,9 @@ def run(a):
         require(all(data[k]==base[k] for k in shared),f"{label}: signed body geometry contract differs")
         require(data["signed_move_sha256"]!=base["signed_move_sha256"],f"{label}: expected distinct signed Move")
         signed[label]={"project_sha256":data["project_sha256"],"motion_sha256":data["signed_move_sha256"]}
-        r,detail,_=audit(data,adj)
+        r,detail,_=audit(data,adj,include_all_body=a.review_all_body)
         variants[label]=classify(r,detail,details,base["regions"])
+        if a.review_all_body:variants[label]["whole_body_diagnostic"]=whole_body_summary(r,data,base)
     result={"actual_signed_character_sha256":base["character_sha256"],"signed_variant_inputs":signed,
             "native_pose_dump_sha256":{name:digest(path) for name,path in
                   (("baseline",a.baseline),("v1",a.v1),("v2",a.v2))},
@@ -198,9 +229,48 @@ def run(a):
     if a.require_absolute_valid:
         require(all(variants[n]["absolute_no_confirmed_arm_geometry_defect"] for n in ("baseline","v1","v2")),
                 "confirmed native arm geometry defect")
+    if a.require_all_body_valid:
+        require(all(variants[n]["whole_body_diagnostic"]["absolute_defect_free"] for n in ("baseline","v1","v2")),
+                "confirmed native full-body geometry defect")
+
+
+def run_single(a):
+    self_test()
+    require(not a.output.exists(),"receipt must be new")
+    d=load(a.dump)
+    rows,details,_=audit(d,include_all_body=True)
+    assessed=classify(rows,details,details,d["regions"])
+    whole=whole_body_summary(rows,d)
+    all_body_max=whole["maxima"]
+    all_body_valid=whole["absolute_defect_free"]
+    result={"actual_signed_character_sha256":d["character_sha256"],
+            "signed_project_sha256":d["project_sha256"],"signed_move_sha256":d["signed_move_sha256"],
+            "native_pose_dump_sha256":digest(a.dump),
+            "source":"actual native Ozz / SkinPosition, 33 pure Move samples (authored key and midpoint)",
+            "body_vertices":len(d["rest_positions"]),"body_triangles":len(d["triangles"]),
+            "arm_influenced_triangles":sum(d["arm_flags"]),"rest_degenerate_triangles":len(d["rest_degenerate"]),
+            "adjacency_weld_tolerance_m":WELD_EPS,"proper_crossing_tolerance_m":CROSS_EPS,
+            "absolute_arm_geometry":assessed,"all_body_diagnostic_maxima":all_body_max,
+            "absolute_all_body_geometry_defect_free":all_body_valid,"artist_approved":False,
+            "scope":"single signed topology body primitive geometry; explicit arm and all-body diagnostic separated; no old topology face-ID comparison"}
+    a.output.write_text(json.dumps(result,indent=2)+"\n")
+    print(json.dumps({"arm":{k:v for k,v in assessed.items() if k not in ("samples","same_phase_differences")},
+                      "all_body_diagnostic_maxima":all_body_max,"absolute_all_body_geometry_defect_free":all_body_valid},indent=2))
+    if a.require_arm_valid:
+        require(assessed["absolute_no_confirmed_arm_geometry_defect"],"confirmed native arm geometry defect")
+    if a.require_all_body_valid:require(all_body_valid,"confirmed native full-body geometry defect")
 
 
 if __name__=="__main__":
+    arguments=sys.argv[sys.argv.index("--")+1:]
+    if arguments and arguments[0]=="--single":
+        parser=argparse.ArgumentParser(description="Absolute native arm geometry gate on a new separately signed topology")
+        parser.add_argument("dump",type=Path)
+        parser.add_argument("output",type=Path)
+        parser.add_argument("--require-arm-valid",action="store_true")
+        parser.add_argument("--require-all-body-valid",action="store_true",help="single-topology strict full-body normal/area/crossing diagnostic")
+        run_single(parser.parse_args(arguments[1:]))
+        sys.exit(0)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline",type=Path)
     parser.add_argument("v1",type=Path)
@@ -209,5 +279,7 @@ if __name__=="__main__":
     parser.add_argument("--require-no-new-defects",action="store_true",
                         help="fail acceptance if either candidate has new confirmed penetration, inversion or degenerate arm geometry")
     parser.add_argument("--require-absolute-valid",action="store_true",help="fail if any variant has an absolute confirmed arm geometry defect")
-    args=parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    parser.add_argument("--review-all-body",action="store_true",help="classify same-topology full body crossings and nonarm orientation separately; default remains arm scope")
+    parser.add_argument("--require-all-body-valid",action="store_true",help="strict all-body same-topology acceptance when --review-all-body is explicit")
+    args=parser.parse_args(arguments)
     run(args)

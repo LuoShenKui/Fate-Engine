@@ -1,0 +1,4 @@
+baseline: PASS confirmed arm geometry scope; penetrations=0, inversions=0, low_area=0
+v1: REJECT confirmed arm geometry scope; penetrations=0, inversions=1, low_area=0
+v2: REJECT confirmed arm geometry scope; penetrations=36, inversions=11, low_area=1
+Known-rejection regression passed; V1/V2 geometry acceptance remains REJECTED.

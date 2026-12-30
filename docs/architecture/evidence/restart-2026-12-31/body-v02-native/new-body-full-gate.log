@@ -1,0 +1,12 @@
+baseline: PASS confirmed arm geometry scope; penetrations=0, inversions=0, low_area=0
+v1: PASS confirmed arm geometry scope; penetrations=0, inversions=0, low_area=0
+v2: PASS confirmed arm geometry scope; penetrations=0, inversions=0, low_area=0
+baseline: REJECT confirmed full body geometry scope; penetrations=0, inversions=6
+v1: REJECT confirmed full body geometry scope; penetrations=0, inversions=6
+v2: REJECT confirmed full body geometry scope; penetrations=0, inversions=6
+Traceback (most recent call last):
+  File "/tmp/fate-restart-snap/native/authoring/character/check_native_skin_acceptance.py", line 84, in <module>
+    require(all([assess_all_body(d,name) for name in names]),"confirmed native full-body geometry defect")
+  File "/tmp/fate-restart-snap/native/authoring/character/check_native_skin_acceptance.py", line 23, in require
+    raise RuntimeError(message)
+RuntimeError: confirmed native full-body geometry defect

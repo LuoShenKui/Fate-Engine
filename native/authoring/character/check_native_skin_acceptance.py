@@ -45,16 +45,31 @@ def assess(receipt, variant):
     return status
 
 
+def assess_all_body(receipt,variant):
+    v=receipt["variants"][variant]
+    hard=("confirmed_all_body_penetration_pairs","inverse_all_body_triangles","low_area_all_body_triangles",
+          "degenerate_all_body_triangles","invalid_transport_all_body_triangles")
+    samples=v["samples"]
+    require(len(samples)==33 and all(all(type(s[k]) is int and s[k]>=0 for k in hard) for s in samples),
+            "explicit whole-body diagnostic is missing or invalid")
+    absolute=all(all(s[k]==0 for k in hard) for s in samples) and receipt["rest_degenerate_triangles"]==0
+    require(v["whole_body_diagnostic"]["absolute_defect_free"]==absolute,"reported full-body verdict inconsistent with samples")
+    print(f"{variant}: {'PASS' if absolute else 'REJECT'} confirmed full body geometry scope; "
+          f"penetrations={max(s[hard[0]] for s in samples)}, inversions={max(s[hard[1]] for s in samples)}")
+    return absolute
+
+
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("receipt",type=Path)
     p.add_argument("--variant",choices=("baseline","v1","v2","all"),default="all")
     p.add_argument("--known-rejected-v1-v2",action="store_true")
+    p.add_argument("--require-all-body-valid",action="store_true",help="also require explicitly captured strict full-body orientation/crossing diagnostic")
     a=p.parse_args()
     d=json.loads(a.receipt.read_text())
     require(d["artist_approved"] is False,"unexpected artistic acceptance")
     if a.known_rejected_v1_v2:
-        require(a.variant=="all","known rejection mode checks all variants")
+        require(a.variant=="all" and not a.require_all_body_valid,"known rejection mode checks only original arm scope")
         require(d["actual_signed_character_sha256"]==
                 "f00f14308bc02bf7640dcd1cba3369457b0bbb964d5d88312bd5d15d785422f1" and
                 {k:v["motion_sha256"] for k,v in d["signed_variant_inputs"].items()}==KNOWN,
@@ -65,3 +80,5 @@ if __name__=="__main__":
     else:
         names=KNOWN if a.variant=="all" else (a.variant,)
         require(all([assess(d,name) for name in names]),"confirmed native arm geometry defect")
+        if a.require_all_body_valid:
+            require(all([assess_all_body(d,name) for name in names]),"confirmed native full-body geometry defect")
