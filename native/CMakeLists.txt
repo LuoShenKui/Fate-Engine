@@ -724,6 +724,13 @@ if(Python3_Interpreter_FOUND)
                 "${FATE_NATIVE_DCC_BLENDER}" "${FATE_NATIVE_TEST_DCC_HEAD_TEMPLATE_BLEND}"
                 "${FATE_NATIVE_TEST_DCC_HEAD_TEMPLATE_GLB}" "$<TARGET_FILE:fate_native_original_dcc_head_bridge_test>")
         set_tests_properties(fate_native_original_dcc_head_bridge PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+        add_executable(fate_native_original_dcc_base_color_test tests/native_original_dcc_base_color_test.cpp)
+        target_link_libraries(fate_native_original_dcc_base_color_test PRIVATE fate_native_project picosha2)
+        add_test(NAME fate_native_original_dcc_base_color
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_original_dcc_base_color_test.py"
+                "${FATE_NATIVE_DCC_BLENDER}" "${FATE_NATIVE_TEST_DCC_HEAD_TEMPLATE_BLEND}"
+                "$<TARGET_FILE:fate_native_original_dcc_base_color_test>")
+        set_tests_properties(fate_native_original_dcc_base_color PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
     elseif(FATE_NATIVE_TEST_DCC_HEAD_TEMPLATE_BLEND OR FATE_NATIVE_TEST_DCC_HEAD_TEMPLATE_GLB)
         message(FATAL_ERROR "DCC head bridge test needs matching Blender and GLB fixtures")
     endif()
