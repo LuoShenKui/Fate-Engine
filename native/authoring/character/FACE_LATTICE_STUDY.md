@@ -166,3 +166,57 @@ production approval. A truly coherent chin projection requires the
 head-neck attachment and its anatomy to be designed together, rather
 than lowering this strict contact gate or progressively excluding old
 cap points. Raw actual images and original user reference stay private.
+
+## A03 separate coordinated anatomical profile study — source pending
+
+The actual A02 side view established that the protected isolated lower
+cap could not create coherent anterior chin support. Do not simply
+extend that cage or regenerate a head. Instead independently inspect
+the real original three attachment roles before art editing:
+
+- Original actual head↔neck contacts across 16 identity/smile endpoint
+  combinations: 79–84 actual pairs, 61 head / 33 neck source vertices,
+  measured original joint triangle zone x −.0433…+.0431m, z up
+  1.423–1.4575m, front/back depth −.013…+.039m.
+- Existing actual neck↔BaseBody 116 old contact pairs involve original
+  neck triangles at z 1.423–1.452m and body triangles at **z 1.395,
+  1.425 and 1.429m**. Source body-side contact corners include 11 at
+  1.395m, so a constant neck translation would not preserve those
+  spanning support triangles. Original collar/vest/bow no neck pairs.
+- Exactly 97 actual BaseBody source vertices are above z 1.414m: top
+  1.425m ring and 1.429m center. All three actual body identity target
+  vertical deltas are zero for all 1.395/1.425/1.429 rings. Therefore
+  a shared affine support can preserve original attached triangles
+  without moving any body vertex below the upper neck seam.
+
+The separate profile-only `face_lattice_v3_a03_coordinated_anatomy.json`
+contains two actual editable Blender control volumes. `NeckJawSupport`
+uses an explicit shared forward shear through the measured attached
+head/neck/top-body support: zero at z 1.395m, linear slope −.24m/m
+through z 1.470m, then taper; all actual attachment triangles lie in
+its affine core. This moves actual head and neck plus **only** the
+existing 97 source top body neck vertices together. `JawLipContour`
+is a separate upper anterior jaw/lip/nose cage above attached region,
+controlling excessive upper-forward bulge, narrower lateral jaw and
+lip/nose projection. The real source A01/A02 orbital/brow geometry
+controls remain separate and are deliberately not activated in this
+profile study. Iris paint/UV is separate, no reference pixels used.
+
+Actual DCC must confirm lower original neck support (z≤1.395) and
+all source body rows below z1.414 have zero authored displacement;
+canonical output then retains their exact POSITION/NORMAL/all genuine
+body morph rows. Original full body topology/UV/skin/morph names and
+all attachments/materials/images/rig/v3 expression bindings retained.
+This is explicitly a new original upper-body-neck semantic revision;
+prior dynamic body/V03/V04b evidence does not automatically transfer.
+No shoulder/arm/apparel/hair edits, no composition with independent
+blouse/body art work until separately accepted.
+
+Independent actual audit must preserve all old head↔neck AND neck↔body
+triangle contact pairs (pair digests recorded, zero lost or new),
+including actual 243 face identity/expression combinations, 9 extra
+body identity endpoint/midpoint cases and neck/body vs retained
+vest/collar/bow/hair intersections. Old strict eyelid coverage/depth,
+no new self/orientation and full original unchanged non-target data
+remain exact. Any actual failure rejects source study. Actual profile
+DCC first; no native candidate or art acceptance until credible result.

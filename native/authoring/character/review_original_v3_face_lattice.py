@@ -13,15 +13,17 @@ r=json.loads((study/'study-receipt.json').read_text());contact=json.loads((study
 need(contact['full_face_gate'] and contact['candidate_glb_sha256']==r['candidate_glb_sha256']==sha(glb)and r['editable_blend_sha256']==sha(blend)and not r['signed_runtime'],'Exact independent contact-passed artist DCC input required')
 need(not out.exists()and out.parent.is_dir()and not out.resolve().is_relative_to(study.resolve()),'Choose separate fresh review output')
 bpy.ops.wm.open_mainfile(filepath=str(blend),use_scripts=False)
-roles=set(r['original_named_face_regions'])|{'Fate_Neck_Interface_v01','Fate_Ear_L','Fate_Ear_R','Fate_Ear_Fold_L','Fate_Ear_Fold_R'};mods=[]
+roles=set(r['original_named_face_regions'])|{'Fate_Head_Base_v01','Fate_MouthLine','Fate_NoseInterior','Fate_Neck_Interface_v01','Fate_Ear_L','Fate_Ear_R','Fate_Ear_Fold_L','Fate_Ear_Fold_R'}
+for side in ('L','R'):roles|={f'Fate_{p}_{side}'for p in ('Brow','Eye_Surface','UpperLid','LowerLid','EyelidSkin_Upper','EyelidSkin_Lower')}
+mods=[];count=r.get('artist_lattice_count',3)
 for o in bpy.context.scene.objects:
     if o.type!='MESH':continue
-    o.hide_render=o.name not in roles
+    o.hide_render=o.name not in roles or o.name=='Fate_BaseBody_v01'
     if o.data.shape_keys:
         for k in o.data.shape_keys.key_blocks:k.value=0.
     if o.name in r['original_named_face_regions']:
-        m=[q for q in o.modifiers if q.type=='LATTICE'and q.object and q.object.name.startswith('ART_')];need(len(m)==3,'Expected actual three artist lattices on '+o.name);mods.extend(m)
-need(len(mods)==3*len(r['original_named_face_regions']),'Incomplete original DCC region cage inventory')
+        m=[q for q in o.modifiers if q.type=='LATTICE'and q.object and q.object.name.startswith('ART_')];need(len(m)==count,'Expected actual artist lattice inventory on '+o.name);mods.extend(m)
+need(len(mods)==count*len(r['original_named_face_regions']),'Incomplete original DCC region cage inventory')
 sc=bpy.context.scene;sc.render.engine='CYCLES';sc.cycles.device='CPU';sc.cycles.samples=8;sc.cycles.use_denoising=False;sc.render.resolution_x=sc.render.resolution_y=420;sc.render.resolution_percentage=100;sc.render.image_settings.file_format='PNG';sc.render.film_transparent=False
 world=bpy.data.worlds.new('Actual anatomy review neutral world');sc.world=world;world.use_nodes=True;world.node_tree.nodes.get('Background').inputs[0].default_value=(.73,.73,.73,1);world.node_tree.nodes.get('Background').inputs[1].default_value=.35
 target=Vector((0.,-.01,1.545))

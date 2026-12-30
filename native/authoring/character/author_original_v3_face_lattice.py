@@ -16,9 +16,13 @@ d=json.loads(definition.read_text());raw=source.read_bytes();g=GLB(raw)
 need(d['schema']==1 and d['kind']=='original_v3_artist_anatomy_lattice' and d['source_glb_sha256']==sha(source),'Exact original v3 source and explicit artist controls required')
 need(report(raw)['checks_pass'] and g.doc['extensions']['FATE_npr_expression']['version']==3,'Existing verified v3 expression binding required')
 need(not out.exists() and out.parent.is_dir() and not out.resolve().is_relative_to(source.resolve().parent),'Choose separate immutable study output')
+coordinated=d.get('coordinated_head_neck') is True
 face={'Fate_Head_Base_v01','Fate_MouthLine','Fate_NoseInterior'}
-for side in ('L','R'):
-    face|={f'Fate_{p}_{side}'for p in ('Brow','Eye_Surface','UpperLid','LowerLid','EyelidSkin_Upper','EyelidSkin_Lower')}
+if coordinated:
+    face|={'Fate_Neck_Interface_v01','Fate_BaseBody_v01'}
+else:
+    for side in ('L','R'):
+        face|={f'Fate_{p}_{side}'for p in ('Brow','Eye_Surface','UpperLid','LowerLid','EyelidSkin_Upper','EyelidSkin_Lower')}
 ns={n['name']:n for n in g.doc['nodes']};need(len(ns)==len(g.doc['nodes'])and face<=set(ns),'Original named face region inventory changed')
 for name in face:
     n=ns[name];need(not any(k in n for k in ('matrix','translation','rotation','scale')) and 'skin'in n and len(g.doc['meshes'][n['mesh']]['primitives'])==1,'Expected exact original single-face primitive identity transform: '+name)
@@ -36,7 +40,7 @@ bpy.ops.import_scene.gltf(filepath=str(source),merge_vertices=False)
 objects={name:bpy.data.objects.get(name)for name in face};need(all(o and o.type=='MESH'for o in objects.values()),'Actual importer did not retain all original face objects')
 # Artist control cages are actual Blender Lattice objects in world rig-rest
 # space. Explicit lattice control points are applied; no face is constructed.
-lattices=[];need([x['name']for x in d['lattices']]==['LeftOrbit','RightOrbit','LowerFaceAnatomy'],'Three named artist anatomical cages required')
+lattices=[];expected_names=['NeckJawSupport','JawLipContour']if coordinated else ['LeftOrbit','RightOrbit','LowerFaceAnatomy'];need([x['name']for x in d['lattices']]==expected_names,'Exact named separate artist anatomical cages required')
 for spec in d['lattices']:
     lo=Vector(spec['bbox_min']);hi=Vector(spec['bbox_max']);dims=spec['points'];need(len(lo)==3 and len(hi)==3 and all(math.isfinite(x)for x in(*lo,*hi))and all(0<hi[i]-lo[i]<.5 for i in range(3)) and all(type(k)is int and 3<=k<=16 for k in dims)and spec['interpolation']=='LINEAR','Invalid artist cage extent')
     ld=bpy.data.lattices.new('ART_'+spec['name']);ld.points_u,ld.points_v,ld.points_w=dims;ld.interpolation_type_u=ld.interpolation_type_v=ld.interpolation_type_w='KEY_LINEAR'
@@ -45,7 +49,7 @@ for spec in d['lattices']:
     o.scale=tuple((hi[i]-lo[i])/(coords[i][-1]-coords[i][0])for i in range(3));need(all(abs(coords[i][0]+coords[i][-1])<1e-6 for i in range(3)),'Lattice rest coordinates not centered')
     lookup={tuple(coords[i].index(round(p.co[i],8))for i in range(3)):p for p in ld.points};done=set()
     for i,j,k,dx,dy,dz in spec['controls']:
-        ix=(i,j,k);need(ix in lookup and ix not in done and all(0<q<dims[s]-1 for s,q in enumerate(ix)) and all(math.isfinite(v)for v in(dx,dy,dz)) and Vector((dx,dy,dz)).length<=.012,'Invalid explicit interior artist control point')
+        ix=(i,j,k);need(ix in lookup and ix not in done and all(0<q<dims[s]-1 for s,q in enumerate(ix)) and all(math.isfinite(v)for v in(dx,dy,dz)) and Vector((dx,dy,dz)).length<=(.018 if coordinated else .012),'Invalid explicit interior artist control point')
         done.add(ix);q=lookup[ix];q.co_deform=q.co+Vector((dx/o.scale.x,dy/o.scale.y,dz/o.scale.z))
     o['FateArtIntent']=spec['artist_intent'];o['FateArtStudy']='Original actual face lattice, NOT artist accepted';o.show_in_front=True;lattices.append(o)
 
@@ -106,9 +110,11 @@ for name in sorted(face):
         grad=Matrix(tuple(tuple((samples[n*(axis+1)+i][component]-new[i][component])/eps for axis in range(3))for component in range(3)))
         det=grad.determinant();need(math.isfinite(det)and det>.15,'Artist lattice invalid Jacobian on '+name);min_det=min(min_det,det)
         normal=grad.inverted().transposed()@xyz_b(row);need(normal.length>.01,'Degenerate transported original normal');normals.append(f32(xyz_g(normal.normalized())))
-    protected=set();cap=d.get('protected_head_cap_z_max_m')
-    if name=='Fate_Head_Base_v01' and cap is not None:
-        need(type(cap)in (float,int) and 1.452<=cap<=1.465 and all(l['bbox_min'][2]>=cap for l in d['lattices']), 'Explicit protected original neck cap boundary required')
+    protected=set();cap=d.get('protected_head_cap_z_max_m')if name=='Fate_Head_Base_v01'else(d.get('protected_neck_support_z_max_m')if name=='Fate_Neck_Interface_v01'and coordinated else(d.get('protected_body_below_seam_z_max_m')if name=='Fate_BaseBody_v01'and coordinated else None))
+    if cap is not None:
+        if name=='Fate_Head_Base_v01':need(type(cap)in (float,int) and 1.452<=cap<=1.465 and all(l['bbox_min'][2]>=cap for l in d['lattices']), 'Explicit protected original neck cap boundary required')
+        elif name=='Fate_Neck_Interface_v01':need(type(cap)in (float,int)and 1.36<=cap<=1.415,'Explicit exact original lower neck support boundary required')
+        else:need(cap==1.414,'Explicit exact original body below upper neck seam boundary required')
         protected={i for i,v in enumerate(positions)if v.z<=cap}
         old_shapes=[[xyz_b(v)for v in access(t['POSITION'])]for t in p.get('targets',[])]
         need(protected and all(positions[i].z+sum(max(0.,shape[i].z)for shape in old_shapes)<=cap for i in protected),'Original identity/expression endpoints cross protected lower cap')
@@ -132,5 +138,5 @@ need(bytes(data[:g.length])==bytes(g.buf[:g.length]) and nd['nodes']==g.doc['nod
 nd['buffers'][0]['byteLength']=len(data);j=json.dumps(nd,separators=(',',':'),allow_nan=False).encode();j+=b' '*((-len(j))%4);data.extend(b'\0'*((-len(data))%4));result=struct.pack('<4s4I',b'glTF',2,28+len(j)+len(data),len(j),0x4E4F534A)+j+struct.pack('<2I',len(data),0x004E4942)+data
 need(report(result)['checks_pass'],'Actual candidate native v3 structural preflight failed');need(sha(source)==d['source_glb_sha256'],'Original input changed')
 out.mkdir();bpy.context.view_layer.update();bpy.ops.wm.save_as_mainfile(filepath=str(out/'editable-lattice.blend'));(out/'candidate.glb').write_bytes(result)
-(out/'study-receipt.json').write_text(json.dumps({'schema':1,'kind':'unsigned_unaccepted_original_v3_face_lattice_study','source_glb_sha256':sha(source),'candidate_glb_sha256':sha(out/'candidate.glb'),'editable_blend_sha256':sha(out/'editable-lattice.blend'),'artist_control_sha256':sha(definition),'exact_original_binary_prefix':True,'exact_v3_expression_binding':True,'protected_head_cap_z_max_m':d.get('protected_head_cap_z_max_m'),'original_named_face_regions':receipts,'strict_contact_verified':False,'signed_runtime':False,'visual_accepted':False},indent=2)+'\n')
+(out/'study-receipt.json').write_text(json.dumps({'schema':1,'kind':'unsigned_unaccepted_original_v3_face_lattice_study','source_glb_sha256':sha(source),'candidate_glb_sha256':sha(out/'candidate.glb'),'editable_blend_sha256':sha(out/'editable-lattice.blend'),'artist_control_sha256':sha(definition),'exact_original_binary_prefix':True,'exact_v3_expression_binding':True,'protected_head_cap_z_max_m':d.get('protected_head_cap_z_max_m'),'coordinated_head_neck':coordinated,'protected_neck_support_z_max_m':d.get('protected_neck_support_z_max_m'),'protected_body_below_seam_z_max_m':d.get('protected_body_below_seam_z_max_m'),'artist_lattice_count':len(lattices),'original_named_face_regions':receipts,'strict_contact_verified':False,'signed_runtime':False,'visual_accepted':False},indent=2)+'\n')
 print('Actual original face lattice baked:',len(receipts),'named regions; exact original genuine authored morph bindings retained; independent strict contact required')
