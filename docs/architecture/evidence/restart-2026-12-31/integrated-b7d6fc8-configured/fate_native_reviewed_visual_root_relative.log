@@ -1,0 +1,7 @@
+fate_native_reviewed_visual_root_relative
+----------------------------------------------------------
+Synthetic relative visual-root guard: absolute remains rejected, actual decoded-reference comparison passes, real changed root/parent basis and missing/forged receipt/source/coverage rejected. No actual native gait acceptance.
+
+Test time =   0.37 sec
+----------------------------------------------------------
+Test Passed.

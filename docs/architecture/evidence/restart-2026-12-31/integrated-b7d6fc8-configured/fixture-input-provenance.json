@@ -1,0 +1,189 @@
+{
+  "exact_commit": "b7d6fc83419c4e970798e986dd5e79033644f972",
+  "explicit_fixture_inputs_count": 43,
+  "fixture_inputs": {
+    "DCC_B25_ARCHIVE": {
+      "sha256": "d797756a40cca56f80696a5d449d85f27a79efe88aac53f4e7fac23a05d7b4db"
+    },
+    "DCC_HEAD_TEMPLATE_BLEND": {
+      "sha256": "4a8a3ad2cf80d3c499366114948793553587bf3e141d8c730b5b3413dd699c7b"
+    },
+    "DCC_HEAD_TEMPLATE_GLB": {
+      "sha256": "0882f55b1737a81336904d19f6a6d32d1b7312a8f7c1280a5486566b40409f74"
+    },
+    "DCC_N130_ARCHIVE": {
+      "sha256": "7e954b164c9a4b66ebde4e0a587a2be8d52a62c07d8ac7e5a19934b3576d681e"
+    },
+    "FULLRUN_PROBE_PROJECT": {
+      "project_directory_file_count": 49,
+      "project_directory_manifest_sha256": "57b07b6c21d660ea9da11a49719c4839ca2b7df3ccebab7d7be0fe06c4614053",
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "FULLRUN_PROBE_REFERENCE": {
+      "sha256": "1c5a9a0af2c089acc1e66fa007528de3a9731a283afe81fe2724aef5c58ac2ca"
+    },
+    "FULLRUN_PROBE_REVIEW": {
+      "sha256": "f1578bac59b5889c4ebf52552b29494a176ebe0fd43b39f67be0747a6803be6f"
+    },
+    "GARMENT_DRAFT_PROJECT": {
+      "project_directory_file_count": 49,
+      "project_directory_manifest_sha256": "57b07b6c21d660ea9da11a49719c4839ca2b7df3ccebab7d7be0fe06c4614053",
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "HAIR_F02_BASELINE_PROJECT": {
+      "project_directory_file_count": 49,
+      "project_directory_manifest_sha256": "392fb92157ea889c90c383f99a5464f801fd15663670981e6cc6872ed2a9f3b9",
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "HAIR_F02_ROOT_MAP": {
+      "sha256": "d3c14f9c6cb57d4d7676c2c87913a921624ad44ddf80b601e641c3c59668aa2a"
+    },
+    "HAIR_F02_SOURCE_GLB": {
+      "sha256": "140b6999c64c21911f1f9c1273d5910a364641171941ef17fd131b7f130de38d"
+    },
+    "HAIR_F02_V1_PROJECT": {
+      "project_directory_file_count": 48,
+      "project_directory_manifest_sha256": "e8fb2bb4f8a4e341899a9d9f64602d8d5b24996efbfa00aa33d0dac5cc2cb7d1",
+      "sha256": "15ea1258f77f77c9ee996c8f04e1997355fa2b0f183b42746859a3f4ee071810"
+    },
+    "HAIR_F02_V2_PROJECT": {
+      "project_directory_file_count": 48,
+      "project_directory_manifest_sha256": "4b006b0789bbc813758d07d800c26f2b91a65291fe11c998952b7c48770d7a16",
+      "sha256": "b9de438cda2c038d7ad2bc05a998bdcb293b7e02c24ef52069b2696bd1432d01"
+    },
+    "HAIR_L04_BASELINE_PROJECT": {
+      "project_directory_file_count": 49,
+      "project_directory_manifest_sha256": "e98d4d25b71822e6beff68a112871b12c25ab80341d9b2593c8dfc0b42b94f25",
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "HAIR_L04_PRIOR_BASELINE_DUMP": {
+      "sha256": "7a45c886b2c2ec78b4cc9a77675fb42d6fc8285aa51ae59bb9c7e6a2c8a4a513"
+    },
+    "HAIR_L04_PRIOR_BASELINE_PROJECT": {
+      "project_directory_file_count": 49,
+      "project_directory_manifest_sha256": "57b07b6c21d660ea9da11a49719c4839ca2b7df3ccebab7d7be0fe06c4614053",
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "HAIR_L04_PRIOR_V1_DUMP": {
+      "sha256": "6fd706dd47f8f73c2f6246735f5a1fa1d4adde30b6c03df78071602cb7779689"
+    },
+    "HAIR_L04_PRIOR_V1_PROJECT": {
+      "project_directory_file_count": 48,
+      "project_directory_manifest_sha256": "8aa725818c13eefbdf7c655f77af18b217fd4afac2ed789273eef1ff8f1c8250",
+      "sha256": "15ea1258f77f77c9ee996c8f04e1997355fa2b0f183b42746859a3f4ee071810"
+    },
+    "HAIR_L04_PRIOR_V2_DUMP": {
+      "sha256": "62bf131464353c7a891cb6ae1d82eb8210a18299f92e939d8d6f58c8267a2a98"
+    },
+    "HAIR_L04_PRIOR_V2_PROJECT": {
+      "project_directory_file_count": 48,
+      "project_directory_manifest_sha256": "f0e460e6c425dad59fa64066f94da93feabd5d1514e25a73c1fcc5140b5362de",
+      "sha256": "b9de438cda2c038d7ad2bc05a998bdcb293b7e02c24ef52069b2696bd1432d01"
+    },
+    "HAIR_L04_ROOT_MAP": {
+      "sha256": "fa058038cde2a308c640cbef4bc172ab2f43f76bf0cc92ed6968ce79e7d10bc3"
+    },
+    "HAIR_L04_SOURCE_GLB": {
+      "sha256": "a4ce6bc2d152433a75b987495c1ff64f38a9e5ef9a408d7c8c1daca21a0d331a"
+    },
+    "HAIR_L04_V1_PROJECT": {
+      "project_directory_file_count": 48,
+      "project_directory_manifest_sha256": "c3afe6e4bbaf838a491c8f464b2eb670b8e1f4f4a6ca036e34e748ac9252b7b3",
+      "sha256": "15ea1258f77f77c9ee996c8f04e1997355fa2b0f183b42746859a3f4ee071810"
+    },
+    "HAIR_L04_V2_PROJECT": {
+      "project_directory_file_count": 48,
+      "project_directory_manifest_sha256": "c08a10a9ed8e103940cf3ebacb71c2223ba79a46f7468a2b6366c489db3ca467",
+      "sha256": "b9de438cda2c038d7ad2bc05a998bdcb293b7e02c24ef52069b2696bd1432d01"
+    },
+    "ORIGINAL_BODY_V02_BASELINE_PROJECT": {
+      "project_directory_file_count": 44,
+      "project_directory_manifest_sha256": "eff4fcf708a04c68bb5b1d8fbebe0f50112ced11e2c5e1405e13b462c48fe50a",
+      "sha256": "99a03ba41cc30e85a0a929986919c286c2bceac86bb93c2d2d76a4e233a67eda"
+    },
+    "ORIGINAL_BODY_V02_DIAGNOSTIC_PROJECT": {
+      "project_directory_file_count": 44,
+      "project_directory_manifest_sha256": "84b1fc54421499ffa838178bffacadc68920f856795618f61cb76a0b8a9e7b3b",
+      "sha256": "99a03ba41cc30e85a0a929986919c286c2bceac86bb93c2d2d76a4e233a67eda"
+    },
+    "ORIGINAL_BODY_V03_BASELINE_PROJECT": {
+      "project_directory_file_count": 49,
+      "project_directory_manifest_sha256": "6973b6697a67d0f6aea95648f732a1853877af326a4242e4ed20983cbbc970bc",
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "ORIGINAL_BODY_V03_DIAGNOSTIC_PROJECT": {
+      "project_directory_file_count": 49,
+      "project_directory_manifest_sha256": "57b07b6c21d660ea9da11a49719c4839ca2b7df3ccebab7d7be0fe06c4614053",
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "ORIGINAL_PHYSICAL_CLOTH_PROJECT": {
+      "project_directory_file_count": 48,
+      "project_directory_manifest_sha256": "77bf151dbf83bf8a3a1525a7e4dbf1350675af17ea311ea5cd16d625d6d0f409",
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "ORIGINAL_SKIN_BASELINE": {
+      "project_directory_file_count": 47,
+      "project_directory_manifest_sha256": "b34174fa2177fb3859cb24481289d7b2683ff8664bcf0a3468bb4570eb8290cb",
+      "sha256": "8f3dd444a0dd81fabb98ae482856447095bb3ec0575dbc35bd0ffd0b66752c40"
+    },
+    "ORIGINAL_SKIN_V1": {
+      "project_directory_file_count": 48,
+      "project_directory_manifest_sha256": "e5164227281884a7a2bfb011a2f9b4d300ee827b18472b492bf2ef5ea26b4db1",
+      "sha256": "5f0053fc996def3490eb743274bd614cb42cd19e0f040e0ff6b756eb1b07a8e1"
+    },
+    "ORIGINAL_SKIN_V2": {
+      "project_directory_file_count": 48,
+      "project_directory_manifest_sha256": "e9de4494c27b02eee92c4ed2777bbec973ea96e7b40d0dbac5f0e274a2cf6835",
+      "sha256": "53ea086e5318d7ea222ce3b14ea6e939e3ae2a4d12a9a26ff99d30965213cf68"
+    },
+    "PRESENTED_BODY_PROJECT": {
+      "project_directory_file_count": 48,
+      "project_directory_manifest_sha256": "f0e460e6c425dad59fa64066f94da93feabd5d1514e25a73c1fcc5140b5362de",
+      "sha256": "b9de438cda2c038d7ad2bc05a998bdcb293b7e02c24ef52069b2696bd1432d01"
+    },
+    "PRIMARY_REVISION_UI_BASELINE": {
+      "project_directory_file_count": 49,
+      "project_directory_manifest_sha256": "57b07b6c21d660ea9da11a49719c4839ca2b7df3ccebab7d7be0fe06c4614053",
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "PRIMARY_REVISION_UI_CANDIDATE": {
+      "project_directory_file_count": 49,
+      "project_directory_manifest_sha256": "392fb92157ea889c90c383f99a5464f801fd15663670981e6cc6872ed2a9f3b9",
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "REAL_ACTOR_PROJECT": {
+      "project_directory_file_count": 47,
+      "project_directory_manifest_sha256": "b34174fa2177fb3859cb24481289d7b2683ff8664bcf0a3468bb4570eb8290cb",
+      "sha256": "8f3dd444a0dd81fabb98ae482856447095bb3ec0575dbc35bd0ffd0b66752c40"
+    },
+    "REAL_PEER_ASSET": {
+      "directory_file_count": 4,
+      "directory_manifest_sha256": "f3730e22210be180deb08ddda87c5fb89554255e2a23f2fcecba464018807706"
+    },
+    "REAL_STATIC_GROUND_PROJECT": {
+      "project_directory_file_count": 51,
+      "project_directory_manifest_sha256": "f85527483372d100858f97a1abfae610f6200057c3995b37a4f1ad5d0a457924",
+      "sha256": "69c4b1f56a92fdd1dce46d53d0416beb11f1e47fdcec00c9c39239e24f38dbb2"
+    },
+    "REVIEWED_PIVOT_PROJECT": {
+      "project_directory_file_count": 49,
+      "project_directory_manifest_sha256": "57b07b6c21d660ea9da11a49719c4839ca2b7df3ccebab7d7be0fe06c4614053",
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "SHINO_VRM": {
+      "sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5"
+    },
+    "SHINO_WALK": {
+      "sha256": "6aa2a7c61d300369fcdb71ae302f26643fde2ffccdbd0001a138d3c693df5ee7"
+    },
+    "STUDIO_BUNDLE_BOUND_GLB": {
+      "sha256": "efe816e132855ee80ce4a01ae999c9d661efa186e43d1c2da18021e6c293219f"
+    },
+    "STUDIO_BUNDLE_TEMPLATE_GLB": {
+      "sha256": "0882f55b1737a81336904d19f6a6d32d1b7312a8f7c1280a5486566b40409f74"
+    }
+  },
+  "project_directory_count": 25,
+  "scope": "Input fingerprints captured before actual build; post-run verification pending full final receipt. Private paths/file inventory omitted.",
+  "tree": "29a8e80782efd4ab0520222977c2f0c7125bd28d"
+}

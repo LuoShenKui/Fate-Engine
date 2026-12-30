@@ -1,0 +1,7 @@
+fate_native_vulkan_primary_character_revision_ui
+----------------------------------------------------------
+Actual primary revision UI: unsafe path rejected, exact candidate digests shown, Close no write, SDL Apply/Undo/Redo prepared real viewport and loaded hashes, cold reopen after each PASS. Technical binding only, not artist approval.
+
+Test time =  28.58 sec
+----------------------------------------------------------
+Test Passed.

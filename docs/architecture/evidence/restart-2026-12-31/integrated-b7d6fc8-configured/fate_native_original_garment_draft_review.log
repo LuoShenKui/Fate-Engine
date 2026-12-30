@@ -1,0 +1,8 @@
+fate_native_original_garment_draft_review
+----------------------------------------------------------
+Actual original cage draft + 3 native malformed/ownership/topology negatives + wrong digest; no publication; original and clone inventories exact; 168/336 strict physical pass.
+SUMMARY steps=336 publications=34 moving=132 grounded=163 root=4.125 pin=0 cage=0.143286109 map=0.157434464 min_clear=0 max_move=0.161049187 support_applied=83 initial_pairs=9580 particles=168 pinned=24
+
+Test time =  10.86 sec
+----------------------------------------------------------
+Test Passed.
