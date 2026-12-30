@@ -107,3 +107,41 @@ This actual GPU regression and the new compiled native route are
 pending next immutable integrated build; no duplicate renderer build
 or hardware GPU claim. Prior integrated NPR stage output and
 stereo/occluder actual gates remain separately required.
+
+### Existing tagged compatibility hard-depth route gate
+
+The actual original F02 and dual-original fixtures have no explicit
+`face_layer` roles. They verify same-frame route/color/stencil outline
+ownership, not positive reveal-depth behavior. Do not claim the latter
+from those tests.
+
+A preexisting authorized CC0 compatibility-only tagged role fixture
+from the actual immutable 251 native character-occluder test (which
+passed) was preserved exactly, without new asset/signature/model or
+original design adoption. Existing descriptor SHA
+`2734495b7cddec5f65d954ffd2c29dc1615c036aae1b9af27d8d42bc6bd72eab`,
+existing signed material SHA
+`8f24d40cc5468ff4bb3e1c82a923f31b61ea7b3527a3b8850413840d6a2f8052`,
+2 explicitly tagged bangs slots and 3 reveal-line slots. Existing
+compatibility asset SHA
+`1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5`,
+legacy ramp SHA
+`4a4102bef853dfb92e6f775692a5acbe634bcd769e5ecba539120a28cdf254a8`.
+Preserved private closure (29 files plus 12 directories) canonical
+stamp SHA
+`317c0bbd1ce372567c0a20b945cd21531735342479668a5491d5d7574f54c9f2`.
+No files entered the repository.
+
+Optional `FATE_NATIVE_NPR_WINDOW_TAGGED_PROJECT` registers separate
+`fate_native_vulkan_window_tagged_view_ownership`. It uses the
+existing actor and legacy anime ramp rendered via the original
+renderer, with explicit test-only outline and reveal controls,
+not a rewritten Fidelity preset. The same known positive close
+camera and 160/320 square rasters used by the existing actual
+occluder tests exercise reveal off/on and require genuine changed
+pixels on both window and ordinary routes, actual exact restoration
+with outline active, then actual separate vs same-frame readback
+in both submission orders. This closes dedicated hard-depth
+coverage on real compatibility material roles if the new native
+test passes; it is not original character design acceptance.
+Actual new route GPU proof pending next immutable build.

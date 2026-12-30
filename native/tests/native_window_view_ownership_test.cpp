@@ -6,13 +6,13 @@
 #include <algorithm>
 #include <array>
 #include <iostream>
+#include <string_view>
 #include <vector>
 
 namespace
 {
 using Pixel=std::array<std::uint8_t,4>;
 using Image=std::vector<Pixel>;
-constexpr std::uint16_t window_w=160,window_h=120,preview_w=196,preview_h=128;
 constexpr bgfx::ViewId read_window=25,read_preview=26;
 struct Pending
 {
@@ -49,10 +49,14 @@ bool Varied(const Image& image)
     return std::ranges::count_if(image,[&](const auto& p){return p!=first;})>100;
 }
 
-bool Verify(const NativeProject& project)
+bool Verify(const NativeProject& project,bool require_tagged=false)
 {
-    if(!project.character||!project.SelectedFidelity()||project.SelectedFidelity()->viewport_samples!=1||
-        project.additional_actors.size()>1)return false;
+    const auto* profile=project.SelectedFidelity();
+    if(!project.character||project.additional_actors.size()>1||
+        (require_tagged?(!project.anime_ramp||!project.additional_actors.empty()):(!profile||profile->viewport_samples!=1)))
+        return false;
+    const std::uint16_t window_w=160,window_h=require_tagged?160:120,
+        preview_w=require_tagged?160:196,preview_h=require_tagged?160:128;
     SceneRenderer renderer;
     SceneViewportTarget window,preview,legacy_raster;
     const auto p=project.character_position;
@@ -67,13 +71,31 @@ bool Verify(const NativeProject& project)
             !renderer.SetAdditionalActorPoseExpression(peer.id,peer.binding.character->bind_world,{}))return false;
         for(unsigned i=0;i<3;++i)center[i]=(center[i]+peer.binding.character_position[i])*.5F;
     }
-    renderer.ApplyFidelity(*project.SelectedFidelity());
-    if(!renderer.RuntimeSupersampling())return false;
+    if(require_tagged)
+    {
+        // Existing signed legacy compatibility fixture has a verified anime
+        // ramp, not a Fidelity. Explicit test-only original renderer controls,
+        // no material/signature rewrite or production art selection.
+        renderer.SetAnimeProfile(&*project.anime_ramp);
+        if(!renderer.SetAnimeEnabled(true))return false;
+        renderer.SetOutlineEnabled(true);
+        renderer.SetViewportSamples(1);
+    }
+    else
+    {
+        renderer.ApplyFidelity(*profile);
+        if(!renderer.RuntimeSupersampling())return false;
+    }
     const bool layers=renderer.SupportsCharacterFaceLayerPreview();
+    if(require_tagged&&!layers)return false;
     const float front=project.character->faces_negative_z?-1.F:1.F;
     const auto target=std::array{center[0],center[1]+.95F,center[2]};
-    const CameraPlacement a{{center[0],center[1]+1.48F,center[2]+front*2.8F},target,true};
-    const CameraPlacement b{{center[0]+.63F,center[1]+1.65F,center[2]+front*2.45F},target,true};
+    const CameraPlacement a=require_tagged?
+        CameraPlacement{{p[0]-.12F,p[1]+1.48F,p[2]+front*.72F},{p[0],p[1]+1.39F,p[2]},true}:
+        CameraPlacement{{center[0],center[1]+1.48F,center[2]+front*2.8F},target,true};
+    const CameraPlacement b=require_tagged?
+        CameraPlacement{{p[0]+.12F,p[1]+1.48F,p[2]+front*.72F},{p[0],p[1]+1.39F,p[2]},true}:
+        CameraPlacement{{center[0]+.63F,center[1]+1.65F,center[2]+front*2.45F},target,true};
     renderer.SetCamera(a);
     // Historical isolated producer worked when viewport view3 had only one
     // owner. It is the positive same-camera/material/stencil reference.
@@ -91,6 +113,32 @@ bool Verify(const NativeProject& project)
         window.Width()!=window_w*2||window.Height()!=window_h*2||
         preview.Width()!=preview_w||preview.Height()!=preview_h)return false;
     std::cout<<"Dedicated window raster exact to legacy isolated 2x renderer control.\n";
+    if(require_tagged)
+    {
+        renderer.SetCharacterFaceLayersEnabled(false);
+        renderer.SetCamera(a);
+        const auto window_off=ReadOne(renderer.SubmitWindowRasterViewport(window,window_w,window_h),
+            read_window,window_w*2,window_h*2);
+        renderer.SetCamera(b);
+        const auto preview_off=ReadOne(renderer.SubmitViewport(preview,preview_w,preview_h),
+            read_preview,preview_w,preview_h);
+        if(window_off.size()!=separately_window.size()||preview_off.size()!=separately_preview.size())return false;
+        std::size_t window_changed=0,preview_changed=0;
+        for(std::size_t i=0;i<window_off.size();++i)window_changed+=window_off[i]!=separately_window[i];
+        for(std::size_t i=0;i<preview_off.size();++i)preview_changed+=preview_off[i]!=separately_preview[i];
+        // Require actual visible depth/stencil reveal on both routes, not
+        // merely the presence of material role metadata.
+        if(!window_changed||!preview_changed)return false;
+        renderer.SetCharacterFaceLayersEnabled(true);
+        renderer.SetCamera(a);
+        if(ReadOne(renderer.SubmitWindowRasterViewport(window,window_w,window_h),
+            read_window,window_w*2,window_h*2)!=separately_window)return false;
+        renderer.SetCamera(b);
+        if(ReadOne(renderer.SubmitViewport(preview,preview_w,preview_h),
+            read_preview,preview_w,preview_h)!=separately_preview)return false;
+        std::cout<<"Existing tagged compatibility reveal positive: window="<<window_changed
+            <<", preview="<<preview_changed<<", exact restored with actor outline on.\n";
+    }
     const auto shadow=std::array{renderer.StaticShadowBuildCount(),renderer.ActorShadowBuildCount()};
     for(bool preview_first:{false,true})
     {
@@ -137,14 +185,15 @@ bool Verify(const NativeProject& project)
 int main(int argc,char** argv)
 {
     if(argc!=2&&argc!=3)return 2;
+    const bool tagged=argc==3&&std::string_view(argv[1])=="--tagged";
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
     if(!bgfx::init(init))return 1;
     bool ok=bgfx::getRendererType()==init.type;
-    for(int i=1;i<argc&&ok;++i)
+    for(int i=tagged?2:1;i<argc&&ok;++i)
     {
         std::string error;const auto p=LoadNativeProject(argv[i],error);
         if(!p){std::cerr<<error<<'\n';ok=false;}
-        else ok=Verify(*p);
+        else ok=Verify(*p,tagged);
     }
     bgfx::shutdown();
     return ok?0:1;
