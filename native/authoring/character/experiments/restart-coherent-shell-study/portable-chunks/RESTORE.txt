@@ -1,0 +1,2 @@
+cat Fate-ArtR2.blend.part-* > Fate-ArtR2-coherent-shell-study.blend
+Expected full SHA256 aa2cf1379be4063988b02f000156ab4df9a6c80b7e24af4e5f6bb9b65f05d7a9

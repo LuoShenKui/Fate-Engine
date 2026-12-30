@@ -1,0 +1,72 @@
+{
+  "art_acceptance": false,
+  "runtime_acceptance": false,
+  "objects": {
+    "Fate Art A01 | independent face control cage": {
+      "verts": 3784,
+      "tris": 7564,
+      "degenerate": 0
+    },
+    "ArtR1 | continuous outer hair shell": {
+      "verts": 28034,
+      "tris": 56064,
+      "degenerate": 0,
+      "head_intersect_triangle_pairs": 0
+    },
+    "ArtR1 | dominant flowing left sweep": {
+      "verts": 2706,
+      "tris": 5408,
+      "degenerate": 0,
+      "head_intersect_triangle_pairs": 0
+    },
+    "ArtR1 | inner soft edge": {
+      "verts": 2050,
+      "tris": 4096,
+      "degenerate": 0,
+      "head_intersect_triangle_pairs": 0
+    },
+    "ArtR1 | right temple broad sweep": {
+      "verts": 2706,
+      "tris": 5408,
+      "degenerate": 0,
+      "head_intersect_triangle_pairs": 0
+    },
+    "ArtR1 | left cheek-to-collar broad lock": {
+      "verts": 3034,
+      "tris": 6064,
+      "degenerate": 0,
+      "head_intersect_triangle_pairs": 0
+    },
+    "ArtR1 | right shoulder curtain": {
+      "verts": 2706,
+      "tris": 5408,
+      "degenerate": 0,
+      "head_intersect_triangle_pairs": 0
+    },
+    "ArtR1 | fine right temple curl": {
+      "verts": 2378,
+      "tris": 4752,
+      "degenerate": 0,
+      "head_intersect_triangle_pairs": 234
+    }
+  },
+  "packed_images": [
+    "A12 | tapered actual neck shadow",
+    "New chestnut collective painted mass pigment",
+    "New dominant lock pigment",
+    "New layered lock pigment",
+    "New rear lock pigment",
+    "original-back-collective.png",
+    "original-bishoujo-face.png",
+    "original-bishoujo-iris.png",
+    "original-curved-lock-0.png",
+    "original-curved-lock-1.png",
+    "original-curved-lock-2.png",
+    "original-curved-lock-3.png",
+    "original-ear-albedo.png",
+    "original-front-sweep-0.png",
+    "original-front-sweep-1.png",
+    "original-front-sweep-2.png"
+  ],
+  "visible_private_ref": false
+}
