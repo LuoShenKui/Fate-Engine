@@ -146,6 +146,21 @@ def inspect_source(raw,r,w,cage,pose,physical,profile,physical_required):
             seam_delta=max(seam_delta,max(math.dist(targets(v)[k],native(row['morph_deltas'][k]))for k in ALL))
         seam_counts[sr['name']]=count
     expect(all(close(targets(v)['FATE_EXP_Smile'],ZERO,1e-8)for _,v in actual['neck'].values()),'New Neck dynamic expression not explicit')
+    # Derive exact source mixed-support band from actual changed triangles.
+    # This is metadata for the future native v1 review, not a free range slider.
+    support=[];support_triangles=0
+    for role in ('head','neck'):
+        piece=w['roles'][role]
+        for tri in piece['triangles']:
+            v=[piece['vertices'][c['local']]for c in tri]
+            moved=any(not close(targets(x)[k],ZERO,1e-8)for x in v for k in ('FATE_ID_ChinLength','FATE_ID_BodyShoulder'))
+            mixed=role=='neck' or any(set(x['weights'])!={'Fate_Head'}for x in v)
+            if not(moved and mixed):continue
+            expect(all(set(x['weights'])<={'Fate_Head','Fate_Neck'}and close(targets(x)['FATE_EXP_Smile'],ZERO,1e-8)for x in v),'Actual changed mixed support touches unrelated bone/expression')
+            support.extend(x['position']for x in v);support_triangles+=1
+    expect(support,'Missing actual changed mixed support region')
+    support_bounds=[min(v[1]for v in support),max(v[1]for v in support)]
+    expect(1.2<=support_bounds[0]<support_bounds[1]<=1.8 and support_bounds[1]-support_bounds[0]<=.12 and max(abs(v[0])for v in support)<=.10,'Actual mixed support region outside bounded native contract')
     # Actual lower contact region is source-derived, not a copied index table.
     cfg=profile['materials']['Fate_Original_Pleated_Skirt']['garment_contact'];bounds=cfg['body_bounds']
     expect(cfg['body_slot']==ROLE['body'][1] and cfg.get('jolt_cloth') and 'jolt_authored_cage'not in cfg,'Expected exact original automatic skirt physical profile')
@@ -156,7 +171,7 @@ def inspect_source(raw,r,w,cage,pose,physical,profile,physical_required):
     expect(body_digest==physical['actual_source_body_geometry_sha256'],'Original closed physical source geometry hash changed')
     original_corners=collision_corners(g,bounds);required_corners=collision_corners(GLB(physical_required),bounds)
     expect(len(selected)==sum(original_corners.values()),'Actual lower contact count mismatch')
-    result={'schema':1,'kind':'fate.original.sewn_source_lineage_review.v1','source_glb_sha256':sha(raw),'physical_required_source_sha256':sha(physical_required),'original_source_retained_triangles':retained_counts,'protected_original_eye_incident_triangles':protected_eye_count,'artist_bridge_vertices':len(bridge),'seam_counts':seam_counts,'max_source_uv_delta':max_uv,'max_source_morph_delta_m':max_delta,'max_source_seam_morph_delta_m':seam_delta,'max_actual_DCC_normal_error':normal_error,'source_lower_contact_triangle_count':sum(original_corners.values()),'required_lower_contact_triangle_count':sum(required_corners.values()),'source_lower_contact_triangles_retained':True,'source_matches_required_physical_lower_corners':original_corners==required_corners,'identity_companion_group':GROUP,'actual_export_verified':False,'native_admission':False,'native_cook_verified':False,'signed_runtime':False,'visual_accepted':False}
+    result={'schema':1,'kind':'fate.original.sewn_source_lineage_review.v1','source_glb_sha256':sha(raw),'physical_required_source_sha256':sha(physical_required),'original_source_retained_triangles':retained_counts,'protected_original_eye_incident_triangles':protected_eye_count,'artist_bridge_vertices':len(bridge),'seam_counts':seam_counts,'max_source_uv_delta':max_uv,'max_source_morph_delta_m':max_delta,'max_source_seam_morph_delta_m':seam_delta,'max_actual_DCC_normal_error':normal_error,'source_lower_contact_triangle_count':sum(original_corners.values()),'required_lower_contact_triangle_count':sum(required_corners.values()),'source_lower_contact_triangles_retained':True,'source_matches_required_physical_lower_corners':original_corners==required_corners,'identity_companion_group':GROUP,'actual_mixed_support_y_bounds':support_bounds,'actual_mixed_support_triangles':support_triangles,'actual_export_verified':False,'native_admission':False,'native_cook_verified':False,'signed_runtime':False,'visual_accepted':False}
     return result,seam_normals
 
 def verify_export(raw,candidate,w,mapping,review,seam_normals,physical_profile,physical_required):
@@ -165,7 +180,7 @@ def verify_export(raw,candidate,w,mapping,review,seam_normals,physical_profile,p
     the default seam gate still refuses unreviewed catalog changes.
     """
     a,b=GLB(raw),GLB(candidate);expect(mapping['schema']==1 and mapping['kind']=='fate.original.sewn_export_map.v1' and mapping['source_blend_sha256']==w['source_blend_sha256'] and mapping['candidate_glb_sha256']==sha(candidate),'Exact versioned actual export map required')
-    expect(set(mapping['roles'])==set(ROLE) and mapping['identity_companion_group']==GROUP and mapping['signed_runtime'] is False,'Explicit two-control companion group and unsigned role map required')
+    expect(set(mapping['roles'])==set(ROLE) and mapping['identity_companion_group']==GROUP and mapping['actual_mixed_support_y_bounds']==review['actual_mixed_support_y_bounds'] and mapping['signed_runtime'] is False,'Explicit two-control companion group and unsigned role map required')
     expect(rig(a)==rig(b) and nodes(a).keys()==nodes(b).keys() and b.doc.get('extensions',{}).get('FATE_npr_expression')==a.doc['extensions']['FATE_npr_expression'],'Original named rig/expression/role inventory changed')
     for key in ('materials','textures','samplers','images'):expect(a.doc.get(key)==b.doc.get(key),'Original material metadata changed: '+key)
     for im in a.doc.get('images',[]):

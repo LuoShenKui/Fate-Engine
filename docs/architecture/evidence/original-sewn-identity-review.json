@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "kind": "sanitized_original_sewn_identity_review_evidence",
+  "actual_DCC_source_only": {
+    "schema": 1,
+    "kind": "fate.original.sewn_source_lineage_review.v1",
+    "source_glb_sha256": "b245adb770f17047e72b66af1ad2c122a69da2e6cfd36c6b6d37007b954ad8f4",
+    "physical_required_source_sha256": "a304f8d893ac43241d1d33285f2e46c66343894e10307f998074c9a1fbae7015",
+    "original_source_retained_triangles": {
+      "head": 4504,
+      "body": 4916
+    },
+    "protected_original_eye_incident_triangles": 116,
+    "artist_bridge_vertices": 176,
+    "seam_counts": {
+      "head_neck": 64,
+      "neck_body": 48
+    },
+    "max_source_uv_delta": 0.0,
+    "max_source_morph_delta_m": 0.0,
+    "max_source_seam_morph_delta_m": 4.2957253754138947e-08,
+    "max_actual_DCC_normal_error": 8.986389725835072e-05,
+    "source_lower_contact_triangle_count": 1280,
+    "required_lower_contact_triangle_count": 1792,
+    "source_lower_contact_triangles_retained": true,
+    "source_matches_required_physical_lower_corners": false,
+    "identity_companion_group": {
+      "schema": 1,
+      "kind": "fate.original.sewn_identity_companion_review.v1",
+      "controls": {
+        "FATE_ID_ChinLength": {
+          "owner": "Fate_Head_Base_v01",
+          "companion": "Fate_Neck_Interface_v01",
+          "source_companion_target": "FATE_ID_ChinLength"
+        },
+        "FATE_ID_BodyShoulder": {
+          "owner": "Fate_BaseBody_v01",
+          "existing_dependents": [
+            "Fate_Original_Tailored_Vest",
+            "Fate_Original_Pleated_Skirt"
+          ],
+          "companion": "Fate_Neck_Interface_v01",
+          "source_companion_target": "FATE_ID_BodyShoulder"
+        }
+      },
+      "native_algorithm_support": false,
+      "future_atomic_equal_control_weights_required": true,
+      "native_body_fit_base_only_conflict": true,
+      "native_rigid_head_face_field_conflict": true
+    },
+    "actual_mixed_support_y_bounds": [
+      1.4249999523162842,
+      1.4518749713897705
+    ],
+    "actual_mixed_support_triangles": 464,
+    "actual_export_verified": false,
+    "native_admission": false,
+    "native_cook_verified": false,
+    "signed_runtime": false,
+    "visual_accepted": false,
+    "study_receipt_sha256": "4d897ea12e29c236e8d66f48abf38c3c6175e11daed493f67393ad24269a73ee",
+    "pose_receipt_sha256": "dae7010d49721f5573bc1068df6c371a5f83b450196bbd63cd4854bfbe7afa4c",
+    "source_witness_sha256": "a79062375dfc948b5793553cf1cc2e03b68001b23540d25f7118e11727d039d2",
+    "physical_profile_sha256": "6b393dac930d3b86cbc80b54ac0e4a3c2286cdc0ecea2f3c0425751ad30f760f"
+  },
+  "source_lineage_positive": true,
+  "source_lineage_negatives": 9,
+  "source_files_unchanged": true,
+  "native_review_synthetic": {
+    "archive": "d43e777",
+    "existing_Project_library_sha256": "5445969317a19c7e78343d4a1c2022daa9352ba3a2006a60641b0c6479dcdc84",
+    "existing_identity_source_sha256": "89fa2044bc16f132110a06ca738f6387666639b052781fa5dd200e1a58aece53",
+    "binary_sha256": "e579c912e26178563c2ba333f51f9998238ffbad879fa230cc6e56cc066e60f6",
+    "log_sha256": "c51895980273b416d31014c6a42ef1ed23f5b057a7c1e9eaf1bded01c09f6fa0",
+    "actual_compile_link_exit": 0,
+    "actual_test_exit": 0,
+    "synthetic_positive": 1,
+    "synthetic_negative": 18,
+    "legacy_layout_accepted": true,
+    "legacy_new_companion_refused": true,
+    "legacy_mixed_identity_refused_atomically": true
+  },
+  "source_witness_private_not_redistributed": true,
+  "native_runtime_admission": false,
+  "native_Cook": false,
+  "native_loader_activated": false,
+  "runtime_ABI_changed": false,
+  "signed_runtime": false,
+  "visual_accepted": false
+}
