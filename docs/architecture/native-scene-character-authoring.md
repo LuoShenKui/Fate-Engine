@@ -33,7 +33,7 @@ descriptor entry atomically. They do not introduce a parallel scene format.
   current native-session physics/navigation/render orchestration selects
   `additional_actors.front()`; signed loader and packaging limits must not
   be weakened until those systems are genuinely instance-indexed.
-  No new ImGui panel or arbitrary crowd performance is claimed.
+  No arbitrary crowd performance is claimed.
 
 The repository-only synthetic rig fixture exercises the real C++ session
 and the same package closure collector, without requiring an external
@@ -44,3 +44,24 @@ character. Run after compiling the existing native editor bind driver:
 
 The existing graphical editor-bind regression also invokes this scenario;
 graphics acceptance remains separate from this source/data-contract test.
+
+
+## Native editor workflow
+
+In a saved scene containing a primary character, use **Actor → Add Scene
+Character…** (wide editor) or **Add Scene Character** (compact toolbar).
+Browse the same cooked local CharacterAsset manifests, choose a stable scene
+ID and position/yaw, and optionally supply the reviewed material/identity
+profile path and its expected SHA-256. Blank profile fields preserve the cooked
+asset defaults; no digest or sign-off is invented. Confirm **Bind and Save
+Project** to preflight the real renderer before publishing. The new actor is
+selected in the existing hierarchy and inspector, with the original Project
+and renderer preserved on refusal. The inspector's **Remove Scene Character…**
+requires a second confirmation; only the binding is removed.
+
+Focused Vulkan UI regression is registered as
+`fate_native_vulkan_editor_scene_character_authoring`. It stages two synthetic
+signed rigs, follows the actual Actor menu and modal using SDL mouse and text
+input, asserts cold reopen and selection, cancels removal, then confirms removal.
+The test obtains real ImGui item rectangles from the pinned debug-locate hook;
+no test-only scene editor or simulated asset is substituted for runtime loading.

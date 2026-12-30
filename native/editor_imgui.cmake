@@ -53,6 +53,13 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     target_link_libraries(fate_native_editor_workspace_test PRIVATE fate_native_editor_workspace fate_native_editor_input)
     add_test(NAME fate_native_vulkan_editor_workspace
         COMMAND fate_native_editor_workspace_test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME fate_native_vulkan_editor_scene_character_authoring
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_peer_editor_ui_test.py"
+                "$<TARGET_FILE:fate_native_editor_workspace_test>" "$<TARGET_FILE:fate_native_editor_bind_character_test>"
+                "${CMAKE_CURRENT_SOURCE_DIR}/..")
+        set_tests_properties(fate_native_vulkan_editor_scene_character_authoring PROPERTIES TIMEOUT 200 LABELS graphics)
+    endif()
     if(FATE_NATIVE_VISUAL_CANDIDATE)
         add_test(NAME fate_native_vulkan_editor_dock_workspace
             COMMAND fate_native_editor_workspace_test "${FATE_NATIVE_VISUAL_CANDIDATE}" --dock-workspace)

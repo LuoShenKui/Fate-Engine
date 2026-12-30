@@ -396,6 +396,10 @@ void EditorWorkspace::AdoptPreparedProject(NativeEditSession next,std::unique_pt
     placement_position_={};
     static_selection_.clear();
     additional_selection_.clear();
+    additional_character_draft_={};
+    additional_remove_error_.clear();
+    additional_support_actor_.clear();
+    additional_support_draft_.reset();
     editable_doors_ = std::move(doors);
     draft_ = {};
     preview_face_layers_ = true;
@@ -426,6 +430,51 @@ void EditorWorkspace::AdoptPreparedProject(NativeEditSession next,std::unique_pt
     // Bind profile pointers only once their final Project owner is in place.
     ApplyProjectFidelity(edit_.Project(),*scene_);
     RefreshRoutePreview();
+}
+
+bool EditorWorkspace::AddSceneCharacter(std::string_view id,const NativeEditSession::SceneCharacterAsset& asset,
+    const std::array<float,3>& position,float yaw_degrees,std::string& error)
+{
+    if(drag_||export_.Running()||edit_.IsDirty())
+    {error="Finish pending edits or export before adding a scene character.";return false;}
+    const std::string selected_id(id);
+    const auto placed_position=position;
+    auto renderer=std::make_unique<SceneRenderer>();
+    std::vector<std::size_t> doors;
+    auto next=edit_.BindAdditionalSceneCharacter(selected_id,asset,position,yaw_degrees,error,
+        [&](const NativeProject& candidate,std::string& diagnostic){
+            if(PrepareScene(candidate,*renderer,doors))return true;
+            diagnostic="Could not render the additional CharacterAsset; the saved Project was not changed.";
+            return false;
+        });
+    if(!next)return false;
+    AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+    additional_selection_=selected_id;
+    additional_position_draft_=placed_position;
+    additional_yaw_draft_=yaw_degrees;
+    additional_route_goal_draft_={};
+    hierarchy_open_=inspector_open_=inspector_focus_=true;
+    status_="Additional scene character placed and Project saved.";
+    return true;
+}
+
+bool EditorWorkspace::RemoveSceneCharacter(std::string_view id,std::string& error)
+{
+    if(drag_||export_.Running()||edit_.IsDirty())
+    {error="Finish pending edits or export before removing a scene character.";return false;}
+    const std::string selected_id(id);
+    auto renderer=std::make_unique<SceneRenderer>();
+    std::vector<std::size_t> doors;
+    auto next=edit_.RemoveAdditionalSceneCharacter(selected_id,error,
+        [&](const NativeProject& candidate,std::string& diagnostic){
+            if(PrepareScene(candidate,*renderer,doors))return true;
+            diagnostic="Could not prepare the scene without this character; the saved Project was not changed.";
+            return false;
+        });
+    if(!next)return false;
+    AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+    status_="Scene character removed. Cooked source assets retained.";
+    return true;
 }
 
 const NativeActorBinding* EditorWorkspace::RoutedActor() const
@@ -2770,6 +2819,107 @@ void EditorWorkspace::DrawFirstCharacter()
     ImGui::EndPopup();
 }
 
+void EditorWorkspace::DrawAdditionalSceneCharacter(bool show_button,bool requested)
+{
+    const auto& project=edit_.Project();
+    if(!edit_.HasSource()||project.empty_scene||!project.character||!project.additional_actors.empty())return;
+    const bool blocked=edit_.IsDirty()||drag_.has_value()||export_.Running();
+    ImGui::BeginDisabled(blocked);
+    const bool open=show_button&&ImGui::Button("Add Scene Character");
+    ImGui::EndDisabled();
+    if(show_button&&blocked&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("Save your Recipe and finish any export before adding a scene character.");
+    if((open||requested)&&!blocked)
+    {
+        additional_character_draft_={};
+        auto& draft=additional_character_draft_;
+        constexpr std::string_view suggested="scene_2";
+        std::ranges::copy(suggested,draft.id.begin());
+        draft.position=CharacterPreviewPosition(project);
+        draft.position[0]=std::clamp(draft.position[0]+2.F,-12048.F,12048.F);
+        ImGui::OpenPopup("Bind Additional Scene Character");
+    }
+    if(!ImGui::BeginPopupModal("Bind Additional Scene Character",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return;
+    auto& draft=additional_character_draft_;
+    ImGui::TextWrapped("Place one cooked scene actor alongside the primary character. It does not become the player.");
+    DrawCookedAssetPicker(draft.manifest,draft.choices,"Project-relative CharacterAsset manifest",
+        "Browse Scene Characters","Scene Character Choices",true);
+    ImGui::SetNextItemWidth(320.F);
+    ImGui::InputTextWithHint("Scene ID","lowercase a-z, 0-9, -, _",draft.id.data(),draft.id.size());
+    ImGui::SetNextItemWidth(320.F);
+    ImGui::InputFloat3("Position XYZ (metres)",draft.position.data(),"%.3f");
+    ImGui::SetNextItemWidth(180.F);
+    ImGui::InputFloat("Yaw (degrees)",&draft.yaw,5.F,15.F,"%.1f");
+    if(ImGui::CollapsingHeader("Optional reviewed appearance profiles"))
+    {
+        ImGui::TextWrapped("Supply both the project-relative profile file and its SHA-256 from the reviewed asset receipt. Leave both blank for no profile.");
+        const auto fields=[](const char* title,SignedProfileDraft& profile){
+            ImGui::PushID(title);
+            ImGui::TextUnformatted(title);
+            ImGui::SetNextItemWidth(420.F);
+            ImGui::InputTextWithHint("##Path","Relative profile .json",profile.path.data(),profile.path.size());
+            ImGui::SetNextItemWidth(420.F);
+            ImGui::InputTextWithHint("##SHA256","Expected 64-character SHA-256",profile.sha256.data(),profile.sha256.size());
+            ImGui::PopID();
+        };
+        fields("Material profile",draft.material);
+        fields("Identity profile",draft.identity);
+    }
+    const auto profile_ready=[](const SignedProfileDraft& profile){
+        const std::string_view path=profile.path.data(),digest=profile.sha256.data();
+        return (path.empty()&&digest.empty())||(!path.empty()&&digest.size()==64&&
+            std::ranges::all_of(digest,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');}));
+    };
+    const std::string_view id=draft.id.data();
+    const bool valid_id=!id.empty()&&id!="primary"&&std::ranges::all_of(id,[](unsigned char c){
+        return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_';});
+    const bool valid_transform=std::ranges::all_of(draft.position,[](float v){return std::isfinite(v)&&std::abs(v)<=12048.F;})&&
+        std::isfinite(draft.yaw)&&draft.yaw>=-180.F&&draft.yaw<=180.F;
+    const bool ready=draft.manifest[0]!='\0'&&valid_id&&valid_transform&&profile_ready(draft.material)&&profile_ready(draft.identity);
+    ImGui::TextDisabled("Saves the Project descriptor only; source files and Recipe are unchanged.");
+    ImGui::BeginDisabled(blocked||!ready);
+    if(ImGui::Button("Bind and Save Project"))
+    {
+        const auto profile=[](const SignedProfileDraft& p)->std::optional<NativeEditSession::SignedActorProfile>{
+            if(!p.path[0])return std::nullopt;
+            return NativeEditSession::SignedActorProfile{std::filesystem::u8path(p.path.data()),p.sha256.data()};
+        };
+        const NativeEditSession::SceneCharacterAsset asset{std::filesystem::u8path(draft.manifest.data()),
+            profile(draft.material),profile(draft.identity)};
+        if(AddSceneCharacter(id,asset,draft.position,draft.yaw,draft.error))
+            ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if(ImGui::Button("Cancel")){additional_character_draft_={};ImGui::CloseCurrentPopup();}
+    if(!draft.error.empty())ImGui::TextWrapped("%s",draft.error.c_str());
+    ImGui::EndPopup();
+}
+
+void EditorWorkspace::DrawRemoveAdditionalSceneCharacter(std::string_view id)
+{
+    const bool blocked=edit_.IsDirty()||drag_.has_value()||export_.Running();
+    ImGui::Separator();
+    ImGui::BeginDisabled(blocked);
+    if(ImGui::Button("Remove Scene Character..."))
+    {
+        additional_remove_error_.clear();
+        ImGui::OpenPopup("Remove Additional Scene Character");
+    }
+    ImGui::EndDisabled();
+    if(!ImGui::BeginPopupModal("Remove Additional Scene Character",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return;
+    ImGui::Text("Remove scene actor '%s' from this Project?",std::string(id).c_str());
+    ImGui::TextWrapped("Only the binding is removed. Cooked GLB, material and identity files remain available for reuse.");
+    ImGui::BeginDisabled(blocked);
+    if(ImGui::Button("Remove and Save Project"))
+        if(RemoveSceneCharacter(id,additional_remove_error_))ImGui::CloseCurrentPopup();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if(ImGui::Button("Cancel"))ImGui::CloseCurrentPopup();
+    if(!additional_remove_error_.empty())ImGui::TextWrapped("%s",additional_remove_error_.c_str());
+    ImGui::EndPopup();
+}
+
 bool EditorWorkspace::SyncStaticGeometry()
 {
     if (rendered_geometry_revision_==edit_.GeometryRevision()) return true;
@@ -4457,6 +4607,7 @@ void EditorWorkspace::DrawInspector()
                     {
                         AdoptPreparedProject(std::move(*next),std::move(prepared_renderer),std::move(doors));
                         additional_selection_=id;additional_support_draft_.reset();
+                        replaced=true;
                         status_="Routed support tuning saved.";
                     }
                     else status_=std::move(error);
@@ -4464,6 +4615,7 @@ void EditorWorkspace::DrawInspector()
                 ImGui::EndDisabled();
             }
             else if(!replaced){additional_support_actor_.clear();additional_support_draft_.reset();}
+            if(!replaced)DrawRemoveAdditionalSceneCharacter(actor->id);
             ImGui::EndDisabled();
             ImGui::End();
             return; // Never edit the primary actor's material via secondary selection.
@@ -4893,7 +5045,7 @@ void EditorWorkspace::Draw()
 {
     export_.Poll(export_status_);
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -4934,6 +5086,13 @@ void EditorWorkspace::Draw()
         if (ImGui::BeginMenu("Run"))
         {
             menu.play=ImGui::MenuItem("Play Project",nullptr,false,CanPlay());
+            ImGui::EndMenu();
+        }
+        if(ImGui::BeginMenu("Actor"))
+        {
+            const auto& project=edit_.Project();
+            menu.add_scene_character=ImGui::MenuItem("Add Scene Character...",nullptr,false,
+                can_switch&&!project.empty_scene&&project.character&&project.additional_actors.empty());
             ImGui::EndMenu();
         }
         ImGui::EndMainMenuBar();
@@ -4998,6 +5157,11 @@ void EditorWorkspace::Draw()
             DrawFirstCharacter();
             ImGui::SameLine();
             DrawRawAssetImport(ImportRole::Character);
+        }
+        if(edit_.HasSource()&&!edit_.Project().empty_scene&&edit_.Project().character&&edit_.Project().additional_actors.empty())
+        {
+            if(!use_menu)toolbar_next(160.F);
+            DrawAdditionalSceneCharacter(!use_menu,menu.add_scene_character);
         }
         const auto& project = edit_.Project();
         if (rendered_geometry_revision_!=edit_.GeometryRevision())

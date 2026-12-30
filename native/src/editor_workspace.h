@@ -19,6 +19,12 @@ public:
     bool Initialize();
     // Read-only transaction: preserve the current session and viewport on failure.
     bool OpenProject(const std::filesystem::path& path,std::string& error);
+    // User-facing workspace command: preflight a real renderer before the
+    // signed project descriptor transaction succeeds.
+    bool AddSceneCharacter(std::string_view id,const NativeEditSession::SceneCharacterAsset& asset,
+        const std::array<float,3>& position,float yaw_degrees,std::string& error);
+    bool RemoveSceneCharacter(std::string_view id,std::string& error);
+    const std::string& SelectedSceneCharacterId() const { return additional_selection_; }
     // Editor-only state retained across a Play/Stop renderer and window lifetime.
     // No runtime world data, temporary GPU handles, or in-flight input is copied.
     struct PresentationState : EditorDockState
@@ -57,6 +63,25 @@ private:
     void DrawFirstEnvironment();
     void DrawSceneAssetPicker();
     void DrawFirstCharacter();
+    void DrawAdditionalSceneCharacter(bool show_button,bool requested);
+    void DrawRemoveAdditionalSceneCharacter(std::string_view id);
+    struct SignedProfileDraft
+    {
+        std::array<char,1024> path{};
+        std::array<char,65> sha256{};
+    };
+    struct SceneCharacterDraft
+    {
+        std::array<char,1024> manifest{};
+        std::array<char,65> id{};
+        std::vector<std::string> choices;
+        std::array<float,3> position{};
+        float yaw{};
+        SignedProfileDraft material{},identity{};
+        std::string error;
+    };
+    SceneCharacterDraft additional_character_draft_;
+    std::string additional_remove_error_;
     void DrawPlayerSpawn();
     void DrawFollowCamera();
     void DrawPlayerFacing();
