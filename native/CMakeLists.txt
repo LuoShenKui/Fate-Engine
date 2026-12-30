@@ -417,6 +417,11 @@ target_include_directories(fate_native_authoring SYSTEM PRIVATE "${ozz_SOURCE_DI
 target_link_libraries(fate_native_authoring PUBLIC fate_native_project
     PRIVATE picosha2 fate_native_character_motion fate_native_navigation)
 
+# Reviewed private artist Face resource revision uses existing signed authoring.
+add_executable(fate_native_reviewed_face_field authoring/character/native_reviewed_face_field.cpp)
+target_include_directories(fate_native_reviewed_face_field SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+target_link_libraries(fate_native_reviewed_face_field PRIVATE fate_native_authoring picosha2)
+
 # This executable deliberately has no dependency on authoring or rendering.
 # Linking the full project loader and decoding a real checked-in fixture
 # provides an independent runtime-side boundary regression.

@@ -110,3 +110,103 @@ existing native Project schema. It invokes the real `--check-project` entry
 point on this synthetic fixture and a deliberately wrong signed ink resolution.
 This compatibility proof is not a procedure that signs real artist drafts or
 proves their geometry UV mapping, nor is it a rendered art/physical GPU gate.
+
+## Explicit reviewed Face field binding (native candidate; no original mutation)
+
+Build `fate_native_reviewed_face_field` in the existing native engine. This
+first candidate revision deliberately accepts **one complete HeadSkin Face
+field only**: the three reviewed scalar masks on a single named source
+UV layer. It refuses incomplete bundles, mixed base/hair/ink resources,
+old atlas rectangles, unverified UV0, shared/redirected material slots and
+non-original or already physical actor Projects. Base and hair require a
+separate explicitly reviewed GLB image mutation; ink requires its own
+ordinary-surface material integration. No silently inferred material role
+or old topology vertex index is used.
+
+Use the actual geometry binder's new `receipt.json` with
+`uv0_correspondence.version=1`, and its exact `character.glb`. The
+binding tool compares the approved draft neutral geometry digest, named
+source UV fingerprint/statistics, source object, exact node and canonical
+role against the verified source-corner/export-corner correspondence
+(including V flip/seam splits). Independently re-reading the actual GLB,
+it verifies unique node/mesh/primitive/material use and the exact
+POSITION/UV0/index stream digest. It therefore refuses even a correctly
+rehashed resource whose role, source geometry or UV fingerprint is wrong.
+It reassembles all three reviewed original masks byte-for-byte, not just
+trusting the unsigned PNG receipt.
+
+Use a new local review file; all three input SHA anchors must be supplied
+from the independently reviewed artifacts:
+
+```sh
+python3 -B review_face_field_binding.py review \
+  --draft /private/draft --draft-sha256 <approved-draft-sha256> \
+  --resources /private/resources --resource-sha256 <resource-manifest-sha256> \
+  --bound /private/bound --binder-sha256 <binder-receipt-sha256> \
+  --project /private/editable-source/dcc-source.project.json \
+  --native-cli build/fate_native_reviewed_face_field \
+  --review-file /private/face-binding-review.json
+```
+
+This read-only review runs the real native Project loader with a
+dependency-closure file-access gate, requires the exact bound GLB and
+private original license, and records the current signed Face field
+parameters and byte digests. It writes only the new review receipt.
+Inspect it and deliberately approve exactly its `approval_sha256`.
+Then use the same arguments with `apply` in place of `review`, plus
+`--approve-review-sha256 <explicitly-approved-digest>
+--output /private/new-face-field-candidate`. No automated approval flag.
+A digest anchors exact bytes; it does not authenticate the identity or
+rights of a reviewer or substitute for their actual visual review.
+
+Apply recomputes the review and the actual GLB stream. The native
+command copies only the consumed, exact Project closure into a new
+private staging directory. It uses the existing
+`NativeEditSession::ConfigureReviewedFaceFieldResource` material
+revision transaction, immutable content-addressed profile and
+`PublishVerifiedDescriptor` preflight on this **copy**, then cold reloads
+the candidate using the original loader and verifies the exact loaded image
+bytes. The previous profile/image, source Project, Recipe, GLB and all
+unrelated artist lighting controls remain intact; no atlas assumption
+or geometry mutation. This stage does not tune the painted-shadow
+strength/tint automatically: those remain the source's explicit authored
+settings. An unchanged field resource is rejected as a no-op.
+The wrapper revalidates the source and approval after native staging and
+publishes the candidate receipt last. Do not replace the original Project
+with this candidate until independently reviewed.
+
+The final `artist-face-field-binding-receipt.json` marks `uv0_verified`,
+`signed_runtime_materials` and `native_loader_verified` true only after
+those gates. `native_cook_verified`, `visual_accepted`, and `gpu_verified`
+remain false. No native rendering/physical simulation, signing identity,
+license proof, distribution release or final character art acceptance
+is asserted. The lower-level native utility is a private candidate
+transaction, not a standalone artist review: the Python wrapper and
+approved binder receipt are required for source UV/pixel provenance.
+
+### Actual synthetic integration
+
+Run the opt-in integration on the already generated B05 original DCC
+test source (six vertices, named UV), its binder output with UV receipt,
+and independently staged signed editable B05 Project, from the original
+physical archive proof. It invokes actual Blender Studio/Pigment operators,
+resource assembly, native signed review + candidate reload; all synthetic
+approval in this test is explicitly fixture-only:
+
+```sh
+python3 -B test_reviewed_face_binding.py \
+  blender /private/B05/mock/source-with-uv.blend \
+  /private/B05/verified-bound /private/B05/editable/dcc-source.project.json \
+  build/fate_native_reviewed_face_field
+```
+
+This regression validates exact source/UV/role, actual GLB stream,
+manifest and image bytes, missing channel rejection, explicit stale
+approval refusal and unchanged original Project files and unrelated
+material controls. The actual cloud B05 synthetic signed candidate
+used bound GLB SHA `7ab06cbdf76d95139f6e6dfef1620ea193b90f9c766c30226f9d64e8770e68e4`,
+assembled Face resource SHA `0d975bf9fe0db852d537e3b8a1c8db6ea9ccf3d31f20fd9fb64b21f9cee135f4`,
+new native profile SHA `415691213f2cb0b2f13c516a12e0d4cfda84bf24742d0165e4b96065b535c1fb`,
+and unchanged original actor GLB. It native-reviewed 43 dependency files.
+This is source-to-signed-resource technical art infrastructure, not a
+beautiful model or rendered visual proof.

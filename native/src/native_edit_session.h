@@ -163,6 +163,13 @@ public:
     std::optional<NativeEditSession> ConfigureCharacterFacePaintedShadow(std::string_view slot,
         std::optional<CharacterFacePaintedShadow> paint,std::string& error,const DescriptorPreflight& prepare={}) const;
 
+    // Low-level revision transaction for an already reviewed full-UV0 Face
+    // field in a private candidate Project. The caller must independently
+    // verify artist pixels, exact binder UV0/role receipt, and explicit approval.
+    // The resource must already exist beside the signed source profile.
+    std::optional<NativeEditSession> ConfigureReviewedFaceFieldResource(std::string_view slot,
+        std::string_view resource_sha256,std::string& error,const DescriptorPreflight& prepare) const;
+
     // Switch only an already-signed garment binding. No runtime rig or texture replacement.
     std::optional<NativeEditSession> ConfigureCharacterGarmentSolver(std::string_view slot,
         bool physical,std::string& error,const DescriptorPreflight& prepare={},
@@ -441,7 +448,7 @@ private:
     std::optional<std::filesystem::path> CookOriginalCharacterMode(std::string& error,bool animated_eyelids) const;
     std::optional<NativeEditSession> ConfigureOriginalCatalogMember(std::string_view id,std::optional<std::string_view> family,
         std::string& error,const DescriptorPreflight& prepare,std::optional<std::string_view> height={}) const;
-    enum class MaterialRevisionKind { FaceRoles, OutlineWeights, CorrectivePitch, CameraMorph, BaseColor, HairStyle, GarmentSolver, FacePaintedShadow, ArtistRegion, RampNormalGuide };
+    enum class MaterialRevisionKind { FaceRoles, OutlineWeights, CorrectivePitch, CameraMorph, BaseColor, HairStyle, GarmentSolver, FacePaintedShadow, ArtistRegion, RampNormalGuide, ReviewedFaceField };
     std::optional<NativeEditSession> WriteCharacterMaterialRevision(MaterialRevisionKind kind,
         const std::vector<std::string>& primary,const std::vector<std::string>& secondary,
         std::string& error,const DescriptorPreflight& prepare,

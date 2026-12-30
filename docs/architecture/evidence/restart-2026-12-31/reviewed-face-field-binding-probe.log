@@ -1,0 +1,15 @@
+Info: Tagged source without changing topology, transform or object name
+Info: Original blank image registered; create paint preview and author pixels, then review explicitly.
+Info: Current pixel digest approved for artist staging; edits require renewed review.
+Info: Original blank image registered; create paint preview and author pixels, then review explicitly.
+Info: Current pixel digest approved for artist staging; edits require renewed review.
+Info: Original blank image registered; create paint preview and author pixels, then review explicitly.
+Info: Current pixel digest approved for artist staging; edits require renewed review.
+Info: Artist pigment draft exported. No private guide/shader graph or signed runtime material included.
+Synthetic source actual Blender three independently reviewed masks, exact neutral geometry and named UV unchanged.
+Blender 4.3.2
+Read blend: "/tmp/fate-restart-physical-art/mock/source-with-uv.blend"
+
+Blender quit
+Actual synthetic Studio -> reviewed map assembly -> bound GLB UV0 -> native signed candidate, all protected inputs unchanged.
+Explicit stale approval, wrong source/UV/role/stream/primitive/count/GLB/manifest/pixels/missing channel negatives passed.

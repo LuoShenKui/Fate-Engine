@@ -1101,6 +1101,14 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureCharacterFacePainte
         std::nullopt,std::nullopt,paint);
 }
 
+std::optional<NativeEditSession> NativeEditSession::ConfigureReviewedFaceFieldResource(
+    std::string_view slot,std::string_view resource_sha256,std::string& error,const DescriptorPreflight& prepare) const
+{
+    if(!prepare){error="Reviewed face field requires explicit candidate preflight.";return std::nullopt;}
+    return WriteCharacterMaterialRevision(MaterialRevisionKind::ReviewedFaceField,
+        {std::string(slot)},{std::string(resource_sha256)},error,prepare);
+}
+
 std::optional<NativeEditSession> NativeEditSession::ConfigureCharacterGarmentSolver(
     std::string_view slot,bool physical,std::string& error,const DescriptorPreflight& prepare,
     std::optional<float> max_skin_distance,const std::optional<std::vector<std::string>>& waist_nodes,
@@ -1290,6 +1298,7 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
         const bool base_color=kind==MaterialRevisionKind::BaseColor;
         const bool artist_region=kind==MaterialRevisionKind::ArtistRegion;
         const bool ramp_normal_guide=kind==MaterialRevisionKind::RampNormalGuide;
+        const bool reviewed_face_field=kind==MaterialRevisionKind::ReviewedFaceField;
         if(ramp_normal_guide&&(ReadNativeSourceFile(source_->project_path)!=source_->project_bytes||
             ReadNativeSourceFile(source_->recipe_path)!=source_->recipe_bytes))
             throw std::runtime_error("Project or Recipe changed on disk; reopen before editing the ramp normal guide.");
@@ -1511,6 +1520,27 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
                 else band.erase("mask_mips");
             }
         }
+        else if (reviewed_face_field)
+        {
+            const auto& slot=primary.at(0);
+            const auto& hash=secondary.at(0);
+            if(!prepare||hash.size()!=64||!std::ranges::all_of(hash,[](char c){
+                return (c>='0'&&c<='9')||(c>='a'&&c<='f');}))
+                throw std::runtime_error("Explicit reviewed Face resource SHA-256 is required.");
+            if(!slots.contains(slot)||!slots.at(slot).contains("face_field"))
+                throw std::runtime_error("Choose an existing verified full-UV0 Face field.");
+            auto& field=slots.at(slot).at("face_field");
+            if(field.contains("uv_rect"))
+                throw std::runtime_error("Reviewed full-UV0 pigment cannot replace an atlas Face field.");
+            const auto filename="artist-face-field-"+hash+".png";
+            const auto image=profile_path.parent_path()/filename;
+            const auto data=read_profile(image);
+            if(data.size()>1024U*1024U||digest(data)!=hash)
+                throw std::runtime_error("Reviewed Face resource bytes do not match their SHA-256.");
+            if(field.at("sha256")==hash)
+                throw std::runtime_error("Face field already uses the reviewed resource bytes.");
+            field["png"]=filename;field["sha256"]=hash;
+        }
         else if (painted_shadow)
         {
             const auto& slot=primary.at(0);
@@ -1617,6 +1647,7 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
                     base_color ? "The character already uses this base color override." :
                     artist_region ? "The character already uses this artist region." :
                     ramp_normal_guide ? "The character already uses this ramp normal guide." :
+                    reviewed_face_field ? "The character already uses this reviewed face field." :
                     painted_shadow ? "The character already uses this painted face shadow." :
                     hair_style ? "The character already uses this hair style." :
                     garment_solver ? "The garment already uses this solver." :
@@ -1626,7 +1657,7 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
         const auto next_hash=digest(next_bytes);
         // Keep authored relative image references anchored to the source's
         // directory, never move/overwrite the old profile or any image file.
-        const auto destination=profile_path.parent_path()/((roles ? "face-roles-" : outlines ? "outline-weights-" : camera_morph ? "camera-morph-" : base_color ? "base-color-" : artist_region ? "artist-region-" : ramp_normal_guide ? "ramp-normal-guide-" : painted_shadow ? "face-paint-" : hair_style ? "hair-style-" : garment_solver ? "garment-solver-" : "corrective-pitch-")+next_hash+".json");
+        const auto destination=profile_path.parent_path()/((roles ? "face-roles-" : outlines ? "outline-weights-" : camera_morph ? "camera-morph-" : base_color ? "base-color-" : artist_region ? "artist-region-" : ramp_normal_guide ? "ramp-normal-guide-" : reviewed_face_field ? "artist-face-field-" : painted_shadow ? "face-paint-" : hair_style ? "hair-style-" : garment_solver ? "garment-solver-" : "corrective-pitch-")+next_hash+".json");
         const auto next_relative=destination.lexically_relative(root).generic_u8string();
         link["path"]=std::string(next_relative.begin(),next_relative.end());
         link["sha256"]=next_hash;
