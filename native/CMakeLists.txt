@@ -1687,6 +1687,7 @@ endif()
 # Native garment solver integration preflight (uses the existing Jolt target).
 add_library(fate_native_jolt_garment STATIC src/native_jolt_garment.cpp src/native_character_cloth.cpp)
 target_link_libraries(fate_native_jolt_garment PUBLIC fate_native_project Jolt PRIVATE bimg_decode bimg bx)
+include(cmake/original_physical_cloth_project_test.cmake)
 target_link_libraries(fate_native_room PRIVATE fate_native_jolt_garment)
 if(TARGET fate_native_editor_workspace)
     target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_jolt_garment)
