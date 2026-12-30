@@ -1,0 +1,29 @@
+native/tests/native_static_revision_test.cpp:15:61: error: cannot convert ‘const std::filesystem::__cxx11::path’ to ‘const char*’
+   15 |         std::string error;auto edit=NativeEditSession::Open(project,error);Need(bool(edit),error);
+      |                                                             ^~~~~~~
+      |                                                             |
+      |                                                             const std::filesystem::__cxx11::path
+native/src/native_edit_session.h:18:62: note:   initializing argument 1 of ‘static std::optional<NativeEditSession> NativeEditSession::Open(const char*, std::string&)’
+   18 |     static std::optional<NativeEditSession> Open(const char* path, std::string& error);
+native/tests/native_static_revision_test.cpp:38:93: error: cannot convert ‘const std::filesystem::__cxx11::path’ to ‘const char*’
+   38 |         Need(edit->Save(error)&&!edit->IsDirty(),error);auto opened=NativeEditSession::Open(project,error);Need(opened&&opened->Project().static_instances==after&&opened->Project().geometry.positions==changed_geometry,error);
+      |                                                                                             ^~~~~~~
+      |                                                                                             |
+      |                                                                                             const std::filesystem::__cxx11::path
+native/src/native_edit_session.h:18:62: note:   initializing argument 1 of ‘static std::optional<NativeEditSession> NativeEditSession::Open(const char*, std::string&)’
+   18 |     static std::optional<NativeEditSession> Open(const char* path, std::string& error);
+native/tests/native_static_revision_test.cpp:49:70: error: cannot convert ‘const std::filesystem::__cxx11::path’ to ‘const char*’
+   49 |         Need(edit->Save(error),error);opened=NativeEditSession::Open(project,error);Need(opened&&opened->Project().static_instances==moved_rows&&opened->Project().player_spawn==spawn&&opened->Project().geometry.positions==after_ordinary,error);after=moved_rows;
+      |                                                                      ^~~~~~~
+      |                                                                      |
+      |                                                                      const std::filesystem::__cxx11::path
+native/src/native_edit_session.h:18:62: note:   initializing argument 1 of ‘static std::optional<NativeEditSession> NativeEditSession::Open(const char*, std::string&)’
+   18 |     static std::optional<NativeEditSession> Open(const char* path, std::string& error);
+native/tests/native_static_revision_test.cpp:54:111: error: cannot convert ‘const std::filesystem::__cxx11::path’ to ‘const char*’
+   54 |         Need(edit->Project().static_instances==final&&edit->Save(error),error);opened=NativeEditSession::Open(project,error);Need(opened&&opened->Project().static_instances==final&&opened->Project().player_spawn==spawn&&!opened->Project().static_instances[1].mesh_collision&&ReadNativeSourceFile(project)==descriptor,error);
+      |                                                                                                               ^~~~~~~
+      |                                                                                                               |
+      |                                                                                                               const std::filesystem::__cxx11::path
+native/src/native_edit_session.h:18:62: note:   initializing argument 1 of ‘static std::optional<NativeEditSession> NativeEditSession::Open(const char*, std::string&)’
+   18 |     static std::optional<NativeEditSession> Open(const char* path, std::string& error);
+ninja: build stopped: subcommand failed.
