@@ -1,0 +1,215 @@
+{
+  "scope": "actual Blender 4.3.2 original B05 neutral skin, 8 distinct exposures front/profile each baseline and authored, 32 rendered PNGs (private only), not native final appearance",
+  "baseline_motion_sha256": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64",
+  "candidate_motion_sha256": "4b726fb6971bd463585fc131b5003bf6c5eae3abca92ddb4cb913e501fca175a",
+  "original_glb_sha256": "f00f14308bc02bf7640dcd1cba3369457b0bbb964d5d88312bd5d15d785422f1",
+  "source_original_blend_sha256": "013d29baf715690bb26f1de9eb8f277ed723b64ed44ddd41f54fee23acc91f6e",
+  "baseline_protected_leg_rows_exact": true,
+  "protected_foot_world_head_max_displacement_m": 0.0,
+  "native_key_clock_hz": 24,
+  "native_key_count": 17,
+  "duration_seconds": 0.6666666455566883,
+  "artist_exposure_fps": 12,
+  "artist_distinct_review_exposures": 8,
+  "changed_permitted_tracks": [
+    "Fate_Chest",
+    "Fate_ForeArm.L",
+    "Fate_ForeArm.R",
+    "Fate_Head",
+    "Fate_Index1.L",
+    "Fate_Index1.R",
+    "Fate_Index2.L",
+    "Fate_Index2.R",
+    "Fate_Little1.L",
+    "Fate_Little1.R",
+    "Fate_Little2.L",
+    "Fate_Little2.R",
+    "Fate_Middle1.L",
+    "Fate_Middle1.R",
+    "Fate_Middle2.L",
+    "Fate_Middle2.R",
+    "Fate_Ring1.L",
+    "Fate_Ring1.R",
+    "Fate_Ring2.L",
+    "Fate_Ring2.R",
+    "Fate_Spine",
+    "Fate_Thumb1.L",
+    "Fate_Thumb1.R",
+    "Fate_UpperArm.L",
+    "Fate_UpperArm.R"
+  ],
+  "summary": {
+    "baseline": {
+      "opposing_elbow_side_foot_fore_aft_pearson_corr": 0.30581570867265256,
+      "elbow_bend_deg_min": 11.904429676879936,
+      "elbow_bend_deg_max": 35.89819380334875,
+      "mean_abs_lateral_hand_head_m": 0.4489163011312485,
+      "spine_to_head_forward_lean_deg_min": -0.0,
+      "spine_to_head_forward_lean_deg_max": -0.0,
+      "elbow_bend_per_exposure_deg": [
+        {
+          "L": 35.89819380334875,
+          "R": 11.904429676879936
+        },
+        {
+          "L": 32.38383729430715,
+          "R": 15.4170828645549
+        },
+        {
+          "L": 23.89982032343377,
+          "R": 23.89981981673435
+        },
+        {
+          "L": 15.417086419797025,
+          "R": 32.383836289104096
+        },
+        {
+          "L": 11.904429676879936,
+          "R": 35.89819380334875
+        },
+        {
+          "L": 15.4170828645549,
+          "R": 32.38383729430715
+        },
+        {
+          "L": 23.89981981673435,
+          "R": 23.89982032343377
+        },
+        {
+          "L": 32.383836289104096,
+          "R": 15.417086419797025
+        }
+      ],
+      "same_camera_image_hashes": [
+        {
+          "front": "ae0736a2be349e50e0e5f14dee0b720f9402e42d0c6162f998cbe4af7b10df54",
+          "profile": "ba7593b8f042eb13f3791605fdbd244a6153a2db6ffeed4da604643d92d8792a"
+        },
+        {
+          "front": "7dca5e35770ec203079c7165773afadd4bc3ef88a85846c93e27f2c213adcd9f",
+          "profile": "b1836e22606d3ba9faf4b989c6e054c8a8f502d11389ddf23a7e4122d9b527cc"
+        },
+        {
+          "front": "2aac5400926b6156a7d73cdb1e75584206ca5bc191a4df5f77e7f2cc2c2c8141",
+          "profile": "44827d4bcb7f2f4fb5cbea3548905a4ea77860a3dd3aa0cbe64c5459aa3dd51e"
+        },
+        {
+          "front": "c9667bd21730021928b5d9b735ca1b1b38b200598970e0a9d18ea39b3f002f00",
+          "profile": "bdef31d3787fb89c5483cf6402d4ce28be0694f4e1cccee243b3079f52328a8a"
+        },
+        {
+          "front": "ed257eaac3c8e6010820dd6f3b866ed5bc97aecceac705c72473572d77b6e052",
+          "profile": "36c571c0c4799bd8c30354eed12b034058ffa4fb27918272368c4fa67f7070a7"
+        },
+        {
+          "front": "24e5d0fc8fbcd35aed7bc0b7d461cbd4722b3985d27b73e4fccc389758e4c002",
+          "profile": "d908bf74eaeb3b335deff8c62110d627624eb8ca01070e07ed9c53985c48c1c9"
+        },
+        {
+          "front": "52cc8c2528fd2bbb3ea51df38ff37d021b4f75ff2432ba9c32669d5c813058af",
+          "profile": "6eb6fbb156f22ce1f5d8c3a99c92be02385582097a5beab729d89d4e7d75b911"
+        },
+        {
+          "front": "00a9d9f22612064c8c6134f76d61fcc6ba08b36ca9148066af4bc615b4046335",
+          "profile": "5c2644f90831dfd5d82d7abaa635fe6281782c2802746422830a6467f8c16402"
+        }
+      ]
+    },
+    "authored": {
+      "opposing_elbow_side_foot_fore_aft_pearson_corr": -0.9881137119561372,
+      "elbow_bend_deg_min": 51.770420109930846,
+      "elbow_bend_deg_max": 73.18528717459749,
+      "mean_abs_lateral_hand_head_m": 0.3355920724570751,
+      "spine_to_head_forward_lean_deg_min": 8.783060768360956,
+      "spine_to_head_forward_lean_deg_max": 10.802337501783516,
+      "elbow_bend_per_exposure_deg": [
+        {
+          "L": 51.770420109930846,
+          "R": 73.18528717459749
+        },
+        {
+          "L": 55.22724946753505,
+          "R": 69.82691503497824
+        },
+        {
+          "L": 61.64278929095805,
+          "R": 61.9179299336181
+        },
+        {
+          "L": 69.7627685114244,
+          "R": 54.76559291543681
+        },
+        {
+          "L": 73.18528717459749,
+          "R": 51.770420109930846
+        },
+        {
+          "L": 69.82691503497824,
+          "R": 55.22724946753505
+        },
+        {
+          "L": 61.9179299336181,
+          "R": 61.64278929095805
+        },
+        {
+          "L": 54.76559291543681,
+          "R": 69.7627685114244
+        }
+      ],
+      "same_camera_image_hashes": [
+        {
+          "front": "94a6abed56c408546f9ce2a07780c01e9c6e5c01b3264e0af4d9ec3aa41e8863",
+          "profile": "da9a2ed0c8308c583ac02432b4f6dee6548de333018db33b4d6a86fbe46560b3"
+        },
+        {
+          "front": "68902f93fe1c01c6cf08133f24f6f0b0689b1b6c954fdd68fcca715a1a352eda",
+          "profile": "486c4ac1fd107043b0a39b59d848fbed838ba3d57a7db6f004cb4630cd01896d"
+        },
+        {
+          "front": "fca3cc8e3fa36f74d7debfebc41a93280fd8c7ae38065f0206998ae8283a2a90",
+          "profile": "8263382abb40e2e71bcbd3db7473a5c38b80c41096a8eb79cd92474bdad4f759"
+        },
+        {
+          "front": "2758f59df5f10ba56af4791535518e9f56b99c69a471ad8a7d2126de7b25a2c1",
+          "profile": "51837982cfddb3012aa54637209ab87d764e66a0d9f65459c6b2c305110f3853"
+        },
+        {
+          "front": "f7afd6eb9bf9d66b567550d1672b55a830f9701b38fe4fc40aa97ca6bafa58c8",
+          "profile": "e3acd9833ede0ba216dd6d089ba24334796f22f1899997f5d5af805ac231866c"
+        },
+        {
+          "front": "d4235e66a9e2d0ee802e54ccd82a2f4c91778a31605148980ef4a7558f3ba4b3",
+          "profile": "0ca0481f90c03660d15064e204ad8298ff384005bce1d10d992767275f6109eb"
+        },
+        {
+          "front": "e6e6ae8e869c4abe459e624da2378953291f655c15d3807dc7f7414d012f939e",
+          "profile": "11c0f46828407abfd3cda8ab88155737ffc7e4f06fd13eb9c2ab6e8e29989814"
+        },
+        {
+          "front": "c0ad9c02d597403d4406e7581ae667dde42b29fd6f23a9a2640cbcea584fc4c6",
+          "profile": "f77aa36761ff7eb46e1ede134378a277c19854e05eae909e5363f1ab73e8cc53"
+        }
+      ]
+    }
+  },
+  "author_bound_deg": 90,
+  "candidate_elbow_delta_bound_deg": 85,
+  "clamped_elbow_requests_count": 16,
+  "requested_elbow_delta_deg_min": 99.63372704516469,
+  "requested_elbow_delta_deg_max": 141.33872205075957,
+  "qualitative_art_review_not_acceptance": {
+    "opposed_arm_timing": "baseline stiff/synchronized; authored bilateral coherent opposition, both half-cycles visibly changed",
+    "side_silhouette": "baseline straight/backward elbows and upright torso; authored clearer leaning and bent arms but gait still reads as brisk walk and hands project forward flat",
+    "front_silhouette": "baseline wide splayed arms/fingers; authored reduced abduction, mirrored alternating arms and softer fingers, still hands appear flat rather than natural runner fist",
+    "visual_production_decision": "NOT ACCEPTED, provisional improvement; wait actual native stage and artist correction of elbow baseline/wrist support."
+  },
+  "native_guard_verified": true,
+  "native_guard_negative_cases": 9,
+  "native_guard_pinned_commit": "4b33244a2d6a26fdd494f93e4e90fa6c1c05b921",
+  "native_guard_header_sha256": "02ff8e437e1909edf368255c5934f05048983b650164659d25d1a3053ca322e9",
+  "native_guard_proof_cpp_sha256": "4c8381f5dd768ac30ba1f00bdc60da10a519afce3a624ada020d6be8f5d6ee54",
+  "native_guard_log_sha256": "d9ec33f515b0c2113c90643a1bf3d093156f9c2d670fc8dec13b9528e0de512b",
+  "native_physical_or_visual_accepted": false,
+  "runtime_signed": false,
+  "private_asset_images_in_report": false
+}

@@ -1,0 +1,14 @@
+{
+  "scope": "actual source-only replay using original archived B05 Blender, exact B25 GLB and original Move, installed Fate Authoring 0.3; no prior draft or rendered frames loaded",
+  "replay_script_sha256": "811c968fc12e12ca4d548a2d679011e2fc2c9c0e4d6d4afb9b36f0fe5c3e59ff",
+  "extension_zip_sha256": "849230dadfa12c1d5d58131a62ffa32588ece4648791caab50732c675891b9fc",
+  "original_blend_sha256": "013d29baf715690bb26f1de9eb8f277ed723b64ed44ddd41f54fee23acc91f6e",
+  "original_glb_sha256": "f00f14308bc02bf7640dcd1cba3369457b0bbb964d5d88312bd5d15d785422f1",
+  "original_motion_sha256": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64",
+  "first_candidate_sha256": "4b726fb6971bd463585fc131b5003bf6c5eae3abca92ddb4cb913e501fca175a",
+  "replayed_candidate_sha256": "4b726fb6971bd463585fc131b5003bf6c5eae3abca92ddb4cb913e501fca175a",
+  "candidate_byte_exact": true,
+  "previous_draft_loaded": false,
+  "private_assets_included": false,
+  "native_art_accepted": false
+}
