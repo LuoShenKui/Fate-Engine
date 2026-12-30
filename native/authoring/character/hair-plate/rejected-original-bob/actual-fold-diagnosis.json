@@ -1,0 +1,102 @@
+[
+  {
+    "plate": "Artist_Left_face_framing_low",
+    "quads": 192,
+    "min_normal_dot": 0.9994958937168121,
+    "min_area_m2": 1.2524733803295008e-06,
+    "failures": []
+  },
+  {
+    "plate": "Artist_Left_temple_long",
+    "quads": 192,
+    "min_normal_dot": 0.9876440763473511,
+    "min_area_m2": 2.465906961692448e-06,
+    "failures": []
+  },
+  {
+    "plate": "Artist_Nape_center",
+    "quads": 192,
+    "min_normal_dot": 0.9984300583600998,
+    "min_area_m2": 3.4055408504708355e-06,
+    "failures": []
+  },
+  {
+    "plate": "Artist_Nape_left_inner",
+    "quads": 192,
+    "min_normal_dot": -0.717934712767601,
+    "min_area_m2": 2.0427403951594963e-06,
+    "failures": [
+      {
+        "quad": 40,
+        "longitudinal_row": 10,
+        "width_column": 0,
+        "triangle_normal_dot": 0.13054543361067772,
+        "min_triangle_area_m2": 2.0427403951594963e-06
+      },
+      {
+        "quad": 44,
+        "longitudinal_row": 11,
+        "width_column": 0,
+        "triangle_normal_dot": -0.717934712767601,
+        "min_triangle_area_m2": 4.9536120395920765e-06
+      }
+    ]
+  },
+  {
+    "plate": "Artist_Nape_right_inner",
+    "quads": 192,
+    "min_normal_dot": -0.7525272220373154,
+    "min_area_m2": 1.668008007918397e-06,
+    "failures": [
+      {
+        "quad": 43,
+        "longitudinal_row": 10,
+        "width_column": 3,
+        "triangle_normal_dot": -0.7525272220373154,
+        "min_triangle_area_m2": 4.572350196851568e-06
+      },
+      {
+        "quad": 47,
+        "longitudinal_row": 11,
+        "width_column": 3,
+        "triangle_normal_dot": -0.634690411388874,
+        "min_triangle_area_m2": 2.6475486657609336e-06
+      }
+    ]
+  },
+  {
+    "plate": "Artist_Rear_left_curtain",
+    "quads": 192,
+    "min_normal_dot": 0.9893841594457626,
+    "min_area_m2": 2.7366392982178275e-06,
+    "failures": []
+  },
+  {
+    "plate": "Artist_Rear_right_curtain",
+    "quads": 192,
+    "min_normal_dot": 0.9973932579159737,
+    "min_area_m2": 2.7189873843681507e-06,
+    "failures": []
+  },
+  {
+    "plate": "Artist_Right_temple_long",
+    "quads": 192,
+    "min_normal_dot": 0.9876751527190208,
+    "min_area_m2": 2.548454901594663e-06,
+    "failures": []
+  },
+  {
+    "plate": "Artist_Side_part_main_sweep",
+    "quads": 240,
+    "min_normal_dot": 0.9944489747285843,
+    "min_area_m2": 1.7256705220368905e-06,
+    "failures": []
+  },
+  {
+    "plate": "Artist_Side_part_short_right",
+    "quads": 192,
+    "min_normal_dot": 0.9977190345525742,
+    "min_area_m2": 1.384524764891653e-06,
+    "failures": []
+  }
+]

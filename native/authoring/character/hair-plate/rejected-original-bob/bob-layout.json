@@ -1,0 +1,17 @@
+{
+ "version":1,"kind":"rejected_or_pending_original_artist_curve_layout",
+ "design":"Side-parted elongated bob: asymmetrical broad sweep across the forehead, longer left face framing and curved nape ends; five broad rear locks, two temple curtains, three frontal pieces. Root rays are artist selected, no prior tube indices or automatic scalp wrapping.",
+ "units":"m, Z up, front -Y",
+ "guides":[
+ {"name":"Nape_center","root":[180,49],"width":0.050,"camber":0.095,"role":"HairBase","points":[[0.001,0.087,1.664],[0.004,0.111,1.593],[0.005,0.104,1.501],[-0.008,0.076,1.445]],"radius":[0.20,0.79,1.10,0.90,0.12],"tilt":[0,0.05,0.08,-0.07,-0.20]},
+ {"name":"Nape_right_inner","root":[145,43],"width":0.047,"camber":0.10,"role":"HairBase","points":[[0.055,0.066,1.660],[0.069,0.092,1.592],[0.067,0.091,1.505],[0.047,0.061,1.452]],"radius":[0.18,0.78,1.10,0.86,0.13],"tilt":[0,0.04,0.13,0.00,-0.12]},
+ {"name":"Nape_left_inner","root":[-145,44],"width":0.048,"camber":0.10,"role":"HairBase","points":[[-0.052,0.068,1.660],[-0.065,0.093,1.591],[-0.069,0.087,1.496],[-0.050,0.065,1.446]],"radius":[0.18,0.80,1.08,0.90,0.11],"tilt":[0,-0.05,-0.10,0.06,0.18]},
+ {"name":"Rear_right_curtain","root":[110,44],"width":0.050,"camber":0.11,"role":"HairBase","points":[[0.085,0.035,1.659],[0.111,0.049,1.586],[0.111,0.041,1.501],[0.083,0.034,1.447]],"radius":[0.18,0.80,1.03,0.87,0.14],"tilt":[0,0.05,0.10,0.00,-0.20]},
+ {"name":"Rear_left_curtain","root":[-110,44],"width":0.050,"camber":0.11,"role":"HairBase","points":[[-0.085,0.034,1.660],[-0.110,0.051,1.584],[-0.110,0.045,1.490],[-0.080,0.032,1.441]],"radius":[0.18,0.80,1.02,0.87,0.12],"tilt":[0,-0.06,-0.13,0.02,0.22]},
+ {"name":"Right_temple_long","root":[74,43],"width":0.048,"camber":0.105,"role":"HairBase","points":[[0.089,-0.028,1.655],[0.117,-0.032,1.583],[0.117,-0.022,1.503],[0.091,-0.037,1.456]],"radius":[0.18,0.76,1.04,0.87,0.13],"tilt":[0,0.08,0.14,0.05,-0.11]},
+ {"name":"Left_temple_long","root":[-76,43],"width":0.048,"camber":0.105,"role":"HairBase","points":[[-0.089,-0.026,1.656],[-0.117,-0.028,1.579],[-0.117,-0.026,1.493],[-0.093,-0.048,1.448]],"radius":[0.18,0.75,1.04,0.87,0.14],"tilt":[0,-0.10,-0.14,-0.05,0.11]},
+ {"name":"Side_part_main_sweep","root":[18,73],"width":0.063,"camber":0.105,"role":"HairBase","points":[[-0.019,-0.062,1.676],[-0.054,-0.091,1.634],[-0.088,-0.088,1.579],[-0.092,-0.063,1.519],[-0.080,-0.053,1.486]],"radius":[0.14,0.68,1.04,0.84,0.50,0.085],"tilt":[0,0.05,0.08,-0.10,-0.14,-0.20]},
+ {"name":"Side_part_short_right","root":[46,61],"width":0.046,"camber":0.10,"role":"HairBase","points":[[0.054,-0.062,1.672],[0.083,-0.077,1.621],[0.101,-0.073,1.560],[0.094,-0.052,1.524]],"radius":[0.18,0.67,1.02,0.69,0.08],"tilt":[0,0.06,0.11,0.0,-0.18]},
+ {"name":"Left_face_framing_low","root":[-38,40],"width":0.026,"camber":0.11,"role":"HairDetail","points":[[-0.065,-0.075,1.656],[-0.087,-0.104,1.592],[-0.094,-0.101,1.525],[-0.077,-0.067,1.479]],"radius":[0.14,0.60,0.98,0.74,0.09],"tilt":[0,-0.06,-0.12,0.07,0.25]}
+ ]
+}

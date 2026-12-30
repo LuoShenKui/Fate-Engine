@@ -1,0 +1,96 @@
+{
+  "source_sha256": "b1d277111536c492711b06142baea029f48b843762a7494c9377334818531bf2",
+  "kind": "actual_private_blender_workbench_source_diagnosis",
+  "frames": [
+    {
+      "view": "front",
+      "variant": "original",
+      "sha256": "fb0cdf3605ad9f114906ed205f99ba4245df458f22dceb5ed08ffe5910488977",
+      "camera_position": [
+        0.0,
+        -1.7000000476837158,
+        1.531999945640564
+      ],
+      "ortho_scale": 0.4000000059604645
+    },
+    {
+      "view": "front",
+      "variant": "plate-draft",
+      "sha256": "ddcf406bcc0770ad8af9bc91a3e399e04e534929de972efad32da476f8e79b3c",
+      "camera_position": [
+        0.0,
+        -1.7000000476837158,
+        1.531999945640564
+      ],
+      "ortho_scale": 0.4000000059604645
+    },
+    {
+      "view": "quarter",
+      "variant": "original",
+      "sha256": "e8e407c5ecbfd2334d933dd7cc184f760a0fb295104c3f6898e207c1fcf2af90",
+      "camera_position": [
+        1.202081561088562,
+        -1.202081561088562,
+        1.531999945640564
+      ],
+      "ortho_scale": 0.4000000059604645
+    },
+    {
+      "view": "quarter",
+      "variant": "plate-draft",
+      "sha256": "f4ec58987aa138764973c00089ef8082ace487297135fdda8fcbc49ddd6d2fab",
+      "camera_position": [
+        1.202081561088562,
+        -1.202081561088562,
+        1.531999945640564
+      ],
+      "ortho_scale": 0.4000000059604645
+    },
+    {
+      "view": "profile",
+      "variant": "original",
+      "sha256": "6af6b41a9655c81415a361886fa49ef5167d6fe6042093a36a5f4ac32339bfa0",
+      "camera_position": [
+        1.7000000476837158,
+        -1.0409497585229437e-16,
+        1.531999945640564
+      ],
+      "ortho_scale": 0.4000000059604645
+    },
+    {
+      "view": "profile",
+      "variant": "plate-draft",
+      "sha256": "d94d61f8e5d049de62f72ee12afefba7059b384ad691c053906916f9fde474de",
+      "camera_position": [
+        1.7000000476837158,
+        -1.0409497585229437e-16,
+        1.531999945640564
+      ],
+      "ortho_scale": 0.4000000059604645
+    },
+    {
+      "view": "rear",
+      "variant": "original",
+      "sha256": "478c1a0944ddc1007673577d5358e31f9a17bd7cf900f6a0fbb4f4786b5e07fa",
+      "camera_position": [
+        2.0818995170458873e-16,
+        1.7000000476837158,
+        1.531999945640564
+      ],
+      "ortho_scale": 0.4000000059604645
+    },
+    {
+      "view": "rear",
+      "variant": "plate-draft",
+      "sha256": "ec82032c228e13bd5441ec9ad271a23069d4ace5e52dbd3837d54cc376380daa",
+      "camera_position": [
+        2.0818995170458873e-16,
+        1.7000000476837158,
+        1.531999945640564
+      ],
+      "ortho_scale": 0.4000000059604645
+    }
+  ],
+  "art_accepted": false,
+  "runtime_accepted": false
+}
