@@ -1,8 +1,8 @@
-# Fate Technical Art Authoring 0.4.0
+# Fate Technical Art Authoring 0.5.0
 One **local Blender 4.3+ extension** wrapping the original Fate Studio and Artist Pigment add-ons. Source files are byte-identical to published Fate Engine branch checkpoint e8a5c2d; the extension adds a unified manual readiness dashboard and explicit local geometry-only handoff. Original MPL-2.0 license retained. No network service, no automatic installation, no private assets, no runtime sign/Cook and no production character. The optional Handoff button runs only the existing local geometry bind tool on explicit request.
 
 ## 安装与使用
-1. 下载 `fate_authoring-0.4.0.zip`，无需解压。Blender 4.3 或更高版本：Preferences → Get Extensions 的下拉菜单 → **Install from Disk**，选择 ZIP 后启用。若之前已安装独立的 Fate Technical Art Studio / Fate Artist Pigment / Fate Original Key Pose Authoring / Fate Artist Garment Studio 插件，先禁用它们；合并扩展会拒绝冲突的重复注册，不改动已有插件或美术数据。
+1. 下载 `fate_authoring-0.5.0.zip`，无需解压。Blender 4.3 或更高版本：Preferences → Get Extensions 的下拉菜单 → **Install from Disk**，选择 ZIP 后启用。若之前已安装独立的 Fate Technical Art Studio / Fate Artist Pigment / Fate Original Key Pose Authoring / Fate Artist Garment Studio / Fate Face Retopology Workbench 插件，先禁用它们；合并扩展会拒绝冲突的重复注册，不改动已有插件或美术数据。
 2. 在 3D View 按 N 打开侧栏，选择 **Fate Art**（几何工作台）或 **Fate Pigment**（贴图工作台）。两处顶部的 **Fate Authoring Readiness** 面板提供同一份手动刷新状态。点击 Refresh authoring readiness；不要将快照当实时验收。
 3. 建议先打开配套 `Fate-authoring-portable-sample.blend`。它是两个简单测试球及三个原始模拟贴图的**非角色美术样例**，有 3 个正交相机、21 个标志点、实际 B04 骨骼静止矩阵、明确角色、UVMap、一个显式 blink 测试绑定和已审核的模拟贴图。它不是可用于游戏的人物。无需外部贴图目录即可打开；仅明确批准的模拟贴图被打包，没有参考图或私密路径。
 4. 新项目使用自己保存的原始 Blender 美术母模（不使用示例球体作为角色），Fate Art 初始化正交相机、导入授权本地参考、调整标志点、雕刻和重拓扑。几何体和中性表情外形应先通过人工视觉审查，之后才标记稳定 Fate 节点、canonical role 及动态形变绑定。
@@ -65,3 +65,20 @@ geometry/seam map and measured proof; no native cage, Cook, signature,
 production art, dynamic acceptance or automatic weld. Single collider
 proof does not certify hair/skirt/multi-pose/runtime; those are separate
 Fate integration gates.
+
+## Fate Retopo (v0.5.0, artist topology evidence only)
+
+Optional artist mesh tool for explicit face/neck edge-cycle semantics
+and landmarks and an actual source topology preflight; no automatic
+character generation, binding, native Cook, signing or art approval.
+Select an artist-created mesh in Edit Mode, select actual closed boundary
+edge cycle, choose semantic role and Mark selected cycle. Re-select by
+role to inspect the exact recorded edges. Mark explicit landmarks from
+one actual selected vertex each. Audit in Object Mode checks labeled
+eye apertures/orbital/nose/mouth/jaw/neck support cycles and explicit
+landmark topology. Keep original artist topology and expression review
+separate; raw unlabeled original meshes or benchmark reference assets
+are not automatically admitted. Existing Garment/Art/Pigment/Motion/
+Handoff modules are unaffected; no automatic binding or external asset
+packing. The canonical module and exact standalone actual tests are
+version checked at packaging.

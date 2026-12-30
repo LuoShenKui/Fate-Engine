@@ -1,0 +1,51 @@
+{
+  "release": "0.5.0",
+  "canonical_retopo_published_checkpoint": "abf9637",
+  "canonical_retopo_source_sha256": "c51ea8ec2241bf54be0e9e863a811088f58db76a4967027645cf94b8aa95c9d6",
+  "canonical_retopo_test_sha256": "4f820aea1857be31275f07729a44ac899c73ec66340269353dabff548ebda4fe",
+  "previous_0.4_zip_sha256_unchanged": "2720d0fb4a6b3b328eab2487db755092c74cbba3f053d958ed770f6f5c6d2143",
+  "actual_new_zip_sha256": "910b59c975246ef0a7b649c506d6871a9ed2d3a1b839ae99ab62fab17225f94a",
+  "prior_module_and_license_bytes_exact": {
+    "fate_technical_art_studio.py": "6e19b1ebeb20a550497f3f1d69b4f00fe0873ffa0d6e714677ffadb1a525af72",
+    "handoff.py": "bbfb47bc5e25f51cb694321da6ea9552b0b5e0252b1a2ee28ec04703a5aec8ef",
+    "fate_artist_pigment.py": "9cf3290e176517678888bf388687270442ab386a0fbfd041260a254d84adf5e9",
+    "readiness.py": "3298d4e736ab6681d1f583927d64ad4ffd074f7ad762fd0d47b3a20717de7bf5",
+    "fate_keypose_authoring.py": "d95c4061f56a45a677afe31779ce3ef8d8eeb18c40c61ecf2fe112e71fe72fad",
+    "fate_artist_garment.py": "a386d59825c919874b30215344ec1932676cc9fd30adf85a453455e0ce40ba87",
+    "LICENSE": "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172"
+  },
+  "new_zip_file_sha256": {
+    "blender_manifest.toml": "06bc2772d6f85e5fbdfa08a0b8c6205f3a0c6207bb8e14505cba001cb29d93d5",
+    "fate_technical_art_studio.py": "6e19b1ebeb20a550497f3f1d69b4f00fe0873ffa0d6e714677ffadb1a525af72",
+    "__init__.py": "b0d8716ea72e2848687bb2901319400231d9ad88b8747c531de3ade6bd02343b",
+    "handoff.py": "bbfb47bc5e25f51cb694321da6ea9552b0b5e0252b1a2ee28ec04703a5aec8ef",
+    "fate_artist_pigment.py": "9cf3290e176517678888bf388687270442ab386a0fbfd041260a254d84adf5e9",
+    "source-provenance.json": "39db80ead69532c252b5522044f145a25b0aab1d8ec1e70872f317dcc7178e04",
+    "fate_face_retopology_workbench.py": "c51ea8ec2241bf54be0e9e863a811088f58db76a4967027645cf94b8aa95c9d6",
+    "readiness.py": "3298d4e736ab6681d1f583927d64ad4ffd074f7ad762fd0d47b3a20717de7bf5",
+    "fate_keypose_authoring.py": "d95c4061f56a45a677afe31779ce3ef8d8eeb18c40c61ecf2fe112e71fe72fad",
+    "README.md": "536ec228d314f5425571f3a1f0cd29ff9f4b33c5fc8aac4dd4fab80bc2ddfec6",
+    "fate_artist_garment.py": "a386d59825c919874b30215344ec1932676cc9fd30adf85a453455e0ce40ba87",
+    "LICENSE": "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172"
+  },
+  "actual_blender_cli_build_validate_isolated_install": true,
+  "actual_installed_retopo_830_quads_8_cycles_14_landmarks_pass": true,
+  "actual_retopo_synthetic_fixture_sha256": "889f1a8e038b6931ac5b19a54305017d8355fe6408689344de29e33c3fc051aa",
+  "actual_retopo_cold_reopen": true,
+  "actual_garment_12_frames_13_negatives_source_gate_pass": true,
+  "actual_previous04_fixture_exact_manifest_reopen": true,
+  "actual_motion_art_pigment_handoff_regressions_pass": true,
+  "actual_receipt_sha256": {
+    "actual-retopo-cold-reopen-receipt.json": "bb52eb8b794f7d0b4be261913d32ee8e73d403f2f2a4d3d06fe2adae8bbaade1",
+    "actual-prior-handoff-regression.json": "af6327cf3114c44fc86e9732e331cbd029b2afee23b71e54a84b048d42ccd319",
+    "actual-installed-garment-regression.json": "4e95cd3c345d90abdf25d874472342ad88c796450a0b2ce03ad4674d6c75d27f",
+    "actual-prior-motion-regression.json": "9e179ea8ed570881c0fb7d8e72aa4a6a5e19cd26ed79d8da688795e2cfabe6ea",
+    "actual-installed-retopo-receipt.json": "f5ff5a295167f198aec1c77f8918d5e3ab10cf55737d331cdb4202938a9c40a2",
+    "actual-previous04-garment-cold-reopen.json": "e5cdc9ad45e4e9e8dc36eaaaa9319356cb3058b1e375b433be6a43d7a15dfe3e",
+    "actual-prior-art-pigment-regression.json": "b1c341dc0a0a734a29a3b23e1c18d21afaea311e1812270cc2bc374b96c1d1f1"
+  },
+  "private_assets_or_reference_images_bundled": false,
+  "artist_acceptance": false,
+  "native_signing": false,
+  "runtime_accepted": false
+}
