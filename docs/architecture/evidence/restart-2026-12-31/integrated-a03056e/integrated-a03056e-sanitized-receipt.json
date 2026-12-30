@@ -1,0 +1,348 @@
+{
+  "all_fixture_fingerprints_unchanged": true,
+  "commands": [
+    {
+      "exit": 0,
+      "log_sha256": "20314ae724a3f6ecefef633e1e194c98affb067ee6d1190ff1686111dc9164a8",
+      "name": "configure"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "2096e38617cef97b579d65973a5cdd13d1697fa212b06fbc37093c0ed3a66734",
+      "name": "build"
+    },
+    {
+      "exit": 8,
+      "log_sha256": "890db4717f824805ef2bd28b4df97358bc852630046694a01d72bcb1fed054fb",
+      "name": "ctest"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "a0c08e75e7e45e375e11f5c2e3796b7b1e60304c0353b408fec8e4ecfb9f5051",
+      "name": "rust-test"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "a307f34ab2c3a84e16e1a933cde3c09edbf572a6aec96eb1ba2e1bf7033a8e1f",
+      "name": "rust-soak"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "4c50b839e84f463949cc906ca343a006adc468b67470ddbf85502aa69eee80ee",
+      "name": "hair-l04-baseline-dump"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "ff6946bda2603dc0fe2d8a66555bba81272db46c25bcf997388ea38ecf80b3fa",
+      "name": "hair-l04-baseline-contact"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "1152b1dc8c4f79605ded407e6130e73f2abf96cb627059403b89681f2b1ba39d",
+      "name": "hair-l04-baseline-body-preservation"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "4c50b839e84f463949cc906ca343a006adc468b67470ddbf85502aa69eee80ee",
+      "name": "hair-l04-v1-dump"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "8a95921982da61f41076b97b2dd43227963d4e90d0bf01a9884d143146513c21",
+      "name": "hair-l04-v1-contact"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "1152b1dc8c4f79605ded407e6130e73f2abf96cb627059403b89681f2b1ba39d",
+      "name": "hair-l04-v1-body-preservation"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "4c50b839e84f463949cc906ca343a006adc468b67470ddbf85502aa69eee80ee",
+      "name": "hair-l04-v2-dump"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "53903c825840dfcf85f76787a6ba8dad903ecb73b67eeb9ff63e59f5a392ba7b",
+      "name": "hair-l04-v2-contact"
+    },
+    {
+      "exit": 0,
+      "log_sha256": "1152b1dc8c4f79605ded407e6130e73f2abf96cb627059403b89681f2b1ba39d",
+      "name": "hair-l04-v2-body-preservation"
+    }
+  ],
+  "ctest_counts": {
+    "failed": 3,
+    "passed": 52
+  },
+  "ctest_elapsed_seconds": 322.94,
+  "ctest_exit": 8,
+  "ctest_failures": {
+    "fate_native_original_presented_body_geometry": {
+      "sanitized_log_sha256": "382e7fdcfe25084a153ad3a17955384e957a8a7e589cadb854ef525d639f51da",
+      "status": "failed"
+    },
+    "fate_native_trigger_zone_compose": {
+      "sanitized_log_sha256": "dd6d558f97ad26bc24027e97bc32942b8d64f1f78806c909dd13e4c0b8413b79",
+      "status": "failed"
+    },
+    "fate_native_vulkan_trigger_zone_compose": {
+      "sanitized_log_sha256": "0d62fe6f749a995715798f6143b0be9ac12a158d8d9a3f6c51ac674005d1a806",
+      "status": "failed"
+    }
+  },
+  "dependencies": {
+    "Flecs": "fb55f3c25660425cfe1bc4cf5e6bff8b3f18a9b8",
+    "Jolt Physics": "cf16769bb0ede9c45d57d06068ff0689e9702f5c",
+    "PicoSHA2": "161cb3fc4170fa7a3eca9e582cebd27cc4d1fe29",
+    "Recast Navigation": "6dc1667f580357e8a2154c28b7867bea7e8ad3a7",
+    "SDL3": "4efb4a0d95e8187a77f2574d197e6843e483c5bf",
+    "bgfx": "61b4c8ba29208d443000a970c15680b58a38b6e4",
+    "bgfx.cmake": "9784f157d075413b13612c14c26d4c0893ab9f26",
+    "bimg": "8ac8ecf85671fb4923bf8e4ca53c1af38563298a",
+    "bx": "65b866cbbfca746c6b58ed65e4ca08d1aee90e2d",
+    "cgltf": "360db1a95480fe102ae9c69b27c5d101167ff5ba",
+    "miniaudio": "877ea4a7c2601c7b0f2a44e83dfac42e6470fea6",
+    "ozz-animation": "744eb9d99f606eda849acb0b1204f7a3dc20bca1"
+  },
+  "explicit_targets": 39,
+  "fixture_fingerprints": {
+    "DCC_B25_ARCHIVE": {
+      "sha256": "d797756a40cca56f80696a5d449d85f27a79efe88aac53f4e7fac23a05d7b4db"
+    },
+    "DCC_HEAD_TEMPLATE_BLEND": {
+      "sha256": "4a8a3ad2cf80d3c499366114948793553587bf3e141d8c730b5b3413dd699c7b"
+    },
+    "DCC_HEAD_TEMPLATE_GLB": {
+      "sha256": "0882f55b1737a81336904d19f6a6d32d1b7312a8f7c1280a5486566b40409f74"
+    },
+    "DCC_N130_ARCHIVE": {
+      "sha256": "7e954b164c9a4b66ebde4e0a587a2be8d52a62c07d8ac7e5a19934b3576d681e"
+    },
+    "HAIR_L04_BASELINE_PROJECT": {
+      "project_directory_manifest_sha256": "e98d4d25b71822e6beff68a112871b12c25ab80341d9b2593c8dfc0b42b94f25",
+      "project_file_count": 49,
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "HAIR_L04_PRIOR_BASELINE_DUMP": {
+      "sha256": "7a45c886b2c2ec78b4cc9a77675fb42d6fc8285aa51ae59bb9c7e6a2c8a4a513"
+    },
+    "HAIR_L04_PRIOR_BASELINE_PROJECT": {
+      "project_directory_manifest_sha256": "57b07b6c21d660ea9da11a49719c4839ca2b7df3ccebab7d7be0fe06c4614053",
+      "project_file_count": 49,
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "HAIR_L04_PRIOR_V1_DUMP": {
+      "sha256": "6fd706dd47f8f73c2f6246735f5a1fa1d4adde30b6c03df78071602cb7779689"
+    },
+    "HAIR_L04_PRIOR_V1_PROJECT": {
+      "project_directory_manifest_sha256": "8aa725818c13eefbdf7c655f77af18b217fd4afac2ed789273eef1ff8f1c8250",
+      "project_file_count": 48,
+      "sha256": "15ea1258f77f77c9ee996c8f04e1997355fa2b0f183b42746859a3f4ee071810"
+    },
+    "HAIR_L04_PRIOR_V2_DUMP": {
+      "sha256": "62bf131464353c7a891cb6ae1d82eb8210a18299f92e939d8d6f58c8267a2a98"
+    },
+    "HAIR_L04_PRIOR_V2_PROJECT": {
+      "project_directory_manifest_sha256": "f0e460e6c425dad59fa64066f94da93feabd5d1514e25a73c1fcc5140b5362de",
+      "project_file_count": 48,
+      "sha256": "b9de438cda2c038d7ad2bc05a998bdcb293b7e02c24ef52069b2696bd1432d01"
+    },
+    "HAIR_L04_ROOT_MAP": {
+      "sha256": "fa058038cde2a308c640cbef4bc172ab2f43f76bf0cc92ed6968ce79e7d10bc3"
+    },
+    "HAIR_L04_SOURCE_GLB": {
+      "sha256": "a4ce6bc2d152433a75b987495c1ff64f38a9e5ef9a408d7c8c1daca21a0d331a"
+    },
+    "HAIR_L04_V1_PROJECT": {
+      "project_directory_manifest_sha256": "c3afe6e4bbaf838a491c8f464b2eb670b8e1f4f4a6ca036e34e748ac9252b7b3",
+      "project_file_count": 48,
+      "sha256": "15ea1258f77f77c9ee996c8f04e1997355fa2b0f183b42746859a3f4ee071810"
+    },
+    "HAIR_L04_V2_PROJECT": {
+      "project_directory_manifest_sha256": "c08a10a9ed8e103940cf3ebacb71c2223ba79a46f7468a2b6366c489db3ca467",
+      "project_file_count": 48,
+      "sha256": "b9de438cda2c038d7ad2bc05a998bdcb293b7e02c24ef52069b2696bd1432d01"
+    },
+    "ORIGINAL_BODY_V02_BASELINE_PROJECT": {
+      "project_directory_manifest_sha256": "eff4fcf708a04c68bb5b1d8fbebe0f50112ced11e2c5e1405e13b462c48fe50a",
+      "project_file_count": 44,
+      "sha256": "99a03ba41cc30e85a0a929986919c286c2bceac86bb93c2d2d76a4e233a67eda"
+    },
+    "ORIGINAL_BODY_V02_DIAGNOSTIC_PROJECT": {
+      "project_directory_manifest_sha256": "84b1fc54421499ffa838178bffacadc68920f856795618f61cb76a0b8a9e7b3b",
+      "project_file_count": 44,
+      "sha256": "99a03ba41cc30e85a0a929986919c286c2bceac86bb93c2d2d76a4e233a67eda"
+    },
+    "ORIGINAL_BODY_V03_BASELINE_PROJECT": {
+      "project_directory_manifest_sha256": "6973b6697a67d0f6aea95648f732a1853877af326a4242e4ed20983cbbc970bc",
+      "project_file_count": 49,
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "ORIGINAL_BODY_V03_DIAGNOSTIC_PROJECT": {
+      "project_directory_manifest_sha256": "57b07b6c21d660ea9da11a49719c4839ca2b7df3ccebab7d7be0fe06c4614053",
+      "project_file_count": 49,
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "ORIGINAL_PHYSICAL_CLOTH_PROJECT": {
+      "project_directory_manifest_sha256": "77bf151dbf83bf8a3a1525a7e4dbf1350675af17ea311ea5cd16d625d6d0f409",
+      "project_file_count": 48,
+      "sha256": "78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+    },
+    "ORIGINAL_SKIN_BASELINE": {
+      "project_directory_manifest_sha256": "b34174fa2177fb3859cb24481289d7b2683ff8664bcf0a3468bb4570eb8290cb",
+      "project_file_count": 47,
+      "sha256": "8f3dd444a0dd81fabb98ae482856447095bb3ec0575dbc35bd0ffd0b66752c40"
+    },
+    "ORIGINAL_SKIN_V1": {
+      "project_directory_manifest_sha256": "e5164227281884a7a2bfb011a2f9b4d300ee827b18472b492bf2ef5ea26b4db1",
+      "project_file_count": 48,
+      "sha256": "5f0053fc996def3490eb743274bd614cb42cd19e0f040e0ff6b756eb1b07a8e1"
+    },
+    "ORIGINAL_SKIN_V2": {
+      "project_directory_manifest_sha256": "e9de4494c27b02eee92c4ed2777bbec973ea96e7b40d0dbac5f0e274a2cf6835",
+      "project_file_count": 48,
+      "sha256": "53ea086e5318d7ea222ce3b14ea6e939e3ae2a4d12a9a26ff99d30965213cf68"
+    },
+    "PRESENTED_BODY_PROJECT": {
+      "project_directory_manifest_sha256": "f0e460e6c425dad59fa64066f94da93feabd5d1514e25a73c1fcc5140b5362de",
+      "project_file_count": 48,
+      "sha256": "b9de438cda2c038d7ad2bc05a998bdcb293b7e02c24ef52069b2696bd1432d01"
+    },
+    "REAL_ACTOR_PROJECT": {
+      "project_directory_manifest_sha256": "b34174fa2177fb3859cb24481289d7b2683ff8664bcf0a3468bb4570eb8290cb",
+      "project_file_count": 47,
+      "sha256": "8f3dd444a0dd81fabb98ae482856447095bb3ec0575dbc35bd0ffd0b66752c40"
+    },
+    "REAL_PEER_ASSET": {
+      "file_count": 4
+    },
+    "REAL_STATIC_GROUND_PROJECT": {
+      "project_directory_manifest_sha256": "f85527483372d100858f97a1abfae610f6200057c3995b37a4f1ad5d0a457924",
+      "project_file_count": 51,
+      "sha256": "69c4b1f56a92fdd1dce46d53d0416beb11f1e47fdcec00c9c39239e24f38dbb2"
+    },
+    "SHINO_VRM": {
+      "sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5"
+    },
+    "SHINO_WALK": {
+      "sha256": "6aa2a7c61d300369fcdb71ae302f26643fde2ffccdbd0001a138d3c693df5ee7"
+    },
+    "STUDIO_BUNDLE_BOUND_GLB": {
+      "sha256": "efe816e132855ee80ce4a01ae999c9d661efa186e43d1c2da18021e6c293219f"
+    },
+    "STUDIO_BUNDLE_TEMPLATE_GLB": {
+      "sha256": "0882f55b1737a81336904d19f6a6d32d1b7312a8f7c1280a5486566b40409f74"
+    }
+  },
+  "fixtures_count": 31,
+  "generated_artifact_sha256": {
+    "_deps/bgfx_cmake-build/cmake/bgfx/shaderc": "bba91cee93e6ca3bc3bb33648d859d604f46bd66688416c90a1593419b0938cb",
+    "fate_native_actor_frame_inputs_test": "c482f0d5148a52657b0c60580e32089593b5eb16c2a452ddf30dd40494c382f3",
+    "fate_native_actor_motion_registry_test": "6e4b2ed78b59835c4f0cf1a6fd261eb821a494096f3fe39582b609fe9ff8ba24",
+    "fate_native_character_pair_physics_test": "fa0cace3aa9876bd3646cb5c388b831c6a3e227c0286b5901d01a2737da6027d",
+    "fate_native_character_ramp_guide_test": "d4c140ea35709412c919462432da287ca0bc8b1462df53bd4b4ecc6c74c42101",
+    "fate_native_character_render_test": "e56a9de14e2da0453f96f3a3d8ccc788673061f0e19f7543b5df8a8bf9ad64a3",
+    "fate_native_dcc_reviewed_cook": "c3da74027e9efa28bbeb2a8163233a31a47f01550f38a27f0609905019aee4f5",
+    "fate_native_edit_ramp_normal_guide_test": "f5be1b7efded6992c4d69f9336cc5e9a6366a28b010bb9dcdd11e8ccfb97b5fa",
+    "fate_native_editor_bind_character_test": "ab00d6626aed3239aa0dff0a5c87800ac15dc6fb17a8b3bec54164629fdbf1dd",
+    "fate_native_editor_export_test": "50c37ac9e5e884c4c53178d125f6edecf527cb9b318b3cc01f7e7ffd29f0d11e",
+    "fate_native_editor_workspace_test": "1a59088b02b487cc5ec5eefe4bca197ff3246f2a389d8a9067bd71478b05ea75",
+    "fate_native_navigator_owner_test": "672789c8d352f5145ddb111e44babc65158c417bb7b8e8fe34fe26ab3ffb7376",
+    "fate_native_npr_occluder_depth_test": "ed088fbf7d27165c47a142b9b2401f7de2e5be20037f9b9f1182006c74065ceb",
+    "fate_native_original_authored_expression_test": "63a790200cb28924cce99dba43293fd324ef4f90de4b938bebe3b921a150b2d8",
+    "fate_native_original_body_v02_endpoint_test": "867e68935c34a8d74b12e7ca77d49f9a733d2decfcb4df44ae6615f6beb9bb98",
+    "fate_native_original_body_v03_contact_test": "25ec1ed410d8febdde3236ce7ab4c1f449a3e9cb98637d97d2e58dc27356685d",
+    "fate_native_original_dcc_base_color_test": "e60ac7406e9107082122bd994202de8139a58b67260c1e5ec4db0eada1b99081",
+    "fate_native_original_dcc_head_bridge_test": "fbcf224a31486565cbd9917d7db92d02e91ffeaa527aa6109926580c3adce4c2",
+    "fate_native_original_dcc_physical_cook_test": "f33abd7343c42e5c3fb0cbe323f94e100d2d816150cb056b17f9d9fe3bf53bba",
+    "fate_native_original_full_head_expression_test": "dbe03ec3d19adfcdb2a9bc2f370e747e03df6da66e97e196bea2ac4882f240b7",
+    "fate_native_original_hair_l04_pose_dump": "e0c4e09f3c36afc3a85ca81ebb020d8f943f1cae860faa15ea231728ade68ff1",
+    "fate_native_original_physical_cloth_project_test": "6586d8bfa15492af19835e031fb815498c216ccf2add7057a0a7e3f4619ee7b0",
+    "fate_native_original_skin_pose_dump": "12c1e52312d34e004a92ce51ac8e08885e5a8eae24674a9e2129de6084445df2",
+    "fate_native_peer_expression_integration_test": "44566142af8a258fb3f238542adb9dc4f72711f32d72d7a385798e659c178b7e",
+    "fate_native_player": "b226e91364729c164dfaf5ddd8040eb7fc6d81bc70b9b43bf056f2abf014f74c",
+    "fate_native_project_readonly_test": "9e1c1731590759e91c4cb663a28795996f2f7cc1c0b70a1c248497a8e8a531c2",
+    "fate_native_real_scene_actor_reload_test": "9329982845ff316541ad5a2c11f1c91e2c9547ebc5bfcb64d0d417fd95366242",
+    "fate_native_render_actor_slots_test": "862ad35c3274175c645950fbe9b94e9555c42a26e699179991ee4830d6f3239b",
+    "fate_native_reserved_expression_camera_test": "48b002158b7bdcbebf6520be253b9bb65782410b449d7e5f94075872f74dbb46",
+    "fate_native_reviewed_base_face_revision": "f33e5b24fe87e57b23d8e4e92f31fc0087d02be8909dd991fd64d0e74eef3d8b",
+    "fate_native_reviewed_face_field": "f512b8e22d34b331858bc0aa7d0c1d5c0f2ce9c2388c87dc84cf61d75da79439",
+    "fate_native_reviewed_original_move": "be5633f4af21b70685a38fb6b99e649f3d03beba3a33ee17cfc54da074c2853f",
+    "fate_native_room": "43519fc004569aa6f01456a898dea58e0dfa73974516084db9ee2d7af541a4ce",
+    "fate_native_spring_yaw_wrap_test": "6ed8c3f23f1b417ca9bbb04947332cb0d1a23b141d37a453d0f4e9886d4f7e03",
+    "fate_native_static_actor_ground_test": "1f1cfbec1b0882075c67158e2de2045702f23f1931bbd42ef6e6f9f5282c9600",
+    "fate_native_studio_project_bundle_test": "a9c1780d8722e82824f69b8b469fda54ef195416a9354b753822504c047c2d94",
+    "fate_native_trigger_zone_editor_test": "a7208dc90b3bf9c2ee4ef2ed2f7c10c1658d0cd98a3715fb53c3108130d443aa",
+    "fate_native_trigger_zone_editor_ui_test": "451c89e0dbc964efc12a0676673914029e0a0cc67263b4f0ba0ad1334cc01c37",
+    "fate_native_trigger_zone_test": "fbe583aa565af6af75002537cd73adb1d8abf6e42f9505de7d51aa443bf60acc",
+    "fate_native_viewport_target_test": "32c8b9b713b6dc4a7bae71559c47ca05f8767c5b9661e15b2ade1c6b7df2c094",
+    "fate_world_kernel": "65a697113e3a93f0ec0ae075f7143161410672f6d08b0a46b2baff706e357320",
+    "stage_native_project.py": "84e7120a9f98b2523a1c506307e3a3ec4106c3007873d597175259edb1f2723b"
+  },
+  "graphics_selected": 18,
+  "hair_exact_prior_current_body_vertices": 762894,
+  "hair_l04_direct_diagnostics": {
+    "baseline": {
+      "output_sha256": {
+        "body-preservation.json": "ab1c9a6c492715be9e428f4af6fe889ce8ee9999362312f119666752a560b73b",
+        "contact.json": "a6f22a07de338ce4f482380c62079cf009cd00fe6ff599cb38081226b0c97ae4",
+        "native-pose.json": "e649597b2d44353087f76b0fa19f868cd6d8141cbeba0fd42c9594910c0d0e8f"
+      },
+      "passed": true,
+      "steps": {
+        "body-preservation": 0,
+        "contact": 0,
+        "dump": 0
+      }
+    },
+    "v1": {
+      "output_sha256": {
+        "body-preservation.json": "54ba8e091578b805baf72f4df0eb8d594ef3d3ebe28bab3739c011db98023c9b",
+        "contact.json": "5b8e9f1931fe88c13f3997435067e21455764a572485a35997160f61bac0b2b0",
+        "native-pose.json": "4793c5d6aedb3196b349ce0be18a93ffffda570c184c935752c9e2943ef18ca3"
+      },
+      "passed": true,
+      "steps": {
+        "body-preservation": 0,
+        "contact": 0,
+        "dump": 0
+      }
+    },
+    "v2": {
+      "output_sha256": {
+        "body-preservation.json": "23c166214bcc15e4e2571870a24f4d75fe95dac9eb8a4920195ef8ab914137ea",
+        "contact.json": "8f0d77e7a1344f2b75e310c152d180a43729ad4fe90a6deec31e6f1540111959",
+        "native-pose.json": "c2cffdd1879863238538d377f3fcbfc1ae6a54dd46015a9e0476c80d13a803d7"
+      },
+      "passed": true,
+      "steps": {
+        "body-preservation": 0,
+        "contact": 0,
+        "dump": 0
+      }
+    }
+  },
+  "hair_native_pure_ozz_phases": 99,
+  "missing_targets": [],
+  "missing_tests": [],
+  "outcome": "failed",
+  "player_symbol_boundary": "passed",
+  "private_historical_receipt_sha256": "61ab546284b641d2d81344fa4bbe2e3ddc6a941a120ecca57723f21d931ce478",
+  "private_junit_sha256": "f58cdfb3fdf5337cab8ae8a73ec9eb5ffb421033104b62895d6756d0fed42730",
+  "private_presented_existing_output_negative_log_sha256": "d9f9e47644af785314e940984b930feb86a21df0a5e9c3ca1cad474ba45cb844",
+  "private_presented_runtime_log_sha256": "06d5e0f9447da49a6da5954015f57fde79bfee792992562629a5e2ce9089b8df",
+  "private_verbose_log_sha256": "0f47f581667b6e9a62d80157d3845876817d9f5e6d636e044a561e00f2803db8",
+  "registered_ctest": 222,
+  "rust_explicit_soak_passed": 1,
+  "rust_regular_passed": 30,
+  "rust_soak_seconds": 30,
+  "selected_ctest": 55,
+  "source_commit": "a03056efc942c1350b9b90dfa8f30650e9ef37ae",
+  "source_tree": "b25d889642752c2e98c5e6ae3f9f6e220d642d24",
+  "strict_presented_body_geometry_verdict": "not executed: editor smoke prerequisite missing explicitly selected sole material; no geometry snapshot",
+  "unselected_ctest": 167,
+  "visual_or_product_acceptance": false,
+  "whole_project_directory_count": 17
+}

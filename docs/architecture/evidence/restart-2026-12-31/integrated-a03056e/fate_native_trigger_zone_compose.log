@@ -1,0 +1,34 @@
+217/222 Testing: fate_native_trigger_zone_compose
+217/222 Test: fate_native_trigger_zone_compose
+Command: "<redacted-absolute-path>" "-B" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>"
+Directory: <redacted-absolute-path>
+"fate_native_trigger_zone_compose" start time: Dec 30 12:14 PST
+Output:
+----------------------------------------------------------
+Rejected trigger Project: Trigger zones require a player spawn, at most 64 unique IDs, and a scene.
+Rejected trigger Project: trigger_zone: invalid trigger instance_id
+Rejected trigger Project: trigger_zone: trigger bounds outside supported meters
+Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+Rejected trigger Project: Trigger zones require a player spawn, at most 64 unique IDs, and a scene.
+Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+Trigger-only Recipe start, exact snapshot and restore PASS
+Signed mixed scene actual Jolt fixed ticks, two ordered enters/leaves, hold, cold save restore, changed layout rejected, door unchanged PASS
+World save is not from this native Recipe layout. It was not applied.
+Actual Jolt fixed ticks + Rust bound enter/leave, collider toggles, hold, cold checkpoint and altered link rejection PASS
+World save is not from this native Recipe layout. It was not applied.
+second actual capsule moved farther after first-tick collider open
+Traceback (most recent call last):
+  File "<redacted-absolute-path>", line 115, in <module>
+    invoke(test,project,"--check-bound-two-ticks")
+  File "<redacted-absolute-path>", line 17, in invoke
+    assert result.returncode==0,(args,result.returncode,result.stdout,result.stderr)
+           ^^^^^^^^^^^^^^^^^^^^
+AssertionError: ((PosixPath('<redacted-absolute-path>'), PosixPath('<redacted-absolute-path>'), '--check-bound-two-ticks'), 1, '', 'second actual capsule moved farther after first-tick collider open\n')
+<end of output>
+Test time =   0.37 sec
+----------------------------------------------------------
+Test Failed.
+"fate_native_trigger_zone_compose" end time: Dec 30 12:14 PST
+"fate_native_trigger_zone_compose" time elapsed: 00:00:00
+----------------------------------------------------------

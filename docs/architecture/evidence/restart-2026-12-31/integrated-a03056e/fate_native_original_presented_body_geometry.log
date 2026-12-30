@@ -1,0 +1,38 @@
+212/222 Testing: fate_native_original_presented_body_geometry
+212/222 Test: fate_native_original_presented_body_geometry
+Command: "<redacted-absolute-path>" "-B" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>" "--player" "<redacted-absolute-path>"
+Directory: <redacted-absolute-path>
+"fate_native_original_presented_body_geometry" start time: Dec 30 12:18 PST
+Output:
+----------------------------------------------------------
+Private presented-body QA evidence directory: <redacted-absolute-path>
+Traceback (most recent call last):
+  File "<redacted-absolute-path>", line 74, in <module>
+    main()
+  File "<redacted-absolute-path>", line 41, in main
+    subprocess.run(cmd,cwd=runtime.parent,env=env,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=420)
+  File "<redacted-absolute-path>", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['<redacted-absolute-path>', '--smoke-project-headless', '<redacted-absolute-path>']' returned non-zero exit status 1.
+<end of output>
+Test time =   7.76 sec
+----------------------------------------------------------
+Test Failed.
+"fate_native_original_presented_body_geometry" end time: Dec 30 12:18 PST
+"fate_native_original_presented_body_geometry" time elapsed: 00:00:07
+----------------------------------------------------------
+
+
+=== runtime.log ===
+Fate Recipe main loaded asset fate.scene.imported.e15e33cfb6904e7583e8d70a9e5fb6eab1c8c5bb762d76c97a1327efd596c2de and 0 verified Brick instance(s).
+Rust World Kernel verified the exact doorless Recipe snapshot and restore.
+Fate Native Room GPU bootstrap started.
+Actual renderer: Vulkan
+Vulkan offscreen rendering; no desktop swap chain.
+Fate Anime Ramp profile: fate.anime.native.classic-cel
+Sole trace needs a bound player, locomotion, and distinct heel/toe mesh support.
+
+=== existing.log ===
+Fate Recipe main loaded asset fate.scene.imported.e15e33cfb6904e7583e8d70a9e5fb6eab1c8c5bb762d76c97a1327efd596c2de and 0 verified Brick instance(s).
+Rust World Kernel verified the exact doorless Recipe snapshot and restore.
+Presented body QA setup failed: capture directory must be new with existing parent

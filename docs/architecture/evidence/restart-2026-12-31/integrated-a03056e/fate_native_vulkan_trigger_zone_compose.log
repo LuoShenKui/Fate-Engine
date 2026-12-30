@@ -1,0 +1,95 @@
+218/222 Testing: fate_native_vulkan_trigger_zone_compose
+218/222 Test: fate_native_vulkan_trigger_zone_compose
+Command: "<redacted-absolute-path>" "-B" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>" "<redacted-absolute-path>" "--headless"
+Directory: <redacted-absolute-path>
+"fate_native_vulkan_trigger_zone_compose" start time: Dec 30 12:14 PST
+Output:
+----------------------------------------------------------
+Rejected trigger Project: Trigger zones require a player spawn, at most 64 unique IDs, and a scene.
+Rejected trigger Project: trigger_zone: invalid trigger instance_id
+Rejected trigger Project: trigger_zone: trigger bounds outside supported meters
+Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+Rejected trigger Project: Trigger zones require a player spawn, at most 64 unique IDs, and a scene.
+Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+Trigger-only Recipe start, exact snapshot and restore PASS
+Signed mixed scene actual Jolt fixed ticks, two ordered enters/leaves, hold, cold save restore, changed layout rejected, door unchanged PASS
+World save is not from this native Recipe layout. It was not applied.
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).
+Brick fate.door.basic@0.1.1 locked=true
+Brick fate.trigger_zone.basic@0.1.0
+Brick fate.trigger_zone.basic@0.1.0
+Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+Fate Native Room GPU bootstrap started.
+Actual renderer: Vulkan
+Vulkan offscreen rendering; no desktop swap chain.
+Fate Anime Ramp profile: fate.anime.programmable-cel
+NativeParallelActorPrepare,serial
+NativeTriggerZone,zone_a,enter,0
+NativeTriggerZone,zone_b,enter,0
+NativeTriggerZone,zone_a,leave,0
+NativeTriggerZone,zone_b,leave,0
+Door OnUsed open/close produced finite spatial PCM; denied or restored state did not play a cue.
+GPU readback verified the GLB floor and open gap pixels.
+GPU readback matched two Fate Anime Ramp bands and verified the outline toggle.
+Closed and open door poses verified by GPU pixels and Jolt passage queries.
+Player jumped, stopped at the closed door, then passed it after opening.
+Perspective GPU readback verified the tracked player.
+ozz-animation sampled, blended, and propagated the joint pose.
+Recast/Detour found a route around the gap.
+miniaudio produced a finite, nonzero stereo PCM mix.
+Jolt collision probe settled on the floor.
+GPU smoke test submitted 132 frames.
+Fate Native Room GPU bootstrap exited cleanly.
+Fate bundle verified 10 file hashes and the exact project dependency closure.
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).
+Brick fate.door.basic@0.1.1 locked=true
+Brick fate.trigger_zone.basic@0.1.0
+Brick fate.trigger_zone.basic@0.1.0
+Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+Staged 10 verified entries; project=project/native/fixtures/navigation.project.json
+Fate bundle verified 10 file hashes and the exact project dependency closure.
+Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).
+Brick fate.door.basic@0.1.1 locked=true
+Brick fate.trigger_zone.basic@0.1.0
+Brick fate.trigger_zone.basic@0.1.0
+Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+Fate Native Room GPU bootstrap started.
+Actual renderer: Vulkan
+Vulkan offscreen rendering; no desktop swap chain.
+Fate Anime Ramp profile: fate.anime.programmable-cel
+NativeParallelActorPrepare,serial
+NativeTriggerZone,zone_a,enter,0
+NativeTriggerZone,zone_b,enter,0
+NativeTriggerZone,zone_a,leave,0
+NativeTriggerZone,zone_b,leave,0
+Door OnUsed open/close produced finite spatial PCM; denied or restored state did not play a cue.
+GPU readback verified the GLB floor and open gap pixels.
+GPU readback matched two Fate Anime Ramp bands and verified the outline toggle.
+Closed and open door poses verified by GPU pixels and Jolt passage queries.
+Player jumped, stopped at the closed door, then passed it after opening.
+Perspective GPU readback verified the tracked player.
+ozz-animation sampled, blended, and propagated the joint pose.
+Recast/Detour found a route around the gap.
+miniaudio produced a finite, nonzero stereo PCM mix.
+Jolt collision probe settled on the floor.
+GPU smoke test submitted 132 frames.
+Fate Native Room GPU bootstrap exited cleanly.
+Actual native player and relocated package published the same authored trigger edges without a new scene or demo script.
+Actual Jolt fixed ticks + Rust bound enter/leave, collider toggles, hold, cold checkpoint and altered link rejection PASS
+World save is not from this native Recipe layout. It was not applied.
+second actual capsule moved farther after first-tick collider open
+Traceback (most recent call last):
+  File "<redacted-absolute-path>", line 115, in <module>
+    invoke(test,project,"--check-bound-two-ticks")
+  File "<redacted-absolute-path>", line 17, in invoke
+    assert result.returncode==0,(args,result.returncode,result.stdout,result.stderr)
+           ^^^^^^^^^^^^^^^^^^^^
+AssertionError: ((PosixPath('<redacted-absolute-path>'), PosixPath('<redacted-absolute-path>'), '--check-bound-two-ticks'), 1, '', 'second actual capsule moved farther after first-tick collider open\n')
+<end of output>
+Test time =   2.64 sec
+----------------------------------------------------------
+Test Failed.
+"fate_native_vulkan_trigger_zone_compose" end time: Dec 30 12:14 PST
+"fate_native_vulkan_trigger_zone_compose" time elapsed: 00:00:02
+----------------------------------------------------------
