@@ -133,3 +133,55 @@ The world directional shadows/cast pose must not be rebuilt or
 silently disabled by a purely presentation-local artist switch.
 This is independent of exact A replay and scene outline state,
 not proof that a third-party asset is visually accepted.
+
+### Read-only output containment and independent pixel verifier
+
+Source review identified a concrete CLI boundary: the initial Python
+runner refused output nested under its source fixture, but the native
+CLI itself still accepted such a path. Corrected stage mode alone to
+receive the actual loaded Project descriptor path, resolve existing
+output parent canonically, and reject any parent equivalent to or
+contained in the actual Project input directory or descriptor symlink
+target directory before creation. Existing-ancestor file identity
+also protects against symlink-parent aliases and case-insensitive
+filesystem spelling. No output is created for denied source/alias
+paths, invalid multi-actor/non-1x configuration or existing directory.
+
+If native setup/render/output aborts after successfully creating its
+new output directory, keep partial images and write explicitly
+aborted diagnostic JSON where possible. Never recursively delete an
+output/source tree on failure. A complete stage receipt (including a
+complete marked-failed replay result) is published atomically from
+fully written closed pending bytes by an exclusive same-directory
+hard link. An unsupported filesystem fails closed and leaves partial
+diagnostics, never overwrites a prior receipt. Pending file creation
+is exclusive; remove only its own now-published link when identity
+matches. The exact successful PNG file count is three baseline PNGs
+plus twice the active stage-view case count (maximum 51, not a
+hardcoded count independent of selected style).
+
+Independent verifier now decodes actual non-interlaced RGBA8 sRGB PNG
+chunks and all five filter types, CRC and exact dimensions, verifies
+actual restored decoded pixels exactly match baseline, and compares
+disabled PNG pixels' encoded RGB/alpha counts and bounding box.
+Encoded sRGB conversion is not injective at 8 bits, so an encoded RGB
+change may vanish compared with actual raw linear RGB evidence.
+Require encoded RGB changes/bounds to be a subset of reported
+linear changes/bounds and encoded alpha count exactly equal to
+linear alpha; never reconstruct raw linear hash from a PNG. Known
+fixture required-observed stages must be visible in both receipt raw
+and independently decoded encoded PNGs. Exact raw digest remains
+native writer evidence. Source snapshot now includes directory
+entries as well as file bytes, rejects symlinks/nonregular entries,
+verifies optional signed identity profile hash independently and
+exercises actual direct CLI source/alias-negative no-write.
+
+Actual focused CPU checks passed: path containment including real
+Linux directory and descriptor symlinks, outside new path, exclusive
+receipt publication and preservation of existing complete/pending
+sentinels, correct linear→sRGB bytes and unchanged alpha. Independent
+PNG CPU test passed all five filters, exact decoded pixels, CRC/truncation
+negatives and RGB/alpha bounds; independently decoded two actual archived
+native 640×480 F02 PNGs match Pillow byte for byte (diagnostic encoded
+difference 295,376 RGB pixels, zero alpha). This is source/CPU evidence,
+not the new native stage GPU or direct CLI proof, which remains pending.

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cmath>
 #include <limits>
 #include <optional>
 #include <span>
@@ -50,6 +51,21 @@ inline std::optional<StagePixelDifference> CompareStagePixels(
         }
     }
     return result;
+}
+
+// Shared by the original PNG writer: only RGB undergoes the transfer
+// curve; alpha and pre-encoding raw RGBA remain separate evidence.
+inline bool EncodeLinearRgba8Srgb(std::span<std::uint8_t> pixels)
+{
+    if(pixels.size()%4U!=0)return false;
+    for(std::size_t i=0;i<pixels.size();++i)
+    {
+        if(i%4U==3)continue;
+        const float linear=float(pixels[i])/255.F;
+        const float srgb=linear<=.0031308F?linear*12.92F:1.055F*std::pow(linear,1.F/2.4F)-.055F;
+        pixels[i]=static_cast<std::uint8_t>(std::lround(srgb*255.F));
+    }
+    return true;
 }
 
 inline constexpr std::string_view StageReviewStatus(bool configured,bool replay_exact,

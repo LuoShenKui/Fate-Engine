@@ -2,6 +2,7 @@
 #include "native_project.h"
 #include "scene_renderer.h"
 #include "npr_stage_compare.h"
+#include "npr_stage_output.h"
 
 #include <bimg/bimg.h>
 #include <bx/file.h>
@@ -43,13 +44,7 @@ bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
     // expects sRGB: encode the transfer curve for review, retaining raw evidence.
     linear_digest = picosha2::hash256_hex_string(pixels.begin(),pixels.end());
     if (raw) *raw=pixels;
-    for (std::size_t i=0; i<pixels.size(); ++i)
-    {
-        if (i%4 == 3) continue;
-        const float linear = float(pixels[i])/255.F;
-        const float srgb = linear <= 0.0031308F ? linear*12.92F : 1.055F*std::pow(linear,1.F/2.4F)-0.055F;
-        pixels[i] = static_cast<std::uint8_t>(std::lround(srgb*255.F));
-    }
+    if(!fate::npr::EncodeLinearRgba8Srgb(pixels))return false;
     bx::FileWriter writer;
     bx::Error error;
     const auto utf8 = file.u8string();
@@ -135,7 +130,7 @@ bool CaptureHead360(const NativeProject& project,SceneRenderer& renderer,SceneVi
 // character and fixed bind-pose head camera used by Head360. The renderer
 // instance is review-local and never mutates a signed Project.
 bool CaptureNprStages(const NativeProject& project,SceneRenderer& renderer,SceneViewportTarget& viewport,
-    std::uint32_t head,const std::filesystem::path& output)
+    std::uint32_t head,const std::filesystem::path& output,bool& receipt_completed)
 {
     const auto& actor=*project.character;
     const auto* profile=project.SelectedFidelity();
@@ -271,9 +266,9 @@ bool CaptureNprStages(const NativeProject& project,SceneRenderer& renderer,Scene
     evidence["active_stage_view_cases"]=active_count;evidence["observed_stage_view_cases"]=observed_count;
     // An unobserved stage is not failure or proof of visual quality; a
     // failed restoration/isolation is a real diagnostic failure.
-    std::ofstream receipt(output/"npr-stage-review.json",std::ios::binary);
-    receipt<<evidence.dump(2)<<char(10);receipt.close();
-    return completed&&static_cast<bool>(receipt);
+    evidence["png_image_count"]=evidence["views"].size()+2U*active_count;
+    receipt_completed=fate::npr::PublishStageJson(output,"npr-stage-review.json",evidence.dump(2)+'\n');
+    return completed&&receipt_completed;
 }
 
 bool CaptureFaceLayerPairs(const NativeProject& project,SceneRenderer& renderer,SceneViewportTarget& viewport,
@@ -363,7 +358,7 @@ bool CaptureFaceLayerPairs(const NativeProject& project,SceneRenderer& renderer,
 }
 }
 
-int CaptureNativeLooks(const NativeProject& project,const char* output_directory,NativeLookCapture mode)
+int CaptureNativeLooks(const NativeProject& project,const char* output_directory,NativeLookCapture mode,const char* project_source_path)
 {
     const bool sample_motion=mode==NativeLookCapture::Motion;
     const bool orbit=mode==NativeLookCapture::Orbit;
@@ -410,7 +405,24 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
             return EXIT_FAILURE;
         }
     }
-    const auto native_output = std::filesystem::path(std::u8string(output_directory,output_directory+std::char_traits<char>::length(output_directory)));
+    auto native_output = std::filesystem::path(std::u8string(output_directory,output_directory+std::char_traits<char>::length(output_directory)));
+    if(npr_stages)
+    {
+        if(!project_source_path)
+        {
+            std::cerr<<"NPR stage review requires an output outside the source Project directory.\n";
+            return EXIT_FAILURE;
+        }
+        const auto source=std::filesystem::path(std::u8string(project_source_path,
+            project_source_path+std::char_traits<char>::length(project_source_path)));
+        const auto safe=fate::npr::StageReviewOutputPath(source,native_output);
+        if(!safe)
+        {
+            std::cerr<<"NPR stage review requires an output outside the source Project directory.\n";
+            return EXIT_FAILURE;
+        }
+        native_output=*safe;
+    }
     std::error_code io;
     if (!std::filesystem::create_directory(native_output,io))
     {
@@ -420,7 +432,17 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
     bgfx::Init init;
     init.type = bgfx::RendererType::Vulkan;
     init.swapChain.width = init.swapChain.height = 0;
-    if (!bgfx::init(init)) return EXIT_FAILURE;
+    const auto abort_stage=[&](const char* why) {
+        if(!npr_stages)return;
+        const json report{{"schema","fate.native.npr-stage-aborted.v1"},{"result","aborted"},
+            {"reason",why},{"completed_receipt",false},{"partial_output_preserved",true},
+            {"project_modified",false},{"visual_accepted",false},{"scene_sha256",project.scene_runtime_sha256},
+            {"recipe_sha256",project.recipe_sha256},{"character_sha256",project.character_runtime_sha256}};
+        if(!fate::npr::PublishStageJson(native_output,"npr-stage-aborted.json",report.dump(2)+'\n'))
+            std::cerr<<"Could not publish aborted stage diagnostic; partial output is not a completed review.\n";
+    };
+    if (!bgfx::init(init)){abort_stage("Vulkan initialization failed");return EXIT_FAILURE;}
+    bool stage_receipt_completed=false;
     const auto render = [&] {
         if (bgfx::getRendererType() != init.type) return false;
         SceneRenderer renderer;
@@ -435,7 +457,7 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
         }
         if (face_layers) return CaptureFaceLayerPairs(project,renderer,viewport,*orbit_head,native_output);
         if (head360) return CaptureHead360(project,renderer,viewport,*orbit_head,native_output);
-        if (npr_stages) return CaptureNprStages(project,renderer,viewport,*orbit_head,native_output);
+        if (npr_stages) return CaptureNprStages(project,renderer,viewport,*orbit_head,native_output,stage_receipt_completed);
         std::vector<float> sample_times;
         NativeCharacterMotion motion;
         if (project.character_motion)
@@ -526,7 +548,22 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
         complete.close();
         return static_cast<bool>(complete);
     };
-    const bool ok = render();
+    bool ok=false;
+    // Do not let an incomplete native stage report look like completion.
+    // Preserve partial PNGs and the specific aborted reason; semantic A/B/A
+    // failures that wrote a complete marked-failed receipt are not aborted.
+    if(npr_stages)
+    {
+        try{ok=render();}
+        catch(const std::exception& failure){std::cerr<<failure.what()<<'\n';abort_stage("Stage capture raised an exception");}
+    }
+    else ok=render();
+    if(npr_stages&&!ok&&!stage_receipt_completed)
+    {
+        std::error_code status;
+        if(!std::filesystem::exists(native_output/"npr-stage-aborted.json",status))
+            abort_stage("Renderer or output failed before complete stage receipt");
+    }
     bgfx::resetView(SceneRenderer::viewport_view);
     bgfx::resetView(SceneRenderer::viewport_view+1);
     bgfx::shutdown();

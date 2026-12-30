@@ -133,7 +133,7 @@ int Run(int argc, char** argv, Receipt* receipt)
             mode=="--capture-face-layers" ? NativeLookCapture::FaceLayers :
             mode=="--capture-look-orbit" ? NativeLookCapture::Orbit :
             mode=="--capture-look-motion" ? NativeLookCapture::Motion : NativeLookCapture::Still;
-        return CaptureNativeLooks(*review,argv[3],capture);
+        return CaptureNativeLooks(*review,argv[3],capture,project_file);
     }
 #endif
     const bool check_save =

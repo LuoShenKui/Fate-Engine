@@ -249,6 +249,10 @@ add_test(NAME fate_native_actor_key_space COMMAND fate_native_actor_key_space_te
 add_executable(fate_native_npr_stage_compare_test tests/native_npr_stage_compare_test.cpp)
 target_include_directories(fate_native_npr_stage_compare_test PRIVATE src)
 add_test(NAME fate_native_npr_stage_compare COMMAND fate_native_npr_stage_compare_test)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME fate_native_npr_stage_png_decode
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_npr_stage_png_decode_test.py")
+endif()
 
 add_test(NAME fate_native_project_load
     COMMAND fate_native_room --check-project "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")
