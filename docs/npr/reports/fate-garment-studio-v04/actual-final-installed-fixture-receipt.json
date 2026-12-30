@@ -1,0 +1,266 @@
+{
+  "mode": "installed",
+  "actual_blender_version": "4.3.2",
+  "actual_artist_panel_count": 2,
+  "actual_ordered_seam_pairs": 3,
+  "actual_flat_arranged_shape_keys": true,
+  "actual_source_clear_recapture_and_one_step_undo_exact": true,
+  "actual_original_source_geometry_scene_unchanged": true,
+  "actual_draft_simulation": {
+    "abort_reason": null,
+    "final_split_position_deltas_from_arranged_xyz_m": [
+      [
+        0.0005361437797546387,
+        0.0,
+        -0.00011622905731201172
+      ],
+      [
+        0.0005309717380441725,
+        0.0,
+        -9.614229202270508e-05
+      ],
+      [
+        0.000515766441822052,
+        0.0,
+        -0.00011813640594482422
+      ],
+      [
+        0.0005206387722864747,
+        0.0,
+        -9.298324584960938e-05
+      ],
+      [
+        0.00043735653162002563,
+        0.0,
+        -0.00011229515075683594
+      ],
+      [
+        0.0004698792763520032,
+        0.0,
+        -8.52346420288086e-05
+      ],
+      [
+        -0.000472908781375736,
+        0.0,
+        -9.685754776000977e-05
+      ],
+      [
+        -0.00047291070222854614,
+        0.0,
+        -0.00011581182479858398
+      ],
+      [
+        -0.0004705994506366551,
+        0.0,
+        -9.119510650634766e-05
+      ],
+      [
+        -0.00046672672033309937,
+        0.0,
+        -0.00011336803436279297
+      ],
+      [
+        -0.0004675233503803611,
+        0.0,
+        -8.630752563476562e-05
+      ],
+      [
+        -0.00043971091508865356,
+        0.0,
+        -0.00011229515075683594
+      ]
+    ],
+    "frames": 12,
+    "kind": "actual_local_sewing_draft_simulation",
+    "native_cage_signed": false,
+    "requested_frames": 12,
+    "rows": [
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 1,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0000001862644845,
+        "max_seam_gap_m": 0.0010000000555810387,
+        "mean_seam_gap_m": 0.0010000000555810387,
+        "min_area_ratio": 1.0,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      },
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 2,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0003256290203388,
+        "max_seam_gap_m": 6.261000880793214e-05,
+        "mean_seam_gap_m": 2.5162117749583762e-05,
+        "min_area_ratio": 0.9999803547309827,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      },
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 3,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0003250109760788,
+        "max_seam_gap_m": 6.259938977206606e-05,
+        "mean_seam_gap_m": 2.5167177849927857e-05,
+        "min_area_ratio": 0.9999796271210146,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      },
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 4,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0003252959588254,
+        "max_seam_gap_m": 6.260850508600539e-05,
+        "mean_seam_gap_m": 2.5163230309509283e-05,
+        "min_area_ratio": 0.9999798817845637,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      },
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 5,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0003251546828056,
+        "max_seam_gap_m": 6.260707935403156e-05,
+        "mean_seam_gap_m": 2.5165534379206907e-05,
+        "min_area_ratio": 0.9999798090235563,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      },
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 6,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0003251550045766,
+        "max_seam_gap_m": 6.260413202903319e-05,
+        "mean_seam_gap_m": 2.5164723207953872e-05,
+        "min_area_ratio": 0.9999799909260648,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      },
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 7,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0003251550045766,
+        "max_seam_gap_m": 6.260474207640115e-05,
+        "mean_seam_gap_m": 2.5164126700968038e-05,
+        "min_area_ratio": 0.9999799909260648,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      },
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 8,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0003252481065508,
+        "max_seam_gap_m": 6.260690556856106e-05,
+        "mean_seam_gap_m": 2.516461976777613e-05,
+        "min_area_ratio": 0.9999799909260648,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      },
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 9,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0003252481065508,
+        "max_seam_gap_m": 6.260597279340471e-05,
+        "mean_seam_gap_m": 2.5165355764227848e-05,
+        "min_area_ratio": 0.9999798817845637,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      },
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 10,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0003252481065508,
+        "max_seam_gap_m": 6.260725313901965e-05,
+        "mean_seam_gap_m": 2.5164316937850345e-05,
+        "min_area_ratio": 0.9999799909260648,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      },
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 11,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0003252481065508,
+        "max_seam_gap_m": 6.260594441979812e-05,
+        "mean_seam_gap_m": 2.5165251111298768e-05,
+        "min_area_ratio": 0.9999799909260648,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      },
+      {
+        "body_pairs": 0,
+        "declared_seam_pairs": 0,
+        "frame": 12,
+        "low_area_triangles": 0,
+        "max_flat_edge_stretch_ratio": 1.0003252481065508,
+        "max_seam_gap_m": 6.260661474281703e-05,
+        "mean_seam_gap_m": 2.516496079157802e-05,
+        "min_area_ratio": 0.9999799909260648,
+        "nonseam_self_pairs": 0,
+        "raw_self_pairs": 0
+      }
+    ],
+    "runtime_accepted": false,
+    "source_contact_and_seam_gate_pass": true,
+    "source_draft_sha256": "e0fe275b8d92414831b40cdfc1c7f8f34f56f5953e6e3771e5f44ac529f7567a",
+    "visual_accepted": false
+  },
+  "actual_read_only_D2_rejection_review": {
+    "closure_gate_m": 0.002,
+    "eligible_neutral_review": false,
+    "final_body_pairs": 0,
+    "final_gap_m": 0.003991515643159464,
+    "final_nonseam_self_pairs": 0,
+    "kind": "read_only_imported_actual_sewing_review",
+    "last_measured_frame": 60,
+    "measured_samples": 10,
+    "native_cage_signed": false,
+    "panel_count": 5,
+    "pattern_sha256": "bb1bdd61bd8f15f32a7c76f79be6ab49bf2e343c2e006d336ac0fd69c0c553df",
+    "receipt_sha256": "89e7a5dbd12f0936e2471b114aed7b2e41a724954289260ef51d111433b6e97a",
+    "runtime_accepted": false,
+    "sewing_pairs": 100,
+    "visual_accepted": false
+  },
+  "expected_negative_guards": {
+    "stale_seam_undo": true,
+    "conflicting_pin": true,
+    "metric_mismatch": true,
+    "vertex_count_mismatch": true,
+    "nonboundary_path": true,
+    "initial_body_intersection": true,
+    "draft_source_drift": true,
+    "draft_pin_drift": true,
+    "sewing_force_drift": true,
+    "loose_seam_mapping_drift": true,
+    "stale_cache_rerun": true,
+    "occupied_output": true,
+    "wrong_actual_receipt": true
+  },
+  "enable_disable_reenable": true,
+  "all_prior_panels_preserved": true,
+  "public_fixture_has_no_owner_private_asset_or_pixels": true,
+  "native_cage_signed": false,
+  "runtime_accepted": false,
+  "visual_accepted": false
+}
