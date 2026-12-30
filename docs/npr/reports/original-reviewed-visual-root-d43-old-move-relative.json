@@ -1,0 +1,46 @@
+{
+  "schema": "fate.native.reviewed-visual-root-relative-receipt.v1",
+  "comparison": "exact signed same-clip independently decoded Ozz basis; original absolute-bind/sole gates remain separate",
+  "actual_project_sha256": "e6a3dbd555013d52f096cd461f4d767ae31606bd5aa9aa3a70f044a3353cf183",
+  "baseline_project_sha256": "2dc102f405cdc6ba480d167972505c70108daf4fc3443933f5df44c9b1b4d5aa",
+  "actual_character_sha256": "dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9",
+  "actual_runtime_log_sha256": "c6c0b06a6ef21d12d6e8972d79098c7623b3d106794ad7765fbffd48e7a16254",
+  "signed_clip_sha256": {
+    "idle": "7082391f6f9d7cfd92a4a7b681a4dd60999735aa65a459055e69ed9de35e83b5",
+    "move": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64",
+    "air": "602cdac41e84d1a0fb52407746c77ccdd057bd61fdbbcface13d4ccd9cf5b7d7"
+  },
+  "native_execution_receipt_sha256": "58dd05591d69454e32e3900af864361942ea3e425167a722e99c6bc4c9a649a7",
+  "editor_sha256": "8b81d27c0809dff95d7e80a3226f135268feed58a4b010d070c124cefd8ebd7d",
+  "kernel_sha256": "65a697113e3a93f0ec0ae075f7143161410672f6d08b0a46b2baff706e357320",
+  "baseline_probe_sha256": "d69009e2da1cc5b616f27146d6b7bf96c9048aa5580a74b307f4437d37ec6f63",
+  "baseline_probe_receipt_sha256": "72332870ca19c1d33c51af5b7d550c7f59c55a89d5b1296b6d81337061327a58",
+  "baseline_probe_replay_byte_exact": true,
+  "baseline_source_files_preserved": 51,
+  "variant_source_files_preserved": 54,
+  "unchanged_absolute_receipt_sha256": "bcb5e1648f0138694b55a45b1f2f895c6680ca3d2da2d31a313714a842e4d803",
+  "unchanged_sole_receipt_sha256": "f79a9fdc6b20185f7f1c82d317bf1974f36f9b55815b7cfceb9f9848decbd652",
+  "absolute_signed_bind_visual_root_pass": false,
+  "absolute_signed_bind_failure_count": 336,
+  "baseline_relative_visual_root_pass": true,
+  "baseline_relative_basis_max_error": 1.4551915228366852e-11,
+  "baseline_relative_maximum_errors": {
+    "sample_x_error_m": 1.6609538189271689e-09,
+    "sample_y_error_m": 2.7936504359837855e-09,
+    "root_translation_error_m": 2.7953382574137136e-09,
+    "parent_translation_error_m": 2.7953382574137136e-09,
+    "root_matrix_component_error": 2.7936504359837855e-09,
+    "parent_matrix_component_error": 2.7936504359837855e-09,
+    "world_matrix_component_error": 5.563561278343343e-08,
+    "physical_actor_translation_error_m": 4.172325138163124e-09,
+    "held_root_matrix_component_error": 0.0
+  },
+  "baseline_relative_failures": [],
+  "strict_rolling_contact_pass": false,
+  "strict_rolling_vertical_error_max_m": {
+    "left": 0.05144758415878874,
+    "right": 0.051473232273827885
+  },
+  "motion_admitted": false,
+  "artist_approved": false
+}
