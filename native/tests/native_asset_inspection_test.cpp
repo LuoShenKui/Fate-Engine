@@ -35,6 +35,11 @@ int main(int argc,char** argv){
         auto prop=inspect(static_path);Need(prop&&std::ranges::any_of(prop->saved_uses,[&](const auto& x){return x.id==instance_id&&x.verified;}),error);
         auto bad_rec=rec;bad_rec.at("static_instances").front()["runtime_sha256"]=std::string(64,'0');WriteJson(recipe,bad_rec);
         prop=inspect(static_path);Need(prop&&std::ranges::any_of(prop->saved_uses,[&](const auto& x){return x.id==instance_id&&!x.verified;}),"Stale static Recipe digest silently accepted");Write(recipe,std::string_view(recipe_bytes));
+        // A correct revision digest does not admit a malformed transform.
+        // Inspect must explicitly restrict its verdict to asset revision.
+        auto bad_transform=rec;bad_transform.at("static_instances").front()["position_meters"]=J::array();WriteJson(recipe,bad_transform);
+        std::string static_error;Need(!LoadNativeProject(project.string().c_str(),static_error)&&!static_error.empty(),"Full loader unexpectedly accepted malformed static transform");
+        prop=inspect(static_path);Need(prop&&std::ranges::any_of(prop->saved_uses,[&](const auto& x){return x.id==instance_id&&x.verified&&x.kind=="Static Recipe asset revision only (transform/collision not tested)";}),"Static inspector must report revision match without implying transform admission");Write(recipe,std::string_view(recipe_bytes));
         // Explicit test-only identity profile binds original Cooked payload
         // with no active shapes. The actual native decoder reads its digest.
         const auto ip=root/"inspection-neutral-identity.json";J identity={{"version",1},{"asset_sha256",runtime},{"shapes",J::array()}};WriteJson(ip,identity);auto bound=doc;bound["character"]["identity_profile"]={{"path",ip.filename().generic_string()},{"sha256",Hash(ReadNativeSourceFile(ip))}};

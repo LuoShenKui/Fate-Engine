@@ -115,7 +115,7 @@ std::optional<NativeCookedAssetInspection> InspectNativeCookedAsset(const fs::pa
         auto actor=[&](const J& place,std::string id,bool player_spawn,bool additional,std::string_view support){
             if(!selected(place))return;
             Need(out.type=="CharacterAsset","Saved actor reference is not a CharacterAsset.");
-            NativeAssetSavedUseInspection u;u.id=std::move(id);u.kind="Character binding (actor decoder only)";Closure closure(root);
+            NativeAssetSavedUseInspection u;u.id=std::move(id);u.kind="Character asset and actor decoder only";Closure closure(root);
             // Existing native binding parser reads the very material/profile/
             // mask/motion bytes it verifies. Errors keep partial observed rows
             // so recovery is actionable, but never set verified on failure.
@@ -138,13 +138,13 @@ std::optional<NativeCookedAssetInspection> InspectNativeCookedAsset(const fs::pa
                 actor(place,peer.at("id").get<std::string>(),false,true,support);}
         }
         if(doc.contains("asset_manifest")&&selected(doc)){
-            Need(out.type=="SceneAsset","Saved environment is not a SceneAsset.");out.saved_uses.push_back({"environment","Environment binding",true,{},out.asset_files});
+            Need(out.type=="SceneAsset","Saved environment is not a SceneAsset.");out.saved_uses.push_back({"environment","Environment asset revision only (scene composition not tested)",true,{},out.asset_files});
         }
         if(rec.contains("static_instances")){
             const auto& all=rec.at("static_instances");Need(all.is_array()&&all.size()<=64,"Unsupported saved static scene inventory.");
             for(const auto& entry:all)if(selected(entry)){
                 Need(out.type=="SceneAsset","Saved static instance is not a SceneAsset.");const auto expected=entry.at("runtime_sha256").get<std::string>();const bool valid=Digest(expected)&&expected==out.runtime_sha256;
-                out.saved_uses.push_back({entry.at("id").get<std::string>(),"Static Recipe binding",valid,valid?std::string{}:std::string("Saved Recipe runtime revision differs from selected manifest."),out.asset_files});
+                out.saved_uses.push_back({entry.at("id").get<std::string>(),"Static Recipe asset revision only (transform/collision not tested)",valid,valid?std::string{}:std::string("Saved Recipe runtime revision differs from selected manifest."),out.asset_files});
             }
         }
         saved.Check();base.Check();

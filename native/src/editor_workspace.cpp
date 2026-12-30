@@ -2233,7 +2233,7 @@ void EditorWorkspace::DrawCookedAssetInspector(bool show_button,bool requested)
         else {
             ImGui::Text("Saved uses: %zu",a.saved_uses.size());
             for(std::size_t i=0;i<a.saved_uses.size();++i){const auto& use=a.saved_uses[i];ImGui::PushID(static_cast<int>(i));
-                ImGui::TextWrapped("%s | %s | %s",use.id.c_str(),use.kind.c_str(),use.verified?"verified selected binding":"selected binding refused");
+                ImGui::TextWrapped("%s | %s | %s",use.id.c_str(),use.kind.c_str(),use.verified?"selected scope verified":"selected scope refused");
                 if(!use.error.empty())ImGui::TextWrapped("%s",use.error.c_str());
                 if(ImGui::TreeNodeEx("Consumed dependency files",ImGuiTreeNodeFlags_DefaultOpen)){rows(use.dependencies);ImGui::TreePop();}
                 ImGui::PopID();

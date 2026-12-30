@@ -14,6 +14,8 @@ struct NativeAssetDependencyInspection
 struct NativeAssetSavedUseInspection
 {
     std::string id,kind;
+    // Only the explicitly named scope in kind, not a whole Project or
+    // transform/collision admission for a static Recipe revision.
     bool verified=false;
     std::string error;
     // Actual files consumed by the selected native binding, not candidate
