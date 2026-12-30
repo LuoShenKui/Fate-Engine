@@ -103,6 +103,20 @@ impl TriggerZoneBrick {
         }
     }
 
+    /// Native measured proximity, distinct from the legacy explicit toggle.
+    /// Holding the same occupancy emits no event.
+    pub fn sample_player_occupancy(&mut self, inside: bool) -> Option<BrickEvent> {
+        let occupied = self.state.enabled && self.state.has_bounds && inside;
+        if self.state.occupied == occupied {
+            return None;
+        }
+        self.state.occupied = occupied;
+        Some(BrickEvent {
+            event: events::ON_STATE_CHANGED.to_string(),
+            payload: format!("actor_id=player,occupied={occupied}"),
+        })
+    }
+
     pub fn validate(&self) -> ValidateOutput {
         let mut issues = Vec::new();
         if !self.state.has_bounds {

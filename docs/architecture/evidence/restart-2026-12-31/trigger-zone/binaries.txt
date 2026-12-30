@@ -1,0 +1,7 @@
+Actual targeted player SHA256 29f23999ec6e1e2f50505ec267a345791ca7933a63b9f2f5dd597da9e76cb196
+Actual CPU test SHA256 70ad7471f4c0289877b4f8709a8dcb67247624f80b896823de3b33c8a4114faf
+Actual Rust kernel SHA256 8412426407a26e034a9ec8b5738adafb6680d3d028b08626e726dd87fc8cbc12
+Old/new door-only protocol v1 SHA256 67aad6da7613aea475b999d1c20fa798b8c0f128f3922aa581e5a3fda3b3f7 (byte exact)
+Targeted actual generated CMake link and registered CTest; not full integrated latest candidate.
+
+Public log text has trailing whitespace normalized; actual raw verbose CTest SHA256 4f541d29d691c9e2e206e7b5bc340690c04bfb9a577170ba33f7c11b7efd6e18.

@@ -619,6 +619,12 @@ int RunNativeSession(
         return true;
     };
     const bool has_player = project && project->player_spawn.has_value();
+    const bool has_triggers=project&&std::ranges::any_of(project->bricks,[](const auto& brick){return brick.trigger_zone.has_value();});
+    if(has_triggers&&(!has_player||!world_kernel))
+    {
+        std::cerr<<"Trigger zones require the configured player and World Kernel.\n";
+        renderer.reset();bgfx::shutdown();quit_sdl();return EXIT_FAILURE;
+    }
     const auto* sprint_profile=project && project->character_sprint ? &*project->character_sprint : nullptr;
     if (has_player)
     {
@@ -1112,7 +1118,18 @@ int RunNativeSession(
         .run([&](flecs::iter& frame)
         {
             const auto started=frame_cost.Start();
-            physics_ok = physics.Advance((smoke_test || preview_probe) ? PhysicsWorld::fixed_step : frame.delta_time());
+            std::vector<std::array<float,3>> trigger_samples;
+            physics_ok = physics.Advance((smoke_test || preview_probe) ? PhysicsWorld::fixed_step : frame.delta_time(),
+                has_triggers?&trigger_samples:nullptr);
+            if(physics_ok&&has_triggers&&!trigger_samples.empty())
+            {
+                const auto reply=world_kernel->SampleTriggerZones(trigger_samples);
+                physics_ok=reply.value("ok",false)&&reply.contains("events")&&reply.at("events").is_array();
+                if(physics_ok)
+                    for(const auto& edge:reply.at("events"))
+                        std::cout<<"NativeTriggerZone,"<<edge.at("id").get<std::string>()<<','
+                            <<(edge.at("occupied").get<bool>()?"enter":"leave")<<','<<edge.at("sample").get<unsigned>()<<'\n';
+            }
             frame_cost.Physics(started);
         });
     // Only these two independent simulation owners were verified for overlap.

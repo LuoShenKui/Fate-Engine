@@ -279,7 +279,7 @@ int Run(int argc, char** argv, Receipt* receipt)
                 "Rust World Kernel doorless Recipe snapshot verification failed";
             if (receipt) receipt->Begin(Receipt::WorldKernel,failure);
             const bool verified=door_brick ? VerifyWorldKernel(*world_kernel,*door_brick->locked) :
-                VerifyDoorlessWorldKernel(*world_kernel,project->recipe_id);
+                VerifyDoorlessWorldKernel(*world_kernel,*project);
             if (!verified)
             {
                 std::cerr << failure << ".\n";

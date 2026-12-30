@@ -1,0 +1,92 @@
+"""Real native scene composition of existing Door + two reusable TriggerZones."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+test, runtime, source = (Path(x).resolve() for x in sys.argv[1:4])
+headless = len(sys.argv) == 5 and sys.argv[4] == "--headless"
+
+def invoke(*args):
+    result=subprocess.run(args, capture_output=True, text=True, timeout=90)
+    print(result.stdout+result.stderr, end="")
+    assert result.returncode==0,(args,result.returncode,result.stdout,result.stderr)
+    return result.stdout
+
+with tempfile.TemporaryDirectory(prefix="fate-trigger-compose-") as name:
+    root=Path(name)
+    fixtures=root/"native/fixtures"
+    shutil.copytree(source/"native/fixtures",fixtures)
+    ramp=root/"style/profiles/anime"
+    ramp.mkdir(parents=True)
+    shutil.copy2(source/"style/profiles/anime/programmable-cel-v1.json",ramp)
+    for pkg in ("door","trigger_zone"):
+        dest=root/"systems/brick/packages"/pkg
+        dest.mkdir(parents=True)
+        shutil.copy2(source/"systems/brick/packages"/pkg/"manifest.json",dest)
+    lock=fixtures/"navigation.brick.lock.json"
+    package=json.loads(lock.read_text())
+    manifest=root/"systems/brick/packages/trigger_zone/manifest.json"
+    data=json.loads(manifest.read_text())
+    package["packages"].append({
+        "package":data["id"],"version":data["version"],"source":{"type":"dir","uri":"file://../../systems/brick/packages/trigger_zone"},
+        "checksum":"sha256:"+hashlib.sha256(manifest.read_bytes()).hexdigest(),
+        "license":data["license"],"compat":{"engine":data["engine_compat"],"contract":data["contract_version"]}
+    })
+    lock.write_text(json.dumps(package))
+    project=fixtures/"navigation.project.json"
+    recipe=fixtures/"navigation.recipe.json"
+    authored=json.loads(recipe.read_text())
+    authored["steps"] += [
+        {"brick":"trigger_zone","instance_id":"zone_a","position_meters":[5.25,.5,.95],"half_extents_meters":[.4,1,.35],"params":{}},
+        {"brick":"trigger_zone","instance_id":"zone_b","position_meters":[5.25,.5,1.05],"half_extents_meters":[.4,1,.45],"params":{"enabled":True}},
+    ]
+    for mutate in (
+        lambda d:d["steps"][2].update(instance_id="zone_a"),
+        lambda d:d["steps"][1].update(instance_id="Bad"),
+        lambda d:d["steps"][1].update(half_extents_meters=[0,1,1]),
+        lambda d:d["steps"][1].update(params={"occupied":True}),
+        lambda d:d["steps"][1].update(params={"enabled":"yes"}),
+        lambda d:d.pop("player_spawn_meters"),
+        lambda d:d["steps"][1].pop("position_meters"),
+    ):
+        broken=json.loads(json.dumps(authored));mutate(broken);recipe.write_text(json.dumps(broken))
+        invoke(test,project,"--reject")
+    trigger_only=json.loads(json.dumps(authored));trigger_only["steps"]=trigger_only["steps"][1:]
+    recipe.write_text(json.dumps(trigger_only))
+    invoke(test,project,"--check-trigger-only")
+    # Optional actual prior kernel regression; do not replace installed tools.
+    if legacy:=os.getenv("FATE_TRIGGER_LEGACY_KERNEL"):
+        old=root/"legacy-kernel"
+        old.mkdir()
+        isolated=old/test.name
+        shutil.copy2(test,isolated)
+        shutil.copy2(legacy,old/("fate_world_kernel"+test.suffix))
+        result=subprocess.run([isolated,project,"--check-trigger-only"],capture_output=True,text=True,timeout=30)
+        assert result.returncode!=0 and "World Kernel did not establish the authored trigger layout" in result.stderr
+        print("Actual old Rust kernel rejected rather than dropping authored trigger state.")
+    recipe.write_text(json.dumps(authored))
+    saved=recipe.read_bytes()
+    invoke(test,project,root/"trigger.save.json")
+    assert recipe.read_bytes()==saved
+    if headless:
+        def verify_edges(log):
+            edges=[tuple(row.split(",")[1:3]) for row in log.splitlines() if row.startswith("NativeTriggerZone,")]
+            assert edges==[("zone_a","enter"),("zone_b","enter"),("zone_a","leave"),("zone_b","leave")],edges
+            assert "GPU smoke test submitted" in log
+
+        verify_edges(invoke(runtime,"--smoke-project-headless",project))
+        assert recipe.read_bytes()==saved
+        bundle=root/"portable-zone"
+        kernel=runtime.with_name("fate_world_kernel"+runtime.suffix)
+        invoke(sys.executable,"-I",source/"native/stage_native_project.py","--root",root,
+               "--project",project,"--runtime",runtime,"--kernel",kernel,"--output",bundle,"--verify")
+        moved=bundle.rename(root/"relocated trigger game")
+        packaged=moved/"bin"/("fate_native_room"+runtime.suffix)
+        verify_edges(invoke(packaged,"--smoke-bundle-headless"))
+        assert recipe.read_bytes()==saved
+        print("Actual native player and relocated package published the same authored trigger edges without a new scene or demo script.")

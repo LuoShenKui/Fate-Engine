@@ -1757,4 +1757,5 @@ include(cmake/static_actor_ground_test.cmake)
 # All platform-specific targets and link edges have now been declared.
 include(cmake/runtime_authoring_boundary.cmake)
 include(cmake/native_player.cmake)
+include(cmake/native_trigger_zone_test.cmake)
 fate_assert_runtime_authoring_boundary()

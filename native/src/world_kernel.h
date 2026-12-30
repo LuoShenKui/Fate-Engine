@@ -4,6 +4,8 @@
 #include "player_checkpoint.h"
 
 #include <filesystem>
+#include <array>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -20,6 +22,8 @@ public:
 
     bool Start(const NativeProject& project);
     nlohmann::json Request(const nlohmann::json& message);
+    // Up to four actual fixed-tick player-feet samples, in simulation order.
+    nlohmann::json SampleTriggerZones(std::span<const std::array<float,3>> samples);
     bool Save(const std::filesystem::path& path, const PlayerCheckpoint* player = nullptr);
     // A requested player record must be present and valid before any world state is restored.
     bool Load(const std::filesystem::path& path, PlayerCheckpoint* player = nullptr);
@@ -31,7 +35,7 @@ private:
 };
 
 bool VerifyWorldKernel(WorldKernel& kernel, bool initially_locked);
-bool VerifyDoorlessWorldKernel(WorldKernel& kernel, std::string_view recipe);
+bool VerifyDoorlessWorldKernel(WorldKernel& kernel, const NativeProject& project);
 
 bool VerifyWorldSave(const NativeProject& project, const std::filesystem::path& path, bool initially_locked);
 

@@ -21,12 +21,20 @@
 #include <memory>
 #include <map>
 
+struct NativeTriggerZone
+{
+    std::string instance_id;
+    std::array<float,3> half_extents{};
+    bool enabled=true;
+};
+
 struct ProjectBrick
 {
     std::string id;
     std::string version;
     std::optional<bool> locked;
     std::array<float, 3> position{};
+    std::optional<NativeTriggerZone> trigger_zone;
 };
 
 struct NativeStaticInstance

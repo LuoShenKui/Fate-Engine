@@ -38,6 +38,9 @@ public:
 
     PhysicsWorld();
     bool Advance(double frame_seconds);
+    // Optional measured player feet once per completed fixed step (maximum
+    // four, including catch-up). Only gameplay trigger host requests samples.
+    bool Advance(double frame_seconds,std::vector<std::array<float,3>>* player_tick_samples);
     void AddCollisionProbe();
     bool ProbeReachedFloor() const;
     bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);

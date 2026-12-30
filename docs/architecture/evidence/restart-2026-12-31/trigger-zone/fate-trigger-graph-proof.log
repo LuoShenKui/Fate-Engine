@@ -1,0 +1,2 @@
+Actual generated trigger CPU gate dependencies: ['fate_native_character_motion', 'fate_native_garment_contacts', 'fate_native_navigation', 'fate_native_project', 'fate_native_trigger_zone_test', 'fate_world_kernel_build']
+Native trigger runtime-only CMake closure PASS

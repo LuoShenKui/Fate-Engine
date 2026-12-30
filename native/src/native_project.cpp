@@ -505,6 +505,31 @@ ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path
             brick.position = ParsePosition(step.at("position_meters"));
         }
     }
+    else if (brick.id=="fate.trigger_zone.basic")
+    {
+        // Signed manifest already declares enabled/occupied/has_bounds and
+        // volume.bounds. Native Recipe supplies a concrete AABB and identity.
+        if(!step.is_object()||step.size()!=5||!step.contains("instance_id")||
+            !step.contains("position_meters")||!step.contains("half_extents_meters")||
+            !step.at("instance_id").is_string()||
+            !std::ranges::all_of(params.items(),[](const auto& item){return item.key()=="enabled"&&item.value().is_boolean();}))
+            throw std::runtime_error(selector+": trigger requires instance_id, position_meters, half_extents_meters and optional enabled");
+        const auto id=step.at("instance_id").get<std::string>();
+        if(id.empty()||id.size()>64||!std::ranges::all_of(id,[](unsigned char ch){
+            return (ch>='a'&&ch<='z')||(ch>='0'&&ch<='9')||ch=='_'||ch=='-';
+        }))throw std::runtime_error(selector+": invalid trigger instance_id");
+        brick.position=ParsePosition(step.at("position_meters"));
+        const auto half=ParsePosition(step.at("half_extents_meters"));
+        if(!std::ranges::all_of(brick.position,[](float x){return std::abs(x)<=100000.F;})||
+            !std::ranges::all_of(half,[](float x){return x>=.05F&&x<=1000.F;}))
+            throw std::runtime_error(selector+": trigger bounds outside supported meters");
+        const auto& declared=manifest.at("params");
+        const auto& enabled=declared.at("enabled").at("default");
+        if(!enabled.is_boolean()||declared.at("occupied").at("default")!=false||
+            declared.at("has_bounds").at("default")!=true)
+            throw std::runtime_error(selector+": unsupported signed trigger defaults");
+        brick.trigger_zone=NativeTriggerZone{id,half,params.value("enabled",enabled.get<bool>())};
+    }
     else if (!params.empty())
     {
         throw std::runtime_error(selector + ": runtime parameters are not supported for this Brick");
@@ -2653,9 +2678,14 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
             if (!settings.Valid()) throw std::runtime_error("Recipe follow_camera settings outside supported bounds.");
             result.follow_camera=settings;
         }
+        std::set<std::string> trigger_ids;
         for (const auto& step : recipe.at("steps"))
         {
-            result.bricks.push_back(LoadBrick(step, lockfile.at("packages"), lockfile_path,gate));
+            auto brick=LoadBrick(step,lockfile.at("packages"),lockfile_path,gate);
+            if(brick.trigger_zone&&(!result.player_spawn||result.empty_scene||
+                !trigger_ids.insert(brick.trigger_zone->instance_id).second||trigger_ids.size()>64))
+                throw std::runtime_error("Trigger zones require a player spawn, at most 64 unique IDs, and a scene.");
+            result.bricks.push_back(std::move(brick));
         }
 
         if (project.contains("character") &&

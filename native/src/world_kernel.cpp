@@ -22,6 +22,45 @@ bool IsOk(const json& reply)
 {
     return reply.is_object() && reply.value("ok", false);
 }
+
+json TriggerLayout(const NativeProject& project)
+{
+    auto triggers=json::array();
+    for(const auto& brick:project.bricks)
+        if(brick.trigger_zone)
+        {
+            const auto& trigger=*brick.trigger_zone;
+            triggers.push_back({{"id",trigger.instance_id},{"center",brick.position},
+                {"half_extents",trigger.half_extents},{"enabled",trigger.enabled}});
+        }
+    return triggers;
+}
+
+bool InitialTriggerSnapshot(const json& snapshot,const NativeProject& project)
+{
+    const auto layout=TriggerLayout(project);
+    if(layout.empty())return true;
+    try
+    {
+        if(snapshot.at("version")!=2||snapshot.at("recipe")!=project.recipe_id||
+            !snapshot.at("trigger_zones").is_array()||snapshot.at("trigger_zones").size()!=layout.size())return false;
+        for(std::size_t i=0;i<layout.size();++i)
+        {
+            const auto& expected=layout.at(i);
+            const auto& actual=snapshot.at("trigger_zones").at(i);
+            const auto& config=actual.at("config");
+            const auto& state=actual.at("state");
+            // Rust serializes f32 using its shortest decimal; compare the
+            // actual declared meter values in the shared float representation.
+            if(config.size()!=4||config.at("id")!=expected.at("id")||config.at("enabled")!=expected.at("enabled")||
+                config.at("center").get<std::array<float,3>>()!=expected.at("center").get<std::array<float,3>>()||
+                config.at("half_extents").get<std::array<float,3>>()!=expected.at("half_extents").get<std::array<float,3>>()||
+                state!=json{{"enabled",expected.at("enabled")},{"occupied",false},{"has_bounds",true}})return false;
+        }
+        return true;
+    }
+    catch(const std::exception&){return false;}
+}
 }
 
 WorldKernel::~WorldKernel()
@@ -118,12 +157,32 @@ bool WorldKernel::Start(const NativeProject& project)
         }
         layout["static_instances"]=std::move(placed);
     }
+    auto trigger_layout=TriggerLayout(project);
+    json initialize{{"op","initialize"},{"recipe",project.recipe_id},{"doors",doors}};
+    if(!trigger_layout.empty())
+    {
+        if(!project.player_spawn||project.empty_scene)return false;
+        // Bind the native save layout to the exact authored trigger geometry
+        // and enabled default; unchanged door-only hashes keep their old bytes.
+        layout["trigger_zone_schema"]="fate.world.trigger-layout.v1";
+        layout["trigger_zones"]=trigger_layout;
+        initialize["trigger_zones"]=std::move(trigger_layout);
+    }
     const auto canonical_layout=layout.dump();
-    const auto reply = Request({{"op", "initialize"}, {"recipe", project.recipe_id}, {"doors", doors}});
+    const auto reply = Request(initialize);
     if (!IsOk(reply))
     {
         std::cerr << "World Kernel initialization failed: " << reply.dump() << '\n';
         return false;
+    }
+    if(initialize.contains("trigger_zones"))
+    {
+        const auto initial=Request({{"op","snapshot"}});
+        if(!IsOk(initial)||!initial.contains("snapshot")||!InitialTriggerSnapshot(initial.at("snapshot"),project))
+        {
+            std::cerr<<"World Kernel did not establish the authored trigger layout.\n";
+            return false;
+        }
     }
     layout_identity_ = picosha2::hash256_hex_string(canonical_layout.begin(),canonical_layout.end());
     return true;
@@ -175,6 +234,14 @@ nlohmann::json WorldKernel::Request(const nlohmann::json& message)
     return failure("World Kernel response timed out");
 }
 
+nlohmann::json WorldKernel::SampleTriggerZones(std::span<const std::array<float,3>> samples)
+{
+    if(samples.empty()||samples.size()>4)return json{{"ok",false},{"error","invalid trigger batch"}};
+    auto rows=json::array();
+    for(const auto& p:samples)rows.push_back(p);
+    return Request({{"op","sample_trigger_zones"},{"samples",std::move(rows)}});
+}
+
 bool VerifyWorldKernel(WorldKernel& kernel, bool initially_locked)
 {
     const json interact{{"op", "interact"}, {"door", 0}, {"actor", "native-smoke"}};
@@ -210,15 +277,19 @@ bool VerifyWorldKernel(WorldKernel& kernel, bool initially_locked)
     return IsOk(kernel.Request({{"op", "restore"}, {"snapshot", initial.at("snapshot")}}));
 }
 
-bool VerifyDoorlessWorldKernel(WorldKernel& kernel, std::string_view recipe)
+bool VerifyDoorlessWorldKernel(WorldKernel& kernel, const NativeProject& project)
 {
     const json snapshot{{"op","snapshot"}};
-    const json expected{{"version",1},{"recipe",recipe},{"doors",json::array()}};
     const auto initial=kernel.Request(snapshot);
-    if (!IsOk(initial) || !initial.contains("snapshot") || initial.at("snapshot")!=expected)
-        return false;
+    if(!IsOk(initial)||!initial.contains("snapshot"))return false;
+    const auto& expected=initial.at("snapshot");
+    if(TriggerLayout(project).empty())
+    {
+        if(expected!=json{{"version",1},{"recipe",project.recipe_id},{"doors",json::array()}})return false;
+    }
+    else if(expected.at("doors")!=json::array()||!InitialTriggerSnapshot(expected,project))return false;
     auto different=expected;
-    different["recipe"]=std::string(recipe)+".wrong";
+    different["recipe"]=project.recipe_id+".wrong";
     return !IsOk(kernel.Request({{"op","restore"},{"snapshot",different}})) &&
         kernel.Request(snapshot)==initial &&
         IsOk(kernel.Request({{"op","restore"},{"snapshot",expected}})) && kernel.Request(snapshot)==initial;
@@ -482,7 +553,7 @@ bool VerifyDoorlessWorldSave(const NativeProject& project, const std::filesystem
     json expected;
     {
         WorldKernel first;
-        if (!first.Start(project) || !VerifyDoorlessWorldKernel(first,project.recipe_id)) return false;
+        if (!first.Start(project) || !VerifyDoorlessWorldKernel(first,project)) return false;
         expected=first.Request(snapshot);
         if (!IsOk(expected) || !first.Save(path)) return false;
     }

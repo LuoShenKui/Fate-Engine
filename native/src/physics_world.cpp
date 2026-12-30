@@ -53,6 +53,12 @@ PhysicsWorld::PhysicsWorld()
 
 bool PhysicsWorld::Advance(double frame_seconds)
 {
+    return Advance(frame_seconds,nullptr);
+}
+
+bool PhysicsWorld::Advance(double frame_seconds,std::vector<std::array<float,3>>* player_tick_samples)
+{
+    if(player_tick_samples)player_tick_samples->clear();
     // Limit catch-up after a pause to keep long stalls from monopolizing a frame.
     accumulator_ += std::min(frame_seconds, 4.0 * fixed_step);
     while (accumulator_ >= fixed_step)
@@ -69,6 +75,7 @@ bool PhysicsWorld::Advance(double frame_seconds)
         }
         ++simulation_tick_;
         if (practice_target_) AdvancePracticeContact();
+        if(player_tick_samples&&player_)player_tick_samples->push_back(PlayerFeet());
         accumulator_ -= fixed_step;
     }
     return true;

@@ -1,0 +1,11 @@
+Rejected trigger Project: Trigger zones require a player spawn, at most 64 unique IDs, and a scene.
+Rejected trigger Project: trigger_zone: invalid trigger instance_id
+Rejected trigger Project: trigger_zone: trigger bounds outside supported meters
+Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+Rejected trigger Project: Trigger zones require a player spawn, at most 64 unique IDs, and a scene.
+Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+Trigger-only Recipe start, exact snapshot and restore PASS
+Actual old Rust kernel rejected rather than dropping authored trigger state.
+Signed mixed scene actual Jolt fixed ticks, two ordered enters/leaves, hold, cold save restore, changed layout rejected, door unchanged PASS
+World save is not from this native Recipe layout. It was not applied.

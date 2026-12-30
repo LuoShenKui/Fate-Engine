@@ -1,0 +1,116 @@
+UpdateCTestConfiguration  from :/tmp/fate-trigger-graph/DartConfiguration.tcl
+Test project /tmp/fate-trigger-graph
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 129
+    Start 129: fate_native_trigger_zone_compose
+
+129: Test command: /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12 "-B" "/tmp/fate-gameplay-brick/native/tests/native_trigger_zone_compose_test.py" "/tmp/fate-trigger-graph/fate_native_trigger_zone_test" "/tmp/fate-trigger-graph/fate_native_player" "/tmp/fate-gameplay-brick/native/.."
+129: Working Directory: /tmp/fate-trigger-graph
+129: Test timeout computed to be: 120
+129: Rejected trigger Project: Trigger zones require a player spawn, at most 64 unique IDs, and a scene.
+129: Rejected trigger Project: trigger_zone: invalid trigger instance_id
+129: Rejected trigger Project: trigger_zone: trigger bounds outside supported meters
+129: Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+129: Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+129: Rejected trigger Project: Trigger zones require a player spawn, at most 64 unique IDs, and a scene.
+129: Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+129: Trigger-only Recipe start, exact snapshot and restore PASS
+129: Actual old Rust kernel rejected rather than dropping authored trigger state.
+129: Signed mixed scene actual Jolt fixed ticks, two ordered enters/leaves, hold, cold save restore, changed layout rejected, door unchanged PASS
+129: World save is not from this native Recipe layout. It was not applied.
+1/2 Test #129: fate_native_trigger_zone_compose ..........   Passed    0.35 sec
+test 130
+    Start 130: fate_native_vulkan_trigger_zone_compose
+
+130: Test command: /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12 "-B" "/tmp/fate-gameplay-brick/native/tests/native_trigger_zone_compose_test.py" "/tmp/fate-trigger-graph/fate_native_trigger_zone_test" "/tmp/fate-trigger-graph/fate_native_player" "/tmp/fate-gameplay-brick/native/.." "--headless"
+130: Working Directory: /tmp/fate-trigger-graph
+130: Test timeout computed to be: 180
+130: Rejected trigger Project: Trigger zones require a player spawn, at most 64 unique IDs, and a scene.
+130: Rejected trigger Project: trigger_zone: invalid trigger instance_id
+130: Rejected trigger Project: trigger_zone: trigger bounds outside supported meters
+130: Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+130: Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+130: Rejected trigger Project: Trigger zones require a player spawn, at most 64 unique IDs, and a scene.
+130: Rejected trigger Project: trigger_zone: trigger requires instance_id, position_meters, half_extents_meters and optional enabled
+130: Trigger-only Recipe start, exact snapshot and restore PASS
+130: Actual old Rust kernel rejected rather than dropping authored trigger state.
+130: Signed mixed scene actual Jolt fixed ticks, two ordered enters/leaves, hold, cold save restore, changed layout rejected, door unchanged PASS
+130: World save is not from this native Recipe layout. It was not applied.
+130: Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).
+130: Brick fate.door.basic@0.1.1 locked=true
+130: Brick fate.trigger_zone.basic@0.1.0
+130: Brick fate.trigger_zone.basic@0.1.0
+130: Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+130: Fate Native Room GPU bootstrap started.
+130: Actual renderer: Vulkan
+130: Vulkan offscreen rendering; no desktop swap chain.
+130: Fate Anime Ramp profile: fate.anime.programmable-cel
+130: NativeParallelActorPrepare,serial
+130: NativeTriggerZone,zone_a,enter,0
+130: NativeTriggerZone,zone_b,enter,0
+130: NativeTriggerZone,zone_a,leave,0
+130: NativeTriggerZone,zone_b,leave,0
+130: Door OnUsed open/close produced finite spatial PCM; denied or restored state did not play a cue.
+130: GPU readback verified the GLB floor and open gap pixels.
+130: GPU readback matched two Fate Anime Ramp bands and verified the outline toggle.
+130: Closed and open door poses verified by GPU pixels and Jolt passage queries.
+130: Player jumped, stopped at the closed door, then passed it after opening.
+130: Perspective GPU readback verified the tracked player.
+130: ozz-animation sampled, blended, and propagated the joint pose.
+130: Recast/Detour found a route around the gap.
+130: miniaudio produced a finite, nonzero stereo PCM mix.
+130: Jolt collision probe settled on the floor.
+130: GPU smoke test submitted 132 frames.
+130: Fate Native Room GPU bootstrap exited cleanly.
+130: Fate bundle verified 10 file hashes and the exact project dependency closure.
+130: Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).
+130: Brick fate.door.basic@0.1.1 locked=true
+130: Brick fate.trigger_zone.basic@0.1.0
+130: Brick fate.trigger_zone.basic@0.1.0
+130: Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+130: Staged 10 verified entries; project=project/native/fixtures/navigation.project.json
+130: Fate bundle verified 10 file hashes and the exact project dependency closure.
+130: Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 3 verified Brick instance(s).
+130: Brick fate.door.basic@0.1.1 locked=true
+130: Brick fate.trigger_zone.basic@0.1.0
+130: Brick fate.trigger_zone.basic@0.1.0
+130: Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+130: Fate Native Room GPU bootstrap started.
+130: Actual renderer: Vulkan
+130: Vulkan offscreen rendering; no desktop swap chain.
+130: Fate Anime Ramp profile: fate.anime.programmable-cel
+130: NativeParallelActorPrepare,serial
+130: NativeTriggerZone,zone_a,enter,0
+130: NativeTriggerZone,zone_b,enter,0
+130: NativeTriggerZone,zone_a,leave,0
+130: NativeTriggerZone,zone_b,leave,0
+130: Door OnUsed open/close produced finite spatial PCM; denied or restored state did not play a cue.
+130: GPU readback verified the GLB floor and open gap pixels.
+130: GPU readback matched two Fate Anime Ramp bands and verified the outline toggle.
+130: Closed and open door poses verified by GPU pixels and Jolt passage queries.
+130: Player jumped, stopped at the closed door, then passed it after opening.
+130: Perspective GPU readback verified the tracked player.
+130: ozz-animation sampled, blended, and propagated the joint pose.
+130: Recast/Detour found a route around the gap.
+130: miniaudio produced a finite, nonzero stereo PCM mix.
+130: Jolt collision probe settled on the floor.
+130: GPU smoke test submitted 132 frames.
+130: Fate Native Room GPU bootstrap exited cleanly.
+130: Actual native player and relocated package published the same authored trigger edges without a new scene or demo script.
+2/2 Test #130: fate_native_vulkan_trigger_zone_compose ...   Passed    2.31 sec
+
+The following tests passed:
+	fate_native_trigger_zone_compose
+	fate_native_vulkan_trigger_zone_compose
+
+100% tests passed out of 2
+
+Label Time Summary:
+graphics    =   2.31 sec*proc (1 test)
+
+Total Test time (real) =   2.67 sec
