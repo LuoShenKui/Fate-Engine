@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import shutil
 
 
 def main():
@@ -15,9 +16,12 @@ def main():
     p.add_argument("--player",type=Path,help="prove shipping binary does not expose the QA path")
     p.add_argument("--output",type=Path,help="fresh private proof directory")
     a=p.parse_args()
-    temp=tempfile.TemporaryDirectory(prefix="fate-presented-body-") if not a.output else None
-    root=a.output.resolve() if a.output else Path(temp.name)/"proof"
+    temp=Path(tempfile.mkdtemp(prefix="fate-presented-body-")) if not a.output else None
+    root=a.output.resolve() if a.output else temp/"proof"
     root.mkdir()
+    # A failing real geometry gate is valuable evidence, not a disposable
+    # test setup. Retain private failure proof and announce its location.
+    print(f"Private presented-body QA evidence directory: {root}",flush=True)
     runtime=a.runtime.resolve(strict=True)
     project=a.project.resolve(strict=True)
     # No ambient unrelated smoke modes may silently change this frame schedule.
@@ -63,6 +67,7 @@ def main():
     receipt=json.loads((root/"receipt.json").read_text())
     assert receipt["whole_body_diagnostic"]["absolute_defect_free"] and receipt["artist_approved"] is False
     print("Actual final presented native body geometry PASS; this is not artistic approval.")
+    if temp is not None:shutil.rmtree(temp)
 
 
 if __name__=="__main__":
