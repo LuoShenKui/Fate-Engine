@@ -46,6 +46,11 @@ source_identity={k:{tuple(v):i for i,v in enumerate(base[k][0])}for k in regions
 tri_points={k:[{source_identity[k][tuple(base[k][0][i])]for i in t}for t in base[k][1]]for k in regions}
 shared_points={k:[{tuple(base[k][0][i])for i in t}for t in base[k][1]]for k in regions}
 for k in regions:need(base[k][1]==new[k][1]and set(base[k][2])==set(new[k][2]),'Actual retained triangle/morph topology mismatch')
+protected=set();cap=r.get('protected_head_cap_z_max_m')
+if cap is not None:
+    head='Fate_Head_Base_v01';v0,_,d0=base[head];v1,_,d1=new[head];protected={i for i,v in enumerate(v0)if v.y<=cap}
+    need(len(protected)==r['original_named_face_regions'][head]['protected_exact_cap_vertices'] and all(tuple(v0[i])==tuple(v1[i]) and all(tuple(d0[k][i])==tuple(d1[k][i])for k in d0)for i in protected),'Exact protected source head cap POSITION/morph rows changed')
+    m=a.doc['meshes'][ns[head]['mesh']]['primitives'][0];q=b.doc['meshes'][ns[head]['mesh']]['primitives'][0];n0=acc(a,m['attributes']['NORMAL']);n1=acc(b,q['attributes']['NORMAL']);need(all(n0[i]==n1[i]for i in protected),'Exact protected original cap normals changed')
 
 def pose(g,w):
     vs,tri,ds=g;return [v+sum((d[i]*w.get(k,0.)for k,d in ds.items()),Vector())for i,v in enumerate(vs)]
@@ -86,6 +91,6 @@ for wa in weights:
                 if delta:newpair[k+'|'+l]=len(delta)
             area=min(x[3][0]for x in s.values());orient=min(x[3][1]for x in s.values());worst_area=min(worst_area,area);worst_orientation=min(worst_orientation,orient);new_pairs_total+=sum(newpair.values());new_self_total+=sum(newself.values());bad_total+=sum(bad.values())
             values.append({'identity':wa,'smile':smile,'blink':blink,'new_nonboundary_contact_pairs':newpair,'new_nonadjacent_self_pairs':newself,'orientation_failures':bad,'min_area_ratio':area,'min_oriented_area_ratio':orient})
-strict=bool(new_blink is not None and not(new_pairs_total or new_self_total or bad_total));result={'schema':1,'kind':'original_v3_face_lattice_actual_contact_review','candidate_glb_sha256':sha(candidate),'exact_original_topology_uv_rig_expressions':True,'exact_nonface_meshes':count,'original_strict_blink_coverage_depth_gate':new_blink is not None,'blink_gate_error':blink_error,'blink_source_receipt':old_blink,'blink_candidate_receipt':new_blink,'face_pose_cases':values,'total_new_nonboundary_pairs':new_pairs_total,'total_new_self_pairs':new_self_total,'total_orientation_failures':bad_total,'minimum_area_ratio':worst_area,'minimum_oriented_area_ratio':worst_orientation,'full_face_gate':strict,'signed_runtime':False,'visual_accepted':False}
+strict=bool(new_blink is not None and not(new_pairs_total or new_self_total or bad_total));result={'schema':1,'kind':'original_v3_face_lattice_actual_contact_review','candidate_glb_sha256':sha(candidate),'exact_original_topology_uv_rig_expressions':True,'exact_nonface_meshes':count,'exact_original_protected_cap_vertices':len(protected),'original_strict_blink_coverage_depth_gate':new_blink is not None,'blink_gate_error':blink_error,'blink_source_receipt':old_blink,'blink_candidate_receipt':new_blink,'face_pose_cases':values,'total_new_nonboundary_pairs':new_pairs_total,'total_new_self_pairs':new_self_total,'total_orientation_failures':bad_total,'minimum_area_ratio':worst_area,'minimum_oriented_area_ratio':worst_orientation,'full_face_gate':strict,'signed_runtime':False,'visual_accepted':False}
 with out.open('x')as f:json.dump(result,f,indent=2);f.write('\n')
 print('Original v3 actual face gate',strict,'cases',len(values),'historical blink',new_blink is not None,blink_error,'new contacts',new_pairs_total,'self',new_self_total,'orientation',bad_total)

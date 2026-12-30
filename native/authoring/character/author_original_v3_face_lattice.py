@@ -106,17 +106,31 @@ for name in sorted(face):
         grad=Matrix(tuple(tuple((samples[n*(axis+1)+i][component]-new[i][component])/eps for axis in range(3))for component in range(3)))
         det=grad.determinant();need(math.isfinite(det)and det>.15,'Artist lattice invalid Jacobian on '+name);min_det=min(min_det,det)
         normal=grad.inverted().transposed()@xyz_b(row);need(normal.length>.01,'Degenerate transported original normal');normals.append(f32(xyz_g(normal.normalized())))
-    cp=nd['meshes'][ns[name]['mesh']]['primitives'][0];cp['attributes']['POSITION']=append([f32(xyz_g(v))for v in new],True);cp['attributes']['NORMAL']=append(normals)
+    protected=set();cap=d.get('protected_head_cap_z_max_m')
+    if name=='Fate_Head_Base_v01' and cap is not None:
+        need(type(cap)in (float,int) and 1.452<=cap<=1.465 and all(l['bbox_min'][2]>=cap for l in d['lattices']), 'Explicit protected original neck cap boundary required')
+        protected={i for i,v in enumerate(positions)if v.z<=cap}
+        old_shapes=[[xyz_b(v)for v in access(t['POSITION'])]for t in p.get('targets',[])]
+        need(protected and all(positions[i].z+sum(max(0.,shape[i].z)for shape in old_shapes)<=cap for i in protected),'Original identity/expression endpoints cross protected lower cap')
+        need(all((new[i]-positions[i]).length<=1e-6 for i in protected),'Actual editable lattice moves protected original cap')
+        old_normals=access(p['attributes']['NORMAL'])
+        for i in protected:normals[i]=old_normals[i]
+    cp=nd['meshes'][ns[name]['mesh']]['primitives'][0];pos_rows=[f32(xyz_g(v))for v in new];old_pos=access(p['attributes']['POSITION'])
+    for i in protected:pos_rows[i]=old_pos[i]
+    cp['attributes']['POSITION']=append(pos_rows,True);cp['attributes']['NORMAL']=append(normals)
     basis_error=nearest_bijective(new,evaluated_pos(o),2e-5,'Actual artist editable Basis '+name);shape_errors={}
     for index,target in enumerate(p.get('targets',[])):
-        need(set(target)=={'POSITION'},'Expected existing position-only native v3 morph');label=m['extras']['targetNames'][index];old_delta=[xyz_b(v)for v in access(target['POSITION'])];end=deform([q+r for q,r in zip(positions,old_delta)]);delta=[f32(xyz_g(v-q))for v,q in zip(end,new)];need(max(Vector(q).length for q in delta)>1e-6,'Genuine morph disappeared: '+name+' '+label);cp['targets'][index]['POSITION']=append(delta,True)
+        need(set(target)=={'POSITION'},'Expected existing position-only native v3 morph');label=m['extras']['targetNames'][index];old_delta=[xyz_b(v)for v in access(target['POSITION'])];end=deform([q+r for q,r in zip(positions,old_delta)]);delta=[f32(xyz_g(v-q))for v,q in zip(end,new)];old_rows=access(target['POSITION'])
+        need(all((end[i]-positions[i]-old_delta[i]).length<=1e-6 for i in protected),'Actual original protected cap morph endpoint moves')
+        for i in protected:delta[i]=old_rows[i]
+        need(max(Vector(q).length for q in delta)>1e-6,'Genuine morph disappeared: '+name+' '+label);cp['targets'][index]['POSITION']=append(delta,True)
         key=o.data.shape_keys.key_blocks.get(label) if o.data.shape_keys else None;need(key is not None,'Original Blender genuine morph name lost: '+name+' '+label);key.value=1.;shape_errors[label]=nearest_bijective(end,evaluated_pos(o),2e-5,'Actual artist editable morph '+name+' '+label);key.value=0.
-    receipts[name]={'vertices':n,'max_displacement_m':max((v-q).length for v,q in zip(new,positions)),'minimum_lattice_jacobian_determinant':min_det,'source_import_error_m':source_errors[name],'editable_basis_error_m':basis_error,'editable_shape_endpoint_errors_m':shape_errors}
+    receipts[name]={'vertices':n,'max_displacement_m':max((v-q).length for v,q in zip(new,positions)),'minimum_lattice_jacobian_determinant':min_det,'source_import_error_m':source_errors[name],'editable_basis_error_m':basis_error,'editable_shape_endpoint_errors_m':shape_errors,'protected_exact_cap_vertices':len(protected)}
 
 # Preserve exact preexisting bytes, unchanged mesh roles and semantic bindings.
 need(bytes(data[:g.length])==bytes(g.buf[:g.length]) and nd['nodes']==g.doc['nodes']and nd['skins']==g.doc['skins']and nd['extensions']==g.doc['extensions']and nd['materials']==g.doc['materials']and nd['images']==g.doc['images']and nd['accessors'][:old_accessors]==g.doc['accessors'],'Original source metadata changed')
 nd['buffers'][0]['byteLength']=len(data);j=json.dumps(nd,separators=(',',':'),allow_nan=False).encode();j+=b' '*((-len(j))%4);data.extend(b'\0'*((-len(data))%4));result=struct.pack('<4s4I',b'glTF',2,28+len(j)+len(data),len(j),0x4E4F534A)+j+struct.pack('<2I',len(data),0x004E4942)+data
 need(report(result)['checks_pass'],'Actual candidate native v3 structural preflight failed');need(sha(source)==d['source_glb_sha256'],'Original input changed')
 out.mkdir();bpy.context.view_layer.update();bpy.ops.wm.save_as_mainfile(filepath=str(out/'editable-lattice.blend'));(out/'candidate.glb').write_bytes(result)
-(out/'study-receipt.json').write_text(json.dumps({'schema':1,'kind':'unsigned_unaccepted_original_v3_face_lattice_study','source_glb_sha256':sha(source),'candidate_glb_sha256':sha(out/'candidate.glb'),'editable_blend_sha256':sha(out/'editable-lattice.blend'),'artist_control_sha256':sha(definition),'exact_original_binary_prefix':True,'exact_v3_expression_binding':True,'original_named_face_regions':receipts,'strict_contact_verified':False,'signed_runtime':False,'visual_accepted':False},indent=2)+'\n')
+(out/'study-receipt.json').write_text(json.dumps({'schema':1,'kind':'unsigned_unaccepted_original_v3_face_lattice_study','source_glb_sha256':sha(source),'candidate_glb_sha256':sha(out/'candidate.glb'),'editable_blend_sha256':sha(out/'editable-lattice.blend'),'artist_control_sha256':sha(definition),'exact_original_binary_prefix':True,'exact_v3_expression_binding':True,'protected_head_cap_z_max_m':d.get('protected_head_cap_z_max_m'),'original_named_face_regions':receipts,'strict_contact_verified':False,'signed_runtime':False,'visual_accepted':False},indent=2)+'\n')
 print('Actual original face lattice baked:',len(receipts),'named regions; exact original genuine authored morph bindings retained; independent strict contact required')

@@ -74,3 +74,31 @@ Strict full face gate failed. No native visual review or signing of A01;
 keep original and actual A01 source/cage unchanged. A later revision
 must preserve the original anatomical neck attachment and pass the same
 audit without hiding these pairs or lowering eyelid/contact standards.
+
+### A02 source — measured anatomical neck boundary correction, pending actual proof
+
+Read-only actual A01 source/candidate neutral BVH comparison localized
+all 14 new neutral pairs to the original attached lower cap and neck
+insertion: source head triangle centers z 1.434–1.4425m and constituent
+vertices z 1.432–1.44625m. Actual displaced source vertices 2.4–7.4mm.
+Original neck top z 1.452m. This is a genuine attachment collision, not
+an orbital artifact or metric exception.
+
+Separate `face_lattice_v3_a02_neck_boundary.json` retains both actual
+A01 orbital cages byte-identical and moves only the lower-face lattice
+support boundary up to z 1.458m, preserving local upper jaw/cheek/lip/
+nose intervention. All original 321 head cap source vertices with
+rest z ≤ 1.458m also remain below that boundary under the combined
+positive original identity/smile deltas (actual maximum 1.4575m).
+The editable Blender lattice must move each protected Basis and actual
+morph endpoint by no more than 1µm; only after that actual validation,
+canonical GLB preserves exact original POSITION/NORMAL and every
+original genuine morph row for those vertices. Independent contact
+review also requires byte-equivalent protected positions/normals/morph
+values and still tests the **whole** head↔neck interface over all 243
+cases. No pair exclusion, no threshold change. The full anterior chin
+projection may consequently need an independently coordinated head-neck
+anatomy study rather than forcing this attached cap to move.
+
+A02 is an explicit separate cage revision, not accepted yet. Actual
+Blender bake, 243 original strict audit and native visual still pending.
