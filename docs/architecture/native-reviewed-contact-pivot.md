@@ -71,7 +71,10 @@ and orientation (reject >3mm solver Y deviation), leg lengths, physical
 root, original support cap and only the actual bounded reference rebase
 (not a blanket extra .18m allowance on held/publication bridges), protected
 spring/cloth branches and existing pose collision callback. Finite singular
-or nonaffine displayed/reference ankle bases fail closed. If either phase is airborne/discontinuous,
+or nonaffine displayed/reference ankle bases, invalid displayed timing
+(nonfinite, zero or above .05s) fail closed. The actual V03 neutral signed
+MASK texture is fully opaque (alpha 255); a generic future masked sole needs
+separate signed UV/alpha cutoff validation before use as a surface oracle. If either phase is airborne/discontinuous,
 release immediately without legacy held-release grace. The editor displays
 the reviewed contact contract read-only, and existing descriptor save
 preserves its authored JSON when other fields are unchanged.

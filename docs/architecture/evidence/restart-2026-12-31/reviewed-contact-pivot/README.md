@@ -39,3 +39,23 @@ tests expressly exercise held and published timing with .10m true drift
 and zero actual rebase, as well as finite singular displayed/reference
 bases. Require actual relink and execution; no pass or native full-run
 admission claimed from this source checkpoint.
+
+## Final cap, basis and timing focused actual proof
+
+Reviewed-only invalid display timing (zero, above .05 seconds or NaN)
+now resets before contact-state mutation. Actual final small three-test
+compile, link and execution completed with exit 0. The new driver
+covers held and publication paths with real prior correction, .10m
+actor drift, .18m allowed reference rebase but zero actual reference
+rebase: correction cannot exceed .08m and true residual remains
+above 12mm. Both finite singular bases and invalid timing fail closed
+and permit clean re-anchoring. Historical foot and skin test output
+hashes remain exact; actual signed six-landmark geometry and root/flight
+tests pass.
+
+- Exact final source patch SHA-256 `74de818f48ad35f79c7e1f5f8aadbb9c5eac7b22ffe89fe3ad10be0028aa7f46`.
+- Final compile/link log SHA-256 `a3f8f3a8ac145c9191a3b7c63eb828ac7d90dcbad9773baf9c9792966ca30216`.
+- Final executable SHA-256 `2bfb5bf1eb7762043d89012af7c7f3a61e3b4d4c09aac0f77b29882e7dfd0253`.
+- Existing three included stdout receipts byte-identically reproduce.
+  Internal assertions are expanded; separate full native Project parser
+  and actual reviewed-pivot presented-contact trace remain required.

@@ -149,7 +149,9 @@ bool NativeSupportSkin::Apply(std::span<CharacterMatrix> pose,SupportPoint origi
         const auto& pivot=*chain_.contact_pivot;
         const auto current=SampleReviewedSupportContactPivot(pivot,chain_.window,phase);
         const auto shown=SampleReviewedSupportContactPivot(pivot,chain_.window,exposed_phase.value_or(phase));
-        if(!eligible||discontinuity||!current||!shown||(timing&&!exposed_phase)||
+        if(!eligible||discontinuity||!current||!shown||
+            (timing&&(!exposed_phase||!std::isfinite(timing->display_delta_seconds)||
+                !(timing->display_delta_seconds>0.F&&timing->display_delta_seconds<=.05F)))||
             !std::isfinite(Length(animated.hip))||!std::isfinite(Length(animated.knee))||
             !std::isfinite(Length(animated.ankle))||!ValidPivotBasis(pose[ankle])||
             (!reference.empty()&&(!ValidPivotBasis(reference[ankle])||

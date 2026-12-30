@@ -149,6 +149,18 @@ void CheckHeld(const ReviewedSupportContactPivot& pivot,const CharacterMatrix* a
         pose==base&&!skin.InRelease(),"exposed airborne no hidden support");
     Require(!skin.Apply(pose,{.05F,0,0},0,.125F,true,false,base,.18F,held)&&pose==base,
         "missing exposed phase rejected in held path");
+    for(float invalid_dt:{0.F,.06F,std::numeric_limits<float>::quiet_NaN()})
+    {
+        skin.Reset();pose=base;
+        Require(!skin.Apply(pose,{0,0,0},0,.125F,true,false,base,0,publish,{},nullptr,.125F),"valid contact before invalid timing");
+        Require(skin.Apply(pose,{.02F,0,0},0,.14F,true,false,base,0,held,{},nullptr,.125F),"prior support before invalid timing");
+        pose=base;
+        Require(!skin.Apply(pose,{.1F,0,0},0,.15F,true,false,base,0,HeldSupportTiming{invalid_dt,false},{},nullptr,.125F)&&
+            pose==base&&!skin.InRelease(),"invalid display timing fails before contact mutation");
+        Require(!skin.Apply(pose,{.1F,0,0},0,.15F,true,false,base,0,publish,{},nullptr,.125F)&&pose==base,
+            "invalid timing does not preserve stale anchor");
+    }
+
     skin.Reset();pose=base;
     Require(!skin.Apply(pose,{0,0,0},0,.3125F,true)&&pose==base,"initial same toe capture");
     Require(skin.Apply(pose,{.10F,0,0},0,.33F,true)&&std::abs(pose[3][12]+.10F)>.012F&&
