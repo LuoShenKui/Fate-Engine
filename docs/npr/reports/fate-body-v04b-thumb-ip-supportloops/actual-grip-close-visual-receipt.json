@@ -1,0 +1,26 @@
+{
+  "scope": "six actual wrist-local same-camera neutral Blender Workbench close images, V03 original fullrun grip, V03 rejected Grip2, V04b selected Grip2 (two hands each). Actual independent private source scenes; no native/art acceptance",
+  "v03_review": {
+    "scope": "actual neutral clay same original wrist-local hand camera; original/Grip2 V03 or selected Grip2 V04b source support topology; no native or art acceptance",
+    "source_private_grip2_sha256": "27b6dcd4adbfeceea542e9d53b305929759f5060b74d8d98e63b9724e93e9f72",
+    "actual_images_sha256": {
+      "original-L-close.png": "aa78094bb8e8554a06a1b4d03be04efc9ce977eb8d26eea10edef6363f3e7709",
+      "original-R-close.png": "200d1d458653138a3b84a4214e512dbf44e990fec7d20a594cf859b63d586713",
+      "grip2-rejected-L-close.png": "c611f8c50c6a6367b682c3e453e50ad82a1dcd30b5a8aa96f1c717d76815fb6b",
+      "grip2-rejected-R-close.png": "7d3cafab05fb0a0eba9900a5d112931bf9df876a65179dda4617a3a11cebf618"
+    }
+  },
+  "v04b_review": {
+    "scope": "actual neutral clay same original wrist-local hand camera; original/Grip2 V03 or selected Grip2 V04b source support topology; no native or art acceptance",
+    "source_private_grip2_sha256": "ee819bdb2932eb1601051ec7acb2075b14f5498931cabb2c80a577ab02b294fb",
+    "actual_images_sha256": {
+      "v04b-grip2-selected-L-close.png": "3af4b6c61451a61f9c4c740dc98120c57b0f2ab2f82be8adf3555afcdb972a70",
+      "v04b-grip2-selected-R-close.png": "ac24f9ca58fb3952aff1e3cac0060a2ae6ec1589311bfc98d84a6a0940cf241d"
+    }
+  },
+  "image_count": 6,
+  "visual_review_conclusion": "Original thumb sticks vertically/outward and fingers rake forward; Grip2 visibly compacts thumb into opposition near palm and curves fingers into a loose runner grip. V04b preserves same improved silhouette while removing strict IP area defect, subtle smooth continuation at thumb joint. Source palm remains a polygonal faceted wedge, digit joint shape/nail/palm definition generic/mannequin-like. Hand pose is more plausible, not high-end anime hand art. No visual production approval or native gait/asset signing.",
+  "private_images_included": false,
+  "native_admitted": false,
+  "visual_accepted": false
+}
