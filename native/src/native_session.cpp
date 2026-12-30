@@ -570,7 +570,7 @@ int RunNativeSession(
 
     const bool door_cues_ready = doors.empty() || audio.InitializeDoorCues();
     if (!door_cues_ready) std::cerr << "Door audio fallback is unavailable.\n";
-    const auto apply_door_state = [&](const nlohmann::json& state, std::size_t index = 0)
+    const auto apply_door_state = [&](const nlohmann::json& state, std::size_t index = 0,bool physics_already_applied=false)
     {
         if (index >= doors.size()) return false;
         const bool locked = state.at("locked").get<bool>();
@@ -581,7 +581,7 @@ int RunNativeSession(
             SDL_SetWindowTitle(window, locked ? "Fate Native Room | Door locked" :
                 open ? "Fate Native Room | Door open" : "Fate Native Room | Door closed");
         }
-        return physics.SetDoorPose(pose,index) && renderer->SetDoorPose(pose,index);
+        return (physics_already_applied||physics.SetDoorPose(pose,index)) && renderer->SetDoorPose(pose,index);
     };
 
     const auto sync_door = [&]()
@@ -601,9 +601,9 @@ int RunNativeSession(
         save_path = WorldSavePath(project_path);
     }
     bool door_ok = (!world_kernel || sync_door()) && (!smoke_test || door_cues_ready);
-    const auto apply_use = [&](const nlohmann::json& reply, std::size_t index)
+    const auto apply_use = [&](const nlohmann::json& reply, std::size_t index,bool physics_already_applied=false)
     {
-        if (!reply.value("ok",false) || !apply_door_state(reply.at("state"),index)) return false;
+        if (!reply.value("ok",false) || !apply_door_state(reply.at("state"),index,physics_already_applied)) return false;
         if (reply.at("event").at("event") == "OnUsed")
         {
             const auto open = reply.at("state").at("open").get<bool>();
@@ -1120,32 +1120,54 @@ int RunNativeSession(
         .run([&](flecs::iter& frame)
         {
             const auto started=frame_cost.Start();
-            std::vector<std::array<float,3>> trigger_samples;
-            physics_ok = physics.Advance((smoke_test || preview_probe) ? PhysicsWorld::fixed_step : frame.delta_time(),
-                has_triggers?&trigger_samples:nullptr);
-            if(physics_ok&&has_triggers&&!trigger_samples.empty())
+            const auto seconds=(smoke_test || preview_probe) ? PhysicsWorld::fixed_step : frame.delta_time();
+            const auto report_edges=[&](const nlohmann::json& reply,unsigned first_sample) {
+                if(!reply.value("ok",false)||!reply.contains("events")||!reply.at("events").is_array())return false;
+                for(const auto& edge:reply.at("events"))
+                    std::cout<<"NativeTriggerZone,"<<edge.at("id").get<std::string>()<<','
+                        <<(edge.at("occupied").get<bool>()?"enter":"leave")<<','
+                        <<first_sample+edge.at("sample").get<unsigned>()<<'\n';
+                return true;
+            };
+            if(has_trigger_actions)
             {
-                const auto reply=world_kernel->SampleTriggerZones(trigger_samples);
-                physics_ok=reply.value("ok",false)&&reply.contains("events")&&reply.at("events").is_array();
-                if(physics_ok)
-                {
-                    for(const auto& edge:reply.at("events"))
-                        std::cout<<"NativeTriggerZone,"<<edge.at("id").get<std::string>()<<','
-                            <<(edge.at("occupied").get<bool>()?"enter":"leave")<<','<<edge.at("sample").get<unsigned>()<<'\n';
-                    if(has_trigger_actions)
+                std::vector<nlohmann::json> action_publications;
+                physics_ok=physics.AdvanceWithPlayerTickAction(seconds,[&](const std::array<float,3>& feet,unsigned sample) {
+                    const auto reply=world_kernel->SampleTriggerZones(std::span(&feet,1));
+                    if(!report_edges(reply,sample)||!reply.contains("actions")||!reply.at("actions").is_array())return false;
+                    for(const auto& action:reply.at("actions"))
                     {
-                        if(!reply.contains("actions")||!reply.at("actions").is_array()){physics_ok=false;return;}
-                        for(const auto& action:reply.at("actions"))
-                        {
-                            const auto index=action.at("door").get<std::size_t>();
-                            if(index>=doors.size()||doors[index]->door_instance_id!=action.at("target").get<std::string>()||
-                                !apply_use(action,index)){physics_ok=false;return;}
-                            std::cout<<"NativeTriggerDoorAction,"<<action.at("source").get<std::string>()<<','
-                                <<action.at("edge").get<std::string>()<<','<<action.at("target").get<std::string>()<<','
-                                <<action.at("event").at("event").get<std::string>()<<'\n';
-                        }
+                        const auto index=action.at("door").get<std::size_t>();
+                        if(!action.value("ok",false)||index>=doors.size()||
+                            doors[index]->door_instance_id!=action.at("target").get<std::string>())return false;
+                        const auto& state=action.at("state");
+                        const bool open=!state.at("locked").get<bool>()&&state.at("open").get<bool>();
+                        // Jolt has completed this tick. Synchronize only the
+                        // authoritative collider before another tick starts.
+                        // Renderer/audio/title remain outside the callback.
+                        if(!physics.SetDoorPose(PoseFromDoorHinge(doors[index]->position,open),index))return false;
+                        action_publications.push_back(action);
                     }
-                }
+                    return true;
+                });
+                if(physics_ok)
+                    for(const auto& action:action_publications)
+                    {
+                        const auto index=action.at("door").get<std::size_t>();
+                        // Never reapply an intermediate collider pose after
+                        // later ticks have already committed a newer state.
+                        if(!apply_use(action,index,true)){physics_ok=false;break;}
+                        std::cout<<"NativeTriggerDoorAction,"<<action.at("source").get<std::string>()<<','
+                            <<action.at("edge").get<std::string>()<<','<<action.at("target").get<std::string>()<<','
+                            <<action.at("event").at("event").get<std::string>()<<'\n';
+                    }
+            }
+            else
+            {
+                std::vector<std::array<float,3>> trigger_samples;
+                physics_ok=physics.Advance(seconds,has_triggers?&trigger_samples:nullptr);
+                if(physics_ok&&has_triggers&&!trigger_samples.empty())
+                    physics_ok=report_edges(world_kernel->SampleTriggerZones(trigger_samples),0);
             }
             frame_cost.Physics(started);
         });
@@ -1172,6 +1194,7 @@ int RunNativeSession(
         .kind(flecs::PostFrame)
         .run([&](flecs::iter& frame)
         {
+            if(has_trigger_actions&&!physics_ok)return; // Failed action tick must not publish a partial frame.
             const auto preparation_start=frame_cost.Start();
             if (renderer)
             {

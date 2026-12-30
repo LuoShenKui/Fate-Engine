@@ -100,3 +100,16 @@ with tempfile.TemporaryDirectory(prefix="fate-trigger-compose-") as name:
     bound["params"]={"event_links":[{"from":"zone_ui","to":"side_door","event":edge,"action":"Interact"} for edge in ("OnEnter","OnLeave")]}
     recipe.write_text(json.dumps(bound))
     invoke(test,project,"--check-bound",root/"bound.save.json")
+
+    # Exact first-tick collider timing: player begins just in front of an
+    # otherwise blocking Door; the same real signed floor/shape is used for
+    # the closed baseline and the callback-driven two-tick batch.
+    two_ticks=json.loads(json.dumps(bound))
+    two_ticks["player_spawn_meters"]=[5.25,.05,.88]
+    two_ticks["steps"][0]["position_meters"]=[1.0,0,2.4]
+    two_ticks["steps"][1]["position_meters"]=[4.5,0,1.35]
+    two_ticks["steps"][2]["position_meters"]=[5.25,.5,.95]
+    two_ticks["steps"][2]["half_extents_meters"]=[.5,1,.4]
+    two_ticks["params"]["event_links"]=two_ticks["params"]["event_links"][:1]
+    recipe.write_text(json.dumps(two_ticks))
+    invoke(test,project,"--check-bound-two-ticks")

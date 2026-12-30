@@ -35,6 +35,71 @@ std::vector<std::pair<std::string,bool>> Step(PhysicsWorld& physics,WorldKernel&
     return events;
 }
 
+void CheckBoundTickOrdering(const NativeProject& p)
+{
+    Require(p.bricks.size()==3&&p.bricks[1].door_instance_id=="side_door"&&
+        p.bricks[2].trigger_zone&&p.bricks[2].trigger_zone->enter_door=="side_door",
+        "two-tick fixture contract");
+    const auto side=p.bricks[1].position;
+    const auto setup=[&](PhysicsWorld& physics) {
+        Require(physics.AddPlayer(p.geometry,*p.player_spawn)&&
+            physics.SetDoorPose(PoseFromDoorHinge(p.bricks[0].position,false),0)&&
+            physics.SetDoorPose(PoseFromDoorHinge(side,false),1),"two-tick signed physical scene");
+        physics.SetPlayerInput(0.F,1.F,false);
+    };
+    std::vector<V> blocked;
+    {
+        PhysicsWorld physics;setup(physics);
+        Require(physics.Advance(2*PhysicsWorld::fixed_step,&blocked)&&blocked.size()==2&&
+            physics.DoorBlocksPassage(side,1),"legacy two-tick closed collider baseline");
+    }
+    std::vector<V> opened;
+    {
+        WorldKernel world;PhysicsWorld physics;setup(physics);
+        Require(world.Start(p),"bound two-tick Rust world");
+        Require(physics.AdvanceWithPlayerTickAction(2*PhysicsWorld::fixed_step,[&](const auto& feet,unsigned tick) {
+            Require(tick==opened.size()&&tick<2,"ordered fixed tick callback");
+            opened.push_back(feet);
+            if(tick==0)
+            {
+                Require(physics.DoorBlocksPassage(side,1),"still closed during first physical tick");
+                Require(!physics.Advance(PhysicsWorld::fixed_step),"recursive advance rejected");
+            }
+            else
+                Require(!physics.DoorBlocksPassage(side,1),"second physical tick already sees open collider");
+            const auto reply=world.SampleTriggerZones(std::span(&feet,1));
+            Require(Ok(reply)&&reply.at("actions").size()==(tick==0?1:0),"first edge only, no held duplicate");
+            if(tick==0)
+            {
+                const auto& action=reply.at("actions").at(0);
+                Require(action.at("door")==1&&action.at("target")=="side_door"&&
+                    action.at("edge")=="OnEnter"&&action.at("event").at("event")=="OnUsed"&&
+                    action.at("state").at("open")==true,"authoritative first-tick open");
+                Require(physics.SetDoorPose(PoseFromDoorHinge(side,true),1)&&
+                    !physics.DoorBlocksPassage(side,1),"opened before second update");
+            }
+            return true;
+        })&&opened.size()==2,"exactly two fixed callbacks");
+        Require(opened[0]==blocked[0],"first physical sample identical to closed baseline");
+        Require(opened[1][2]>blocked[1][2]+.015F,"second actual capsule moved farther after first-tick collider open");
+        Require(Snapshot(world).at("doors").at(1).at("open")==true,"authoritative door still open");
+        std::cout<<"Bound two-tick collider: first z="<<opened[0][2]<<", second closed z="<<blocked[1][2]
+            <<", second open z="<<opened[1][2]<<"; recursive Advance refused PASS\n";
+    }
+    {
+        // Callback failure consumes the completed tick and halts the batch;
+        // the same tick must not be replayed on the next Advance.
+        PhysicsWorld physics;setup(physics);
+        unsigned callbacks=0;
+        Require(!physics.AdvanceWithPlayerTickAction(2*PhysicsWorld::fixed_step,[&](const auto& feet,unsigned tick) {
+            Require(tick==0&&feet==blocked[0],"first completed tick");++callbacks;return false;
+        })&&callbacks==1,"fail stops remaining fixed substeps");
+        Require(physics.AdvanceWithPlayerTickAction(0,[&](const auto& feet,unsigned tick) {
+            Require(tick==0&&feet==blocked[1],"pending tick, not replayed failed callback");++callbacks;return true;
+        })&&callbacks==2,"remaining accumulator consumed once");
+    }
+}
+
 void CheckBoundAction(const NativeProject& p,const std::filesystem::path& path)
 {
     Require(p.bricks.size()==3&&p.bricks[0].locked&&p.bricks[1].locked&&
@@ -127,6 +192,8 @@ int main(int argc,char** argv)
         Require(p&&p->player_spawn,"valid signed scene");
         if(argc==4&&std::string_view(argv[2])=="--check-bound")
         {CheckBoundAction(*p,std::filesystem::u8path(argv[3]));return 0;}
+        if(argc==3&&std::string_view(argv[2])=="--check-bound-two-ticks")
+        {CheckBoundTickOrdering(*p);return 0;}
         if(std::string_view(argv[2])=="--check-trigger-only")
         {
             WorldKernel world;

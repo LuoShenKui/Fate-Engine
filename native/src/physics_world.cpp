@@ -58,7 +58,25 @@ bool PhysicsWorld::Advance(double frame_seconds)
 
 bool PhysicsWorld::Advance(double frame_seconds,std::vector<std::array<float,3>>* player_tick_samples)
 {
+    return AdvanceImpl(frame_seconds,player_tick_samples,nullptr);
+}
+
+bool PhysicsWorld::AdvanceWithPlayerTickAction(double frame_seconds,const PlayerTickAction& action)
+{
+    if(!player_||!action)return false;
+    return AdvanceImpl(frame_seconds,nullptr,&action);
+}
+
+bool PhysicsWorld::AdvanceImpl(double frame_seconds,std::vector<std::array<float,3>>* player_tick_samples,
+    const PlayerTickAction* action)
+{
+    // Callbacks can synchronize a collider but cannot recursively advance the
+    // global Jolt world or reuse scratch/job state from another fixed update.
+    if(advancing_)return false;
+    advancing_=true;
+    struct ResetAdvance { bool& flag; ~ResetAdvance(){flag=false;} } reset{advancing_};
     if(player_tick_samples)player_tick_samples->clear();
+    unsigned sample=0;
     // Limit catch-up after a pause to keep long stalls from monopolizing a frame.
     accumulator_ += std::min(frame_seconds, 4.0 * fixed_step);
     while (accumulator_ >= fixed_step)
@@ -77,6 +95,8 @@ bool PhysicsWorld::Advance(double frame_seconds,std::vector<std::array<float,3>>
         if (practice_target_) AdvancePracticeContact();
         if(player_tick_samples&&player_)player_tick_samples->push_back(PlayerFeet());
         accumulator_ -= fixed_step;
+        if(action&&!(*action)(PlayerFeet(),sample))return false;
+        ++sample;
     }
     return true;
 }

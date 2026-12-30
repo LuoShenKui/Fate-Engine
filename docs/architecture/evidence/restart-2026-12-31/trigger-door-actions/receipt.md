@@ -23,3 +23,9 @@ Bounded explicit Door ID Inspector source and updated CPU/SDL driver passed
 actual configured syntax (raw log SHA256
 \`4aa9f4e3a6128f2b0dad6212f9b6ab6a4b084ebf3cb9ffcea0871c6b1258a931\`).
 Actual link/run of the new action and Door identity paths remains pending.
+
+Later source adds opt-in fixed-substep Door collider publication; actual
+configured syntax for physics/test and native session passed (session
+SHA256 05c26dd76104c37aa2b787e440d0f48909c85105b87c69a0ae94c7e3b6a0d721).
+Actual differential two-tick native test/link not yet executed; prior batched
+implementation remains the separately pinned b70 candidate.

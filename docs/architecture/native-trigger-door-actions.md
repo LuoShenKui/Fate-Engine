@@ -37,8 +37,14 @@ deny via ordinary OnDenied; disabled zones publish no edges. Occupancy hold
 publishes neither repeated edge nor action. Successful interactions toggle;
 OnEnter/OnLeave is not an automatic open/close semantic. Native applies action
 results using the existing Door collider, renderer, audio and use-feedback
-path. Physics still samples up to four fixed substeps per host frame; resulting
-Door poses are applied before presentation, not midway through that batch.
+path. For bound projects, PhysicsWorld calls the game-thread action callback
+after each completed Jolt fixed update (up to four per host frame). It
+synchronizes the authoritative Door collider before the next substep. Action
+presentation is queued until the physics batch completes, preserving ordering
+without replaying intermediate collider poses; renderer/audio/title are never
+called inside the Jolt callback. Recursive Advance is rejected; callback
+failure stops catch-up after the already consumed fixed tick. Unbound projects
+retain the original batch sampler and Door-only path.
 
 Existing no-trigger snapshots stay v1; unbound TriggerZone snapshots stay v2;
 bound snapshots are v3 with resolved link layout in each config. Layout hashes

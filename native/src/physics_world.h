@@ -10,6 +10,7 @@
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 
 #include <optional>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -41,6 +42,11 @@ public:
     // Optional measured player feet once per completed fixed step (maximum
     // four, including catch-up). Only gameplay trigger host requests samples.
     bool Advance(double frame_seconds,std::vector<std::array<float,3>>* player_tick_samples);
+    // Opt in only for bound gameplay actions. Called on the game thread after
+    // Jolt completed the fixed update and before another substep. A false
+    // callback stops catch-up; the completed substep is still consumed.
+    using PlayerTickAction = std::function<bool(const std::array<float,3>& feet,unsigned sample)>;
+    bool AdvanceWithPlayerTickAction(double frame_seconds,const PlayerTickAction& action);
     void AddCollisionProbe();
     bool ProbeReachedFloor() const;
     bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);
@@ -119,6 +125,9 @@ private:
     JPH::TempAllocatorImpl scratch_{4 * 1024 * 1024};
     JPH::JobSystemSingleThreaded jobs_{JPH::cMaxPhysicsJobs};
     JPH::PhysicsSystem system_;
+    bool AdvanceImpl(double frame_seconds,std::vector<std::array<float,3>>* player_tick_samples,
+        const PlayerTickAction* action);
+    bool advancing_=false;
     bool AdvancePlayer(float seconds);
     void AdvanceNavigator(float seconds);
     bool LoadStaticRoom(const SceneGeometry& geometry);
