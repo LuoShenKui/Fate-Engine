@@ -66,7 +66,8 @@ int main(int argc,char** argv){
         // these existing editor-only link fields require their own revision.
         auto catalog=expected;catalog["editor_character_cook_template"]="not-reviewed";
         Write(project,catalog.dump(2)+'\n');
-        auto catalogedit=open();Need(!catalogedit.CurrentPrimaryCharacterRevision(error),"Unreviewed active Cook catalog admitted");
+        auto name=project.u8string();auto catalogedit=NativeEditSession::Open(reinterpret_cast<const char*>(name.c_str()),error);
+        Need(!catalogedit||!catalogedit->CurrentPrimaryCharacterRevision(error),"Unreviewed active Cook catalog admitted");
         Write(project,expected.dump(2)+'\n');
         std::cout<<"Actual reviewed primary revision Apply, cold reopen, reverse Undo, cold reopen, Redo, cold reopen; exact unrelated links and 10 rejection cases passed. No art approval.\n";
         return 0;

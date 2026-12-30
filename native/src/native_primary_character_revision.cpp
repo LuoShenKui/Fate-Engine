@@ -62,7 +62,9 @@ struct Asset {Revision revision;fs::path runtime;J metadata;};
 Asset ReadAsset(const fs::path& root,const fs::path& relative){
     const auto manifest=Local(root,relative);const auto size=fs::file_size(manifest);
     Need(size>0&&size<=1024U*1024U,"CharacterAsset manifest exceeds review budget.");
-    const auto bytes=ReadNativeSourceFile(manifest);Need(bytes.size()==size,"CharacterAsset manifest changed while reading.");
+    std::ifstream input(manifest,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
+    Need(bool(input.read(bytes.data(),static_cast<std::streamsize>(bytes.size())))&&input.peek()==std::char_traits<char>::eof()&&!input.bad(),
+         "CharacterAsset manifest changed while reading.");
     auto j=J::parse(bytes);
     Need(j.at("asset").at("type")=="CharacterAsset"&&j.at("license").at("id")=="Fate-Internal-Original"&&
          j.at("runtime").at("format")=="glb"&&j.at("dependencies").is_array()&&j.at("dependencies").empty(),
@@ -107,6 +109,26 @@ std::multiset<ExpressionKey> Expressions(const SkinnedCharacter& c){
     }
     return result;
 }
+using Owner=std::tuple<std::string,std::string,std::string,std::string>;
+std::pair<std::set<std::string>,std::multiset<Owner>> Owners(const SkinnedCharacter& c){
+    std::set<std::string> roles;std::multiset<Owner> stable;
+    for(const auto& p:c.primitives){
+        Need(p.material.has_value(),"Original character primitive lacks a named material role.");
+        const auto& m=c.materials.at(*p.material);roles.insert(m.name);
+        if(m.semantic!="Hair")stable.emplace(c.node_names.at(p.node),m.name,m.semantic,m.region);
+    }
+    return {roles,stable};
+}
+using CameraKey=std::tuple<std::string,std::string,std::string,float,float,float,float,float,float,float>;
+std::multiset<CameraKey> CameraMorphs(const SkinnedCharacter& c){
+    std::multiset<CameraKey> result;
+    for(const auto& p:c.primitives)for(const auto& m:p.camera_morphs){
+        Need(m.target<p.morph_targets.size(),"Camera expression target missing.");
+        result.emplace(c.node_names.at(p.node),c.node_names.at(m.head),p.morph_targets.at(m.target).name,
+            m.yaw_degrees,m.pitch_degrees,m.yaw_radius_degrees,m.pitch_radius_degrees,m.peak_weight,m.yaw_core_degrees,m.pitch_core_degrees);
+    }
+    return result;
+}
 void Compatibility(const NativeProject& old,const NativeProject& next){
     Need(old.character&&next.character&&old.character_material_sha256==next.character_material_sha256&&
          old.character_identity_sha256==next.character_identity_sha256&&old.character_motion_sha256==next.character_motion_sha256&&
@@ -126,7 +148,9 @@ void Compatibility(const NativeProject& old,const NativeProject& next){
     const auto& a=*old.character;const auto& b=*next.character;
     Need(Rig(a,b)&&!a.authored_vrm0_springs&&!b.authored_vrm0_springs&&old.character_spring_roots.empty()&&next.character_spring_roots.empty(),
          "New rig/skin hierarchy, rest inverse binds or unsupported original spring mapping differs.");
-    Need(Expressions(a)==Expressions(b)&&a.expressions.size()==b.expressions.size(),"Original expression semantic owners/target names changed.");
+    Need(Expressions(a)==Expressions(b)&&a.expressions.size()==b.expressions.size()&&CameraMorphs(a)==CameraMorphs(b),
+         "Original expression/camera-morph semantic owner or target changed.");
+    Need(Owners(a)==Owners(b),"Original used material roles or non-hair semantic mesh owner inventory changed.");
     Need(a.materials.size()==b.materials.size(),"Original signed material role inventory changed.");
     for(const auto& x:a.materials){
         const auto y=std::ranges::find(b.materials,x.name,&CharacterMaterial::name);
