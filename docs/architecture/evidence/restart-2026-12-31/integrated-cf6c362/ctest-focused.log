@@ -1,0 +1,73 @@
+Test project /workspace/scratch/3ab0858d5905/fate-build-agent/build
+      Start  86: fate_native_original_dcc_physical_cook
+ 1/32 Test  #86: fate_native_original_dcc_physical_cook ...................   Passed   93.14 sec
+      Start  85: fate_native_original_dcc_head_bridge
+ 2/32 Test  #85: fate_native_original_dcc_head_bridge .....................   Passed   46.49 sec
+      Start 135: fate_native_vulkan_ramp_normal_guide
+      Start 133: fate_native_vulkan_motion_smear
+ 3/32 Test #133: fate_native_vulkan_motion_smear ..........................   Passed    5.29 sec
+      Start 136: fate_native_ramp_normal_guide_authoring
+ 4/32 Test #136: fate_native_ramp_normal_guide_authoring ..................   Passed   15.81 sec
+      Start  18: fate_native_vulkan_offscreen
+ 5/32 Test  #18: fate_native_vulkan_offscreen .............................   Passed    0.60 sec
+      Start 134: fate_native_vulkan_sprint_ribbon
+ 6/32 Test #135: fate_native_vulkan_ramp_normal_guide .....................   Passed   25.92 sec
+      Start 109: fate_native_vulkan_editor_scene_character_authoring
+ 7/32 Test #134: fate_native_vulkan_sprint_ribbon .........................   Passed    6.60 sec
+      Start 122: fate_native_vulkan_editor_bind_character
+ 8/32 Test #109: fate_native_vulkan_editor_scene_character_authoring ......   Passed    3.21 sec
+      Start 108: fate_native_vulkan_editor_workspace
+ 9/32 Test #108: fate_native_vulkan_editor_workspace ......................   Passed    0.62 sec
+      Start  84: fate_native_original_authored_expression
+10/32 Test #122: fate_native_vulkan_editor_bind_character .................   Passed    1.74 sec
+      Start  55: fate_native_character_pair_physics
+11/32 Test  #55: fate_native_character_pair_physics .......................   Passed    0.55 sec
+      Start  19: fate_native_vulkan_viewport_target
+12/32 Test  #19: fate_native_vulkan_viewport_target .......................   Passed    0.32 sec
+      Start  56: fate_native_navigator_owner
+13/32 Test  #84: fate_native_original_authored_expression .................   Passed    1.40 sec
+      Start  87: fate_native_peer_expression_integration
+14/32 Test  #56: fate_native_navigator_owner ..............................   Passed    0.27 sec
+      Start  88: fate_native_reserved_expression_camera
+15/32 Test  #87: fate_native_peer_expression_integration ..................   Passed    0.24 sec
+      Start  10: fate_native_world_kernel
+16/32 Test  #10: fate_native_world_kernel .................................   Passed    0.03 sec
+      Start   9: fate_native_project_load
+17/32 Test   #9: fate_native_project_load .................................   Passed    0.02 sec
+      Start   6: fate_native_glb_import
+18/32 Test   #6: fate_native_glb_import ...................................   Passed    0.01 sec
+      Start  66: fate_native_spring_yaw_wrap
+19/32 Test  #88: fate_native_reserved_expression_camera ...................   Passed    0.27 sec
+      Start  51: fate_native_character_ramp_guide
+20/32 Test  #51: fate_native_character_ramp_guide .........................   Passed    0.00 sec
+      Start  32: fate_native_project_readonly
+21/32 Test  #66: fate_native_spring_yaw_wrap ..............................   Passed    0.01 sec
+      Start 100: fate_native_actor_motion_registry
+22/32 Test #100: fate_native_actor_motion_registry ........................   Passed    0.01 sec
+      Start  91: fate_native_artist_pigment_resource_assembly
+23/32 Test  #32: fate_native_project_readonly .............................   Passed    0.01 sec
+      Start  92: fate_native_artist_pigment_synthetic_signed_loader
+24/32 Test  #91: fate_native_artist_pigment_resource_assembly .............   Passed    0.31 sec
+      Start 101: fate_native_render_actor_slots
+25/32 Test  #92: fate_native_artist_pigment_synthetic_signed_loader .......   Passed    0.31 sec
+      Start 144: fate_native_vulkan_character_occluder_depth
+26/32 Test #101: fate_native_render_actor_slots ...........................   Passed    0.00 sec
+      Start 145: fate_native_vulkan_actor_pair_occlusion
+27/32 Test #145: fate_native_vulkan_actor_pair_occlusion ..................   Passed   10.15 sec
+      Start 146: fate_native_vulkan_owned_pair_stereo
+28/32 Test #146: fate_native_vulkan_owned_pair_stereo .....................   Passed   13.07 sec
+      Start 198: fate_native_original_physical_cloth_reject_nonphysical
+29/32 Test #198: fate_native_original_physical_cloth_reject_nonphysical ...   Passed    0.01 sec
+30/32 Test #144: fate_native_vulkan_character_occluder_depth ..............   Passed   43.30 sec
+      Start  31: fate_native_studio_project_bundle
+31/32 Test  #31: fate_native_studio_project_bundle ........................   Passed    2.88 sec
+      Start 197: fate_native_original_physical_cloth_project
+32/32 Test #197: fate_native_original_physical_cloth_project ..............   Passed    3.85 sec
+
+100% tests passed out of 32
+
+Label Time Summary:
+graphics            = 110.82 sec*proc (11 tests)
+original_creator    =   6.74 sec*proc (3 tests)
+
+Total Test time (real) = 221.47 sec

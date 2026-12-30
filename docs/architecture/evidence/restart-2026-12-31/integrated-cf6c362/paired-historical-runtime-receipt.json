@@ -1,0 +1,21 @@
+{
+  "historical_original_sha256": "e12c7365181c5ca952fa08a9160355f639f6a6ea6502387776b8eeb08bcdd218",
+  "historical_neutral_sha256": "1fa01720abf7638eae2e343d3e01b5da6d84bb02bffd585a47edd31f400a798b",
+  "current_original_sha256": "7a5b513bd758ff1de5970497b2233d0deff64d11169a04df46fb1c77c6218d4c",
+  "current_neutral_sha256": "84ede2137c5df6f494ae762f9840e2b161accd5a6db8b1e8f8c6eba4e3d87f57",
+  "historical_receipts_exact": true,
+  "exact_trace_rows": {
+    "Sole": 168,
+    "Gait": 168,
+    "Support": 168,
+    "SupportSolve": 336,
+    "StreetCamera": 168
+  },
+  "variant_cloth_trace_equal": {
+    "StreetJoltCloth": false,
+    "StreetGarmentContact": false
+  },
+  "original_cage": "NativeJoltGarment,168,24,288,558,408",
+  "neutral_cage": "NativeJoltGarment,168,24,288,567,408",
+  "artistic_acceptance": false
+}

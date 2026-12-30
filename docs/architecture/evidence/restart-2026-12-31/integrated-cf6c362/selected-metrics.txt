@@ -1,0 +1,32 @@
+Actual physical Cook, cold Project reload, unchanged signed idle/move/air bytes + support/12Hz + Jolt garment role, new six-vertex v3 head mixed 12 states exact; moved samples 17
+Independent relocated native Project loaded with 46 closure-only files; GLB SHA256 b7dadcf02a7a91860bc2f12f80352b33201560869dbb77fa572037c4cc40b4a4
+Real explicit and Studio geometry binds, reviewed source/template closures, approved native Cook: b7dadcf02a7a91860bc2f12f80352b33201560869dbb77fa572037c4cc40b4a4 closure files 46
+Ten non-overwrite/review/provenance/tamper negatives rejected, original inputs unchanged.
+ActorEffectExposure,motion-smear,1,1,1,brightened,416,0,416,black-leaks,0
+ActorEffectExposure,motion-smear,0,0,0,brightened,0,0,0,black-leaks,0
+ActorEffectExposure,motion-smear,1,0,0,brightened,416,0,0,black-leaks,0
+GPU smoke test submitted 132 frames.
+RampNormalGuide,classic-cel,-1,2864,0
+RampNormalGuide,classic-cel,1,2891,0
+RampNormalGuide,bishoujo,-1,2890,0
+RampNormalGuide,bishoujo,1,2890,0
+RampNormalGuide,volumetric-anime,-1,2892,0
+RampNormalGuide,volumetric-anime,1,2892,0
+ActorEffectExposure,sprint-ribbon,1,1,1,brightened,561,648,686,black-leaks,0
+ActorEffectExposure,sprint-ribbon,0,0,0,brightened,0,0,0,black-leaks,0
+ActorEffectExposure,sprint-ribbon,1,0,0,brightened,561,0,0,black-leaks,0
+Synthetic signed face/hair/ink compatibility load accepted (not real source UV0 proof).
+Correctly signed wrong-resolution synthetic ink rejected by native format gate.
+Pair first_in_front=0 front_reveal=120 back_reveal=0 cross_reveal=0 restored=0
+Pair first_in_front=1 front_reveal=120 back_reveal=0 cross_reveal=0 restored=0
+OwnedStereo,0,exact=1,disparity=20578,near=0.0064863,far=-0.00344157,shadow_builds=0/0
+OwnedStereo,30,exact=1,disparity=26541,near=0.00648603,far=-0.00344169,shadow_builds=0/0
+OwnedStereo,45,exact=1,disparity=29755,near=0.0064863,far=-0.00344163,shadow_builds=0/0
+OwnedStereo,90,exact=1,disparity=22220,near=0.00648609,far=-0.00344166,shadow_builds=0/0
+OwnedStereo,135,exact=1,disparity=23473,near=0.0064863,far=-0.00344163,shadow_builds=0/0
+OwnedStereo,180,exact=1,disparity=13077,near=0.0064863,far=-0.00344157,shadow_builds=0/0
+OwnedStereo,225,exact=1,disparity=24924,near=0.00648618,far=-0.00344163,shadow_builds=0/0
+OwnedStereo,270,exact=1,disparity=21771,near=0.00648609,far=-0.00344166,shadow_builds=0/0
+OwnedStereo,315,exact=1,disparity=30041,near=0.00648612,far=-0.0034416,shadow_builds=0/0
+OwnedStereo,330,exact=1,disparity=26990,near=0.00648624,far=-0.00344163,shadow_builds=0/0
+SUMMARY steps=336 publications=34 moving=132 grounded=163 root=4.125 pin=0 cage=0.143319249 map=0.158361077 min_clear=0 max_move=0.16097112 support_applied=83 initial_pairs=14408 particles=168 pinned=24
