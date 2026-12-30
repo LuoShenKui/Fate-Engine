@@ -1,0 +1,14 @@
+schema_version = "1.0.0"
+id = "fate_authoring"
+version = "0.1.0"
+name = "Fate Technical Art Authoring"
+tagline = "Calibrated geometry studio and reviewed pigment drafts"
+maintainer = "Fate Engine project contributors"
+type = "add-on"
+website = "https://github.com/LuoShenKui/Fate-Engine"
+tags = ["3D View", "Paint"]
+blender_version_min = "4.3.0"
+license = ["SPDX:MPL-2.0"]
+
+[permissions]
+files = "Read selected local guides and export staged artist assets"

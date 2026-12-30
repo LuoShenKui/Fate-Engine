@@ -1,0 +1,26 @@
+"""Build the version-pinned local Blender extension from canonical Fate add-ons.
+Usage: python build_extension.py --studio STUDIO.py --pigment PIGMENT.py --license LICENSE --template-dir SOURCE --output FRESH_DIR
+No network. This release deliberately rejects source drift until provenance is updated.
+"""
+import argparse,hashlib,json,shutil,subprocess,tempfile
+from pathlib import Path
+ap=argparse.ArgumentParser(description=__doc__)
+ap.add_argument('--studio',required=True,type=Path);ap.add_argument('--pigment',required=True,type=Path);ap.add_argument('--license',required=True,type=Path)
+ap.add_argument('--template-dir',required=True,type=Path);ap.add_argument('--output',required=True,type=Path)
+ap.add_argument('--blender',default='blender')
+a=ap.parse_args()
+def git_blob(p):
+ b=p.read_bytes();return hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
+prov=json.loads((a.template_dir/'source-provenance.json').read_text())
+for p,key in [(a.studio,'studio_git_blob'),(a.pigment,'pigment_git_blob')]:
+ if git_blob(p)!=prov[key]:raise SystemExit('Canonical source hash drift: '+str(p))
+if not a.license.read_text().startswith('Mozilla Public License Version 2.0'):raise SystemExit('Original MPL-2.0 license required')
+a.output.mkdir(parents=True,exist_ok=False)
+with tempfile.TemporaryDirectory() as d:
+ root=Path(d)/'fate_authoring';root.mkdir()
+ for f in ('blender_manifest.toml','__init__.py','readiness.py','README.md','source-provenance.json'):shutil.copy2(a.template_dir/f,root/f)
+ for src,dst in [(a.studio,'fate_technical_art_studio.py'),(a.pigment,'fate_artist_pigment.py'),(a.license,'LICENSE')]:shutil.copy2(src,root/dst)
+ subprocess.run([a.blender,'--command','extension','build','--source-dir',str(root),'--output-dir',str(a.output)],check=True)
+ zipfile=a.output/'fate_authoring-0.1.0.zip'
+ subprocess.run([a.blender,'--command','extension','validate',str(zipfile)],check=True)
+ print('SHA256',hashlib.sha256(zipfile.read_bytes()).hexdigest(),zipfile)

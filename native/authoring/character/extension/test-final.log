@@ -1,0 +1,64 @@
+Traceback (most recent call last):
+  File "/usr/share/blender/scripts/modules/addon_utils.py", line 511, in enable
+    mod.register()
+    ~~~~~~~~~~~~^^
+  File "/tmp/fate-restart-art/extension/isolated-repo-final/fate_authoring/__init__.py", line 15, in register
+    raise RuntimeError("Disable the standalone Fate Studio/Pigment add-ons first, then enable this combined extension.")
+RuntimeError: Disable the standalone Fate Studio/Pigment add-ons first, then enable this combined extension.
+Info: Readiness snapshot updated; source and map preflight only.
+Info: Loaded template bone frame. Artwork scene coordinates must be template armature-local meters.
+Info: Tagged source without changing topology, transform or object name
+Info: Tagged source without changing topology, transform or object name
+Info: Explicit authored key binding saved; no inference or shape-key rename
+Info: Readiness snapshot updated; source and map preflight only.
+Info: Original blank image registered; create paint preview and author pixels, then review explicitly.
+Info: Current pixel digest approved for artist staging; edits require renewed review.
+Info: Original blank image registered; create paint preview and author pixels, then review explicitly.
+Info: Current pixel digest approved for artist staging; edits require renewed review.
+Info: Original blank image registered; create paint preview and author pixels, then review explicitly.
+Info: Current pixel digest approved for artist staging; edits require renewed review.
+Info: Readiness snapshot updated; source and map preflight only.
+Info: Readiness snapshot updated; source and map preflight only.
+Info: Readiness snapshot updated; source and map preflight only.
+Info: Readiness snapshot updated; source and map preflight only.
+Info: Artist pigment draft exported. No private guide/shader graph or signed runtime material included.
+Info: Original source unchanged. Preview is not staged geometry. Use native Texture Paint on active image.
+Info: Readiness snapshot updated; source and map preflight only.
+Exception in module register(): /tmp/fate-restart-art/extension/isolated-repo-final/fate_authoring/__init__.py
+Error: Disable the standalone Fate Studio/Pigment add-ons first, then enable this combined extension.
+Info: Readiness snapshot updated; source and map preflight only.
+Info: Readiness snapshot updated; source and map preflight only.
+Info: Preferences saved
+Info: Saved "Fate-authoring-portable-sample.blend"
+{
+  "installed_module": "bl_ext.fate_local.fate_authoring",
+  "actual_install": true,
+  "enable_disable_reenable_cycles": 2,
+  "initial_empty_not_ready": true,
+  "stale_geometry_and_pigment_detected_independently": true,
+  "sample_persisted_entries": 3,
+  "source_meshes": 2,
+  "reviewed_draft_maps": 3,
+  "packed_explicit_synthetic_maps": 3,
+  "private_references": 0,
+  "portable_sample_sha256": "e34ca4a4637c9684734705cdeec5a0f38dffd0766c4ad973cbdfbb63dc807045",
+  "production_art": false,
+  "runtime_signing": false,
+  "tests": [
+    "installed extension registers both exact modules + readiness panels",
+    "cold empty status not staged/not registered",
+    "actual template frame and 3 camera/21 landmark studio",
+    "2 source roles incl explicit authored blink, exact UV",
+    "3 reviewed original synthetic drafts",
+    "independent geometry and pigment blocked-state negative controls",
+    "paint preview excluded from geometry stage",
+    "2 disable/re-enable cycles, source/data registrations survive",
+    "standalone coexistence rejected without unregistering it",
+    "saved clean portable sample with only explicitly packed synthetic maps"
+  ]
+}
+Blender 4.3.2
+Writing userprefs: "/tmp/fate-restart-art/extension/isolated-user-final/config/userpref.blend" ok
+
+Blender quit
+Error: Not freed memory blocks: 306, total unfreed memory 0.022659 MB

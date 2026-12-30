@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "snapshot_utc": "2026-12-30T18:34:31.253612+00:00",
+  "snapshot_scope": "Manual validation snapshot; refresh after any artist edit. No export or runtime acceptance.",
+  "camera_studio": {
+    "orthographic_count": 3,
+    "same_scale": true,
+    "landmarks": 21,
+    "known_template_frame_declared": true,
+    "frame_matches_recorded": true
+  },
+  "geometry": {
+    "state": "SOURCE_PREFLIGHT_PASS",
+    "reason": "Explicit geometry role, rest-frame and expression checks passed; not exported or bound.",
+    "source_count": 2,
+    "expressions": {
+      "blink": 1
+    },
+    "meshes": [
+      {
+        "source": "MOCK_source_hair_sphere",
+        "node": "Fate_MockAuthoringHair",
+        "role": "HairBase",
+        "uv_layers": [
+          {
+            "name": "UVMap",
+            "active_render": true
+          }
+        ],
+        "editable_shape_keys": 0
+      },
+      {
+        "source": "MOCK_source_skin_sphere",
+        "node": "Fate_MockAuthoringSkin",
+        "role": "HeadSkin",
+        "uv_layers": [
+          {
+            "name": "UVMap",
+            "active_render": true
+          }
+        ],
+        "editable_shape_keys": 1
+      }
+    ]
+  },
+  "pigment": {
+    "state": "DRAFT_PREFLIGHT_PASS",
+    "reason": "All registered maps explicitly reviewed and valid for draft export only.",
+    "count": 3,
+    "reviewed_count": 3,
+    "maps": [
+      {
+        "node": "Fate_MockAuthoringSkin",
+        "role": "HeadSkin",
+        "uv_layer": "UVMap",
+        "semantic": "base_color",
+        "state": "REVIEWED_DRAFT",
+        "reason": "Current pixels, neutral geometry, UV/role and known-guide checks passed."
+      },
+      {
+        "node": "Fate_MockAuthoringSkin",
+        "role": "HeadSkin",
+        "uv_layer": "UVMap",
+        "semantic": "face_threshold_draft",
+        "state": "REVIEWED_DRAFT",
+        "reason": "Current pixels, neutral geometry, UV/role and known-guide checks passed."
+      },
+      {
+        "node": "Fate_MockAuthoringHair",
+        "role": "HairBase",
+        "uv_layer": "UVMap",
+        "semantic": "hair_band_draft",
+        "state": "REVIEWED_DRAFT",
+        "reason": "Current pixels, neutral geometry, UV/role and known-guide checks passed."
+      }
+    ]
+  },
+  "artist_acceptance": "NOT_ASSESSED_BY_TOOL",
+  "runtime_material_signing": "NOT_VERIFIED_OR_PERFORMED_BY_TOOL",
+  "runtime_asset_binding": "NOT_VERIFIED_OR_PERFORMED_BY_TOOL",
+  "product_acceptance": false
+}

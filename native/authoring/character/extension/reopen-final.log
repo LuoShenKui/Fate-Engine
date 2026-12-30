@@ -1,0 +1,29 @@
+EGL Error (0x3009): EGL_BAD_MATCH: Arguments are inconsistent (for example, a valid context requires buffers not supplied by a valid surface).
+EGL Error (0x3009): EGL_BAD_MATCH: Arguments are inconsistent (for example, a valid context requires buffers not supplied by a valid surface).
+Blender 4.3.2
+Read blend: "/tmp/fate-restart-art/extension/reopen-final/Fate-authoring-portable-sample.blend"
+Saved: '/tmp/fate-restart-art/extension/reopen-final/neutral-review/neutral-front.png'
+Time: 00:01.71 (Saving: 00:00.38)
+
+Saved: '/tmp/fate-restart-art/extension/reopen-final/neutral-review/neutral-quarter.png'
+Time: 00:00.49 (Saving: 00:00.14)
+
+Saved: '/tmp/fate-restart-art/extension/reopen-final/neutral-review/neutral-profile.png'
+Time: 00:00.70 (Saving: 00:00.17)
+
+Info: Readiness snapshot updated; source and map preflight only.
+{
+  "cold_reopen_without_map_directory": true,
+  "actual_installed_extension": true,
+  "persisted_role_sources": 2,
+  "persisted_reviewed_packed_maps": 3,
+  "current_map_digests_equal": true,
+  "refreshed_geometry": "SOURCE_PREFLIGHT_PASS",
+  "refreshed_pigment": "DRAFT_PREFLIGHT_PASS",
+  "actual_neutral_review_views": 3,
+  "private_references": 0,
+  "runtime_material_signing": false,
+  "production_art": false
+}
+
+Blender quit

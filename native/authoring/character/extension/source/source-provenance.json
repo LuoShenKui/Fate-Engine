@@ -1,0 +1,9 @@
+{
+  "published_fate_checkpoint": "e8a5c2d85b9d940c8747cc525a6666281a486f90",
+  "studio_git_blob": "73d5f18488a1eec91ba74456debce986a2ce86b7",
+  "pigment_git_blob": "67ac27ebe226362e84db61b3674dbb5341cd39d8",
+  "repository_license": "MPL-2.0",
+  "extension_additions": ["local install wrapper", "manual readiness snapshot"],
+  "private_assets_included": false,
+  "runtime_signing": false
+}
