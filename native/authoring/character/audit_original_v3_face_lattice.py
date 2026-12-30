@@ -117,13 +117,16 @@ for wa in weights:
 body_cases=[]
 if coordinated:
     for wv in list(product((0.,1.),repeat=3))+[(.5,.5,.5)]:
-        w=dict(zip(('FATE_ID_BodyWaist','FATE_ID_BodyShoulder','FATE_ID_BodyLegBuild'),wv));s={k:state(k,w)for k in regions};newpair={};lost=0
+        w=dict(zip(('FATE_ID_BodyWaist','FATE_ID_BodyShoulder','FATE_ID_BodyLegBuild'),wv));s={k:state(k,w)for k in regions};newpair={};lost_head=0;lost_body=0;body_joins={}
         for k,l in sorted(pair_roles):
             x,y=s[k],s[l];oldpairs=pairs(k,l,x[0],y[0]);newpairs=pairs(k,l,x[1],y[1]);delta=newpairs-oldpairs
             if delta:newpair[k+'|'+l]=len(delta)
-            if (k,l)in ((head,neck),(neck,body)):lost+=len(oldpairs-newpairs)
-        newself={k:len(x[4])for k,x in s.items()if x[4]};bad={k:x[2]for k,x in s.items()if x[2]};new_pairs_total+=sum(newpair.values());new_self_total+=sum(newself.values());bad_total+=sum(bad.values());lost_body_attachment_total+=lost
-        body_cases.append({'identity':wv,'new_nonboundary_contact_pairs':newpair,'new_nonadjacent_self_pairs':newself,'orientation_failures':bad,'lost_original_attachment_pairs':lost})
+            if (k,l)in ((head,neck),(neck,body)):
+                lost=len(oldpairs-newpairs);join=k+'|'+l;body_joins[join]={'source_pairs':len(oldpairs),'candidate_pairs':len(newpairs),'lost_original_pairs':lost,'source_pair_sha256':hashlib.sha256(json.dumps(sorted(oldpairs),separators=(',',':')).encode()).hexdigest(),'candidate_pair_sha256':hashlib.sha256(json.dumps(sorted(newpairs),separators=(',',':')).encode()).hexdigest()}
+                if (k,l)==(head,neck):lost_head+=lost
+                else:lost_body+=lost
+        newself={k:len(x[4])for k,x in s.items()if x[4]};bad={k:x[2]for k,x in s.items()if x[2]};new_pairs_total+=sum(newpair.values());new_self_total+=sum(newself.values());bad_total+=sum(bad.values());lost_attachment_total+=lost_head;lost_body_attachment_total+=lost_body
+        body_cases.append({'identity':wv,'new_nonboundary_contact_pairs':newpair,'new_nonadjacent_self_pairs':newself,'orientation_failures':bad,'lost_original_head_neck_attachment_pairs':lost_head,'lost_original_neck_body_attachment_pairs':lost_body,'actual_join_pair_receipts':body_joins})
 strict=bool(new_blink is not None and not(new_pairs_total or new_self_total or bad_total or lost_attachment_total or lost_body_attachment_total));result={'schema':1,'kind':'original_v3_face_lattice_actual_contact_review','candidate_glb_sha256':sha(candidate),'exact_original_topology_uv_rig_expressions':True,'exact_nonface_meshes':count,'exact_original_protected_cap_vertices':len(protected),'exact_original_lower_neck_support_vertices':len(neck_protected),'exact_original_body_below_neck_seam_vertices':len(body_protected),'coordinated_head_neck':coordinated,'actual_original_attachment_head_vertices':sorted(attachment_heads),'actual_original_attachment_neck_vertices':sorted(attachment_necks),'lost_original_head_neck_attachment_pairs':lost_attachment_total,'actual_source_neck_body_attachment_neck_vertices':sorted(body_join_necks),'actual_source_neck_body_attachment_body_vertices':sorted(body_join_vertices),'lost_original_neck_body_attachment_pairs':lost_body_attachment_total,'body_identity_cases':body_cases,'original_strict_blink_coverage_depth_gate':new_blink is not None,'blink_gate_error':blink_error,'blink_source_receipt':old_blink,'blink_candidate_receipt':new_blink,'face_pose_cases':values,'total_new_nonboundary_pairs':new_pairs_total,'total_new_self_pairs':new_self_total,'total_orientation_failures':bad_total,'minimum_area_ratio':worst_area,'minimum_oriented_area_ratio':worst_orientation,'full_face_gate':strict,'signed_runtime':False,'visual_accepted':False}
 with out.open('x')as f:json.dump(result,f,indent=2);f.write('\n')
 print('Original v3 actual face gate',strict,'cases',len(values),'historical blink',new_blink is not None,blink_error,'new contacts',new_pairs_total,'self',new_self_total,'orientation',bad_total,'lost original head-neck / neck-body attachment',lost_attachment_total,lost_body_attachment_total,'additional body identity cases',len(body_cases))
