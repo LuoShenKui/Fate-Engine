@@ -92,3 +92,29 @@ contained 168 logical frames/336 cloth ticks, 34 pose publications,
 0.157935381, support applied 83, and zero post-resolution contact pairs.
 Strict native runtime orbit and whole-body visual acceptance remain
 separate from this actual headless baseline comparison.
+
+The strict actual software-Vulkan native orbit also passed on that exact
+private candidate using the pinned 4b33244a runtime, executable SHA
+`11a90a3abc9f6e763960c0c48ca1a14e609e2f8d45c6faa08a92a3fcd8021a81`.
+The unchanged `verify_original_runtime_orbit.py` and
+`verify_original_physical.py` completed successfully. Independent native
+capture/trace receipt:
+
+- Native runtime log:
+  `76f5f97ac1f30ce8bec944acaf0c7ce9f05d0af6182c13737be08fd969cbc48c`.
+- Strict orbit receipt:
+  `1bb8883e0ffb2bc5c422fa44d8fe082ed2dfc8e949697c0a7cab941d7d9a8ff1`;
+  physical receipt:
+  `e12c7365181c5ca952fa08a9160355f639f6a6ea6502387776b8eeb08bcdd218`.
+- 12 actual mono poses:
+  `57ff82588db8241e3ca30daebc1d541e19b25723ea3654535ddec9b47eee6cf0`;
+  24 actual binocular poses:
+  `8d08cc5ef911760538100615fc089d5ffab9c37532e15c7f220e0d1e0fa4b763`.
+
+Actual 168/336 frames/ticks, 385.0276° continuous camera sweep and
+77 held-pose camera updates, zero pin and resolved contact residuals,
+cage strain 0.118524373, mapped 0.168686748, clearance 0.00399182364 m;
+left/right core sole slip about 0.0020001 m and edge about 0.01000004 m,
+below the original unchanged 0.003 m/0.012 m limits. This is native
+functional/physical and capture evidence only, not artist approval or
+steady hardware FPS. The original private asset/source remains unchanged.
