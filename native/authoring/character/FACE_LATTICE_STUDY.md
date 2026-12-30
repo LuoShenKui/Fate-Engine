@@ -56,3 +56,21 @@ maximum coverage ratio error ~2.53e-6 (<1e-4 original gate). This is
 not a full face contact pass; the independent 243 identity/smile/blink
 pose audit and actual native close 360 visual comparison remain required.
 No signed runtime asset, no product acceptance, no final artist approval.
+
+### A01 independent full face contact — rejected at neck interface
+
+The actual original-v3 A01 bake was independently audited across all
+243 combinations of 9 identity triples × 3 real smile levels × 9 real
+blink levels. Existing original strict historical eyelid depth/coverage
+passed; zero new nonadjacent self pairs, zero triangle orientation/area
+failures, minimum oriented area ratio .690497. No new nonboundary
+head/iris/upper-lower lid skin/ink/brow/ear/nose/mouth contact pairs.
+However **2,457 actual new nonboundary head↔neck-interface triangle
+pairs** were detected across the 243 cases, up to 14 in one pose. Every
+new input-interaction pair was this exact original neck role, not an
+orbital issue. Independent actual contact review SHA
+`030fb503b9d329c7b3c5db0b7244879789e342b517666655c45f2e6b09883346`.
+Strict full face gate failed. No native visual review or signing of A01;
+keep original and actual A01 source/cage unchanged. A later revision
+must preserve the original anatomical neck attachment and pass the same
+audit without hiding these pairs or lowering eyelid/contact standards.
