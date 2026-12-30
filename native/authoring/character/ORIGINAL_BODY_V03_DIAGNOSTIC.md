@@ -127,3 +127,19 @@ in both directions, rehashed altered contact count, rehashed missing
 native collision reselection, rehashed missing source lineage. Inputs
 remained immutable. Actual raw Vulkan orbit/sole/gait and aesthetic review
 are separate tests; do not infer those successes from these CPU receipts.
+
+### Subsequent strict native orbit evidence
+
+All three actual offscreen software Vulkan 168/336 runtime and existing
+strict orbit verifier runs exited zero. Each 385.0276-degree camera
+sweep had 77 camera updates during held poses, 12 mono and 24 same
+logical pose independent binocular captures, IPD .064m. Native strict
+cloth remaining contacts and pin residual zero; sole core at most
+.002000116m, edge .010000015m under unchanged verifier tolerance.
+Actual baseline receipt
+b7f6ad7c035e6da682618ce2bf174e215edf86f11ab635a95d3c80e735ba27d2,
+V1 b57539617af3c0ab820437422948dd2d5d9fddaba4a5c392d2e0a9f35c926b85,
+V2 9318cd6c281b4e3bac6829300f77be52356e9f1a539e1ca49d60a41bc04770a4.
+Cage/mapped at most .143286/.157436; actual software Vulkan captures,
+not 60 FPS hardware proof or artistic acceptance. Private raw images,
+logs and receipts retained by the developer.

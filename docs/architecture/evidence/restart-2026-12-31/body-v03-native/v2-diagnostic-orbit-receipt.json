@@ -1,0 +1,69 @@
+{
+  "physical": {
+    "logical_frames": 168,
+    "cloth_steps": 336,
+    "pin_error": 0.0,
+    "cage_strain": 0.143284023,
+    "mapped_strain": 0.157434642,
+    "capsule_clearance": 0.00399458036,
+    "contact_initial_pairs_max": 116,
+    "contact_remaining_pairs_max": 0,
+    "actual_capture_pairs": 12,
+    "left": {
+      "core_count": 31,
+      "core_max_m": 0.002000115736112508,
+      "edge_max_m": 0.010000014173342462,
+      "core_without_two_active_flags": 0
+    },
+    "right": {
+      "core_count": 32,
+      "core_max_m": 0.0020001260135084193,
+      "edge_max_m": 0.010000039726879538,
+      "core_without_two_active_flags": 1
+    }
+  },
+  "runtime": "actual offscreen Vulkan",
+  "degree_sweep": 385.0276050423257,
+  "camera_updates_held_pose": 77,
+  "max_camera_step_degree": 4.010709740412784,
+  "native_pose_images": 12,
+  "native_binocular_images": 24,
+  "stereo_ipd_m": 0.064,
+  "pose_raw_sha256": "fdc05ee569c8e6f0016c61eba3debdc808858d9c0c7cf965f98ecee70e785788",
+  "stereo_raw_sha256": "98140879892383a1825cb4eb27ffd691b67595eca35f0293468e5c834b7d90d1",
+  "six_actual_views": [
+    {
+      "frame": 26,
+      "azimuth_relative_deg": 0.0,
+      "raw_sha256": "10b487c710e0b96cb3302ccaa08a6c8ea47606cae4b7edc858976884156ab81a"
+    },
+    {
+      "frame": 40,
+      "azimuth_relative_deg": 56.14990532995988,
+      "raw_sha256": "f4e780c686c802f2206fe3c0e19bd11f5936cb8827bbdfbe54f5afbbbf0e7173"
+    },
+    {
+      "frame": 60,
+      "azimuth_relative_deg": 136.36391698912755,
+      "raw_sha256": "54be0c1d004f9287909771188f8f2a6c81aca06970fe576f90367bff058dde66"
+    },
+    {
+      "frame": 71,
+      "azimuth_relative_deg": 180.48162660674595,
+      "raw_sha256": "f396bb2251dc249b30e47a69ea9d32925767a5ade49cf1b60a7a4cb5a2f3df76"
+    },
+    {
+      "frame": 82,
+      "azimuth_relative_deg": 224.59940104506856,
+      "raw_sha256": "dde592685ff6f78763702fdc5e6734d69613e11ec54ead9d15d0d40e41b80a1d"
+    },
+    {
+      "frame": 105,
+      "azimuth_relative_deg": 316.84561793369244,
+      "raw_sha256": "6b0711e9b66a3ac0eb7ab362b6291a41ed7bc091f4fc8cd2e4fc611ef2931508"
+    }
+  ],
+  "artistic_acceptance": false,
+  "hardware_fps_accepted": false,
+  "binocular_scope": "same logical published pose, independent eye replay"
+}
