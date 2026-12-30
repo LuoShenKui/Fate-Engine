@@ -13,6 +13,7 @@ from pathlib import Path
 
 import verify_original_runtime_orbit as original
 import verify_reviewed_rolling_sole as reviewed
+from preflight_original_dcc_glb import GLB
 
 require=reviewed.require
 
@@ -67,6 +68,60 @@ def hand_metrics(lines):
             "max_intersection_pairs":actual_peak,"hand_contact_pass":bool(clear)}
 
 
+def expected_original_hand_triangles(project,expected):
+    # Independent actual cooked GLB source rows, same named descendant
+    # predicate and float32 accumulated .5 weight membership as native.
+    # Current specific original fullrun uses one shared body/skirt stream.
+    d=reviewed.strict_json(project.read_bytes())["character"]
+    manifest=reviewed.local_file(project.parent,d["asset_manifest"])
+    runtime=reviewed.strict_json(manifest.read_bytes())["runtime"]
+    payload=reviewed.local_file(manifest.parent,runtime["entry"])
+    require(reviewed.digest_file(payload)==expected[0]["character_sha256"],"actual hand source GLB changed")
+    g=GLB(payload.read_bytes());nodes=g.doc["nodes"]
+    profile=reviewed.local_file(project.parent,d["material_profile"]["path"])
+    require(reviewed.digest_file(profile)==expected[0]["material_sha256"],"actual hand material profile changed")
+    materials=reviewed.strict_json(profile.read_bytes())["materials"]
+    slots=[(k,v["garment_contact"]["body_slot"])for k,v in materials.items()if "garment_contact"in v]
+    require(slots==[("Fate_Original_Pleated_Skirt","Fate_BaseBody_Neutral")],"unsupported actual original hand body/garment slot inventory")
+    def unique(name):
+        matches=[i for i,n in enumerate(nodes)if n.get("name")==name]
+        require(len(matches)==1,"missing unique original hand source node "+name);return matches[0]
+    def primitive(name,slot):
+        n=nodes[unique(name)];ps=g.doc["meshes"][n["mesh"]]["primitives"]
+        require(len(ps)==1 and g.doc["materials"][ps[0]["material"]]["name"]==slot,"incorrect signed source mesh/material role")
+        return n,ps[0]
+    body,b=primitive("Fate_BaseBody_v01","Fate_BaseBody_Neutral");skirt,s=primitive("Fate_Original_Pleated_Skirt","Fate_Original_Pleated_Skirt")
+    require(body["skin"]==skirt["skin"] and b["attributes"]==s["attributes"],"original hand source body/garment shared stream differs")
+    parents={}
+    for i,n in enumerate(nodes):
+        for c in n.get("children",[]):
+            require(c not in parents,"invalid signed original rig parent");parents[c]=i
+    def acc(i):
+        a=g.doc["accessors"][i]
+        return list(g.accessor(i,a["type"],[a["componentType"]])[2])
+    joints=acc(b["attributes"]["JOINTS_0"]);weights=acc(b["attributes"]["WEIGHTS_0"])
+    palette=g.doc["skins"][body["skin"]]["joints"];indices=[i[0]for i in acc(b["indices"])]
+    result={}
+    for side,suffix in enumerate(("L","R")):
+        root=unique("Fate_ForeArm."+suffix);hand=unique("Fate_Hand."+suffix)
+        require(parents.get(hand)==root,"original signed hand hierarchy changed")
+        def belongs(node):
+            seen=set()
+            while node!=root and node in parents:
+                require(node not in seen,"cyclic original rig hierarchy");seen.add(node);node=parents[node]
+            return node==root
+        limb=[]
+        for js,ws in zip(joints,weights):
+            weight=0.
+            for j,w in zip(js,ws):
+                if w>0 and belongs(palette[j]):weight=reviewed.f32(weight+w)
+            limb.append(weight>=.5)
+        count=sum(any(limb[i]for i in indices[k:k+3])for k in range(0,len(indices),3))
+        require(count>0,"missing actual signed original limb triangles")
+        result[str((side,0))]=count
+    return result
+
+
 def orbit_metrics(lines,captures):
     require("Actual renderer: Vulkan" in lines and lines[-1]=="Fate Native Room GPU bootstrap exited cleanly." and
             any("Doorless project smoke: 168 runtime frames" in l for l in lines),"not a complete actual Vulkan native runtime")
@@ -118,6 +173,10 @@ def main():
     # Only orbit/cloth/hand here; independent strict reviewed contact
     # verifier retains the actual full sole report and physical limits.
     cloth=cloth_metrics(lines);hand=hand_metrics(lines);orbit=orbit_metrics(lines,a.captures)
+    expected_hand=expected_original_hand_triangles(a.project,expected)
+    hand["independent_signed_source_triangles_per_side_slot"]=expected_hand
+    if hand["actual_original_hand_probe_present"]:
+        require(hand["indexed_triangles_per_side_slot"]==expected_hand,"actual bilateral hand triangles differ from exact signed source selection")
     result={"schema":"fate.native.reviewed-fullrun-orbit-cloth-receipt.v1",
             "actual_project_sha256":expected[0]["project_sha256"],"actual_character_sha256":expected[0]["character_sha256"],
             "actual_move_sha256":expected[0]["move_sha256"],"actual_runtime_log_sha256":reviewed.digest_file(a.log),

@@ -8,6 +8,7 @@ receipts and failures are retained. This does not register a green CTest.
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -72,6 +73,25 @@ def main():
     # Preserve exact native execution identity even on structural or
     # measured failure. Relative baseline probe consumes this receipt.
     unchanged=before==inventory(project.parent)
+    # Retain actual partial coverage/measurements even if native fails
+    # before completion; no threshold acceptance from a partial trace.
+    raw_lines=log.read_text(errors="replace").splitlines()
+    tags=("ReviewedSoleContract","ReviewedSolePivot","ReviewedSoleTraceSummary","ReviewedVisualRootContract",
+          "ReviewedVisualRootPose","StreetJoltCloth","StreetGarmentContact","StreetCamera",
+          "StreetPoseCapture","StereoPoseCapture","OriginalHandGarmentContact")
+    observed={k:sum(line.startswith(k+",") for line in raw_lines) for k in tags}
+    observed_cloth=[]
+    for line in raw_lines:
+        if not line.startswith("StreetJoltCloth,"):continue
+        try:r=list(map(float,line.split(",")[1:]))
+        except ValueError:continue
+        if len(r)==10 and all(math.isfinite(x) for x in r):observed_cloth.append(r)
+    partial={"actual_row_counts":observed,"actual_last_finite_cloth_tick":None,
+             "observed_only_not_acceptance":True}
+    if observed_cloth:
+        partial.update(actual_last_finite_cloth_tick=observed_cloth[-1][1],observed_pin_error_max=max(r[3]for r in observed_cloth),
+                       observed_cage_strain_max=max(r[5]for r in observed_cloth),observed_mapped_strain_max=max(r[7]for r in observed_cloth),
+                       observed_capsule_clearance_min=min(r[6]for r in observed_cloth),observed_retry_max=max(r[8]for r in observed_cloth))
     native={"native_exit":runs["native"]["exit"],"input_file_count":len(before),"inputs_unchanged":unchanged,
             "editor_sha256":digest(editor),"kernel_sha256":digest(kernel),"project_sha256":digest(project),
             "actual_runtime_log_sha256":digest(log)}
@@ -124,7 +144,7 @@ def main():
     body=receipts.get("final_body",{}).get("data",{});orbit=receipts.get("orbit_cloth_hand",{}).get("data",{})
     sole=receipts.get("sole",{}).get("data",{});root=receipts.get("root_absolute",{}).get("data",{})
     result={"schema":"fate.native.reviewed-fullrun-technical-diagnostic.v1","native_execution":native,
-            "source_inputs_unchanged":unchanged,"runs":runs,"receipt_sha256":{k:v["sha256"]for k,v in receipts.items()},
+            "source_inputs_unchanged":unchanged,"partial_observations":partial,"runs":runs,"receipt_sha256":{k:v["sha256"]for k,v in receipts.items()},
             "actual_reviewed_sole_pass":sole.get("reviewed_rolling_contact_pass"),
             "actual_absolute_visual_root_pass":root.get("reviewed_visual_root_pass"),
             "actual_same_candidate_baseline_relative_root_pass":None,"actual_cloth_pass":orbit.get("cloth",{}).get("existing_cloth_contact_limits_pass"),
