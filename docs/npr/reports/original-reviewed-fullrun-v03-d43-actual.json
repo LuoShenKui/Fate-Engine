@@ -1,0 +1,251 @@
+{
+  "schema": "fate.qa.original-reviewed-fullrun-v03-d43-sanitized.v1",
+  "archive_source_commit": "d43e777",
+  "source_inputs_unchanged": true,
+  "native_execution": {
+    "native_exit": 0,
+    "input_file_count": 58,
+    "inputs_unchanged": true,
+    "editor_sha256": "8b81d27c0809dff95d7e80a3226f135268feed58a4b010d070c124cefd8ebd7d",
+    "kernel_sha256": "65a697113e3a93f0ec0ae075f7143161410672f6d08b0a46b2baff706e357320",
+    "project_sha256": "d8b35576453b8bf083f17dec372026dcd234ed4088667c1e542027ba49f874e7",
+    "actual_runtime_log_sha256": "ce44b182767226eaf3d7cbe1d8d952ab0ce9d9c060bd928f8a01b5134a0d7fee"
+  },
+  "private_receipt_sha256": {
+    "technical-diagnostic.json": "c04701e172ff4dc60d861422538d5117dd6ec03b4bc0a0d6bb9fc649bc2d511f",
+    "root-same-candidate-relative.json": "bbccd77439e720ef19592dbb552022595b55da30b84cbe59fb1493a6131a2ca9",
+    "native-execution.json": "5447903b02ec9851c8f338c562d0daeca8e2d0e95f2259d519eb4304aee3a879",
+    "sole.json": "26666ec83816f0da3f647394bfba677c6ff6fae824811ece76644a13ee668a53",
+    "root-absolute.json": "4cc5092a3c868d2cbfc88ceb7688797331083dabd6d58890090f179a7962063c",
+    "orbit-cloth-hand.json": "9387fead6f885e3c3ec5b38f6d5c4510e895f203de98efa2db23c21621668689",
+    "final-body.json": "ec04ad5b59d87249d8abdec397476a710dc1d7b6bf5b7490a3e3d4040a5465f6"
+  },
+  "native_rows": {
+    "ReviewedSoleContract": 2,
+    "ReviewedSolePivot": 336,
+    "ReviewedSoleTraceSummary": 1,
+    "ReviewedVisualRootContract": 1,
+    "ReviewedVisualRootPose": 168,
+    "StreetJoltCloth": 168,
+    "StreetGarmentContact": 168,
+    "StreetCamera": 168,
+    "StreetPoseCapture": 12,
+    "StereoPoseCapture": 24,
+    "OriginalHandGarmentContact": 0
+  },
+  "sole": {
+    "schema": "fate.native.reviewed-rolling-sole-receipt.v1",
+    "frames": 168,
+    "contact_points_per_frame": 2,
+    "limits_m": {
+      "core": 0.003,
+      "edge": 0.012,
+      "vertical": 0.003
+    },
+    "minimum_core_pairs_per_side": 25,
+    "scope": "actual final reviewed rolling sole transform contact only; not whole-body skin, cloth, raster or artistic acceptance",
+    "sides": {
+      "left": {
+        "active_frames": 35,
+        "core_pairs": 28,
+        "edge_pairs": 32,
+        "vertical_error_max_m": 0.0011180251939333363,
+        "core_slip_max_m": 7.48667328122271e-08,
+        "edge_slip_max_m": 0.010000014646027417,
+        "raw_adjacent_max_m": 0.07218078896057226,
+        "migration_max_m": 0.07218071952008145,
+        "observed_unapplied_active_frames": 3,
+        "held_exposures": 134,
+        "changed_local_pairs": 5,
+        "failures": []
+      },
+      "right": {
+        "active_frames": 39,
+        "core_pairs": 30,
+        "edge_pairs": 36,
+        "vertical_error_max_m": 0.0012396620017395277,
+        "core_slip_max_m": 1.0349428659547363e-07,
+        "edge_slip_max_m": 0.01000000470666673,
+        "raw_adjacent_max_m": 0.07221618008337477,
+        "migration_max_m": 0.07221613767568934,
+        "observed_unapplied_active_frames": 3,
+        "held_exposures": 134,
+        "changed_local_pairs": 6,
+        "failures": []
+      }
+    },
+    "reviewed_rolling_contact_pass": true,
+    "artist_approved": false,
+    "actual_project_sha256": "d8b35576453b8bf083f17dec372026dcd234ed4088667c1e542027ba49f874e7",
+    "actual_character_sha256": "dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9",
+    "actual_move_sha256": "dde578faadef802b79caa4b3878d2efa54e604fcd33ed7dc304195daf89ff6e9",
+    "actual_material_sha256": "6b393dac930d3b86cbc80b54ac0e4a3c2286cdc0ecea2f3c0425751ad30f760f",
+    "actual_runtime_log_sha256": "ce44b182767226eaf3d7cbe1d8d952ab0ce9d9c060bd928f8a01b5134a0d7fee"
+  },
+  "visual_root": {
+    "schema": "fate.native.fullrun-candidate-visual-root-relative-receipt.v1",
+    "actual_project_sha256": "d8b35576453b8bf083f17dec372026dcd234ed4088667c1e542027ba49f874e7",
+    "actual_runtime_log_sha256": "ce44b182767226eaf3d7cbe1d8d952ab0ce9d9c060bd928f8a01b5134a0d7fee",
+    "actual_character_sha256": "dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9",
+    "actual_move_sha256": "dde578faadef802b79caa4b3878d2efa54e604fcd33ed7dc304195daf89ff6e9",
+    "same_candidate_no_X_probe_binary_sha256": "80834939e3d283e92c8309840aef5756015feba8c8d05496881df8cedea5ab91",
+    "same_candidate_no_X_probe_receipt_sha256": "8884750334afd986424f8b7527a45d3d7e00f7f5ab91647de53706872c90e5ab",
+    "same_candidate_no_X_probe_replay_byte_exact": true,
+    "signed_clip_sha256": [
+      "7082391f6f9d7cfd92a4a7b681a4dd60999735aa65a459055e69ed9de35e83b5",
+      "dde578faadef802b79caa4b3878d2efa54e604fcd33ed7dc304195daf89ff6e9",
+      "602cdac41e84d1a0fb52407746c77ccdd057bd61fdbbcface13d4ccd9cf5b7d7"
+    ],
+    "source_files_preserved": 58,
+    "actual_editor_sha256": "8b81d27c0809dff95d7e80a3226f135268feed58a4b010d070c124cefd8ebd7d",
+    "actual_kernel_sha256": "65a697113e3a93f0ec0ae075f7143161410672f6d08b0a46b2baff706e357320",
+    "absolute_signed_bind_visual_root_pass": false,
+    "absolute_signed_bind_failure_count": 336,
+    "absolute_prior_receipt_sha256": "4cc5092a3c868d2cbfc88ceb7688797331083dabd6d58890090f179a7962063c",
+    "baseline_relative_visual_root_pass": true,
+    "baseline_relative_basis_max_error": 1.4551915228366852e-11,
+    "baseline_relative_maximum_errors": {
+      "sample_x_error_m": 1.6609538189271689e-09,
+      "sample_y_error_m": 2.7936504359837855e-09,
+      "root_translation_error_m": 2.7953382574137136e-09,
+      "parent_translation_error_m": 2.7953382574137136e-09,
+      "root_matrix_component_error": 2.7936504359837855e-09,
+      "parent_matrix_component_error": 2.7936504359837855e-09,
+      "world_matrix_component_error": 5.563561278343343e-08,
+      "physical_actor_translation_error_m": 4.172325138163124e-09,
+      "held_root_matrix_component_error": 0.0
+    },
+    "baseline_relative_failures": [],
+    "strict_rolling_contact_pass": true,
+    "strict_rolling_structural_error": null,
+    "strict_rolling_prior_receipt_sha256": "26666ec83816f0da3f647394bfba677c6ff6fae824811ece76644a13ee668a53",
+    "strict_rolling_vertical_error_max_m": {
+      "left": 0.0011180251939333363,
+      "right": 0.0012396620017395277
+    },
+    "motion_admitted": false,
+    "artist_approved": false
+  },
+  "cloth": {
+    "logical_frames": 168,
+    "cloth_steps": 336,
+    "pin_error": 9.31322575e-10,
+    "cage_strain": 0.194722474,
+    "mapped_strain": 0.190986633,
+    "capsule_clearance": 0.00399240479,
+    "max_retries": 0.0,
+    "contact_initial_pairs_max": 170,
+    "contact_remaining_pairs_max": 0,
+    "existing_cloth_contact_limits_pass": true
+  },
+  "orbit": {
+    "actual_vulkan_orbit_stereo_pass": true,
+    "degree_sweep": 385.0276050423257,
+    "camera_updates_held_pose": 77,
+    "max_camera_step_degree": 4.010709740412784,
+    "native_pose_images": 12,
+    "native_binocular_images": 24,
+    "stereo_ipd_m": 0.064,
+    "pose_raw_sha256": "c78493a0ec4741216a9afdc18600556026b736e61d6d9025b48f816eb2bb5d52",
+    "stereo_raw_sha256": "f36a712ba769321685bedfbd7c25375472804544f754f91460b146ea26a73151",
+    "six_actual_views": [
+      {
+        "frame": 26,
+        "azimuth_relative_deg": 0.0,
+        "raw_sha256": "e5957d010db58b4811cbcafdc0226c13ec24a9bb02904880a2c414e0a87b46cb"
+      },
+      {
+        "frame": 40,
+        "azimuth_relative_deg": 56.14990532995988,
+        "raw_sha256": "2799d92baa3c161ebbbb80ba33a90c7b04225e155f1e17f41d38aa56faa4eef2"
+      },
+      {
+        "frame": 60,
+        "azimuth_relative_deg": 136.36391698912755,
+        "raw_sha256": "552e016048a67fa52dd44e57030e2c0ef8564d4c82e2203b2416170bca8dfaff"
+      },
+      {
+        "frame": 71,
+        "azimuth_relative_deg": 180.48162660674595,
+        "raw_sha256": "a325182e101c3674d7831bcfcfcfeda918a7a810c14f330d5cebf2f048b73003"
+      },
+      {
+        "frame": 82,
+        "azimuth_relative_deg": 224.59940104506856,
+        "raw_sha256": "26dd0e333de469768d1d514c048dec4e4bec70a2a701532d3c3c5a6f17151d16"
+      },
+      {
+        "frame": 105,
+        "azimuth_relative_deg": 316.84561793369244,
+        "raw_sha256": "b4fb9aee9c1ae296e1d44557df7675c99ca9e260063b4d6d675e1ba02e02d0af"
+      }
+    ]
+  },
+  "hand": {
+    "actual_original_hand_probe_present": false,
+    "hand_contact_pass": null,
+    "independent_signed_source_triangles_per_side_slot": {
+      "(0, 0)": 931,
+      "(1, 0)": 931
+    }
+  },
+  "presented_body": {
+    "submitted_frames": 168,
+    "sampled_logical_frames": [
+      0,
+      1,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      26,
+      40,
+      49,
+      60,
+      71,
+      82,
+      105,
+      132,
+      143,
+      144,
+      145,
+      146,
+      147,
+      148,
+      155,
+      167
+    ],
+    "body_vertices": 7706,
+    "body_triangles": 5924,
+    "arm_maxima": {
+      "nonadjacent_all_body_pairs": 0,
+      "nonadjacent_arm_pairs": 0,
+      "confirmed_arm_penetration_pairs": 0,
+      "unconfirmed_touch_or_coplanar_arm_pairs": 0,
+      "inverse_arm_triangles": 0,
+      "low_area_arm_triangles": 0,
+      "degenerate_arm_triangles": 0,
+      "invalid_transport_arm_triangles": 0
+    },
+    "whole_body": {
+      "maxima": {
+        "confirmed_all_body_penetration_pairs": 0,
+        "inverse_all_body_triangles": 0,
+        "low_area_all_body_triangles": 0,
+        "degenerate_all_body_triangles": 0,
+        "invalid_transport_all_body_triangles": 0,
+        "inverse_nonarm_triangles": 0
+      },
+      "absolute_defect_free": true
+    },
+    "snapshot_sha256": "146750fcad0267b8b505537a741b87c369aaca0ce399897bcb662b71dab4197a",
+    "same_pose_root_trace": true
+  },
+  "technical_acceptance_complete": false,
+  "motion_admitted": false,
+  "artist_approved": false,
+  "hardware_fps_accepted": false
+}
