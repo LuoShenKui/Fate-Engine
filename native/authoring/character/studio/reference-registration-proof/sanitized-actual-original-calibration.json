@@ -20,5 +20,6 @@
   "private_pixels_or_pixel_coordinates_published": false,
   "native_accepted": false,
   "art_accepted": false,
-  "actual_matched_render_pending": true
+  "actual_matched_render_pending": false,
+  "actual_matched_render_receipt_sha256": "267ae84fb33dc63ab2806681cfd613040bce15f2a7197fde626285b57ae63836"
 }

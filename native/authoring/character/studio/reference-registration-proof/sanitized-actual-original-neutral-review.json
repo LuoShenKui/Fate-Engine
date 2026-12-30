@@ -1,0 +1,86 @@
+{
+  "scope": "actual original selected primary-volume neutral clay source review; private images excluded",
+  "actual_original_review_receipt_sha256": "267ae84fb33dc63ab2806681cfd613040bce15f2a7197fde626285b57ae63836",
+  "private_exact_saved_source_sha256": "1c2b5f44817e8aebbd7a61fcc8e703f4334b27245ce295cf5bf774c3700fd206",
+  "private_registration_receipt_sha256": "5af308f3b635552c49f04b6e2456400e615035f84dcca2f199d3a104d8289b11",
+  "private_manifest_sha256": "dd3b7205c5697e9909d68b929857a332c533d05b3904f1131032a9fea31b9501",
+  "source_geometry_witness_sha256": "4198df8c7cde86b85ac6e5e9d1e4e2877896b09740b66d5e17924a618e88a9ad",
+  "source_geometry_unchanged": true,
+  "private_guide_pixels_in_render": false,
+  "mesh_head_count": 16,
+  "mesh_hair_count": 23,
+  "actual_frame_count": 6,
+  "same_camera_per_view": true,
+  "frames": [
+    {
+      "variant": "head-only",
+      "view": "front",
+      "sha256": "10f42eb9cac2d7b40e3bdda15ce874574bb8bb11075ae0e70e5c1a2f59ef4c62",
+      "resolution": [
+        720,
+        720
+      ],
+      "selected_mesh_count": 16,
+      "camera_digest": "434eff80ae3525883bd4eefec2ebdb173cfbe05cbba1d1dadd0cfcf82cb1be13"
+    },
+    {
+      "variant": "head-only",
+      "view": "quarter",
+      "sha256": "208390e23dfea8c10d982beab2ca1cad7ab5614b4422bff2591b62cbbe10c1f4",
+      "resolution": [
+        720,
+        720
+      ],
+      "selected_mesh_count": 16,
+      "camera_digest": "4ae9ab2a120ae793c4f91739b9667b2d9e68ec5b16a09de561d179ce875ba0dd"
+    },
+    {
+      "variant": "head-only",
+      "view": "profile",
+      "sha256": "dee7345d9838fe250a4031edb66c47b2cf8982cc710ca758fc2fbe0b6a1fb19a",
+      "resolution": [
+        720,
+        720
+      ],
+      "selected_mesh_count": 16,
+      "camera_digest": "be051198fb809ff4e8ae81309df678e581af26c2c9d67d3c8a3496dec1e22a24"
+    },
+    {
+      "variant": "head-plus-hair",
+      "view": "front",
+      "sha256": "041732865f625074f05908cf6d025cd39aeba614a4e8c5ce615c6641063f6f89",
+      "resolution": [
+        720,
+        720
+      ],
+      "selected_mesh_count": 39,
+      "camera_digest": "434eff80ae3525883bd4eefec2ebdb173cfbe05cbba1d1dadd0cfcf82cb1be13"
+    },
+    {
+      "variant": "head-plus-hair",
+      "view": "quarter",
+      "sha256": "072199d06b3fe9b7c134df7b4e25853b7dd4e233f7d075a59cf6fd066f698579",
+      "resolution": [
+        720,
+        720
+      ],
+      "selected_mesh_count": 39,
+      "camera_digest": "4ae9ab2a120ae793c4f91739b9667b2d9e68ec5b16a09de561d179ce875ba0dd"
+    },
+    {
+      "variant": "head-plus-hair",
+      "view": "profile",
+      "sha256": "2948cd6365d0662aa3ed2a3d89f1bcfcb2dc5b5b3351dcced78067bb600b46aa",
+      "resolution": [
+        720,
+        720
+      ],
+      "selected_mesh_count": 39,
+      "camera_digest": "be051198fb809ff4e8ae81309df678e581af26c2c9d67d3c8a3496dec1e22a24"
+    }
+  ],
+  "visual_review": "REJECTED original artwork, primary anatomy and hair silhouette remain unresolved; source workflow validation only",
+  "artist_acceptance": false,
+  "runtime_accepted": false,
+  "private_pixels_or_coordinates_published": false
+}
