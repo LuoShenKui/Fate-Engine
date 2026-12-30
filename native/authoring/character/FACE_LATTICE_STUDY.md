@@ -220,3 +220,34 @@ vest/collar/bow/hair intersections. Old strict eyelid coverage/depth,
 no new self/orientation and full original unchanged non-target data
 remain exact. Any actual failure rejects source study. Actual profile
 DCC first; no native candidate or art acceptance until credible result.
+
+### A03 actual coordinated anatomy strict failure — preserve, do not render/sign
+
+Actual Blender 4.3.2 editable coordinated cage bake succeeded on five
+named source roles (head, neck, top-body seam, mouth, nose). Exact
+protected 6,885 source body vertices below z1.414 and 64 original lower
+neck vertices, original POSITION/NORMAL and all genuine shape target
+rows retained; all 48 other mesh primitives, original UV/material/
+rig/skin and v3 expression metadata plus original binary prefix exact.
+Actual maximum displacement head 17.70mm, neck 13.68mm, upper body
+8.16mm, mouth 3.52mm, nose 2.91mm. Actual strict 243 face cases and 9
+extra body identity cases executed. Historical eyelid coverage/depth
+PASS, zero new nonadjacent self or orientation failure, minimum oriented
+ratio .580174. Actual new contacts **7,065**, all exclusively original
+retained old `Fate_BackLock_00`, `01`, `02`, `08`, `09`, `10` against
+head. Zero actual additional neck/body/collar/vest/bow or face/eye
+contact. However exact original attachment-pair retention **failed**:
+27 old head↔neck pairs lost across tested cases, 247 old neck↔body pairs
+lost. Neutral head↔neck source/candidate 79/79 exact pair digest,
+neutral neck↔body 116→115 pairs with distinct digests. No pair is
+excluded or accepted simply because prior hair is unattractive.
+
+- Actual A03 canonical GLB SHA `15c1c62b7c80ca84be4c7aede010f0a7f2c89172a19903b6a829602c09e594ed`
+- Actual editable Blender SHA `e383d792eb9b8621e05acbddb51dce2eb46b895f042acd39497d0950a3d92c30`
+- Actual artist bake receipt SHA `b328f2ed201e87e0fba17e2ccccd6dad024b0663408076a7db7f4cd440fc82ff`
+- Actual independent strict failure receipt SHA `d8ea4ed5de4695332d263bcbc728dfde29db8fe53ab66de85fd70eef937e3a25`
+
+A03 full strict contact/attachment gate rejected. No actual visual
+review, no signed physical/native character, no prior body dynamic
+qualification transfers and no default replacement. The original
+A01/A02 source and previous hair technical diagnostic remain intact.
