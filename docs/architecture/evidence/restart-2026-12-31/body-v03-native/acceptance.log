@@ -1,0 +1,6 @@
+baseline: PASS confirmed arm geometry scope; penetrations=0, inversions=0, low_area=0
+v1: PASS confirmed arm geometry scope; penetrations=0, inversions=0, low_area=0
+v2: PASS confirmed arm geometry scope; penetrations=0, inversions=0, low_area=0
+baseline: PASS confirmed full body geometry scope; penetrations=0, inversions=0
+v1: PASS confirmed full body geometry scope; penetrations=0, inversions=0
+v2: PASS confirmed full body geometry scope; penetrations=0, inversions=0
