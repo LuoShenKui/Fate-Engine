@@ -1,0 +1,10 @@
+sole altered: Protected sole/leg rotation changed: Fate_Foot.L
+time altered: Original pose key clock changed: Fate_Head
+nonunit orientation: Nonunit rotation key.
+translation injected: Only original rotation tracks may vary.
+duplicate: Unknown or duplicate original motion track: Fate_Foot.L
+pelvis injected: Unknown or duplicate original motion track: Fate_Pelvis
+duration altered: Original motion duration changed.
+baseline arm omitted: Baseline motion track omitted: Fate_UpperArm.L
+unchanged baseline: No distinct authored motion.
+PASS exact protected leg tracks and original pose clock; 9 negative cases

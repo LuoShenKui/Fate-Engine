@@ -1,0 +1,52 @@
+{
+  "original_rig_bones": 38,
+  "independent_skinned_mesh_copies": 49,
+  "original_native_glb_sha256": "f00f14308bc02bf7640dcd1cba3369457b0bbb964d5d88312bd5d15d785422f1",
+  "protected_leg_rows_exact": true,
+  "native_clock_exact": true,
+  "original_source_file_pose_mesh_material_unchanged": true,
+  "actual_permitted_pose_edits": [
+    "Fate_Chest",
+    "Fate_ForeArm.L",
+    "Fate_ForeArm.R",
+    "Fate_Head",
+    "Fate_Index1.L",
+    "Fate_Index2.L",
+    "Fate_Little1.L",
+    "Fate_Little2.L",
+    "Fate_Middle1.L",
+    "Fate_Middle2.L",
+    "Fate_Ring1.L",
+    "Fate_Ring2.L",
+    "Fate_Thumb1.L",
+    "Fate_UpperArm.L"
+  ],
+  "actual_silhouette_view_pairs": 3,
+  "actual_joint_delta_m": {
+    "Fate_Spine": 0.0,
+    "Fate_Chest": 0.0,
+    "Fate_Head": 0.0,
+    "Fate_UpperArm.L": 0.0,
+    "Fate_ForeArm.L": 0.03976755254937854,
+    "Fate_Hand.L": 0.12855337042371623,
+    "Fate_Foot.L": 0.0,
+    "Fate_UpperArm.R": 0.0,
+    "Fate_ForeArm.R": 0.0,
+    "Fate_Hand.R": 0.08164735840253798,
+    "Fate_Foot.R": 0.0
+  },
+  "native_guard_required": true,
+  "runtime_physics_or_art_accepted": false,
+  "tests": [
+    "all 9 artist exposure frames reconstruct native original glTF track orientation",
+    "unchanged candidate rejected",
+    "actual permitted elbow/arm/chest/head/finger key controls",
+    "protected leg edit rejected",
+    "injected scale FCurve rejected",
+    "unkeyed pose rejected/restored",
+    "loop endpoint offset mismatch rejected",
+    "actual same-camera neutral review changed arm silhouette with exact protected foot position",
+    "exact unsigned original clock and protected rows export",
+    "original file/in-memory rig/mesh/material unchanged"
+  ]
+}

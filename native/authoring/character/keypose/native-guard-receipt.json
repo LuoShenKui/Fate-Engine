@@ -1,0 +1,15 @@
+{
+  "scope": "actual C++ original motion guard, separate from unsigned Blender exporter",
+  "source_commit": "4b33244a2d6a26fdd494f93e4e90fa6c1c05b921",
+  "guard_header_sha256": "02ff8e437e1909edf368255c5934f05048983b650164659d25d1a3053ca322e9",
+  "guard_proof_cpp_sha256": "4c8381f5dd768ac30ba1f00bdc60da10a519afce3a624ada020d6be8f5d6ee54",
+  "baseline_sha256": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64",
+  "candidate_sha256": "7cb582b53e320ee75229b0891a51a99c2c8b8698c5228f878d226841e16dfc48",
+  "native_guard_verified": true,
+  "negative_cases_passed": 9,
+  "exit_code": 0,
+  "log_sha256": "d9ec33f515b0c2113c90643a1bf3d093156f9c2d670fc8dec13b9528e0de512b",
+  "runtime_signed": false,
+  "physical_cloth_contact_verified": false,
+  "visual_accepted": false
+}
