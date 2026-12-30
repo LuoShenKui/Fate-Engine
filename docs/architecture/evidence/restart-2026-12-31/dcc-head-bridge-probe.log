@@ -1,0 +1,11 @@
+Existing skeleton inverse binds/rest hierarchy exact; 41 retained mesh streams and morphs exact; fresh head 6 vertices, canonical HeadSkin, rigid head skin; authored expression Cook/reload 12 mixes exact, 17 moved samples
+Rejected reflection
+Rejected nonuniform
+Rejected wrong-role
+Rejected body-replacement
+Rejected missing-source
+Rejected false-replacement
+Rejected far-mapped
+Rejected occupied
+Rejected source image dependency
+Blender head rig, native reload/Cook and nine non-destructive input negatives passed.
