@@ -1,0 +1,5 @@
+# Exact abf9637 selected native build / CTest and initial direct regression
+
+Source commit abf96372d3a46274c6e87b5630d4a1c2edec42a0, tree 40de0ca75bd67f68ac0315df882498ebfae50e4d. Actual configure exit0, 231 registered tests, 63 explicitly selected (168 unselected), 46 named targets all built successfully. Both runtime/authoring boundaries verified; shipping player SHA f13fc0fc... remains byte-exact b7d. Immutable editor has linked original-specific hand recorder, but actual candidate hand run is separate.
+
+Actual selected 63/63 CTest passed, 0 failures/skips, 355.91s wall and 19 graphics. New pure sewn identity review CTest reports one synthetic exact ring positive and 18 negatives, with old legacy BodyFit and rigid-face guard unchanged. No A05/artist admission. Raw JUnit and command/artifact/input hashes in the sanitized interim receipt. The old signed Move actual direct GPU strict result is separate and passed; final Rust/hair/post-input rehash receipt pending at this checkpoint. New exact private Fullrun hand/garment capture must independently verify actual geometry; no artistic or product acceptance. No unselected test or hardware result implied.
