@@ -61,6 +61,13 @@ GROUPS.update({
                                   "original_body_v02_endpoint_test original_body_v03_contact_test",
                                   "ORIGINAL_BODY_V02_BASELINE_PROJECT ORIGINAL_BODY_V02_DIAGNOSTIC_PROJECT "
                                   "ORIGINAL_BODY_V03_BASELINE_PROJECT ORIGINAL_BODY_V03_DIAGNOSTIC_PROJECT"),
+    "presented-body": ("original_presented_body_geometry", "room player", "PRESENTED_BODY_PROJECT"),
+    "hair-l04-pose-audit": (
+        "", "original_hair_l04_pose_dump",
+        "HAIR_L04_SOURCE_GLB HAIR_L04_ROOT_MAP "
+        "HAIR_L04_PRIOR_BASELINE_PROJECT HAIR_L04_PRIOR_V1_PROJECT HAIR_L04_PRIOR_V2_PROJECT "
+        "HAIR_L04_BASELINE_PROJECT HAIR_L04_V1_PROJECT HAIR_L04_V2_PROJECT "
+        "HAIR_L04_PRIOR_BASELINE_DUMP HAIR_L04_PRIOR_V1_DUMP HAIR_L04_PRIOR_V2_DUMP"),
     "skin-known-rejections": ("original_skin_geometry_known_rejections",
                               "original_skin_pose_dump",
                               "ORIGINAL_SKIN_BASELINE ORIGINAL_SKIN_V1 ORIGINAL_SKIN_V2"),
@@ -74,6 +81,13 @@ DEP_NAMES = {
     "bgfx": "bgfx", "bx": "bx", "bimg": "bimg",
 }
 KNOWN_INPUTS = {item for _, _, fixtures in GROUPS.values() for item in fixtures.split()}
+HAIR_L04_ROOT_MAP_SHA = "fa058038cde2a308c640cbef4bc172ab2f43f76bf0cc92ed6968ce79e7d10bc3"
+HAIR_L04_SOURCE_SHA = "a4ce6bc2d152433a75b987495c1ff64f38a9e5ef9a408d7c8c1daca21a0d331a"
+HAIR_L04_PRIOR_DUMP_SHA = {
+    "BASELINE": "7a45c886b2c2ec78b4cc9a77675fb42d6fc8285aa51ae59bb9c7e6a2c8a4a513",
+    "V1": "6fd706dd47f8f73c2f6246735f5a1fa1d4adde30b6c03df78071602cb7779689",
+    "V2": "62bf131464353c7a891cb6ae1d82eb8210a18299f92e939d8d6f58c8267a2a98",
+}
 SHINO_SHA = "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5"
 
 
@@ -198,18 +212,26 @@ def main():
         supplied[key] = Path(value).resolve(strict=True)
     if set(supplied) != required:
         raise ValueError(f"explicit fixture mismatch: missing={sorted(required-set(supplied))}, unused={sorted(set(supplied)-required)}")
-    if bool({"original-authoring", "skin-known-rejections"} & set(groups)) != bool(args.blender):
-        raise ValueError("supply --blender exactly when original-authoring or skin-known-rejections selected")
+    if bool({"original-authoring", "skin-known-rejections", "presented-body", "hair-l04-pose-audit"} & set(groups)) != bool(args.blender):
+        raise ValueError("supply --blender exactly when selecting an authoring/skin/hair Blender gate")
     if args.blender and (not args.blender.resolve(strict=True).is_file() or not os.access(args.blender, os.X_OK)):
         raise ValueError("missing or nonexecutable Blender")
     before = {k: fixtures_digest(p) for k, p in supplied.items()}
     if "SHINO_VRM" in before and before["SHINO_VRM"].get("sha256") != SHINO_SHA:
         raise ValueError("compatibility Shino fixture hash mismatch")
 
+    if "hair-l04-pose-audit" in groups:
+        pinned = {"HAIR_L04_ROOT_MAP": HAIR_L04_ROOT_MAP_SHA,
+                  "HAIR_L04_SOURCE_GLB": HAIR_L04_SOURCE_SHA,
+                  **{f"HAIR_L04_PRIOR_{v}_DUMP": digest for v, digest in HAIR_L04_PRIOR_DUMP_SHA.items()}}
+        for key, digest in pinned.items():
+            if before[key].get("sha256") != digest:
+                raise ValueError(f"exact reviewed L04 fixture hash mismatch: {key}")
     receipt.mkdir(parents=True, exist_ok=False)
     os.chmod(receipt, 0o700)
     result = {"commit": args.commit, "tree": args.tree, "groups": groups,
               "selected_tests": tests, "targets": targets, "fixtures_before": before,
+              "direct_diagnostics_selected": ["L04-baseline", "L04-v1", "L04-v2"] if "hair-l04-pose-audit" in groups else [],
               "jobs": args.jobs, "test_jobs": args.test_jobs, "configure_only": args.configure_only,
               "commands": [], "outcome": "incomplete"}
     def write_receipt():
@@ -251,7 +273,7 @@ def main():
             if actual != deps[name] or capture("git", "-C", str(checkout), "status", "--porcelain"):
                 raise ValueError(f"pinned dependency dirty or mismatched: {name}")
             result["dependencies"][name] = actual
-        fixture_flags = [f"-D{FIXTURE_PREFIX}{k}={supplied.get(k, '')}" for k in sorted(KNOWN_INPUTS)]
+        fixture_flags = [f"-D{FIXTURE_PREFIX}{k}={supplied.get(k, '')}" for k in sorted(KNOWN_INPUTS) if not k.startswith("HAIR_L04_")]
         fixture_flags += [f"-D{FIXTURE_PREFIX}STUDIO_BUNDLE_KERNEL={build / 'fate_world_kernel' if 'original-authoring' in groups else ''}"]
         if args.blender:
             fixture_flags.append(f"-DFATE_NATIVE_DCC_BLENDER={args.blender.resolve()}")
@@ -262,12 +284,27 @@ def main():
         else:
             fixture_flags.extend(["-DFATE_NATIVE_TEST_ORIGINAL_SKIN_GATE=OFF",
                                   "-DFATE_NATIVE_TEST_ORIGINAL_SKIN_KNOWN_REJECTIONS=OFF"])
+        if "presented-body" in groups:
+            fixture_flags += ["-DFATE_NATIVE_TEST_PRESENTED_BODY_GATE=ON",
+                              f"-DFATE_NATIVE_TEST_ORIGINAL_SKIN_BLENDER={args.blender.resolve()}"]
+        else:
+            fixture_flags += ["-DFATE_NATIVE_TEST_PRESENTED_BODY_GATE=OFF"]
+        fixture_flags += ["-DFATE_NATIVE_BUILD_L04_HAIR_POSE_AUDIT=ON" if "hair-l04-pose-audit" in groups
+                          else "-DFATE_NATIVE_BUILD_L04_HAIR_POSE_AUDIT=OFF"]
         code = run("configure", ["cmake", "-S", str(source / "native"), "-B", str(build),
                                   "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON", "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
                                   "-DFATE_NATIVE_TEST_VULKAN_OFFSCREEN=ON", *fixture_flags])
         if code:
             return code
         result["cache_sha256"] = sha(cache)
+        # Verify named targets without triggering any build or stale binaries.
+        ninja_targets = subprocess.check_output(["ninja", "-C", str(build), "-t", "targets", "all"],
+                                                cwd=ws, env=env, text=True)
+        (receipt / "ninja-targets.txt").write_text(ninja_targets)
+        known_targets = {line.split(":", 1)[0] for line in ninja_targets.splitlines() if ":" in line}
+        result["missing_targets"] = sorted(set(targets) - known_targets)
+        if result["missing_targets"]:
+            raise ValueError(f"selected targets not generated: {result['missing_targets']}")
         listing = subprocess.check_output(["ctest", "--test-dir", str(build), "--show-only=json-v1"],
                                           cwd=ws, env=env, text=True)
         (receipt / "ctest-list.json").write_text(listing)
@@ -283,7 +320,8 @@ def main():
         selected_file.write_text("\n".join(tests) + "\n")
         if args.configure_only:
             verify_checkout(source, args.commit, args.tree)
-            if {k: fixtures_digest(p) for k, p in supplied.items()} != before:
+            result["fixtures_after_configure"] = {k: fixtures_digest(p) for k, p in supplied.items()}
+            if result["fixtures_after_configure"] != before:
                 raise ValueError("explicit fixture bytes changed during configure")
             result["outcome"] = "configured-only-no-execution"
             return 0
@@ -311,31 +349,39 @@ def main():
             result["player_symbol_boundary"] = "passed"
         write_receipt()
 
-        junit = receipt / "ctest-junit.xml"
-        code = run("ctest", ["ctest", "--test-dir", str(build), "--tests-from-file", str(selected_file),
-                             "--output-on-failure", "--output-junit", str(junit),
-                             "--parallel", str(args.test_jobs)])
-        last = build / "Testing/Temporary/LastTest.log"
-        if last.exists():
-            shutil.copyfile(last, receipt / "ctest-verbose.log")
-        if not junit.is_file():
-            raise ValueError("CTest produced no JUnit receipt")
-        cases = list(ET.parse(junit).getroot().iter("testcase"))
-        names = collections.Counter(case.attrib["name"] for case in cases)
-        if names != collections.Counter(tests):
-            raise ValueError("JUnit actual test membership differs from selection")
         statuses = {}
-        for case in cases:
-            if case.find("failure") is not None or case.find("error") is not None or case.get("status") == "fail":
-                status = "failed"
-            elif case.find("skipped") is not None or case.get("status") in ("notrun", "disabled"):
-                status = "not-run"
-            else:
-                status = "passed"
-            statuses[case.attrib["name"]] = status
-        result["ctest_status"] = statuses
-        result["ctest_counts"] = dict(collections.Counter(statuses.values()))
-        result["ctest_exit"] = code
+        code = 0
+        if tests:
+            junit = receipt / "ctest-junit.xml"
+            code = run("ctest", ["ctest", "--test-dir", str(build), "--tests-from-file", str(selected_file),
+                                 "--output-on-failure", "--output-junit", str(junit),
+                                 "--parallel", str(args.test_jobs)])
+            last = build / "Testing/Temporary/LastTest.log"
+            if last.exists():
+                shutil.copyfile(last, receipt / "ctest-verbose.log")
+            if not junit.is_file():
+                raise ValueError("CTest produced no JUnit receipt")
+            cases = list(ET.parse(junit).getroot().iter("testcase"))
+            names = collections.Counter(case.attrib["name"] for case in cases)
+            if names != collections.Counter(tests):
+                raise ValueError("JUnit actual test membership differs from selection")
+            statuses = {}
+            for case in cases:
+                if case.find("failure") is not None or case.find("error") is not None or case.get("status") == "fail":
+                    status = "failed"
+                elif case.find("skipped") is not None or case.get("status") in ("notrun", "disabled"):
+                    status = "not-run"
+                else:
+                    status = "passed"
+                statuses[case.attrib["name"]] = status
+            result["ctest_status"] = statuses
+            result["ctest_counts"] = dict(collections.Counter(statuses.values()))
+            result["ctest_exit"] = code
+        else:
+            result["ctest_status"] = {}
+            result["ctest_counts"] = {}
+            result["ctest_exit"] = None
+
         if args.rust:
             env["CARGO_TARGET_DIR"] = str(ws / "rust-test")
             rust = ["cargo", "test", "--locked", "--offline", "--manifest-path",
@@ -343,6 +389,45 @@ def main():
             code = run("rust-test", rust) or code
             env["DOOR_SOAK_SECONDS"] = "30"
             code = run("rust-soak", rust + ["door_runtime_stability_soak_entry", "--", "--ignored"]) or code
+        if "hair-l04-pose-audit" in groups:
+            # CMake only exposes a native dump target, no CTest registration.
+            # Keep actual pure Ozz/independent BVH commands in a separate receipt
+            # so they never inflate the selected CTest count or admit visual art.
+            audit_dir = source / "native/authoring/character"
+            reports = {}
+            for variant in ("BASELINE", "V1", "V2"):
+                root = receipt / f"hair-l04-{variant.lower()}"
+                root.mkdir()
+                pose = root / "native-pose.json"
+                contact = root / "contact.json"
+                preserve = root / "body-preservation.json"
+                commands = (
+                    ("dump", [str(build / "fate_native_original_hair_l04_pose_dump"),
+                              str(supplied[f"HAIR_L04_PRIOR_{variant}_PROJECT"]),
+                              str(supplied[f"HAIR_L04_{variant}_PROJECT"]),
+                              str(supplied["HAIR_L04_SOURCE_GLB"]), str(pose)]),
+                    ("contact", [str(args.blender.resolve()), "-b", "--disable-autoexec", "-t", "1",
+                                 "--python-exit-code", "2", "--python", str(audit_dir / "audit_native_hair_l04_pose.py"),
+                                 "--", str(pose), str(supplied["HAIR_L04_ROOT_MAP"]),
+                                 HAIR_L04_ROOT_MAP_SHA, str(contact)]),
+                    ("body-preservation", [sys.executable, "-B", str(audit_dir / "verify_hair_l04_preserved_native_body.py"),
+                                           str(supplied[f"HAIR_L04_PRIOR_{variant}_DUMP"]), str(pose), str(preserve)]),
+                )
+                steps = {}
+                for stage, command in commands:
+                    rc = run(f"hair-l04-{variant.lower()}-{stage}", command)
+                    steps[stage] = rc
+                    code = rc or code
+                    if rc and stage == "dump":
+                        break
+                    # Preserve independent body evidence even when contact fails.
+                files = {path.name: sha(path) for path in (pose, contact, preserve) if path.is_file()}
+                reports[variant.lower()] = {"steps": steps, "output_sha256": files,
+                                             "passed": len(steps) == 3 and all(v == 0 for v in steps.values()) and len(files) == 3}
+                if not reports[variant.lower()]["passed"]:
+                    code = code or 2
+            result["hair_l04_direct_diagnostics"] = reports
+            write_receipt()
         if any(s != "passed" for s in statuses.values()):
             code = code or 8
         result["fixtures_after"] = {k: fixtures_digest(p) for k, p in supplied.items()}

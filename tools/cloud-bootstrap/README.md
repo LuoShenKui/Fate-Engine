@@ -156,3 +156,50 @@ Project descriptors. The full directory manifest is a conservative input
 fingerprint, not an alternative to the native loader's verified dependency
 closure. Avoid unrelated files and symlinks in the provided fixture directories;
 those will make the exact receipt fail or become unnecessarily broad.
+
+At d9576a2 (tree `f9a7e79d7ebf0e7c52a5c2dce874e6bf987f5430`),
+the trigger-world subset's existing compose tests additionally execute
+the new bound two-fixed-tick action proof; there is no new registered CTest
+name for that nested proof. Keep the prior 54-name selection and add:
+
+```bash
+--group presented-body --fixture PRESENTED_BODY_PROJECT="$PRIVATE_REVIEWED_V03_V2" \
+--group hair-l04-pose-audit \
+--fixture HAIR_L04_SOURCE_GLB="$PRIVATE_EXACT_L04_SOURCE_GLB" \
+--fixture HAIR_L04_ROOT_MAP="$PRIVATE_EXACT_L04_ROOT_MAP" \
+--fixture HAIR_L04_PRIOR_BASELINE_PROJECT="$PRIVATE_V03_BASELINE" \
+--fixture HAIR_L04_PRIOR_V1_PROJECT="$PRIVATE_V03_V1" \
+--fixture HAIR_L04_PRIOR_V2_PROJECT="$PRIVATE_V03_V2" \
+--fixture HAIR_L04_BASELINE_PROJECT="$PRIVATE_L04_BASELINE" \
+--fixture HAIR_L04_V1_PROJECT="$PRIVATE_L04_V1" \
+--fixture HAIR_L04_V2_PROJECT="$PRIVATE_L04_V2" \
+--fixture HAIR_L04_PRIOR_BASELINE_DUMP="$PRIVATE_EXACT_V03_BASELINE_DUMP" \
+--fixture HAIR_L04_PRIOR_V1_DUMP="$PRIVATE_EXACT_V03_V1_DUMP" \
+--fixture HAIR_L04_PRIOR_V2_DUMP="$PRIVATE_EXACT_V03_V2_DUMP"
+```
+
+`presented-body` explicitly enables the strict actual editor-only final
+body geometry CTest plus shipping-player negative. It must be allowed to
+fail on actual whole-body native geometry, and the test driver's private
+failure evidence must be retained; the previously known original arm-skin
+reject regression remains a separate selected gate. No pure-Move proof
+substitutes for final submitted skin. The new `hair-l04-pose-audit` group
+enables the opt-in native dump target; CMake does not register a CTest for
+it. The runner explicitly executes three matched variants, each with
+actual native Ozz dump, independent Blender BVH audit and prior/current
+body preservation comparison. The root map, authored GLB, and three
+prior strict body dump hashes are explicitly pinned to the reviewed L04
+study. Direct outputs and exact command statuses are recorded separately;
+they do not inflate the CTest count. The hair-only subset does not run
+any CTests. These are technical diagnostics, not visual admission.
+
+A separate actual configure-only run at exact d9576a2 selected 55/222
+registered CTests (167 unselected), 39 native targets, and the three
+pending direct L04 diagnostics. Ninja target registration was checked
+without building. All 31 explicit fixture fingerprints (17 full
+Project-directory manifests) were unchanged during configuration, and
+all 12 dependency checkouts matched their pinned commits. The receipt
+contains only one command, configure exit 0. No compile, actual CTest,
+hair audit, final presented-body, or GPU/visual pass is claimed for
+this configure-only candidate. The prior b70 52/54 failure receipt is
+unchanged and must remain an actual failure.
