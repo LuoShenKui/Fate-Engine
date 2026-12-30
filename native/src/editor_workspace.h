@@ -13,6 +13,7 @@
 #include "navigation_mesh.h"
 
 #include <memory>
+#include <algorithm>
 
 class EditorWorkspace
 {
@@ -61,6 +62,23 @@ public:
     CameraPlacement ObservationCamera() const;
     const std::string& SelectedStaticId() const { return static_selection_; }
     std::optional<float> MotionPreviewTime() const { return motion_ ? std::optional(preview_seconds_) : std::nullopt; }
+    // Read-only observable audition state; no test-only UI mutation path.
+    bool MotionAuditionActive() const { return motion_audition_.has_value(); }
+    bool MotionAuditionShowsCandidate() const { return motion_audition_ && motion_audition_candidate_; }
+    std::optional<float> MotionAuditionPhase() const { return motion_audition_?std::optional(motion_audition_phase_):std::nullopt; }
+    std::string_view MotionAuditionDigest() const { return motion_audition_?std::string_view(motion_audition_->sha256):std::string_view{}; }
+    std::optional<std::vector<CharacterMatrix>> PresentedCharacterPose() const
+    {return scene_?scene_->SnapshotCharacterPublishedPose():std::nullopt;}
+    // Inspection-only distinction between newer solver state and the exact
+    // published held pose. Never samples, advances or mutates either.
+    std::optional<bool> MotionPreviewSpringMatchesPublished() const
+    {
+        if(!motion_preview_springs_||motion_preview_springs_->Pose().empty())return std::nullopt;
+        const auto actual=PresentedCharacterPose();
+        if(!actual)return std::nullopt;
+        const auto solver=motion_preview_springs_->Pose();
+        return actual->size()==solver.size()&&std::equal(actual->begin(),actual->end(),solver.begin());
+    }
 private:
     const NativeActorBinding* RoutedActor() const;
     bool ReloadFromDisk(std::string& error);
@@ -350,6 +368,7 @@ private:
     // Transient editor-only raw audition. Keep the normal signed preview and
     // any paused secondary preview object intact; never forward to Play.
     std::optional<NativeMotionAudition> motion_audition_;
+    std::vector<CharacterMatrix> audition_signed_published_pose_;
     std::unique_ptr<NativeCharacterMotion> audition_signed_motion_,audition_candidate_motion_;
     std::array<char,1024> motion_audition_path_{};
     ImportDirectory motion_audition_browser_;

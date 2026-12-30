@@ -30,6 +30,14 @@ public:
     bool SupportsCastShadow() const {return bgfx::isValid(cast_program_) && bgfx::isValid(cast_options_);}
     const std::optional<std::array<float,6>>& CastBounds() const {return cast_bounds_;}
     std::uint64_t PoseRevision() const {return pose_revision_;}
+    // Exact successfully submitted model matrices, not an animation or
+    // spring solver's newer unpublished state. Failed partial updates do
+    // not present a valid snapshot to editor inspection.
+    std::optional<std::vector<CharacterMatrix>> SnapshotPublishedPose() const
+    {
+        if(!pose_publication_valid_||!asset_||current_pose_.size()!=asset_->bind_world.size())return std::nullopt;
+        return current_pose_;
+    }
     // One authored cloth exposure, in model-space positions of the exclusive
     // garment vertices. An empty span restores the original rig/hem path.
     bool SetGarmentSimulation(std::size_t contact,std::span<const std::array<float,3>> positions);
@@ -134,6 +142,7 @@ private:
     std::optional<std::vector<std::array<float,3>>> ReadPublishedBaseSkinPositions(
         std::size_t primitive,std::span<const std::uint32_t> indices) const;
     std::vector<CharacterMatrix> current_pose_;
+    bool pose_publication_valid_=false;
     std::vector<bgfx::DynamicVertexBufferHandle> streams_;
     // Immutable base-vertex cache, capped per actor; morphs use the original path.
     std::vector<std::vector<CharacterBindPoint>> bind_points_;

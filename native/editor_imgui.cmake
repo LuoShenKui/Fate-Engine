@@ -49,6 +49,18 @@ target_include_directories(fate_native_editor_workspace SYSTEM PRIVATE "${ozz_SO
 target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_editor_renderer
     fate_native_authoring fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion fate_native_motion_audition SDL3::SDL3)
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
+    set(FATE_NATIVE_TEST_MOTION_AUDITION_PROJECT "" CACHE FILEPATH "Existing private signed Project for actual editor Motion Audition SDL test")
+    set(FATE_NATIVE_TEST_MOTION_AUDITION_FILE "" CACHE FILEPATH "Existing explicit local Motion JSON for actual editor Motion Audition SDL test")
+    set(FATE_NATIVE_TEST_MOTION_AUDITION_STATIC_ASSET "" CACHE STRING "Existing Project-relative static asset for audition rebuild proof")
+    if(FATE_NATIVE_TEST_MOTION_AUDITION_PROJECT AND FATE_NATIVE_TEST_MOTION_AUDITION_FILE AND FATE_NATIVE_TEST_MOTION_AUDITION_STATIC_ASSET)
+        add_executable(fate_native_motion_audition_ui_test tests/native_motion_audition_ui_test.cpp)
+        target_link_libraries(fate_native_motion_audition_ui_test PRIVATE fate_native_editor_workspace fate_native_editor_input picosha2)
+        add_test(NAME fate_native_vulkan_motion_audition_ui
+            COMMAND fate_native_motion_audition_ui_test "${FATE_NATIVE_TEST_MOTION_AUDITION_PROJECT}" "${FATE_NATIVE_TEST_MOTION_AUDITION_FILE}" --static "${FATE_NATIVE_TEST_MOTION_AUDITION_STATIC_ASSET}")
+        set_tests_properties(fate_native_vulkan_motion_audition_ui PROPERTIES TIMEOUT 90 LABELS graphics)
+    elseif(FATE_NATIVE_TEST_MOTION_AUDITION_PROJECT OR FATE_NATIVE_TEST_MOTION_AUDITION_FILE OR FATE_NATIVE_TEST_MOTION_AUDITION_STATIC_ASSET)
+        message(FATAL_ERROR "Motion Audition UI requires Project, Motion and existing static asset fixture paths")
+    endif()
     add_executable(fate_native_editor_image_test tests/editor_image_test.cpp)
     target_include_directories(fate_native_editor_image_test PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
     target_link_libraries(fate_native_editor_image_test PRIVATE fate_native_editor_renderer

@@ -542,6 +542,7 @@ void EditorWorkspace::ResetMotionSpringPreview()
 void EditorWorkspace::ClearMotionAudition()
 {
     motion_audition_.reset();
+    audition_signed_published_pose_.clear();
     audition_signed_motion_.reset();
     audition_candidate_motion_.reset();
     motion_audition_path_.fill(0);
@@ -555,15 +556,10 @@ void EditorWorkspace::ClearMotionAudition()
 
 bool EditorWorkspace::RestoreSignedMotionPreview()
 {
-    const auto& project=edit_.Project();
-    if (!scene_ || !project.character) return false;
-    // The paused signed preview is still owned by the original motion or
-    // secondary preview object. Do not resample or advance springs to restore.
-    if (motion_preview_springs_ && !motion_preview_springs_->Pose().empty())
-        return scene_->SetCharacterPose(motion_preview_springs_->Pose());
-    if (motion_ && !motion_->WorldPose().empty())
-        return scene_->SetCharacterPose(motion_->WorldPose());
-    return scene_->SetCharacterPose(project.character->bind_world);
+    // Exact held, actually submitted matrices from before audition. A spring
+    // solver may have advanced even when the viewport stayed at a 12Hz sample.
+    return scene_ && !audition_signed_published_pose_.empty() &&
+        scene_->SetCharacterPose(audition_signed_published_pose_);
 }
 
 void EditorWorkspace::DrawMotionAudition(const CharacterMotionClip& signed_clip,bool locked)
@@ -614,6 +610,8 @@ void EditorWorkspace::DrawMotionAudition(const CharacterMotionClip& signed_clip,
                 std::filesystem::u8path(motion_audition_path_.data()),*project.character,motion_audition_error_);
             if(candidate)
             {
+                const auto previous_pose=scene_->SnapshotCharacterPublishedPose();
+                if(!previous_pose)throw std::runtime_error("No valid currently published signed/unsigned pose to preserve.");
                 auto a=std::make_unique<NativeCharacterMotion>();
                 auto b=std::make_unique<NativeCharacterMotion>();
                 const float phase=motion_audition_ ? motion_audition_phase_ :
@@ -624,6 +622,7 @@ void EditorWorkspace::DrawMotionAudition(const CharacterMotionClip& signed_clip,
                 {
                     if(scene_->SetCharacterPose(b->WorldPose()))
                     {
+                        if(!motion_audition_)audition_signed_published_pose_=*previous_pose;
                         motion_audition_=std::move(candidate);
                         audition_signed_motion_=std::move(a);
                         audition_candidate_motion_=std::move(b);
@@ -633,13 +632,9 @@ void EditorWorkspace::DrawMotionAudition(const CharacterMotionClip& signed_clip,
                     }
                     else
                     {
-                        if(motion_audition_)
-                        {
-                            auto& prior=motion_audition_candidate_?audition_candidate_motion_:audition_signed_motion_;
-                            (void)scene_->SetCharacterPose(prior->WorldPose());
-                        }
-                        else (void)RestoreSignedMotionPreview();
-                        motion_audition_error_="The viewport rejected the unsigned pose. The saved Project is unchanged.";
+                        const bool restored=scene_->SetCharacterPose(*previous_pose);
+                        motion_audition_error_=restored?"The viewport rejected the unsigned pose. The saved Project is unchanged.":
+                            "The viewport rejected the unsigned pose and prior presentation could not be restored.";
                     }
                 }
                 else motion_audition_error_="The current rig cannot sample this unsigned motion.";
@@ -666,24 +661,28 @@ void EditorWorkspace::DrawMotionAudition(const CharacterMotionClip& signed_clip,
         changed=ImGui::SliderFloat("Normalized phase",&motion_audition_phase_,0.F,1.F,"%.3f",ImGuiSliderFlags_AlwaysClamp)||changed;
         if(changed)
         {
+            const auto previous_pose=scene_->SnapshotCharacterPublishedPose();
             auto& motion=motion_audition_candidate_?audition_candidate_motion_:audition_signed_motion_;
             const auto duration=motion_audition_candidate_?motion_audition_->clip.duration_seconds:signed_clip.duration_seconds;
-            if(!motion->SampleLoop(NativeMotionAudition::SecondsAtPhase(motion_audition_phase_,duration))||
+            if(!previous_pose || !motion->SampleLoop(NativeMotionAudition::SecondsAtPhase(motion_audition_phase_,duration))||
                 !scene_->SetCharacterPose(motion->WorldPose()))
             {
                 motion_audition_candidate_=previous_candidate;
                 motion_audition_phase_=previous_phase;
-                auto& prior=previous_candidate?audition_candidate_motion_:audition_signed_motion_;
-                const auto before=previous_candidate?motion_audition_->clip.duration_seconds:signed_clip.duration_seconds;
-                if(prior->SampleLoop(NativeMotionAudition::SecondsAtPhase(previous_phase,before)))
-                    (void)scene_->SetCharacterPose(prior->WorldPose());
-                motion_audition_error_="The unsigned sample could not be presented.";
+                const bool restored=previous_pose && scene_->SetCharacterPose(*previous_pose);
+                motion_audition_error_=restored?"The unsigned sample could not be presented.":
+                    "The unsigned sample failed and the prior viewport presentation is unavailable.";
             }
         }
         if(ImGui::Button("Close audition"))
         {
+            const auto previous_pose=scene_->SnapshotCharacterPublishedPose();
             if(RestoreSignedMotionPreview())ClearMotionAudition();
-            else motion_audition_error_="The saved preview could not be restored.";
+            else
+            {
+                if(previous_pose)(void)scene_->SetCharacterPose(*previous_pose);
+                motion_audition_error_="The exact prior published signed preview could not be restored.";
+            }
         }
         ImGui::EndDisabled();
         ImGui::TextDisabled("Close audition before Play. No unsigned data is written.");
@@ -3256,6 +3255,16 @@ void EditorWorkspace::DrawRemoveAdditionalSceneCharacter(std::string_view id)
 bool EditorWorkspace::SyncStaticGeometry()
 {
     if (rendered_geometry_revision_==edit_.GeometryRevision()) return true;
+    std::optional<std::vector<CharacterMatrix>> audition_pose;
+    if (motion_audition_)
+    {
+        if(scene_)audition_pose=scene_->SnapshotCharacterPublishedPose();
+        if(!audition_pose)
+        {
+            status_="The current audition pose cannot be preserved across placement rebuild; close audition or retry.";
+            return false;
+        }
+    }
     auto renderer=std::make_unique<SceneRenderer>();
     std::vector<std::size_t> doors;
     const auto& project=edit_.Project();
@@ -3267,6 +3276,14 @@ bool EditorWorkspace::SyncStaticGeometry()
     ApplyProjectFidelity(project,*renderer);
     if (const auto* outline=edit_.ActorOutlinePreview()) renderer->SetActorOutlinePreview(*outline);
     SyncKeyPreviews(edit_,*renderer);
+    // A fresh static renderer starts at bind pose. Preserve actual audition
+    // matrices before swapping viewport ownership; never resample a clip or
+    // advance the paused signed/spring preview to reconstruct its state.
+    if(audition_pose && !renderer->SetCharacterPose(*audition_pose))
+    {
+        status_="Placement changed but the new viewport rejected the held audition pose. Retry or undo.";
+        return false;
+    }
     scene_=std::move(renderer);
     editable_doors_=std::move(doors);
     rendered_geometry_revision_=edit_.GeometryRevision();

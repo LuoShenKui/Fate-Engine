@@ -147,6 +147,10 @@ public:
     void SetPlainCharacterPresentation(bool enabled) { plain_character_presentation_ = enabled; }
     void SetCharacterImpact(float amount) { character_.SetImpactFrame(amount); }
     bool SetCharacterPose(std::span<const CharacterMatrix> pose,bool preserve_garment_exposure=false,bool ordinary_garment_hem=false);
+    // Read-only editor snapshot of the last successfully published primary
+    // pose. Does not sample motion, advance springs or modify GPU state.
+    std::optional<std::vector<CharacterMatrix>> SnapshotCharacterPublishedPose() const
+    {return draw_character_?character_.SnapshotPublishedPose():std::nullopt;}
     bool SetCharacterGarmentSimulation(std::size_t contact,std::span<const std::array<float,3>> positions)
     {return draw_character_ && character_.SetGarmentSimulation(contact,positions);}
     const auto& CharacterGarmentContactResults() const {return character_.GarmentContactResults();}

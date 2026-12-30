@@ -698,6 +698,7 @@ std::optional<std::vector<std::array<float,3>>> CharacterGpu::ReadPublishedBaseS
 bool CharacterGpu::Update(std::span<const CharacterMatrix> world,bool preserve_garment_exposure,bool ordinary_garment_hem,bool plain_geometry)
 {
     if (!asset_ || world.size() != asset_->bind_world.size()) return false;
+    pose_publication_valid_=false;
     const bool pose_changed=!std::ranges::equal(current_pose_,world);
     bool cloth_changed=false;
     current_ordinary_hem_=ordinary_garment_hem;
@@ -945,6 +946,7 @@ bool CharacterGpu::Update(std::span<const CharacterMatrix> world,bool preserve_g
     }
     cast_bounds_=bounds;
     if (pose_changed || cloth_changed) ++pose_revision_;
+    pose_publication_valid_=true;
     return true;
 }
 

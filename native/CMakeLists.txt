@@ -1603,6 +1603,15 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
                         "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
                 set_tests_properties(fate_native_vulkan_editor_spring_preview PROPERTIES TIMEOUT 90 LABELS graphics)
+                if(TARGET fate_native_motion_audition_ui_test)
+                    add_test(NAME fate_native_vulkan_motion_audition_held_ui
+                        COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                            "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-editor-motion-audition-held"
+                            "-DEDITOR_MOTION_AUDITION_HELD=$<TARGET_FILE:fate_native_motion_audition_ui_test>"
+                            "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DWALK=${FATE_NATIVE_TEST_SHINO_WALK}"
+                            "-DFIDELITY=1" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+                    set_tests_properties(fate_native_vulkan_motion_audition_held_ui PROPERTIES TIMEOUT 90 LABELS graphics)
+                endif()
                 add_test(NAME fate_native_vulkan_editor_motion_preview
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
                         "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-editor-motion-preview"

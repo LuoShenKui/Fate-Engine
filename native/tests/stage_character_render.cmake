@@ -606,6 +606,18 @@ if(DEFINED EDITOR_ACTOR_LIGHT)
         COMMAND_ERROR_IS_FATAL ANY)
     return()
 endif()
+# Existing compatibility spring rig only, not original character art approval.
+# A disposable fixture exercises actual held 12Hz signed pose restoration.
+if(DEFINED EDITOR_MOTION_AUDITION_HELD)
+    string(JSON spring SET "${project}" character secondary_spring_roots
+        [==[["HairJoint-1906a1ce-1b58-4a73-8500-32a1e759a35c","J_Sec_L_SkirtFront"]]==])
+    string(JSON spring SET "${spring}" character presentation_pose_hz 12)
+    file(WRITE "${dir}/actor-spring-audition.project.json" "${spring}")
+    configure_file("${dir}/${motion_file}" "${dir}/held-audition.motion.json" COPYONLY)
+    execute_process(COMMAND "${EDITOR_MOTION_AUDITION_HELD}" "${dir}/actor-spring-audition.project.json"
+        "${dir}/held-audition.motion.json" --held COMMAND_ERROR_IS_FATAL ANY)
+    return()
+endif()
 if(DEFINED EDITOR_SPRING_PREVIEW)
     string(JSON spring SET "${project}" character secondary_spring_roots
         [==[["HairJoint-1906a1ce-1b58-4a73-8500-32a1e759a35c","J_Sec_L_SkirtFront"]]==])
