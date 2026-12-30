@@ -253,3 +253,45 @@ rest jaw/neck contour needs deliberate separate art authoring, not
 additional skin-weight or tested-contact threshold tweaks. Prior V03 and
 F02 separate technical native assets unchanged. Raw DCC visual evidence
 and private original reference remain private.
+
+## A06 separate direct artist rest sculpt — pending actual rest diagnosis
+
+The A05 continuous source passes technical topology, pose and extended
+identity/expression gates but is visually rejected. A06 is not another
+weight-gradient or generated cross-section/profile cage. It loads the
+actual A05 editable 4,968-vertex sewn DCC mesh, uses explicit direct
+artist handles by existing bridge loop/ordinal lineage and standard
+Blender `bmesh.ops.smooth_vert` on selected actual anterior bridge
+vertices. Old original head/body retained vertices, both actual original
+attachment rings, rear bridge and explicit handles pinned. The artist
+intent from private front/profile reference is rounded supported chin
+with a softer under-jaw→neck recession and no angular lower wedge.
+No source reference pixels or procedural replacement mesh.
+
+The actual direct rest displacement is delivered to the continuous
+master and both named semantic piece copies of every affected shared
+seam vertex, and actual genuine existing shape key rows transport the
+same displacement (preserve original source morph delta intent within
+float32 arithmetic). Actual topology/index/UV/weights remain unchanged,
+new smooth shared normals computed from actual edited surface only in
+affected bridge/adjacent seam region; original unaffected corner normal
+encoding independently recorded. Exact original source positions and
+lineage, eye/lid/rig, separate original closed physical reference and
+all previous A05 proof artifacts remain. New source rest and direct
+vertex-delta receipt explicit, prior A05 pose gate no longer qualifies
+this changed rest, no native/GLB/signature/default.
+
+```
+blender -b -t 1 --python sculpt_original_v3_sewn_anatomy.py -- "$A05" face_sewn_anatomy_a06_direct_sculpt.json "$A06"
+blender -b -t 1 --python review_original_v3_sewn_anatomy.py -- "$A06" "$A06/sewn-study-receipt.json" "$A06_REST" --diagnostic-rest-only
+```
+
+The explicit source rest-only review mode requires exact actual unsigned
+new direct artist sculpt and delta receipt, marks unverified first/full
+pose gate false, actual same-scene front/45°/profile diagnostic only.
+Normal DCC pose-gated review and explicit rejected-only diagnosis remain
+separately guarded. If actual rest profile is not convincingly improved,
+reject without spending full 108+15/243+9+81 pose tests. If worthwhile,
+actual unchanged strict first and full extended source gate required
+before any further native/identity review. Actual A06 sculpt/visual still
+pending; no visual acceptance claimed.

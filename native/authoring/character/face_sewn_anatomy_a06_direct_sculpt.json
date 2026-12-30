@@ -1,0 +1,257 @@
+{
+  "schema": 1,
+  "kind": "original_sewn_direct_artist_rest_sculpt",
+  "source_editable_blender_sha256": "ba233ff8cadde3d36efbdf9f6765cd08f17a8a9918b96fcf6587db844c8b4483",
+  "source_study_receipt_sha256": "4d897ea12e29c236e8d66f48abf38c3c6175e11daed493f67393ad24269a73ee",
+  "source_extended_pose_receipt_sha256": "dae7010d49721f5573bc1068df6c371a5f83b450196bbd63cd4854bfbe7afa4c",
+  "coordinate_system": "Actual A05 existing continuous Blender mesh, world rig rest metres. Direct artist vertex handles (existing loop+ordinal provenance) and standard Blender mesh Smooth on selected existing anterior bridge vertices; all original source, rear bridge and explicit handles pinned. No new geometry, no reference pixel sampling.",
+  "artist_intent": "Round front chin below jaw, soften under-chin recession toward actual neck, remove projection wedge/double-chin step, keep lateral/rear neck attachment and all original face/body/eye topology unchanged.",
+  "smooth_iterations": 6,
+  "smooth_factor": 0.45,
+  "selected_anterior_fraction": 0.3,
+  "anchors": [
+    {
+      "loop": "JawShoulder",
+      "ordinal": 0,
+      "xyz": [
+        0,
+        -0.055,
+        1.4468
+      ]
+    },
+    {
+      "loop": "JawShoulder",
+      "ordinal": 4,
+      "xyz": [
+        0.013,
+        -0.053,
+        1.4469
+      ]
+    },
+    {
+      "loop": "JawShoulder",
+      "ordinal": 60,
+      "xyz": [
+        -0.013,
+        -0.053,
+        1.4469
+      ]
+    },
+    {
+      "loop": "JawShoulder",
+      "ordinal": 8,
+      "xyz": [
+        0.024,
+        -0.046,
+        1.4478
+      ]
+    },
+    {
+      "loop": "JawShoulder",
+      "ordinal": 56,
+      "xyz": [
+        -0.024,
+        -0.046,
+        1.4478
+      ]
+    },
+    {
+      "loop": "JawShoulder",
+      "ordinal": 12,
+      "xyz": [
+        0.032,
+        -0.029,
+        1.448
+      ]
+    },
+    {
+      "loop": "JawShoulder",
+      "ordinal": 52,
+      "xyz": [
+        -0.032,
+        -0.029,
+        1.448
+      ]
+    },
+    {
+      "loop": "JawShoulder",
+      "ordinal": 16,
+      "xyz": [
+        0.036,
+        -0.011,
+        1.447
+      ]
+    },
+    {
+      "loop": "JawShoulder",
+      "ordinal": 48,
+      "xyz": [
+        -0.036,
+        -0.011,
+        1.447
+      ]
+    },
+    {
+      "loop": "ChinNeckTurn",
+      "ordinal": 0,
+      "xyz": [
+        0,
+        -0.053,
+        1.4375
+      ]
+    },
+    {
+      "loop": "ChinNeckTurn",
+      "ordinal": 4,
+      "xyz": [
+        0.01,
+        -0.051,
+        1.4385
+      ]
+    },
+    {
+      "loop": "ChinNeckTurn",
+      "ordinal": 60,
+      "xyz": [
+        -0.01,
+        -0.051,
+        1.4385
+      ]
+    },
+    {
+      "loop": "ChinNeckTurn",
+      "ordinal": 8,
+      "xyz": [
+        0.02,
+        -0.043,
+        1.442
+      ]
+    },
+    {
+      "loop": "ChinNeckTurn",
+      "ordinal": 56,
+      "xyz": [
+        -0.02,
+        -0.043,
+        1.442
+      ]
+    },
+    {
+      "loop": "ChinNeckTurn",
+      "ordinal": 12,
+      "xyz": [
+        0.03,
+        -0.025,
+        1.4435
+      ]
+    },
+    {
+      "loop": "ChinNeckTurn",
+      "ordinal": 52,
+      "xyz": [
+        -0.03,
+        -0.025,
+        1.4435
+      ]
+    },
+    {
+      "loop": "ChinNeckTurn",
+      "ordinal": 16,
+      "xyz": [
+        0.035,
+        -0.009,
+        1.4425
+      ]
+    },
+    {
+      "loop": "ChinNeckTurn",
+      "ordinal": 48,
+      "xyz": [
+        -0.035,
+        -0.009,
+        1.4425
+      ]
+    },
+    {
+      "loop": "UpperNeckSupport",
+      "ordinal": 0,
+      "xyz": [
+        0,
+        -0.036,
+        1.4315
+      ]
+    },
+    {
+      "loop": "UpperNeckSupport",
+      "ordinal": 3,
+      "xyz": [
+        0.011,
+        -0.034,
+        1.432
+      ]
+    },
+    {
+      "loop": "UpperNeckSupport",
+      "ordinal": 45,
+      "xyz": [
+        -0.011,
+        -0.034,
+        1.432
+      ]
+    },
+    {
+      "loop": "UpperNeckSupport",
+      "ordinal": 6,
+      "xyz": [
+        0.023,
+        -0.026,
+        1.433
+      ]
+    },
+    {
+      "loop": "UpperNeckSupport",
+      "ordinal": 42,
+      "xyz": [
+        -0.023,
+        -0.026,
+        1.433
+      ]
+    },
+    {
+      "loop": "UpperNeckSupport",
+      "ordinal": 9,
+      "xyz": [
+        0.032,
+        -0.014,
+        1.4335
+      ]
+    },
+    {
+      "loop": "UpperNeckSupport",
+      "ordinal": 39,
+      "xyz": [
+        -0.032,
+        -0.014,
+        1.4335
+      ]
+    },
+    {
+      "loop": "UpperNeckSupport",
+      "ordinal": 12,
+      "xyz": [
+        0.036,
+        0.004,
+        1.433
+      ]
+    },
+    {
+      "loop": "UpperNeckSupport",
+      "ordinal": 36,
+      "xyz": [
+        -0.036,
+        0.004,
+        1.433
+      ]
+    }
+  ]
+}
