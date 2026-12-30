@@ -12,3 +12,9 @@ The new native full link, actual signed scene player/relocated package and
 real editor action-link click gate are pending. This is not a native
 functional or production acceptance claim. Current integrated candidate
 build remains pinned to the preceding source.
+
+Independent additional real Jolt checkpoint and SDL/ImGui target-selection
+regression source compiled with actual CMake syntax flags, raw log SHA256
+\`c07942db485a2754b8099edb684bbf532ae2c5add2c9595ef2f2ce835d434def\`.
+These actual test drivers are not yet executed; native link and runtime
+acceptance remain pending the exact next integrated candidate.

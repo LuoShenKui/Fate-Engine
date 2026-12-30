@@ -90,3 +90,13 @@ with tempfile.TemporaryDirectory(prefix="fate-trigger-compose-") as name:
         verify_edges(invoke(packaged,"--smoke-bundle-headless"))
         assert recipe.read_bytes()==saved
         print("Actual native player and relocated package published the same authored trigger edges without a new scene or demo script.")
+
+    # Independently test actual Jolt + authoritative Rust action state and
+    # cold checkpoint, not just the player log or editor serializer.
+    bound=json.loads(json.dumps(authored))
+    bound["steps"]=[bound["steps"][0],
+        {"brick":"door","instance_id":"side_door","position_meters":[5.7,0,1.35],"params":{"locked":False}},
+        {"brick":"trigger_zone","instance_id":"zone_ui","position_meters":[5.25,.5,1.35],"half_extents_meters":[.5,1,.45],"params":{"enabled":True}}]
+    bound["params"]={"event_links":[{"from":"zone_ui","to":"side_door","event":edge,"action":"Interact"} for edge in ("OnEnter","OnLeave")]}
+    recipe.write_text(json.dumps(bound))
+    invoke(test,project,"--check-bound",root/"bound.save.json")

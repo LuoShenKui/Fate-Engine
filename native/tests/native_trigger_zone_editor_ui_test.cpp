@@ -11,11 +11,13 @@
 namespace
 {
 void Require(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
-bool CheckUi(const char* path,const char* root,const char* destination)
+bool CheckUi(const char* path,const char* root,const char* destination,bool bound)
 {
     std::string error;
     auto edit=NativeEditSession::Open(path,error);
-    Require(edit&&edit->Project().bricks.size()==1,"legacy door-only editor project");
+    const std::size_t base_count=bound?2:1;
+    Require(edit&&edit->Project().bricks.size()==base_count&&
+        (!bound||edit->Project().bricks[1].door_instance_id=="side_door"),"door-only editor project");
     const auto old_project=ReadNativeSourceFile(path);
     const auto recipe=std::filesystem::path(path).parent_path()/"navigation.recipe.json";
     const auto lock=std::filesystem::path(path).parent_path()/"navigation.brick.lock.json";
@@ -73,7 +75,7 @@ bool CheckUi(const char* path,const char* root,const char* destination)
             Require(ReadNativeSourceFile(path)!=old_project&&ReadNativeSourceFile(lock)==old_lock&&
                 ReadNativeSourceFile(recipe)==old_recipe&&!edit->IsDirty(),"installed exact lock revision only");
             Require(click_item("Scene Hierarchy","Add TriggerZone")&&draw(),"actual add draft click");
-            Require(edit->Project().bricks.size()==1&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==old_recipe,"add draft wrote");
+            Require(edit->Project().bricks.size()==base_count&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==old_recipe,"add draft wrote");
             Require(click_item("Inspector","Trigger ID",.25F),"actual ID field");
             Require(key(SDLK_A,SDL_SCANCODE_A,SDL_KMOD_CTRL),"select ID text");
             SDL_Event text{};text.type=SDL_EVENT_TEXT_INPUT;text.text.windowID=1;text.text.text="zone_ui";
@@ -85,32 +87,49 @@ bool CheckUi(const char* path,const char* root,const char* destination)
             };
             Require(enter_number("Trigger center (m)","1.35"),"actual center field entry");
             Require(enter_number("Trigger half extents (m)","0.45"),"actual extents field entry");
-            Require(edit->Project().bricks.size()==1&&ReadNativeSourceFile(recipe)==old_recipe,"typing wrote");
+            Require(edit->Project().bricks.size()==base_count&&ReadNativeSourceFile(recipe)==old_recipe,"typing wrote");
+            if(bound)
+            {
+                const auto choose=[&](const char* label) {
+                    if(!click_item("Inspector",label,.25F)||!draw())return false;
+                    auto& stack=ImGui::GetCurrentContext()->OpenPopupStack;
+                    if(stack.empty()||!stack.back().Window)return false;
+                    const std::string popup=stack.back().Window->Name;
+                    return click_item(popup.c_str(),"side_door")&&draw();
+                };
+                Require(choose("OnEnter: Interact")&&choose("OnLeave: Interact"),"actual SDL link target combo choices");
+                Require(edit->Project().bricks.size()==base_count&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==old_recipe,"combo choices must remain draft");
+            }
+
             Require(click_item("Inspector","Apply trigger draft")&&draw(),"actual Apply click");
-            Require(edit->Project().bricks.size()==2&&edit->Project().bricks[1].trigger_zone&&
-                edit->Project().bricks[1].trigger_zone->instance_id=="zone_ui"&&
-                edit->Project().bricks[1].position[2]==1.35F&&edit->Project().bricks[1].trigger_zone->half_extents[2]==.45F&&
+            Require(edit->Project().bricks.size()==base_count+1&&edit->Project().bricks[base_count].trigger_zone&&
+                edit->Project().bricks[base_count].trigger_zone->instance_id=="zone_ui"&&
+                (!bound||(edit->Project().bricks[base_count].trigger_zone->enter_door=="side_door"&&
+                    edit->Project().bricks[base_count].trigger_zone->leave_door=="side_door"))&&
+                edit->Project().bricks[base_count].position[2]==1.35F&&edit->Project().bricks[base_count].trigger_zone->half_extents[2]==.45F&&
                 edit->IsDirty()&&ReadNativeSourceFile(recipe)==old_recipe,"add committed in memory only");
             std::size_t wire_vertices=0;
             for(const auto* list:ImGui::GetDrawData()->CmdLists)
                 for(const auto& vertex:list->VtxBuffer)
                     wire_vertices+=(vertex.col&0x00ffffffU)==(IM_COL32(255,206,120,255)&0x00ffffffU);
             Require(wire_vertices>=24,"selected trigger wireframe not submitted");
-            Require(click_item("Inspector","Trigger enabled")&&edit->Project().bricks[1].trigger_zone->enabled,
+            Require(click_item("Inspector","Trigger enabled")&&edit->Project().bricks[base_count].trigger_zone->enabled,
                 "checkbox draft committed prematurely");
-            Require(click_item("Inspector","Apply trigger draft")&&!edit->Project().bricks[1].trigger_zone->enabled,"actual configure click");
-            Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&edit->Project().bricks[1].trigger_zone->enabled,"SDL undo");
-            Require(key(SDLK_Y,SDL_SCANCODE_Y,SDL_KMOD_CTRL)&&!edit->Project().bricks[1].trigger_zone->enabled,"SDL redo");
-            Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&edit->Project().bricks[1].trigger_zone->enabled,"SDL undo to enabled");
-            Require(click_item("Inspector","Remove TriggerZone")&&edit->Project().bricks.size()==1,"actual remove click");
-            Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&edit->Project().bricks.size()==2,"undo remove");
+            Require(click_item("Inspector","Apply trigger draft")&&!edit->Project().bricks[base_count].trigger_zone->enabled,"actual configure click");
+            Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&edit->Project().bricks[base_count].trigger_zone->enabled,"SDL undo");
+            Require(key(SDLK_Y,SDL_SCANCODE_Y,SDL_KMOD_CTRL)&&!edit->Project().bricks[base_count].trigger_zone->enabled,"SDL redo");
+            Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&edit->Project().bricks[base_count].trigger_zone->enabled,"SDL undo to enabled");
+            Require(click_item("Inspector","Remove TriggerZone")&&edit->Project().bricks.size()==base_count,"actual remove click");
+            Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&edit->Project().bricks.size()==base_count+1,"undo remove");
             Require(key(SDLK_S,SDL_SCANCODE_S,SDL_KMOD_CTRL)&&!edit->IsDirty(),"SDL Save");
             const auto saved_recipe=ReadNativeSourceFile(recipe);
             Require(saved_recipe!=old_recipe&&ReadNativeSourceFile(lock)==old_lock,"recipe saved only");
             auto cold=NativeEditSession::Open(path,error);
-            Require(cold&&cold->Project().bricks.size()==2&&cold->Project().bricks[1].trigger_zone&&
-                cold->Project().bricks[1].trigger_zone->instance_id=="zone_ui"&&cold->Project().bricks[1].trigger_zone->enabled&&
-                cold->Project().bricks[1].position[2]==1.35F&&cold->Project().bricks[1].trigger_zone->half_extents[2]==.45F,
+            Require(cold&&cold->Project().bricks.size()==base_count+1&&cold->Project().bricks[base_count].trigger_zone&&
+                cold->Project().bricks[base_count].trigger_zone->instance_id=="zone_ui"&&cold->Project().bricks[base_count].trigger_zone->enabled&&
+                (!bound||(cold->Project().bricks[base_count].trigger_zone->enter_door=="side_door"&&
+                    cold->Project().bricks[base_count].trigger_zone->leave_door=="side_door"))&&
+                cold->Project().bricks[base_count].position[2]==1.35F&&cold->Project().bricks[base_count].trigger_zone->half_extents[2]==.45F,
                 "cold reopen");
             // Actual editor exporter, with exact player companion; no shell.
             EditorExport job;std::string status;
@@ -131,11 +150,11 @@ bool CheckUi(const char* path,const char* root,const char* destination)
 
 int main(int argc,char** argv)
 {
-    if(argc!=4)return 1;
+    if(argc!=4&&argc!=5)return 1;
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
     if(!bgfx::init(init))return 2;
     bool ok=false;
-    try{ok=CheckUi(argv[1],argv[2],argv[3]);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
+    try{ok=CheckUi(argv[1],argv[2],argv[3],argc==5&&std::string_view(argv[4])=="--actions");}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();
     return ok?0:3;
 }

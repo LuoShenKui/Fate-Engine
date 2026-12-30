@@ -10,6 +10,7 @@ import tempfile
 test, source = (Path(x).resolve() for x in sys.argv[1:3])
 ui = len(sys.argv) == 4 and sys.argv[3] == "--ui"
 actions = len(sys.argv) == 4 and sys.argv[3] == "--actions"
+actions_ui = len(sys.argv) == 4 and sys.argv[3] == "--actions-ui"
 
 def invoke(*args):
     result=subprocess.run(args,capture_output=True,text=True,timeout=100)
@@ -28,18 +29,22 @@ with tempfile.TemporaryDirectory(prefix="fate-trigger-editor-") as name:
     door.mkdir(parents=True)
     shutil.copy2(source/"systems/brick/packages/door/manifest.json",door)
     project=fixtures/"navigation.project.json"
-    if actions:
+    if actions or actions_ui:
         recipe=fixtures/"navigation.recipe.json"
         authored=json.loads(recipe.read_text())
         authored["steps"].append({"brick":"door","instance_id":"side_door","position_meters":[5.7,0,1.35],"params":{"locked":False}})
         recipe.write_text(json.dumps(authored))
-        invoke(test,project,"--actions")
         player=test.with_name("fate_native_player"+test.suffix)
         kernel=test.with_name("fate_world_kernel"+test.suffix)
         bundle=root/"bound game"
-        invoke(sys.executable,"-I",source/"native/stage_native_project.py","--root",root,
-               "--project",project,"--runtime",player,"--kernel",kernel,"--output",bundle,"--verify")
+        if actions_ui:
+            invoke(test,project,root,bundle,"--actions")
+        else:
+            invoke(test,project,"--actions")
+            invoke(sys.executable,"-I",source/"native/stage_native_project.py","--root",root,
+                   "--project",project,"--runtime",player,"--kernel",kernel,"--output",bundle,"--verify")
         packaged=bundle.rename(root/"relocated bound game")/"bin"/("fate_native_room"+test.suffix)
+        assert hashlib.sha256(player.read_bytes()).digest()==hashlib.sha256(packaged.read_bytes()).digest()
         log=invoke(packaged,"--smoke-bundle-headless")
         rows=[line.split(",")[1:] for line in log.splitlines() if line.startswith("NativeTriggerDoorAction,")]
         assert rows==[["zone_ui","OnEnter","side_door","OnUsed"],["zone_ui","OnLeave","side_door","OnUsed"]],rows
