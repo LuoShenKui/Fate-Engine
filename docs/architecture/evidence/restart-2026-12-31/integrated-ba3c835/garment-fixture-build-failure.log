@@ -1,0 +1,27 @@
+FAILED: [code=1] CMakeFiles/fate_native_original_garment_draft_fixture.dir/tests/native_original_garment_draft_fixture.cpp.o.ddi
+<redacted-absolute-path>  -I<redacted-absolute-path> -I<redacted-absolute-path> -O3 -DNDEBUG -std=c++20 -E -x c++ <redacted-absolute-path> -MT CMakeFiles/fate_native_original_garment_draft_fixture.dir/tests/native_original_garment_draft_fixture.cpp.o.ddi -MD -MF CMakeFiles/fate_native_original_garment_draft_fixture.dir/tests/native_original_garment_draft_fixture.cpp.o.ddi.d -fmodules-ts -fdeps-file=CMakeFiles/fate_native_original_garment_draft_fixture.dir/tests/native_original_garment_draft_fixture.cpp.o.ddi -fdeps-target=CMakeFiles/fate_native_original_garment_draft_fixture.dir/tests/native_original_garment_draft_fixture.cpp.o -fdeps-format=p1689r5 -o CMakeFiles/fate_native_original_garment_draft_fixture.dir/tests/native_original_garment_draft_fixture.cpp.o.ddi.i
+<redacted-absolute-path> fatal error: json.hpp: No such file or directory
+    6 | #include <json.hpp>
+      |          ^~~~~~~~~~
+compilation terminated.
+[29/182] Scanning <redacted-absolute-path> for CXX dependencies
+[30/182] Building CXX object CMakeFiles/fate_native_project.dir/src/native_project.cpp.o
+<redacted-absolute-path> In function ‘std::filesystem::__cxx11::path {anonymous}::Resolve(const std::filesystem::__cxx11::path&, const std::string&)’:
+<redacted-absolute-path> warning: ‘std::filesystem::__cxx11::path std::filesystem::__cxx11::u8path(const _Source&) [with _Source = std::__cxx11::basic_string<char>; _Require = path; _CharT = char]’ is deprecated: use 'path((const char8_t*)&*source)' instead [-Wdeprecated-declarations]
+   80 |     const auto relative = std::filesystem::u8path(reference);
+      |                           ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~
+In file included from <redacted-absolute-path>,
+                 from <redacted-absolute-path>,
+                 from <redacted-absolute-path>,
+                 from <redacted-absolute-path>
+<redacted-absolute-path> note: declared here
+  843 |     u8path(const _Source& __source)
+      |     ^~~~~~
+<redacted-absolute-path> In function ‘std::optional<NativeProject> LoadNativeProjectImpl(const char*, std::string&, NativeProjectSource*, NativeProjectFileAccess*, bool, const std::string*, const std::string*)’:
+<redacted-absolute-path> warning: ‘std::filesystem::__cxx11::path std::filesystem::__cxx11::u8path(const _Source&) [with _Source = const char*; _Require = path; _CharT = char]’ is deprecated: use 'path((const char8_t*)&*source)' instead [-Wdeprecated-declarations]
+ 2378 |         const auto project_path = std::filesystem::absolute(std::filesystem::u8path(input));
+      |                                                             ~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~
+<redacted-absolute-path> note: declared here
+  843 |     u8path(const _Source& __source)
+      |     ^~~~~~
+ninja: build stopped: subcommand failed.

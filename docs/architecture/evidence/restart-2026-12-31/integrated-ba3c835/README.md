@@ -26,3 +26,4 @@ generated fixture command list
 `4a34b85563185494e9eca7041f57a87e75d0b5a41ca40767b60ba803001c6a85`,
 status file
 `44ab7d5b4dbf3ea8f998904c81e4d0656b65a5a1867a611ae88097c165d36676`.
+Public compiler excerpt redacts workspace paths and normalizes trailing whitespace; raw log SHA above is retained unchanged.
