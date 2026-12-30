@@ -1,5 +1,6 @@
 // Actual unsigned native Ozz diagnostic. No Project mutation or staging API.
 #include "native_project.h"
+#include "native_project_files.h"
 #include "native_motion_json.h"
 #include "native_original_motion_guard.h"
 #include <picosha2.h>
@@ -108,14 +109,14 @@ int main(int argc,char** argv)
         const auto p=LoadNativeProject(project_path.string().c_str(),error);
         if(!p)throw std::runtime_error(error);
         Need(p->character&&p->character_locomotion&&p->character_binds_player&&p->character_pose_hz==12&&
-            p->character_runtime_sha256==review.at("runtime_sha256")&&p->character_locomotion->walk_cycle_meters==1.25F,
+            p->character_runtime_sha256==review.at("runtime_sha256").get<std::string>()&&p->character_locomotion->walk_cycle_meters==1.25F,
             "actual existing signed original V03 rig/locomotion");
         const auto& rig=*p->character;
         const auto& bind=descriptor.at("character").at("locomotion").at("move");
         const auto path=project_path.parent_path()/bind.at("path").get<std::string>();
         Need(fs::canonical(path)==path,"exact project-local old Move");
         const auto old_bytes=Read(path);
-        Need(Hash(old_bytes)==bind.at("sha256")&&Hash(old_bytes)==review.at("old_move_sha256")&&
+        Need(Hash(old_bytes)==bind.at("sha256").get<std::string>()&&Hash(old_bytes)==review.at("old_move_sha256").get<std::string>()&&
             reference.at("old_move_sha256")==Hash(old_bytes),"old signed Move exact");
         const auto old=J::parse(old_bytes);const auto& draft=review.at("native_rotation_draft");
         // Decoder is literally identical to the production verified wrapper.

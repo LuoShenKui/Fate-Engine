@@ -1,0 +1,7 @@
+Blender 4.3.2
+Read blend: "/workspace/scratch/3ab0858d5905/fate-body-v03/proposal-replay/body-v03-private-study.blend"
+Warning: Library file, loading empty scene
+Actual DCC armature Fate_Original_KeyposeDraftRig 0.0
+Actual private source reference 1c5a9a0af2c089acc1e66fa007528de3a9731a283afe81fe2724aef5c58ac2ca 38 named joints ×33; 330 source head pairs; whole-model root max error 1.7881393432617188e-07
+
+Blender quit
