@@ -75,6 +75,10 @@ GROUPS.update({
         "HAIR_F02_SOURCE_GLB HAIR_F02_ROOT_MAP HAIR_F02_BASELINE_PROJECT HAIR_F02_V1_PROJECT HAIR_F02_V2_PROJECT "
         "HAIR_L04_SOURCE_GLB HAIR_L04_ROOT_MAP HAIR_L04_BASELINE_PROJECT HAIR_L04_V1_PROJECT HAIR_L04_V2_PROJECT "
         "HAIR_L04_PRIOR_BASELINE_DUMP HAIR_L04_PRIOR_V1_DUMP HAIR_L04_PRIOR_V2_DUMP"),
+    "primary-character-revision": (
+        "vulkan_primary_character_revision_ui", "primary_character_revision_test primary_character_revision_ui_test",
+        "PRIMARY_REVISION_UI_BASELINE PRIMARY_REVISION_UI_CANDIDATE"),
+    "reviewed-rolling-sole": ("reviewed_rolling_sole_verifier", "room player", "REVIEWED_PIVOT_PROJECT"),
     "skin-known-rejections": ("original_skin_geometry_known_rejections",
                               "original_skin_pose_dump",
                               "ORIGINAL_SKIN_BASELINE ORIGINAL_SKIN_V1 ORIGINAL_SKIN_V2"),
@@ -243,7 +247,9 @@ def main():
     result = {"commit": args.commit, "tree": args.tree, "groups": groups,
               "selected_tests": tests, "targets": targets, "fixtures_before": before,
               "direct_diagnostics_selected": (["L04-baseline", "L04-v1", "L04-v2"] if "hair-l04-pose-audit" in groups else []) +
-                                             (["F02-baseline", "F02-v1", "F02-v2"] if "hair-f02-pose-audit" in groups else []),
+                                             (["F02-baseline", "F02-v1", "F02-v2"] if "hair-f02-pose-audit" in groups else []) +
+                                             (["primary-character-revision-CPU"] if "primary-character-revision" in groups else []) +
+                                             (["reviewed-rolling-old-Move-classified"] if "reviewed-rolling-sole" in groups else []),
               "jobs": args.jobs, "test_jobs": args.test_jobs, "configure_only": args.configure_only,
               "commands": [], "outcome": "incomplete"}
     def write_receipt():
@@ -303,6 +309,8 @@ def main():
             fixture_flags += ["-DFATE_NATIVE_TEST_PRESENTED_BODY_GATE=OFF"]
         fixture_flags += ["-DFATE_NATIVE_BUILD_L04_HAIR_POSE_AUDIT=ON" if {"hair-l04-pose-audit", "hair-f02-pose-audit"} & set(groups)
                           else "-DFATE_NATIVE_BUILD_L04_HAIR_POSE_AUDIT=OFF"]
+        fixture_flags += ["-DFATE_NATIVE_BUILD_PRIMARY_CHARACTER_REVISION_TEST=ON" if "primary-character-revision" in groups
+                          else "-DFATE_NATIVE_BUILD_PRIMARY_CHARACTER_REVISION_TEST=OFF"]
         code = run("configure", ["cmake", "-S", str(source / "native"), "-B", str(build),
                                   "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON", "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
                                   "-DFATE_NATIVE_TEST_VULKAN_OFFSCREEN=ON", *fixture_flags])
@@ -361,8 +369,29 @@ def main():
             result["player_symbol_boundary"] = "passed"
         write_receipt()
 
+        pre_ctest_code = 0
+        if "primary-character-revision" in groups:
+            # Stage an isolated writable clone; never directly mutate either
+            # explicit original Project. The negative peer/Brick/policy tests
+            # intentionally modify only the fresh clone.
+            clone = receipt / "primary-revision-clone"
+            rc = run("primary-revision-stage", [sys.executable, "-B",
+                str(source / "native/tests/stage_primary_character_revision_test.py"),
+                str(supplied["PRIMARY_REVISION_UI_BASELINE"]), str(supplied["PRIMARY_REVISION_UI_CANDIDATE"]), str(clone)])
+            primary = {"stage_exit": rc}
+            pre_ctest_code = rc or pre_ctest_code
+            if rc == 0:
+                primary["clone_before"] = directory_manifest(clone)
+                rc = run("primary-revision-cpu", [str(build / "fate_native_primary_character_revision_test"),
+                        str(clone / supplied["PRIMARY_REVISION_UI_BASELINE"].name),
+                        "reviewed-character-revision/character.asset.json"])
+                primary["native_exit"] = rc
+                primary["clone_after"] = directory_manifest(clone)
+                pre_ctest_code = rc or pre_ctest_code
+            result["primary_revision_direct"] = primary
+            write_receipt()
         statuses = {}
-        code = 0
+        code = pre_ctest_code
         if tests:
             junit = receipt / "ctest-junit.xml"
             code = run("ctest", ["ctest", "--test-dir", str(build), "--tests-from-file", str(selected_file),
@@ -389,11 +418,42 @@ def main():
             result["ctest_status"] = statuses
             result["ctest_counts"] = dict(collections.Counter(statuses.values()))
             result["ctest_exit"] = code
+            code = code or pre_ctest_code
         else:
             result["ctest_status"] = {}
             result["ctest_counts"] = {}
             result["ctest_exit"] = None
 
+        if "reviewed-rolling-sole" in groups:
+            # Independent classified old-Move runtime diagnostic: it is not
+            # a green CTest. Exit 1 is measured contact rejection; exit 2 is
+            # structural/native failure. Keep the evidence and propagate rc.
+            staged = receipt / "reviewed-rolling-staged"
+            rc = run("reviewed-rolling-stage", [sys.executable, "-B",
+                     str(source / "native/tests/stage_reviewed_rolling_sole_diagnostic.py"),
+                     str(supplied["REVIEWED_PIVOT_PROJECT"]), str(staged)])
+            rolling = {"stage_exit": rc}
+            code = rc or code
+            if rc == 0:
+                out = receipt / "reviewed-rolling-execution"
+                rc = run("reviewed-rolling-execution", [sys.executable, "-B",
+                    str(source / "native/tests/run_reviewed_rolling_sole_diagnostic.py"),
+                    str(build / "fate_native_room"), str(build / "fate_native_player"),
+                    str(staged), str(receipt / "reviewed-rolling-stage.log"), str(out),
+                    "--editor-sha256", artifacts["fate_native_room"],
+                    "--player-sha256", artifacts["fate_native_player"],
+                    "--kernel-sha256", artifacts["fate_world_kernel"]])
+                rolling["execution_exit"] = rc
+                code = rc or code
+                classified = out / "execution-receipt.json"
+                if classified.is_file():
+                    rolling["classified_receipt_sha256"] = sha(classified)
+                    rolling["classified_result"] = json.loads(classified.read_text())
+                else:
+                    rolling["classified_result"] = None
+                    code = code or 2
+            result["reviewed_rolling_sole_direct"] = rolling
+            write_receipt()
         if args.rust:
             env["CARGO_TARGET_DIR"] = str(ws / "rust-test")
             rust = ["cargo", "test", "--locked", "--offline", "--manifest-path",

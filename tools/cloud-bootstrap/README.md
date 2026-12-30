@@ -242,3 +242,44 @@ Project-directory manifests) and six direct variant selections were
 recorded before building. This configuration step is not a test or
 artistic acceptance result; retain the completed run's separate final
 receipt.
+
+At exact d43e777 (tree `0861b9cfb32f5aa71ed349d15fb7e02384f3cd0d`),
+the previous 57 selected CTests can be extended with:
+
+```bash
+--group primary-character-revision --group reviewed-rolling-sole \
+--fixture PRIMARY_REVISION_UI_BASELINE="$PRIVATE_V03_PHYSICAL" \
+--fixture PRIMARY_REVISION_UI_CANDIDATE="$PRIVATE_F02_PHYSICAL"
+```
+
+Retain the prior explicitly selected reviewed-support-pivot group and
+`REVIEWED_PIVOT_PROJECT` actual signed V03 baseline. The new
+`primary-character-revision` group enables and builds the private native
+CPU transaction target and the registered actual SDL/Vulkan revision UI
+CTest. Before CTest, the CPU helper stages a completely new writable
+diagnostic clone from the two separately signed original Cooked Projects;
+only its cloned negative peer/owner/Brick/policy fixtures may be mutated.
+The actual CPU transaction exit and full before/after clone inventories
+are recorded separately. The original Projects remain independently
+fingerprinted and must not change. CPU failure is propagated without
+preventing the selected registered CTest checks.
+
+The new `reviewed-rolling-sole` group selects the independent synthetic
+sole verifier CTest, then after registered CTest executes the actual
+old-Move reviewed diagnostic with exact linked editor/player/kernel
+hashes. The staging helper creates a new isolated Project with only
+the signed reviewed support descriptors and known stale-Move negative.
+The actual direct trace script preserves both complete and rejected
+native results, and separately classifies structural and strict contact
+acceptance. Exit 1 means completed contact measurement was rejected;
+exit 2 means structural/runtime/negative/shipping failure. Neither is
+converted into an artificial green result, nor counted as an extra CTest.
+The old Move remains unapproved even if a strict diagnostic passes.
+Prior L04/F02 direct audits remain in the selection.
+
+Actual d43e777 configure initiation selected 59/226 CTests (167
+unselected), generated 42 explicit build targets, verified all12 locked
+dependency source checkouts, and recorded 39 explicit input fingerprints
+including23 whole isolated Project directories. No selected test or
+target was missing at configure. This initiation is not a claim that
+the build or new native tests passed; retain the final actual receipt.
