@@ -452,6 +452,7 @@ public:
     bool SetPlayerSpawn(const std::array<float,3>& position);
     bool MoveSelected(const std::array<float, 3>& position);
     bool AddDoor(const std::array<float, 3>& position);
+    bool SetSelectedDoorInstanceId(std::string id,std::string& error);
     // Explicit signed package installation adopts an immutable lock revision;
     // instance edits below are ordinary unsaved Recipe history commands.
     std::optional<NativeEditSession> InstallTriggerZoneBrick(std::string& error,
@@ -522,13 +523,13 @@ private:
         StepTemplate original_step;
         std::size_t step;
     };
-    struct TriggerEdit
+    struct BrickEdit
     {
         std::size_t step;
         ProjectBrick before,after;
         StepTemplate before_template,after_template;
     };
-    std::optional<NativeProject> ValidateTriggerSteps(
+    std::optional<NativeProject> ValidateBrickSteps(
         const std::vector<StepTemplate>& templates,const std::vector<std::array<float,3>>& positions,
         std::string& error) const;
     using LightDirection = std::optional<std::array<float,3>>;
@@ -578,7 +579,7 @@ private:
     };
     struct SpawnFacingEdit { std::optional<float> before,after; };
     struct FollowCameraEdit { std::optional<FollowCameraSettings> before,after; };
-    using Change = std::variant<Move,Append,Remove,TriggerEdit,ActorLight,FaceKeyEdit,SceneLight,SceneShadowEdit,SceneWindEdit,StaticEdit,SpawnEdit,FollowCameraEdit,SpawnFacingEdit>;
+    using Change = std::variant<Move,Append,Remove,BrickEdit,ActorLight,FaceKeyEdit,SceneLight,SceneShadowEdit,SceneWindEdit,StaticEdit,SpawnEdit,FollowCameraEdit,SpawnFacingEdit>;
     bool RecordStaticEdit(StaticEdit change,std::string& error);
     bool ApplyStaticEdit(const StaticEdit& change,bool backwards,std::string& error);
     std::optional<NativeProject> ValidateStaticPlacement(

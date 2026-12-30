@@ -21,10 +21,12 @@ Doors but are not eligible targets; no ordinal guessing or silent ID rewrite.
 All explicit Brick IDs must be unique. Source must be a signed TriggerZone,
 target a signed Door, one action per edge, at most 128 links. Unsupported
 actions, unknown endpoints, wrong types and any reverse/cyclic links are
-rejected. The native Trigger Inspector can select explicit existing Door IDs.
-The normal Apply/Undo/Redo/Save uses the same verified Recipe loader and atomic
-save; no changes are made to either Brick manifest. Door IDs are presently
-authored through the Recipe, not a separate GUI identity editor.
+rejected. The native Door Inspector can explicitly assign an anonymous Door's ID and
+rename an unreferenced identified Door. Referenced IDs cannot be renamed until
+the author removes their TriggerZone links. No ID is auto-assigned on open.
+The native Trigger Inspector selects those explicit existing Door IDs.
+Normal Apply/Undo/Redo/Save uses the same verified Recipe loader and atomic
+save; no changes are made to either Brick manifest.
 
 The Rust world config receives the resolved Door index, stable ID and exact
 interaction center (closed hinge plus half width). The kernel samples actual

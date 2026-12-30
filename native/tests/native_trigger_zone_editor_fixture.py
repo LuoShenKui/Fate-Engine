@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix="fate-trigger-editor-") as name:
     if actions or actions_ui:
         recipe=fixtures/"navigation.recipe.json"
         authored=json.loads(recipe.read_text())
-        authored["steps"].append({"brick":"door","instance_id":"side_door","position_meters":[5.7,0,1.35],"params":{"locked":False}})
+        authored["steps"].append({"brick":"door","position_meters":[5.7,0,1.35],"params":{"locked":False}})
         recipe.write_text(json.dumps(authored))
         player=test.with_name("fate_native_player"+test.suffix)
         kernel=test.with_name("fate_world_kernel"+test.suffix)

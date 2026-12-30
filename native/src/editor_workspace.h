@@ -108,6 +108,15 @@ private:
         std::optional<ProjectBrick> committed;
     };
     TriggerDraft trigger_draft_;
+    struct DoorIdDraft
+    {
+        std::optional<std::size_t> step;
+        std::string committed;
+        std::array<char,65> value{};
+    };
+    DoorIdDraft door_id_draft_;
+    void DrawDoorIdentityInspector(std::size_t step);
+
     void DrawInspector();
     void ConfigureWorkspaceDock(unsigned int dock);
     bool dock_initialized_=false;

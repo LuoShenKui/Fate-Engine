@@ -18,3 +18,8 @@ regression source compiled with actual CMake syntax flags, raw log SHA256
 \`c07942db485a2754b8099edb684bbf532ae2c5add2c9595ef2f2ce835d434def\`.
 These actual test drivers are not yet executed; native link and runtime
 acceptance remain pending the exact next integrated candidate.
+
+Bounded explicit Door ID Inspector source and updated CPU/SDL driver passed
+actual configured syntax (raw log SHA256
+\`4aa9f4e3a6128f2b0dad6212f9b6ab6a4b084ebf3cb9ffcea0871c6b1258a931\`).
+Actual link/run of the new action and Door identity paths remains pending.

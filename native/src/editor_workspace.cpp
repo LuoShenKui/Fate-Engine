@@ -397,6 +397,7 @@ void EditorWorkspace::AdoptPreparedProject(NativeEditSession next,std::unique_pt
     static_selection_.clear();
     additional_selection_.clear();
     trigger_draft_={};
+    door_id_draft_={};
     additional_character_draft_={};
     additional_remove_error_.clear();
     additional_support_actor_.clear();
@@ -4627,7 +4628,7 @@ void EditorWorkspace::DrawSceneHierarchy()
             if (ImGui::Selectable(name.c_str(),static_selection_.empty() && edit_.SelectedStep()==step) &&
                 edit_.SelectStep(step))
             {
-                trigger_draft_={};
+                trigger_draft_={};door_id_draft_={};
                 additional_selection_.clear();
                 static_selection_.clear();
                 draft_=project.bricks[step].position;
@@ -4709,6 +4710,32 @@ void EditorWorkspace::DrawSceneHierarchy()
         ImGui::EndDisabled();
     }
     ImGui::End();
+}
+
+void EditorWorkspace::DrawDoorIdentityInspector(std::size_t step)
+{
+    const auto& id=edit_.Project().bricks[step].door_instance_id;
+    auto& draft=door_id_draft_;
+    const auto reset=[&] {
+        draft={};draft.step=step;draft.committed=id;
+        std::copy(id.begin(),id.end(),draft.value.begin());
+    };
+    if(draft.step!=step||draft.committed!=id)reset();
+    ImGui::SeparatorText("Door identity");
+    ImGui::TextWrapped(id.empty()?"Anonymous Door. Assign an explicit ID to use it as a TriggerZone target.":
+        "Stable Door ID. Remove TriggerZone references before renaming.");
+    ImGui::InputText("Door ID",draft.value.data(),draft.value.size());
+    if(ImGui::Button("Apply Door ID"))
+    {
+        std::string error;
+        if(edit_.SetSelectedDoorInstanceId(draft.value.data(),error))
+        {
+            draft={};status_="Door ID applied. Use Undo or Save.";return;
+        }
+        status_=std::move(error);
+    }
+    ImGui::SameLine();
+    if(ImGui::Button("Revert Door ID"))reset();
 }
 
 void EditorWorkspace::DrawInspector()
@@ -5036,7 +5063,12 @@ void EditorWorkspace::DrawInspector()
         else
         {
             if (!static_selection_.empty()) static_selection_.clear();
-            if (edit_.SelectedStep()) ImGui::TextDisabled("Door: use the scene's transform controls.");
+            if (const auto step=edit_.SelectedStep();step&&*step<project.bricks.size()&&project.bricks[*step].locked)
+            {
+                DrawDoorIdentityInspector(*step);
+                ImGui::TextDisabled("Door: use the scene's transform controls.");
+                if(!status_.empty())ImGui::TextWrapped("%s",status_.c_str());
+            }
             else ImGui::TextDisabled("Select an instance in the hierarchy or viewport.");
         }
         ImGui::EndDisabled();

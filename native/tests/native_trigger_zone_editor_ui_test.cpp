@@ -17,11 +17,12 @@ bool CheckUi(const char* path,const char* root,const char* destination,bool boun
     auto edit=NativeEditSession::Open(path,error);
     const std::size_t base_count=bound?2:1;
     Require(edit&&edit->Project().bricks.size()==base_count&&
-        (!bound||edit->Project().bricks[1].door_instance_id=="side_door"),"door-only editor project");
+        (!bound||edit->Project().bricks[1].door_instance_id.empty()),"anonymous door-only editor project");
     const auto old_project=ReadNativeSourceFile(path);
     const auto recipe=std::filesystem::path(path).parent_path()/"navigation.recipe.json";
     const auto lock=std::filesystem::path(path).parent_path()/"navigation.brick.lock.json";
-    const auto old_recipe=ReadNativeSourceFile(recipe),old_lock=ReadNativeSourceFile(lock);
+    auto old_recipe=ReadNativeSourceFile(recipe);
+    const auto old_lock=ReadNativeSourceFile(lock);
     ImGui::CreateContext();
     try
     {
@@ -74,6 +75,20 @@ bool CheckUi(const char* path,const char* root,const char* destination,bool boun
             Require(click_item("Scene Hierarchy","Install TriggerZone Brick")&&draw(),"actual install click");
             Require(ReadNativeSourceFile(path)!=old_project&&ReadNativeSourceFile(lock)==old_lock&&
                 ReadNativeSourceFile(recipe)==old_recipe&&!edit->IsDirty(),"installed exact lock revision only");
+            if(bound)
+            {
+                Require(click_item("Scene Hierarchy","Door Brick · step 2")&&draw(),"actual select anonymous Door");
+                Require(click_item("Inspector","Door ID",.25F),"actual Door ID field");
+                SDL_Event id{};id.type=SDL_EVENT_TEXT_INPUT;id.text.windowID=1;id.text.text="side_door";
+                Require(QueueEditorInput(id,1)&&draw()&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==old_recipe,"typing ID is draft");
+                Require(click_item("Inspector","Apply Door ID")&&draw()&&edit->IsDirty()&&
+                    edit->Project().bricks[1].door_instance_id=="side_door"&&ReadNativeSourceFile(recipe)==old_recipe,"actual ID Apply");
+                Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&!edit->IsDirty()&&edit->Project().bricks[1].door_instance_id.empty(),"SDL identity undo");
+                Require(key(SDLK_Y,SDL_SCANCODE_Y,SDL_KMOD_CTRL)&&edit->IsDirty()&&edit->Project().bricks[1].door_instance_id=="side_door","SDL identity redo");
+                Require(key(SDLK_S,SDL_SCANCODE_S,SDL_KMOD_CTRL)&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)!=old_recipe&&
+                    ReadNativeSourceFile(lock)==old_lock,"SDL save ID only");
+                old_recipe=ReadNativeSourceFile(recipe);
+            }
             Require(click_item("Scene Hierarchy","Add TriggerZone")&&draw(),"actual add draft click");
             Require(edit->Project().bricks.size()==base_count&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==old_recipe,"add draft wrote");
             Require(click_item("Inspector","Trigger ID",.25F),"actual ID field");

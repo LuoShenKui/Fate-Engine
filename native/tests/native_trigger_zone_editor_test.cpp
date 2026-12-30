@@ -22,15 +22,33 @@ int main(int argc,char** argv)
         if(argc==3&&std::string_view(argv[2])=="--actions")
         {
             std::string error;auto edit=NativeEditSession::Open(argv[1],error);
-            Require(edit&&edit->Project().bricks.size()==2&&edit->Project().bricks[1].door_instance_id=="side_door","explicit stable Door ID");
+            Require(edit&&edit->Project().bricks.size()==2&&edit->Project().bricks[0].door_instance_id.empty()&&
+                edit->Project().bricks[1].door_instance_id.empty(),"opening does not assign anonymous IDs");
             auto installed=edit->InstallTriggerZoneBrick(error);Require(bool(installed),"install TriggerZone");
             edit=std::move(installed);
             const fs::path recipe=fs::path(argv[1]).parent_path()/"navigation.recipe.json";
+            const auto anonymous=ReadNativeSourceFile(recipe);
+            Require(edit->SelectStep(1),"select anonymous side Door");
+            for(const auto& bad:std::array<std::string,4>{"","Bad_ID","bad id",std::string(65,'x')})
+                Require(!edit->SetSelectedDoorInstanceId(bad,error)&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==anonymous,"invalid ID no write");
+            Require(edit->SetSelectedDoorInstanceId("temporary_door",error)&&edit->IsDirty()&&ReadNativeSourceFile(recipe)==anonymous,"ID draft only");
+            Require(edit->Undo()&&!edit->IsDirty()&&edit->Project().bricks[1].door_instance_id.empty(),"undo to anonymous");
+            Require(edit->Redo()&&edit->Project().bricks[1].door_instance_id=="temporary_door","redo identity");
+            Require(edit->SetSelectedDoorInstanceId("side_door",error),"unreferenced rename");
+            Require(edit->SelectStep(0)&&!edit->SetSelectedDoorInstanceId("side_door",error)&&edit->Project().bricks[0].door_instance_id.empty(),"duplicate Door ID");
+            Require(edit->Save(error)&&!edit->IsDirty(),"save explicit Door ID");
             const auto prior=ReadNativeSourceFile(recipe);
+            auto expected=json::parse(anonymous);expected["steps"][1]["instance_id"]="side_door";
+            Require(json::parse(prior)==expected,"only explicit Door ID changed");
+            auto id_cold=NativeEditSession::Open(argv[1],error);
+            Require(id_cold&&id_cold->Project().bricks[0].door_instance_id.empty()&&
+                id_cold->Project().bricks[1].door_instance_id=="side_door","cold explicit identity; primary remains anonymous");
             NativeTriggerZone zone{"zone_ui",{.5F,1.F,.45F},true};
             const std::array<float,3> center{5.25F,.5F,1.35F};
             Require(edit->AddTriggerZone(zone,center,error)&&edit->Save(error),"save unbound zone");
             const auto unbound=ReadNativeSourceFile(recipe);
+            Require(edit->SelectStep(1)&&!edit->SetSelectedDoorInstanceId("zone_ui",error)&&!edit->IsDirty()&&
+                ReadNativeSourceFile(recipe)==unbound&&edit->SelectStep(2),"duplicate trigger ID rejected");
             zone.enter_door="missing";
             Require(!edit->ConfigureSelectedTriggerZone(zone,center,error)&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==unbound,"missing target no write");
             zone.enter_door="side_door";zone.leave_door="side_door";
@@ -39,6 +57,8 @@ int main(int argc,char** argv)
             Require(edit->Redo()&&edit->IsDirty()&&edit->Project().bricks[2].trigger_zone->leave_door=="side_door","link-only redo");
             Require(edit->Save(error)&&!edit->IsDirty(),"atomic link save");
             const auto saved=ReadNativeSourceFile(recipe);
+            Require(edit->SelectStep(1)&&!edit->SetSelectedDoorInstanceId("break_reference",error)&&
+                !edit->IsDirty()&&ReadNativeSourceFile(recipe)==saved,"referenced Door rename rejected without writes");
             auto valid=json::parse(saved);
             Require(valid.at("steps").at(0)==json::parse(prior).at("steps").at(0)&&
                 valid.at("steps").at(1)==json::parse(prior).at("steps").at(1),"door templates unchanged");
@@ -60,7 +80,7 @@ int main(int argc,char** argv)
             }
             Write(recipe,saved);
             Require(bool(NativeEditSession::Open(argv[1],error)),"restored valid graph");
-            std::cout<<"Explicit stable Door binding, link-only Apply/Undo/Redo, signed Save and cold reopen, five invalid graph rejections PASS\n";
+            std::cout<<"Explicit Door ID draft/rename/Undo/Redo with no-write duplicate and referenced rejection, stable Door binding, link-only Apply/Undo/Redo, signed Save and cold reopen, five invalid graph rejections PASS\n";
             return 0;
         }
         Require(argc==2,"project required");

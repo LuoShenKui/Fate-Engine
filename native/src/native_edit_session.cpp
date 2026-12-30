@@ -499,7 +499,7 @@ bool NativeEditSession::Undo(std::string* error)
         step_templates_.insert(step_templates_.begin()+remove->step,remove->original_step);
         selected_=remove->step;
     }
-    else if (const auto* trigger=std::get_if<TriggerEdit>(&change))
+    else if (const auto* trigger=std::get_if<BrickEdit>(&change))
     {
         if(trigger->step>=project_.bricks.size()||step_templates_.size()!=project_.bricks.size())return false;
         project_.bricks[trigger->step]=trigger->before;
@@ -557,7 +557,7 @@ bool NativeEditSession::Redo(std::string* error)
         if (remove->step>=project_.bricks.size() || step_templates_.size()!=project_.bricks.size()) return false;
         EraseBrickStep(remove->step);
     }
-    else if (const auto* trigger=std::get_if<TriggerEdit>(&change))
+    else if (const auto* trigger=std::get_if<BrickEdit>(&change))
     {
         if(trigger->step>=project_.bricks.size()||step_templates_.size()!=project_.bricks.size())return false;
         project_.bricks[trigger->step]=trigger->after;

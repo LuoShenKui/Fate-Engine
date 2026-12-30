@@ -3926,17 +3926,17 @@ nlohmann::ordered_json TriggerRecipeStep(const NativeTriggerZone& zone,const std
 }
 }
 
-std::optional<NativeProject> NativeEditSession::ValidateTriggerSteps(
+std::optional<NativeProject> NativeEditSession::ValidateBrickSteps(
     const std::vector<StepTemplate>& templates,const std::vector<std::array<float,3>>& positions,
     std::string& error) const
 {
     try
     {
-        if(!source_||project_.empty_scene||!project_.player_spawn||templates.size()!=positions.size())
-            throw std::runtime_error("TriggerZone requires a saved scene and player spawn.");
+        if(!source_||project_.empty_scene||templates.size()!=positions.size())
+            throw std::runtime_error("Brick draft requires a saved scene and consistent Recipe history.");
         if(ReadNativeSourceFile(source_->project_path)!=source_->project_bytes||
             ReadNativeSourceFile(source_->recipe_path)!=source_->recipe_bytes)
-            throw std::runtime_error("Project or Recipe changed on disk; reopen before editing triggers.");
+            throw std::runtime_error("Project or Recipe changed on disk; reopen before editing Bricks.");
         auto recipe=nlohmann::ordered_json::parse(source_->recipe_bytes);
         recipe["steps"]=nlohmann::ordered_json::array();
         for(std::size_t i=0;i<templates.size();++i)
@@ -3947,13 +3947,46 @@ std::optional<NativeProject> NativeEditSession::ValidateTriggerSteps(
             recipe["steps"].push_back(std::move(entry));
         }
         WriteTriggerEventLinks(recipe,templates);
-        recipe["player_spawn_meters"]=*project_.player_spawn;
+        if(project_.player_spawn)recipe["player_spawn_meters"]=*project_.player_spawn;
         auto validated=ValidateNativeProjectRecipe(*source_,recipe.dump(),error);
         if(validated&&validated->scene_runtime_sha256!=project_.scene_runtime_sha256)
-            throw std::runtime_error("Environment changed on disk; reopen before editing triggers.");
+            throw std::runtime_error("Environment changed on disk; reopen before editing Bricks.");
         return validated;
     }
     catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+
+bool NativeEditSession::SetSelectedDoorInstanceId(std::string id,std::string& error)
+{
+    if(!selected_||*selected_>=project_.bricks.size()||step_templates_.size()!=project_.bricks.size()||
+        !project_.bricks[*selected_].locked||project_.bricks[*selected_].id!="fate.door.basic")
+    {error="Select a Door Brick first.";return false;}
+    if(id.empty()||id.size()>64||!std::ranges::all_of(id,[](unsigned char ch){
+        return (ch>='a'&&ch<='z')||(ch>='0'&&ch<='9')||ch=='_'||ch=='-';
+    })){error="Door ID must be 1–64 lowercase ASCII letters, digits, underscores or hyphens.";return false;}
+    const auto step=*selected_;const auto& original=project_.bricks[step];
+    if(original.door_instance_id==id){error="Door ID is unchanged.";return false;}
+    if(!original.door_instance_id.empty()&&std::ranges::any_of(project_.bricks,[&](const auto& b){
+        return b.trigger_zone&&(b.trigger_zone->enter_door==original.door_instance_id||
+            b.trigger_zone->leave_door==original.door_instance_id);
+    })){error="Door ID is referenced by a TriggerZone. Remove its links before renaming.";return false;}
+    auto next=step_templates_;
+    try
+    {
+        auto entry=nlohmann::ordered_json::parse(next[step].json);
+        if(entry.contains("id")||entry.contains("entity_id"))
+            throw std::runtime_error("Door has a different legacy identity field; no automatic migration.");
+        entry["instance_id"]=id;
+        next[step].json=entry.dump();
+        std::vector<std::array<float,3>> positions;
+        for(const auto& b:project_.bricks)positions.push_back(b.position);
+        auto candidate=ValidateBrickSteps(next,positions,error);
+        if(!candidate||candidate->bricks.size()!=next.size()||candidate->bricks[step].door_instance_id!=id)return false;
+        BrickEdit change{step,original,candidate->bricks[step],step_templates_[step],std::move(next[step])};
+        project_.bricks[step]=change.after;step_templates_[step]=change.after_template;
+        undo_.push_back(std::move(change));redo_.clear();return true;
+    }
+    catch(const std::exception& ex){error=ex.what();return false;}
 }
 
 bool NativeEditSession::AddTriggerZone(const NativeTriggerZone& zone,const std::array<float,3>& position,std::string& error)
@@ -3965,7 +3998,7 @@ bool NativeEditSession::AddTriggerZone(const NativeTriggerZone& zone,const std::
     std::vector<std::array<float,3>> positions;
     for(const auto& b:project_.bricks)positions.push_back(b.position);
     positions.push_back(position);
-    auto candidate=ValidateTriggerSteps(next,positions,error);
+    auto candidate=ValidateBrickSteps(next,positions,error);
     if(!candidate||candidate->bricks.size()!=next.size()||!candidate->bricks.back().trigger_zone)return false;
     return AppendBrick(std::move(candidate->bricks.back()),std::move(authored));
 }
@@ -3984,9 +4017,9 @@ bool NativeEditSession::ConfigureSelectedTriggerZone(const NativeTriggerZone& zo
     std::vector<std::array<float,3>> positions;
     for(const auto& b:project_.bricks)positions.push_back(b.position);
     positions[step]=position;
-    auto candidate=ValidateTriggerSteps(next,positions,error);
+    auto candidate=ValidateBrickSteps(next,positions,error);
     if(!candidate||candidate->bricks.size()!=next.size()||!candidate->bricks[step].trigger_zone)return false;
-    TriggerEdit change{step,current,candidate->bricks[step],step_templates_[step],std::move(authored)};
+    BrickEdit change{step,current,candidate->bricks[step],step_templates_[step],std::move(authored)};
     project_.bricks[step]=change.after;
     step_templates_[step]=change.after_template;
     undo_.push_back(std::move(change));redo_.clear();return true;
@@ -4000,7 +4033,7 @@ bool NativeEditSession::RemoveSelectedTriggerZone(std::string& error)
     auto next=step_templates_;next.erase(next.begin()+step);
     std::vector<std::array<float,3>> positions;
     for(std::size_t i=0;i<project_.bricks.size();++i)if(i!=step)positions.push_back(project_.bricks[i].position);
-    auto candidate=ValidateTriggerSteps(next,positions,error);
+    auto candidate=ValidateBrickSteps(next,positions,error);
     if(!candidate||candidate->bricks.size()!=next.size())return false;
     undo_.push_back(Remove{project_.bricks[step],step_templates_[step],step});
     EraseBrickStep(step);redo_.clear();return true;
