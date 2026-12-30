@@ -2725,7 +2725,7 @@ int RunNativeSession(
                 }
                 if(original_hand_roots&&physics_ok)
                 {
-                    if(preview_frames!=original_hand_frames||original_hand_frames>=168)
+                    if(preview_frames<0||static_cast<unsigned>(preview_frames)!=original_hand_frames||original_hand_frames>=168)
                     {std::cerr<<"Original hand audit frame sequence mismatch.\n";physics_ok=false;return;}
                     for(unsigned side=0;side<2;++side)
                     {

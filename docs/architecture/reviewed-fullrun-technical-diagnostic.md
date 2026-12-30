@@ -98,3 +98,11 @@ Actual same-candidate oracle binary SHA
 `80834939e3d283e92c8309840aef5756015feba8c8d05496881df8cedea5ab91`;
 prior oracle receipt SHA
 `8884750334afd986424f8b7527a45d3d7e00f7f5ab91647de53706872c90e5ab`.
+
+Actual editor translation unit syntax-only check for the original
+hand recorder passed with the pinned native dependencies (pre-link
+source proof), exit0, log SHA
+`7d087c24d3889a1c633f443c028fc88da997de3c54afcfeeee0f1910f23d14c2`.
+The post-check cleanup makes the nonnegative logical frame cast explicit;
+no threshold or behavior changes. Actual linked original hand coverage
+remains a separate requirement.
