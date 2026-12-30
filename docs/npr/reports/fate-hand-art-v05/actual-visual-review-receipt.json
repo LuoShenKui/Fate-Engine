@@ -1,0 +1,25 @@
+{
+  "scope": "actual same-camera original V04b and independent artist hand shape key, neutral and selected grip close both hands, whole-body same runner key front/profile/rear; neutral-clay Blender, no native or art acceptance",
+  "source_private_sculpt_sha256": "196cddb07792a1afb9c9125812e03d78aaf6a3e77ca9017592d6c3029c1b30c8",
+  "actual_images_sha256": {
+    "original-neutral-L-close.png": "480ea32ca1749355bb047f862b92991251e43f2a6e94f5785cec0048537ce9ff",
+    "original-neutral-R-close.png": "06675dd7bf197dcea32652b7e4fc65cbad8e339bc0ae4202cc00c710df958ac2",
+    "sculpt-neutral-L-close.png": "575b436ba42fa2240e42e6d60bf91b6a786b6bec404102d577dd231b5fb93e9f",
+    "sculpt-neutral-R-close.png": "7d1d9ad2d894438a3d132e667752a1721ac4a929cf129050a5fa318a8ccad712",
+    "original-runner_grip-L-close.png": "50df7fb776cb645a099d28e35f10e76b101238fc9c3f38560ad759c1fcfd635e",
+    "original-runner_grip-R-close.png": "f640851090ee67d872086a650eb8702aaee78afa1fb687f883697612ddf58d3c",
+    "sculpt-runner_grip-L-close.png": "7c3cca0d87336eed1c4e1b64a11d3ce3212cff983150665b645f0e647f29cae9",
+    "sculpt-runner_grip-R-close.png": "19c0d49d0b7db521d3b7d3de1655df60cfafc387b3a09bd1298b84eded6de4f7",
+    "original-runner-front.png": "bc25e497a097e6b21ed6ffedfd9d6eb009feaca2992fa1babd4de7f3b6d9fec9",
+    "original-runner-profile.png": "e87ff0a948dcef6a7feefc661b9748ab2374a747fd48fe285bbbbc1bae0cde4e",
+    "original-runner-rear.png": "c2d21e3d08c5fa2a4b9c5012f4c19cfdbb8deaefc5b7f5d3539479ee488b36bb",
+    "sculpt-runner-front.png": "b60a6eedf633a88b181a65d4bf3eac6ddf7cf41778a614041053e875ef0b5926",
+    "sculpt-runner-profile.png": "cdc06228fcd832b0bd9142dca48d9055e725c7721a95feb26220c46f43db93b2",
+    "sculpt-runner-rear.png": "639339b12cf440de18eccd0a932ab8e10971c2a1adf630ba567060da84cdc632"
+  },
+  "source_unchanged": true,
+  "visual_accepted": false,
+  "actual_review_conclusion": "REJECT as substantive artistic improvement. Actual neutral close shows slight taper and narrowed corner, yet palm remains angular mannequin wedge, distal finger profile pointed/robotic, broad knuckle web and no readable nail art. Actual runner grip close subtle palm silhouette narrowing with same blocky shading; whole-body front/profile/rear visually almost indistinguishable. Original oversized angular shoulder/rigid torso apparel and head/hair art dominate. Technical DCC zero contacts pass is not artist approval. Preserve rejected shape key and do not continue tiny hand adjustments; later artist hand topology sculpt/retopo or more substantial separate body/shoulder/torso/apparel work.",
+  "artist_acceptance": "REJECTED",
+  "private_images_included": false
+}

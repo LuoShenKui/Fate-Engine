@@ -1,0 +1,68 @@
+{
+  "scope": "actual independent source-only HandArt-v05 replay from separately rebuilt V04b source, corrected metadata only, exact sculpt recipe and all selected strict source skin/contact proof",
+  "historical_source_script_sha256": "09080253e6358dd4820d1f20c82451468ad15937590ff6a76e6c9edf588e1c50",
+  "corrected_source_script_sha256": "8a11fdf10fbb56aac2378419a66411681a65a57cf99f36326e5ab7bfe203c516",
+  "historical_source_private_sha256": "ee819bdb2932eb1601051ec7acb2075b14f5498931cabb2c80a577ab02b294fb",
+  "replay_source_private_sha256": "82b598675a354504b984d8f45db060023ce592365d2966fa88f123156b4b1aca",
+  "source_stream_digests_exact": true,
+  "first_recipe_sha256": "f659584df18f71401c9ef51b75e84a3357fe8aad69d77b391ea54f83e3da506d",
+  "replay_recipe_sha256": "f659584df18f71401c9ef51b75e84a3357fe8aad69d77b391ea54f83e3da506d",
+  "recipe_byte_exact": true,
+  "strict_selected66_neutral_morph_both_runs": true,
+  "protected_thumb_socket_and_IP_support_unchanged": true,
+  "corrected_receipt_actual_vertex_scope": {
+    "L": {
+      "width_axis_hand": [
+        0.8714745044708252,
+        0.0,
+        0.49044087529182434
+      ],
+      "palmar_normal_hand": [
+        -0.49044087529182434,
+        0.0,
+        0.8714745044708252
+      ],
+      "affected_vertex_counts": {
+        "palm_wrist_rounding_and_pad": 104,
+        "digit_shaft_taper": 118,
+        "dorsal_nailbed": 2
+      },
+      "max_delta_m": {
+        "palm_wrist_rounding_and_pad": 0.0074331541962233336,
+        "digit_shaft_taper": 0.000363883743454443,
+        "dorsal_nailbed": 7.319940140630658e-05
+      },
+      "thumb_socket_and_IP_support_not_displaced": true,
+      "affected_existing_artist_knuckle_root_vertices": 22,
+      "affected_existing_wrist_ring_vertices": 16
+    },
+    "R": {
+      "width_axis_hand": [
+        -0.8714745044708252,
+        0.0,
+        0.49044087529182434
+      ],
+      "palmar_normal_hand": [
+        0.49044087529182434,
+        -0.0,
+        0.8714745044708252
+      ],
+      "affected_vertex_counts": {
+        "palm_wrist_rounding_and_pad": 104,
+        "digit_shaft_taper": 118,
+        "dorsal_nailbed": 2
+      },
+      "max_delta_m": {
+        "palm_wrist_rounding_and_pad": 0.0074331541962233336,
+        "digit_shaft_taper": 0.000363883743454443,
+        "dorsal_nailbed": 7.319940140630658e-05
+      },
+      "thumb_socket_and_IP_support_not_displaced": true,
+      "affected_existing_artist_knuckle_root_vertices": 22,
+      "affected_existing_wrist_ring_vertices": 16
+    }
+  },
+  "historical_receipt_preserved": true,
+  "native_admitted": false,
+  "visual_accepted": false
+}

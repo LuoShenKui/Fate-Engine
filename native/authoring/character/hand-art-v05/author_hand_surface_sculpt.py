@@ -82,7 +82,7 @@ for side in ('L','R'):
     if nailmask>.15:nail_groups[side].setdefault(digit,[]).append(i);tag='dorsal_nailbed'
   if dworld.length>1e-8:
    assert dworld.length<.009,'Unexpected large sculpt delta';delta[i]=list(dworld);shape.data[i].co=v+dworld;count[tag]+=1;maxd[tag]=max(maxd[tag],dworld.length)
- rec[side]={'width_axis_hand':list(W),'palmar_normal_hand':list(N),'affected_vertex_counts':dict(count),'max_delta_m':dict(maxd),'palm_root_and_thumb_socket_not_displaced':True}
+ rec[side]={'width_axis_hand':list(W),'palmar_normal_hand':list(N),'affected_vertex_counts':dict(count),'max_delta_m':dict(maxd),'thumb_socket_and_IP_support_not_displaced':True,'affected_existing_artist_knuckle_root_vertices':sum(1 for i in delta if 'SEM_PalmFingerRoot.'+side in ow[i]),'affected_existing_wrist_ring_vertices':sum(1 for i in delta if 'SEM_WristRing.'+side in ow[i])}
 # Nail guide uses actual source face IDs and vertex membership, no new mesh
 # islands/material roles or source texture. Artist can paint guide later.
 for side,groups in nail_groups.items():
