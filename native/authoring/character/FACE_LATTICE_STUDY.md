@@ -102,3 +102,41 @@ anatomy study rather than forcing this attached cap to move.
 
 A02 is an explicit separate cage revision, not accepted yet. Actual
 Blender bake, 243 original strict audit and native visual still pending.
+
+### A02 actual original v3 full 243-case contact pass
+
+Actual Blender A02 bake independently executed with the exact protected
+lower-cap requirement: 321 original source head POSITION/NORMAL and
+all original genuine morph row values are byte-equivalent, while all
+38 nonface mesh primitives are unchanged. Original true v3 binding,
+UV/skin/rig/IBMs/material/image and binary prefix remain exact. Actual
+artist editable lattice max displacement 8.273mm, min Jacobian .68694;
+maximum independently evaluated editable Basis error .361μm and real
+morph endpoint error .477μm.
+
+All 243 actual source identity/smile/blink pose combinations passed:
+zero new nonboundary triangle contacts, including unchanged original
+head↔neck attachment (previous A01 failure), zero new nonadjacent self,
+zero orientation or area failure; min ratio .690639 / orientation
+.690497. Existing strict native historical eyelid coverage/depth gate
+passes unmodified with L .559mm / R .564mm minimum clearance and
+max coverage error 2.53e-6 (<1e-4 original tolerance).
+
+- Actual A02 canonical GLB SHA `16cf572ff5672c0c81ec835f8e9d75a19b57670efdbe71b940265b00b6d37302`
+- Actual A02 editable Blender SHA `251057f877cbedb46542a2bd80109ccd66d49a8ab13d63e428556fd8d83b12b3`
+- Actual bake receipt SHA `e454ef4ca3cdd8295f2314d6053921722451ff4cd69e7cc1338d9d51547bde2a`
+- Actual independent full contact receipt SHA `d35aa8d3ab81263a15dd84c1721c031001261425b6e0a27932053de1f9567a75`
+
+This is a strict source-geometry/true-expression contact pass, not
+visual or production art acceptance. Actual unoccluded DCC source vs
+artist front/45°/profile review tool preserves the same imported original
+scene, toggles the three actual editable lattice modifiers, keeps neutral
+pose and camera matched and deliberately hides hair/cloth for anatomy
+silhouette inspection. It requires independent full contact pass:
+
+```
+blender -b -t 1 --python review_original_v3_face_lattice.py -- "$A02" "$DCC_REVIEW"
+```
+
+Actual DCC review and any subsequent native visual acceptance remain
+separate. No signed character or default replacement.
