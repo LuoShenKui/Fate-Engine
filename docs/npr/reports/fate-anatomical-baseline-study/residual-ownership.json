@@ -1,0 +1,354 @@
+{
+  "scope": "actual evaluated residual self-overlap ownership after one widened elbow weight repair; no visual/native acceptance",
+  "source_proposal_sha256": "0ddbd43a73ac50208155247f7239cdec125728c7174e510974297bc8670986e5",
+  "nonzero_native_rows": [
+    {
+      "native_row": 0,
+      "pairs": [
+        {
+          "triangle_ids": [
+            748,
+            3930
+          ],
+          "a": {
+            "triangle_vertex_ids": [
+              374,
+              375,
+              423
+            ],
+            "dominant_deform_groups": {
+              "Fate_Spine": 0.38461539149284363,
+              "Fate_Chest": 2.095384567975998,
+              "Fate_UpperArm.R": 0.5199999809265137
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.08161289623859891,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          },
+          "b": {
+            "triangle_vertex_ids": [
+              421,
+              422,
+              1975
+            ],
+            "dominant_deform_groups": {
+              "Fate_Chest": 1.1269999742507935,
+              "Fate_UpperArm.R": 1.8729999661445618
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.043680657651263013,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          }
+        },
+        {
+          "triangle_ids": [
+            748,
+            3933
+          ],
+          "a": {
+            "triangle_vertex_ids": [
+              374,
+              375,
+              423
+            ],
+            "dominant_deform_groups": {
+              "Fate_Spine": 0.38461539149284363,
+              "Fate_Chest": 2.095384567975998,
+              "Fate_UpperArm.R": 0.5199999809265137
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.08161289623859891,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          },
+          "b": {
+            "triangle_vertex_ids": [
+              422,
+              1976,
+              1975
+            ],
+            "dominant_deform_groups": {
+              "Fate_Chest": 0.8139999806880951,
+              "Fate_UpperArm.R": 2.1859999895095825
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.05877934088114649,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "native_row": 14,
+      "pairs": [
+        {
+          "triangle_ids": [
+            748,
+            3930
+          ],
+          "a": {
+            "triangle_vertex_ids": [
+              374,
+              375,
+              423
+            ],
+            "dominant_deform_groups": {
+              "Fate_Spine": 0.38461539149284363,
+              "Fate_Chest": 2.095384567975998,
+              "Fate_UpperArm.R": 0.5199999809265137
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.08161289623859891,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          },
+          "b": {
+            "triangle_vertex_ids": [
+              421,
+              422,
+              1975
+            ],
+            "dominant_deform_groups": {
+              "Fate_Chest": 1.1269999742507935,
+              "Fate_UpperArm.R": 1.8729999661445618
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.043680657651263013,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          }
+        },
+        {
+          "triangle_ids": [
+            748,
+            3933
+          ],
+          "a": {
+            "triangle_vertex_ids": [
+              374,
+              375,
+              423
+            ],
+            "dominant_deform_groups": {
+              "Fate_Spine": 0.38461539149284363,
+              "Fate_Chest": 2.095384567975998,
+              "Fate_UpperArm.R": 0.5199999809265137
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.08161289623859891,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          },
+          "b": {
+            "triangle_vertex_ids": [
+              422,
+              1976,
+              1975
+            ],
+            "dominant_deform_groups": {
+              "Fate_Chest": 0.8139999806880951,
+              "Fate_UpperArm.R": 2.1859999895095825
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.05877934088114649,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "native_row": 15,
+      "pairs": [
+        {
+          "triangle_ids": [
+            748,
+            3930
+          ],
+          "a": {
+            "triangle_vertex_ids": [
+              374,
+              375,
+              423
+            ],
+            "dominant_deform_groups": {
+              "Fate_Spine": 0.38461539149284363,
+              "Fate_Chest": 2.095384567975998,
+              "Fate_UpperArm.R": 0.5199999809265137
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.08161289623859891,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          },
+          "b": {
+            "triangle_vertex_ids": [
+              421,
+              422,
+              1975
+            ],
+            "dominant_deform_groups": {
+              "Fate_Chest": 1.1269999742507935,
+              "Fate_UpperArm.R": 1.8729999661445618
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.043680657651263013,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          }
+        },
+        {
+          "triangle_ids": [
+            748,
+            3933
+          ],
+          "a": {
+            "triangle_vertex_ids": [
+              374,
+              375,
+              423
+            ],
+            "dominant_deform_groups": {
+              "Fate_Spine": 0.38461539149284363,
+              "Fate_Chest": 2.095384567975998,
+              "Fate_UpperArm.R": 0.5199999809265137
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.08161289623859891,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          },
+          "b": {
+            "triangle_vertex_ids": [
+              422,
+              1976,
+              1975
+            ],
+            "dominant_deform_groups": {
+              "Fate_Chest": 0.8139999806880951,
+              "Fate_UpperArm.R": 2.1859999895095825
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.05877934088114649,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "native_row": 16,
+      "pairs": [
+        {
+          "triangle_ids": [
+            748,
+            3930
+          ],
+          "a": {
+            "triangle_vertex_ids": [
+              374,
+              375,
+              423
+            ],
+            "dominant_deform_groups": {
+              "Fate_Spine": 0.38461539149284363,
+              "Fate_Chest": 2.095384567975998,
+              "Fate_UpperArm.R": 0.5199999809265137
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.08161289623859891,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          },
+          "b": {
+            "triangle_vertex_ids": [
+              421,
+              422,
+              1975
+            ],
+            "dominant_deform_groups": {
+              "Fate_Chest": 1.1269999742507935,
+              "Fate_UpperArm.R": 1.8729999661445618
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.043680657651263013,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          }
+        },
+        {
+          "triangle_ids": [
+            748,
+            3933
+          ],
+          "a": {
+            "triangle_vertex_ids": [
+              374,
+              375,
+              423
+            ],
+            "dominant_deform_groups": {
+              "Fate_Spine": 0.38461539149284363,
+              "Fate_Chest": 2.095384567975998,
+              "Fate_UpperArm.R": 0.5199999809265137
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.08161289623859891,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          },
+          "b": {
+            "triangle_vertex_ids": [
+              422,
+              1976,
+              1975
+            ],
+            "dominant_deform_groups": {
+              "Fate_Chest": 0.8139999806880951,
+              "Fate_UpperArm.R": 2.1859999895095825
+            },
+            "nearest_arm_joint": "Fate_UpperArm.R",
+            "nearest_arm_joint_distance_m": 0.05877934088114649,
+            "semantic_groups": [
+              "SEM_Chest",
+              "SEM_ShoulderRing.R"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

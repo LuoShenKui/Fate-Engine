@@ -1,0 +1,150 @@
+{
+  "scope": "actual independent rig and original published generator source diagnosis; not new model",
+  "original_joint_world_rest_axes": {
+    "Fate_UpperArm.L": {
+      "axes": [
+        [
+          0.7716906070709229,
+          -0.4736088812351227,
+          0.42448779940605164
+        ],
+        [
+          0.4736086428165436,
+          -0.017541058361530304,
+          -0.8805609941482544
+        ],
+        [
+          0.42448702454566956,
+          0.8805607557296753,
+          0.21076880395412445
+        ]
+      ],
+      "parent": "Fate_Chest"
+    },
+    "Fate_ForeArm.L": {
+      "axes": [
+        [
+          0.7651659846305847,
+          -0.4789942800998688,
+          0.43021756410598755
+        ],
+        [
+          0.4789940416812897,
+          -0.0229917224496603,
+          -0.8775172233581543
+        ],
+        [
+          0.43021678924560547,
+          0.87751704454422,
+          0.21184277534484863
+        ]
+      ],
+      "parent": "Fate_UpperArm.L"
+    },
+    "Fate_Hand.L": {
+      "axes": [
+        [
+          0.757026195526123,
+          -0.4902321696281433,
+          0.43195539712905884
+        ],
+        [
+          0.49023205041885376,
+          -0.010894077830016613,
+          -0.8715242743492126
+        ],
+        [
+          0.4319545328617096,
+          0.8715240359306335,
+          0.23208023607730865
+        ]
+      ],
+      "parent": "Fate_ForeArm.L"
+    },
+    "Fate_UpperArm.R": {
+      "axes": [
+        [
+          0.7716906070709229,
+          0.4736088812351227,
+          -0.42448779940605164
+        ],
+        [
+          -0.4736086428165436,
+          -0.017541058361530304,
+          -0.8805609941482544
+        ],
+        [
+          -0.42448702454566956,
+          0.8805607557296753,
+          0.21076880395412445
+        ]
+      ],
+      "parent": "Fate_Chest"
+    },
+    "Fate_ForeArm.R": {
+      "axes": [
+        [
+          0.7651659846305847,
+          0.4789942800998688,
+          -0.43021756410598755
+        ],
+        [
+          -0.4789940416812897,
+          -0.0229917224496603,
+          -0.8775172233581543
+        ],
+        [
+          -0.43021678924560547,
+          0.87751704454422,
+          0.21184277534484863
+        ]
+      ],
+      "parent": "Fate_UpperArm.R"
+    },
+    "Fate_Hand.R": {
+      "axes": [
+        [
+          0.757026195526123,
+          0.4902321696281433,
+          -0.43195539712905884
+        ],
+        [
+          -0.49023205041885376,
+          -0.010894077830016613,
+          -0.8715242743492126
+        ],
+        [
+          -0.4319545328617096,
+          0.8715240359306335,
+          0.23208023607730865
+        ]
+      ],
+      "parent": "Fate_ForeArm.R"
+    }
+  },
+  "original_geometry_source": "native/authoring/character/generate_fate_body.py",
+  "legacy_motion_source": "native/authoring/character/author_original_jog_clip.py",
+  "legacy_forearm_local_x_deg": "24+12*cos(2*pi*phase) both sides; positive local X rotates toward rear +Y before anatomically desired \u2212Y forward",
+  "weights_elbow_ring_50_50": true,
+  "source_adjacent_upper_ring_fraction": 0.96,
+  "source_adjacent_forearm_ring_fraction": 0.11,
+  "source_ring_radius_m": 0.03,
+  "residual_unique_triangle_pairs": [
+    [
+      748,
+      3930
+    ],
+    [
+      748,
+      3933
+    ]
+  ],
+  "residual_native_rows": [
+    0,
+    14,
+    15,
+    16
+  ],
+  "strict_zero_contact_pass": false,
+  "existing_native_identity_changed": false
+}

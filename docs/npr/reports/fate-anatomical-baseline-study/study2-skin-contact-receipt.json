@@ -1,0 +1,3223 @@
+{
+  "scope": "OFFLINE native clock B05 body actual evaluated Blender skin/BVH; no native physics, not production admission",
+  "original_glb_sha256": "f00f14308bc02bf7640dcd1cba3369457b0bbb964d5d88312bd5d15d785422f1",
+  "original_baseline_motion_sha256": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64",
+  "v2_sha256": "4b726fb6971bd463585fc131b5003bf6c5eae3abca92ddb4cb913e501fca175a",
+  "original_blend_sha256": "013d29baf715690bb26f1de9eb8f277ed723b64ed44ddd41f54fee23acc91f6e",
+  "rest_signature": "01064a0fd465ced21f5a2106e46ac29c9e07d95cfb8299b5842815865ffffdd0",
+  "triangle_count": 4964,
+  "vertex_count": 2484,
+  "protected_foot_positions_exact_every_native_key": true,
+  "native_clock_exact": true,
+  "rows": {
+    "baseline": [
+      {
+        "native_index": 0,
+        "zero_area": 0,
+        "area_ratio_min": 0.34425827013019167,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 1.801848210374337,
+        "normal_orientation_min": -0.62472721375525,
+        "normal_orientation_nonpositive": 1,
+        "arm_hand_normal_min": 0.5693625807762146,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.2500002086162567,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.21296310424804688,
+            0.2370002567768097
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 35.89819644712267,
+            "hand_fore_aft_relative_chest_m": 0.12474870681762695,
+            "wrist_axis_bend_deg": 1.0063878875923913,
+            "palm_inward_dot": -0.06561649590730667,
+            "thumbup_dot": -0.4242689311504364
+          },
+          "R": {
+            "elbow_bend_deg": 11.904434092661061,
+            "hand_fore_aft_relative_chest_m": 0.03674290329217911,
+            "wrist_axis_bend_deg": 1.0065519317224505,
+            "palm_inward_dot": -0.3216629922389984,
+            "thumbup_dot": -0.4293174743652344
+          }
+        }
+      },
+      {
+        "native_index": 1,
+        "zero_area": 0,
+        "area_ratio_min": 0.36113464024840186,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 1.7799653649648657,
+        "normal_orientation_min": -0.5964487474411726,
+        "normal_orientation_nonpositive": 1,
+        "arm_hand_normal_min": 0.6144005507230759,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.1718750298023224,
+            0.1720001995563507
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.15983980894088745,
+            0.2697393596172333
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 34.984849901995524,
+            "hand_fore_aft_relative_chest_m": 0.1567072868347168,
+            "wrist_axis_bend_deg": 1.0062906636382443,
+            "palm_inward_dot": -0.024979159235954285,
+            "thumbup_dot": -0.4229623079299927
+          },
+          "R": {
+            "elbow_bend_deg": 12.81721939777116,
+            "hand_fore_aft_relative_chest_m": 0.0020785704255104065,
+            "wrist_axis_bend_deg": 1.0061812754617065,
+            "palm_inward_dot": -0.3565978407859802,
+            "thumbup_dot": -0.43069231510162354
+          }
+        }
+      },
+      {
+        "native_index": 2,
+        "zero_area": 0,
+        "area_ratio_min": 0.3378538317887495,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 1.7365261015530273,
+        "normal_orientation_min": -0.47795744240283966,
+        "normal_orientation_nonpositive": 1,
+        "arm_hand_normal_min": 0.726104237139225,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999777674675,
+            -0.09374993294477463,
+            0.17200013995170593
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.09179680049419403,
+            0.29210442304611206
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 32.38383467068584,
+            "hand_fore_aft_relative_chest_m": 0.1777130514383316,
+            "wrist_axis_bend_deg": 1.0063878875923913,
+            "palm_inward_dot": -0.01099841296672821,
+            "thumbup_dot": -0.42218419909477234
+          },
+          "R": {
+            "elbow_bend_deg": 15.417104763252938,
+            "hand_fore_aft_relative_chest_m": -0.01999542862176895,
+            "wrist_axis_bend_deg": 1.0064456098718684,
+            "palm_inward_dot": -0.3682495057582855,
+            "thumbup_dot": -0.4314241111278534
+          }
+        }
+      },
+      {
+        "native_index": 3,
+        "zero_area": 0,
+        "area_ratio_min": 0.28550513244431575,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 1.9552219555948778,
+        "normal_orientation_min": -0.15636829659342766,
+        "normal_orientation_nonpositive": 2,
+        "arm_hand_normal_min": 0.845488153398037,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.015625029802322388,
+            0.17200011014938354
+          ],
+          "Fate_Foot.R": [
+            -0.1029999777674675,
+            0.015615999698638916,
+            0.30172184109687805
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 28.491276175012253,
+            "hand_fore_aft_relative_chest_m": 0.1849689781665802,
+            "wrist_axis_bend_deg": 1.006776689529921,
+            "palm_inward_dot": -0.025865286588668823,
+            "thumbup_dot": -0.4220540523529053
+          },
+          "R": {
+            "elbow_bend_deg": 19.308727145124628,
+            "hand_fore_aft_relative_chest_m": -0.026066437363624573,
+            "wrist_axis_bend_deg": 1.006472950848929,
+            "palm_inward_dot": -0.355770081281662,
+            "thumbup_dot": -0.4314213693141937
+          }
+        }
+      },
+      {
+        "native_index": 4,
+        "zero_area": 0,
+        "area_ratio_min": 0.21232489065231994,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.1440359700184506,
+        "normal_orientation_min": -0.5081351771950722,
+        "normal_orientation_nonpositive": 4,
+        "arm_hand_normal_min": 0.9264031797647476,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300000011920929,
+            0.062499865889549255,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.1029999703168869,
+            -0.06192117929458618,
+            0.2975705564022064
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 23.89981316889325,
+            "hand_fore_aft_relative_chest_m": 0.177079975605011,
+            "wrist_axis_bend_deg": 1.0062906636382443,
+            "palm_inward_dot": -0.06724535673856735,
+            "thumbup_dot": -0.42262592911720276
+          },
+          "R": {
+            "elbow_bend_deg": 23.899825813061273,
+            "hand_fore_aft_relative_chest_m": -0.015423320233821869,
+            "wrist_axis_bend_deg": 1.0067949109371022,
+            "palm_inward_dot": -0.32011669874191284,
+            "thumbup_dot": -0.4307076334953308
+          }
+        }
+      },
+      {
+        "native_index": 5,
+        "zero_area": 0,
+        "area_ratio_min": 0.1945101647733803,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.246352299974565,
+        "normal_orientation_min": -0.6068231835961342,
+        "normal_orientation_nonpositive": 6,
+        "arm_hand_normal_min": 0.845384519547224,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            0.140625,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.1029999703168869,
+            -0.13403326272964478,
+            0.28009137511253357
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 19.30872198103739,
+            "hand_fore_aft_relative_chest_m": 0.1544499695301056,
+            "wrist_axis_bend_deg": 1.0062906636382443,
+            "palm_inward_dot": -0.12837660312652588,
+            "thumbup_dot": -0.4238564968109131
+          },
+          "R": {
+            "elbow_bend_deg": 28.49126230415019,
+            "hand_fore_aft_relative_chest_m": 0.009926900267601013,
+            "wrist_axis_bend_deg": 1.006643055800201,
+            "palm_inward_dot": -0.2647174000740051,
+            "thumbup_dot": -0.4294084906578064
+          }
+        }
+      },
+      {
+        "native_index": 6,
+        "zero_area": 0,
+        "area_ratio_min": 0.19793851945373814,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.208785111008209,
+        "normal_orientation_min": -0.583754800260067,
+        "normal_orientation_nonpositive": 6,
+        "arm_hand_normal_min": 0.7244161665439606,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300001502037048,
+            0.21874992549419403,
+            0.17200011014938354
+          ],
+          "Fate_Foot.R": [
+            -0.1029999703168869,
+            -0.19393813610076904,
+            0.2511391341686249
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 15.417084690991548,
+            "hand_fore_aft_relative_chest_m": 0.1198107898235321,
+            "wrist_axis_bend_deg": 1.0067280974985784,
+            "palm_inward_dot": -0.19885309040546417,
+            "thumbup_dot": -0.42557886242866516
+          },
+          "R": {
+            "elbow_bend_deg": 32.383839452940315,
+            "hand_fore_aft_relative_chest_m": 0.0456487201154232,
+            "wrist_axis_bend_deg": 1.006217739508398,
+            "palm_inward_dot": -0.196599543094635,
+            "thumbup_dot": -0.427731454372406
+          }
+        }
+      },
+      {
+        "native_index": 7,
+        "zero_area": 0,
+        "area_ratio_min": 0.23595255324878162,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.0421338860247107,
+        "normal_orientation_min": -0.40111587941646576,
+        "normal_orientation_nonpositive": 1,
+        "arm_hand_normal_min": 0.6110731065273285,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300000011920929,
+            0.2443847507238388,
+            0.19736191630363464
+          ],
+          "Fate_Foot.R": [
+            -0.1029999777674675,
+            -0.23485389351844788,
+            0.2137872576713562
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 12.817231424559479,
+            "hand_fore_aft_relative_chest_m": 0.0783119723200798,
+            "wrist_axis_bend_deg": 1.0067038006034492,
+            "palm_inward_dot": -0.26676806807518005,
+            "thumbup_dot": -0.42751115560531616
+          },
+          "R": {
+            "elbow_bend_deg": 34.9848554860125,
+            "hand_fore_aft_relative_chest_m": 0.08594819903373718,
+            "wrist_axis_bend_deg": 1.0067280974985784,
+            "palm_inward_dot": -0.1262674629688263,
+            "thumbup_dot": -0.4259326457977295
+          }
+        }
+      },
+      {
+        "native_index": 8,
+        "zero_area": 0,
+        "area_ratio_min": 0.301952636245751,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 1.823565562003689,
+        "normal_orientation_min": 0.24317243695259094,
+        "normal_orientation_nonpositive": 0,
+        "arm_hand_normal_min": 0.5654105097055435,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10299999266862869,
+            0.21296310424804688,
+            0.2370002567768097
+          ],
+          "Fate_Foot.R": [
+            -0.1029999852180481,
+            -0.2500001788139343,
+            0.1720001995563507
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 11.904434092661061,
+            "hand_fore_aft_relative_chest_m": 0.03674290329217911,
+            "wrist_axis_bend_deg": 1.0065519317224505,
+            "palm_inward_dot": -0.3216629922389984,
+            "thumbup_dot": -0.4293174743652344
+          },
+          "R": {
+            "elbow_bend_deg": 35.89819644712267,
+            "hand_fore_aft_relative_chest_m": 0.12474870681762695,
+            "wrist_axis_bend_deg": 1.0063878875923913,
+            "palm_inward_dot": -0.06561649590730667,
+            "thumbup_dot": -0.4242689311504364
+          }
+        }
+      },
+      {
+        "native_index": 9,
+        "zero_area": 0,
+        "area_ratio_min": 0.3142089419271659,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 1.7965205713970365,
+        "normal_orientation_min": 0.3066183924674988,
+        "normal_orientation_nonpositive": 0,
+        "arm_hand_normal_min": 0.6110834330320358,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300000011920929,
+            0.15983974933624268,
+            0.2697393000125885
+          ],
+          "Fate_Foot.R": [
+            -0.1029999852180481,
+            -0.1718749850988388,
+            0.17200011014938354
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 12.81721939777116,
+            "hand_fore_aft_relative_chest_m": 0.0020785704255104065,
+            "wrist_axis_bend_deg": 1.0061812754617065,
+            "palm_inward_dot": -0.3565978407859802,
+            "thumbup_dot": -0.43069231510162354
+          },
+          "R": {
+            "elbow_bend_deg": 34.984849901995524,
+            "hand_fore_aft_relative_chest_m": 0.1567072868347168,
+            "wrist_axis_bend_deg": 1.0062906636382443,
+            "palm_inward_dot": -0.024979159235954285,
+            "thumbup_dot": -0.4229623079299927
+          }
+        }
+      },
+      {
+        "native_index": 10,
+        "zero_area": 0,
+        "area_ratio_min": 0.33895766699638563,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 1.7220775708427853,
+        "normal_orientation_min": -0.47004519030451775,
+        "normal_orientation_nonpositive": 1,
+        "arm_hand_normal_min": 0.7244303077459335,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10299999266862869,
+            0.09179694950580597,
+            0.29210445284843445
+          ],
+          "Fate_Foot.R": [
+            -0.1029999777674675,
+            -0.09374993294477463,
+            0.17200013995170593
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 15.417104763252938,
+            "hand_fore_aft_relative_chest_m": -0.01999542862176895,
+            "wrist_axis_bend_deg": 1.0064456098718684,
+            "palm_inward_dot": -0.3682495057582855,
+            "thumbup_dot": -0.4314241111278534
+          },
+          "R": {
+            "elbow_bend_deg": 32.38383467068584,
+            "hand_fore_aft_relative_chest_m": 0.1777130514383316,
+            "wrist_axis_bend_deg": 1.0063878875923913,
+            "palm_inward_dot": -0.01099841296672821,
+            "thumbup_dot": -0.42218419909477234
+          }
+        }
+      },
+      {
+        "native_index": 11,
+        "zero_area": 0,
+        "area_ratio_min": 0.2825222399379433,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 1.9253327474688924,
+        "normal_orientation_min": -0.7005612254142761,
+        "normal_orientation_nonpositive": 2,
+        "arm_hand_normal_min": 0.845383376814425,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            0.015615999698638916,
+            0.30172184109687805
+          ],
+          "Fate_Foot.R": [
+            -0.1029999852180481,
+            -0.015625029802322388,
+            0.17200011014938354
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 19.308727145124628,
+            "hand_fore_aft_relative_chest_m": -0.026066437363624573,
+            "wrist_axis_bend_deg": 1.006472950848929,
+            "palm_inward_dot": -0.355770081281662,
+            "thumbup_dot": -0.4314213693141937
+          },
+          "R": {
+            "elbow_bend_deg": 28.491276175012253,
+            "hand_fore_aft_relative_chest_m": 0.1849689781665802,
+            "wrist_axis_bend_deg": 1.006776689529921,
+            "palm_inward_dot": -0.025865286588668823,
+            "thumbup_dot": -0.4220540523529053
+          }
+        }
+      },
+      {
+        "native_index": 12,
+        "zero_area": 0,
+        "area_ratio_min": 0.22704358446201234,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.0929038032475944,
+        "normal_orientation_min": -0.774269312620163,
+        "normal_orientation_nonpositive": 5,
+        "arm_hand_normal_min": 0.9264042619615793,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999628663063,
+            -0.0619208961725235,
+            0.2975705862045288
+          ],
+          "Fate_Foot.R": [
+            -0.10300000011920929,
+            0.06249988079071045,
+            0.17200016975402832
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 23.899825813061273,
+            "hand_fore_aft_relative_chest_m": -0.015423320233821869,
+            "wrist_axis_bend_deg": 1.0067949109371022,
+            "palm_inward_dot": -0.32011669874191284,
+            "thumbup_dot": -0.4307076334953308
+          },
+          "R": {
+            "elbow_bend_deg": 23.89981316889325,
+            "hand_fore_aft_relative_chest_m": 0.177079975605011,
+            "wrist_axis_bend_deg": 1.0062906636382443,
+            "palm_inward_dot": -0.06724535673856735,
+            "thumbup_dot": -0.42262592911720276
+          }
+        }
+      },
+      {
+        "native_index": 13,
+        "zero_area": 0,
+        "area_ratio_min": 0.2017561161366772,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.193115469600037,
+        "normal_orientation_min": -0.7977261235937476,
+        "normal_orientation_nonpositive": 6,
+        "arm_hand_normal_min": 0.845488615334034,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999703168869,
+            -0.13403332233428955,
+            0.2800913453102112
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.140625,
+            0.17200016975402832
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 28.49126230415019,
+            "hand_fore_aft_relative_chest_m": 0.009926900267601013,
+            "wrist_axis_bend_deg": 1.006643055800201,
+            "palm_inward_dot": -0.2647174000740051,
+            "thumbup_dot": -0.4294084906578064
+          },
+          "R": {
+            "elbow_bend_deg": 19.30872198103739,
+            "hand_fore_aft_relative_chest_m": 0.1544499695301056,
+            "wrist_axis_bend_deg": 1.0062906636382443,
+            "palm_inward_dot": -0.12837660312652588,
+            "thumbup_dot": -0.4238564968109131
+          }
+        }
+      },
+      {
+        "native_index": 14,
+        "zero_area": 0,
+        "area_ratio_min": 0.21436070809383936,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.1545572033567804,
+        "normal_orientation_min": -0.7927604857832193,
+        "normal_orientation_nonpositive": 6,
+        "arm_hand_normal_min": 0.7260918170213699,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999703168869,
+            -0.19393813610076904,
+            0.2511391341686249
+          ],
+          "Fate_Foot.R": [
+            -0.10300000756978989,
+            0.21874994039535522,
+            0.17200011014938354
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 32.383839452940315,
+            "hand_fore_aft_relative_chest_m": 0.0456487201154232,
+            "wrist_axis_bend_deg": 1.006217739508398,
+            "palm_inward_dot": -0.196599543094635,
+            "thumbup_dot": -0.427731454372406
+          },
+          "R": {
+            "elbow_bend_deg": 15.417084690991548,
+            "hand_fore_aft_relative_chest_m": 0.1198107898235321,
+            "wrist_axis_bend_deg": 1.0067280974985784,
+            "palm_inward_dot": -0.19885309040546417,
+            "thumbup_dot": -0.42557886242866516
+          }
+        }
+      },
+      {
+        "native_index": 15,
+        "zero_area": 0,
+        "area_ratio_min": 0.2416403478636072,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.013460082070825,
+        "normal_orientation_min": -0.7547263484448195,
+        "normal_orientation_nonpositive": 3,
+        "arm_hand_normal_min": 0.6143903881311417,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999703168869,
+            -0.23485389351844788,
+            0.2137872576713562
+          ],
+          "Fate_Foot.R": [
+            -0.10300000011920929,
+            0.2443847507238388,
+            0.19736191630363464
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 34.9848554860125,
+            "hand_fore_aft_relative_chest_m": 0.08594819903373718,
+            "wrist_axis_bend_deg": 1.0067280974985784,
+            "palm_inward_dot": -0.1262674629688263,
+            "thumbup_dot": -0.4259326457977295
+          },
+          "R": {
+            "elbow_bend_deg": 12.817231424559479,
+            "hand_fore_aft_relative_chest_m": 0.0783119723200798,
+            "wrist_axis_bend_deg": 1.0067038006034492,
+            "palm_inward_dot": -0.26676806807518005,
+            "thumbup_dot": -0.42751115560531616
+          }
+        }
+      },
+      {
+        "native_index": 16,
+        "zero_area": 0,
+        "area_ratio_min": 0.34425827013019167,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 1.801848210374337,
+        "normal_orientation_min": -0.62472721375525,
+        "normal_orientation_nonpositive": 1,
+        "arm_hand_normal_min": 0.5693625807762146,
+        "arm_hand_nonpositive": 0,
+        "body_self_pairs": 0,
+        "self_regions": {},
+        "self_anatomic_regions": {},
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.2500002086162567,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.21296310424804688,
+            0.2370002567768097
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 35.89819644712267,
+            "hand_fore_aft_relative_chest_m": 0.12474870681762695,
+            "wrist_axis_bend_deg": 1.0063878875923913,
+            "palm_inward_dot": -0.06561649590730667,
+            "thumbup_dot": -0.4242689311504364
+          },
+          "R": {
+            "elbow_bend_deg": 11.904434092661061,
+            "hand_fore_aft_relative_chest_m": 0.03674290329217911,
+            "wrist_axis_bend_deg": 1.0065519317224505,
+            "palm_inward_dot": -0.3216629922389984,
+            "thumbup_dot": -0.4293174743652344
+          }
+        }
+      }
+    ],
+    "v2": [
+      {
+        "native_index": 0,
+        "zero_area": 0,
+        "area_ratio_min": 0.2708915839926198,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.3315100620018483,
+        "normal_orientation_min": -0.7053724601864815,
+        "normal_orientation_nonpositive": 11,
+        "arm_hand_normal_min": -0.7053724601864815,
+        "arm_hand_nonpositive": 9,
+        "body_self_pairs": 43,
+        "self_regions": {
+          "arm.R/arm.R": 15,
+          "arm.R/body": 28
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 15,
+          "Fate_Chest/shoulder.R": 28
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.2500002086162567,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.21296310424804688,
+            0.2370002567768097
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 51.77042577368046,
+            "hand_fore_aft_relative_chest_m": 0.006268268451094627,
+            "wrist_axis_bend_deg": 1.0064607993952543,
+            "palm_inward_dot": -0.46997833251953125,
+            "thumbup_dot": -0.6076631546020508
+          },
+          "R": {
+            "elbow_bend_deg": 73.18528058623002,
+            "hand_fore_aft_relative_chest_m": -0.39866303093731403,
+            "wrist_axis_bend_deg": 1.0061265769140548,
+            "palm_inward_dot": -0.3618333637714386,
+            "thumbup_dot": -0.3146728575229645
+          }
+        },
+        "new_self_pair_count": 43,
+        "new_self_regions": {
+          "arm.R/arm.R": 15,
+          "arm.R/body": 28
+        }
+      },
+      {
+        "native_index": 1,
+        "zero_area": 0,
+        "area_ratio_min": 0.24432951336043573,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.337157680007394,
+        "normal_orientation_min": -0.696979895234108,
+        "normal_orientation_nonpositive": 11,
+        "arm_hand_normal_min": -0.696979895234108,
+        "arm_hand_nonpositive": 9,
+        "body_self_pairs": 36,
+        "self_regions": {
+          "arm.R/arm.R": 15,
+          "arm.R/body": 19,
+          "arm.L/arm.L": 2
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 15,
+          "Fate_Chest/shoulder.R": 19,
+          "elbow.L/elbow.L": 2
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 6,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.1718750298023224,
+            0.1720001995563507
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.15983980894088745,
+            0.2697393596172333
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 52.73838301070136,
+            "hand_fore_aft_relative_chest_m": -0.03843184560537338,
+            "wrist_axis_bend_deg": 1.0062906636382443,
+            "palm_inward_dot": -0.4805639684200287,
+            "thumbup_dot": -0.6578793525695801
+          },
+          "R": {
+            "elbow_bend_deg": 72.3028378677486,
+            "hand_fore_aft_relative_chest_m": -0.3834488093852997,
+            "wrist_axis_bend_deg": 1.0065033288413527,
+            "palm_inward_dot": -0.39258646965026855,
+            "thumbup_dot": -0.36628884077072144
+          }
+        },
+        "new_self_pair_count": 36,
+        "new_self_regions": {
+          "arm.R/arm.R": 15,
+          "arm.R/body": 19,
+          "arm.L/arm.L": 2
+        }
+      },
+      {
+        "native_index": 2,
+        "zero_area": 0,
+        "area_ratio_min": 0.13774835929946477,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.3218104342585453,
+        "normal_orientation_min": -0.6786881387233734,
+        "normal_orientation_nonpositive": 8,
+        "arm_hand_normal_min": -0.6786881387233734,
+        "arm_hand_nonpositive": 7,
+        "body_self_pairs": 36,
+        "self_regions": {
+          "arm.R/body": 19,
+          "arm.R/arm.R": 13,
+          "arm.L/arm.L": 4
+        },
+        "self_anatomic_regions": {
+          "Fate_Chest/shoulder.R": 19,
+          "elbow.R/elbow.R": 13,
+          "elbow.L/elbow.L": 4
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 6,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999777674675,
+            -0.09374993294477463,
+            0.17200013995170593
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.09179680049419403,
+            0.29210442304611206
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 55.22725118930068,
+            "hand_fore_aft_relative_chest_m": -0.0935727097094059,
+            "wrist_axis_bend_deg": 1.0063878875923913,
+            "palm_inward_dot": -0.5059369802474976,
+            "thumbup_dot": -0.7030419111251831
+          },
+          "R": {
+            "elbow_bend_deg": 69.82691505756617,
+            "hand_fore_aft_relative_chest_m": -0.36144666001200676,
+            "wrist_axis_bend_deg": 1.0065900909338306,
+            "palm_inward_dot": -0.4262363016605377,
+            "thumbup_dot": -0.43495699763298035
+          }
+        },
+        "new_self_pair_count": 36,
+        "new_self_regions": {
+          "arm.R/body": 19,
+          "arm.R/arm.R": 13,
+          "arm.L/arm.L": 4
+        }
+      },
+      {
+        "native_index": 3,
+        "zero_area": 0,
+        "area_ratio_min": 0.22347279768536096,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.2894125481755805,
+        "normal_orientation_min": -0.6435083248652518,
+        "normal_orientation_nonpositive": 10,
+        "arm_hand_normal_min": -0.6435083248652518,
+        "arm_hand_nonpositive": 8,
+        "body_self_pairs": 18,
+        "self_regions": {
+          "arm.R/arm.R": 9,
+          "arm.R/body": 4,
+          "arm.L/arm.L": 5
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 9,
+          "Fate_Chest/shoulder.R": 4,
+          "elbow.L/elbow.L": 5
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.015625029802322388,
+            0.17200011014938354
+          ],
+          "Fate_Foot.R": [
+            -0.1029999777674675,
+            0.015615999698638916,
+            0.30172184109687805
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 57.62614906787874,
+            "hand_fore_aft_relative_chest_m": -0.20425339601933956,
+            "wrist_axis_bend_deg": 1.006776689529921,
+            "palm_inward_dot": -0.4736042022705078,
+            "thumbup_dot": -0.6467506885528564
+          },
+          "R": {
+            "elbow_bend_deg": 66.09738347137608,
+            "hand_fore_aft_relative_chest_m": -0.2923470940440893,
+            "wrist_axis_bend_deg": 1.0062420481388354,
+            "palm_inward_dot": -0.44289013743400574,
+            "thumbup_dot": -0.5220605134963989
+          }
+        },
+        "new_self_pair_count": 18,
+        "new_self_regions": {
+          "arm.L/arm.L": 5,
+          "arm.R/arm.R": 9,
+          "arm.R/body": 4
+        }
+      },
+      {
+        "native_index": 4,
+        "zero_area": 0,
+        "area_ratio_min": 0.21232489065231994,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.240456673880777,
+        "normal_orientation_min": -0.5890503861010075,
+        "normal_orientation_nonpositive": 14,
+        "arm_hand_normal_min": -0.5890503861010075,
+        "arm_hand_nonpositive": 9,
+        "body_self_pairs": 12,
+        "self_regions": {
+          "arm.R/arm.R": 7,
+          "arm.L/arm.L": 5
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 7,
+          "elbow.L/elbow.L": 5
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300000011920929,
+            0.062499865889549255,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.1029999703168869,
+            -0.06192117929458618,
+            0.2975705564022064
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 61.64278965799685,
+            "hand_fore_aft_relative_chest_m": -0.3130594789981842,
+            "wrist_axis_bend_deg": 1.0066187568526201,
+            "palm_inward_dot": -0.44309884309768677,
+            "thumbup_dot": -0.5303758978843689
+          },
+          "R": {
+            "elbow_bend_deg": 61.91793269897059,
+            "hand_fore_aft_relative_chest_m": -0.18850529193878174,
+            "wrist_axis_bend_deg": 1.0065823073315283,
+            "palm_inward_dot": -0.4736314117908478,
+            "thumbup_dot": -0.6052832007408142
+          }
+        },
+        "new_self_pair_count": 12,
+        "new_self_regions": {
+          "arm.R/arm.R": 7,
+          "arm.L/arm.L": 5
+        }
+      },
+      {
+        "native_index": 5,
+        "zero_area": 0,
+        "area_ratio_min": 0.14051845028521512,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.2720954539925544,
+        "normal_orientation_min": -0.7278331257402897,
+        "normal_orientation_nonpositive": 15,
+        "arm_hand_normal_min": -0.5624748095870018,
+        "arm_hand_nonpositive": 8,
+        "body_self_pairs": 29,
+        "self_regions": {
+          "arm.L/body": 9,
+          "body/body": 6,
+          "arm.L/arm.L": 9,
+          "arm.R/arm.R": 5
+        },
+        "self_anatomic_regions": {
+          "Fate_Chest/shoulder.L": 9,
+          "Fate_Chest/Fate_Chest": 6,
+          "elbow.L/elbow.L": 9,
+          "elbow.R/elbow.R": 5
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 11,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            0.140625,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.1029999703168869,
+            -0.13403326272964478,
+            0.28009137511253357
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 65.9795130862957,
+            "hand_fore_aft_relative_chest_m": -0.3562439139932394,
+            "wrist_axis_bend_deg": 1.0062295140745932,
+            "palm_inward_dot": -0.4252387285232544,
+            "thumbup_dot": -0.45535147190093994
+          },
+          "R": {
+            "elbow_bend_deg": 57.833125176590684,
+            "hand_fore_aft_relative_chest_m": -0.11664480529725552,
+            "wrist_axis_bend_deg": 1.0063878875923913,
+            "palm_inward_dot": -0.4759270250797272,
+            "thumbup_dot": -0.622032642364502
+          }
+        },
+        "new_self_pair_count": 29,
+        "new_self_regions": {
+          "arm.L/body": 9,
+          "body/body": 6,
+          "arm.L/arm.L": 9,
+          "arm.R/arm.R": 5
+        }
+      },
+      {
+        "native_index": 6,
+        "zero_area": 0,
+        "area_ratio_min": 0.19793851945373814,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.3075076459116617,
+        "normal_orientation_min": -0.9950542310252786,
+        "normal_orientation_nonpositive": 17,
+        "arm_hand_normal_min": -0.5708436975255609,
+        "arm_hand_nonpositive": 9,
+        "body_self_pairs": 37,
+        "self_regions": {
+          "arm.L/body": 18,
+          "arm.L/arm.L": 13,
+          "body/body": 4,
+          "arm.R/arm.R": 2
+        },
+        "self_anatomic_regions": {
+          "Fate_Chest/shoulder.L": 18,
+          "elbow.L/elbow.L": 13,
+          "Fate_Chest/Fate_Chest": 4,
+          "elbow.R/elbow.R": 2
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 6,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300001502037048,
+            0.21874992549419403,
+            0.17200011014938354
+          ],
+          "Fate_Foot.R": [
+            -0.1029999703168869,
+            -0.19393813610076904,
+            0.2511391341686249
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 69.7627811820326,
+            "hand_fore_aft_relative_chest_m": -0.39261812902987003,
+            "wrist_axis_bend_deg": 1.0062724331011799,
+            "palm_inward_dot": -0.3914791941642761,
+            "thumbup_dot": -0.36247944831848145
+          },
+          "R": {
+            "elbow_bend_deg": 54.76560428767326,
+            "hand_fore_aft_relative_chest_m": -0.03133308328688145,
+            "wrist_axis_bend_deg": 1.0063392767893162,
+            "palm_inward_dot": -0.4787120223045349,
+            "thumbup_dot": -0.6237170100212097
+          }
+        },
+        "new_self_pair_count": 37,
+        "new_self_regions": {
+          "arm.L/body": 18,
+          "arm.L/arm.L": 13,
+          "body/body": 4,
+          "arm.R/arm.R": 2
+        }
+      },
+      {
+        "native_index": 7,
+        "zero_area": 0,
+        "area_ratio_min": 0.23595255324878162,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.329480587905922,
+        "normal_orientation_min": -0.9922659359872341,
+        "normal_orientation_nonpositive": 12,
+        "arm_hand_normal_min": -0.57566196937114,
+        "arm_hand_nonpositive": 9,
+        "body_self_pairs": 35,
+        "self_regions": {
+          "arm.L/body": 18,
+          "arm.L/arm.L": 13,
+          "body/body": 4
+        },
+        "self_anatomic_regions": {
+          "Fate_Chest/shoulder.L": 18,
+          "elbow.L/elbow.L": 13,
+          "Fate_Chest/Fate_Chest": 4
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 6,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300000011920929,
+            0.2443847507238388,
+            0.19736191630363464
+          ],
+          "Fate_Foot.R": [
+            -0.1029999777674675,
+            -0.23485389351844788,
+            0.2137872576713562
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 72.29692138633133,
+            "hand_fore_aft_relative_chest_m": -0.39429666846990585,
+            "wrist_axis_bend_deg": 1.0064607993952543,
+            "palm_inward_dot": -0.3813960552215576,
+            "thumbup_dot": -0.3400212526321411
+          },
+          "R": {
+            "elbow_bend_deg": 52.48616572552746,
+            "hand_fore_aft_relative_chest_m": -0.011756785213947296,
+            "wrist_axis_bend_deg": 1.0062420481388354,
+            "palm_inward_dot": -0.4733724892139435,
+            "thumbup_dot": -0.6127628684043884
+          }
+        },
+        "new_self_pair_count": 35,
+        "new_self_regions": {
+          "arm.L/body": 18,
+          "arm.L/arm.L": 13,
+          "body/body": 4
+        }
+      },
+      {
+        "native_index": 8,
+        "zero_area": 0,
+        "area_ratio_min": 0.26378555327352265,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.3317389462821767,
+        "normal_orientation_min": -0.9833091776818037,
+        "normal_orientation_nonpositive": 11,
+        "arm_hand_normal_min": -0.5711548151448369,
+        "arm_hand_nonpositive": 9,
+        "body_self_pairs": 33,
+        "self_regions": {
+          "arm.L/body": 16,
+          "arm.L/arm.L": 13,
+          "body/body": 4
+        },
+        "self_anatomic_regions": {
+          "Fate_Chest/shoulder.L": 16,
+          "elbow.L/elbow.L": 13,
+          "Fate_Chest/Fate_Chest": 4
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10299999266862869,
+            0.21296310424804688,
+            0.2370002567768097
+          ],
+          "Fate_Foot.R": [
+            -0.1029999852180481,
+            -0.2500001788139343,
+            0.1720001995563507
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 73.18528058623002,
+            "hand_fore_aft_relative_chest_m": -0.39866303093731403,
+            "wrist_axis_bend_deg": 1.0061265769140548,
+            "palm_inward_dot": -0.3618333637714386,
+            "thumbup_dot": -0.3146728575229645
+          },
+          "R": {
+            "elbow_bend_deg": 51.77042577368046,
+            "hand_fore_aft_relative_chest_m": 0.006268268451094627,
+            "wrist_axis_bend_deg": 1.0064607993952543,
+            "palm_inward_dot": -0.46997833251953125,
+            "thumbup_dot": -0.6076631546020508
+          }
+        },
+        "new_self_pair_count": 33,
+        "new_self_regions": {
+          "arm.L/body": 16,
+          "arm.L/arm.L": 13,
+          "body/body": 4
+        }
+      },
+      {
+        "native_index": 9,
+        "zero_area": 0,
+        "area_ratio_min": 0.23998703426750695,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.3370612746843134,
+        "normal_orientation_min": -0.9882589533735882,
+        "normal_orientation_nonpositive": 11,
+        "arm_hand_normal_min": -0.5815668972209096,
+        "arm_hand_nonpositive": 9,
+        "body_self_pairs": 32,
+        "self_regions": {
+          "arm.L/arm.L": 13,
+          "arm.L/body": 13,
+          "body/body": 6
+        },
+        "self_anatomic_regions": {
+          "elbow.L/elbow.L": 13,
+          "Fate_Chest/shoulder.L": 13,
+          "Fate_Chest/Fate_Chest": 6
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 5,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300000011920929,
+            0.15983974933624268,
+            0.2697393000125885
+          ],
+          "Fate_Foot.R": [
+            -0.1029999852180481,
+            -0.1718749850988388,
+            0.17200011014938354
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 72.3028378677486,
+            "hand_fore_aft_relative_chest_m": -0.3834488093852997,
+            "wrist_axis_bend_deg": 1.0065033288413527,
+            "palm_inward_dot": -0.39258646965026855,
+            "thumbup_dot": -0.36628884077072144
+          },
+          "R": {
+            "elbow_bend_deg": 52.73838301070136,
+            "hand_fore_aft_relative_chest_m": -0.03843184560537338,
+            "wrist_axis_bend_deg": 1.0062906636382443,
+            "palm_inward_dot": -0.4805639684200287,
+            "thumbup_dot": -0.6578793525695801
+          }
+        },
+        "new_self_pair_count": 32,
+        "new_self_regions": {
+          "arm.L/arm.L": 13,
+          "arm.L/body": 13,
+          "body/body": 6
+        }
+      },
+      {
+        "native_index": 10,
+        "zero_area": 0,
+        "area_ratio_min": 0.13774835929946477,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.3213204997411285,
+        "normal_orientation_min": -0.7450058236718178,
+        "normal_orientation_nonpositive": 11,
+        "arm_hand_normal_min": -0.583582129329443,
+        "arm_hand_nonpositive": 9,
+        "body_self_pairs": 30,
+        "self_regions": {
+          "arm.L/arm.L": 13,
+          "arm.L/body": 9,
+          "body/body": 6,
+          "arm.R/arm.R": 2
+        },
+        "self_anatomic_regions": {
+          "elbow.L/elbow.L": 13,
+          "Fate_Chest/shoulder.L": 9,
+          "Fate_Chest/Fate_Chest": 6,
+          "elbow.R/elbow.R": 2
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 6,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10299999266862869,
+            0.09179694950580597,
+            0.29210445284843445
+          ],
+          "Fate_Foot.R": [
+            -0.1029999777674675,
+            -0.09374993294477463,
+            0.17200013995170593
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 69.82691505756617,
+            "hand_fore_aft_relative_chest_m": -0.36144666001200676,
+            "wrist_axis_bend_deg": 1.0065900909338306,
+            "palm_inward_dot": -0.4262363016605377,
+            "thumbup_dot": -0.43495699763298035
+          },
+          "R": {
+            "elbow_bend_deg": 55.22725118930068,
+            "hand_fore_aft_relative_chest_m": -0.0935727097094059,
+            "wrist_axis_bend_deg": 1.0063878875923913,
+            "palm_inward_dot": -0.5059369802474976,
+            "thumbup_dot": -0.7030419111251831
+          }
+        },
+        "new_self_pair_count": 30,
+        "new_self_regions": {
+          "arm.L/body": 9,
+          "body/body": 6,
+          "arm.L/arm.L": 13,
+          "arm.R/arm.R": 2
+        }
+      },
+      {
+        "native_index": 11,
+        "zero_area": 0,
+        "area_ratio_min": 0.281041844528241,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.287630652336569,
+        "normal_orientation_min": -0.7005612254142761,
+        "normal_orientation_nonpositive": 10,
+        "arm_hand_normal_min": -0.5825436171144247,
+        "arm_hand_nonpositive": 8,
+        "body_self_pairs": 14,
+        "self_regions": {
+          "arm.L/arm.L": 9,
+          "arm.R/arm.R": 5
+        },
+        "self_anatomic_regions": {
+          "elbow.L/elbow.L": 9,
+          "elbow.R/elbow.R": 5
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            0.015615999698638916,
+            0.30172184109687805
+          ],
+          "Fate_Foot.R": [
+            -0.1029999852180481,
+            -0.015625029802322388,
+            0.17200011014938354
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 66.09738347137608,
+            "hand_fore_aft_relative_chest_m": -0.2923470940440893,
+            "wrist_axis_bend_deg": 1.0062420481388354,
+            "palm_inward_dot": -0.44289013743400574,
+            "thumbup_dot": -0.5220605134963989
+          },
+          "R": {
+            "elbow_bend_deg": 57.62614906787874,
+            "hand_fore_aft_relative_chest_m": -0.20425339601933956,
+            "wrist_axis_bend_deg": 1.006776689529921,
+            "palm_inward_dot": -0.4736042022705078,
+            "thumbup_dot": -0.6467506885528564
+          }
+        },
+        "new_self_pair_count": 14,
+        "new_self_regions": {
+          "arm.L/arm.L": 9,
+          "arm.R/arm.R": 5
+        }
+      },
+      {
+        "native_index": 12,
+        "zero_area": 0,
+        "area_ratio_min": 0.18793213310117182,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.236868181604505,
+        "normal_orientation_min": -0.774269312620163,
+        "normal_orientation_nonpositive": 15,
+        "arm_hand_normal_min": -0.5936712808907032,
+        "arm_hand_nonpositive": 10,
+        "body_self_pairs": 20,
+        "self_regions": {
+          "arm.L/arm.L": 5,
+          "arm.R/arm.R": 7,
+          "arm.R/body": 8
+        },
+        "self_anatomic_regions": {
+          "elbow.L/elbow.L": 5,
+          "elbow.R/elbow.R": 7,
+          "Fate_Chest/shoulder.R": 8
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999628663063,
+            -0.0619208961725235,
+            0.2975705862045288
+          ],
+          "Fate_Foot.R": [
+            -0.10300000011920929,
+            0.06249988079071045,
+            0.17200016975402832
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 61.91793269897059,
+            "hand_fore_aft_relative_chest_m": -0.18850529193878174,
+            "wrist_axis_bend_deg": 1.0065823073315283,
+            "palm_inward_dot": -0.4736314117908478,
+            "thumbup_dot": -0.6052832007408142
+          },
+          "R": {
+            "elbow_bend_deg": 61.64278965799685,
+            "hand_fore_aft_relative_chest_m": -0.3130594789981842,
+            "wrist_axis_bend_deg": 1.0066187568526201,
+            "palm_inward_dot": -0.44309884309768677,
+            "thumbup_dot": -0.5303758978843689
+          }
+        },
+        "new_self_pair_count": 20,
+        "new_self_regions": {
+          "arm.R/body": 8,
+          "arm.L/arm.L": 5,
+          "arm.R/arm.R": 7
+        }
+      },
+      {
+        "native_index": 13,
+        "zero_area": 0,
+        "area_ratio_min": 0.14051845028521512,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.2726463529403267,
+        "normal_orientation_min": -0.7977261235937476,
+        "normal_orientation_nonpositive": 14,
+        "arm_hand_normal_min": -0.6478933170437813,
+        "arm_hand_nonpositive": 8,
+        "body_self_pairs": 35,
+        "self_regions": {
+          "arm.R/body": 19,
+          "arm.R/arm.R": 11,
+          "arm.L/arm.L": 5
+        },
+        "self_anatomic_regions": {
+          "Fate_Chest/shoulder.R": 19,
+          "elbow.R/elbow.R": 11,
+          "elbow.L/elbow.L": 5
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 11,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999703168869,
+            -0.13403332233428955,
+            0.2800913453102112
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.140625,
+            0.17200016975402832
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 57.833125176590684,
+            "hand_fore_aft_relative_chest_m": -0.11664480529725552,
+            "wrist_axis_bend_deg": 1.0063878875923913,
+            "palm_inward_dot": -0.4759270250797272,
+            "thumbup_dot": -0.622032642364502
+          },
+          "R": {
+            "elbow_bend_deg": 65.9795130862957,
+            "hand_fore_aft_relative_chest_m": -0.3562439139932394,
+            "wrist_axis_bend_deg": 1.0062295140745932,
+            "palm_inward_dot": -0.4252387285232544,
+            "thumbup_dot": -0.45535147190093994
+          }
+        },
+        "new_self_pair_count": 35,
+        "new_self_regions": {
+          "arm.R/body": 19,
+          "arm.R/arm.R": 11,
+          "arm.L/arm.L": 5
+        }
+      },
+      {
+        "native_index": 14,
+        "zero_area": 0,
+        "area_ratio_min": 0.21436070809383936,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.307622509373657,
+        "normal_orientation_min": -0.7927604857832193,
+        "normal_orientation_nonpositive": 16,
+        "arm_hand_normal_min": -0.6817766204476357,
+        "arm_hand_nonpositive": 9,
+        "body_self_pairs": 39,
+        "self_regions": {
+          "arm.R/body": 22,
+          "arm.R/arm.R": 13,
+          "arm.L/arm.L": 4
+        },
+        "self_anatomic_regions": {
+          "Fate_Chest/shoulder.R": 22,
+          "elbow.R/elbow.R": 13,
+          "elbow.L/elbow.L": 4
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 6,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999703168869,
+            -0.19393813610076904,
+            0.2511391341686249
+          ],
+          "Fate_Foot.R": [
+            -0.10300000756978989,
+            0.21874994039535522,
+            0.17200011014938354
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 54.76560428767326,
+            "hand_fore_aft_relative_chest_m": -0.03133308328688145,
+            "wrist_axis_bend_deg": 1.0063392767893162,
+            "palm_inward_dot": -0.4787120223045349,
+            "thumbup_dot": -0.6237170100212097
+          },
+          "R": {
+            "elbow_bend_deg": 69.7627811820326,
+            "hand_fore_aft_relative_chest_m": -0.39261812902987003,
+            "wrist_axis_bend_deg": 1.0062724331011799,
+            "palm_inward_dot": -0.3914791941642761,
+            "thumbup_dot": -0.36247944831848145
+          }
+        },
+        "new_self_pair_count": 39,
+        "new_self_regions": {
+          "arm.R/body": 22,
+          "arm.R/arm.R": 13,
+          "arm.L/arm.L": 4
+        }
+      },
+      {
+        "native_index": 15,
+        "zero_area": 0,
+        "area_ratio_min": 0.2416403478636072,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.3295833373664876,
+        "normal_orientation_min": -0.7547263484448195,
+        "normal_orientation_nonpositive": 13,
+        "arm_hand_normal_min": -0.6986506804823875,
+        "arm_hand_nonpositive": 9,
+        "body_self_pairs": 43,
+        "self_regions": {
+          "arm.R/arm.R": 15,
+          "arm.R/body": 26,
+          "arm.L/arm.L": 2
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 15,
+          "Fate_Chest/shoulder.R": 26,
+          "elbow.L/elbow.L": 2
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 6,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999703168869,
+            -0.23485389351844788,
+            0.2137872576713562
+          ],
+          "Fate_Foot.R": [
+            -0.10300000011920929,
+            0.2443847507238388,
+            0.19736191630363464
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 52.48616572552746,
+            "hand_fore_aft_relative_chest_m": -0.011756785213947296,
+            "wrist_axis_bend_deg": 1.0062420481388354,
+            "palm_inward_dot": -0.4733724892139435,
+            "thumbup_dot": -0.6127628684043884
+          },
+          "R": {
+            "elbow_bend_deg": 72.29692138633133,
+            "hand_fore_aft_relative_chest_m": -0.39429666846990585,
+            "wrist_axis_bend_deg": 1.0064607993952543,
+            "palm_inward_dot": -0.3813960552215576,
+            "thumbup_dot": -0.3400212526321411
+          }
+        },
+        "new_self_pair_count": 43,
+        "new_self_regions": {
+          "arm.R/arm.R": 15,
+          "arm.R/body": 26,
+          "arm.L/arm.L": 2
+        }
+      },
+      {
+        "native_index": 16,
+        "zero_area": 0,
+        "area_ratio_min": 0.2708997753877907,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.331512227416441,
+        "normal_orientation_min": -0.7053721323609352,
+        "normal_orientation_nonpositive": 11,
+        "arm_hand_normal_min": -0.7053721323609352,
+        "arm_hand_nonpositive": 9,
+        "body_self_pairs": 43,
+        "self_regions": {
+          "arm.R/arm.R": 15,
+          "arm.R/body": 28
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 15,
+          "Fate_Chest/shoulder.R": 28
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.2500002086162567,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.21296310424804688,
+            0.2370002567768097
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 51.77042577368046,
+            "hand_fore_aft_relative_chest_m": 0.006268268451094627,
+            "wrist_axis_bend_deg": 1.0064607993952543,
+            "palm_inward_dot": -0.46997833251953125,
+            "thumbup_dot": -0.6076631546020508
+          },
+          "R": {
+            "elbow_bend_deg": 73.18528080920674,
+            "hand_fore_aft_relative_chest_m": -0.39866303093731403,
+            "wrist_axis_bend_deg": 1.0064911777543966,
+            "palm_inward_dot": -0.361833393573761,
+            "thumbup_dot": -0.31467288732528687
+          }
+        },
+        "new_self_pair_count": 43,
+        "new_self_regions": {
+          "arm.R/arm.R": 15,
+          "arm.R/body": 28
+        }
+      }
+    ],
+    "offline": [
+      {
+        "native_index": 0,
+        "zero_area": 0,
+        "area_ratio_min": 0.23838377835914382,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.776367655732656,
+        "normal_orientation_min": -0.8747518239542842,
+        "normal_orientation_nonpositive": 20,
+        "arm_hand_normal_min": -0.8747518239542842,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 55,
+        "self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 28,
+          "arm.R/body": 2
+        },
+        "self_anatomic_regions": {
+          "elbow.L/elbow.L": 25,
+          "elbow.R/elbow.R": 28,
+          "Fate_Chest/shoulder.R": 2
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.2500002086162567,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.21296310424804688,
+            0.2370002567768097
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 96.00000542938471,
+            "hand_fore_aft_relative_chest_m": -0.22699962742626667,
+            "wrist_axis_bend_deg": 4.617536757804664,
+            "palm_inward_dot": 0.9925011396408081,
+            "thumbup_dot": 0.9912806749343872
+          },
+          "R": {
+            "elbow_bend_deg": 100.00003343033639,
+            "hand_fore_aft_relative_chest_m": -0.3177479673177004,
+            "wrist_axis_bend_deg": 4.534310468582687,
+            "palm_inward_dot": 0.9813502430915833,
+            "thumbup_dot": 0.9440883994102478
+          }
+        },
+        "new_self_pair_count": 55,
+        "new_self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 28,
+          "arm.R/body": 2
+        }
+      },
+      {
+        "native_index": 1,
+        "zero_area": 0,
+        "area_ratio_min": 0.2537234876766173,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.7883890925415598,
+        "normal_orientation_min": -0.8661438913550228,
+        "normal_orientation_nonpositive": 20,
+        "arm_hand_normal_min": -0.8661438913550228,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 53,
+        "self_regions": {
+          "arm.R/arm.R": 28,
+          "arm.L/arm.L": 25
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 28,
+          "elbow.L/elbow.L": 25
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.1718750298023224,
+            0.1720001995563507
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.15983980894088745,
+            0.2697393596172333
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 95.1732652848981,
+            "hand_fore_aft_relative_chest_m": -0.2388654351234436,
+            "wrist_axis_bend_deg": 4.620764631416107,
+            "palm_inward_dot": 0.994429349899292,
+            "thumbup_dot": 0.9942194819450378
+          },
+          "R": {
+            "elbow_bend_deg": 100.84311548416053,
+            "hand_fore_aft_relative_chest_m": -0.3124113082885742,
+            "wrist_axis_bend_deg": 4.55263284210662,
+            "palm_inward_dot": 0.9849922060966492,
+            "thumbup_dot": 0.9517828822135925
+          }
+        },
+        "new_self_pair_count": 53,
+        "new_self_regions": {
+          "arm.R/arm.R": 28,
+          "arm.L/arm.L": 25
+        }
+      },
+      {
+        "native_index": 2,
+        "zero_area": 0,
+        "area_ratio_min": 0.2790054112097858,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.7852488705265914,
+        "normal_orientation_min": -0.8644041996449232,
+        "normal_orientation_nonpositive": 20,
+        "arm_hand_normal_min": -0.8644041996449232,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 53,
+        "self_regions": {
+          "arm.R/arm.R": 28,
+          "arm.L/arm.L": 25
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 28,
+          "elbow.L/elbow.L": 25
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999777674675,
+            -0.09374993294477463,
+            0.17200013995170593
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.09179680049419403,
+            0.29210442304611206
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 96.00003547606231,
+            "hand_fore_aft_relative_chest_m": -0.25425825640559196,
+            "wrist_axis_bend_deg": 4.624101125501219,
+            "palm_inward_dot": 0.997843325138092,
+            "thumbup_dot": 0.9987042546272278
+          },
+          "R": {
+            "elbow_bend_deg": 99.99998813248577,
+            "hand_fore_aft_relative_chest_m": -0.30740291997790337,
+            "wrist_axis_bend_deg": 4.570904021298402,
+            "palm_inward_dot": 0.9908255934715271,
+            "thumbup_dot": 0.968456506729126
+          }
+        },
+        "new_self_pair_count": 53,
+        "new_self_regions": {
+          "arm.R/arm.R": 28,
+          "arm.L/arm.L": 25
+        }
+      },
+      {
+        "native_index": 3,
+        "zero_area": 0,
+        "area_ratio_min": 0.2667081407240168,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.7804503938203657,
+        "normal_orientation_min": -0.8618668541312218,
+        "normal_orientation_nonpositive": 22,
+        "arm_hand_normal_min": -0.8618668541312218,
+        "arm_hand_nonpositive": 20,
+        "body_self_pairs": 56,
+        "self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 27
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 29,
+          "elbow.L/elbow.L": 27
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.015625029802322388,
+            0.17200011014938354
+          ],
+          "Fate_Foot.R": [
+            -0.1029999777674675,
+            0.015615999698638916,
+            0.30172184109687805
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 97.63379473235675,
+            "hand_fore_aft_relative_chest_m": -0.27601965330541134,
+            "wrist_axis_bend_deg": 4.607269595389746,
+            "palm_inward_dot": 0.9999505281448364,
+            "thumbup_dot": 0.9984010457992554
+          },
+          "R": {
+            "elbow_bend_deg": 98.33332578480683,
+            "hand_fore_aft_relative_chest_m": -0.2957333233207464,
+            "wrist_axis_bend_deg": 4.597266956621946,
+            "palm_inward_dot": 0.9978733658790588,
+            "thumbup_dot": 0.988994836807251
+          }
+        },
+        "new_self_pair_count": 56,
+        "new_self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 27
+        }
+      },
+      {
+        "native_index": 4,
+        "zero_area": 0,
+        "area_ratio_min": 0.21232489065231994,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.7687215139517947,
+        "normal_orientation_min": -0.8611585795879364,
+        "normal_orientation_nonpositive": 23,
+        "arm_hand_normal_min": -0.8611585795879364,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 54,
+        "self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 25
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 29,
+          "elbow.L/elbow.L": 25
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300000011920929,
+            0.062499865889549255,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.1029999703168869,
+            -0.06192117929458618,
+            0.2975705564022064
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 100.0000131655077,
+            "hand_fore_aft_relative_chest_m": -0.2983984649181366,
+            "wrist_axis_bend_deg": 4.590455617081674,
+            "palm_inward_dot": 0.9953019022941589,
+            "thumbup_dot": 0.9811787605285645
+          },
+          "R": {
+            "elbow_bend_deg": 96.0000178772938,
+            "hand_fore_aft_relative_chest_m": -0.2734523117542267,
+            "wrist_axis_bend_deg": 4.6235881485413,
+            "palm_inward_dot": 0.9996169805526733,
+            "thumbup_dot": 0.9999851584434509
+          }
+        },
+        "new_self_pair_count": 54,
+        "new_self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 25
+        }
+      },
+      {
+        "native_index": 5,
+        "zero_area": 0,
+        "area_ratio_min": 0.1945101647733803,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.771812853000499,
+        "normal_orientation_min": -0.8570272922515869,
+        "normal_orientation_nonpositive": 25,
+        "arm_hand_normal_min": -0.8570272922515869,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 54,
+        "self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 25
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 29,
+          "elbow.L/elbow.L": 25
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            0.140625,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.1029999703168869,
+            -0.13403326272964478,
+            0.28009137511253357
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 100.34683393886496,
+            "hand_fore_aft_relative_chest_m": -0.3049993868917227,
+            "wrist_axis_bend_deg": 4.567420868239729,
+            "palm_inward_dot": 0.9906206130981445,
+            "thumbup_dot": 0.9695413112640381
+          },
+          "R": {
+            "elbow_bend_deg": 95.6400288056539,
+            "hand_fore_aft_relative_chest_m": -0.25927416048943996,
+            "wrist_axis_bend_deg": 4.621626215356175,
+            "palm_inward_dot": 0.9977325797080994,
+            "thumbup_dot": 0.9987131357192993
+          }
+        },
+        "new_self_pair_count": 54,
+        "new_self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 25
+        }
+      },
+      {
+        "native_index": 6,
+        "zero_area": 0,
+        "area_ratio_min": 0.19793851945373814,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.7809025863724397,
+        "normal_orientation_min": -0.8485885113477707,
+        "normal_orientation_nonpositive": 25,
+        "arm_hand_normal_min": -0.8485885113477707,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 54,
+        "self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 29
+        },
+        "self_anatomic_regions": {
+          "elbow.L/elbow.L": 25,
+          "elbow.R/elbow.R": 29
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300001502037048,
+            0.21874992549419403,
+            0.17200011014938354
+          ],
+          "Fate_Foot.R": [
+            -0.1029999703168869,
+            -0.19393813610076904,
+            0.2511391341686249
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 99.99999918602768,
+            "hand_fore_aft_relative_chest_m": -0.31597999669611454,
+            "wrist_axis_bend_deg": 4.544151743425281,
+            "palm_inward_dot": 0.9840259552001953,
+            "thumbup_dot": 0.950714647769928
+          },
+          "R": {
+            "elbow_bend_deg": 96.0000062878612,
+            "hand_fore_aft_relative_chest_m": -0.23712504841387272,
+            "wrist_axis_bend_deg": 4.6198001163138,
+            "palm_inward_dot": 0.9941351413726807,
+            "thumbup_dot": 0.9937017560005188
+          }
+        },
+        "new_self_pair_count": 54,
+        "new_self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 29
+        }
+      },
+      {
+        "native_index": 7,
+        "zero_area": 0,
+        "area_ratio_min": 0.22920141606395855,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.774376100663277,
+        "normal_orientation_min": -0.8512848913669586,
+        "normal_orientation_nonpositive": 20,
+        "arm_hand_normal_min": -0.8512848913669586,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 54,
+        "self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 25
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 29,
+          "elbow.L/elbow.L": 25
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300000011920929,
+            0.2443847507238388,
+            0.19736191630363464
+          ],
+          "Fate_Foot.R": [
+            -0.1029999777674675,
+            -0.23485389351844788,
+            0.2137872576713562
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 100.8432810847231,
+            "hand_fore_aft_relative_chest_m": -0.31446971744298935,
+            "wrist_axis_bend_deg": 4.539177130596942,
+            "palm_inward_dot": 0.9816589951515198,
+            "thumbup_dot": 0.9453305006027222
+          },
+          "R": {
+            "elbow_bend_deg": 95.18165100590863,
+            "hand_fore_aft_relative_chest_m": -0.23316168040037155,
+            "wrist_axis_bend_deg": 4.6185984972390335,
+            "palm_inward_dot": 0.9927641153335571,
+            "thumbup_dot": 0.9914993047714233
+          }
+        },
+        "new_self_pair_count": 54,
+        "new_self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 25
+        }
+      },
+      {
+        "native_index": 8,
+        "zero_area": 0,
+        "area_ratio_min": 0.23221973927740225,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.782918416221619,
+        "normal_orientation_min": -0.8464462608098984,
+        "normal_orientation_nonpositive": 19,
+        "arm_hand_normal_min": -0.8464462608098984,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 54,
+        "self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 25
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 29,
+          "elbow.L/elbow.L": 25
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10299999266862869,
+            0.21296310424804688,
+            0.2370002567768097
+          ],
+          "Fate_Foot.R": [
+            -0.1029999852180481,
+            -0.2500001788139343,
+            0.1720001995563507
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 100.00003343033639,
+            "hand_fore_aft_relative_chest_m": -0.3177479673177004,
+            "wrist_axis_bend_deg": 4.534310468582687,
+            "palm_inward_dot": 0.9813502430915833,
+            "thumbup_dot": 0.9440883994102478
+          },
+          "R": {
+            "elbow_bend_deg": 96.00000542938471,
+            "hand_fore_aft_relative_chest_m": -0.22699962742626667,
+            "wrist_axis_bend_deg": 4.617536757804664,
+            "palm_inward_dot": 0.9925011396408081,
+            "thumbup_dot": 0.9912806749343872
+          }
+        },
+        "new_self_pair_count": 54,
+        "new_self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 25
+        }
+      },
+      {
+        "native_index": 9,
+        "zero_area": 0,
+        "area_ratio_min": 0.23356618030476137,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.7712263054305577,
+        "normal_orientation_min": -0.8546850085258484,
+        "normal_orientation_nonpositive": 19,
+        "arm_hand_normal_min": -0.8546850085258484,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 54,
+        "self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 29
+        },
+        "self_anatomic_regions": {
+          "elbow.L/elbow.L": 25,
+          "elbow.R/elbow.R": 29
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10300000011920929,
+            0.15983974933624268,
+            0.2697393000125885
+          ],
+          "Fate_Foot.R": [
+            -0.1029999852180481,
+            -0.1718749850988388,
+            0.17200011014938354
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 100.84311548416053,
+            "hand_fore_aft_relative_chest_m": -0.3124113082885742,
+            "wrist_axis_bend_deg": 4.55263284210662,
+            "palm_inward_dot": 0.9849922060966492,
+            "thumbup_dot": 0.9517828822135925
+          },
+          "R": {
+            "elbow_bend_deg": 95.1732652848981,
+            "hand_fore_aft_relative_chest_m": -0.2388654351234436,
+            "wrist_axis_bend_deg": 4.620764631416107,
+            "palm_inward_dot": 0.994429349899292,
+            "thumbup_dot": 0.9942194819450378
+          }
+        },
+        "new_self_pair_count": 54,
+        "new_self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 29
+        }
+      },
+      {
+        "native_index": 10,
+        "zero_area": 0,
+        "area_ratio_min": 0.24575410245850593,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.774616579627048,
+        "normal_orientation_min": -0.8551724851131439,
+        "normal_orientation_nonpositive": 20,
+        "arm_hand_normal_min": -0.8551724851131439,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 54,
+        "self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 25
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 29,
+          "elbow.L/elbow.L": 25
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.10299999266862869,
+            0.09179694950580597,
+            0.29210445284843445
+          ],
+          "Fate_Foot.R": [
+            -0.1029999777674675,
+            -0.09374993294477463,
+            0.17200013995170593
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 99.99998813248577,
+            "hand_fore_aft_relative_chest_m": -0.30740291997790337,
+            "wrist_axis_bend_deg": 4.570904021298402,
+            "palm_inward_dot": 0.9908255934715271,
+            "thumbup_dot": 0.968456506729126
+          },
+          "R": {
+            "elbow_bend_deg": 96.00003547606231,
+            "hand_fore_aft_relative_chest_m": -0.25425825640559196,
+            "wrist_axis_bend_deg": 4.624101125501219,
+            "palm_inward_dot": 0.997843325138092,
+            "thumbup_dot": 0.9987042546272278
+          }
+        },
+        "new_self_pair_count": 54,
+        "new_self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 25
+        }
+      },
+      {
+        "native_index": 11,
+        "zero_area": 0,
+        "area_ratio_min": 0.25849166851234523,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.78001058744176,
+        "normal_orientation_min": -0.8582913503050804,
+        "normal_orientation_nonpositive": 22,
+        "arm_hand_normal_min": -0.8582913503050804,
+        "arm_hand_nonpositive": 20,
+        "body_self_pairs": 56,
+        "self_regions": {
+          "arm.R/arm.R": 31,
+          "arm.L/arm.L": 25
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 31,
+          "elbow.L/elbow.L": 25
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            0.015615999698638916,
+            0.30172184109687805
+          ],
+          "Fate_Foot.R": [
+            -0.1029999852180481,
+            -0.015625029802322388,
+            0.17200011014938354
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 98.33332578480683,
+            "hand_fore_aft_relative_chest_m": -0.2957333233207464,
+            "wrist_axis_bend_deg": 4.597266956621946,
+            "palm_inward_dot": 0.9978733658790588,
+            "thumbup_dot": 0.988994836807251
+          },
+          "R": {
+            "elbow_bend_deg": 97.63379473235675,
+            "hand_fore_aft_relative_chest_m": -0.27601965330541134,
+            "wrist_axis_bend_deg": 4.607269595389746,
+            "palm_inward_dot": 0.9999505281448364,
+            "thumbup_dot": 0.9984010457992554
+          }
+        },
+        "new_self_pair_count": 56,
+        "new_self_regions": {
+          "arm.R/arm.R": 31,
+          "arm.L/arm.L": 25
+        }
+      },
+      {
+        "native_index": 12,
+        "zero_area": 0,
+        "area_ratio_min": 0.22704358446201234,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.791031255779518,
+        "normal_orientation_min": -0.8571953922510147,
+        "normal_orientation_nonpositive": 25,
+        "arm_hand_normal_min": -0.8571953922510147,
+        "arm_hand_nonpositive": 20,
+        "body_self_pairs": 53,
+        "self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 24
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 29,
+          "elbow.L/elbow.L": 24
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999628663063,
+            -0.0619208961725235,
+            0.2975705862045288
+          ],
+          "Fate_Foot.R": [
+            -0.10300000011920929,
+            0.06249988079071045,
+            0.17200016975402832
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 96.0000178772938,
+            "hand_fore_aft_relative_chest_m": -0.2734523117542267,
+            "wrist_axis_bend_deg": 4.6235881485413,
+            "palm_inward_dot": 0.9996169805526733,
+            "thumbup_dot": 0.9999851584434509
+          },
+          "R": {
+            "elbow_bend_deg": 100.0000131655077,
+            "hand_fore_aft_relative_chest_m": -0.2983984649181366,
+            "wrist_axis_bend_deg": 4.590455617081674,
+            "palm_inward_dot": 0.9953019022941589,
+            "thumbup_dot": 0.9811787605285645
+          }
+        },
+        "new_self_pair_count": 53,
+        "new_self_regions": {
+          "arm.R/arm.R": 29,
+          "arm.L/arm.L": 24
+        }
+      },
+      {
+        "native_index": 13,
+        "zero_area": 0,
+        "area_ratio_min": 0.2017561161366772,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.7881359280948157,
+        "normal_orientation_min": -0.8637945204973221,
+        "normal_orientation_nonpositive": 25,
+        "arm_hand_normal_min": -0.8637945204973221,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 53,
+        "self_regions": {
+          "arm.R/arm.R": 28,
+          "arm.L/arm.L": 25
+        },
+        "self_anatomic_regions": {
+          "elbow.R/elbow.R": 28,
+          "elbow.L/elbow.L": 25
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999703168869,
+            -0.13403332233428955,
+            0.2800913453102112
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.140625,
+            0.17200016975402832
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 95.6400288056539,
+            "hand_fore_aft_relative_chest_m": -0.25927416048943996,
+            "wrist_axis_bend_deg": 4.621626215356175,
+            "palm_inward_dot": 0.9977325797080994,
+            "thumbup_dot": 0.9987131357192993
+          },
+          "R": {
+            "elbow_bend_deg": 100.34683393886496,
+            "hand_fore_aft_relative_chest_m": -0.3049993868917227,
+            "wrist_axis_bend_deg": 4.567420868239729,
+            "palm_inward_dot": 0.9906206130981445,
+            "thumbup_dot": 0.9695413112640381
+          }
+        },
+        "new_self_pair_count": 53,
+        "new_self_regions": {
+          "arm.R/arm.R": 28,
+          "arm.L/arm.L": 25
+        }
+      },
+      {
+        "native_index": 14,
+        "zero_area": 0,
+        "area_ratio_min": 0.21436070809383936,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.7786237873996504,
+        "normal_orientation_min": -0.8722398030140539,
+        "normal_orientation_nonpositive": 25,
+        "arm_hand_normal_min": -0.8722398030140539,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 55,
+        "self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 28,
+          "arm.R/body": 2
+        },
+        "self_anatomic_regions": {
+          "elbow.L/elbow.L": 25,
+          "elbow.R/elbow.R": 28,
+          "Fate_Chest/shoulder.R": 2
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999703168869,
+            -0.19393813610076904,
+            0.2511391341686249
+          ],
+          "Fate_Foot.R": [
+            -0.10300000756978989,
+            0.21874994039535522,
+            0.17200011014938354
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 96.0000062878612,
+            "hand_fore_aft_relative_chest_m": -0.23712504841387272,
+            "wrist_axis_bend_deg": 4.6198001163138,
+            "palm_inward_dot": 0.9941351413726807,
+            "thumbup_dot": 0.9937017560005188
+          },
+          "R": {
+            "elbow_bend_deg": 99.99999918602768,
+            "hand_fore_aft_relative_chest_m": -0.31597999669611454,
+            "wrist_axis_bend_deg": 4.544151743425281,
+            "palm_inward_dot": 0.9840259552001953,
+            "thumbup_dot": 0.950714647769928
+          }
+        },
+        "new_self_pair_count": 55,
+        "new_self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 28,
+          "arm.R/body": 2
+        }
+      },
+      {
+        "native_index": 15,
+        "zero_area": 0,
+        "area_ratio_min": 0.2416403478636072,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.7850004226878253,
+        "normal_orientation_min": -0.8699526444543153,
+        "normal_orientation_nonpositive": 22,
+        "arm_hand_normal_min": -0.8699526444543153,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 56,
+        "self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 29,
+          "arm.R/body": 2
+        },
+        "self_anatomic_regions": {
+          "elbow.L/elbow.L": 25,
+          "elbow.R/elbow.R": 29,
+          "Fate_Chest/shoulder.R": 2
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999703168869,
+            -0.23485389351844788,
+            0.2137872576713562
+          ],
+          "Fate_Foot.R": [
+            -0.10300000011920929,
+            0.2443847507238388,
+            0.19736191630363464
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 95.18165100590863,
+            "hand_fore_aft_relative_chest_m": -0.23316168040037155,
+            "wrist_axis_bend_deg": 4.6185984972390335,
+            "palm_inward_dot": 0.9927641153335571,
+            "thumbup_dot": 0.9914993047714233
+          },
+          "R": {
+            "elbow_bend_deg": 100.8432810847231,
+            "hand_fore_aft_relative_chest_m": -0.31446971744298935,
+            "wrist_axis_bend_deg": 4.539177130596942,
+            "palm_inward_dot": 0.9816589951515198,
+            "thumbup_dot": 0.9453305006027222
+          }
+        },
+        "new_self_pair_count": 56,
+        "new_self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 29,
+          "arm.R/body": 2
+        }
+      },
+      {
+        "native_index": 16,
+        "zero_area": 0,
+        "area_ratio_min": 0.23838377835914382,
+        "area_ratio_below_0.1": 0,
+        "area_ratio_max": 2.776367655732656,
+        "normal_orientation_min": -0.8747518239542842,
+        "normal_orientation_nonpositive": 20,
+        "arm_hand_normal_min": -0.8747518239542842,
+        "arm_hand_nonpositive": 19,
+        "body_self_pairs": 55,
+        "self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 28,
+          "arm.R/body": 2
+        },
+        "self_anatomic_regions": {
+          "elbow.L/elbow.L": 25,
+          "elbow.R/elbow.R": 28,
+          "Fate_Chest/shoulder.R": 2
+        },
+        "skin_garment_pairs": {
+          "Fate_Original_Pleated_Skirt_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          },
+          "Fate_Original_Tailored_Vest_KeyposeDraft": {
+            "pair_count": 0,
+            "hand_pairs": 0
+          }
+        },
+        "foot_head": {
+          "Fate_Foot.L": [
+            0.1029999852180481,
+            -0.2500002086162567,
+            0.17200016975402832
+          ],
+          "Fate_Foot.R": [
+            -0.10299999266862869,
+            0.21296310424804688,
+            0.2370002567768097
+          ]
+        },
+        "wrist": {
+          "L": {
+            "elbow_bend_deg": 96.00000542938471,
+            "hand_fore_aft_relative_chest_m": -0.22699962742626667,
+            "wrist_axis_bend_deg": 4.617536757804664,
+            "palm_inward_dot": 0.9925011396408081,
+            "thumbup_dot": 0.9912806749343872
+          },
+          "R": {
+            "elbow_bend_deg": 100.00003343033639,
+            "hand_fore_aft_relative_chest_m": -0.3177479673177004,
+            "wrist_axis_bend_deg": 4.534310468582687,
+            "palm_inward_dot": 0.9813502430915833,
+            "thumbup_dot": 0.9440883994102478
+          }
+        },
+        "new_self_pair_count": 55,
+        "new_self_regions": {
+          "arm.L/arm.L": 25,
+          "arm.R/arm.R": 28,
+          "arm.R/body": 2
+        }
+      }
+    ]
+  },
+  "new_joint_orientation_diagnostics": [
+    {
+      "L": {
+        "hinge_to_thumb_roll_deg": -123.64840870630586,
+        "forearm_roll_share_deg": -30.912102176576465,
+        "old_elbow_delta_deg": 137.9003304162504,
+        "old_wrist_delta_deg": 93.29371133925946
+      },
+      "R": {
+        "hinge_to_thumb_roll_deg": 123.89614539586769,
+        "forearm_roll_share_deg": 30.974036348966923,
+        "old_elbow_delta_deg": 114.1588415556856,
+        "old_wrist_delta_deg": 94.58308648563076
+      }
+    },
+    {
+      "L": {
+        "hinge_to_thumb_roll_deg": -122.97772589983586,
+        "forearm_roll_share_deg": -30.744431474958965,
+        "old_elbow_delta_deg": 133.4328891585394,
+        "old_wrist_delta_deg": 92.97601861734266
+      },
+      "R": {
+        "hinge_to_thumb_roll_deg": 123.26969121986232,
+        "forearm_roll_share_deg": 30.81742280496558,
+        "old_elbow_delta_deg": 118.220531781876,
+        "old_wrist_delta_deg": 93.90538456328719
+      }
+    },
+    {
+      "L": {
+        "hinge_to_thumb_roll_deg": -123.01083911412799,
+        "forearm_roll_share_deg": -30.752709778531997,
+        "old_elbow_delta_deg": 126.87240305203255,
+        "old_wrist_delta_deg": 93.57245625525823
+      },
+      "R": {
+        "hinge_to_thumb_roll_deg": 122.68459826955556,
+        "forearm_roll_share_deg": 30.67114956738889,
+        "old_elbow_delta_deg": 124.6064020550148,
+        "old_wrist_delta_deg": 92.88560059038353
+      }
+    },
+    {
+      "L": {
+        "hinge_to_thumb_roll_deg": -123.71363843365613,
+        "forearm_roll_share_deg": -30.928409608414032,
+        "old_elbow_delta_deg": 117.65408373866143,
+        "old_wrist_delta_deg": 94.39446595322772
+      },
+      "R": {
+        "hinge_to_thumb_roll_deg": 123.45564481940227,
+        "forearm_roll_share_deg": 30.863911204850567,
+        "old_elbow_delta_deg": 134.27307599245785,
+        "old_wrist_delta_deg": 93.19431799350846
+      }
+    },
+    {
+      "L": {
+        "hinge_to_thumb_roll_deg": -123.89614539586769,
+        "forearm_roll_share_deg": -30.974036348966923,
+        "old_elbow_delta_deg": 114.1588415556856,
+        "old_wrist_delta_deg": 94.58308648563076
+      },
+      "R": {
+        "hinge_to_thumb_roll_deg": 123.64840870630586,
+        "forearm_roll_share_deg": 30.912102176576465,
+        "old_elbow_delta_deg": 137.9003304162504,
+        "old_wrist_delta_deg": 93.29371133925946
+      }
+    },
+    {
+      "L": {
+        "hinge_to_thumb_roll_deg": -123.26969121986232,
+        "forearm_roll_share_deg": -30.81742280496558,
+        "old_elbow_delta_deg": 118.220531781876,
+        "old_wrist_delta_deg": 93.90538456328719
+      },
+      "R": {
+        "hinge_to_thumb_roll_deg": 122.97772589983586,
+        "forearm_roll_share_deg": 30.744431474958965,
+        "old_elbow_delta_deg": 133.4328891585394,
+        "old_wrist_delta_deg": 92.97601861734266
+      }
+    },
+    {
+      "L": {
+        "hinge_to_thumb_roll_deg": -122.68459826955556,
+        "forearm_roll_share_deg": -30.67114956738889,
+        "old_elbow_delta_deg": 124.6064020550148,
+        "old_wrist_delta_deg": 92.88560059038353
+      },
+      "R": {
+        "hinge_to_thumb_roll_deg": 123.01083911412799,
+        "forearm_roll_share_deg": 30.752709778531997,
+        "old_elbow_delta_deg": 126.87240305203255,
+        "old_wrist_delta_deg": 93.57245625525823
+      }
+    },
+    {
+      "L": {
+        "hinge_to_thumb_roll_deg": -123.45564481940227,
+        "forearm_roll_share_deg": -30.863911204850567,
+        "old_elbow_delta_deg": 134.27307599245785,
+        "old_wrist_delta_deg": 93.19431799350846
+      },
+      "R": {
+        "hinge_to_thumb_roll_deg": 123.71363843365613,
+        "forearm_roll_share_deg": 30.928409608414032,
+        "old_elbow_delta_deg": 117.65408373866143,
+        "old_wrist_delta_deg": 94.39446595322772
+      }
+    }
+  ],
+  "render_review": true,
+  "visual_accepted": false,
+  "native_signed": false
+}
