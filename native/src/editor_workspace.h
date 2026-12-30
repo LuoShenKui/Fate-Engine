@@ -2,6 +2,7 @@
 
 #include "native_glb_motion.h"
 #include "native_edit_session.h"
+#include "native_asset_inspection.h"
 #include "editor_export.h"
 #include "editor_layout_preferences.h"
 #include "character_pose_exposure.h"
@@ -69,6 +70,12 @@ private:
     void DrawOpenProject(bool show_button,bool requested);
     void DrawFirstEnvironment();
     void DrawSceneAssetPicker();
+    void DrawCookedAssetInspector(bool show_button,bool requested);
+    std::array<char,1024> inspected_asset_manifest_{};
+    std::vector<std::string> inspected_asset_choices_;
+    std::optional<NativeCookedAssetInspection> inspected_asset_;
+    std::filesystem::path inspected_asset_project_;
+    std::string inspected_asset_error_;
     void DrawFirstCharacter();
     void DrawPrimaryCharacterRevision(bool show_button,bool requested);
     bool ApplyPrimaryCharacterRevision(const NativeEditSession::PrimaryCharacterRevision& expected,

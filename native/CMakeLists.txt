@@ -429,6 +429,7 @@ add_library(fate_native_authoring STATIC
     src/native_reviewed_move_motion.cpp
     src/native_reviewed_base_color.cpp
     src/native_primary_character_revision.cpp
+    src/native_asset_inspection.cpp
 )
 target_include_directories(fate_native_authoring PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_include_directories(fate_native_authoring SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")

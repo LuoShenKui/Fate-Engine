@@ -2187,6 +2187,64 @@ void EditorWorkspace::DrawCookedAssetPicker(std::array<char,1024>& manifest,
     }
 }
 
+void EditorWorkspace::DrawCookedAssetInspector(bool show_button,bool requested)
+{
+    if(!edit_.HasSource())return;
+    const bool open=show_button&&ImGui::Button("Inspect Cooked Asset...");
+    if(open||requested){
+        inspected_asset_manifest_.fill('\0');inspected_asset_choices_.clear();inspected_asset_.reset();
+        inspected_asset_error_.clear();inspected_asset_project_=edit_.ProjectFile();
+        ImGui::OpenPopup("Cooked Asset Inspection");
+    }
+    ImGui::SetNextWindowSizeConstraints(ImVec2(560.F,340.F),ImVec2(900.F,650.F));
+    if(!ImGui::BeginPopupModal("Cooked Asset Inspection",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return;
+    ImGui::TextWrapped("Read-only saved-file snapshot. Select an existing cooked manifest to verify its GLB and see actual saved uses and consumed dependencies. No import, signing, art review or Apply.");
+    if(edit_.IsDirty())ImGui::TextDisabled("Unsaved Recipe edits are not included.");
+    DrawCookedAssetPicker(inspected_asset_manifest_,inspected_asset_choices_,"Project-relative .asset.json manifest",
+        "Browse cooked assets","Asset Inspection Choices",false);
+    const auto chosen=std::filesystem::u8path(inspected_asset_manifest_.data());
+    if(inspected_asset_project_!=edit_.ProjectFile()||(inspected_asset_&&inspected_asset_->manifest!=chosen.generic_string())){
+        inspected_asset_.reset();inspected_asset_error_.clear();inspected_asset_project_=edit_.ProjectFile();
+    }
+    ImGui::BeginDisabled(inspected_asset_manifest_[0]=='\0');
+    if(ImGui::Button("Inspect saved asset")){
+        inspected_asset_error_.clear();inspected_asset_=InspectNativeCookedAsset(edit_.ProjectFile(),chosen,inspected_asset_error_);
+        inspected_asset_project_=edit_.ProjectFile();
+    }
+    ImGui::EndDisabled();
+    if(!inspected_asset_error_.empty())ImGui::TextWrapped("Inspection refused: %s",inspected_asset_error_.c_str());
+    if(inspected_asset_){
+        const auto& a=*inspected_asset_;
+        ImGui::Separator();ImGui::TextWrapped("%s | %s",a.name.c_str(),a.type.c_str());
+        ImGui::TextWrapped("Asset ID: %s",a.asset_id.c_str());ImGui::TextWrapped("Declared license: %s",a.license.c_str());
+        if(!a.author.empty())ImGui::TextWrapped("Declared author: %s",a.author.c_str());
+        if(!a.provenance.empty())ImGui::TextWrapped("Declared source: %s",a.provenance.c_str());
+        ImGui::TextDisabled("Manifest metadata is declared, not independently approved.");
+        ImGui::TextUnformatted("Manifest SHA-256 (observed):");ImGui::TextWrapped("%s",a.manifest_sha256.c_str());
+        ImGui::TextUnformatted("Runtime GLB SHA-256 (matched):");ImGui::TextWrapped("%s",a.runtime_sha256.c_str());
+        ImGui::TextUnformatted("Payload integrity and native GLB decode passed.");
+        const auto rows=[](const auto& list){for(const auto& f:list){
+            ImGui::BulletText("%s (%llu bytes)",f.role.c_str(),static_cast<unsigned long long>(f.bytes));
+            ImGui::TextWrapped("%s",f.relative_path.c_str());ImGui::TextWrapped("SHA-256: %s",f.sha256.c_str());
+        }};
+        if(ImGui::TreeNode("Cooked payload files")){rows(a.asset_files);ImGui::TreePop();}
+        if(a.saved_uses.empty())ImGui::TextWrapped("Unbound in saved Project. Bare asset only; appearance, identity and motion profiles are not inferred or reviewed.");
+        else {
+            ImGui::Text("Saved uses: %zu",a.saved_uses.size());
+            for(const auto& use:a.saved_uses){ImGui::PushID(use.id.c_str());
+                ImGui::TextWrapped("%s | %s | %s",use.id.c_str(),use.kind.c_str(),use.verified?"verified selected binding":"selected binding refused");
+                if(!use.error.empty())ImGui::TextWrapped("%s",use.error.c_str());
+                if(ImGui::TreeNode("Consumed dependency files")){rows(use.dependencies);ImGui::TreePop();}
+                ImGui::PopID();
+            }
+        }
+        if(ImGui::TreeNode("Saved snapshot digests")){ImGui::TextWrapped("Project: %s",a.project_sha256.c_str());ImGui::TextWrapped("Recipe: %s",a.recipe_sha256.c_str());ImGui::TreePop();}
+        ImGui::TextDisabled("Click Inspect again to refresh. Does not attest whole-scene compatibility or loaded viewport state.");
+    }
+    if(ImGui::Button("Close"))ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 void EditorWorkspace::DrawAssignPlayer()
 {
     const auto& project = edit_.Project();
@@ -5460,7 +5518,7 @@ void EditorWorkspace::Draw()
 {
     export_.Poll(export_status_);
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},inspect_cooked_asset{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -5490,6 +5548,7 @@ void EditorWorkspace::Draw()
         }
         if (ImGui::BeginMenu("View"))
         {
+            menu.inspect_cooked_asset=ImGui::MenuItem("Inspect Cooked Asset...",nullptr,false,!drag_);
             ImGui::MenuItem("Scene Hierarchy",nullptr,&hierarchy_open_);
             if (ImGui::MenuItem("Inspector",nullptr,inspector_open_)) { inspector_open_=true;inspector_focus_=true; }
             if (ImGui::MenuItem("Presentation",nullptr,presentation_open_)) { presentation_open_=true;presentation_focus_=true; }
@@ -5540,6 +5599,7 @@ void EditorWorkspace::Draw()
         if (edit_.Project().empty_scene && edit_.HasSource() && !edit_.IsDirty())
             DrawRawAssetImport(ImportRole::Environment);
         DrawFirstEnvironment();
+        if(edit_.HasSource()){if(!use_menu)toolbar_next(170.F);DrawCookedAssetInspector(!use_menu,menu.inspect_cooked_asset);}
         if (edit_.HasSource() && !edit_.Project().empty_scene) { if (!use_menu) toolbar_next(140.F); DrawStaticPlacement(); }
         if (!use_menu && edit_.HasSource() && (dock_initialized_ || edit_.Project().character || !edit_.Project().static_instances.empty()))
         {

@@ -14,6 +14,7 @@
 #include "native_garment_proxy.h"
 #include "native_character_spring_pose.h"
 #include "native_project_files.h"
+#include "native_asset_inspection.h"
 #include "locomotion_surface_probe.h"
 #include "native_support_pivot_geometry.h"
 #include "native_motion_json.h"
@@ -2367,6 +2368,20 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
                     throw std::runtime_error("Sprinting expression requires an authored Sprint clip.");
             }
     return true;
+}
+
+// Selected asset dependency inspection uses this same decoder on a saved
+// actor placement. It does not perform descriptor publication or scene edits.
+bool fate::asset_inspection_detail::VerifySavedActorBinding(const path& project,std::string_view placement_json,
+    bool has_player_spawn,bool routed_surface_support,NativeProjectFileAccess& gate,std::string& error)
+{
+    try
+    {
+        NativeActorBinding binding;
+        return LoadCharacterBinding(json::parse(placement_json),project,binding,has_player_spawn,error,&gate,routed_surface_support)&&
+               bool(binding.character);
+    }
+    catch(const std::exception& e){error=e.what();return false;}
 }
 
 static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std::string& error,NativeProjectSource* source,
