@@ -12,8 +12,8 @@
 #include <string_view>
 #include <vector>
 
-// Runtime CPU pose ownership only. The current renderer, player, single
-// navigator and physical cloth solvers retain their existing role adapters.
+// Runtime CPU pose ownership. The actor simulation registry owns keyed cloth
+// and peer routed support separately to preserve the Jolt registration lifetime.
 // The immutable signed project remains the source of actor IDs and bindings.
 struct NativeActorMotionState
 {

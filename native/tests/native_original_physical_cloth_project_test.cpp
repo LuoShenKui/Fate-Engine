@@ -1,5 +1,6 @@
 #include "native_project.h"
 #include "native_character_cloth.h"
+#include "native_actor_simulation_registry.h"
 #include "physics_world.h"
 #include <bimg/decode.h>
 #include <bx/allocator.h>
@@ -15,7 +16,8 @@
 int main(int argc,char** argv)
 {
     auto fail=[](const char* reason,int frame=-1){std::cerr<<"FAIL "<<reason<<" frame="<<frame<<'\n';return 1;};
-    if(argc!=2)return fail("expected signed cooked Project path");
+    const bool keyed=argc==3&&std::string_view(argv[2])=="--keyed-ownership";
+    if(argc!=2&&!keyed)return fail("expected signed cooked Project path");
     std::string error;
     auto p=LoadNativeProject(argv[1],error);
     if(!p){std::cerr<<error<<'\n';return fail("signed Project load");}
@@ -50,8 +52,45 @@ int main(int argc,char** argv)
     if(!physics.AddPlayer(p->geometry,*p->player_spawn) || !physics.ConfigurePlayerMoveSpeed(p->player_move_speed_mps))return fail("player physics");
     NativeCharacterMotion motion;
     if(!motion.InitializeLocomotion(ch,*p->character_locomotion))return fail("Ozz initialization");
-    NativeCharacterCloth cloth;
-    if(!cloth.Initialize(ch,0,motion.WorldPose()))return fail("Jolt cloth initialization");
+    // Optional adversarial in-memory peer shares the immutable signed asset,
+    // but never its live cloth, skin support or publication clock.
+    NativeProject composition=*p;
+    if(keyed)
+    {
+        NativeActorInstance peer;
+        peer.id="npc_7";peer.binding.character=p->character;
+        peer.binding.character_walk_support=p->character_walk_support;
+        peer.support_sole_material="Fate_BaseBody_Neutral";
+        composition.additional_actors.push_back(std::move(peer));
+    }
+    NativeActorMotionRegistry motion_registry;
+    NativeActorSimulationRegistry simulations(physics);
+    if(!motion_registry.Initialize(&composition)||!simulations.Initialize(&composition,motion_registry)||
+        simulations.Size()!=(keyed?2U:1U))return fail("simulation registry");
+    if(simulations.Cloth("absent")||simulations.RoutedSupport("absent")||
+        simulations.BindCloth("absent",0,motion.WorldPose())||
+        simulations.BindCloth("primary",99,motion.WorldPose())||
+        simulations.Cloth("primary"))return fail("failed bind reserved slot");
+    if(!simulations.BindCloth("primary",0,motion.WorldPose()))return fail("Jolt cloth initialization");
+    auto& cloth=*simulations.Cloth("primary");
+    if(simulations.BindCloth("primary",0,motion.WorldPose())||simulations.Cloth("primary")!=&cloth)
+        return fail("replacement cloth");
+    NativeCharacterCloth* peer_cloth=nullptr;
+    NativeRoutedSupportPresentation* peer_support=nullptr;
+    NativeRoutedSupportPresentation direct_support;
+    if(keyed)
+    {
+        if(!simulations.BindCloth("npc_7",0,motion.WorldPose())||
+            !simulations.BindRoutedSupport("npc_7")||
+            !direct_support.Bind(ch,*p->character_walk_support,composition.additional_actors[0].support_sole_material))
+            return fail("peer keyed bind");
+        peer_cloth=simulations.Cloth("npc_7");peer_support=simulations.RoutedSupport("npc_7");
+        if(!peer_cloth||peer_cloth==&cloth||!peer_support||simulations.RoutedSupport("primary")||
+            simulations.BindCloth("npc_7",0,motion.WorldPose())||
+            simulations.BindRoutedSupport("npc_7")||
+            simulations.BindRoutedSupport("primary"))
+            return fail("peer identity or replacement");
+    }
     std::array<NativeSupportSkin,2> support;
     for(unsigned i=0;i<2;++i)if(!support[i].Bind(ch.node_parents,(*p->character_walk_support)[i]))return fail("support bind");
     if(!NativeSupportSkin::Disjoint(support[0],support[1]))return fail("support overlap");
@@ -81,11 +120,30 @@ int main(int argc,char** argv)
         feet=physics.PlayerFeet();max_root=std::max(max_root,std::hypot(feet[0]-initial[0],feet[2]-initial[2]));
         auto position=feet;for(unsigned a=0;a<3;++a)position[a]+=p->character_position[a];
         if(!motion.AdvanceLocomotion(dt,speed,measured.grounded))return fail("Ozz sampling",frame);
+        const auto held_peer=keyed?peer_cloth->DisplayMesh():std::vector<V>{};
+        const auto held_ticks=keyed?peer_cloth->Steps():0;
         if(!cloth.Advance(motion.WorldPose(),{position,yaw},dt,p->scene_wind_acceleration.value_or(V{})))return fail("Jolt cloth step",frame);
+        if(keyed&&(held_peer!=peer_cloth->DisplayMesh()||held_ticks!=peer_cloth->Steps()))
+            return fail("primary updated peer cloth",frame);
         const auto result=cloth.LastStep();
         max_pin=std::max(max_pin,result.pin_error);max_cage=std::max(max_cage,result.max_edge_strain);
         max_map=std::max(max_map,cloth.MappedStrain());min_clear=std::min(min_clear,result.min_capsule_clearance);max_move=std::max(max_move,result.max_displacement);
         const bool published=exposure.PublishThisFrame(dt);
+        if(keyed)
+        {
+            // Advance peer on independent half-rate schedule; support receives
+            // the same signed pose and route inputs as its old local control.
+            const auto held_primary=cloth.DisplayMesh();
+            auto peer_origin=position;peer_origin[0]+=3.F;
+            if(frame%2==0&&!peer_cloth->Advance(motion.WorldPose(),{peer_origin,yaw},dt,p->scene_wind_acceleration.value_or(V{})))
+                return fail("peer cloth step",frame);
+            if(!peer_support->Advance(motion.WorldPose(),motion.WalkPoseSample(),peer_origin,yaw,dt,measured.grounded,published)||
+                !direct_support.Advance(motion.WorldPose(),motion.WalkPoseSample(),peer_origin,yaw,dt,measured.grounded,published)||
+                !std::ranges::equal(peer_support->Pose(),direct_support.Pose())||peer_support->Changed()!=direct_support.Changed())
+                return fail("keyed support differs from direct support",frame);
+            if(cloth.DisplayMesh()!=held_primary||cloth.Steps()!=std::uint64_t(2*(frame+1))||
+                peer_cloth->Steps()!=std::uint64_t(2*(frame/2+1)))return fail("peer update touched primary",frame);
+        }
         if(published){++publications;base.assign(motion.WorldPose().begin(),motion.WorldPose().end());exposed=motion.WalkPoseSample();mapped=cloth.DisplayMesh();}
         if(base.empty()||mapped.size()!=stream.size())return fail("missing exposed pose/cloth",frame);
         const bool discontinuity=std::hypot(position[0]-previous[0],position[1]-previous[1],position[2]-previous[2])>.35F ||
@@ -123,5 +181,7 @@ int main(int argc,char** argv)
     }
     std::cout<<"SUMMARY steps="<<cloth.Steps()<<" publications="<<publications<<" moving="<<moving<<" grounded="<<grounded<<" root="<<max_root<<" pin="<<max_pin<<" cage="<<max_cage<<" map="<<max_map<<" min_clear="<<min_clear<<" max_move="<<max_move<<" support_applied="<<support_applied<<" initial_pairs="<<initial_contacts<<" particles="<<topology.particles<<" pinned="<<topology.pinned<<'\n';
     if(cloth.Steps()!=336||publications<32||publications>35||moving<100||grounded<140||!support_applied||max_root<2.F||!(max_move>.015F))return fail("nontrivial route / exposure");
+    if(keyed)std::cerr<<"Keyed garment/support isolation: primary "<<cloth.Steps()<<" steps, peer "<<peer_cloth->Steps()
+        <<" steps; direct and keyed routed support matrices exact for 168 frames.\n";
     return 0;
 }

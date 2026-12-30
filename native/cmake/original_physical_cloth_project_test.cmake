@@ -11,6 +11,11 @@ if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
     add_test(NAME fate_native_original_physical_cloth_project
         COMMAND fate_native_original_physical_cloth_project_test
             "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}")
+    add_test(NAME fate_native_original_physical_cloth_keyed_ownership
+        COMMAND fate_native_original_physical_cloth_project_test
+            "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --keyed-ownership)
+    set_tests_properties(fate_native_original_physical_cloth_keyed_ownership
+        PROPERTIES TIMEOUT 360 LABELS original_creator RUN_SERIAL TRUE)
     add_test(NAME fate_native_original_physical_cloth_reject_nonphysical
         COMMAND fate_native_original_physical_cloth_project_test
             "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/navigation.project.json")

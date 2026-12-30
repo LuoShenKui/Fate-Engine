@@ -5,6 +5,7 @@
 #include "native_frame_cost.h"
 #include "native_actor_prepare_policy.h"
 #include "native_actor_motion_registry.h"
+#include "native_actor_simulation_registry.h"
 #include "native_character_cloth.h"
 #include "native_presented_cloth_ticks.h"
 #include "stereo_inspection_camera.h"
@@ -548,6 +549,14 @@ int RunNativeSession(
     }
 
     PhysicsWorld physics;
+    // Construct after physics registration; function-scope jobs and this
+    // registry are destroyed before Jolt's global registration.
+    NativeActorSimulationRegistry actor_simulations(physics);
+    if(!actor_simulations.Initialize(project?&*project:nullptr,actor_states))
+    {
+        std::cerr<<"Native actor simulation ownership could not initialize.\n";
+        renderer.reset();bgfx::shutdown();quit_sdl();return EXIT_FAILURE;
+    }
     if (smoke_test)
     {
         physics.AddCollisionProbe();
@@ -697,7 +706,6 @@ int RunNativeSession(
     if(additional_state)additional_state->yaw=additional->yaw_degrees*.017453292519943295F;
     const bool additional_spring_enabled=additional&&!additional->binding.character_spring_roots.empty();
     const auto* additional_facial=additional&&additional->binding.character_facial_presentation?&*additional->binding.character_facial_presentation:nullptr;
-    NativeRoutedSupportPresentation additional_support;
     const auto* additional_walk_support=additional&&additional->binding.character_walk_support?
         &*additional->binding.character_walk_support:nullptr;
     if(additional)std::cout<<"AdditionalActorBinding,"<<additional->id<<','<<bool(additional_clip)<<','
@@ -907,7 +915,7 @@ int RunNativeSession(
         quit_sdl();
         return EXIT_FAILURE;
     }
-    if ((additional_walk_support&&!additional_support.Bind(*additional->binding.character,*additional_walk_support,additional->support_sole_material)) ||
+    if ((additional_walk_support&&!actor_simulations.BindRoutedSupport(additional->id)) ||
         !bind_support() || (stop_swing_enabled&&(!walk_support||!project->character||
             !stop_swing.Bind(project->character->node_parents,{(*walk_support)[0].nodes,(*walk_support)[1].nodes},
                 *project->character_stop_swing_clearance_m,project->character_spring_roots))) || (art_scale_enabled&&(!project->character||
@@ -931,7 +939,8 @@ int RunNativeSession(
         quit_sdl();
         return EXIT_FAILURE;
     }
-    std::unique_ptr<NativeCharacterCloth> garment_cloth;
+    auto* additional_support=additional?actor_simulations.RoutedSupport(additional->id):nullptr;
+    NativeCharacterCloth* garment_cloth=nullptr;
     // The authored cloth exposure is simulation data, not the selected
     // plain/NPR draw cache. Keep it while plain presentation is visible so
     // prospective art-pose guards and held restoration use the same sample.
@@ -946,26 +955,26 @@ int RunNativeSession(
                     std::cerr<<"Jolt garment requires one player or routed scene locomotion cloth.\n";
                     renderer.reset();bgfx::shutdown();quit_sdl();return EXIT_FAILURE;
                 }
-                garment_cloth=std::make_unique<NativeCharacterCloth>();
-                if(!garment_cloth->Initialize(*project->character,i,project->character->bind_world))
+                if(!actor_simulations.BindCloth(NativeActorMotionRegistry::PrimaryId,i,project->character->bind_world))
                 {
                     std::cerr<<"Signed Jolt garment could not initialize.\n";
                     renderer.reset();bgfx::shutdown();quit_sdl();return EXIT_FAILURE;
                 }
+                garment_cloth=actor_simulations.Cloth(NativeActorMotionRegistry::PrimaryId);
                 const auto topology=garment_cloth->Topology();
                 std::cout<<"NativeJoltGarment,"<<topology.particles<<','<<topology.pinned<<','<<topology.faces<<','<<topology.edges<<','<<topology.bends<<'\n';
             }
     }
-    std::unique_ptr<NativeCharacterCloth> additional_cloth;
+    NativeCharacterCloth* additional_cloth=nullptr;
     if(additional&&additional->binding.character)
         for(std::size_t i=0;i<additional->binding.character->garment_contacts.size();++i)
             if(additional->binding.character->garment_contacts[i].jolt_cloth)
             {
                 if(additional_cloth||!additional_navigation||!additional_locomotion)
                 {std::cerr<<"Additional physical garment requires one routed locomotion cloth.\n";renderer.reset();bgfx::shutdown();quit_sdl();return EXIT_FAILURE;}
-                additional_cloth=std::make_unique<NativeCharacterCloth>();
-                if(!additional_cloth->Initialize(*additional->binding.character,i,additional->binding.character->bind_world))
+                if(!actor_simulations.BindCloth(additional->id,i,additional->binding.character->bind_world))
                 {std::cerr<<"Additional signed Jolt garment initialization failed.\n";renderer.reset();bgfx::shutdown();quit_sdl();return EXIT_FAILURE;}
+                additional_cloth=actor_simulations.Cloth(additional->id);
                 const auto t=additional_cloth->Topology();
                 std::cout<<"AdditionalNativeJoltGarment,"<<additional->id<<','<<t.particles<<','<<t.pinned<<','<<t.faces<<','<<t.edges<<','<<t.bends<<'\n';
             }
@@ -1196,7 +1205,7 @@ int RunNativeSession(
                     if(speed>.05F)additional_state->yaw=CharacterFacingYaw(additional->binding.character->faces_negative_z,measured.world_x,measured.world_z);
                     const SpringActorFrame current{feet,additional_state->yaw};
                     const bool published=additional_state->exposure.PublishThisFrame(delta);
-                    const auto compute=[&,additional_state,current,delta,speed,measured]() {
+                    const auto compute=[&,additional_state,additional_cloth,current,delta,speed,measured]() {
                         auto tick=[&](float dt,const SpringActorFrame& sampled){
                             if(!additional_locomotion||!additional_state->motion.AdvanceLocomotion(dt,speed,measured.grounded,false))return false;
                             if(additional_cloth&&!additional_cloth->Advance(additional_state->motion.WorldPose(),{sampled.origin,sampled.yaw_radians},dt,scene_wind))return false;
@@ -1221,7 +1230,7 @@ int RunNativeSession(
                         return advanced;
                     };
                     const bool additional_plain=plain_presentation,additional_refresh=refresh_presentation_pose;
-                    const auto publish_additional=[&,additional_state,feet,measured,speed,published,additional_plain,additional_refresh,delta,arrived](bool advanced){
+                    const auto publish_additional=[&,additional_state,additional_cloth,additional_support,feet,measured,speed,published,additional_plain,additional_refresh,delta,arrived](bool advanced){
                         const auto pose=additional_spring_enabled&&!additional_state->spring.Pose().empty()?additional_state->spring.Pose():additional_state->motion.WorldPose();
                         physics_ok=advanced&&renderer->PlaceAdditionalActor(additional->id,feet,additional_state->yaw)&&physics_ok;
                         if(published)
@@ -1232,12 +1241,12 @@ int RunNativeSession(
                         }
                         additional_state->facial_seconds+=delta;
                         if(additional_walk_support)
-                            physics_ok=advanced&&additional_support.Advance(additional_state->motion.WorldPose(),
+                            physics_ok=advanced&&additional_support->Advance(additional_state->motion.WorldPose(),
                                 additional_state->motion.WalkPoseSample(),feet,additional_state->yaw,delta,measured.grounded,published)&&physics_ok;
                         if(published||additional_plain||additional_refresh||additional_walk_support)
                         {
                             const auto display=additional_plain?additional_state->motion.WorldPose():
-                                (additional_walk_support?additional_support.Pose():std::span<const CharacterMatrix>(additional_state->display_pose));
+                                (additional_walk_support?additional_support->Pose():std::span<const CharacterMatrix>(additional_state->display_pose));
                             if(additional_cloth)
                             {
                                 const auto cloth=additional_plain?std::span<const NativeCharacterCloth::Vec>{}:
@@ -1253,9 +1262,9 @@ int RunNativeSession(
                             std::cout<<"AdditionalActorExposure,"<<preview_frames<<','<<published<<','<<additional_state->exposure.ActiveRate()<<'\n';
                             if(additional_walk_support)
                             {
-                                const auto support_pose=additional_support.Pose();
+                                const auto support_pose=additional_support->Pose();
                                 const auto* bytes=reinterpret_cast<const std::uint8_t*>(support_pose.data());
-                                std::cout<<"AdditionalActorSupportPose,"<<preview_frames<<','<<additional_support.Changed()<<','
+                                std::cout<<"AdditionalActorSupportPose,"<<preview_frames<<','<<additional_support->Changed()<<','
                                     <<picosha2::hash256_hex_string(bytes,bytes+support_pose.size_bytes())<<'\n';
                             }
                             if(additional_cloth)

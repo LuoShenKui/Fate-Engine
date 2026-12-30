@@ -31,11 +31,18 @@ rejects an over-budget in-memory routed composition. Primary route ID is
 clearance and Jolt contact algorithms still use their existing scalar role
 adapters, not actor pose publication.
 
-Not migrated: the Jolt-backed cloth simulation owners and routed support
-solver retain their role-local lifetimes; the primary-only controller, hitstop,
-smear, ribbon and art pose systems retain their existing composition. The
-physics world still has one player and one navigator capsule. The renderer still owns exactly one primary GPU resource and one peer GPU
-resource. `NativeRenderActorSlots` resolves the fixed primary ID and a copied,
+`NativeActorSimulationRegistry` owns each signed actor's optional Jolt garment
+and its existing autonomous peer routed support state, keyed from the sealed
+motion registry. It is constructed after the session's PhysicsWorld registers
+Jolt and destroyed before that registration is released, with explicit peer-
+then-primary cloth destruction. Actor jobs access stable borrowed solver
+pointers; no cloth ownership is shared, no solver may be replaced, and failed
+initialization does not reserve a resource. The legacy primary-specific
+support system, controller, hitstop, smear, ribbon and art pose composition
+retain their existing behavior. No clock, solver parameters, support or
+contact mathematics, publication order or authored exposure is changed. The
+physics world still has one player and one navigator capsule. The renderer
+still owns exactly one primary GPU resource and one peer GPU resource. `NativeRenderActorSlots` resolves the fixed primary ID and a copied,
 immutable peer ID only after successful GPU creation; unknown/missing/reserved
 peer IDs cannot mutate pose, expression, garment, placement, or exposure, or
 read peer garment contacts. Native session and editor pass the signed
