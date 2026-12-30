@@ -3,7 +3,7 @@ Duplicate original rig/skin into independent neutral review scene. Verify
 actual original glTF rig rest before interpreting motion quaternions. Preserve
 original 24Hz motion clock and exact protected leg tracks in unsigned draft.
 """
-bl_info={"name":"Fate Original Key Pose Authoring","author":"Fate Engine technical art","version":(0,1,0),"blender":(4,3,0),"location":"3D View > Sidebar > Fate Motion","category":"Animation"}
+bl_info={"name":"Fate Original Key Pose Authoring","author":"Fate Engine technical art","version":(0,2,0),"blender":(4,3,0),"location":"3D View > Sidebar > Fate Motion","category":"Animation"}
 import bpy,json,math,hashlib,struct,tempfile,os,shutil,sys,ctypes
 from pathlib import Path
 from mathutils import Matrix,Vector,Quaternion
@@ -274,6 +274,61 @@ def set_selected(ctx,rig,bones):
  if rig.mode!='POSE':bpy.ops.object.mode_set(mode='POSE')
  for b in rig.data.bones:b.select=b.name in {x.name for x in bones}
  rig.data.bones.active=bones[0].bone
+# Single-step explicit undo belongs to the independent draft, not the original
+# rig or Blender global history. Key state is read from the actual F-curves;
+# manual unkeyed Pose Mode changes never become the saved "before" state.
+UNDO_KEY='fate_keypose_last_change'
+def selected_permitted(rig):
+ bones=[b for b in rig.pose.bones if b.bone.select]
+ need(bones and all(b.name in ALLOWED for b in bones),'Select only permitted torso/elbow/finger joints')
+ return bones
+def keyed_pose(rig,bone,frame):
+ action=rig.animation_data.action;path=bone.path_from_id('rotation_quaternion');values=[]
+ for i in range(4):
+  f=action.fcurves.find(path,index=i)
+  need(f is not None and any(abs(k.co.x-frame)<1e-6 for k in f.keyframe_points),'Missing expected exposure key: '+bone.name)
+  values.append(float(next(k.co.y for k in f.keyframe_points if abs(k.co.x-frame)<1e-6)))
+ q=Quaternion(values);need(unit(q),'Invalid current keyed quaternion: '+bone.name)
+ return q
+def write_keys(scene,rig,frame,changes,remember=True):
+ validate_action(rig);need(changes and set(changes)<=ALLOWED,'Only permitted selected joints may be keyed')
+ before={n:keyed_pose(rig,rig.pose.bones[n],frame) for n in changes}
+ for n,q in changes.items():need(unit(q),'Nonunit new quaternion: '+n)
+ for n,q in changes.items():
+  b=rig.pose.bones[n];b.rotation_quaternion=q;b.keyframe_insert(data_path='rotation_quaternion',frame=frame)
+ for n in changes:
+  for f in rig.animation_data.action.fcurves:
+   if f.data_path==rig.pose.bones[n].path_from_id('rotation_quaternion'):
+    for k in f.keyframe_points:
+     if abs(k.co.x-frame)<1e-6:k.interpolation='CONSTANT'
+ if remember:scene[UNDO_KEY]=json.dumps({'frame':frame,'before':{n:xyzw(q) for n,q in before.items()},'after':{n:xyzw(keyed_pose(rig,rig.pose.bones[n],frame)) for n in changes}})
+ bpy.context.view_layer.update()
+def invalidate_undo(scene):
+ if UNDO_KEY in scene:del scene[UNDO_KEY]
+class FATE_OT_pose_reset_selected(_Op,Operator):
+ bl_idname='fate_keypose.reset_selected';bl_label='Reset selected keys to original at this exposure'
+ def execute(self,ctx):
+  try:
+   sc=ctx.scene;rig,d,t,c,rest=state(sc);i=current_index(sc,c);validate_pose(rig,i*2,t,rest);bones=selected_permitted(rig)
+   write_keys(sc,rig,i+1,{b.name:original_basis(b.name,i*2,t,rest) for b in bones});return {'FINISHED'}
+  except Exception as e:return self.fail(e)
+class FATE_OT_pose_undo_selected(_Op,Operator):
+ bl_idname='fate_keypose.undo_last';bl_label='Undo last Fate key edit at this exposure'
+ def execute(self,ctx):
+  try:
+   sc=ctx.scene;rig,d,t,c,rest=state(sc);i=current_index(sc,c);validate_pose(rig,i*2,t,rest);validate_action(rig)
+   need(UNDO_KEY in sc,'No Fate key edit to undo');row=json.loads(sc[UNDO_KEY]);need(row['frame']==i+1,'Return to exposure '+str(row['frame'])+' to undo last Fate key edit')
+   need(set(row['before'])==set(row['after']) and set(row['before'])<=ALLOWED,'Invalid undo history')
+   for n,q in row['after'].items():
+    b=rig.pose.bones[n];expected=quat(q);need(qdist(keyed_pose(rig,b,i+1),expected)<.001 and qdist(b.rotation_quaternion,expected)<.001,'Key or uncommitted pose changed since last Fate edit: '+n)
+   # Restore exact stored F-curve key floats. Re-insertion via pose RNA may
+   # normalize the quaternion and drift by a few ULP even if orientation is equal.
+   for n,q in row['before'].items():
+    b=rig.pose.bones[n];path=b.path_from_id('rotation_quaternion');values=(q[3],q[0],q[1],q[2])
+    for j,v in enumerate(values):
+     f=rig.animation_data.action.fcurves.find(path,index=j);k=next(k for k in f.keyframe_points if abs(k.co.x-(i+1))<1e-6);k.co.y=v;f.update()
+   sc.frame_set(i+1);bpy.context.view_layer.update();invalidate_undo(sc);return {'FINISHED'}
+  except Exception as e:return self.fail(e)
 class FATE_OT_pose_select(_Op,Operator):
  bl_idname='fate_keypose.select_control';bl_label='Select actual permitted rig controls'
  def execute(self,ctx):
@@ -284,19 +339,16 @@ class FATE_OT_pose_rotate_key(_Op,Operator):
  def execute(self,ctx):
   try:
    rig,d,t,c,rest=state(ctx.scene);idx=current_index(ctx.scene,c);r,bones=controls(ctx);q=Quaternion({'X':(1,0,0),'Y':(0,1,0),'Z':(0,0,1)}[ctx.scene.fate_keypose.axis],math.radians(ctx.scene.fate_keypose.angle))
-   for b in bones:
-    need(b.name in ALLOWED,'Non-permitted joint');b.rotation_quaternion=(b.rotation_quaternion@q).normalized();b.keyframe_insert(data_path='rotation_quaternion',frame=idx+1)
-   bpy.context.view_layer.update();return {'FINISHED'}
+   validate_pose(rig,idx*2,t,rest)
+   write_keys(ctx.scene,rig,idx+1,{b.name:(b.rotation_quaternion@q).normalized() for b in bones});return {'FINISHED'}
   except Exception as e:return self.fail(e)
 class FATE_OT_pose_commit(_Op,Operator):
  bl_idname='fate_keypose.commit_selected';bl_label='Commit selected permitted pose edits at current exposure'
  def execute(self,ctx):
   try:
    rig,d,t,c,rest=state(ctx.scene);i=current_index(ctx.scene,c);validate_pose(rig,i*2,t,rest)
-   selected=[b for b in rig.pose.bones if b.bone.select]
-   need(selected and all(b.name in ALLOWED for b in selected),'Select only permitted torso/elbow/finger joints')
-   for b in selected:b.keyframe_insert(data_path='rotation_quaternion',frame=i+1)
-   return {'FINISHED'}
+   selected=selected_permitted(rig)
+   write_keys(ctx.scene,rig,i+1,{b.name:b.rotation_quaternion.copy() for b in selected});return {'FINISHED'}
   except Exception as e:return self.fail(e)
 class FATE_OT_pose_loop(_Op,Operator):
  bl_idname='fate_keypose.copy_loop';bl_label='Copy first artist offsets to terminal exposure'
@@ -307,7 +359,7 @@ class FATE_OT_pose_loop(_Op,Operator):
    ctx.scene.frame_set(ctx.scene.frame_end)
    for n,delta in offsets.items():
     b=rig.pose.bones[n];b.rotation_quaternion=(original_basis(n,len(c)-1,t,rest)@delta).normalized();b.keyframe_insert(data_path='rotation_quaternion',frame=ctx.scene.frame_end)
-   return {'FINISHED'}
+   invalidate_undo(ctx.scene);return {'FINISHED'}
   except Exception as e:return self.fail(e)
 class FATE_OT_pose_step(_Op,Operator):
  bl_idname='fate_keypose.step';bl_label='Step 12fps exposure'
@@ -384,12 +436,15 @@ class FATE_PT_keypose(Panel):
   row=l.row(align=True);row.operator('fate_keypose.step',text='Previous').direction='prev';row.operator('fate_keypose.step',text='Next').direction='next'
   l.prop(st,'group');l.operator('fate_keypose.select_control')
   l.prop(st,'axis');l.prop(st,'angle');l.operator('fate_keypose.rotate_key');l.operator('fate_keypose.commit_selected');l.operator('fate_keypose.copy_loop')
+  row=l.row(align=True);row.operator('fate_keypose.reset_selected');row.operator('fate_keypose.undo_last')
+  if UNDO_KEY in sc:
+   info=json.loads(sc[UNDO_KEY]);l.label(text=f"Undo available at exposure {info['frame']} ({len(info['before'])} joints)")
   l.label(text='Hand = permitted finger/thumb bones only')
   l.label(text='Wrist/legs/root/scale are protected here')
   l.prop(st,'output_dir');l.operator('fate_keypose.review_pair');l.operator('fate_keypose.export_unsigned_motion')
   l.label(text='No pose-scale profile for original rig')
   l.label(text='No runtime signing / physics / art acceptance')
-classes=(FATE_MotionSettings,FATE_OT_pose_create,FATE_OT_pose_select,FATE_OT_pose_rotate_key,FATE_OT_pose_commit,FATE_OT_pose_loop,FATE_OT_pose_step,FATE_OT_pose_review,FATE_OT_pose_export,FATE_PT_keypose)
+classes=(FATE_MotionSettings,FATE_OT_pose_create,FATE_OT_pose_select,FATE_OT_pose_rotate_key,FATE_OT_pose_commit,FATE_OT_pose_reset_selected,FATE_OT_pose_undo_selected,FATE_OT_pose_loop,FATE_OT_pose_step,FATE_OT_pose_review,FATE_OT_pose_export,FATE_PT_keypose)
 def register():
  for c in classes:bpy.utils.register_class(c)
  bpy.types.Scene.fate_keypose=PointerProperty(type=FATE_MotionSettings)

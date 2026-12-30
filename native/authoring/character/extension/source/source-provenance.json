@@ -6,9 +6,11 @@
   "extension_additions": [
     "local install wrapper",
     "manual readiness snapshot",
-    "explicit geometry-only local workflow handoff panel"
+    "explicit geometry-only local workflow handoff panel",
+    "original rig 12fps exposure editor with selected key reset and one-step undo; unsigned original-clock motion export"
   ],
   "private_assets_included": false,
   "runtime_signing": false,
-  "extension_version": "0.2.0"
+  "extension_version": "0.3.0",
+  "motion_git_blob": "61ffaf0451f5c4b2b9c15542806b376c6b2c1a23"
 }

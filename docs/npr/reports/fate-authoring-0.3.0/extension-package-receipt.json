@@ -1,0 +1,22 @@
+{
+  "archive_sha256": "849230dadfa12c1d5d58131a62ffa32588ece4648791caab50732c675891b9fc",
+  "actual_blender_version": "4.3.2",
+  "installed_and_enabled": true,
+  "manifest_validated": true,
+  "previous_versions_retained": true,
+  "contents": [
+    "blender_manifest.toml",
+    "LICENSE",
+    "fate_keypose_authoring.py",
+    "fate_artist_pigment.py",
+    "fate_technical_art_studio.py",
+    "handoff.py",
+    "source-provenance.json",
+    "README.md",
+    "readiness.py",
+    "__init__.py"
+  ],
+  "private_asset_binary_or_image": false,
+  "runtime_signed": false,
+  "replay_candidate_byte_exact": true
+}

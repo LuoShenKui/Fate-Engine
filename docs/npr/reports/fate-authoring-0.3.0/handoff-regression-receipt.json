@@ -1,0 +1,38 @@
+{
+  "actual_installed_version": "0.3.0",
+  "synthetic_mock_only": true,
+  "geometry_workflow_existing_bind": true,
+  "selected_input_hashes_preserved": true,
+  "binder_structural_preflight": true,
+  "rig_rest_preserved": true,
+  "raw_reviewed_maps_copied_byte_exact": 3,
+  "native_loader_verified": false,
+  "native_cook_verified": false,
+  "signed_project_created": false,
+  "pigment_semantic_assembly_performed": false,
+  "visual_accepted": false,
+  "tests": [
+    "actual Studio source/mapping and pigment exports from same portable mock",
+    "read-only exact selected receipt validation",
+    "occupied output sentinel preserved; direct no-replace publish guard",
+    "trust checkbox required",
+    "changed mapping bytes revalidation required",
+    "mismatched pigment role rejected",
+    "tampered raw map rejected",
+    "actual existing binder failure leaves requested output absent and local failure log",
+    "actual bind workflow verified output/receipt SHA",
+    "raw pigment bundle copied byte exact without conversion",
+    "all original input hashes unchanged",
+    "actual addon disable/re-enable retains staged status and map entries"
+  ],
+  "bound_mock_sha256": "1894268e9bb9ade07aac59a2ec67253e0d365c09f5e6e3ef60a96db6876056d1",
+  "workflow_receipt_sha256": "ad8946ec0dbb4033b8b4f595139838ee8d523348e238acef4eb071e59fde4bf8",
+  "failure_log_sha256": "c5e503561f36355af3795d51a1b70dd9c561814a05ec7979e27e2c21e7d1d830",
+  "optional_uv0_correspondence": {
+    "receipt_field": "uv0_correspondence",
+    "verified_rows": 2,
+    "unverified_rows": 0,
+    "no_source_uv_rows": 0,
+    "pigment_uv_binding_verified": false
+  }
+}

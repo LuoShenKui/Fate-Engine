@@ -1,0 +1,13 @@
+{
+  "scope": "independent deterministic source-only proof replay using authorized original archived inputs, no previous draft loaded",
+  "source_test_sha256": "8db22a7f72112e88c50e220a9fc7d3cd0b655426e4206272a4f22b54a18bded5",
+  "authoring_source_sha256": "3fb0df040f08779e5e5d8a202d652bc14adaae1ee877a00b0a92257b16d57c97",
+  "original_blend_sha256": "013d29baf715690bb26f1de9eb8f277ed723b64ed44ddd41f54fee23acc91f6e",
+  "original_glb_sha256": "f00f14308bc02bf7640dcd1cba3369457b0bbb964d5d88312bd5d15d785422f1",
+  "original_motion_sha256": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64",
+  "first_candidate_sha256": "7cb582b53e320ee75229b0891a51a99c2c8b8698c5228f878d226841e16dfc48",
+  "replay_candidate_sha256": "7cb582b53e320ee75229b0891a51a99c2c8b8698c5228f878d226841e16dfc48",
+  "candidate_byte_exact": true,
+  "previous_draft_binary_used": false,
+  "physical_visual_accepted": false
+}

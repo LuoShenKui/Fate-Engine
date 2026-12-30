@@ -1,8 +1,8 @@
-# Fate Technical Art Authoring 0.2.0
+# Fate Technical Art Authoring 0.3.0
 One **local Blender 4.3+ extension** wrapping the original Fate Studio and Artist Pigment add-ons. Source files are byte-identical to published Fate Engine branch checkpoint e8a5c2d; the extension adds a unified manual readiness dashboard and explicit local geometry-only handoff. Original MPL-2.0 license retained. No network service, no automatic installation, no private assets, no runtime sign/Cook and no production character. The optional Handoff button runs only the existing local geometry bind tool on explicit request.
 
 ## 安装与使用
-1. 下载 `fate_authoring-0.2.0.zip`，无需解压。Blender 4.3 或更高版本：Preferences → Get Extensions 的下拉菜单 → **Install from Disk**，选择 ZIP 后启用。若之前已安装独立的 Fate Technical Art Studio / Fate Artist Pigment 两个插件，先禁用它们；合并扩展会拒绝冲突的重复注册，不改动已有插件或美术数据。
+1. 下载 `fate_authoring-0.3.0.zip`，无需解压。Blender 4.3 或更高版本：Preferences → Get Extensions 的下拉菜单 → **Install from Disk**，选择 ZIP 后启用。若之前已安装独立的 Fate Technical Art Studio / Fate Artist Pigment / Fate Original Key Pose Authoring 插件，先禁用它们；合并扩展会拒绝冲突的重复注册，不改动已有插件或美术数据。
 2. 在 3D View 按 N 打开侧栏，选择 **Fate Art**（几何工作台）或 **Fate Pigment**（贴图工作台）。两处顶部的 **Fate Authoring Readiness** 面板提供同一份手动刷新状态。点击 Refresh authoring readiness；不要将快照当实时验收。
 3. 建议先打开配套 `Fate-authoring-portable-sample.blend`。它是两个简单测试球及三个原始模拟贴图的**非角色美术样例**，有 3 个正交相机、21 个标志点、实际 B04 骨骼静止矩阵、明确角色、UVMap、一个显式 blink 测试绑定和已审核的模拟贴图。它不是可用于游戏的人物。无需外部贴图目录即可打开；仅明确批准的模拟贴图被打包，没有参考图或私密路径。
 4. 新项目使用自己保存的原始 Blender 美术母模（不使用示例球体作为角色），Fate Art 初始化正交相机、导入授权本地参考、调整标志点、雕刻和重拓扑。几何体和中性表情外形应先通过人工视觉审查，之后才标记稳定 Fate 节点、canonical role 及动态形变绑定。
@@ -25,3 +25,7 @@ Only deliberate trust of the selected local Fate checkout and pressing **Run exi
 Actual workflow/binder receipts and bound .blend/GLB digests must match the staged revision. If optional UV correspondence exists, the panel only reports literal verified/unverified/no-source-uv row counts from actual binder receipt and never claims raw pigment UV binding. On success output contains the original character.blend, character.glb, workflow.json, receipt.json plus artist-handoff.json and local bind log; optional reviewed-pigment-drafts/ contains only the selected manifest and declared map files byte-exact, unchanged and clearly **draft-only**. The panel displays a local status and can copy exact JSON for human review. On validation failure no output; on actual tool failure/cancel a unique local failure log is retained, never overwrite requested output. Final success uses atomic no-replace directory publish on supported platforms.
 
 GUI operation runs a modal poll with Escape cancellation; cloud test uses the same process in background (synchronous wait). Linux CLI proof performed; desktop modal/Windows/macOS human interaction and device graphics remain unverified. For local failures revalidate and choose a fresh output. Native runtime review/Cook and artist approval must follow separate existing work.
+
+## Fate Motion (v0.3.0)
+
+In original Fate Blender rig, choose exact native rig GLB and original Move motion JSON, then create independent 12fps inspection draft. Select permitted bones or groups, rotate/key or commit a manual Pose Mode edit. Reset selected keys to original rotations at the current exposure; Undo last Fate edit restores only previously keyed values for that operation, at its original exposure, and refuses changed keys or uncommitted poses. Loop copy clears this single-step history. Wrist, root, pelvis, neck, legs and scale/location remain protected; supported fingers/thumb1 and torso/upper arm/elbow are editable. No source changes, signing, Cook, or physical/visual acceptance. The export keeps all original 24Hz native key times and exact protected leg rows. See standalone key-pose docs for details.
