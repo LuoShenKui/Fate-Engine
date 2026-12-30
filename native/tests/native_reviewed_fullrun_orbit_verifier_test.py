@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"authoring/character"))
 from verify_reviewed_fullrun_orbit import cloth_metrics,hand_metrics
+from run_reviewed_fullrun_technical_diagnostic import observed_original_hand
 
 def need(ok,why):
     if not ok:raise RuntimeError(why)
@@ -35,6 +36,10 @@ def main():
     wrong=list(hand);wrong[67]=wrong[67].replace(",201,0",",201,4")
     need(not hand_metrics(wrong+["OriginalHandGarmentAuditSummary,168,336,4,1,0"])["hand_contact_pass"],"actual hand residual did not reject")
     reject(lambda:hand_metrics(wrong+summary),"summary inconsistent")
+    empty=observed_original_hand([])
+    need(empty["observed_peak_pairs"] is None and empty["fully_observed_expected_bilateral_frames"]==0,"partial absent hand observation fabricated clear")
+    sample=observed_original_hand(hand[:8]+["OriginalHandGarmentContact,4,0,0,200,4", "OriginalHandGarmentContact,4,0,0,200,4", "OriginalHandGarmentContact,4,1,0,0,0"])
+    need(sample["first_actual_contact"]["frame"]==4 and sample["observed_peak_pairs"]==4 and sample["distinct_observed_frames"]==5 and sample["fully_observed_expected_bilateral_frames"]==4 and sample["duplicate_frame_side_slot_rows"]==1 and sample["invalid_rows"]==1 and sample["observed_only_not_acceptance"],"partial hand evidence lost/overstated")
     print("Synthetic reviewed orbit aggregation: original cloth limits and complete bilateral original hand slot measurement PASS; missing/VRM-only hand unknown; invalid coverage, genuine garment/hand contact and strain rejected. No native fullrun acceptance.")
 
 if __name__=="__main__":main()

@@ -35,6 +35,34 @@ def run(cmd,path,env,cwd,timeout):
     return {"exit":rc,"log_sha256":digest(path)}
 
 
+def observed_original_hand(lines):
+    # Partial data is diagnostic only: never infer clearance from no rows or
+    # incomplete native frames. Keep exact earliest actual collision plus
+    # all finite integer rows for incident localization on structural failure.
+    hand=[]; invalid=0; summaries=[]
+    for line in lines:
+        if line.startswith("OriginalHandGarmentAuditSummary,"):
+            summaries.append(line.split(",")[1:]);continue
+        if not line.startswith("OriginalHandGarmentContact,"):continue
+        try: row=tuple(map(int,line.split(",")[1:]))
+        except ValueError: invalid+=1;continue
+        if len(row)!=5:invalid+=1;continue
+        frame,side,slot,triangles,pairs=row
+        if not(0<=frame<168 and side in (0,1) and slot>=0 and triangles>0 and pairs>=0):
+            invalid+=1;continue
+        hand.append(row)
+    keys={(f,s,g) for f,s,g,_,_ in hand}
+    collision=next((dict(frame=f,side=s,garment_slot=g,indexed_triangles=t,pairs=p)
+                    for f,s,g,t,p in hand if p>0),None)
+    return {"observed_only_not_acceptance":True,"valid_rows":len(hand),
+            "invalid_rows":invalid,"duplicate_frame_side_slot_rows":len(hand)-len(keys),
+            "distinct_observed_frames":len({r[0] for r in hand}),
+            "fully_observed_expected_bilateral_frames":sum((f,0,0) in keys and (f,1,0) in keys for f in range(168)),
+            "first_actual_contact":collision,"observed_peak_pairs":max((r[4] for r in hand),default=None),
+            "observed_triangles_per_side_slot":{str((s,g)):sorted({r[3] for r in hand if r[1:3]==(s,g)})
+                for s,g in sorted({r[1:3] for r in hand})},"raw_summaries":summaries}
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("editor","project","blender","out"):p.add_argument(name,type=Path)
@@ -58,6 +86,7 @@ def main():
     if expected[0]["move_sha256"]!=a.move_sha256 or root is None:
         raise ValueError("missing exact reviewed fullrun signed root/sole contract")
     before=inventory(project.parent)
+    if len(before)!=58:raise ValueError("expected exact approved private 58-file diagnostic closure")
     out.mkdir();xdg=out/"xdg";xdg.mkdir(mode=0o700)
     print(f"Private fullrun actual evidence: {out}",flush=True)
     env={k:v for k,v in os.environ.items() if not k.startswith(("FATE_NATIVE_SMOKE_","FATE_NATIVE_QA_")) and k!="FATE_NATIVE_FRAME_COST_TRACE"}
@@ -87,7 +116,7 @@ def main():
         except ValueError:continue
         if len(r)==10 and all(math.isfinite(x) for x in r):observed_cloth.append(r)
     partial={"actual_row_counts":observed,"actual_last_finite_cloth_tick":None,
-             "observed_only_not_acceptance":True}
+             "observed_only_not_acceptance":True, "original_hand":observed_original_hand(raw_lines)}
     if observed_cloth:
         partial.update(actual_last_finite_cloth_tick=observed_cloth[-1][1],observed_pin_error_max=max(r[3]for r in observed_cloth),
                        observed_cage_strain_max=max(r[5]for r in observed_cloth),observed_mapped_strain_max=max(r[7]for r in observed_cloth),
