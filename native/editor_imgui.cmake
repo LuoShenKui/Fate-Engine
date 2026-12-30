@@ -60,6 +60,22 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
                 "${CMAKE_CURRENT_SOURCE_DIR}/..")
         set_tests_properties(fate_native_vulkan_editor_scene_character_authoring PROPERTIES TIMEOUT 200 LABELS graphics)
     endif()
+    # Explicit private original Project pair only. Never redistribute source art.
+    set(FATE_NATIVE_TEST_PRIMARY_REVISION_UI_BASELINE "" CACHE FILEPATH "Saved original primary model Project for actual revision UI")
+    set(FATE_NATIVE_TEST_PRIMARY_REVISION_UI_CANDIDATE "" CACHE FILEPATH "Independently cooked compatible model Project for actual revision UI")
+    if(FATE_NATIVE_TEST_PRIMARY_REVISION_UI_BASELINE AND FATE_NATIVE_TEST_PRIMARY_REVISION_UI_CANDIDATE)
+        if(NOT Python3_Interpreter_FOUND)
+            message(FATAL_ERROR "Primary model revision SDL UI requires Python")
+        endif()
+        add_executable(fate_native_primary_character_revision_ui_test tests/native_primary_character_revision_ui_test.cpp)
+        target_link_libraries(fate_native_primary_character_revision_ui_test PRIVATE fate_native_editor_workspace fate_native_editor_input)
+        add_test(NAME fate_native_vulkan_primary_character_revision_ui
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_primary_character_revision_ui_test.py"
+                "$<TARGET_FILE:fate_native_primary_character_revision_ui_test>" "${FATE_NATIVE_TEST_PRIMARY_REVISION_UI_BASELINE}" "${FATE_NATIVE_TEST_PRIMARY_REVISION_UI_CANDIDATE}")
+        set_tests_properties(fate_native_vulkan_primary_character_revision_ui PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE LABELS graphics)
+    elseif(FATE_NATIVE_TEST_PRIMARY_REVISION_UI_BASELINE OR FATE_NATIVE_TEST_PRIMARY_REVISION_UI_CANDIDATE)
+        message(FATAL_ERROR "Primary model revision UI requires both private Project inputs")
+    endif()
     if(FATE_NATIVE_VISUAL_CANDIDATE)
         add_test(NAME fate_native_vulkan_editor_dock_workspace
             COMMAND fate_native_editor_workspace_test "${FATE_NATIVE_VISUAL_CANDIDATE}" --dock-workspace)
