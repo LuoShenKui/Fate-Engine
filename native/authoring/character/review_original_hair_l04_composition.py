@@ -31,6 +31,58 @@ def pmeta(g,name):
     _,n,m,p=primitive(g,name)
     return (dict((k,v) for k,v in n.items() if k!="mesh"),m,p)
 
+def compact_graph(a,c,retired,new,role):
+    an=nodes(a)
+    _,nn,nm,np=primitive(c,new)
+    # Only known v3 semantic mesh-owner expression extension is allowed.
+    # Compact retired nodes and meshes explicitly; preserve all old BIN
+    # data/accessors, all surviving mesh metadata, no orphan mesh or stale
+    # numeric metadata owner. No implicit numeric identity transfer.
+    d0=a.doc
+    expect(set(d0)=={"asset","scene","scenes","nodes","materials","meshes","textures","images","skins","accessors","bufferViews","samplers","buffers","extensionsUsed","extensions"} and
+           d0["extensionsUsed"]==["FATE_npr_expression"] and set(d0["extensions"])=={"FATE_npr_expression"} and
+           d0["extensions"]["FATE_npr_expression"]["version"]==3,
+           "New graph contains unsupported extension or numeric metadata; explicit migration required")
+    removed_nodes={an[n][0] for n in retired};removed_meshes={an[n][1]["mesh"] for n in retired}
+    expect(len(removed_nodes)==len(removed_meshes)==len(retired) and all(set(d0["nodes"][i])=={"mesh","name","skin"} for i in removed_nodes),
+           "Retired mesh owners contain unexpected transforms/children/metadata")
+    expect(not removed_nodes.intersection(d0["skins"][0]["joints"]),"Retired hair unexpectedly owns rig joints")
+    ap=Append(a);d=ap.d
+    nmapping={old:new for new,old in enumerate(i for i in range(len(d0["nodes"])) if i not in removed_nodes)}
+    mmapping={old:new for new,old in enumerate(i for i in range(len(d0["meshes"])) if i not in removed_meshes)}
+    new_node=len(nmapping);new_mesh=len(mmapping)
+    d["nodes"]=[copy.deepcopy(n) for i,n in enumerate(d0["nodes"]) if i in nmapping]
+    d["meshes"]=[copy.deepcopy(m) for i,m in enumerate(d0["meshes"]) if i in mmapping]
+    parents=[i for i,n in enumerate(d0["nodes"]) if removed_nodes.intersection(n.get("children",[]))]
+    expect(len(parents)==1 and d0["nodes"][parents[0]]["name"]=="Fate_HeadRig_v01" and removed_nodes<=set(d0["nodes"][parents[0]]["children"]),
+           "Retired hair parent graph not exact original rest owner")
+    parent=nmapping[parents[0]]
+    for i,n in enumerate(d["nodes"]):
+        if "mesh" in n:n["mesh"]=mmapping[n["mesh"]]
+        if "children" in n:n["children"]=[nmapping[j] for j in n["children"] if j not in removed_nodes]
+    d["nodes"][parent]["children"].append(new_node)
+    d["nodes"].append({"name":new,"mesh":new_mesh,"skin":0})
+    material_index=next(i for i,m in enumerate(d0["materials"]) if m["name"]==role)
+    mesh=copy.deepcopy(nm);p=mesh["primitives"][0];p["attributes"]={k:ap.accessor(c,i) for k,i in np["attributes"].items()}
+    p["indices"]=ap.accessor(c,np["indices"]);p["material"]=material_index
+    d["meshes"].append(mesh)
+    for s in d["skins"]:
+        s["joints"]=[nmapping[i] for i in s["joints"]]
+        if "skeleton" in s:s["skeleton"]=nmapping[s["skeleton"]]
+    for s in d["scenes"]:s["nodes"]=[nmapping[i] for i in s["nodes"]]
+    result=ap.finish();g=GLB(result);out=g.doc
+    expect(set(nodes(g))==set(an)-retired|{new} and rig(g)==rig(a),"Retired mesh roles or original rest rig changed")
+    expect(out["extensions"]==d0["extensions"] and out["materials"]==d0["materials"] and
+           all(out[k]==d0[k] for k in ("textures","images","samplers","asset","extensionsUsed")) and bytes(g.buf[:len(a.buf)])==bytes(a.buf),
+           "Original expressions/material/texture/BIN prefix changed")
+    for name in set(an)-retired:
+        same_base(a,g,name)
+        _,oldmeta,oldmesh,op=primitive(a,name);_,newmeta,newmesh,newp=primitive(g,name)
+        expect(oldmesh==newmesh and {k:v for k,v in oldmeta.items() if k!="mesh"}=={k:v for k,v in newmeta.items() if k!="mesh"},
+               "Non-target mesh metadata, skin or identity changed")
+    same_base(c,g,new)
+    return result,g
+
 def inspect(args):
     vr=json.loads(exact(args.bound/"receipt.json",args.bound_receipt_sha256))
     base=exact(args.bound/"character.glb",vr["glb_sha256"])
@@ -73,53 +125,7 @@ def inspect(args):
     used={palette[j] for js,ws in zip(joints,weights) for j,w in zip(js,ws) if w>0}
     expect(used=={"Fate_Head","Fate_Neck","Fate_Chest"} and all(sum(w>0 for w in ws)<=4 and abs(sum(ws)-1)<1e-5 for ws in weights),
            "Unexpected new hair skin joint or non-normalized weight")
-    # Only known v3 semantic mesh-owner expression extension is allowed.
-    # Compact retired nodes and meshes explicitly; preserve all old BIN
-    # data/accessors, all surviving mesh metadata, no orphan mesh or stale
-    # numeric metadata owner. No implicit numeric identity transfer.
-    d0=a.doc
-    expect(set(d0)=={"asset","scene","scenes","nodes","materials","meshes","textures","images","skins","accessors","bufferViews","samplers","buffers","extensionsUsed","extensions"} and
-           d0["extensionsUsed"]==["FATE_npr_expression"] and set(d0["extensions"])=={"FATE_npr_expression"} and
-           d0["extensions"]["FATE_npr_expression"]["version"]==3,
-           "New graph contains unsupported extension or numeric metadata; explicit migration required")
-    removed_nodes={an[n][0] for n in RETIRED};removed_meshes={an[n][1]["mesh"] for n in RETIRED}
-    expect(len(removed_nodes)==len(removed_meshes)==15 and all(set(d0["nodes"][i])=={"mesh","name","skin"} for i in removed_nodes),
-           "Retired mesh owners contain unexpected transforms/children/metadata")
-    expect(not removed_nodes.intersection(d0["skins"][0]["joints"]),"Retired hair unexpectedly owns rig joints")
-    ap=Append(a);d=ap.d
-    nmapping={old:new for new,old in enumerate(i for i in range(len(d0["nodes"])) if i not in removed_nodes)}
-    mmapping={old:new for new,old in enumerate(i for i in range(len(d0["meshes"])) if i not in removed_meshes)}
-    new_node=len(nmapping);new_mesh=len(mmapping)
-    d["nodes"]=[copy.deepcopy(n) for i,n in enumerate(d0["nodes"]) if i in nmapping]
-    d["meshes"]=[copy.deepcopy(m) for i,m in enumerate(d0["meshes"]) if i in mmapping]
-    parents=[i for i,n in enumerate(d0["nodes"]) if removed_nodes.intersection(n.get("children",[]))]
-    expect(len(parents)==1 and d0["nodes"][parents[0]]["name"]=="Fate_HeadRig_v01" and removed_nodes<=set(d0["nodes"][parents[0]]["children"]),
-           "Retired hair parent graph not exact original rest owner")
-    parent=nmapping[parents[0]]
-    for i,n in enumerate(d["nodes"]):
-        if "mesh" in n:n["mesh"]=mmapping[n["mesh"]]
-        if "children" in n:n["children"]=[nmapping[j] for j in n["children"] if j not in removed_nodes]
-    d["nodes"][parent]["children"].append(new_node)
-    d["nodes"].append({"name":NEW,"mesh":new_mesh,"skin":0})
-    material_index=next(i for i,m in enumerate(d0["materials"]) if m["name"]==ROLE)
-    mesh=copy.deepcopy(nm);p=mesh["primitives"][0];p["attributes"]={k:ap.accessor(c,i) for k,i in np["attributes"].items()}
-    p["indices"]=ap.accessor(c,np["indices"]);p["material"]=material_index
-    d["meshes"].append(mesh)
-    for s in d["skins"]:
-        s["joints"]=[nmapping[i] for i in s["joints"]]
-        if "skeleton" in s:s["skeleton"]=nmapping[s["skeleton"]]
-    for s in d["scenes"]:s["nodes"]=[nmapping[i] for i in s["nodes"]]
-    result=ap.finish();g=GLB(result);out=g.doc
-    expect(set(nodes(g))==set(an)-RETIRED|{NEW} and rig(g)==rig(a),"Retired mesh roles or original rest rig changed")
-    expect(out["extensions"]==d0["extensions"] and out["materials"]==d0["materials"] and
-           all(out[k]==d0[k] for k in ("textures","images","samplers","asset","extensionsUsed")) and bytes(g.buf[:len(a.buf)])==bytes(a.buf),
-           "Original expressions/material/texture/BIN prefix changed")
-    for name in set(an)-RETIRED:
-        same_base(a,g,name)
-        _,oldmeta,oldmesh,op=primitive(a,name);_,newmeta,newmesh,newp=primitive(g,name)
-        expect(oldmesh==newmesh and {k:v for k,v in oldmeta.items() if k!="mesh"}=={k:v for k,v in newmeta.items() if k!="mesh"},
-               "Non-target mesh metadata, skin or identity changed")
-    same_base(c,g,NEW)
+    result,g=compact_graph(a,c,RETIRED,NEW,ROLE)
     expect(runtime_stream(g,NEW,ROLE)[0]["export_stream_sha256"]==u["export_stream_sha256"],"New composed hair UV stream changed")
     expect(collision_corners(a,[.45,1.05,.23])==collision_corners(g,[.45,1.05,.23]),"V03 new lower physical contact region changed")
     pre=report(result);expect(pre["checks_pass"],"New composed original GLB preflight rejected")

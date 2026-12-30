@@ -51,7 +51,7 @@ struct Closure final:NativeProjectFileAccess{
 struct BodyCompatibility{
     fs::path original_rig,body_receipt,cook_receipt;
     std::string body_sha,cook_sha;
-    bool v03=false,hair=false;
+    bool v03=false,hair=false,fringe=false;
 };
 bool SameRestRig(const SkinnedCharacter& a,const SkinnedCharacter& b){
     if(a.skins.size()!=b.skins.size())return false;
@@ -76,8 +76,28 @@ J VerifyBodyCompatibility(const BodyCompatibility& c,const J& artist,const Nativ
     Need(Hash(br)==c.body_sha&&Hash(cr)==c.cook_sha,"Body diagnostic/Cook receipt SHA mismatch");
     const auto b=J::parse(br),k=J::parse(cr);
     const auto v03=c.v03;
-    const bool hair=c.hair;
-    if(hair){
+    const bool hair=c.hair,fringe=c.fringe;
+    if(fringe){
+        Need(b.at("kind")=="unsigned_F02_fringe_on_L04_V03_technical_diagnostic"&&
+             b.at("changed_node_mesh_graph_semantic_remap")==true&&b.at("old_fringe_mesh_owners_retired")==true&&
+             b.at("original_named_rest_rig_exact")==true&&b.at("original_v3_expression_semantics_exact")==true&&
+             b.at("L04_wrap_exact")==true&&b.at("original_binary_prefix_exact")==true&&b.at("all_original_material_images_exact")==true&&
+             b.at("V03_physical_body_collision_region_exact")==true&&b.at("retained_other_meshes_exact")==32&&
+             b.at("new_hair_node")=="Fate_Hair_AsymmetricFringe_Study"&&b.at("new_material_role")=="Fate_Hair_Base"&&
+             b.at("source_glb_sha256")=="61cfcace6137ef3c208487ca94add04c5114dc686724ce4a9994a062dbf54b96"&&
+             b.at("source_contact_verified")==true&&b.at("combined_hair_contact_verified")==false&&b.at("visual_accepted")==false&&
+             p.character&&p.character->primitives.size()==33&&
+             std::ranges::none_of(p.character->node_names,[](const auto& n){return n.starts_with("Fate_Fringe_");}),
+             "Expected exact separate F02-on-L04/V03 technical composition, no production acceptance");
+        const auto& ch=*p.character;
+        auto check=[&](std::string_view name,std::size_t tris){
+            auto h=std::ranges::find_if(ch.primitives,[&](const auto& q){return ch.node_names[q.node]==name;});
+            return h!=ch.primitives.end()&&h->material&&ch.materials.at(*h->material).name=="Fate_Hair_Base"&&
+                   ch.materials.at(*h->material).semantic=="Hair"&&h->indices.size()==tris*3U;
+        };
+        Need(check("Fate_Hair_AsymmetricFringe_Study",2496)&&check("Fate_Hair_BackSideShell_Study",7104)&&!ch.authored_vrm0_springs,
+             "Actual separate F02/L04 native HairBase roles or triangles changed");
+    }else if(hair){
         Need(b.at("kind")=="unsigned_L04_hair_on_original_V03_technical_diagnostic"&&
              b.at("changed_node_mesh_graph_semantic_remap")==true&&b.at("old_hair_mesh_owners_retired")==true&&
              b.at("original_named_rest_rig_exact")==true&&b.at("original_v3_expression_semantics_exact")==true&&
@@ -105,8 +125,8 @@ J VerifyBodyCompatibility(const BodyCompatibility& c,const J& artist,const Nativ
          k.at("cooked_glb_sha256").get<std::string>()==p.character_runtime_sha256&&
          k.at("cooked_closure_sha256").get<std::string>()==Hash(J(gate.files).dump()),
          "Exact independently reviewed new-body diagnostic and native cooked closure required");
-    if(v03||hair){
-        Need((hair||(b.at("physical_collision_region_reselected_from_new_body")==true&&
+    if(v03||hair||fringe){
+        Need((hair||fringe||(b.at("physical_collision_region_reselected_from_new_body")==true&&
              b.at("exact_composed_source_lineage_verified")==true&&
              b.at("native_cook_required_to_rederive_collision")==true&&
              b.at("historical_body_collision_triangles")==1280&&b.at("new_body_collision_triangles")==1792))&&
@@ -121,7 +141,7 @@ J VerifyBodyCompatibility(const BodyCompatibility& c,const J& artist,const Nativ
     std::string error;auto source=LoadSkinnedCharacterBytes(original,error);
     Need(source&&p.character&&SameRestRig(*source,*p.character),
          "New-body original named rest palette/hierarchy differs from actual original artist rig");
-    return J{{"kind",hair?"explicit_L04_V03_same_rest_motion_diagnostic":"explicit_new_body_same_rest_motion_diagnostic"},
+    return J{{"kind",fringe?"explicit_F02_L04_V03_same_rest_motion_diagnostic":(hair?"explicit_L04_V03_same_rest_motion_diagnostic":"explicit_new_body_same_rest_motion_diagnostic")},
         {"original_artist_rig_sha256",Hash(original)},{"new_body_rig_sha256",p.character_runtime_sha256},
         {"body_composition_receipt_sha256",c.body_sha},{"body_cook_receipt_sha256",c.cook_sha},
         {"new_body_closure_sha256",k.at("cooked_closure_sha256")},{"native_named_rest_palette_exact",true},
@@ -179,13 +199,14 @@ int main(int argc,char** argv){
         Need(argc>=2,"Expected review or apply");std::string_view mode=argv[1];
         const bool v03=mode=="review-body-v03"||mode=="apply-body-v03";
         const bool hair=mode=="review-hair-l04-v03"||mode=="apply-hair-l04-v03";
-        const bool body=mode=="review-body"||mode=="apply-body"||v03||hair,
-                   review_only=mode=="review"||mode=="review-body"||mode=="review-body-v03"||mode=="review-hair-l04-v03";
+        const bool fringe=mode=="review-hair-f02-v03"||mode=="apply-hair-f02-v03";
+        const bool body=mode=="review-body"||mode=="apply-body"||v03||hair||fringe,
+                   review_only=mode=="review"||mode=="review-body"||mode=="review-body-v03"||mode=="review-hair-l04-v03"||mode=="review-hair-f02-v03";
         Need((mode=="review"&&argc==6)||(mode=="apply"&&argc==8)||(body&&review_only&&argc==11)||(body&&!review_only&&argc==13),
-             "review/apply PROJECT MOVE_ARTIST_DRAFT ARTIST_RECEIPT RECEIPT_SHA [APPROVAL_SHA OUTPUT]; review-body/apply-body or review-body-v03/apply-body-v03 or review-hair-l04-v03/apply-hair-l04-v03 additionally ORIGINAL_RIG BODY_RECEIPT BODY_SHA COOK_RECEIPT COOK_SHA [APPROVAL_SHA OUTPUT]");
+             "review/apply PROJECT MOVE_ARTIST_DRAFT ARTIST_RECEIPT RECEIPT_SHA [APPROVAL_SHA OUTPUT]; review-body/apply-body or review-body-v03/apply-body-v03 or review-hair-l04-v03/apply-hair-l04-v03 or review-hair-f02-v03/apply-hair-f02-v03 additionally ORIGINAL_RIG BODY_RECEIPT BODY_SHA COOK_RECEIPT COOK_SHA [APPROVAL_SHA OUTPUT]");
         auto source=fs::canonical(fs::u8path(argv[2])),clip=fs::u8path(argv[3]),artist=fs::u8path(argv[4]);
         std::optional<BodyCompatibility> compatibility;
-        if(body)compatibility=BodyCompatibility{fs::u8path(argv[6]),fs::u8path(argv[7]),fs::u8path(argv[9]),argv[8],argv[10],v03,hair};
+        if(body)compatibility=BodyCompatibility{fs::u8path(argv[6]),fs::u8path(argv[7]),fs::u8path(argv[9]),argv[8],argv[10],v03,hair,fringe};
         auto reviewed=Inspect(source,clip,artist,argv[5],compatibility?&*compatibility:nullptr);
         if(review_only){std::cout<<reviewed.receipt.dump(2)<<'\n';return 0;}
         auto approval=argv[body?11:6];

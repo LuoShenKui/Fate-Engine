@@ -8,7 +8,7 @@ def main(prior,next,out):
     need(not out.exists(),"Fresh actual preservation receipt required")
     a=json.loads(prior.read_text());b=json.loads(next.read_text())
     need(a["schema"]=="fate.native.original-skin-pose-audit.v1" and a["primitive"]=="Fate_BaseBody_v01" and
-         b["schema"]=="fate.native.L04.actual-ozz-hair-contact.v1" and
+         b["schema"] in ("fate.native.L04.actual-ozz-hair-contact.v1","fate.native.F02.actual-ozz-hair-contact.v1") and
          a["signed_move_sha256"]==b["move_sha256"] and a["material_sha256"]==b["material_sha256"],
          "Expected matched actual native V03 and L04 Move and material")
     mesh=b["meshes"]["Fate_BaseBody_v01"]
