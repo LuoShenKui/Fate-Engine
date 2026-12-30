@@ -76,6 +76,14 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     elseif(FATE_NATIVE_TEST_PRIMARY_REVISION_UI_BASELINE OR FATE_NATIVE_TEST_PRIMARY_REVISION_UI_CANDIDATE)
         message(FATAL_ERROR "Primary model revision UI requires both private Project inputs")
     endif()
+    if(FATE_NATIVE_TEST_ASSET_INSPECTION_PROJECT AND FATE_NATIVE_TEST_ASSET_INSPECTION_CANDIDATE)
+        add_executable(fate_native_asset_inspection_ui_test tests/native_asset_inspection_ui_test.cpp)
+        target_link_libraries(fate_native_asset_inspection_ui_test PRIVATE fate_native_editor_workspace fate_native_editor_input)
+        add_test(NAME fate_native_vulkan_asset_inspection_ui
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_asset_inspection_ui_test.py"
+                "$<TARGET_FILE:fate_native_asset_inspection_ui_test>" "${FATE_NATIVE_TEST_ASSET_INSPECTION_PROJECT}" "${FATE_NATIVE_TEST_ASSET_INSPECTION_CANDIDATE}")
+        set_tests_properties(fate_native_vulkan_asset_inspection_ui PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE LABELS graphics)
+    endif()
     if(FATE_NATIVE_VISUAL_CANDIDATE)
         add_test(NAME fate_native_vulkan_editor_dock_workspace
             COMMAND fate_native_editor_workspace_test "${FATE_NATIVE_VISUAL_CANDIDATE}" --dock-workspace)

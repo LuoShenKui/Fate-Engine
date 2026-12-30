@@ -2193,7 +2193,7 @@ void EditorWorkspace::DrawCookedAssetInspector(bool show_button,bool requested)
     const bool open=show_button&&ImGui::Button("Inspect Cooked Asset...");
     if(open||requested){
         inspected_asset_manifest_.fill('\0');inspected_asset_choices_.clear();inspected_asset_.reset();
-        inspected_asset_error_.clear();inspected_asset_project_=edit_.ProjectFile();
+        inspected_asset_error_.clear();inspected_asset_project_=edit_.ProjectFile();inspected_asset_query_.clear();
         ImGui::OpenPopup("Cooked Asset Inspection");
     }
     ImGui::SetNextWindowSizeConstraints(ImVec2(560.F,340.F),ImVec2(900.F,650.F));
@@ -2203,17 +2203,18 @@ void EditorWorkspace::DrawCookedAssetInspector(bool show_button,bool requested)
     DrawCookedAssetPicker(inspected_asset_manifest_,inspected_asset_choices_,"Project-relative .asset.json manifest",
         "Browse cooked assets","Asset Inspection Choices",false);
     const auto chosen=std::filesystem::u8path(inspected_asset_manifest_.data());
-    if(inspected_asset_project_!=edit_.ProjectFile()||(inspected_asset_&&inspected_asset_->manifest!=chosen.generic_string())){
-        inspected_asset_.reset();inspected_asset_error_.clear();inspected_asset_project_=edit_.ProjectFile();
+    if(inspected_asset_project_!=edit_.ProjectFile()||(!inspected_asset_query_.empty()&&inspected_asset_query_!=chosen)){
+        inspected_asset_.reset();inspected_asset_error_.clear();inspected_asset_project_=edit_.ProjectFile();inspected_asset_query_.clear();
     }
     ImGui::BeginDisabled(inspected_asset_manifest_[0]=='\0');
     if(ImGui::Button("Inspect saved asset")){
         inspected_asset_error_.clear();inspected_asset_=InspectNativeCookedAsset(edit_.ProjectFile(),chosen,inspected_asset_error_);
-        inspected_asset_project_=edit_.ProjectFile();
+        inspected_asset_project_=edit_.ProjectFile();inspected_asset_query_=chosen;
     }
     ImGui::EndDisabled();
     if(!inspected_asset_error_.empty())ImGui::TextWrapped("Inspection refused: %s",inspected_asset_error_.c_str());
     if(inspected_asset_){
+        ImGui::BeginChild("Cooked asset dependency snapshot",ImVec2(620.F,380.F),ImGuiChildFlags_Borders);
         const auto& a=*inspected_asset_;
         ImGui::Separator();ImGui::TextWrapped("%s | %s",a.name.c_str(),a.type.c_str());
         ImGui::TextWrapped("Asset ID: %s",a.asset_id.c_str());ImGui::TextWrapped("Declared license: %s",a.license.c_str());
@@ -2231,15 +2232,16 @@ void EditorWorkspace::DrawCookedAssetInspector(bool show_button,bool requested)
         if(a.saved_uses.empty())ImGui::TextWrapped("Unbound in saved Project. Bare asset only; appearance, identity and motion profiles are not inferred or reviewed.");
         else {
             ImGui::Text("Saved uses: %zu",a.saved_uses.size());
-            for(const auto& use:a.saved_uses){ImGui::PushID(use.id.c_str());
+            for(std::size_t i=0;i<a.saved_uses.size();++i){const auto& use=a.saved_uses[i];ImGui::PushID(static_cast<int>(i));
                 ImGui::TextWrapped("%s | %s | %s",use.id.c_str(),use.kind.c_str(),use.verified?"verified selected binding":"selected binding refused");
                 if(!use.error.empty())ImGui::TextWrapped("%s",use.error.c_str());
-                if(ImGui::TreeNode("Consumed dependency files")){rows(use.dependencies);ImGui::TreePop();}
+                if(ImGui::TreeNodeEx("Consumed dependency files",ImGuiTreeNodeFlags_DefaultOpen)){rows(use.dependencies);ImGui::TreePop();}
                 ImGui::PopID();
             }
         }
         if(ImGui::TreeNode("Saved snapshot digests")){ImGui::TextWrapped("Project: %s",a.project_sha256.c_str());ImGui::TextWrapped("Recipe: %s",a.recipe_sha256.c_str());ImGui::TreePop();}
         ImGui::TextDisabled("Click Inspect again to refresh. Does not attest whole-scene compatibility or loaded viewport state.");
+        ImGui::EndChild();
     }
     if(ImGui::Button("Close"))ImGui::CloseCurrentPopup();
     ImGui::EndPopup();

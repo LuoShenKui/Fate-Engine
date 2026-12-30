@@ -443,6 +443,25 @@ if(FATE_NATIVE_BUILD_PRIMARY_CHARACTER_REVISION_TEST)
     target_link_libraries(fate_native_primary_character_revision_test PRIVATE fate_native_authoring)
 endif()
 
+# Optional actual private source fixture; inspector never imports or signs.
+set(FATE_NATIVE_TEST_ASSET_INSPECTION_PROJECT "" CACHE FILEPATH "Private original saved bound asset Project")
+set(FATE_NATIVE_TEST_ASSET_INSPECTION_CANDIDATE "" CACHE FILEPATH "Private independently cooked unbound candidate Project")
+if(FATE_NATIVE_TEST_ASSET_INSPECTION_PROJECT AND FATE_NATIVE_TEST_ASSET_INSPECTION_CANDIDATE)
+    if(NOT Python3_EXECUTABLE)
+        message(FATAL_ERROR "Actual asset inspection test needs Python interpreter")
+    endif()
+    add_executable(fate_native_asset_inspection_test tests/native_asset_inspection_test.cpp)
+    target_include_directories(fate_native_asset_inspection_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+    target_link_libraries(fate_native_asset_inspection_test PRIVATE fate_native_authoring picosha2)
+    add_test(NAME fate_native_asset_inspection
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_asset_inspection_test.py"
+            "$<TARGET_FILE:fate_native_asset_inspection_test>"
+            "${FATE_NATIVE_TEST_ASSET_INSPECTION_PROJECT}" "${FATE_NATIVE_TEST_ASSET_INSPECTION_CANDIDATE}")
+    set_tests_properties(fate_native_asset_inspection PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE LABELS original_creator)
+elseif(FATE_NATIVE_TEST_ASSET_INSPECTION_PROJECT OR FATE_NATIVE_TEST_ASSET_INSPECTION_CANDIDATE)
+    message(FATAL_ERROR "Asset inspection fixture requires both original and distinct candidate Projects")
+endif()
+
 include(cmake/real_scene_actor_reload_test.cmake)
 
 # Reviewed private artist Face resource revision uses existing signed authoring.

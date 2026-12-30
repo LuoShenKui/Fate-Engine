@@ -5,6 +5,7 @@
 #include <picosha2.h>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <fstream>
 #include <map>
 #include <stdexcept>
@@ -111,21 +112,30 @@ std::optional<NativeCookedAssetInspection> InspectNativeCookedAsset(const fs::pa
         // Ref comparison is lexical under the Project root; a selected alias
         // cannot be called unbound. We refuse unsafe/missing saved links.
         auto selected=[&](const J& placement){return Ref(root,project,placement.at("asset_manifest").get<std::string>())==manifest;};
-        auto actor=[&](const J& place,std::string id,bool player_spawn,bool routed){
+        auto actor=[&](const J& place,std::string id,bool player_spawn,bool additional,std::string_view support){
             if(!selected(place))return;
             Need(out.type=="CharacterAsset","Saved actor reference is not a CharacterAsset.");
-            NativeAssetSavedUseInspection u;u.id=std::move(id);u.kind="Character binding";Closure closure(root);
+            NativeAssetSavedUseInspection u;u.id=std::move(id);u.kind="Character binding (actor decoder only)";Closure closure(root);
             // Existing native binding parser reads the very material/profile/
             // mask/motion bytes it verifies. Errors keep partial observed rows
             // so recovery is actionable, but never set verified on failure.
-            u.verified=fate::asset_inspection_detail::VerifySavedActorBinding(project,place.dump(),player_spawn,routed,closure,u.error);
-            if(u.verified){LabelActor(closure,project,manifest,payload,place,out.runtime_sha256);Need(closure.files.at(closure.Name(manifest)).sha256==out.manifest_sha256,"Selected manifest changed during binding inspection.");}
+            u.verified=fate::asset_inspection_detail::VerifySavedActorBinding(project,place.dump(),player_spawn,additional,support,closure,u.error);
+            if(!u.verified&&u.error.empty())u.error="Native actor binding rejected selected asset.";
+            if(u.verified){
+                try {LabelActor(closure,project,manifest,payload,place,out.runtime_sha256);Need(closure.files.at(closure.Name(manifest)).sha256==out.manifest_sha256,"Selected manifest changed during binding inspection.");}
+                catch(const std::exception& e){u.verified=false;u.error=std::string("Consumed dependency review refused: ")+e.what();}
+            }
             closure.Check();u.dependencies=closure.Rows();out.saved_uses.push_back(std::move(u));
         };
-        if(doc.contains("character"))actor(doc.at("character"),"primary",rec.contains("player_spawn_meters"),false);
+        if(doc.contains("character")){
+            bool has_spawn=false;
+            if(rec.contains("player_spawn_meters")){const auto& spawn=rec.at("player_spawn_meters");Need(spawn.is_array()&&spawn.size()==3,"Saved Recipe player spawn malformed.");has_spawn=std::ranges::all_of(spawn,[](const auto& x){return x.is_number()&&std::isfinite(x.template get<float>());});Need(has_spawn,"Saved Recipe player spawn malformed.");}
+            actor(doc.at("character"),"primary",has_spawn,false,{});
+        }
         if(doc.contains("additional_actors")){
             const auto& peers=doc.at("additional_actors");Need(peers.is_array()&&peers.size()<=1,"Unsupported saved additional actor inventory.");
-            for(const auto& peer:peers){const auto& place=peer.at("character");actor(place,peer.at("id").get<std::string>(),false,place.contains("route_goal_meters")&&peer.contains("support_sole_material")&&!peer.at("support_sole_material").get<std::string>().empty());}
+            for(const auto& peer:peers){const auto& place=peer.at("character");std::string support;if(peer.contains("support_sole_material")){support=peer.at("support_sole_material").get<std::string>();Need(!support.empty()&&support.size()<=256,"Invalid saved routed support sole material.");}
+                actor(place,peer.at("id").get<std::string>(),false,true,support);}
         }
         if(doc.contains("asset_manifest")&&selected(doc)){
             Need(out.type=="SceneAsset","Saved environment is not a SceneAsset.");out.saved_uses.push_back({"environment","Environment binding",true,{},out.asset_files});
@@ -137,6 +147,11 @@ std::optional<NativeCookedAssetInspection> InspectNativeCookedAsset(const fs::pa
                 out.saved_uses.push_back({entry.at("id").get<std::string>(),"Static Recipe binding",valid,valid?std::string{}:std::string("Saved Recipe runtime revision differs from selected manifest."),out.asset_files});
             }
         }
-        saved.Check();base.Check();error.clear();return out;
+        saved.Check();base.Check();
+        for(const auto& use:out.saved_uses)for(const auto& f:use.dependencies){
+            const auto bytes=Read(Local(root,root/fs::u8path(f.relative_path)),f.bytes);
+            Need(bytes.size()==f.bytes&&Hash(bytes)==f.sha256,"Selected binding dependency changed before inspection finished: "+f.relative_path);
+        }
+        error.clear();return out;
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }

@@ -2370,16 +2370,47 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
     return true;
 }
 
+// Shared exact routed-peer post-binding ownership gate for saved scene actors.
+// The inspector uses this too; no support-role validation is duplicated.
+static void VerifyNativeRoutedActorSupport(const NativeActorBinding& b,bool routed,const std::string& support_sole_material)
+{
+    if(b.character_walk_support)
+    {
+        if(support_sole_material.empty()||!routed||!b.character_locomotion||!b.character_locomotion->walk_cycle_meters||
+            !b.character_pose_hz||b.character_pose_hz_by_state||b.character_visual_swing_arc||
+            !b.character_spring_roots.empty()||
+            std::ranges::any_of(b.character->garment_contacts,[](const auto& g){return g.jolt_cloth;})||
+            std::ranges::any_of(*b.character_walk_support,[](const auto& s){return s.reproject_springs_on_publication;}))
+            throw std::runtime_error("Routed support requires a signed shoe, fixed exposure rate and stride; secondary physics and swing composition are not yet supported.");
+        LocomotionSurfaceProbe probe;
+        const auto& chains=*b.character_walk_support;
+        const std::array<std::string_view,2> feet{b.character->node_names[chains[0].nodes[2]],b.character->node_names[chains[1].nodes[2]]};
+        if(std::count_if(b.character->materials.begin(),b.character->materials.end(),
+            [&](const auto& m){return m.name==support_sole_material;})!=1||
+            !probe.Bind(*b.character,feet,support_sole_material))
+            throw std::runtime_error("Routed support cannot identify distinct signed heel/toe surface markers.");
+    }
+    else if(!support_sole_material.empty())
+    {
+        throw std::runtime_error("Routed support sole material requires authored walk support.");
+    }
+}
+
 // Selected asset dependency inspection uses this same decoder on a saved
 // actor placement. It does not perform descriptor publication or scene edits.
-bool fate::asset_inspection_detail::VerifySavedActorBinding(const path& project,std::string_view placement_json,
-    bool has_player_spawn,bool routed_surface_support,NativeProjectFileAccess& gate,std::string& error)
+bool fate::asset_inspection_detail::VerifySavedActorBinding(const std::filesystem::path& project,std::string_view placement_json,
+    bool has_player_spawn,bool additional,std::string_view support_sole_material,NativeProjectFileAccess& gate,std::string& error)
 {
     try
     {
+        const auto placement=nlohmann::json::parse(placement_json);
+        const bool routed=placement.contains("route_goal_meters");
+        if(additional&&placement.value("binding",std::string("scene"))!="scene")
+            throw std::runtime_error("Additional actor must be scene-bound, not a second player.");
         NativeActorBinding binding;
-        return LoadCharacterBinding(json::parse(placement_json),project,binding,has_player_spawn,error,&gate,routed_surface_support)&&
-               bool(binding.character);
+        if(!LoadCharacterBinding(placement,project,binding,has_player_spawn,error,&gate,additional&&routed&&!support_sole_material.empty())||!binding.character)return false;
+        if(additional)VerifyNativeRoutedActorSupport(binding,routed,std::string(support_sole_material));
+        return true;
     }
     catch(const std::exception& e){error=e.what();return false;}
 }
@@ -2790,27 +2821,7 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                 }
                 if(!LoadCharacterBinding(placement,project_path,actor.binding,false,error,gate,routed&&!actor.support_sole_material.empty()))
                     return std::nullopt;
-                if(actor.binding.character_walk_support)
-                {
-                    const auto& b=actor.binding;
-                    if(actor.support_sole_material.empty()||!routed||!b.character_locomotion||!b.character_locomotion->walk_cycle_meters||
-                        !b.character_pose_hz||b.character_pose_hz_by_state||b.character_visual_swing_arc||
-                        !b.character_spring_roots.empty()||
-                        std::ranges::any_of(b.character->garment_contacts,[](const auto& g){return g.jolt_cloth;})||
-                        std::ranges::any_of(*b.character_walk_support,[](const auto& s){return s.reproject_springs_on_publication;}))
-                        throw std::runtime_error("Routed support requires a signed shoe, fixed exposure rate and stride; secondary physics and swing composition are not yet supported.");
-                    LocomotionSurfaceProbe probe;
-                    const auto& chains=*b.character_walk_support;
-                    const std::array<std::string_view,2> feet{b.character->node_names[chains[0].nodes[2]],b.character->node_names[chains[1].nodes[2]]};
-                    if(std::count_if(b.character->materials.begin(),b.character->materials.end(),
-                        [&](const auto& m){return m.name==actor.support_sole_material;})!=1||
-                        !probe.Bind(*b.character,feet,actor.support_sole_material))
-                        throw std::runtime_error("Routed support cannot identify distinct signed heel/toe surface markers.");
-                }
-                else if(!actor.support_sole_material.empty())
-                {
-                    throw std::runtime_error("Routed support sole material requires authored walk support.");
-                }
+                VerifyNativeRoutedActorSupport(actor.binding,routed,actor.support_sole_material);
                 result.additional_actors.push_back(std::move(actor));
             }
         }

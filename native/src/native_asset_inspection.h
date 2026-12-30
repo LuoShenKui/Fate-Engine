@@ -42,5 +42,5 @@ namespace fate::asset_inspection_detail {
 // Narrow read-only reuse of the existing native character-binding decoder;
 // no NativeActorBinding schema/layout change or alternate interpretation.
 bool VerifySavedActorBinding(const std::filesystem::path& project,std::string_view placement_json,
-    bool has_player_spawn,bool routed_surface_support,NativeProjectFileAccess& gate,std::string& error);
+    bool has_player_spawn,bool additional,std::string_view support_sole_material,NativeProjectFileAccess& gate,std::string& error);
 }

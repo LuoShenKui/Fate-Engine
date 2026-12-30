@@ -74,7 +74,7 @@ private:
     std::array<char,1024> inspected_asset_manifest_{};
     std::vector<std::string> inspected_asset_choices_;
     std::optional<NativeCookedAssetInspection> inspected_asset_;
-    std::filesystem::path inspected_asset_project_;
+    std::filesystem::path inspected_asset_project_,inspected_asset_query_;
     std::string inspected_asset_error_;
     void DrawFirstCharacter();
     void DrawPrimaryCharacterRevision(bool show_button,bool requested);
