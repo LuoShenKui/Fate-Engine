@@ -117,7 +117,7 @@ bool PrepareScene(const NativeProject& project, SceneRenderer& scene, std::vecto
     for(const auto& entry:project.additional_actors)
     {
         const auto& actor=entry.binding;
-        if(!actor.character||!scene.SetAdditionalActor(*actor.character,actor.character_position,
+        if(!actor.character||!scene.SetAdditionalActor(entry.id,*actor.character,actor.character_position,
             entry.yaw_degrees*.017453292519943295F))return false;
         const auto* initial=actor.character_motion.get();
         if(actor.character_route_goal)
@@ -133,7 +133,7 @@ bool PrepareScene(const NativeProject& project, SceneRenderer& scene, std::vecto
         {
             NativeCharacterMotion authored;
             if(!authored.Initialize(*actor.character,*initial)||!authored.SampleLoop(0.F)||
-                !scene.SetAdditionalActorPose(authored.WorldPose()))return false;
+                !scene.SetAdditionalActorPose(entry.id,authored.WorldPose()))return false;
         }
     }
     for (std::size_t i = 0; i < project.bricks.size(); ++i)

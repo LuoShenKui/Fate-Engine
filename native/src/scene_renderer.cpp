@@ -416,39 +416,40 @@ bool SceneRenderer::SetCharacter(const SkinnedCharacter& asset, std::array<float
     return draw_character_;
 }
 
-bool SceneRenderer::SetAdditionalActor(const SkinnedCharacter& asset,std::array<float,3> position,float yaw)
+bool SceneRenderer::SetAdditionalActor(std::string_view actor_id,const SkinnedCharacter& asset,std::array<float,3> position,float yaw)
 {
-    if(!draw_character_||additional_actor_||!std::isfinite(yaw)||
+    if(!actor_slots_.CanBindPeer(actor_id,draw_character_)||additional_actor_||!std::isfinite(yaw)||
         !std::ranges::all_of(position,[](float v){return std::isfinite(v);}))return false;
     auto actor=std::make_unique<CharacterGpu>();
-    if(!actor->Initialize(asset))return false;
+    if(!actor->Initialize(asset)||!actor_slots_.BindPeer(actor_id,draw_character_))return false;
     additional_actor_=std::move(actor);
     additional_binding_={additional_actor_.get(),position,yaw,true,true};
     return true;
 }
-bool SceneRenderer::SetAdditionalActorPose(std::span<const CharacterMatrix> pose)
+bool SceneRenderer::SetAdditionalActorPose(std::string_view actor_id,std::span<const CharacterMatrix> pose)
 {
-    return additional_actor_&&additional_actor_->Update(pose);
+    return OwnsPeer(actor_id)&&additional_actor_->Update(pose);
 }
-bool SceneRenderer::SetAdditionalActorPoseExpression(std::span<const CharacterMatrix> pose,
+bool SceneRenderer::SetAdditionalActorPoseExpression(std::string_view actor_id,std::span<const CharacterMatrix> pose,
     std::span<const CharacterExpressionAmount> mix)
 {
-    return additional_actor_&&additional_actor_->UpdatePoseExpression(pose,mix);
+    return OwnsPeer(actor_id)&&additional_actor_->UpdatePoseExpression(pose,mix);
 }
-bool SceneRenderer::SetAdditionalActorGarmentSimulation(std::size_t contact,std::span<const std::array<float,3>> positions)
+bool SceneRenderer::SetAdditionalActorGarmentSimulation(std::string_view actor_id,std::size_t contact,std::span<const std::array<float,3>> positions)
 {
-    return additional_actor_&&additional_actor_->SetGarmentSimulation(contact,positions);
+    return OwnsPeer(actor_id)&&additional_actor_->SetGarmentSimulation(contact,positions);
 }
-bool SceneRenderer::PlaceAdditionalActor(std::array<float,3> position,float yaw)
+bool SceneRenderer::PlaceAdditionalActor(std::string_view actor_id,std::array<float,3> position,float yaw)
 {
-    if(!additional_actor_||!std::isfinite(yaw)||!std::ranges::all_of(position,[](float v){return std::isfinite(v);}))
+    if(!OwnsPeer(actor_id)||!std::isfinite(yaw)||!std::ranges::all_of(position,[](float v){return std::isfinite(v);}))
         return false;
     additional_binding_.position=position;additional_binding_.yaw=yaw;return true;
 }
-void SceneRenderer::SetAdditionalActorExposure(std::array<float,3> rgb)
+bool SceneRenderer::SetAdditionalActorExposure(std::string_view actor_id,std::array<float,3> rgb)
 {
-    if(additional_actor_&&std::ranges::all_of(rgb,[](float v){return std::isfinite(v)&&v>=0.F&&v<=2.F;}))
-        additional_actor_->SetExposure(rgb);
+    if(!OwnsPeer(actor_id)||!std::ranges::all_of(rgb,[](float v){return std::isfinite(v)&&v>=0.F&&v<=2.F;}))return false;
+    additional_actor_->SetExposure(rgb);
+    return true;
 }
 
 void SceneRenderer::PlaceCharacter(std::array<float,3> position, float yaw)
@@ -1538,7 +1539,7 @@ bool SceneRenderer::ApplyActorMood(const NativeFidelityProfile& profile,std::str
         if (!ValidFaceKey(profile.face_key) || !ValidActorExposure(profile.actor_exposure_linear) || !SetActorKeyLight(profile.IndependentActorKeyLight(),profile.actor_key_space)) return false;
         actor_shadow_tint_linear_=profile.actor_shadow_tint_linear;
         character_.SetExposure(profile.actor_exposure_linear);
-        SetAdditionalActorExposure(profile.actor_exposure_linear);
+        if(additional_actor_)SetAdditionalActorExposure(actor_slots_.PeerId(),profile.actor_exposure_linear);
         face_key_=NormalizedFaceKey(profile.face_key);
         return true;
     }
@@ -1550,7 +1551,7 @@ bool SceneRenderer::ApplyActorMood(const NativeFidelityProfile& profile,std::str
         !SetActorKeyLight(mood->key,mood->space)) return false;
     actor_shadow_tint_linear_=mood->shadow_tint_linear;
     character_.SetExposure(mood->exposure_linear);
-    SetAdditionalActorExposure(mood->exposure_linear);
+    if(additional_actor_)SetAdditionalActorExposure(actor_slots_.PeerId(),mood->exposure_linear);
     face_key_=NormalizedFaceKey(face);
     return true;
 }

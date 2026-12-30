@@ -494,7 +494,7 @@ int RunNativeSession(
         renderer = std::make_unique<SceneRenderer>();
         if (!renderer->Initialize(*geometry, smoke_test) || (project && project->character &&
             !renderer->SetCharacter(*project->character, project->character_position,project->character_binds_player))||
-            (additional&&(!additional->binding.character||!renderer->SetAdditionalActor(*additional->binding.character,
+            (additional&&(!additional->binding.character||!renderer->SetAdditionalActor(additional->id,*additional->binding.character,
                 additional->binding.character_position,additional->yaw_degrees*.017453292519943295F))))
         {
             std::cerr << "GLB GPU drawing could not initialize; check the renderer shader bundle and offscreen attachment support.\n";
@@ -1223,7 +1223,7 @@ int RunNativeSession(
                     const bool additional_plain=plain_presentation,additional_refresh=refresh_presentation_pose;
                     const auto publish_additional=[&,additional_state,feet,measured,speed,published,additional_plain,additional_refresh,delta,arrived](bool advanced){
                         const auto pose=additional_spring_enabled&&!additional_state->spring.Pose().empty()?additional_state->spring.Pose():additional_state->motion.WorldPose();
-                        physics_ok=advanced&&renderer->PlaceAdditionalActor(feet,additional_state->yaw)&&physics_ok;
+                        physics_ok=advanced&&renderer->PlaceAdditionalActor(additional->id,feet,additional_state->yaw)&&physics_ok;
                         if(published)
                         {
                             additional_state->display_pose.assign(pose.begin(),pose.end());
@@ -1242,11 +1242,11 @@ int RunNativeSession(
                             {
                                 const auto cloth=additional_plain?std::span<const NativeCharacterCloth::Vec>{}:
                                     std::span<const NativeCharacterCloth::Vec>(additional_state->display_cloth);
-                                physics_ok=renderer->SetAdditionalActorGarmentSimulation(additional_cloth->GarmentIndex(),cloth)&&physics_ok;
+                                physics_ok=renderer->SetAdditionalActorGarmentSimulation(additional->id,additional_cloth->GarmentIndex(),cloth)&&physics_ok;
                             }
                             if(additional_facial&&!additional_plain)
-                                physics_ok=renderer->SetAdditionalActorPoseExpression(display,additional_state->display_face)&&physics_ok;
-                            else physics_ok=renderer->SetAdditionalActorPose(display)&&physics_ok;
+                                physics_ok=renderer->SetAdditionalActorPoseExpression(additional->id,display,additional_state->display_face)&&physics_ok;
+                            else physics_ok=renderer->SetAdditionalActorPose(additional->id,display)&&physics_ok;
                         }
                         if(headless_smoke||smoke_test)
                         {
@@ -1264,7 +1264,9 @@ int RunNativeSession(
                                 std::cout<<"AdditionalActorCloth,"<<preview_frames<<','<<additional_cloth->Steps()<<','<<published
                                    <<','<<c.pin_error<<','<<c.max_displacement<<','<<c.max_edge_strain<<','<<c.min_capsule_clearance
                                    <<','<<additional_cloth->MappedStrain()<<','<<c.retries<<','<<c.iterations_used<<'\n';
-                                for(const auto& contact:renderer->AdditionalActorGarmentContactResults())
+                                const auto* contacts=renderer->AdditionalActorGarmentContactResults(additional->id);
+                                if(!contacts)physics_ok=false;
+                                else for(const auto& contact:*contacts)
                                     std::cout<<"AdditionalActorGarmentContact,"<<preview_frames<<','<<contact.initial_pairs<<','<<contact.remaining_pairs<<','<<contact.moved_vertices<<'\n';
                             }
                         }
@@ -1292,7 +1294,7 @@ int RunNativeSession(
                 else if(additional_clip)
                 {
                     physics_ok=additional_state->motion.SampleLoop(additional_state->clip_seconds)&&
-                        renderer->SetAdditionalActorPose(additional_state->motion.WorldPose())&&physics_ok;
+                        renderer->SetAdditionalActorPose(additional->id,additional_state->motion.WorldPose())&&physics_ok;
                     if(smoke_test||headless_smoke)
                     {
                         const auto pose=additional_state->motion.WorldPose();

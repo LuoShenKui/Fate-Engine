@@ -16,6 +16,7 @@
 #include "scene_viewport_target.h"
 #include "native_smear_attachment.h"
 #include "native_ribbon_history.h"
+#include "native_render_actor_slots.h"
 
 struct SceneGeometry;
 
@@ -52,12 +53,14 @@ public:
     static constexpr bgfx::ViewId actor_pair_scene_view=15;
     // Owned instance for original scene viewport. Asset lifetime remains with
     // the project, and its pose/exposure are independent of the primary.
-    bool SetAdditionalActor(const SkinnedCharacter& asset,std::array<float,3> position,float yaw);
-    bool SetAdditionalActorPose(std::span<const CharacterMatrix> pose);
-    bool SetAdditionalActorPoseExpression(std::span<const CharacterMatrix> pose,std::span<const CharacterExpressionAmount> mix);
-    bool SetAdditionalActorGarmentSimulation(std::size_t contact,std::span<const std::array<float,3>> positions);
-    const auto& AdditionalActorGarmentContactResults() const {return additional_actor_->GarmentContactResults();}
-    bool PlaceAdditionalActor(std::array<float,3> position,float yaw);
+    bool SetAdditionalActor(std::string_view actor_id,const SkinnedCharacter& asset,std::array<float,3> position,float yaw);
+    bool SetAdditionalActorPose(std::string_view actor_id,std::span<const CharacterMatrix> pose);
+    bool SetAdditionalActorPoseExpression(std::string_view actor_id,std::span<const CharacterMatrix> pose,std::span<const CharacterExpressionAmount> mix);
+    bool SetAdditionalActorGarmentSimulation(std::string_view actor_id,std::size_t contact,std::span<const std::array<float,3>> positions);
+    const std::vector<fate::npr::GarmentContactResult>* AdditionalActorGarmentContactResults(std::string_view actor_id) const
+    {return OwnsPeer(actor_id)?&additional_actor_->GarmentContactResults():nullptr;}
+    NativeRenderActorSlots::Role ActorRole(std::string_view actor_id) const {return actor_slots_.Find(actor_id,draw_character_);}
+    bool PlaceAdditionalActor(std::string_view actor_id,std::array<float,3> position,float yaw);
     std::optional<std::array<std::vector<CharacterGpu::PeerGarmentContact>,2>> MeasurePairGarmentContacts() const
     {
         if(!draw_character_||!additional_actor_)return {};
@@ -83,7 +86,7 @@ public:
         return std::array{std::move(*a),std::move(*b)};
     }
     bool AdditionalActorSubmissionFailed() const {return additional_submission_failed_;}
-    void SetAdditionalActorExposure(std::array<float,3> rgb);
+    bool SetAdditionalActorExposure(std::string_view actor_id,std::array<float,3> rgb);
     bool HasAdditionalActor() const {return bool(additional_actor_);}
     bgfx::TextureHandle SubmitActorPairViewport(SceneViewportTarget& target,
         std::uint16_t width,std::uint16_t height,const ActorPairSubmission& secondary,
@@ -379,6 +382,9 @@ private:
     SceneViewportTarget pair_primary_depth_,pair_secondary_depth_;
     // Explicit owned viewport has separate immutable-for-frame depth attachments.
     SceneViewportTarget owned_pair_primary_depth_,owned_pair_secondary_depth_;
+    NativeRenderActorSlots actor_slots_;
+    bool OwnsPeer(std::string_view id) const
+    {return additional_actor_&&ActorRole(id)==NativeRenderActorSlots::Role::Peer;}
     std::unique_ptr<CharacterGpu> additional_actor_;
     ActorPairSubmission additional_binding_;
     SceneViewportTarget owned_pair_window_secondary_depth_;

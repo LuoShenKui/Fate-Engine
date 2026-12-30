@@ -521,6 +521,26 @@ bool VerifyActorPair(const NativeProject& marked)
 }
 
 
+// Exercise the actual GPU owner API, not just the CPU key resolver.
+bool RejectWrongPeer(SceneRenderer& renderer,const SkinnedCharacter& asset,
+    std::span<const CharacterMatrix> unrelated_pose,std::array<float,3> position,float yaw)
+{
+    for(const auto id:std::array<std::string_view,3>{"","primary","wrong_actor"})
+    {
+        if(renderer.ActorRole(id)==NativeRenderActorSlots::Role::Peer||
+            renderer.SetAdditionalActorPose(id,unrelated_pose)||
+            renderer.SetAdditionalActorPoseExpression(id,unrelated_pose,{})||
+            renderer.SetAdditionalActorGarmentSimulation(id,0,{})||
+            renderer.PlaceAdditionalActor(id,{55.F,55.F,55.F},1.F)||
+            renderer.SetAdditionalActorExposure(id,{0.F,0.F,0.F})||
+            renderer.AdditionalActorGarmentContactResults(id))return false;
+    }
+    return renderer.ActorRole("paired_actor")==NativeRenderActorSlots::Role::Peer&&
+        renderer.ActorRole("primary")==NativeRenderActorSlots::Role::Primary&&
+        renderer.AdditionalActorGarmentContactResults("paired_actor")&&
+        !renderer.SetAdditionalActor("another_peer",asset,position,yaw);
+}
+
 bool VerifyDistinctPair(const NativeProject& primary,const NativeProject& other,bool owned=false,bool resolved=false)
 {
     const auto* ramp=primary.anime_ramp?&*primary.anime_ramp:
@@ -547,7 +567,7 @@ bool VerifyDistinctPair(const NativeProject& primary,const NativeProject& other,
     const float byaw=primary.character->faces_negative_z==other.character->faces_negative_z?0.F:std::numbers::pi_v<float>;
     if(!renderer.Initialize(primary.geometry,false)){std::cerr<<"scene init failed\n";return false;}
     if(!renderer.SetCharacter(*primary.character,ap)){std::cerr<<"primary actor init failed\n";return false;}
-    if(owned?!renderer.SetAdditionalActor(*other.character,bp,byaw):!second.Initialize(*other.character))
+    if(owned?!renderer.SetAdditionalActor("paired_actor",*other.character,bp,byaw):!second.Initialize(*other.character))
         {std::cerr<<"second actor init failed\n";return false;}
     if(!am.Initialize(*primary.character,*aclip)||!bm.Initialize(*other.character,*bclip)){std::cerr<<"Ozz motion init failed\n";return false;}
     // Use the actual signed selected style, except the explicitly unsupported
@@ -565,7 +585,7 @@ bool VerifyDistinctPair(const NativeProject& primary,const NativeProject& other,
         pair_fidelity->viewport_samples=1;
         renderer.ApplyFidelity(*pair_fidelity);
         base_exposure=pair_fidelity->actor_exposure_linear;
-        if(owned)renderer.SetAdditionalActorExposure(base_exposure);else second.SetExposure(base_exposure);
+        if(owned)renderer.SetAdditionalActorExposure("paired_actor",base_exposure);else second.SetExposure(base_exposure);
     }
     else
     {
@@ -578,7 +598,7 @@ bool VerifyDistinctPair(const NativeProject& primary,const NativeProject& other,
     if(!bgfx::isValid(read))return false;
     auto set_a=[&](float t){return am.SampleLoop(t*aclip->duration_seconds)&&renderer.SetCharacterPose(am.WorldPose());};
     auto set_b=[&](float t){return bm.SampleLoop(t*bclip->duration_seconds)&&
-        (owned?renderer.SetAdditionalActorPose(bm.WorldPose()):second.Update(bm.WorldPose()));};
+        (owned?renderer.SetAdditionalActorPose("paired_actor",bm.WorldPose()):second.Update(bm.WorldPose()));};
     const SceneRenderer::ActorPairSubmission actor{&second,bp,byaw,true};
     auto camera=[&](float radians){
         const float r=3.F;
@@ -609,15 +629,16 @@ bool VerifyDistinctPair(const NativeProject& primary,const NativeProject& other,
     camera(0.F);
     bool ok=set_a(.15F)&&set_b(.15F);
     auto baseline=ok?capture():Image{};
+    if(owned)ok=ok&&RejectWrongPeer(renderer,*other.character,bm.WorldPose(),bp,byaw)&&capture()==baseline;
     ok=ok&&set_a(.55F);
     const auto first=ok?capture():Image{};
     ok=ok&&set_a(.15F)&&set_b(.55F);
     const auto next=ok?capture():Image{};
     ok=ok&&set_b(.15F);
     const auto restored=ok?capture():Image{};
-    if(owned)renderer.SetAdditionalActorExposure({.60F,.70F,.80F});else second.SetExposure({.60F,.70F,.80F});
+    if(owned)renderer.SetAdditionalActorExposure("paired_actor",{.60F,.70F,.80F});else second.SetExposure({.60F,.70F,.80F});
     const auto grade=ok?capture():Image{};
-    if(owned)renderer.SetAdditionalActorExposure(base_exposure);else second.SetExposure(base_exposure);
+    if(owned)renderer.SetAdditionalActorExposure("paired_actor",base_exposure);else second.SetExposure(base_exposure);
     const auto restored_grade=ok?capture():Image{};
     const auto ca=changes(baseline,first),cb=changes(baseline,next),cg=changes(baseline,grade);
     const auto rr=changes(baseline,restored),rg=changes(baseline,restored_grade);
@@ -666,12 +687,12 @@ bool VerifyOwnedStereo(const NativeProject& primary,const NativeProject& seconda
     const float front=primary.character->faces_negative_z?-1.F:1.F;
     const float yaw=primary.character->faces_negative_z==secondary.character->faces_negative_z?0.F:std::numbers::pi_v<float>;
     if(!r.Initialize(primary.geometry,false)||!r.SetCharacter(*primary.character,ap)||
-       !r.SetAdditionalActor(*secondary.character,bp,yaw)||!a.Initialize(*primary.character,*pa)||
+       !r.SetAdditionalActor("paired_actor",*secondary.character,bp,yaw)||!a.Initialize(*primary.character,*pa)||
        !b.Initialize(*secondary.character,*pb)||!a.SampleLoop(pa->duration_seconds*.15F)||
        !b.SampleLoop(pb->duration_seconds*.40F)||!r.SetCharacterPose(a.WorldPose())||
-       !r.SetAdditionalActorPose(b.WorldPose()))return false;
+       !r.SetAdditionalActorPose("paired_actor",b.WorldPose()))return false;
     auto style=*primary.SelectedFidelity();style.viewport_samples=1;r.ApplyFidelity(style);
-    r.SetAdditionalActorExposure(style.actor_exposure_linear);
+    r.SetAdditionalActorExposure("paired_actor",style.actor_exposure_linear);
     auto read_one=[&](bgfx::TextureHandle color,bgfx::ViewId view)->Image{
         if(!bgfx::isValid(color))return {};
         const auto read=bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
@@ -720,7 +741,10 @@ bool VerifyOwnedStereo(const NativeProject& primary,const NativeProject& seconda
             if(expected[i].empty())return false;
         }
         const auto before=r.ActorShadowBuildCount();
-        const auto actual=read_pair(center),repeat=read_pair(center);
+        const auto actual=read_pair(center);
+        // Rejected owner updates must preserve both eyes byte-for-byte.
+        if(deg==0.F&&!RejectWrongPeer(r,*secondary.character,b.WorldPose(),bp,yaw))return false;
+        const auto repeat=read_pair(center);
         std::size_t disparity=0;
         if(!actual[0].empty()&&actual[0].size()==actual[1].size())
             for(std::size_t i=0;i<actual[0].size();++i)disparity+=actual[0][i]!=actual[1][i];

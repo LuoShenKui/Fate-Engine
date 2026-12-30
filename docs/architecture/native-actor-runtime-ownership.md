@@ -34,13 +34,19 @@ adapters, not actor pose publication.
 Not migrated: the Jolt-backed cloth simulation owners and routed support
 solver retain their role-local lifetimes; the primary-only controller, hitstop,
 smear, ribbon and art pose systems retain their existing composition. The
-physics world still has one player and one navigator capsule. The renderer
-still uses primary and additional role adapters (`SetAdditionalActor`, pose,
-expression and garment setters), including its existing stereo submission
-order. No additional backend or desktop requirement is introduced.
+physics world still has one player and one navigator capsule. The renderer still owns exactly one primary GPU resource and one peer GPU
+resource. `NativeRenderActorSlots` resolves the fixed primary ID and a copied,
+immutable peer ID only after successful GPU creation; unknown/missing/reserved
+peer IDs cannot mutate pose, expression, garment, placement, or exposure, or
+read peer garment contacts. Native session and editor pass the signed
+descriptor ID for binding and all peer publications. Global presentation mood
+still applies to both existing resources, and primary-only operations use the
+legacy fixed primary role; no shadow, hard-depth, draw or stereo submission
+order has changed. The external caller-owned pair preview is unmodified.
+No additional backend or desktop requirement is introduced.
 
 Before increasing the actor limit, replace the one-slot navigation resource
-with a keyed multi-resource owner and migrate renderer role adapters,
+with a keyed multi-resource owner and generalize the renderer’s fixed resource slots,
 owned simulation resources and destruction ordering. Validate scheduling,
 cross-actor contact, facial/exposure isolation and same-frame stereo
 publication on real multi-actor fixtures. Do not infer this acceptance from

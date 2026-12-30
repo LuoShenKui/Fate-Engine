@@ -82,8 +82,8 @@ public:
         const auto i=states_.find(id);return i==states_.end()?nullptr:&i->second;
     }
     std::size_t Size() const {return states_.size();}
-    // Scalar renderer and navigator compatibility only. Their future
-    // instance-keyed APIs should select by stable actor ID rather than role.
+    // Fixed peer descriptor used to bind the existing keyed renderer and
+    // navigator resource slots. The loader still allows at most one peer.
     const NativeActorInstance* PeerBinding() const {return peer_;}
 
 private:
