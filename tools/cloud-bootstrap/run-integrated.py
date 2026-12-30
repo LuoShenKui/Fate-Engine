@@ -68,6 +68,13 @@ GROUPS.update({
         "HAIR_L04_PRIOR_BASELINE_PROJECT HAIR_L04_PRIOR_V1_PROJECT HAIR_L04_PRIOR_V2_PROJECT "
         "HAIR_L04_BASELINE_PROJECT HAIR_L04_V1_PROJECT HAIR_L04_V2_PROJECT "
         "HAIR_L04_PRIOR_BASELINE_DUMP HAIR_L04_PRIOR_V1_DUMP HAIR_L04_PRIOR_V2_DUMP"),
+    "reviewed-support-pivot": ("reviewed_support_pivot reviewed_support_pivot_geometry",
+                               "reviewed_support_pivot_test", "REVIEWED_PIVOT_PROJECT"),
+    "hair-f02-pose-audit": (
+        "", "original_hair_l04_pose_dump",
+        "HAIR_F02_SOURCE_GLB HAIR_F02_ROOT_MAP HAIR_F02_BASELINE_PROJECT HAIR_F02_V1_PROJECT HAIR_F02_V2_PROJECT "
+        "HAIR_L04_SOURCE_GLB HAIR_L04_ROOT_MAP HAIR_L04_BASELINE_PROJECT HAIR_L04_V1_PROJECT HAIR_L04_V2_PROJECT "
+        "HAIR_L04_PRIOR_BASELINE_DUMP HAIR_L04_PRIOR_V1_DUMP HAIR_L04_PRIOR_V2_DUMP"),
     "skin-known-rejections": ("original_skin_geometry_known_rejections",
                               "original_skin_pose_dump",
                               "ORIGINAL_SKIN_BASELINE ORIGINAL_SKIN_V1 ORIGINAL_SKIN_V2"),
@@ -81,6 +88,8 @@ DEP_NAMES = {
     "bgfx": "bgfx", "bx": "bx", "bimg": "bimg",
 }
 KNOWN_INPUTS = {item for _, _, fixtures in GROUPS.values() for item in fixtures.split()}
+HAIR_F02_ROOT_MAP_SHA = "d3c14f9c6cb57d4d7676c2c87913a921624ad44ddf80b601e641c3c59668aa2a"
+HAIR_F02_SOURCE_SHA = "140b6999c64c21911f1f9c1273d5910a364641171941ef17fd131b7f130de38d"
 HAIR_L04_ROOT_MAP_SHA = "fa058038cde2a308c640cbef4bc172ab2f43f76bf0cc92ed6968ce79e7d10bc3"
 HAIR_L04_SOURCE_SHA = "a4ce6bc2d152433a75b987495c1ff64f38a9e5ef9a408d7c8c1daca21a0d331a"
 HAIR_L04_PRIOR_DUMP_SHA = {
@@ -212,7 +221,7 @@ def main():
         supplied[key] = Path(value).resolve(strict=True)
     if set(supplied) != required:
         raise ValueError(f"explicit fixture mismatch: missing={sorted(required-set(supplied))}, unused={sorted(set(supplied)-required)}")
-    if bool({"original-authoring", "skin-known-rejections", "presented-body", "hair-l04-pose-audit"} & set(groups)) != bool(args.blender):
+    if bool({"original-authoring", "skin-known-rejections", "presented-body", "hair-l04-pose-audit", "hair-f02-pose-audit"} & set(groups)) != bool(args.blender):
         raise ValueError("supply --blender exactly when selecting an authoring/skin/hair Blender gate")
     if args.blender and (not args.blender.resolve(strict=True).is_file() or not os.access(args.blender, os.X_OK)):
         raise ValueError("missing or nonexecutable Blender")
@@ -220,10 +229,12 @@ def main():
     if "SHINO_VRM" in before and before["SHINO_VRM"].get("sha256") != SHINO_SHA:
         raise ValueError("compatibility Shino fixture hash mismatch")
 
-    if "hair-l04-pose-audit" in groups:
+    if {"hair-l04-pose-audit", "hair-f02-pose-audit"} & set(groups):
         pinned = {"HAIR_L04_ROOT_MAP": HAIR_L04_ROOT_MAP_SHA,
                   "HAIR_L04_SOURCE_GLB": HAIR_L04_SOURCE_SHA,
                   **{f"HAIR_L04_PRIOR_{v}_DUMP": digest for v, digest in HAIR_L04_PRIOR_DUMP_SHA.items()}}
+        if "hair-f02-pose-audit" in groups:
+            pinned.update(HAIR_F02_ROOT_MAP=HAIR_F02_ROOT_MAP_SHA, HAIR_F02_SOURCE_GLB=HAIR_F02_SOURCE_SHA)
         for key, digest in pinned.items():
             if before[key].get("sha256") != digest:
                 raise ValueError(f"exact reviewed L04 fixture hash mismatch: {key}")
@@ -231,7 +242,8 @@ def main():
     os.chmod(receipt, 0o700)
     result = {"commit": args.commit, "tree": args.tree, "groups": groups,
               "selected_tests": tests, "targets": targets, "fixtures_before": before,
-              "direct_diagnostics_selected": ["L04-baseline", "L04-v1", "L04-v2"] if "hair-l04-pose-audit" in groups else [],
+              "direct_diagnostics_selected": (["L04-baseline", "L04-v1", "L04-v2"] if "hair-l04-pose-audit" in groups else []) +
+                                             (["F02-baseline", "F02-v1", "F02-v2"] if "hair-f02-pose-audit" in groups else []),
               "jobs": args.jobs, "test_jobs": args.test_jobs, "configure_only": args.configure_only,
               "commands": [], "outcome": "incomplete"}
     def write_receipt():
@@ -273,7 +285,7 @@ def main():
             if actual != deps[name] or capture("git", "-C", str(checkout), "status", "--porcelain"):
                 raise ValueError(f"pinned dependency dirty or mismatched: {name}")
             result["dependencies"][name] = actual
-        fixture_flags = [f"-D{FIXTURE_PREFIX}{k}={supplied.get(k, '')}" for k in sorted(KNOWN_INPUTS) if not k.startswith("HAIR_L04_")]
+        fixture_flags = [f"-D{FIXTURE_PREFIX}{k}={supplied.get(k, '')}" for k in sorted(KNOWN_INPUTS) if not k.startswith("HAIR_")]
         fixture_flags += [f"-D{FIXTURE_PREFIX}STUDIO_BUNDLE_KERNEL={build / 'fate_world_kernel' if 'original-authoring' in groups else ''}"]
         if args.blender:
             fixture_flags.append(f"-DFATE_NATIVE_DCC_BLENDER={args.blender.resolve()}")
@@ -289,7 +301,7 @@ def main():
                               f"-DFATE_NATIVE_TEST_ORIGINAL_SKIN_BLENDER={args.blender.resolve()}"]
         else:
             fixture_flags += ["-DFATE_NATIVE_TEST_PRESENTED_BODY_GATE=OFF"]
-        fixture_flags += ["-DFATE_NATIVE_BUILD_L04_HAIR_POSE_AUDIT=ON" if "hair-l04-pose-audit" in groups
+        fixture_flags += ["-DFATE_NATIVE_BUILD_L04_HAIR_POSE_AUDIT=ON" if {"hair-l04-pose-audit", "hair-f02-pose-audit"} & set(groups)
                           else "-DFATE_NATIVE_BUILD_L04_HAIR_POSE_AUDIT=OFF"]
         code = run("configure", ["cmake", "-S", str(source / "native"), "-B", str(build),
                                   "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON", "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
@@ -427,6 +439,47 @@ def main():
                 if not reports[variant.lower()]["passed"]:
                     code = code or 2
             result["hair_l04_direct_diagnostics"] = reports
+            write_receipt()
+        if "hair-f02-pose-audit" in groups:
+            # Reuse one exact native dump for both independent root policies;
+            # execute both contact checks and body preservation, even if one
+            # contact fails. No CTest inflation or visual approval.
+            audit_dir = source / "native/authoring/character"
+            reports = {}
+            for variant in ("BASELINE", "V1", "V2"):
+                root = receipt / f"hair-f02-{variant.lower()}"
+                root.mkdir()
+                pose = root / "native-pose.json"
+                wrap = root / "wrap-contact.json"
+                fringe = root / "fringe-contact.json"
+                preserve = root / "body-preservation.json"
+                blender = [str(args.blender.resolve()), "-b", "--disable-autoexec", "-t", "1",
+                           "--python-exit-code", "2", "--python", str(audit_dir / "audit_native_hair_l04_pose.py"),
+                           "--", str(pose)]
+                commands = (
+                    ("dump", [str(build / "fate_native_original_hair_l04_pose_dump"),
+                              str(supplied[f"HAIR_L04_{variant}_PROJECT"]),
+                              str(supplied[f"HAIR_F02_{variant}_PROJECT"]),
+                              str(supplied["HAIR_F02_SOURCE_GLB"]), str(pose),
+                              "--fringe", str(supplied["HAIR_L04_SOURCE_GLB"])]),
+                    ("wrap-contact", blender + [str(supplied["HAIR_L04_ROOT_MAP"]), HAIR_L04_ROOT_MAP_SHA, str(wrap)]),
+                    ("fringe-contact", blender + [str(supplied["HAIR_F02_ROOT_MAP"]), HAIR_F02_ROOT_MAP_SHA, str(fringe), "--fringe"]),
+                    ("body-preservation", [sys.executable, "-B", str(audit_dir / "verify_hair_l04_preserved_native_body.py"),
+                                           str(supplied[f"HAIR_L04_PRIOR_{variant}_DUMP"]), str(pose), str(preserve)]),
+                )
+                steps = {}
+                for stage, command in commands:
+                    rc = run(f"hair-f02-{variant.lower()}-{stage}", command)
+                    steps[stage] = rc
+                    code = rc or code
+                    if rc and stage == "dump":
+                        break
+                files = {path.name: sha(path) for path in (pose, wrap, fringe, preserve) if path.is_file()}
+                reports[variant.lower()] = {"steps": steps, "output_sha256": files,
+                                             "passed": len(steps) == 4 and all(v == 0 for v in steps.values()) and len(files) == 4}
+                if not reports[variant.lower()]["passed"]:
+                    code = code or 2
+            result["hair_f02_direct_diagnostics"] = reports
             write_receipt()
         if any(s != "passed" for s in statuses.values()):
             code = code or 8

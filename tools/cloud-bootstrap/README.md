@@ -203,3 +203,42 @@ contains only one command, configure exit 0. No compile, actual CTest,
 hair audit, final presented-body, or GPU/visual pass is claimed for
 this configure-only candidate. The prior b70 52/54 failure receipt is
 unchanged and must remain an actual failure.
+
+For exact 497d957 (tree `1f4db08e403cf3b591a856ded455d654d4db98af`),
+the previous 55 selected CTests can be extended with the actual signed V03
+reviewed support pivot and separate F02 technical contact diagnostics:
+
+```bash
+--group reviewed-support-pivot \
+--fixture REVIEWED_PIVOT_PROJECT="$PRIVATE_ACTUAL_V03_PHYSICAL" \
+--group hair-f02-pose-audit \
+--fixture HAIR_F02_SOURCE_GLB="$PRIVATE_EXACT_F02_SOURCE_GLB" \
+--fixture HAIR_F02_ROOT_MAP="$PRIVATE_EXACT_F02_ROOT_MAP" \
+--fixture HAIR_F02_BASELINE_PROJECT="$PRIVATE_F02_BASELINE" \
+--fixture HAIR_F02_V1_PROJECT="$PRIVATE_F02_V1" \
+--fixture HAIR_F02_V2_PROJECT="$PRIVATE_F02_V2"
+```
+
+Keep the preceding L04 group and its exact fixture arguments. Two new
+registered CTests are selected: `fate_native_reviewed_support_pivot`
+and `fate_native_reviewed_support_pivot_geometry` (actual signed V03
+mesh and full native in-memory Project parser positive/negative
+validation, enabled by the explicit physical Project fixture). They
+test the reviewed support contract, not admission of a new gait.
+F02 is a separate optional direct diagnostic using the same native hair
+dump target, not a CTest. Each of the three matched original/V1/V2
+variants executes one exact actual native dump, independent L04 wrap
+and F02 fringe BVH contacts using the separately pinned respective
+root maps, and original V03 body preservation. Both contact results
+remain distinct even if one fails. Prior three direct L04 audits
+remain independently selected. Direct commands and output hashes are
+recorded separately from the registered CTest result.
+
+The 497d957 actual build initiation registered 224 CTests, selected 57
+with 167 unselected, generated all 40 named targets, and found no
+missing test or target. All 12 dependency source checkouts matched
+their lock. 37 explicit fixture fingerprints (21 full isolated
+Project-directory manifests) and six direct variant selections were
+recorded before building. This configuration step is not a test or
+artistic acceptance result; retain the completed run's separate final
+receipt.
