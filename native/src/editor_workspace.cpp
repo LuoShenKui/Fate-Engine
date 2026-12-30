@@ -647,9 +647,12 @@ void EditorWorkspace::DrawMotionAudition(const CharacterMotionClip& signed_clip,
     if(blocked&&!motion_audition_) ImGui::TextDisabled("Pause normal preview and finish the camera/drag interaction first.");
     if(motion_audition_)
     {
-        ImGui::Text("Unsigned: %s",motion_audition_->source_name.c_str());
-        ImGui::TextDisabled("SHA256 %.16s | %.3fs | %zu tracks",motion_audition_->sha256.c_str(),
-            motion_audition_->clip.duration_seconds,motion_audition_->clip.tracks.size());
+        ImGui::TextUnformatted("Loaded unsigned snapshot (not the editable path above):");
+        ImGui::TextWrapped("%s",motion_audition_->source_path_utf8.c_str());
+        ImGui::TextWrapped("SHA256 %s",motion_audition_->sha256.c_str());
+        ImGui::TextDisabled("%.3fs | %zu tracks",motion_audition_->clip.duration_seconds,
+            motion_audition_->clip.tracks.size());
+        ImGui::TextWrapped("Decoded from bytes read once. This is not a live file or a lock against concurrent edits. Use Load unsigned audition again to read new bytes.");
         ImGui::BeginDisabled(locked);
         const float previous_phase=motion_audition_phase_;
         const bool previous_candidate=motion_audition_candidate_;

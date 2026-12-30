@@ -35,6 +35,10 @@ int main(int argc,char** argv)
         const auto snapshot=NativeMotionAudition::Open(root,"candidate.motion.json",rig,error);
         const auto original=NativeMotionAudition::Open(root,baseline,rig,error);
         Need(snapshot&&original&&snapshot->source_name=="candidate.motion.json"&&snapshot->sha256==Hash(b.dump()),"explicit relative snapshot and file digest");
+        const auto canonical_utf8=fs::canonical(candidate).u8string();
+        const std::string expected_path(canonical_utf8.begin(),canonical_utf8.end());
+        Need(snapshot->source_path_utf8==expected_path&&original->source_path_utf8!=expected_path,
+            "captured exact canonical UTF-8 path independently of editable input");
         NativeCharacterMotion x,y;
         Need(x.Initialize(rig,original->clip)&&y.Initialize(rig,snapshot->clip),"actual Ozz source preview");
         Need(x.SampleLoop(NativeMotionAudition::SecondsAtPhase(.5F,original->clip.duration_seconds))&&
@@ -42,11 +46,18 @@ int main(int argc,char** argv)
         Need(x.WorldPose()[1]!=y.WorldPose()[1],"actual Ozz pose difference at same normalized phase");
         Need(NativeMotionAudition::SecondsAtPhase(1.F,2.F)<2.F,"endpoint scrub not wrapped");
         const auto before=y.WorldPose()[1];
-        Write(candidate,a.dump()); // Explicit external user edit, not audition.
+        auto same_size=b;
+        same_size["tracks"][0]["rotation_xyzw"][1]=J::array({1,.707106781,0,0,.707106781});
+        Need(same_size.dump().size()==b.dump().size()&&same_size.dump()!=b.dump(),"equal-sized changed file fixture");
+        Write(candidate,same_size.dump()); // Explicit external user edit, not audition.
         Need(y.SampleLoop(NativeMotionAudition::SecondsAtPhase(.5F,snapshot->clip.duration_seconds))&&
             y.WorldPose()[1]==before&&snapshot->sha256==Hash(b.dump()),"snapshot unaffected by external file edit");
         const auto fresh=NativeMotionAudition::Open(root,candidate,rig,error);
-        Need(fresh&&fresh->sha256==Hash(a.dump()),"explicit reload reads new source");
+        Need(fresh&&fresh->sha256==Hash(same_size.dump())&&fresh->source_path_utf8==expected_path&&
+            snapshot->source_path_utf8==expected_path&&snapshot->sha256==Hash(b.dump()),"explicit reload reads same-size new bytes, preserves old provenance");
+        NativeCharacterMotion fresh_motion;
+        Need(fresh_motion.Initialize(rig,fresh->clip)&&fresh_motion.SampleLoop(NativeMotionAudition::SecondsAtPhase(.5F,fresh->clip.duration_seconds))&&
+            fresh_motion.WorldPose()[1]!=before,"same-size edit only changes pose upon explicit reload");
         unsigned rejected=0;
         auto reject=[&](const fs::path& f){
             Need(!NativeMotionAudition::Open(root,f,rig,error)&&!error.empty(),"malformed source must reject");
@@ -62,7 +73,7 @@ int main(int argc,char** argv)
         std::error_code ec;fs::create_symlink(baseline,root/"linked.motion.json",ec);if(!ec)reject("linked.motion.json");
         std::ifstream immutable(project);std::string s((std::istreambuf_iterator<char>(immutable)),{});
         Need(s=="immutable test project sentinel"&&rejected>=9,"no Project write and malformed cases");
-        std::cout<<"Actual Ozz normalized audition A/B snapshot, immutable Project, "<<rejected<<" negative cases PASS\n";
+        std::cout<<"Actual Ozz normalized audition A/B snapshot, canonical source and same-size reload, immutable Project, "<<rejected<<" negative cases PASS\n";
         return 0;
     }
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

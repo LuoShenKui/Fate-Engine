@@ -20,8 +20,9 @@ std::optional<NativeMotionAudition> NativeMotionAudition::Open(const std::filesy
         if(!fs::is_directory(root))throw std::runtime_error("Project folder unavailable.");
         const auto path=explicit_file.is_absolute()?explicit_file:root/explicit_file;
         const auto name=path.filename().u8string();
+        const auto canonical=fs::canonical(path);
         if(!std::u8string_view(name).ends_with(u8".motion.json")||
-            fs::canonical(path)!=path.lexically_normal()||!fs::is_regular_file(fs::symlink_status(path)))
+            canonical!=path.lexically_normal()||!fs::is_regular_file(fs::symlink_status(path)))
             throw std::runtime_error("Motion audition requires an ordinary .motion.json file, no symlink.");
         constexpr std::uintmax_t limit=4U*1024U*1024U;
         const auto size=fs::file_size(path);
@@ -34,9 +35,13 @@ std::optional<NativeMotionAudition> NativeMotionAudition::Open(const std::filesy
             fs::canonical(path)!=path.lexically_normal())
             throw std::runtime_error("Motion audition source changed while reading; choose it again.");
         // Shared production v1 decoding semantics, but explicit unsigned
-        // editor snapshot only. No verified Project wrapper or write path.
+        // editor snapshot only. The digest identifies the exact buffer decoded,
+        // not a guarantee of concurrent writer exclusion or current file bytes.
+        // No verified Project wrapper or write path.
         auto clip=DecodeNativeMotionV1(nlohmann::json::parse(bytes),rig);
+        const auto canonical_utf8=canonical.u8string();
         NativeMotionAudition result{std::move(clip),std::string(name.begin(),name.end()),
+            std::string(canonical_utf8.begin(),canonical_utf8.end()),
             picosha2::hash256_hex_string(bytes.begin(),bytes.end())};
         error.clear();
         return result;
