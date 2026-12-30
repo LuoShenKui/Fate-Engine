@@ -208,6 +208,8 @@ std::optional<NativeProject> LoadNativeProject(const char* path, std::string& er
 // Authoring alone may open an explicitly empty scene; runtime and bundles may not.
 std::optional<NativeProject> LoadNativeProjectForEdit(const char* path,std::string& error,
     NativeProjectSource& source);
+std::optional<NativeProject> LoadNativeProjectForEdit(const char* path,std::string& error,
+    NativeProjectSource& source,NativeProjectFileAccess* gate);
 
 // Validate a replacement descriptor against the standard runtime asset loader
 // before a cooperating editor session publishes it on disk.

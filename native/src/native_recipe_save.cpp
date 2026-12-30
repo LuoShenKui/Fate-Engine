@@ -3569,6 +3569,7 @@ bool NativeEditSession::SaveFidelityDefault(std::string& error)
             });
         if (!saved) return false;
         source_ = std::move(saved->source_);
+        opened_revision_seal_.reset();
         saved_fidelity_ = project_.active_fidelity;
         return true;
     }
@@ -3586,7 +3587,7 @@ std::optional<NativeEditSession> NativeEditSession::PublishVerifiedDescriptor(
 }
 std::optional<NativeEditSession> NativeEditSession::PublishVerifiedDescriptor(
     const std::string& proposed,std::string& error,const DescriptorPreflight& prepare,
-    NativeProjectFileAccess* gate,const std::function<bool(std::string&)>& before_publish) const
+    NativeProjectFileAccess* gate,const std::function<bool(std::string&)>& before_publish,OpenedRevisionSeal* prepared_seal) const
 {
     try
     {
@@ -3604,6 +3605,7 @@ std::optional<NativeEditSession> NativeEditSession::PublishVerifiedDescriptor(
         if (!next.CaptureStepTemplates(error)) return std::nullopt;
 
         if (prepare && !prepare(next.Project(),error)) return std::nullopt;
+        if(prepared_seal) next.opened_revision_seal_=std::move(*prepared_seal);
 
         const auto root = fs::canonical(source_->project_path.parent_path());
         const auto destination = root / source_->project_path.filename();
@@ -4444,6 +4446,7 @@ bool NativeEditSession::Save(std::string& error)
         fs::rename(slot.Pending(), destination);
 
         source_->recipe_bytes.swap(bytes);
+        opened_revision_seal_.reset();
         persisted_positions_.swap(saved_positions);
         persisted_templates_.swap(saved_templates);
         persisted_actor_lights_.swap(saved_actor_lights);

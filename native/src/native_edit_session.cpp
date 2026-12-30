@@ -27,13 +27,15 @@ NativeEditSession::NativeEditSession(NativeProject project)
 std::optional<NativeEditSession> NativeEditSession::Open(const char* path, std::string& error)
 {
     NativeProjectSource source;
-    auto project = LoadNativeProjectForEdit(path, error, source);
+    std::optional<OpenedRevisionSeal> seal;
+    auto project = LoadOpenedProjectForRevision(path,error,source,seal);
     if (!project)
     {
         return std::nullopt;
     }
     NativeEditSession session(std::move(*project));
     session.source_ = std::move(source);
+    session.opened_revision_seal_=std::move(seal);
     if (!session.CaptureStepTemplates(error)) return std::nullopt;
     return session;
 }

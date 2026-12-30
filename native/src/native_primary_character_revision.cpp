@@ -58,6 +58,18 @@ struct Closure final:NativeProjectFileAccess{
             "Reviewed Project dependency changed; reopen and re-review.");
     }
 };
+// Passive open observer does not impose new path restrictions on ordinary
+// editor loading. Only model replacement requires a portable complete seal.
+struct OpenObserver final:NativeProjectFileAccess {
+    std::map<fs::path,Stamp> files;
+    bool consistent=true;
+    void BeforeRead(const fs::path&)override{}
+    void AfterRead(const fs::path& p,std::string_view b)override{
+        auto f=fs::absolute(p).lexically_normal();Stamp stamp{Hash(b),b.size()};
+        auto [i,added]=files.try_emplace(f,stamp);
+        if(!added&&i->second!=stamp)consistent=false;
+    }
+};
 struct Asset {Revision revision;fs::path runtime;J metadata;};
 Asset ReadAsset(const fs::path& root,const fs::path& relative){
     const auto manifest=Local(root,relative);const auto size=fs::file_size(manifest);
@@ -129,7 +141,37 @@ std::multiset<CameraKey> CameraMorphs(const SkinnedCharacter& c){
     }
     return result;
 }
+bool SameRamp(const std::optional<AnimeRampProfile>& a,const std::optional<AnimeRampProfile>& b){
+    if(bool(a)!=bool(b))return false;
+    if(!a)return true;
+    auto eq=[](const AnimeRamp& x,const AnimeRamp& y){return x.colors==y.colors&&x.stops==y.stops&&x.count==y.count&&x.antialias==y.antialias;};
+    if(a->id!=b->id||!eq(a->default_ramp,b->default_ramp)||a->overrides.size()!=b->overrides.size())return false;
+    for(std::size_t i=0;i<a->overrides.size();++i){const auto& x=a->overrides[i];const auto& y=b->overrides[i];
+        if(x.semantic!=y.semantic||x.region!=y.region||!eq(x.ramp,y.ramp))return false;}
+    return true;
+}
+void StableSceneAndFidelity(const NativeProject& a,const NativeProject& b){
+    Need(a.asset_id==b.asset_id&&a.scene_runtime_sha256==b.scene_runtime_sha256&&a.recipe_id==b.recipe_id&&a.recipe_sha256==b.recipe_sha256&&
+         a.static_instances==b.static_instances&&a.player_spawn==b.player_spawn&&a.player_spawn_facing_degrees==b.player_spawn_facing_degrees&&
+         a.scene_wind_acceleration==b.scene_wind_acceleration&&a.active_fidelity==b.active_fidelity&&
+         a.fidelity_profiles.size()==b.fidelity_profiles.size()&&SameRamp(a.anime_ramp,b.anime_ramp)&&
+         a.actor_key_light_overrides==b.actor_key_light_overrides&&a.face_key_overrides==b.face_key_overrides&&
+         a.scene_key_light_overrides==b.scene_key_light_overrides&&a.scene_shadow_overrides==b.scene_shadow_overrides&&
+         a.bricks.size()==b.bricks.size(),"Opened scene, Recipe, Brick, static actor or Fidelity changed; reopen first.");
+    for(std::size_t i=0;i<a.fidelity_profiles.size();++i){const auto& x=a.fidelity_profiles[i];const auto& y=b.fidelity_profiles[i];
+        Need(x.id==y.id&&x.signed_preset_sha256==y.signed_preset_sha256&&x.signed_ramp_sha256==y.signed_ramp_sha256,
+             "Opened Fidelity dependency changed; reopen first.");}
+    for(std::size_t i=0;i<a.bricks.size();++i){
+        const auto& x=a.bricks[i];const auto& y=b.bricks[i];
+        Need(x.id==y.id&&x.version==y.version&&x.locked==y.locked&&x.position==y.position&&x.door_instance_id==y.door_instance_id&&
+             bool(x.trigger_zone)==bool(y.trigger_zone),"Opened Brick dependency changed; reopen first.");
+        if(x.trigger_zone){const auto& l=*x.trigger_zone;const auto& r=*y.trigger_zone;
+            Need(l.instance_id==r.instance_id&&l.half_extents==r.half_extents&&l.enabled==r.enabled&&
+                 l.enter_door==r.enter_door&&l.leave_door==r.leave_door,"Opened TriggerZone dependency changed; reopen first.");}
+    }
+}
 void Compatibility(const NativeProject& old,const NativeProject& next){
+    StableSceneAndFidelity(old,next);
     Need(old.character&&next.character&&old.character_material_sha256==next.character_material_sha256&&
          old.character_identity_sha256==next.character_identity_sha256&&old.character_motion_sha256==next.character_motion_sha256&&
          old.character_binds_player==next.character_binds_player&&old.character_position==next.character_position&&
@@ -142,7 +184,10 @@ void Compatibility(const NativeProject& old,const NativeProject& next){
         const auto& a=old.additional_actors[i];const auto& b=next.additional_actors[i];
         Need(a.id==b.id&&a.yaw_degrees==b.yaw_degrees&&a.binding.character_runtime_sha256==b.binding.character_runtime_sha256&&
              a.binding.character_material_sha256==b.binding.character_material_sha256&&a.binding.character_identity_sha256==b.binding.character_identity_sha256&&
-             a.binding.character_motion_sha256==b.binding.character_motion_sha256&&a.binding.character_position==b.binding.character_position,
+             a.binding.character_motion_sha256==b.binding.character_motion_sha256&&a.binding.character_position==b.binding.character_position&&
+             a.binding.character_binds_player==b.binding.character_binds_player&&a.binding.character_pose_hz==b.binding.character_pose_hz&&
+             a.binding.character_pose_hz_by_state==b.binding.character_pose_hz_by_state&&a.binding.character_route_goal==b.binding.character_route_goal&&
+             a.support_sole_material==b.support_sole_material,
              "Unrelated scene actor changed.");
     }
     const auto& a=*old.character;const auto& b=*next.character;
@@ -168,7 +213,12 @@ void Compatibility(const NativeProject& old,const NativeProject& next){
         const auto& slot=a.materials.at(x.material_slot).name;
         const auto y=std::ranges::find_if(b.garment_contacts,[&](const auto& q){return b.materials.at(q.material_slot).name==slot;});
         Need(y!=b.garment_contacts.end()&&!x.jolt_authored_cage&&!y->jolt_authored_cage&&!x.under_layer&&!y->under_layer&&
-             x.jolt_cloth==y->jolt_cloth&&a.materials.at(x.body_slot).name==b.materials.at(y->body_slot).name&&
+             x.jolt_cloth==y->jolt_cloth&&x.settings.waist_height==y->settings.waist_height&&
+             x.settings.waist_taper==y->settings.waist_taper&&x.settings.step_metres==y->settings.step_metres&&
+             x.settings.max_displacement==y->settings.max_displacement&&x.settings.max_iterations==y->settings.max_iterations&&
+             x.hem_max_drop_metres==y->hem_max_drop_metres&&x.jolt_follow_presented_pose==y->jolt_follow_presented_pose&&
+             x.jolt_vertex_radius_metres==y->jolt_vertex_radius_metres&&x.jolt_max_skin_distance_metres==y->jolt_max_skin_distance_metres&&
+             x.jolt_fabric_material==y->jolt_fabric_material&&a.materials.at(x.body_slot).name==b.materials.at(y->body_slot).name&&
              a.images.at(x.mask_image).encoded==b.images.at(y->mask_image).encoded&&x.mask_cutoff==y->mask_cutoff&&
              !y->body_indices.empty()&&!y->garment_indices.empty(),"Physical garment needs separate authored-cage or material/contact rebinding.");
         auto names=[](const auto& c,const auto& g){std::vector<std::string> n{c.node_names.at(g.pelvis)};
@@ -180,13 +230,41 @@ void Compatibility(const NativeProject& old,const NativeProject& next){
         return v.normal&&std::ranges::any_of(*v.normal,[](float n){return n!=0.F;});});}),"New original source lacks valid vertex normals.");
 }
 }
+std::optional<NativeProject> NativeEditSession::LoadOpenedProjectForRevision(const char* path,std::string& error,
+    NativeProjectSource& source,std::optional<OpenedRevisionSeal>& seal)
+{
+    OpenObserver observer;
+    auto project=LoadNativeProjectForEdit(path,error,source,&observer);
+    seal.reset();if(!project)return std::nullopt;
+    try{
+        Need(observer.consistent&&!observer.files.empty(),"Incomplete opened dependency closure.");
+        const auto root=fs::canonical(source.project_path.parent_path());
+        OpenedRevisionSeal captured;
+        for(const auto& [file,stamp]:observer.files){
+            const auto rel=file.lexically_relative(root);
+            Need(Local(root,rel)==file,"Nonlocal opened dependency.");
+            captured.emplace(Text(rel),std::pair{stamp.sha,stamp.bytes});
+        }
+        Need(captured.at(Text(source.project_path.lexically_relative(root))).first==Hash(source.project_bytes)&&
+             captured.at(Text(source.recipe_path.lexically_relative(root))).first==Hash(source.recipe_bytes),
+             "Opened Project/Recipe seal differs.");
+        seal=std::move(captured);
+    }catch(const std::exception&){seal.reset();} // ordinary legacy/nonlocal open remains available
+    return project;
+}
 std::optional<NativeEditSession::PrimaryCharacterRevision> NativeEditSession::ReviewPrimaryCharacterRevision(
     const fs::path& manifest,std::string& error)const
 {
     try{
         Need(source_&&!IsDirty()&&project_.active_fidelity==saved_fidelity_,"Save current Project/Recipe before reviewing a model revision.");
         const auto doc=J::parse(source_->project_bytes);RequireUncatalogued(project_,doc);
-        auto reviewed=ReadAsset(fs::canonical(source_->project_path.parent_path()),manifest);
+        Need(opened_revision_seal_.has_value(),"Reopen the saved local Project to establish a complete dependency review after other edits.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        for(const auto& [path,stamp]:*opened_revision_seal_){
+            auto current=FileStamp(Local(root,fs::u8path(path)),stamp.second);
+            Need(current.sha==stamp.first&&current.bytes==stamp.second,"An opened dependency changed; reopen and review explicitly.");
+        }
+        auto reviewed=ReadAsset(root,manifest);
         error.clear();return reviewed.revision;
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }
@@ -222,9 +300,17 @@ std::optional<NativeEditSession> NativeEditSession::ReplaceReviewedPrimaryCharac
              prior.files.at(Text(source_->project_path.lexically_relative(root))).sha==Hash(source_->project_bytes)&&
              prior.files.at(Text(source_->recipe_path.lexically_relative(root))).sha==Hash(source_->recipe_bytes),
              "Current native Project or Recipe changed; reopen before replacement.");
+        // Compare fresh disk state to the actual opened editor snapshot.
+        // Two fresh candidate loads alone could silently adopt a separately
+        // hash-consistent peer/scene dependency changed after the editor opened.
+        Compatibility(project_,*existing);
+        OpenedRevisionSeal observed;
+        for(const auto& [k,v]:prior.files)observed.emplace(k,std::pair{v.sha,v.bytes});
+        Need(opened_revision_seal_&&observed==*opened_revision_seal_,"Actual opened dependency closure changed; reopen and review explicitly.");
         auto doc=J::parse(source_->project_bytes);
         doc.at("character")["asset_manifest"]=Text(reviewed.manifest);
-        return PublishVerifiedDescriptor(doc.dump(2)+'\n',error,[&](const NativeProject& next,std::string& diagnostic){
+        const auto proposed=doc.dump(2)+'\n';OpenedRevisionSeal prepared_seal;
+        return PublishVerifiedDescriptor(proposed,error,[&](const NativeProject& next,std::string& diagnostic){
             try{
                 Need(next.character_runtime_sha256==reviewed.runtime_sha256,"Native loader did not bind exact reviewed model.");
                 Compatibility(*existing,next);
@@ -247,11 +333,14 @@ std::optional<NativeEditSession> NativeEditSession::ReplaceReviewedPrimaryCharac
                     Need(it->second==v,"Shared consumed dependency changed during validation.");
                 for(const auto& k:{old_manifest,old_payload,new_manifest,new_payload}){a.erase(k);b.erase(k);}
                 Need(a==b,"Replacement changes another consumed Project dependency; use separate reviewed revision.");
-                return !prepare||prepare(next,diagnostic);
+                if(prepare&&!prepare(next,diagnostic))return false;
+                for(const auto& [k,v]:candidate.files)prepared_seal.emplace(k,std::pair{v.sha,v.bytes});
+                prepared_seal.emplace(project_name,std::pair{Hash(proposed),static_cast<std::uintmax_t>(proposed.size())});
+                return true;
             }catch(const std::exception& e){diagnostic=e.what();return false;}
         },&candidate,[&](std::string& diagnostic){
             try{prior.Check();candidate.Check();return true;}
             catch(const std::exception& e){diagnostic=e.what();return false;}
-        });
+        },&prepared_seal);
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }

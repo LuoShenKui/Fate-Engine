@@ -2888,7 +2888,11 @@ std::optional<NativeProject> LoadNativeProject(const char* path,std::string& err
 
 std::optional<NativeProject> LoadNativeProjectForEdit(const char* path,std::string& error,NativeProjectSource& source)
 {
-    return LoadNativeProjectImpl(path,error,&source,nullptr,true);
+    return LoadNativeProjectForEdit(path,error,source,nullptr);
+}
+std::optional<NativeProject> LoadNativeProjectForEdit(const char* path,std::string& error,NativeProjectSource& source,NativeProjectFileAccess* gate)
+{
+    return LoadNativeProjectImpl(path,error,&source,gate,true);
 }
 
 std::optional<NativeProject> ValidateNativeProjectDescriptor(const char* path,const std::string& proposed,

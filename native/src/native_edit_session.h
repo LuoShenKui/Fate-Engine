@@ -506,9 +506,14 @@ private:
         std::optional<RampNormalGuideSetting> ramp_guide=std::nullopt) const;
     std::optional<NativeEditSession> PublishVerifiedDescriptor(const std::string& proposed,
         std::string& error,const DescriptorPreflight& prepare={}) const;
+    // Editor-only exact dependency closure from actual Open and the
+    // replacement's proposed decoder. Never persisted or part of runtime schema.
+    using OpenedRevisionSeal=std::map<std::string,std::pair<std::string,std::uintmax_t>>;
+    static std::optional<NativeProject> LoadOpenedProjectForRevision(const char* path,std::string& error,
+        NativeProjectSource& source,std::optional<OpenedRevisionSeal>& seal);
     std::optional<NativeEditSession> PublishVerifiedDescriptor(const std::string& proposed,
         std::string& error,const DescriptorPreflight& prepare,NativeProjectFileAccess* gate,
-        const std::function<bool(std::string&)>& before_publish) const;
+        const std::function<bool(std::string&)>& before_publish,OpenedRevisionSeal* prepared_seal=nullptr) const;
 
     struct Move
     {
@@ -631,4 +636,5 @@ private:
     std::size_t geometry_revision_{};
     std::vector<Change> undo_;
     std::vector<Change> redo_;
+    std::optional<OpenedRevisionSeal> opened_revision_seal_;
 };

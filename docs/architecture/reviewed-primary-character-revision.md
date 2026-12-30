@@ -86,3 +86,51 @@ stale session and active Cook catalog; actual Apply, cold reopen, reverse
 Undo, cold reopen, Redo, cold reopen with exact unrelated links. Fixture
 source remains unchanged. The actual native CPU result and actual renderer/UI
 interaction must be reported separately; code presence is not acceptance.
+
+## Opened dependency baseline (stale editor defense)
+
+Model revision cannot silently adopt unreviewed changes made after the editor
+opened. The actual editor Open uses the existing native decoder with a
+passive file-access observer, records its complete consumed local paths and
+byte digests, and checks that the actual descriptor/Recipe bytes agree with
+the opened source. Legacy/nonlocal ordinary editor opens still work, but
+the narrow revision command refuses an unavailable local dependency seal.
+No second decoder, guessed closure, runtime schema or persisted history.
+
+Review checks the full opened baseline, and Apply compares the entire
+actually reloaded closure against that opened seal before candidate
+validation. It additionally checks cached vs actual loaded primary actor,
+peer, scene/Brick/static placement/Fidelity, named material/expression
+roles and exact physical garment settings including every existing Jolt
+material/skin-distance/radius/presented-pose/hem policy value. Numeric
+topology contact indices may be freshly derived, never a copied cage.
+All shared dependencies are byte exact, including if an unrelated peer
+still references the previous asset or already uses the selected asset.
+Prior and candidate seals are checked again under existing cooperating
+atomic descriptor slots; the candidate session receives its complete new
+seal before successful publication (actual proposed loader reads + exact
+proposed descriptor), allowing same-session reverse Undo and Redo. Other
+Project/Recipe saves intentionally invalidate the model review baseline;
+explicit Reload/Open establishes a fresh baseline before model replacing
+rather than silently adopting unknown dependency bytes.
+
+An independent real private fixture contains two valid generic native
+CharacterAssets with deliberately incompatible non-hair owner and
+expression-binding-owner names. Their original runtime source is
+unchanged; test-only manifest/hash pairs are prepared in the cloned
+directory. Both passed existing native generic Project load using exact
+497d native runtime, while the new replacement-specific guard is
+expected to reject them. Actual original Door Brick default false
+fixture with a separate local lock, and actual alternate signed garment
+policy descriptor (material profile, not GLB extras) both passed existing
+generic loader. The expanded isolated CPU test deliberately changes
+primary manifest metadata, actual signed material profile descriptor,
+hash-consistent peer manifest+GLB, and actual Door manifest+lock
+checksum after opening, verifies descriptor/Recipe and cached state
+unchanged and no renderer callback, then explicitly reopens and reviews
+the changed peer/Brick before a new replacement. This is in addition
+to invalid owner, stale, path, drift, renderer and write-slot rejection
+checks and same-session Apply/Undo/Redo with cold reopen. The new
+source/actual Open TU/test syntax checks passed; full newly built
+session-size ABI and executable acceptance are still separate,
+not claimed here.

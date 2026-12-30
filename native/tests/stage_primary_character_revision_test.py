@@ -41,5 +41,42 @@ def main(source,next_source,out):
     shutil.copyfile(runtime,folder/new_m["runtime"]["entry"])
     negative_fixture(runtime,new_m,out/"negative-model-owner","Fate_Original_Bow_Knot","Fate_Original_Bow_Knot_TestOnly",False)
     negative_fixture(runtime,new_m,out/"negative-expression-owner","Fate_MouthLine","Fate_MouthLine_TestOnly",True)
+    # Separate prepared peer folders, both genuine original Cooked assets.
+    # Mutate only this test-local current peer later to reproduce a
+    # hash-consistent external dependency revision with the same Project.
+    for dirname,m,man in (("peer-current",old_m,old_manifest),("peer-alternate",new_m,new_manifest)):
+        p=out/dirname;p.mkdir()
+        shutil.copyfile(man,p/"character.asset.json")
+        shutil.copyfile(man.parent/m["runtime"]["entry"],p/m["runtime"]["entry"])
+
+    # Actual original Door Brick default in a separate private Project,
+    # plus a hash-consistent external alternative that leaves Project/Recipe
+    # descriptor bytes untouched. Never mutate repository source assets.
+    repo=Path(__file__).resolve().parents[2]
+    p=out/"brick-door";p.mkdir();manifest=repo/"systems/brick/packages/door/manifest.json"
+    shutil.copyfile(manifest,p/"manifest.json")
+    lock=json.loads((repo/"native/fixtures/navigation.brick.lock.json").read_text())
+    lock["packages"][0]["source"]["uri"]="file://brick-door"
+    lock["packages"][0]["checksum"]="sha256:"+sha(p/"manifest.json")
+    (out/"brick-revision.lock.json").write_text(json.dumps(lock,indent=2)+"\n")
+    alternate=json.loads(manifest.read_text());alternate["params"]["locked"]["default"]=True
+    (out/"brick-alternate.manifest.json").write_text(json.dumps(alternate,indent=2)+"\n")
+    altlock=copy.deepcopy(lock);altlock["packages"][0]["checksum"]="sha256:"+sha(out/"brick-alternate.manifest.json")
+    (out/"brick-alternate.lock.json").write_text(json.dumps(altlock,indent=2)+"\n")
+    recipe=json.loads((src/old["recipe"]).read_text());recipe["steps"].append({"brick":"fate.door.basic","position_meters":[4.5,0,2.4],"params":{}})
+    (out/"brick-revision.recipe.json").write_text(json.dumps(recipe,indent=2)+"\n")
+    brickdoc=copy.deepcopy(old);brickdoc["recipe"]="brick-revision.recipe.json";brickdoc["brick_lockfile"]="brick-revision.lock.json"
+    (out/"brick-revision.project.json").write_text(json.dumps(brickdoc,indent=2)+"\n")
+
+    # Existing physical policy is signed in material profile, not GLB
+    # extras. Stage a separate valid alternate policy and signed descriptor
+    # for the stale-open-session rejection, without changing original profile.
+    material=src/old["character"]["material_profile"]["path"]
+    policy=json.loads(material.read_text());g=policy["materials"]["Fate_Original_Pleated_Skirt"]["garment_contact"]
+    g["jolt_vertex_radius_metres"]=.007 if g.get("jolt_vertex_radius_metres",.006)!=.007 else .008
+    altmat=out/old["character"]["material_profile"]["path"];altmat=altmat.with_name("material-alternate-policy.json")
+    altmat.write_text(json.dumps(policy,indent=2)+"\n")
+    alt=copy.deepcopy(old);alt["character"]["material_profile"]={"path":str(altmat.relative_to(out)),"sha256":sha(altmat)}
+    (out/"material-alternate.project.json").write_text(json.dumps(alt,indent=2)+"\n")
     print(out/source.name,"reviewed-character-revision/character.asset.json")
 if __name__=="__main__":main(*[Path(x).resolve()for x in sys.argv[1:]])
