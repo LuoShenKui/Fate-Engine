@@ -147,3 +147,42 @@ A05 source cage SHA `b773fd466a8d35d441153e216c430e809f5d6ad9852b02c8cfbf1fed8ee
 Actual bake, first108+15 source gate and (only if first passes) full
 extended243+9+81 source gate still pending. Actual DCC profile/front/45
 visual separate, no native or signature/default admission.
+
+### A05 actual first independent source pose gate pass
+
+One separate measured support-gradient revision on the exact same
+artist rest landmarks. Actual A05 source topology still 4,968 vertices /
+9,884 triangles, actual source retain/remove/global vertex lineage maps
+and all canonical seam position/normal rows identical to A04. Named
+semantic duplicate actual IEEE f32 weights/morph values correct.
+
+All 108 actual rig+identity/body poses and 15 genuine original
+expression states passed the unchanged first source audit. Exact actual
+semantic seam coincidence 0m, retained original source posed lineage
+maximum .438μm, retained original rest positions and UV source corner
+rows error0. Actual stored DCC split normal encoding max delta 8.99e-5
+(canonical intended shared normal exact), historical source blink
+coverage/depth and original actual eye/lid/MouthLine correspondence
+unchanged. Zero bridge nonadjacent self, retained cross-role head/body,
+old external hair/collar/bow/vest, other same-role source pairs or
+orientation/area failures. Actual minimum bridge area .244212 (A04
+.085151) and minimum blended-bone-relative orientation .620079,
+same .15 gate. No shape/control or triangle excluded.
+
+- Actual A05 editable Blender SHA `ba233ff8cadde3d36efbdf9f6765cd08f17a8a9918b96fcf6587db844c8b4483`
+- Actual A05 source receipt SHA `4d897ea12e29c236e8d66f48abf38c3c6175e11daed493f67393ad24269a73ee`
+- Actual independent first source gate receipt SHA `a9c91abf5dac2c6c128ceebc692b07bff6c546d9dee0a534b52a8f1b5a11c907`
+
+This is the first actual source pose/contact gate, not full extended
+identity/expression or artist acceptance. Full actual extended243+9+81
+still required before any new native source-admission review. A separate
+actual same-scene DCC source vs sewn front/45°/profile review tool is
+prepared, with original hair/clothing deliberately hidden for anatomy
+inspection. It does not render Fate NPR and does not sign anything:
+
+```
+blender -b -t 1 --python review_original_v3_sewn_anatomy.py -- "$SEWN" "$POSE_RECEIPT" "$DCC_REVIEW"
+```
+
+Actual DCC visual and prior full-body native dynamic evidence remain
+separate. No source signing, default replacement or production approval.
