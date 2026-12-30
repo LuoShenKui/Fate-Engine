@@ -551,6 +551,9 @@ add_executable(fate_native_character_normal_palette_test tests/character_normal_
 target_include_directories(fate_native_character_normal_palette_test PRIVATE src)
 target_link_libraries(fate_native_character_normal_palette_test PRIVATE bx)
 add_test(NAME fate_native_character_normal_palette COMMAND fate_native_character_normal_palette_test)
+add_executable(fate_native_character_ramp_guide_test tests/character_ramp_guide_test.cpp)
+target_include_directories(fate_native_character_ramp_guide_test PRIVATE src)
+add_test(NAME fate_native_character_ramp_guide COMMAND fate_native_character_ramp_guide_test)
 add_executable(fate_native_character_bind_position_cache_test tests/character_bind_position_cache_test.cpp)
 target_link_libraries(fate_native_character_bind_position_cache_test PRIVATE fate_native_project)
 add_test(NAME fate_native_character_bind_position_cache COMMAND fate_native_character_bind_position_cache_test)
@@ -1116,6 +1119,13 @@ if(FATE_NATIVE_SHADER_PROFILE)
                     "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
             set_tests_properties(fate_native_vulkan_sprint_ribbon PROPERTIES TIMEOUT 60 LABELS graphics)
+            add_test(NAME fate_native_vulkan_ramp_normal_guide
+                COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."
+                    "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/native-ramp-normal-guide"
+                    "-DRAMP_GUIDE_IMAGE=$<TARGET_FILE:fate_native_character_render_test>"
+                    "-DSHINO=${FATE_NATIVE_TEST_SHINO_VRM}" "-DFIDELITY=1"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_character_render.cmake")
+            set_tests_properties(fate_native_vulkan_ramp_normal_guide PROPERTIES TIMEOUT 120 LABELS graphics)
             if(Python3_Interpreter_FOUND)
                 add_test(NAME fate_native_vulkan_look_capture
                     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/.."

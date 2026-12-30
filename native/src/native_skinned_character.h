@@ -5,6 +5,7 @@
 #include "native_garment_layers.h"
 #include "native_authored_patch_data.h"
 #include "native_jolt_fabric_material.h"
+#include "character_ramp_guide.h"
 
 #include <array>
 #include <cstdint>
@@ -123,6 +124,7 @@ struct CharacterMaterial
     float vertex_shadow_bias_strength=0.F;
     std::optional<CharacterSurfaceInk> surface_ink;
     std::optional<CharacterTexturePalette> texture_palette;
+    std::optional<CharacterRampNormalGuide> ramp_normal_guide;
 };
 
 // Geometry/UV eligibility for a selected slot is checked by the Project

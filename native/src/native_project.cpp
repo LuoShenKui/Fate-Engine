@@ -686,6 +686,40 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
                                 throw std::runtime_error("Vertex shadow bias requires an ordinary opaque/masked surface: "+material.name);
                         }
                     }
+                    if (authored.contains("ramp_normal_guide"))
+                    {
+                        const auto& input=authored.at("ramp_normal_guide");
+                        if (!input.is_object() || input.size()!=(input.contains("node")?3U:2U) ||
+                            !input.contains("direction") || !input.contains("strength") ||
+                            !input.at("direction").is_array() || input.at("direction").size()!=3 ||
+                            !std::ranges::all_of(input.at("direction"),[](const json& v){return v.is_number();}) ||
+                            !input.at("strength").is_number())
+                            throw std::runtime_error("Invalid ramp normal guide schema: "+material.name);
+                        CharacterRampNormalGuide guide;
+                        guide.direction=input.at("direction").get<std::array<float,3>>();
+                        guide.strength=input.at("strength").get<float>();
+                        if (!ValidRampNormalGuide(guide))
+                            throw std::runtime_error("Ramp normal guide needs bounded nonzero direction and strength [0,1]: "+material.name);
+                        if (input.contains("node"))
+                        {
+                            if (!input.at("node").is_string())
+                                throw std::runtime_error("Ramp normal guide node must be a unique rig name: "+material.name);
+                            const auto node=input.at("node").get<std::string>();
+                            if (node.empty() || node.size()>1024 || std::ranges::count(character->node_names,node)!=1)
+                                throw std::runtime_error("Ramp normal guide node must be a unique rig name: "+material.name);
+                            guide.node=static_cast<std::uint32_t>(std::ranges::find(character->node_names,node)-character->node_names.begin());
+                            constexpr std::array<float,16> identity{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+                            auto active=guide;active.strength=1.F;
+                            if (ResolveRampNormalGuide(active,identity.data(),character->bind_world)[3]==0.F)
+                                throw std::runtime_error("Ramp normal guide has degenerate bind direction: "+material.name);
+                        }
+                        const auto slot=static_cast<std::uint32_t>(&material-character->materials.data());
+                        if (!std::ranges::any_of(character->primitives,[&](const auto& p){return p.material==slot;}) ||
+                            material.semantic=="Eye" || material.region=="Face" || material.region=="Line" ||
+                            material.alpha==CharacterMaterial::Alpha::Blend || authored.contains("face_field") || authored.contains("face_layer"))
+                            throw std::runtime_error("Ramp normal guide requires an ordinary opaque or masked material: "+material.name);
+                        material.ramp_normal_guide=guide;
+                    }
                     material.hair_cutout_mips = authored.value("hair_cutout_mips",false);
                     if (material.hair_cutout_mips && (material.semantic != "Hair" ||
                             material.alpha != CharacterMaterial::Alpha::Mask || !material.base_texture ||

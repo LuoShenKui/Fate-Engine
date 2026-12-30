@@ -85,7 +85,7 @@ public:
         const std::function<void(const float*,const char*,const char*)>& bind_ramp,
         Pass pass = Pass::Color,bgfx::TextureHandle hard_depth = BGFX_INVALID_HANDLE,
         const std::array<float,4>& depth_uv = {},const CameraGeometry* geometry = nullptr,
-        bool camera_correction = true,unsigned bangs_owner = 1,bool styled_ink = false) const;
+        bool camera_correction = true,unsigned bangs_owner = 1,bool styled_material_art = false) const;
 
 private:
     struct Draw
@@ -116,6 +116,7 @@ private:
         float shadow_bias_strength=0.F;
         bgfx::TextureHandle ink_texture=BGFX_INVALID_HANDLE;
         std::optional<CharacterSurfaceInk> surface_ink;
+        std::optional<CharacterRampNormalGuide> ramp_normal_guide;
     };
     std::optional<std::vector<std::vector<float>>> BuildExpressionMix(std::span<const CharacterExpressionAmount> mix) const;
     bool UpdatePreparedExpression(std::span<const CharacterMatrix> world,std::vector<std::vector<float>> next,
@@ -173,6 +174,7 @@ private:
     std::array<float,3> exposure_linear_{1.F,1.F,1.F};
     bgfx::UniformHandle impact_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle shadow_bias_=BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle ramp_normal_guide_=BGFX_INVALID_HANDLE;
     bgfx::UniformHandle options_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle hair_sampler_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle hair_band_ = BGFX_INVALID_HANDLE;

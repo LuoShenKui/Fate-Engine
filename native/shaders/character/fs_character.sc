@@ -24,6 +24,7 @@ uniform vec4 u_characterImpact;
 uniform vec4 u_characterInkParams; // width, max distance, strength, resolution
 uniform vec4 u_characterInkTint;
 uniform vec4 u_characterShadowBias;
+uniform vec4 u_characterRampNormalGuide; // resolved world direction, ordinary diffuse-ramp blend
 uniform vec4 u_rampColors[8];
 uniform vec4 u_rampStops[7];
 uniform vec4 u_rampLight;
@@ -47,6 +48,14 @@ void main()
     if (u_rampOptions.x > 0.0)
     {
         float d = saturate(dot(normalize(v_normal), u_rampLight.xyz) * 0.5 + 0.5);
+        // Independent artist reference for the ramp coordinate only. Unlike
+        // editing NORMAL, this never rotates the outline or the hair sheen.
+        // Blend coordinates, not vectors: opposing directions remain finite.
+        if (u_characterRampNormalGuide.w > 0.0)
+        {
+            float guideD = saturate(dot(u_characterRampNormalGuide.xyz,u_rampLight.xyz)*0.5+0.5);
+            d = mix(d,guideD,u_characterRampNormalGuide.w);
+        }
         // Explicit opt-in; preserve legacy arithmetic and protected face SDF.
         // Positive bias moves this vertex toward lit ramp bands; negative toward shadow.
         if (u_characterShadowBias.x > 0.0)

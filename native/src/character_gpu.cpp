@@ -215,7 +215,7 @@ CharacterGpu::~CharacterGpu()
     for (const auto& m : hair_cutout_textures_) if (bgfx::isValid(m.handle)) bgfx::destroy(m.handle);
     for (auto h : mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : mip_hair_mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
-    for (auto u : {hair_sampler_,hair_band_,hair_art_,view_,hard_depth_sampler_,face_reveal_,face_sampler_,face_field_,face_paint_,face_uv_rect_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_,impact_,shadow_bias_,ink_sampler_,ink_params_,ink_tint_}) if (bgfx::isValid(u)) bgfx::destroy(u);
+    for (auto u : {hair_sampler_,hair_band_,hair_art_,view_,hard_depth_sampler_,face_reveal_,face_sampler_,face_field_,face_paint_,face_uv_rect_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_,impact_,shadow_bias_,ink_sampler_,ink_params_,ink_tint_,ramp_normal_guide_}) if (bgfx::isValid(u)) bgfx::destroy(u);
     if (bgfx::isValid(white_)) bgfx::destroy(white_);
     if (bgfx::isValid(program_)) bgfx::destroy(program_);
     if (bgfx::isValid(outline_program_)) bgfx::destroy(outline_program_);
@@ -269,6 +269,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     sampler_ = bgfx::createUniform("s_characterBase",bgfx::UniformType::Sampler);
     impact_ = bgfx::createUniform("u_characterImpact",bgfx::UniformType::Vec4);
     shadow_bias_ = bgfx::createUniform("u_characterShadowBias",bgfx::UniformType::Vec4);
+    ramp_normal_guide_=bgfx::createUniform("u_characterRampNormalGuide",bgfx::UniformType::Vec4);
     options_ = bgfx::createUniform("u_characterOptions",bgfx::UniformType::Vec4);
     camera_correction_ = bgfx::createUniform("u_cameraCorrection",bgfx::UniformType::Vec4,4);
     hair_sampler_ = bgfx::createUniform("s_characterHair",bgfx::UniformType::Sampler);
@@ -289,7 +290,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     constexpr std::uint32_t white = 0xffffffff;
     white_ = bgfx::createTexture2D(1,1,false,1,bgfx::TextureFormat::RGBA8,0,bgfx::copy(&white,4));
     if (!bgfx::isValid(program_) || !bgfx::isValid(sampler_) || !bgfx::isValid(options_) || !bgfx::isValid(white_)) return false;
-    for (auto u : {hair_sampler_,hair_band_,hair_art_,view_,hard_depth_sampler_,face_reveal_,face_sampler_,face_field_,face_paint_,face_uv_rect_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_,impact_,shadow_bias_,ink_sampler_,ink_params_,ink_tint_}) if (!bgfx::isValid(u)) return false;
+    for (auto u : {hair_sampler_,hair_band_,hair_art_,view_,hard_depth_sampler_,face_reveal_,face_sampler_,face_field_,face_paint_,face_uv_rect_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_,impact_,shadow_bias_,ink_sampler_,ink_params_,ink_tint_,ramp_normal_guide_}) if (!bgfx::isValid(u)) return false;
     images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     mip_hair_mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
@@ -393,7 +394,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
             m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags, m && m->alpha == CharacterMaterial::Alpha::Blend, primitive,{},
             m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F,hair_texture,m ? m->hair_band : std::array<float,4>{},face_texture,m ? m->face_field : std::nullopt, m ? m->outline_width_scale : 1.F, m && m->use_outline_vertex_alpha, m ? m->camera_correction : std::nullopt, m ? m->face_layer : FaceLayerRole::None,{},
             m ? std::array{m->hair_highlight_tint[0],m->hair_highlight_tint[1],
-                m->hair_highlight_tint[2],m->hair_view_response} : std::array{.21F,.33F,.53F,1.F},m && m->hair_mask_mips,m ? m->vertex_shadow_bias_strength : 0.F,ink_texture,m ? m->surface_ink : std::nullopt});
+                m->hair_highlight_tint[2],m->hair_view_response} : std::array{.21F,.33F,.53F,1.F},m && m->hair_mask_mips,m ? m->vertex_shadow_bias_strength : 0.F,ink_texture,m ? m->surface_ink : std::nullopt,m ? m->ramp_normal_guide : std::nullopt});
     }
     auto has_role=[&](FaceLayerRole role) {
         return std::ranges::any_of(draws_,[&](const Draw& draw){return draw.face_layer==role;});
@@ -1221,7 +1222,7 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
     const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,
     const std::function<void(const float*,const char*,const char*)>& bind_ramp,Pass pass,
     bgfx::TextureHandle hard_depth,const std::array<float,4>& depth_uv,const CameraGeometry* geometry,
-    bool camera_correction,unsigned bangs_owner,bool styled_ink) const
+    bool camera_correction,unsigned bangs_owner,bool styled_material_art) const
 {
     const bool hard=pass==Pass::HardDepth || pass==Pass::HardDepthAll, mark=pass==Pass::BangsStencil, reveal=pass==Pass::Reveal;
     const auto owner=NprStencil::BangsOwner(bangs_owner);
@@ -1256,8 +1257,12 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
         BindGeometry(d,geometry);
         bgfx::setIndexBuffer(d.index,0,d.count);
         bgfx::setUniform(options_,options);
-        const float bias[]{d.shadow_bias_strength,0.F,0.F,0.F};
+        const bool use_material_art=styled_material_art&&pass==Pass::Color&&!transparent;
+        const float bias[]{use_material_art ? d.shadow_bias_strength : 0.F,0.F,0.F,0.F};
         bgfx::setUniform(shadow_bias_,bias);
+        const auto guide=use_material_art&&d.ramp_normal_guide ?
+            ResolveRampNormalGuide(*d.ramp_normal_guide,model,current_pose_) : std::array<float,4>{};
+        bgfx::setUniform(ramp_normal_guide_,guide.data());
         const float impact[]{impact_amount_,exposure_linear_[0],exposure_linear_[1],exposure_linear_[2]};
         bgfx::setUniform(impact_,impact);
         BindCameraCorrection(d,model,eye,perspective && camera_correction);
@@ -1294,7 +1299,7 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
         }
         // Always explicitly reset both uniforms and sampler, including uninked actors/slots,
         // plain 3D comparison, depth/stencil/reveal. No alpha/depth changes.
-        const bool ink=styled_ink&&pass==Pass::Color&&!transparent&&d.surface_ink.has_value();
+        const bool ink=use_material_art&&d.surface_ink.has_value();
         const auto field=ink ? *d.surface_ink : CharacterSurfaceInk{};
         const float ink_params[]{field.half_width_texels,field.max_distance_texels,field.strength,static_cast<float>(field.resolution)};
         const float ink_tint[]{field.tint_linear_rgb[0],field.tint_linear_rgb[1],field.tint_linear_rgb[2],1.F};
