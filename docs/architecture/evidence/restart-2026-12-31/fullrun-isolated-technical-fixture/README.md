@@ -34,3 +34,26 @@ same-candidate baseline (explicit identity root track differs from
 old clip's absent root track), actual Jolt/cloth, final renderer
 body/hand geometry and 360 mono/stereo. Old fixed-toe gate unchanged
 on legacy assets. No runtime, art or production admission.
+
+## Actual independent candidate same-clip baseline
+
+The exact loaded isolated candidate Move has an explicit constant
+identity root track with all 17 rotations; parent track absent;
+unchanged Idle/Air no root tracks. Actual native standalone Ozz sampled
+new Move first and all 99 clip samples. Independent actual 200-frame
+60Hz paths with the same candidate and X curve enabled/disabled in
+memory (no Project mutation) yield identical basis (absolute source
+bind remains identity; legacy decoded constant tiny deviation from
+bind persists). Relative max 1.45519e-11, model root translation
+sample error zero. The absolute bind-relative strict comparison
+remains false; only an independently bound same-candidate relative
+comparison can establish that X changes translation rather than basis.
+
+Actual private metric/baseline receipt SHA-256
+`8884750334afd986424f8b7527a45d3d7e00f7f5ab91647de53706872c90e5ab`,
+actual executable SHA-256
+`80834939e3d283e92c8309840aef5756015feba8c8d05496881df8cedea5ab91`.
+Executed EXIT0. Exact source probe included, no raw basis/matrix
+data or new motion asset published. This is only same-clip native
+Ozz baseline; dynamic/cloth/actual final pose/multi-angle/visual
+acceptance not established. No sprint profile or turn pair admitted.
