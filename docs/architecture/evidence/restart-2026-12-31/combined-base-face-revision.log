@@ -1,0 +1,8 @@
+Rejected wrong-combined-approval
+Rejected wrong-base-receipt
+Rejected wrong-face-receipt
+Rejected occupied-output
+Rejected changed-base-glb
+Rejected changed-face-consumed-closure
+Rejected native independent binary delta
+Combined original synthetic Base + signed Face candidate verified through original native transaction; seven negatives non-destructive.

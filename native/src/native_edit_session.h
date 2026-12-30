@@ -32,6 +32,13 @@ public:
     std::optional<NativeEditSession> BindFirstCharacter(const std::filesystem::path& manifest,
         const std::array<float,3>& position, std::string& error,const DescriptorPreflight& prepare={}) const;
 
+    // Rebind only a precisely reviewed original opaque HeadSkin base-color
+    // GLB append while retaining the current signed full-UV0 Face profile.
+    // Requires explicit private candidate staging; never re-sign identity.
+    std::optional<NativeEditSession> BindReviewedOriginalBaseColorAsset(
+        const std::filesystem::path& manifest,std::string_view old_sha,std::string_view new_sha,
+        std::string_view png_sha,std::string_view field_sha,std::string& error,const DescriptorPreflight& prepare={}) const;
+
     // Existing player/primary APIs are distinct from scene-instance authoring.
     // Attach a cooked, project-local CharacterAsset under a stable scene ID,
     // optionally linking independently reviewed profile digests. The current

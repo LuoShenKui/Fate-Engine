@@ -415,6 +415,7 @@ include(cmake/studio_project_bundle_test.cmake)
 add_library(fate_native_authoring STATIC
     src/native_edit_session.cpp
     src/native_recipe_save.cpp
+    src/native_reviewed_base_color.cpp
 )
 target_include_directories(fate_native_authoring PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_include_directories(fate_native_authoring SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
@@ -426,6 +427,10 @@ include(cmake/real_scene_actor_reload_test.cmake)
 add_executable(fate_native_reviewed_face_field authoring/character/native_reviewed_face_field.cpp)
 target_include_directories(fate_native_reviewed_face_field SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_reviewed_face_field PRIVATE fate_native_authoring picosha2)
+add_executable(fate_native_reviewed_base_face_revision authoring/character/native_reviewed_base_face_revision.cpp)
+target_include_directories(fate_native_reviewed_base_face_revision SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+target_link_libraries(fate_native_reviewed_base_face_revision PRIVATE fate_native_authoring picosha2)
+
 
 # This executable deliberately has no dependency on authoring or rendering.
 # Linking the full project loader and decoding a real checked-in fixture
@@ -748,15 +753,17 @@ if(Python3_Interpreter_FOUND)
     if(FATE_NATIVE_TEST_DCC_B25_ARCHIVE AND FATE_NATIVE_TEST_DCC_N130_ARCHIVE)
         find_program(FATE_NATIVE_DCC_BLENDER blender REQUIRED)
         add_executable(fate_native_original_dcc_physical_cook_test tests/native_original_dcc_physical_cook_test.cpp)
-        add_dependencies(fate_native_original_dcc_physical_cook_test fate_native_dcc_reviewed_cook)
+        add_dependencies(fate_native_original_dcc_physical_cook_test fate_native_dcc_reviewed_cook
+            fate_native_reviewed_face_field fate_native_reviewed_base_face_revision)
         target_include_directories(fate_native_original_dcc_physical_cook_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
         target_link_libraries(fate_native_original_dcc_physical_cook_test PRIVATE fate_native_project picosha2)
         add_test(NAME fate_native_original_dcc_physical_cook
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_original_dcc_physical_cook_test.py"
                 "${FATE_NATIVE_DCC_BLENDER}" "${FATE_NATIVE_TEST_DCC_B25_ARCHIVE}"
                 "${FATE_NATIVE_TEST_DCC_N130_ARCHIVE}" "$<TARGET_FILE:fate_native_original_dcc_physical_cook_test>"
-                "$<TARGET_FILE:fate_native_dcc_reviewed_cook>")
-        set_tests_properties(fate_native_original_dcc_physical_cook PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE)
+                "$<TARGET_FILE:fate_native_dcc_reviewed_cook>"
+                "$<TARGET_FILE:fate_native_reviewed_face_field>" "$<TARGET_FILE:fate_native_reviewed_base_face_revision>")
+        set_tests_properties(fate_native_original_dcc_physical_cook PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE)
     elseif(FATE_NATIVE_TEST_DCC_B25_ARCHIVE OR FATE_NATIVE_TEST_DCC_N130_ARCHIVE)
         message(FATAL_ERROR "DCC physical Cook test needs both exact historical archives")
     endif()
