@@ -10,6 +10,7 @@
 #include "character_pose_exposure.h"
 #include "native_project_files.h"
 #include "native_builtin_fidelity.h"
+#include "native_builtin_trigger_zone.h"
 #include "navigation_mesh.h"
 
 #include <json.hpp>
@@ -3801,7 +3802,187 @@ bool NativeEditSession::AddDoor(const std::array<float,3>& position)
         {"params",{{"locked",false}}},
         {"position_meters",position},
     };
-    return AppendDoor(ProjectBrick{found->id,found->version,false,position},{step.dump(),position});
+    return AppendBrick(ProjectBrick{found->id,found->version,false,position},{step.dump(),position});
+}
+
+std::optional<NativeEditSession> NativeEditSession::InstallTriggerZoneBrick(
+    std::string& error,const DescriptorPreflight& prepare) const
+{
+    try
+    {
+        if(!source_||IsDirty())throw std::runtime_error("Save local Recipe changes before installing a Brick package.");
+        auto descriptor=nlohmann::ordered_json::parse(source_->project_bytes);
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto relative=fs::u8path(descriptor.at("brick_lockfile").get<std::string>());
+        if(relative.empty()||relative.has_root_path())throw std::runtime_error("TriggerZone installation requires a local Project lock.");
+        const auto old_entry=(root/relative).lexically_normal();
+        if(!fs::is_regular_file(fs::symlink_status(old_entry)))throw std::runtime_error("Brick lock must be an ordinary file.");
+        const auto old_lock=fs::canonical(old_entry);
+        const auto within=old_lock.lexically_relative(root);
+        if(within.empty()||*within.begin()=="..")throw std::runtime_error("Brick lock is outside the Project folder.");
+        const auto old_bytes=ReadNativeSourceFile(old_lock);
+        auto lock=nlohmann::ordered_json::parse(old_bytes);
+        if(lock.at("version")!=1||!lock.at("packages").is_array())throw std::runtime_error("Malformed Brick lock.");
+        for(const auto& entry:lock.at("packages"))
+        {
+            if(!entry.is_object()||!entry.at("package").is_string()||!entry.at("version").is_string()||
+                !entry.at("checksum").is_string()||!entry.at("license").is_string()||
+                !entry.at("source").is_object()||!entry.at("source").at("type").is_string()||
+                !entry.at("source").at("uri").is_string()||!entry.at("compat").is_object()||
+                !entry.at("compat").at("engine").is_string()||!entry.at("compat").at("contract").is_string())
+                throw std::runtime_error("Malformed Brick lock entry.");
+            if(entry.at("package")=="fate.trigger_zone.basic")
+                throw std::runtime_error("TriggerZone Brick is already locked. Add an instance; no package was replaced.");
+        }
+        if(ReadNativeSourceFile(source_->project_path)!=source_->project_bytes||
+            ReadNativeSourceFile(source_->recipe_path)!=source_->recipe_bytes)
+            throw std::runtime_error("Project or Recipe changed on disk; reopen before installing.");
+        // Never change the original lock. Cooperating old-lock slot protects
+        // against concurrent installation; same-directory revision preserves
+        // every existing source URI and exact canonical package manifest.
+        DescriptorWriteSlot old_slot(old_lock);
+        const std::string bytes(reinterpret_cast<const char*>(fate::builtin_trigger_zone::manifest),
+            sizeof(fate::builtin_trigger_zone::manifest));
+        const std::string digest=picosha2::hash256_hex_string(bytes.begin(),bytes.end());
+        if(digest!=fate::builtin_trigger_zone::sha256)throw std::runtime_error("Built-in TriggerZone manifest hash mismatch.");
+        const auto manifest=nlohmann::ordered_json::parse(bytes);
+        if(manifest.at("id")!="fate.trigger_zone.basic"||manifest.at("version")!="0.1.0"||
+            manifest.at("contract_version")!="0.1"||manifest.at("engine_compat")!=">=0.1.0")
+            throw std::runtime_error("Built-in TriggerZone package identity mismatch.");
+        const auto folder=old_lock.parent_path()/("fate-trigger-zone-"+digest);
+        const auto manifest_path=folder/"manifest.json";
+        const auto uri="file://"+folder.filename().generic_string();
+        lock["packages"].push_back({{"package",manifest.at("id")},{"version",manifest.at("version")},
+            {"source",{{"type","dir"},{"uri",uri}}},{"checksum","sha256:"+digest},{"license",manifest.at("license")},
+            {"compat",{{"engine",manifest.at("engine_compat")},{"contract",manifest.at("contract_version")}}}});
+        const auto lock_bytes=lock.dump(2)+'\n';
+        const auto lock_sha=picosha2::hash256_hex_string(lock_bytes.begin(),lock_bytes.end());
+        const auto revision=old_lock.parent_path()/("brick-trigger-"+lock_sha+".lock.json");
+        DescriptorWriteSlot revision_slot(revision);
+        struct Rollback
+        {
+            std::vector<fs::path> files;
+            fs::path directory;
+            bool keep=false;
+            ~Rollback(){if(!keep){std::error_code ec;for(auto it=files.rbegin();it!=files.rend();++it)fs::remove(*it,ec);
+                if(!directory.empty())fs::remove(directory,ec);}}
+        } generated;
+        if(fs::create_directory(folder))generated.directory=folder;
+        else if(fs::symlink_status(folder).type()!=fs::file_type::directory)
+            throw std::runtime_error("TriggerZone manifest directory has unrelated content.");
+        DescriptorWriteSlot manifest_slot(manifest_path);
+        const auto publish_immutable=[&](const fs::path& path,const std::string& data,const DescriptorWriteSlot& slot) {
+            if(fs::symlink_status(path).type()!=fs::file_type::not_found)
+            {
+                if(!fs::is_regular_file(fs::symlink_status(path))||ReadNativeSourceFile(path)!=data)
+                    throw std::runtime_error("Immutable TriggerZone package revision has unrelated content.");
+                return;
+            }
+            std::ofstream out(slot.Pending(),std::ios::binary|std::ios::trunc);
+            out.write(data.data(),static_cast<std::streamsize>(data.size()));out.close();
+            if(!out)throw std::runtime_error("Could not write TriggerZone package revision.");
+            fs::rename(slot.Pending(),path);generated.files.push_back(path);
+        };
+        publish_immutable(manifest_path,bytes,manifest_slot);
+        publish_immutable(revision,lock_bytes,revision_slot);
+        descriptor["brick_lockfile"]=revision.lexically_relative(root).generic_string();
+        auto next=PublishVerifiedDescriptor(descriptor.dump(2)+'\n',error,[&](const NativeProject& candidate,std::string& diagnostic) {
+            if(ReadNativeSourceFile(old_lock)!=old_bytes||ReadNativeSourceFile(revision)!=lock_bytes||
+                ReadNativeSourceFile(manifest_path)!=bytes||candidate.bricks.size()!=project_.bricks.size())
+            {diagnostic="Brick lock or manifest changed during installation.";return false;}
+            return !prepare||prepare(candidate,diagnostic);
+        });
+        if(next)generated.keep=true;
+        return next;
+    }
+    catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+
+namespace
+{
+nlohmann::ordered_json TriggerRecipeStep(const NativeTriggerZone& zone,const std::array<float,3>& position)
+{
+    return {{"brick","fate.trigger_zone.basic"},{"instance_id",zone.instance_id},
+        {"position_meters",position},{"half_extents_meters",zone.half_extents},{"params",{{"enabled",zone.enabled}}}};
+}
+}
+
+std::optional<NativeProject> NativeEditSession::ValidateTriggerSteps(
+    const std::vector<StepTemplate>& templates,const std::vector<std::array<float,3>>& positions,
+    std::string& error) const
+{
+    try
+    {
+        if(!source_||project_.empty_scene||!project_.player_spawn||templates.size()!=positions.size())
+            throw std::runtime_error("TriggerZone requires a saved scene and player spawn.");
+        if(ReadNativeSourceFile(source_->project_path)!=source_->project_bytes||
+            ReadNativeSourceFile(source_->recipe_path)!=source_->recipe_bytes)
+            throw std::runtime_error("Project or Recipe changed on disk; reopen before editing triggers.");
+        auto recipe=nlohmann::ordered_json::parse(source_->recipe_bytes);
+        recipe["steps"]=nlohmann::ordered_json::array();
+        for(std::size_t i=0;i<templates.size();++i)
+        {
+            auto entry=nlohmann::ordered_json::parse(templates[i].json);
+            if(templates[i].force_position||positions[i]!=templates[i].authored_position)
+                entry["position_meters"]=positions[i];
+            recipe["steps"].push_back(std::move(entry));
+        }
+        recipe["player_spawn_meters"]=*project_.player_spawn;
+        auto validated=ValidateNativeProjectRecipe(*source_,recipe.dump(),error);
+        if(validated&&validated->scene_runtime_sha256!=project_.scene_runtime_sha256)
+            throw std::runtime_error("Environment changed on disk; reopen before editing triggers.");
+        return validated;
+    }
+    catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+
+bool NativeEditSession::AddTriggerZone(const NativeTriggerZone& zone,const std::array<float,3>& position,std::string& error)
+{
+    if(step_templates_.size()!=project_.bricks.size()){error="Recipe history out of sync.";return false;}
+    auto next=step_templates_;
+    StepTemplate authored{TriggerRecipeStep(zone,position).dump(),position};
+    next.push_back(authored);
+    std::vector<std::array<float,3>> positions;
+    for(const auto& b:project_.bricks)positions.push_back(b.position);
+    positions.push_back(position);
+    auto candidate=ValidateTriggerSteps(next,positions,error);
+    if(!candidate||candidate->bricks.size()!=next.size()||!candidate->bricks.back().trigger_zone)return false;
+    return AppendBrick(std::move(candidate->bricks.back()),std::move(authored));
+}
+
+bool NativeEditSession::ConfigureSelectedTriggerZone(const NativeTriggerZone& zone,const std::array<float,3>& position,std::string& error)
+{
+    if(!selected_||*selected_>=project_.bricks.size()||step_templates_.size()!=project_.bricks.size()||
+        !project_.bricks[*selected_].trigger_zone){error="Select a TriggerZone first.";return false;}
+    const auto step=*selected_;const auto& current=project_.bricks[step];const auto& original=*current.trigger_zone;
+    if(zone.instance_id==original.instance_id&&zone.half_extents==original.half_extents&&zone.enabled==original.enabled&&position==current.position)
+    {error="TriggerZone is unchanged.";return false;}
+    auto next=step_templates_;
+    StepTemplate authored{TriggerRecipeStep(zone,position).dump(),position};
+    next[step]=authored;
+    std::vector<std::array<float,3>> positions;
+    for(const auto& b:project_.bricks)positions.push_back(b.position);
+    positions[step]=position;
+    auto candidate=ValidateTriggerSteps(next,positions,error);
+    if(!candidate||candidate->bricks.size()!=next.size()||!candidate->bricks[step].trigger_zone)return false;
+    TriggerEdit change{step,current,candidate->bricks[step],step_templates_[step],std::move(authored)};
+    project_.bricks[step]=change.after;
+    step_templates_[step]=change.after_template;
+    undo_.push_back(std::move(change));redo_.clear();return true;
+}
+
+bool NativeEditSession::RemoveSelectedTriggerZone(std::string& error)
+{
+    if(!selected_||*selected_>=project_.bricks.size()||step_templates_.size()!=project_.bricks.size()||
+        !project_.bricks[*selected_].trigger_zone){error="Select a TriggerZone first.";return false;}
+    const auto step=*selected_;
+    auto next=step_templates_;next.erase(next.begin()+step);
+    std::vector<std::array<float,3>> positions;
+    for(std::size_t i=0;i<project_.bricks.size();++i)if(i!=step)positions.push_back(project_.bricks[i].position);
+    auto candidate=ValidateTriggerSteps(next,positions,error);
+    if(!candidate||candidate->bricks.size()!=next.size())return false;
+    undo_.push_back(Remove{project_.bricks[step],step_templates_[step],step});
+    EraseBrickStep(step);redo_.clear();return true;
 }
 
 std::optional<NativeProject> NativeEditSession::ValidateStaticPlacement(
@@ -4161,7 +4342,7 @@ bool NativeEditSession::Save(std::string& error)
         const auto destination = fs::canonical(source_->recipe_path.parent_path()) /
             source_->recipe_path.filename();
         DescriptorWriteSlot slot(destination);
-        if (changed_static || changed_spawn || changed_camera || changed_facing || changed_scene_lights || changed_scene_shadows || changed_scene_wind)
+        if (step_templates_!=persisted_templates_ || changed_static || changed_spawn || changed_camera || changed_facing || changed_scene_lights || changed_scene_shadows || changed_scene_wind)
         {
             auto candidate=ValidateNativeProjectRecipe(*source_,bytes,error);
             if (!candidate) return false;

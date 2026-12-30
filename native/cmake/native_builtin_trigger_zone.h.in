@@ -1,0 +1,6 @@
+#pragma once
+namespace fate::builtin_trigger_zone
+{
+inline constexpr unsigned char manifest[]{@FATE_TRIGGER_MANIFEST_BYTES@};
+inline constexpr char sha256[]="@FATE_TRIGGER_MANIFEST_SHA256@";
+}

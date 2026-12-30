@@ -396,6 +396,7 @@ void EditorWorkspace::AdoptPreparedProject(NativeEditSession next,std::unique_pt
     placement_position_={};
     static_selection_.clear();
     additional_selection_.clear();
+    trigger_draft_={};
     additional_character_draft_={};
     additional_remove_error_.clear();
     additional_support_actor_.clear();
@@ -4492,6 +4493,79 @@ void EditorWorkspace::DrawCameraMorphEditor()
     ImGui::EndPopup();
 }
 
+void EditorWorkspace::FillTriggerDraft(const ProjectBrick& brick,std::size_t step)
+{
+    trigger_draft_={};
+    trigger_draft_.step=step;
+    trigger_draft_.committed=brick;
+    const auto& zone=*brick.trigger_zone;
+    std::copy(zone.instance_id.begin(),zone.instance_id.end(),trigger_draft_.id.begin());
+    trigger_draft_.position=brick.position;
+    trigger_draft_.half_extents=zone.half_extents;
+    trigger_draft_.enabled=zone.enabled;
+}
+
+void EditorWorkspace::DrawTriggerInspector()
+{
+    const auto& project=edit_.Project();
+    if(!trigger_draft_.adding)
+    {
+        const auto step=edit_.SelectedStep();
+        if(!step||*step>=project.bricks.size()||!project.bricks[*step].trigger_zone)return;
+        const auto& brick=project.bricks[*step];
+        const auto& zone=*brick.trigger_zone;
+        const auto& committed=trigger_draft_.committed;
+        if(trigger_draft_.step!=step||!committed||!committed->trigger_zone||committed->position!=brick.position||
+            committed->trigger_zone->instance_id!=zone.instance_id||
+            committed->trigger_zone->half_extents!=zone.half_extents||committed->trigger_zone->enabled!=zone.enabled)
+            FillTriggerDraft(brick,*step);
+    }
+    auto& draft=trigger_draft_;
+    ImGui::SeparatorText(draft.adding?"New TriggerZone draft":"TriggerZone");
+    ImGui::TextWrapped("Signed proximity Brick. Player-feet volume only; no physical collider.");
+    ImGui::InputText("Trigger ID",draft.id.data(),draft.id.size());
+    ImGui::InputFloat3("Trigger center (m)",draft.position.data(),"%.2f");
+    ImGui::InputFloat3("Trigger half extents (m)",draft.half_extents.data(),"%.2f");
+    ImGui::Checkbox("Trigger enabled",&draft.enabled);
+    ImGui::TextWrapped("Apply validates and commits the Recipe draft. Save writes it to disk.");
+    if(ImGui::Button("Apply trigger draft"))
+    {
+        const NativeTriggerZone zone{draft.id.data(),draft.half_extents,draft.enabled};
+        std::string error;
+        const bool changed=draft.adding?edit_.AddTriggerZone(zone,draft.position,error):
+            edit_.ConfigureSelectedTriggerZone(zone,draft.position,error);
+        if(changed)
+        {
+            const auto step=*edit_.SelectedStep();
+            FillTriggerDraft(edit_.Project().bricks[step],step);
+            status_="TriggerZone draft applied. Undo or Save.";
+            return;
+        }
+        status_=std::move(error);
+    }
+    ImGui::SameLine();
+    if(ImGui::Button(draft.adding?"Cancel trigger draft":"Revert trigger draft"))
+    {
+        if(draft.adding)draft={};
+        else
+        {
+            const auto step=*edit_.SelectedStep();
+            FillTriggerDraft(edit_.Project().bricks[step],step);
+        }
+        return;
+    }
+    if(!draft.adding&&ImGui::Button("Remove TriggerZone"))
+    {
+        std::string error;
+        if(edit_.RemoveSelectedTriggerZone(error))
+        {
+            draft={};
+            status_="TriggerZone removed. Undo restores it; Save writes the Recipe.";
+        }
+        else status_=std::move(error);
+    }
+}
+
 void EditorWorkspace::DrawSceneHierarchy()
 {
     if (!hierarchy_open_ || !edit_.HasSource()) return;
@@ -4516,6 +4590,7 @@ void EditorWorkspace::DrawSceneHierarchy()
                 const auto label="Character ("+actor.id+")";
                 if(ImGui::Selectable(label.c_str(),additional_selection_==actor.id))
                 {
+                    trigger_draft_={};
                     additional_selection_=actor.id;
                     additional_position_draft_=actor.binding.character_position;
                     additional_yaw_draft_=actor.yaw_degrees;
@@ -4532,11 +4607,61 @@ void EditorWorkspace::DrawSceneHierarchy()
             if (ImGui::Selectable(name.c_str(),static_selection_.empty() && edit_.SelectedStep()==step) &&
                 edit_.SelectStep(step))
             {
+                trigger_draft_={};
                 additional_selection_.clear();
                 static_selection_.clear();
                 draft_=project.bricks[step].position;
                 inspector_open_=true;
                 inspector_focus_=true;
+            }
+        }
+        ImGui::SeparatorText("Trigger zones");
+        ImGui::BeginDisabled(edit_.IsDirty());
+        if(ImGui::Button("Install TriggerZone Brick"))
+        {
+            std::string error;
+            auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+            auto next=edit_.InstallTriggerZoneBrick(error,[&](const NativeProject& candidate,std::string& diagnostic) {
+                if(PrepareScene(candidate,*renderer,doors))return true;
+                diagnostic="Could not prepare installed Brick scene.";return false;
+            });
+            if(next)
+            {
+                AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+                status_="Canonical TriggerZone Brick installed; original lock retained.";
+                ImGui::EndDisabled();ImGui::EndDisabled();ImGui::End();return;
+            }
+            status_=std::move(error);
+        }
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(project.empty_scene||!project.player_spawn);
+        if(ImGui::Button("Add TriggerZone"))
+        {
+            trigger_draft_={};trigger_draft_.adding=true;
+            trigger_draft_.position=*project.player_spawn;
+            trigger_draft_.position[1]+=.5F;trigger_draft_.position[2]+=.8F;
+            std::string id;
+            for(unsigned n=1;n<=65;++n)
+            {
+                id="trigger_"+std::to_string(n);
+                if(std::ranges::none_of(project.bricks,[&](const auto& b){return b.trigger_zone&&b.trigger_zone->instance_id==id;}))break;
+            }
+            std::copy(id.begin(),id.end(),trigger_draft_.id.begin());
+            static_selection_.clear();additional_selection_.clear();
+            inspector_open_=true;inspector_focus_=true;
+        }
+        ImGui::EndDisabled();
+        for(std::size_t step=0;step<project.bricks.size();++step)
+        {
+            const auto& brick=project.bricks[step];
+            if(!brick.trigger_zone)continue;
+            const auto label="TriggerZone ("+brick.trigger_zone->instance_id+")";
+            if(ImGui::Selectable(label.c_str(),!trigger_draft_.adding&&additional_selection_.empty()&&
+                static_selection_.empty()&&edit_.SelectedStep()==step)&&edit_.SelectStep(step))
+            {
+                static_selection_.clear();additional_selection_.clear();
+                FillTriggerDraft(brick,step);
+                inspector_open_=true;inspector_focus_=true;
             }
         }
         ImGui::SeparatorText("Static instances");
@@ -4551,6 +4676,7 @@ void EditorWorkspace::DrawSceneHierarchy()
             ImGui::PushID(instance.id.c_str());
             if (ImGui::Selectable(instance.id.c_str(),instance.id==static_selection_))
             {
+                trigger_draft_={};
                 additional_selection_.clear();
                 static_selection_=instance.id;
                 FillStaticTransformDraft(instance);
@@ -4582,6 +4708,14 @@ void EditorWorkspace::DrawInspector()
         const auto& project=edit_.Project();
         const auto& instances=project.static_instances;
         ImGui::BeginDisabled(drag_.has_value());
+        const auto trigger_step=edit_.SelectedStep();
+        if(trigger_draft_.adding||(additional_selection_.empty()&&static_selection_.empty()&&trigger_step&&
+            *trigger_step<project.bricks.size()&&project.bricks[*trigger_step].trigger_zone))
+        {
+            DrawTriggerInspector();
+            if(!status_.empty())ImGui::TextWrapped("%s",status_.c_str());
+            ImGui::EndDisabled();ImGui::End();return;
+        }
         const auto actor=std::ranges::find(project.additional_actors,additional_selection_,&NativeActorInstance::id);
         if(actor!=project.additional_actors.end())
         {
@@ -5345,6 +5479,7 @@ void EditorWorkspace::Draw()
             }
         }
         const auto resync = [&] {
+            trigger_draft_={};
             if (project.character_binds_player) scene_->PlaceCharacter(CharacterPreviewPosition(project),CharacterPreviewYaw(project));
             if (const auto selected = edit_.SelectedStep()) draft_ = project.bricks[*selected].position;
             SyncKeyPreviews(edit_,*scene_);
@@ -5666,6 +5801,31 @@ void EditorWorkspace::Draw()
                         }
                     draw_translation_axes(position,selected->position,0,selected->id);
                 }
+                for(std::size_t step=0;step<project.bricks.size();++step)
+                {
+                    const auto& brick=project.bricks[step];
+                    if(!brick.trigger_zone)continue;
+                    const auto& zone=*brick.trigger_zone;
+                    const bool selected=!trigger_draft_.adding&&static_selection_.empty()&&additional_selection_.empty()&&edit_.SelectedStep()==step;
+                    const auto tint=selected?IM_COL32(255,206,120,255):
+                        zone.enabled?IM_COL32(90,237,150,220):IM_COL32(148,148,148,180);
+                    auto* draw=ImGui::GetWindowDrawList();
+                    draw->PushClipRect(corner,end,true);
+                    std::array<std::optional<ImVec2>,8> points;
+                    for(unsigned v=0;v<8;++v)
+                    {
+                        auto p=brick.position;
+                        for(unsigned axis=0;axis<3;++axis)
+                            p[axis]+=(v&(1U<<axis)?1.F:-1.F)*zone.half_extents[axis];
+                        points[v]=project_to_screen(p);
+                    }
+                    for(unsigned v=0;v<8;++v)
+                        for(unsigned bit:{1U,2U,4U})
+                            if(!(v&bit)&&points[v]&&points[v|bit])draw->AddLine(*points[v],*points[v|bit],tint,selected?2.F:1.5F);
+                    if(const auto center=project_to_screen(brick.position))
+                        draw->AddText(*center,tint,zone.instance_id.c_str());
+                    draw->PopClipRect();
+                }
                 if (project.character_practice_hitstop)
                 {
                     if (const auto marker=project_to_screen(project.character_practice_hitstop->target_center))
@@ -5718,6 +5878,7 @@ void EditorWorkspace::Draw()
                                  target->index<project.static_instances.size())
                         {
                             const auto& instance=project.static_instances[target->index];
+                            trigger_draft_={};
                             additional_selection_.clear();
                             static_selection_=instance.id;
                             FillStaticTransformDraft(instance);

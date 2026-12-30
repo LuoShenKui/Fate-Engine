@@ -383,6 +383,15 @@ foreach(preset IN ITEMS classic-cel bishoujo volumetric-anime)
 endforeach()
 configure_file(cmake/native_builtin_fidelity.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/native_builtin_fidelity.h" @ONLY)
 unset(FATE_BUILTIN_FIDELITY_BYTES)
+set(trigger_manifest "${CMAKE_CURRENT_SOURCE_DIR}/../systems/brick/packages/trigger_zone/manifest.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${trigger_manifest}")
+file(READ "${trigger_manifest}" FATE_TRIGGER_MANIFEST_BYTES HEX)
+string(REGEX REPLACE "(..)" "0x\\1," FATE_TRIGGER_MANIFEST_BYTES "${FATE_TRIGGER_MANIFEST_BYTES}")
+file(SHA256 "${trigger_manifest}" FATE_TRIGGER_MANIFEST_SHA256)
+configure_file(cmake/native_builtin_trigger_zone.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/native_builtin_trigger_zone.h" @ONLY)
+unset(FATE_TRIGGER_MANIFEST_BYTES)
+unset(FATE_TRIGGER_MANIFEST_SHA256)
+
 
 add_library(fate_native_project STATIC
     src/anime_ramp.cpp
@@ -1760,4 +1769,5 @@ include(cmake/static_actor_ground_test.cmake)
 include(cmake/runtime_authoring_boundary.cmake)
 include(cmake/native_player.cmake)
 include(cmake/native_trigger_zone_test.cmake)
+include(cmake/native_trigger_zone_editor_test.cmake)
 fate_assert_runtime_authoring_boundary()

@@ -1,0 +1,1 @@
+TriggerZone clean immutable installation, negative no-write, staged add/configure/remove undo/redo, tampered manifest atomic save refusal, cold reopen PASS

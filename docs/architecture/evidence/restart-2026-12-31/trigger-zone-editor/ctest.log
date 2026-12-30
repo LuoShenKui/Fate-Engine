@@ -1,0 +1,60 @@
+UpdateCTestConfiguration  from :/tmp/fate-trigger-editor-graph/DartConfiguration.tcl
+Test project /tmp/fate-trigger-editor-graph
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 132
+    Start 132: fate_native_trigger_zone_editor
+
+132: Test command: /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12 "-B" "/tmp/fate-trigger-editor/native/tests/native_trigger_zone_editor_fixture.py" "/tmp/fate-trigger-editor-graph/fate_native_trigger_zone_editor_test" "/tmp/fate-trigger-editor/native/.."
+132: Working Directory: /tmp/fate-trigger-editor-graph
+132: Test timeout computed to be: 90
+132: TriggerZone clean immutable installation, negative no-write, staged add/configure/remove undo/redo, tampered manifest atomic save refusal, cold reopen PASS
+1/2 Test #132: fate_native_trigger_zone_editor ..........   Passed    0.12 sec
+test 133
+    Start 133: fate_native_vulkan_trigger_zone_editor
+
+133: Test command: /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12 "-B" "/tmp/fate-trigger-editor/native/tests/native_trigger_zone_editor_fixture.py" "/tmp/fate-trigger-editor-graph/fate_native_trigger_zone_editor_ui_test" "/tmp/fate-trigger-editor/native/.." "--ui"
+133: Working Directory: /tmp/fate-trigger-editor-graph
+133: Test timeout computed to be: 180
+133: Actual SDL/ImGui install, add draft, typed ID/center/extents, wireframe, Apply, toggle, Undo/Redo, remove, Save, cold reopen and EditorExport PASS
+133: Fate bundle verified 10 file hashes and the exact project dependency closure.
+133: Fate Recipe native-navigation-room loaded asset fate.scene.navigation.ring and 2 verified Brick instance(s).
+133: Brick fate.door.basic@0.1.1 locked=true
+133: Brick fate.trigger_zone.basic@0.1.0
+133: Rust World Kernel verified denial, unlock, interaction, and snapshot replay.
+133: Fate Native Room GPU bootstrap started.
+133: Actual renderer: Vulkan
+133: Vulkan offscreen rendering; no desktop swap chain.
+133: Fate Anime Ramp profile: fate.anime.programmable-cel
+133: NativeParallelActorPrepare,serial
+133: NativeTriggerZone,zone_ui,enter,0
+133: NativeTriggerZone,zone_ui,leave,0
+133: Door OnUsed open/close produced finite spatial PCM; denied or restored state did not play a cue.
+133: GPU readback verified the GLB floor and open gap pixels.
+133: GPU readback matched two Fate Anime Ramp bands and verified the outline toggle.
+133: Closed and open door poses verified by GPU pixels and Jolt passage queries.
+133: Player jumped, stopped at the closed door, then passed it after opening.
+133: Perspective GPU readback verified the tracked player.
+133: ozz-animation sampled, blended, and propagated the joint pose.
+133: Recast/Detour found a route around the gap.
+133: miniaudio produced a finite, nonzero stereo PCM mix.
+133: Jolt collision probe settled on the floor.
+133: GPU smoke test submitted 132 frames.
+133: Fate Native Room GPU bootstrap exited cleanly.
+133: Editor-created TriggerZone played after exact shipping-player export and relocation.
+2/2 Test #133: fate_native_vulkan_trigger_zone_editor ...   Passed    6.67 sec
+
+The following tests passed:
+	fate_native_trigger_zone_editor
+	fate_native_vulkan_trigger_zone_editor
+
+100% tests passed out of 2
+
+Label Time Summary:
+graphics    =   6.67 sec*proc (1 test)
+
+Total Test time (real) =   6.80 sec

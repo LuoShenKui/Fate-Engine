@@ -1,0 +1,42 @@
+"""Stage old Door-only Project, install canonical TriggerZone via actual editor."""
+import hashlib
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+test, source = (Path(x).resolve() for x in sys.argv[1:3])
+ui = len(sys.argv) == 4 and sys.argv[3] == "--ui"
+
+def invoke(*args):
+    result=subprocess.run(args,capture_output=True,text=True,timeout=100)
+    print(result.stdout+result.stderr,end="")
+    assert result.returncode==0,(args,result.returncode,result.stdout,result.stderr)
+    return result.stdout
+
+with tempfile.TemporaryDirectory(prefix="fate-trigger-editor-") as name:
+    root=Path(name)
+    fixtures=root/"native/fixtures"
+    shutil.copytree(source/"native/fixtures",fixtures)
+    ramp=root/"style/profiles/anime"
+    ramp.mkdir(parents=True)
+    shutil.copy2(source/"style/profiles/anime/programmable-cel-v1.json",ramp)
+    door=root/"systems/brick/packages/door"
+    door.mkdir(parents=True)
+    shutil.copy2(source/"systems/brick/packages/door/manifest.json",door)
+    project=fixtures/"navigation.project.json"
+    if not ui:
+        invoke(test,project)
+    else:
+        bundle=root/"editor export"
+        invoke(test,project,root,bundle)
+        relocated=bundle.rename(root/"relocated trigger game")
+        player=test.with_name("fate_native_player"+test.suffix)
+        exported=relocated/"bin"/("fate_native_room"+test.suffix)
+        assert hashlib.sha256(player.read_bytes()).digest()==hashlib.sha256(exported.read_bytes()).digest()
+        log=invoke(exported,"--smoke-bundle-headless")
+        edges=[tuple(row.split(",")[1:3]) for row in log.splitlines() if row.startswith("NativeTriggerZone,")]
+        assert edges==[("zone_ui","enter"),("zone_ui","leave")],edges
+        assert "GPU smoke test submitted" in log
+        print("Editor-created TriggerZone played after exact shipping-player export and relocation.")

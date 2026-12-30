@@ -96,6 +96,17 @@ private:
     bool SyncStaticGeometry();
     std::size_t rendered_geometry_revision_{};
     void DrawSceneHierarchy();
+    void FillTriggerDraft(const ProjectBrick& brick,std::size_t step);
+    void DrawTriggerInspector();
+    struct TriggerDraft
+    {
+        std::array<char,65> id{};
+        std::array<float,3> position{},half_extents{.5F,1.F,.5F};
+        bool enabled=true,adding=false;
+        std::optional<std::size_t> step;
+        std::optional<ProjectBrick> committed;
+    };
+    TriggerDraft trigger_draft_;
     void DrawInspector();
     void ConfigureWorkspaceDock(unsigned int dock);
     bool dock_initialized_=false;

@@ -436,10 +436,10 @@ bool NativeEditSession::DuplicateSelectedDoor(const std::array<float,3>& positio
     brick.position = position;
     auto authored=step_templates_[selected];
     authored.force_position=true;
-    return AppendDoor(std::move(brick),std::move(authored));
+    return AppendBrick(std::move(brick),std::move(authored));
 }
 
-bool NativeEditSession::AppendDoor(ProjectBrick brick, StepTemplate authored)
+bool NativeEditSession::AppendBrick(ProjectBrick brick, StepTemplate authored)
 {
     Append add{std::move(brick),std::move(authored),project_.bricks.size(),selected_};
     project_.bricks.push_back(add.brick);
@@ -460,7 +460,7 @@ bool NativeEditSession::CanRemoveSelectedDoor() const
         [](const auto& brick){ return brick.locked.has_value(); });
 }
 
-void NativeEditSession::EraseDoorStep(std::size_t step)
+void NativeEditSession::EraseBrickStep(std::size_t step)
 {
     project_.bricks.erase(project_.bricks.begin()+step);
     step_templates_.erase(step_templates_.begin()+step);
@@ -472,7 +472,7 @@ bool NativeEditSession::RemoveSelectedDoor()
     if (!CanRemoveSelectedDoor()) return false;
     const auto step=*selected_;
     undo_.push_back(Remove{project_.bricks[step],step_templates_[step],step});
-    EraseDoorStep(step);
+    EraseBrickStep(step);
     redo_.clear();
     return true;
 }
@@ -489,7 +489,7 @@ bool NativeEditSession::Undo(std::string* error)
     else if (const auto* add = std::get_if<Append>(&change))
     {
         if (project_.bricks.size() != add->step+1 || step_templates_.size() != project_.bricks.size()) return false;
-        EraseDoorStep(add->step);
+        EraseBrickStep(add->step);
         selected_ = add->previous_selection;
     }
     else if (const auto* remove = std::get_if<Remove>(&change))
@@ -498,6 +498,13 @@ bool NativeEditSession::Undo(std::string* error)
         project_.bricks.insert(project_.bricks.begin()+remove->step,remove->brick);
         step_templates_.insert(step_templates_.begin()+remove->step,remove->original_step);
         selected_=remove->step;
+    }
+    else if (const auto* trigger=std::get_if<TriggerEdit>(&change))
+    {
+        if(trigger->step>=project_.bricks.size()||step_templates_.size()!=project_.bricks.size())return false;
+        project_.bricks[trigger->step]=trigger->before;
+        step_templates_[trigger->step]=trigger->before_template;
+        selected_=trigger->step;
     }
     else if (const auto* light = std::get_if<ActorLight>(&change))
         SetActorLight(light->preset,light->before_effective,light->before_space,light->before_override);
@@ -548,7 +555,14 @@ bool NativeEditSession::Redo(std::string* error)
     else if (const auto* remove=std::get_if<Remove>(&change))
     {
         if (remove->step>=project_.bricks.size() || step_templates_.size()!=project_.bricks.size()) return false;
-        EraseDoorStep(remove->step);
+        EraseBrickStep(remove->step);
+    }
+    else if (const auto* trigger=std::get_if<TriggerEdit>(&change))
+    {
+        if(trigger->step>=project_.bricks.size()||step_templates_.size()!=project_.bricks.size())return false;
+        project_.bricks[trigger->step]=trigger->after;
+        step_templates_[trigger->step]=trigger->after_template;
+        selected_=trigger->step;
     }
     else if (const auto* light = std::get_if<ActorLight>(&change))
         SetActorLight(light->preset,light->after.direction,light->after.space.value_or(light->before_space),light->after);

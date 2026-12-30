@@ -1,0 +1,141 @@
+#include "editor_workspace.h"
+#include "native_project_files.h"
+#include "editor_imgui_renderer.h"
+#include "editor_sdl_input.h"
+#include <imgui_internal.h>
+#include <SDL3/SDL.h>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+
+namespace
+{
+void Require(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+bool CheckUi(const char* path,const char* root,const char* destination)
+{
+    std::string error;
+    auto edit=NativeEditSession::Open(path,error);
+    Require(edit&&edit->Project().bricks.size()==1,"legacy door-only editor project");
+    const auto old_project=ReadNativeSourceFile(path);
+    const auto recipe=std::filesystem::path(path).parent_path()/"navigation.recipe.json";
+    const auto lock=std::filesystem::path(path).parent_path()/"navigation.brick.lock.json";
+    const auto old_recipe=ReadNativeSourceFile(recipe),old_lock=ReadNativeSourceFile(lock);
+    ImGui::CreateContext();
+    try
+    {
+        {
+            auto& io=ImGui::GetIO();
+            io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;io.IniFilename=nullptr;io.DisplaySize={1600,900};
+            EditorImguiRenderer gui;EditorWorkspace workspace(*edit);SceneViewportTarget composite;
+            Require(gui.Initialize()&&workspace.Initialize()&&composite.Resize(1600,900),"real viewport init");
+            const auto draw=[&] {
+                ImGui::NewFrame();workspace.Draw();ImGui::Render();
+                bgfx::setViewFrameBuffer(4,composite.Framebuffer());
+                const bool result=gui.Submit(*ImGui::GetDrawData(),4,1600,900);bgfx::frame();return result;
+            };
+            const auto mouse=[&](SDL_EventType t,ImVec2 p) {
+                SDL_Event e{};e.type=t;
+                if(t==SDL_EVENT_MOUSE_MOTION){e.motion.windowID=1;e.motion.x=p.x;e.motion.y=p.y;}
+                else {e.button.windowID=1;e.button.button=SDL_BUTTON_LEFT;e.button.x=p.x;e.button.y=p.y;}
+                return QueueEditorInput(e,1)&&draw();
+            };
+            const auto click=[&](ImVec2 p){return mouse(SDL_EVENT_MOUSE_MOTION,p)&&mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,p)&&mouse(SDL_EVENT_MOUSE_BUTTON_UP,p)&&draw();};
+            const auto click_item=[&](const char* window_name,const char* label,float fraction=.5F,int component=-1) {
+                auto* window=ImGui::FindWindowByName(window_name);
+                if(!window||!window->Active)return false;
+                const auto old=io.MousePos;
+                auto id=window->GetID(label);
+                if(component>=0)id=ImHashStr("",0,ImHashData(&component,sizeof(component),id));
+                ImGui::DebugLocateItem(id);
+                if(!draw()||ImGui::GetCurrentContext()->DebugLocateId!=0){std::cerr<<"Cannot find "<<label<<'\n';return false;}
+                const auto top=window->Pos,bottom=ImVec2{top.x+window->Size.x,top.y+window->Size.y};
+                float x0=INFINITY,y0=INFINITY,x1=-INFINITY,y1=-INFINITY;
+                for(const auto* list:ImGui::GetDrawData()->CmdLists)
+                    for(const auto& v:list->VtxBuffer)
+                    {
+                        if((v.col&0x00ffffffU)!=0x0000ff00U||v.pos.x<top.x-4||v.pos.x>bottom.x+4||
+                            v.pos.y<top.y-4||v.pos.y>bottom.y+4||
+                            (std::abs(v.pos.x-old.x)<4&&std::abs(v.pos.y-old.y)<4))continue;
+                        x0=std::min(x0,v.pos.x);x1=std::max(x1,v.pos.x);
+                        y0=std::min(y0,v.pos.y);y1=std::max(y1,v.pos.y);
+                    }
+                if(!(x1>x0&&y1>y0)){std::cerr<<"No visible item "<<label<<'\n';return false;}
+                return click({std::lerp(x0,x1,fraction),.5F*(y0+y1)});
+            };
+            const auto key=[&](SDL_Keycode code,SDL_Scancode sc,SDL_Keymod modifiers) {
+                SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.windowID=1;e.key.key=code;e.key.scancode=sc;e.key.mod=modifiers;
+                if(!QueueEditorInput(e,1)||!draw())return false;
+                e.type=SDL_EVENT_KEY_UP;e.key.mod=SDL_KMOD_NONE;
+                return QueueEditorInput(e,1)&&draw()&&draw();
+            };
+            Require(draw()&&draw()&&draw(),"initial dock");
+            Require(click_item("Scene Hierarchy","Install TriggerZone Brick")&&draw(),"actual install click");
+            Require(ReadNativeSourceFile(path)!=old_project&&ReadNativeSourceFile(lock)==old_lock&&
+                ReadNativeSourceFile(recipe)==old_recipe&&!edit->IsDirty(),"installed exact lock revision only");
+            Require(click_item("Scene Hierarchy","Add TriggerZone")&&draw(),"actual add draft click");
+            Require(edit->Project().bricks.size()==1&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==old_recipe,"add draft wrote");
+            Require(click_item("Inspector","Trigger ID",.25F),"actual ID field");
+            Require(key(SDLK_A,SDL_SCANCODE_A,SDL_KMOD_CTRL),"select ID text");
+            SDL_Event text{};text.type=SDL_EVENT_TEXT_INPUT;text.text.windowID=1;text.text.text="zone_ui";
+            Require(QueueEditorInput(text,1)&&draw(),"actual text entry");
+            const auto enter_number=[&](const char* label,const char* number) {
+                if(!click_item("Inspector",label,.5F,2)||!key(SDLK_A,SDL_SCANCODE_A,SDL_KMOD_CTRL))return false;
+                SDL_Event input{};input.type=SDL_EVENT_TEXT_INPUT;input.text.windowID=1;input.text.text=number;
+                return QueueEditorInput(input,1)&&draw()&&key(SDLK_RETURN,SDL_SCANCODE_RETURN,SDL_KMOD_NONE);
+            };
+            Require(enter_number("Trigger center (m)","1.35"),"actual center field entry");
+            Require(enter_number("Trigger half extents (m)","0.45"),"actual extents field entry");
+            Require(edit->Project().bricks.size()==1&&ReadNativeSourceFile(recipe)==old_recipe,"typing wrote");
+            Require(click_item("Inspector","Apply trigger draft")&&draw(),"actual Apply click");
+            Require(edit->Project().bricks.size()==2&&edit->Project().bricks[1].trigger_zone&&
+                edit->Project().bricks[1].trigger_zone->instance_id=="zone_ui"&&
+                edit->Project().bricks[1].position[2]==1.35F&&edit->Project().bricks[1].trigger_zone->half_extents[2]==.45F&&
+                edit->IsDirty()&&ReadNativeSourceFile(recipe)==old_recipe,"add committed in memory only");
+            std::size_t wire_vertices=0;
+            for(const auto* list:ImGui::GetDrawData()->CmdLists)
+                for(const auto& vertex:list->VtxBuffer)
+                    wire_vertices+=(vertex.col&0x00ffffffU)==(IM_COL32(255,206,120,255)&0x00ffffffU);
+            Require(wire_vertices>=24,"selected trigger wireframe not submitted");
+            Require(click_item("Inspector","Trigger enabled")&&edit->Project().bricks[1].trigger_zone->enabled,
+                "checkbox draft committed prematurely");
+            Require(click_item("Inspector","Apply trigger draft")&&!edit->Project().bricks[1].trigger_zone->enabled,"actual configure click");
+            Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&edit->Project().bricks[1].trigger_zone->enabled,"SDL undo");
+            Require(key(SDLK_Y,SDL_SCANCODE_Y,SDL_KMOD_CTRL)&&!edit->Project().bricks[1].trigger_zone->enabled,"SDL redo");
+            Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&edit->Project().bricks[1].trigger_zone->enabled,"SDL undo to enabled");
+            Require(click_item("Inspector","Remove TriggerZone")&&edit->Project().bricks.size()==1,"actual remove click");
+            Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&edit->Project().bricks.size()==2,"undo remove");
+            Require(key(SDLK_S,SDL_SCANCODE_S,SDL_KMOD_CTRL)&&!edit->IsDirty(),"SDL Save");
+            const auto saved_recipe=ReadNativeSourceFile(recipe);
+            Require(saved_recipe!=old_recipe&&ReadNativeSourceFile(lock)==old_lock,"recipe saved only");
+            auto cold=NativeEditSession::Open(path,error);
+            Require(cold&&cold->Project().bricks.size()==2&&cold->Project().bricks[1].trigger_zone&&
+                cold->Project().bricks[1].trigger_zone->instance_id=="zone_ui"&&cold->Project().bricks[1].trigger_zone->enabled&&
+                cold->Project().bricks[1].position[2]==1.35F&&cold->Project().bricks[1].trigger_zone->half_extents[2]==.45F,
+                "cold reopen");
+            // Actual editor exporter, with exact player companion; no shell.
+            EditorExport job;std::string status;
+            Require(job.Start(*cold,std::filesystem::u8path(root),std::filesystem::u8path(destination),status),"editor player export start");
+            const auto deadline=SDL_GetTicks()+45000;
+            while(job.Running()&&SDL_GetTicks()<deadline){SDL_Delay(5);job.Poll(status);}
+            if(job.Running()||status!="Verified standalone bundle exported.")std::cerr<<status<<'\n';
+            Require(!job.Running()&&status=="Verified standalone bundle exported.","actual EditorExport");
+            bgfx::resetView(4);
+        }
+        ImGui::DestroyContext();
+        std::cout<<"Actual SDL/ImGui install, add draft, typed ID/center/extents, wireframe, Apply, toggle, Undo/Redo, remove, Save, cold reopen and EditorExport PASS\n";
+        return true;
+    }
+    catch(const std::exception& e){std::cerr<<e.what()<<'\n';ImGui::DestroyContext();return false;}
+}
+}
+
+int main(int argc,char** argv)
+{
+    if(argc!=4)return 1;
+    bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
+    if(!bgfx::init(init))return 2;
+    bool ok=false;
+    try{ok=CheckUi(argv[1],argv[2],argv[3]);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
+    bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();
+    return ok?0:3;
+}
