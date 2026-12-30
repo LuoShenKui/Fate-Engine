@@ -1,0 +1,148 @@
+{
+  "schema": "fate.reviewed-material-sole-contact-diagnosis.v1",
+  "diagnostic_only": true,
+  "existing_strict_acceptance_unchanged": true,
+  "actual_old_log_sha256": "d2f031fb1ff2af31024cd800c8defa243e1b2744807078fdab9f8146b1f16014",
+  "actual_old_overlay_log_sha256": "c6c0b06a6ef21d12d6e8972d79098c7623b3d106794ad7765fbffd48e7a16254",
+  "old_actual_measurement": {
+    "active_rows": 74,
+    "max_contact_local_reconstruction_error_m": 1.392809832514799e-08,
+    "max_actual_actor_ankle_composition_element_error": 6.410719555205446e-08,
+    "max_actual_contact_world_transform_error_m": 5.825236121261667e-08,
+    "max_published_actual_material_marker_interpolation_error_m": 8.011653796710391e-08,
+    "max_vertical_decomposition_error_m": 1.1436901065087213e-08,
+    "max_independent_same_point_delta_error_m": 5.907645981560606e-08,
+    "max_independent_same_pose_migration_error_m": 5.907645981560606e-08,
+    "sides": {
+      "0": {
+        "active": 35,
+        "vertical_min_m": -0.0010317564010620117,
+        "vertical_max_m": 0.0006476789712905884,
+        "same_point_horizontal_max_m": 0.009999991512876593,
+        "same_pose_migration_horizontal_max_m": 0.07489635740063266,
+        "same_pose_migration_vertical_max_m": 0.002028011633714355,
+        "vertical_over_3mm_rows": 0
+      },
+      "1": {
+        "active": 39,
+        "vertical_min_m": -0.001289457082748413,
+        "vertical_max_m": 0.0006733238697052002,
+        "same_point_horizontal_max_m": 0.009999987957752601,
+        "same_pose_migration_horizontal_max_m": 0.07489645475574835,
+        "same_pose_migration_vertical_max_m": 0.0020274459682938506,
+        "vertical_over_3mm_rows": 0
+      }
+    }
+  },
+  "old_overlay_actual_measurement": {
+    "active_rows": 74,
+    "max_contact_local_reconstruction_error_m": 1.392809832514799e-08,
+    "max_actual_actor_ankle_composition_element_error": 6.492897153265176e-08,
+    "max_actual_contact_world_transform_error_m": 5.825236121261667e-08,
+    "max_published_actual_material_marker_interpolation_error_m": 8.011653796710391e-08,
+    "max_vertical_decomposition_error_m": 1.1436901065087213e-08,
+    "max_independent_same_point_delta_error_m": 5.8274717872025696e-08,
+    "max_independent_same_pose_migration_error_m": 5.8274717872025696e-08,
+    "sides": {
+      "0": {
+        "active": 35,
+        "vertical_min_m": 0.023388370871543884,
+        "vertical_max_m": 0.051447585225105286,
+        "same_point_horizontal_max_m": 0.010000032226493562,
+        "same_pose_migration_horizontal_max_m": 0.07489635740063266,
+        "same_pose_migration_vertical_max_m": 0.002028011633714355,
+        "vertical_over_3mm_rows": 35
+      },
+      "1": {
+        "active": 39,
+        "vertical_min_m": 0.022202759981155396,
+        "vertical_max_m": 0.0514732301235199,
+        "same_point_horizontal_max_m": 0.009999992118056,
+        "same_pose_migration_horizontal_max_m": 0.07489645475574835,
+        "same_pose_migration_vertical_max_m": 0.0020274459682938506,
+        "vertical_over_3mm_rows": 39
+      }
+    }
+  },
+  "old_overlay_causal_breakdown": {
+    "paired_actual_same_material_rows": 74,
+    "max_observed_vertical_delta_m": 0.05079992115497589,
+    "max_signed_shown_root_y_delta_m": 0.050799883708444925,
+    "max_ground_actor_mount_delta_m": 2.9802322387695312e-08,
+    "max_actual_ankle_basis_difference": 0.0,
+    "max_actual_local_material_offset_vertical_difference_m": 0.0,
+    "max_actual_actor_feet_difference_m": 0.0,
+    "max_unexplained_vertical_after_signed_root_and_measured_surface_m": 1.3322536270010676e-07,
+    "worst_unexplained_frame_side": [
+      38,
+      1
+    ],
+    "rms_unexplained_vertical_m": 3.227110186325578e-08,
+    "old_overlay_vertical_failure_causal_root_y_only": true,
+    "old_overlay_vertical_gate_not_waived": true
+  },
+  "candidate_project_sha256": "d8b35576453b8bf083f17dec372026dcd234ed4088667c1e542027ba49f874e7",
+  "candidate_source_review_sha256": "f1578bac59b5889c4ebf52552b29494a176ebe0fd43b39f67be0747a6803be6f",
+  "actual_unsigned_ozz_receipt_sha256": "b1325305125a962d892d8938f7d4cab22ba8b22cfbbc6156b91e4d02793b14a7",
+  "actual_source_oracle_sha256": "1c5a9a0af2c089acc1e66fa007528de3a9731a283afe81fe2724aef5c58ac2ca",
+  "actual_rigid_marker_map_sha256": "9e909f83c78ed9ee162b3a1ecfee6c564fc1d05272cb73582c8a82763d9bc117",
+  "old_and_overlay_exact_rigid_marker_indexes_each": 6,
+  "candidate_offline_source": {
+    "scope": "actual Blender source matrices + actual unsigned native Ozz conversion receipt + independently mapped rigid original markers; not final 60/12Hz held/Jolt/cloth runtime",
+    "sides": {
+      "left": {
+        "offline_source_samples": 14,
+        "offline_adjacent_same_point_pairs": 12,
+        "raw_source_min_vertical_error_m": -0.002758554360077072,
+        "raw_source_max_vertical_error_m": 0.0021650640602907008,
+        "raw_source_max_same_point_horizontal_delta_m": 0.0006820589209530318,
+        "actual_native_ozz_settled_rigid_marker_conversion_max_error_m": 0.00021558164306346707,
+        "conservative_raw_48Hz_vertical_bound_m_not_runtime": 0.002974136003140539
+      },
+      "right": {
+        "offline_source_samples": 13,
+        "offline_adjacent_same_point_pairs": 12,
+        "raw_source_min_vertical_error_m": -0.002758554360077072,
+        "raw_source_max_vertical_error_m": 0.0021650640602907008,
+        "raw_source_max_same_point_horizontal_delta_m": 0.0006820589209530377,
+        "actual_native_ozz_settled_rigid_marker_conversion_max_error_m": 0.00021558164306346707,
+        "conservative_raw_48Hz_vertical_bound_m_not_runtime": 0.002974136003140539
+      }
+    }
+  },
+  "candidate_actual_trace_evaluated": true,
+  "motion_admitted": false,
+  "artist_approved": false,
+  "candidate_actual_trace_sha256": "ce44b182767226eaf3d7cbe1d8d952ab0ce9d9c060bd928f8a01b5134a0d7fee",
+  "candidate_actual_material_surface_diagnosis": {
+    "active_rows": 74,
+    "max_contact_local_reconstruction_error_m": 1.392809832514799e-08,
+    "max_actual_actor_ankle_composition_element_error": 5.5069449222955313e-08,
+    "max_actual_contact_world_transform_error_m": 5.4878430735702796e-08,
+    "max_published_actual_material_marker_interpolation_error_m": 1.2128666487410446e-07,
+    "max_vertical_decomposition_error_m": 1.0291911226034678e-08,
+    "max_independent_same_point_delta_error_m": 5.8536204140832146e-08,
+    "max_independent_same_pose_migration_error_m": 5.8536204140832146e-08,
+    "sides": {
+      "0": {
+        "active": 35,
+        "vertical_min_m": -0.0011180192232131958,
+        "vertical_max_m": 0.0006289631128311157,
+        "same_point_horizontal_max_m": 0.010000042676129214,
+        "same_pose_migration_horizontal_max_m": 0.07218069152483328,
+        "same_pose_migration_vertical_max_m": 0.020094215840366525,
+        "vertical_over_3mm_rows": 0
+      },
+      "1": {
+        "active": 39,
+        "vertical_min_m": -0.001239672303199768,
+        "vertical_max_m": 0.0006445944309234619,
+        "same_point_horizontal_max_m": 0.01000002550956722,
+        "same_pose_migration_horizontal_max_m": 0.07221610015691424,
+        "same_pose_migration_vertical_max_m": 0.020089886300589388,
+        "vertical_over_3mm_rows": 0
+      }
+    }
+  },
+  "candidate_actual_exact_rigid_marker_indexes": 6
+}
