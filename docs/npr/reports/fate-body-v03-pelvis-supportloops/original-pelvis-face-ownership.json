@@ -1,0 +1,525 @@
+{
+  "scope": "actual original 12 inherited pelvis source face ownership; no full private source vertex geometry",
+  "original_b05_generator": "native/authoring/character/generate_fate_body.py",
+  "cause": "100% Pelvis root ring/shared x0 crotch seam directly to 100% Thigh first ring z.835; abrupt deformation, medial span only .02\u2013.04m",
+  "affected_faces": [
+    {
+      "original_b05_source_face": 600,
+      "vertices": [
+        {
+          "vertex_id": 0,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 622,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 623,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.8949999809265137,
+      "adjacent_source_faces": [
+        0,
+        601,
+        631,
+        632
+      ]
+    },
+    {
+      "original_b05_source_face": 601,
+      "vertices": [
+        {
+          "vertex_id": 1,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 623,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 624,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 2,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.8949999809265137,
+      "adjacent_source_faces": [
+        1,
+        600,
+        602,
+        633
+      ]
+    },
+    {
+      "original_b05_source_face": 602,
+      "vertices": [
+        {
+          "vertex_id": 2,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 624,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 625,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 3,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.8949999809265137,
+      "adjacent_source_faces": [
+        2,
+        601,
+        603,
+        634
+      ]
+    },
+    {
+      "original_b05_source_face": 603,
+      "vertices": [
+        {
+          "vertex_id": 3,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 625,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 626,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 4,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.8949999809265137,
+      "adjacent_source_faces": [
+        3,
+        602,
+        604,
+        635
+      ]
+    },
+    {
+      "original_b05_source_face": 626,
+      "vertices": [
+        {
+          "vertex_id": 616,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {
+            "SEM_CrotchSeam": 1.0
+          }
+        },
+        {
+          "vertex_id": 648,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 649,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 617,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {
+            "SEM_CrotchSeam": 1.0
+          }
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.875,
+      "adjacent_source_faces": [
+        625,
+        627,
+        658,
+        1077
+      ]
+    },
+    {
+      "original_b05_source_face": 627,
+      "vertices": [
+        {
+          "vertex_id": 617,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {
+            "SEM_CrotchSeam": 1.0
+          }
+        },
+        {
+          "vertex_id": 649,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 650,
+          "deform_group_weights": {
+            "Fate_Thigh.L": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 618,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {
+            "SEM_CrotchSeam": 1.0
+          }
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.8650000095367432,
+      "adjacent_source_faces": [
+        626,
+        628,
+        659,
+        1076
+      ]
+    },
+    {
+      "original_b05_source_face": 1067,
+      "vertices": [
+        {
+          "vertex_id": 43,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1058,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1059,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 44,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.8949999809265137,
+      "adjacent_source_faces": [
+        43,
+        1066,
+        1068,
+        1099
+      ]
+    },
+    {
+      "original_b05_source_face": 1068,
+      "vertices": [
+        {
+          "vertex_id": 44,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1059,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1060,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 45,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.8949999809265137,
+      "adjacent_source_faces": [
+        44,
+        1067,
+        1069,
+        1100
+      ]
+    },
+    {
+      "original_b05_source_face": 1069,
+      "vertices": [
+        {
+          "vertex_id": 45,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1060,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1061,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 46,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.8949999809265137,
+      "adjacent_source_faces": [
+        45,
+        1068,
+        1070,
+        1101
+      ]
+    },
+    {
+      "original_b05_source_face": 1070,
+      "vertices": [
+        {
+          "vertex_id": 46,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1061,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1062,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 47,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.8949999809265137,
+      "adjacent_source_faces": [
+        46,
+        1069,
+        1071,
+        1102
+      ]
+    },
+    {
+      "original_b05_source_face": 1071,
+      "vertices": [
+        {
+          "vertex_id": 47,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1062,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1063,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 0,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {}
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.8949999809265137,
+      "adjacent_source_faces": [
+        47,
+        1070,
+        1072,
+        1103
+      ]
+    },
+    {
+      "original_b05_source_face": 1076,
+      "vertices": [
+        {
+          "vertex_id": 618,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {
+            "SEM_CrotchSeam": 1.0
+          }
+        },
+        {
+          "vertex_id": 1067,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 1068,
+          "deform_group_weights": {
+            "Fate_Thigh.R": 1.0
+          },
+          "semantic_groups": {}
+        },
+        {
+          "vertex_id": 617,
+          "deform_group_weights": {
+            "Fate_Pelvis": 1.0
+          },
+          "semantic_groups": {
+            "SEM_CrotchSeam": 1.0
+          }
+        }
+      ],
+      "rest_z_min_m": 0.8349999785423279,
+      "rest_z_max_m": 0.8650000095367432,
+      "adjacent_source_faces": [
+        627,
+        1075,
+        1077,
+        1108
+      ]
+    }
+  ],
+  "old_v02_actual_nonarm_inverse_occurrences_33": 90,
+  "fixed_v03_actual_all_orientation_negative_count": 0,
+  "shared_crotch_vertices_preserved": [
+    0,
+    24,
+    615,
+    616,
+    617,
+    618,
+    619,
+    620,
+    621
+  ],
+  "native_admitted": false
+}

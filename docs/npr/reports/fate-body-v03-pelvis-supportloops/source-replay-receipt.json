@@ -1,0 +1,43 @@
+{
+  "scope": "actual independent Body-v03 source replay from independently generated Body-v02 private scene variant, exact direct semantic source/geometry/UV/shape/weights/face mapping, protected pose matrix equality",
+  "tool_source_sha256": "ada1ceb8e81d1ad9a5e12919948ccbd8a5f1ab1d4803f3a65bf7329d614893cf",
+  "original_baseline_sha256": "82b8daba5b256f128bb49fb47ecfe0e660ec0368d13f253d8aae872d67365a64",
+  "offline_pose_recipe_sha256": "49034a481ab16432f433753572e482d9eababa2a82dd647cac3c85de226eea72",
+  "first_v02_input_blend_sha256": "79443784cdc050beb0256e3ebb9b6023a46733b220d690d4c59f1e80a5452fe6",
+  "replay_v02_input_blend_sha256": "2874174151e713ca520b6cb1e7866be57d8c8a1c981c7ecf8ae1383b6f1b79e6",
+  "source_streams": {
+    "positions_sha256": "af919d8025b72ca223022fd9517c45143e067f542c0eaded6401f7b6320b117e",
+    "faces_sha256": "d32154f916e215416b86212ed63728e5ade536d1b96a38489a26a8ea39d8eed3",
+    "uv_corner_sha256": "da61ee6329439660e1dabd3bd7291aadd12f72ecf6f9bcea367cc7ca0f82132e",
+    "shape_key_positions_sha256": "4402b4df2cf5938f8440d603d4ffb42720fce6224b0ec8be3fe1cee3c108e624",
+    "all_weight_rows_sha256": "44139504485f9a9ab87cfb9727e78f2be9a63ef1ec23418ac02ab415459fcef0",
+    "rig_rest_signature": "01064a0fd465ced21f5a2106e46ac29c9e07d95cfb8299b5842815865ffffdd0"
+  },
+  "candidate_streams": {
+    "positions_sha256": "bd842531d00f0ffbf106df3e1f8f25d14754987a64f8765b8f14784597d8c35c",
+    "faces_sha256": "ad368e0aa3b26acf2fee696f86a9b42bfab922755b8e1486245462d525c95912",
+    "uv_corner_sha256": "7619b4d477365da39b299ca1d8ea767f6b27a86dbd31579857cce0c65ce96b7f",
+    "shape_key_positions_sha256": "68103fa3f3be7bb8fece0b1c771c9248a550d8130b5b93e673f0094ff33d74b4",
+    "all_weight_rows_sha256": "f757a38dd1b3f0308a0931a0765e9a8b545de4f2965a410943cf191f9057df0a",
+    "rig_rest_signature": "01064a0fd465ced21f5a2106e46ac29c9e07d95cfb8299b5842815865ffffdd0"
+  },
+  "original_b05_source_streams": {
+    "positions_sha256": "a7938b1364f938522e96966bd1af13ee6141d1a08faa00b7a9a6af6abe6e6ca1",
+    "faces_sha256": "ca23fd6ddf9f85fde655c22f4e8429377000cb5968a5ecd31c2076023c7da9df",
+    "uv_corner_sha256": "ccb7f10beff51596799192e1bdc99a0015185319b81705c8c020ac96b9107db3",
+    "shape_key_positions_sha256": "5b4e494ba1db8501556ca5a2e38bbc4c9e8639c142b8397e485eac8402ac3036",
+    "all_weight_rows_sha256": "490f0bf309b0ead130788c91bddef4c4b5677642d0765a8514fa6a9739ed0bcf",
+    "rig_rest_signature": "01064a0fd465ced21f5a2106e46ac29c9e07d95cfb8299b5842815865ffffdd0"
+  },
+  "direct_added_v03_vertices": 256,
+  "all_added_vertices_composed_b05": 480,
+  "face_lineage_composed_b05_polygon_rows": 3064,
+  "composed_generated_weight_rows": 864,
+  "direct_semantic_mapping_replay_byte_exact": true,
+  "protected_pose_matrix_exact_all66_old_new": true,
+  "protected_legacy_vs_offline_max_delta": 0.0,
+  "strict_full_body_skin_and_garment_lineage_both_runs": true,
+  "private_candidate_blend_sha256": "e9393266f429a4617e7b03f110334c4a3e757917610a795de720b8c29f4ddbb6",
+  "native_admitted": false,
+  "physical_or_visual_accepted": false
+}
