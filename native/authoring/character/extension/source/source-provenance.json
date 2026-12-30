@@ -7,10 +7,12 @@
     "local install wrapper",
     "manual readiness snapshot",
     "explicit geometry-only local workflow handoff panel",
-    "original rig 12fps exposure editor with selected key reset and one-step undo; unsigned original-clock motion export"
+    "original rig 12fps exposure editor with selected key reset and one-step undo; unsigned original-clock motion export",
+    "optional local artist garment pattern panels, explicit seam paths, actual local sewing simulation and read-only rejected review; unsigned source-only draft manifest"
   ],
   "private_assets_included": false,
   "runtime_signing": false,
-  "extension_version": "0.3.0",
-  "motion_git_blob": "61ffaf0451f5c4b2b9c15542806b376c6b2c1a23"
+  "extension_version": "0.4.0",
+  "motion_git_blob": "61ffaf0451f5c4b2b9c15542806b376c6b2c1a23",
+  "garment_git_blob": "741d0f418197228fa7377d88840e9b29fbdf395f"
 }
