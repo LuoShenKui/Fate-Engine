@@ -223,8 +223,16 @@ bool CaptureNprStages(const NativeProject& project,SceneRenderer& renderer,Scene
         };
         const auto base=capture(stem+"-baseline.png",baseline);
         if(!base)return false;
+        const auto shadow_state=[&] {
+            return std::array<std::uint64_t,4>{renderer.StaticShadowBuildCount(),renderer.ActorShadowBuildCount(),
+                renderer.SceneShadowsActive(),renderer.ActorShadowActive()};
+        };
+        const auto baseline_shadow=shadow_state();
         json view{{"azimuth_degrees",angle.degrees},{"camera_eye",camera.eye},{"camera_target",camera.target},
-            {"pose_matrices_sha256",pose_sha},{"baseline",*base},{"stages",json::array()}};
+            {"pose_matrices_sha256",pose_sha},{"baseline",*base},
+            {"shadow_state",{{"static_builds",baseline_shadow[0]},{"actor_builds",baseline_shadow[1]},
+                {"static_active",bool(baseline_shadow[2])},{"actor_active",bool(baseline_shadow[3])}}},
+            {"stages",json::array()}};
         for(const auto& stage:stages)
         {
             json record{{"id",stage.id},{"configured",stage.configured},{"color_only",stage.color_only},{"scope",stage.scope}};
@@ -234,21 +242,24 @@ bool CaptureNprStages(const NativeProject& project,SceneRenderer& renderer,Scene
             if(!toggle(stage.kind,false))return false;
             const bool scene_ink_off=renderer.OutlineEnabled()==scene_ink;
             const auto isolated=capture(stem+"-"+stage.id+"-off.png",off);
+            const bool shadows_off=shadow_state()==baseline_shadow;
             // Restore even if the disabled capture failed.
             if(!toggle(stage.kind,true)||!isolated)return false;
             const bool scene_ink_replay=renderer.OutlineEnabled()==scene_ink;
             const auto restored=capture(stem+"-"+stage.id+"-restored.png",replay);
             if(!restored)return false;
+            const bool shadows_retained=shadows_off&&shadow_state()==baseline_shadow;
             const auto diff=fate::npr::CompareStagePixels(baseline,off,width,height,bgfx::getCaps()->originBottomLeft);
             if(!diff)return false;
             const bool exact=baseline==replay && (*base)["sha256"]==(*restored)["sha256"] &&
                 (*base)["linear_rgba_sha256"]==(*restored)["linear_rgba_sha256"];
             const bool scene_ink_retained=scene_ink_off&&scene_ink_replay;
-            const auto status=fate::npr::StageReviewStatus(true,exact&&scene_ink_retained,stage.color_only,*diff);
+            const auto status=fate::npr::StageReviewStatus(true,exact&&scene_ink_retained&&shadows_retained,stage.color_only,*diff);
             completed &= status!="failed";
             observed_count += status=="observed";
             record.update(json{{"status",status},{"disabled",*isolated},{"restored",*restored},
                 {"baseline_replay_exact",exact},{"scene_outline_state_retained",scene_ink_retained},
+                {"scene_shadow_cache_state_retained",shadows_retained},
                 {"changed_rgb_pixels",diff->changed_rgb},{"changed_alpha_pixels",diff->changed_alpha},
                 {"maximum_linear_rgb_delta_8bit",diff->maximum_rgb_delta},{"changed_rgb_bounds_png_inclusive",
                     diff->rgb_bounds?json(*diff->rgb_bounds):json(nullptr)}});

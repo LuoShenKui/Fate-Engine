@@ -55,6 +55,9 @@ def verify(out):
         want=(p[0]+r*math.sin(angle),p[1]+frame["eye_offset_y_m"],p[2]+(-1 if frame["faces_negative_z"] else 1)*r*math.cos(angle))
         assert all(math.isclose(a,b,abs_tol=2e-5) for a,b in zip(v["camera_eye"],want))
         baseline=v["baseline"];image(baseline)
+        shadow=v["shadow_state"]
+        assert set(shadow)=={"static_builds","actor_builds","static_active","actor_active"}
+        assert shadow["static_builds"]>=0 and shadow["actor_builds"]>=0
         assert tuple(s["id"] for s in v["stages"])==STAGES
         configured_rows.append(tuple(s["configured"] for s in v["stages"]))
         for s in v["stages"]:
@@ -63,7 +66,7 @@ def verify(out):
                 inactive_ids.add(s["id"]);continue
             active+=1
             image(s["disabled"]);image(s["restored"])
-            assert s["baseline_replay_exact"] and s["scene_outline_state_retained"]
+            assert s["baseline_replay_exact"] and s["scene_outline_state_retained"] and s["scene_shadow_cache_state_retained"]
             for k in ("sha256","linear_rgba_sha256"):assert s["restored"][k]==baseline[k]
             rgb=s["changed_rgb_pixels"];alpha=s["changed_alpha_pixels"];bounds=s["changed_rgb_bounds_png_inclusive"]
             assert 0<=rgb<=DIM[0]*DIM[1] and 0<=alpha<=DIM[0]*DIM[1]

@@ -125,3 +125,11 @@ and verifies the entire scene image exactly unchanged with scene
 outline still enabled; exact restoration follows. This adds real
 GPU pixel evidence to the separate actor-only state guard rather
 than merely asserting a boolean. Actual integrated execution pending.
+
+Independent shadow-state invariant additionally records baseline actual
+static/actor shadow cache build counters and active flags, requires
+those exact values unchanged for every disabled/restored stage.
+The world directional shadows/cast pose must not be rebuilt or
+silently disabled by a purely presentation-local artist switch.
+This is independent of exact A replay and scene outline state,
+not proof that a third-party asset is visually accepted.
