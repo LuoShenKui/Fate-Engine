@@ -40,7 +40,7 @@ def reject_invalid_inputs(base,legacy,smile,receipt):
     print("Five wrong original/legacy hash, receipt, neutral and identity source mutations rejected.")
 
 
-def run(blender,source_blend,base,template,cook,probe):
+def run(blender,source_blend,base,template,cook,probe,corrected=None,physical=None):
     with tempfile.TemporaryDirectory(prefix="fate-original-full-head-") as folder:
         d=Path(folder)
         project=template/"physical-template.project.json"
@@ -66,6 +66,26 @@ def run(blender,source_blend,base,template,cook,probe):
         done=json.loads(call(cook,"cook",source,project,digest,review["review_sha256"],out))
         assert done["native_cook_verified"] and done["native_loader_verified"] and not done["visual_accepted"]
         print(call(probe,base,legacy,glb,out/"cooked.project.json").strip())
+        if corrected:
+            # Explicit previously reviewed seven-piece fit receipt and actual
+            # corrected source. Use the existing exact transfer guard, never
+            # allow arbitrary geometry mutation or handwave accessory checks.
+            combined=d/"full-apparel"
+            call(sys.executable,"-B",AUTH/"apply_original_apparel_support_delta.py",
+                 "--original",base,"--corrected",corrected,"--bound",full,"--output",combined,
+                 "--support-receipt-sha256",sha((corrected/"support-fit-receipt.json").read_bytes()),
+                 "--bound-receipt-sha256",sha((full/"receipt.json").read_bytes()))
+            combo_source=d/"combined-editable"
+            call(sys.executable,"-B",AUTH/"stage_original_dcc_physical_source.py",template,combined,combo_source)
+            cp=combo_source/"dcc-source.project.json";cg=combined/"character.glb";ch=sha(cg.read_bytes())
+            cr=json.loads(call(cook,"review",cp,project,ch));co=d/"combined-cooked"
+            cd=json.loads(call(cook,"cook",cp,project,ch,cr["review_sha256"],co))
+            assert cd["native_cook_verified"] and cd["native_loader_verified"] and not cd["visual_accepted"]
+            print(call(probe,base,legacy,cg,co/"cooked.project.json",corrected/"candidate.glb").strip())
+            if physical:
+                baseline=call(physical,out/"cooked.project.json");after=call(physical,co/"cooked.project.json")
+                print("Original/composed actual lower-body physical functional trace hashes:",sha(baseline.encode()),sha(after.encode()),
+                      "trace_equal",baseline==after)
         assert all(sha(p.read_bytes())==h for p,h in before.items())
     print("Actual original B05 editable smile, exact B25 blink v3 migration, contact, native source/Cook regression passed.")
 

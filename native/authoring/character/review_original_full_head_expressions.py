@@ -58,7 +58,7 @@ def main(glb,out,legacy=False):
                 finally:ev.to_mesh_clear()
             checks.append({"blink":b,"smile":s,"actual_moved_blender_vertices":moved,"minimum_affected_orientation_ratio":minimum})
     sc=bpy.context.scene
-    sc.render.engine="CYCLES";sc.cycles.device="CPU";sc.cycles.samples=16
+    sc.render.engine="CYCLES";sc.cycles.device="CPU";sc.cycles.samples=4 if legacy else 16
     sc.cycles.use_denoising=False
     sc.render.resolution_x=sc.render.resolution_y=512;sc.render.resolution_percentage=100
     sc.render.image_settings.file_format="PNG"
@@ -84,7 +84,7 @@ def main(glb,out,legacy=False):
     bpy.ops.wm.save_as_mainfile(filepath=str(out/"actual-v3-expression-review.blend"),compress=True)
     need(sha(glb)==source,"Original bound GLB changed during Blender review")
     receipt={"schema":1,"source_glb_sha256":source,"actual_imported_shape_keys":{n:[o.name for o,k in v] for n,v in keys.items()},
-             "mixed_blender_states":checks,"historical_legacy_comparison":legacy,"actual_blender_render_views":7 if legacy else 10,"renderer":"Blender Cycles CPU diagnostic, not Fate NPR",
+             "mixed_blender_states":checks,"historical_legacy_comparison":legacy,"render_samples":sc.cycles.samples,"actual_blender_render_views":7 if legacy else 10,"renderer":"Blender Cycles CPU diagnostic, not Fate NPR",
              "art_accepted":False,"visual_accepted":False}
     (out/"blender-review-receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
     print(json.dumps(receipt,indent=2))

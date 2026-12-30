@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "kind": "unsigned_original_B05_apparel_delta_on_verified_v3",
+  "glb_sha256": "76189e9dd3946086fcbb5f08560ae96ac73e2e7e5e38c606e96219eb7dabdf64",
+  "rig_rest_preserved": true,
+  "preflight": {
+    "schema": 1,
+    "asset_sha256": "76189e9dd3946086fcbb5f08560ae96ac73e2e7e5e38c606e96219eb7dabdf64",
+    "checks_pass": true,
+    "native_loader_verified": false,
+    "native_cook_verified": false,
+    "visual_accepted": false,
+    "issues": [],
+    "inventory": {
+      "meshes": 53,
+      "nodes": 92,
+      "skins": 1,
+      "materials": 18,
+      "images": 6,
+      "primitives": 53,
+      "morph_bindings": 22,
+      "dynamic_or_unknown_morph_bindings": 10,
+      "authored_expression_bindings": 10,
+      "vertices": 18175,
+      "triangles": 22626
+    }
+  },
+  "source_glb_sha256": "b245adb770f17047e72b66af1ad2c122a69da2e6cfd36c6b6d37007b954ad8f4",
+  "source_binder_receipt_sha256": "74057e43acc91d8cb4d3edb7fdd5b97564dc56e145d46b8281630e4fb0118961",
+  "support_fit_receipt_sha256": "d231398af3eb8eecc8b0010701f651b96758cd43ed9db8d8c7daad0377f6b4c8",
+  "corrected_support_glb_sha256": "0e558d86b370ca0ccd24c6134d7b1ef6d20b6da5e738c7ccdc0ea853ee8c71a5",
+  "modified_accessory_nodes": [
+    "Fate_Original_Bow_-1",
+    "Fate_Original_Bow_1",
+    "Fate_Original_Bow_Knot",
+    "Fate_Original_Bow_Tail_-1",
+    "Fate_Original_Bow_Tail_1",
+    "Fate_Original_Collar_-1",
+    "Fate_Original_Collar_1"
+  ],
+  "existing_binary_prefix_exact": true,
+  "all_other_GLTF_metadata_and_accessors_exact": true,
+  "rig_inverse_binds_exact": true,
+  "projected_accessory_triangle_corners_exact": true,
+  "authored_v3_expression_exact": true,
+  "signed_project": false,
+  "native_loader_verified": false,
+  "native_cook_verified": false,
+  "visual_accepted": false
+}

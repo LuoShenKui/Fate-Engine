@@ -125,3 +125,59 @@ assets, Blender review files and renders are not uploaded or committed.
 These are technical-art pipeline/geometry acceptance evidence only;
 native runtime presentation, final appearance, other expressions and
 product art acceptance remain separate.
+
+## Actual same-camera visual diagnostic and seven-piece composition
+
+Corrected diagnostic exposure produced ten actual Blender views: neutral,
+closed and smile at 0/45/90 degrees plus half-blink front. Historical B25
+v2 re-rendered in the exact same camera/lights (seven views, four Cycles
+samples vs sixteen on the full head; not pixel-equality). Visual inspection
+confirms progressive half-eye closure and fully occluded front/oblique iris
+in both historical and migrated original geometry. A faint closed lid
+perimeter remains, as on the historical original. The new smile lifts
+actual mouth corners but becomes rather V-shaped at oblique angles; the
+old original stylized face/hair remains an **unaccepted art diagnostic**.
+No post-render filtering or 2D generated image is used. Actual review
+receipts: full v3
+`ff2952b0daec27bcb28c118e4f0665c2ab0d16b0524ef384f787079a9a50b424`,
+legacy
+`37028ceb348c2bc3a96fd7ae8a0f749e43feef805448d710b6615da846e52130`.
+Private contact sheets SHA full 3x3
+`ac399be6d36c7387a9ad54cf9314c021015233f28750bc6c413a5663e892e9d9`
+and actual historical/full blink progression
+`8004ae3de54b838cf5446a9556d014c3220e181833c35a87b12671c963416ed4`.
+The strict actual 9-state aperture contact receipt SHA
+`b1371c86749b1092dee78d2be01bc823cd9cd99665d2ee45f0a3399b2fd4e3b9`:
+measured minimum clearance 0.559135mm vs unchanged guard minimum
+0.248mm (original 0.25mm with float tolerance).
+
+A separate actual composition used the existing exact original B05
+seven-piece support delta from independently verified fit receipt
+`d231398af3eb8eecc8b0010701f651b96758cd43ed9db8d8c7daad0377f6b4c8`,
+corrected GLB `0e558d86b370ca0ccd24c6134d7b1ef6d20b6da5e738c7ccdc0ea853ee8c71a5`.
+It changed exactly two collar and five bow accessory streams, no head,
+hair, identity or other material/geometry. The actual existing guarded
+transfer verified original binary/metadata/accessors, v3 expression,
+rest and projected accessory triangle corners exact. Composition GLB
+`76189e9dd3946086fcbb5f08560ae96ac73e2e7e5e38c606e96219eb7dabdf64`,
+receipt `4d99ee4ed8a2cf54e2e5de46e20dbd62c29b5902f402768775b7af3c885a23b3`,
+original native physical Cook and scoped cold reload produced
+GLB `055c9a3fcdebe7195200efe130a7f3542d295f1c1e8caddd849205ff2d5ea776`,
+46-file closure `9c4c541d64b21b3731ef3151eb0724975eeadd41e67cc053e69078244d8c4dbe`.
+The independent native comparison requires all 42 original remaining
+neutral mesh streams exactly and 7 exact separately loaded corrected
+source streams (not a skip), retaining 4,480 historical and 41,376 mixed
+native expression samples exactly. Probe log SHA
+`5d60f1d9f0f3bb36e493bca0fd3ccdbd2dcd8a7ca91a1dc44bc14f4eec70d61a`.
+The actual original native headless Jolt functional gate passed separately
+on the full-head and full-head+apparel packages, each 168/336 ticks,
+34 publications, pin/residual zero, cage .143319249 and mapped .158361077;
+the two lower-body functional CSV traces happened to be byte-exact
+`75c2134c3ea541acae9e8b54642018cbffb7d19546ae0c8a4af05951fb5e2e12`.
+That does not imply identical collar/bow art or full rendered output.
+
+To replay optional composed proof, pass the previously reviewed corrected
+support directory and optional actual native physical headless executable
+as trailing arguments to `native_original_full_head_expression_test.py`.
+This keeps all private asset provenance explicit and uses only the existing
+transfer and reviewed Cook. No new hair, no new head approval.

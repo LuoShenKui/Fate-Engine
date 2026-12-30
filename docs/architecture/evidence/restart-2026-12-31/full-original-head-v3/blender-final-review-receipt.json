@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "source_glb_sha256": "b245adb770f17047e72b66af1ad2c122a69da2e6cfd36c6b6d37007b954ad8f4",
+  "actual_imported_shape_keys": {
+    "blink": [
+      "Fate_LowerLid_L",
+      "Fate_LowerLid_R",
+      "Fate_UpperLid_L",
+      "Fate_UpperLid_R",
+      "Fate_EyelidSkin_Lower_L",
+      "Fate_EyelidSkin_Lower_R",
+      "Fate_EyelidSkin_Upper_L",
+      "Fate_EyelidSkin_Upper_R"
+    ],
+    "smile": [
+      "Fate_Head_Base_v01",
+      "Fate_MouthLine"
+    ]
+  },
+  "mixed_blender_states": [
+    {
+      "blink": 0.0,
+      "smile": 0.0,
+      "actual_moved_blender_vertices": 0,
+      "minimum_affected_orientation_ratio": 1.0
+    },
+    {
+      "blink": 0.0,
+      "smile": 0.5,
+      "actual_moved_blender_vertices": 248,
+      "minimum_affected_orientation_ratio": 0.8542906389575968
+    },
+    {
+      "blink": 0.0,
+      "smile": 1.0,
+      "actual_moved_blender_vertices": 260,
+      "minimum_affected_orientation_ratio": 0.7105690182395614
+    },
+    {
+      "blink": 0.25,
+      "smile": 0.0,
+      "actual_moved_blender_vertices": 716,
+      "minimum_affected_orientation_ratio": 0.9197542418425148
+    },
+    {
+      "blink": 0.25,
+      "smile": 0.5,
+      "actual_moved_blender_vertices": 964,
+      "minimum_affected_orientation_ratio": 0.8542906389575968
+    },
+    {
+      "blink": 0.25,
+      "smile": 1.0,
+      "actual_moved_blender_vertices": 976,
+      "minimum_affected_orientation_ratio": 0.7105690182395614
+    },
+    {
+      "blink": 0.5,
+      "smile": 0.0,
+      "actual_moved_blender_vertices": 716,
+      "minimum_affected_orientation_ratio": 0.8395076276994738
+    },
+    {
+      "blink": 0.5,
+      "smile": 0.5,
+      "actual_moved_blender_vertices": 964,
+      "minimum_affected_orientation_ratio": 0.8395076276994738
+    },
+    {
+      "blink": 0.5,
+      "smile": 1.0,
+      "actual_moved_blender_vertices": 976,
+      "minimum_affected_orientation_ratio": 0.7105690182395614
+    },
+    {
+      "blink": 0.75,
+      "smile": 0.0,
+      "actual_moved_blender_vertices": 716,
+      "minimum_affected_orientation_ratio": 0.7592753455253134
+    },
+    {
+      "blink": 0.75,
+      "smile": 0.5,
+      "actual_moved_blender_vertices": 964,
+      "minimum_affected_orientation_ratio": 0.7592753455253134
+    },
+    {
+      "blink": 0.75,
+      "smile": 1.0,
+      "actual_moved_blender_vertices": 976,
+      "minimum_affected_orientation_ratio": 0.7105690182395614
+    },
+    {
+      "blink": 1.0,
+      "smile": 0.0,
+      "actual_moved_blender_vertices": 716,
+      "minimum_affected_orientation_ratio": 0.6790268500015852
+    },
+    {
+      "blink": 1.0,
+      "smile": 0.5,
+      "actual_moved_blender_vertices": 964,
+      "minimum_affected_orientation_ratio": 0.6790268500015852
+    },
+    {
+      "blink": 1.0,
+      "smile": 1.0,
+      "actual_moved_blender_vertices": 976,
+      "minimum_affected_orientation_ratio": 0.6790268500015852
+    }
+  ],
+  "historical_legacy_comparison": false,
+  "actual_blender_render_views": 10,
+  "renderer": "Blender Cycles CPU diagnostic, not Fate NPR",
+  "art_accepted": false,
+  "visual_accepted": false
+}
