@@ -1,0 +1,18 @@
+{
+  "scope": "independent Blender replay from V04b separate source reconstruction; author-only provenance SHA differs, all deterministic source fields and actual contact/gate results exact",
+  "original_source_recipe_sha256": "c4d673329a16ad41052fcce757f163e3b87a1b47c15bad83eb35e20188fb2f04",
+  "replay_source_recipe_sha256": "7f9c925658dd5bffdcb1610a58fb5b1c37e4f04e707b99b0b94027bdbd80fdc1",
+  "original_upstream_map_sha256": "8bcd6248aa23c160a84802e3c33631c8be89adad57e7884c2db467a978486de8",
+  "replay_upstream_map_sha256": "a501b7bc46dfd2a6a5408b6b4206025c1e3ded8841e44ed71490613d98ff29be",
+  "original_source_private_sha256": "ee819bdb2932eb1601051ec7acb2075b14f5498931cabb2c80a577ab02b294fb",
+  "replay_source_private_sha256": "82b598675a354504b984d8f45db060023ce592365d2966fa88f123156b4b1aca",
+  "source_recipe_all_fields_equal_except_upstream_map_provenance": true,
+  "actual_all70_body_geometry_and_contact_gate_fields_exact": true,
+  "actual_shirt_gate_counts_pairs_exact_min_area_exact": true,
+  "shirt_min_orientation_float_replay_max_abs_error": 7.450580596923828e-08,
+  "original_actual_receipt_sha256": "2e1764336afeb93f1c7ed6cda09df053a3ca41ee442f0bac4b48f72cadf53002",
+  "replay_actual_receipt_sha256": "89b77cad76f953e9f8dd6ffb9afe30f966910e221f2e77c09e6192c82e5bda58",
+  "replayed_strict_failure_preserved": true,
+  "native_admitted": false,
+  "visual_accepted": false
+}
