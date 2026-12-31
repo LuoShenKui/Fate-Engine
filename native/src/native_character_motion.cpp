@@ -21,6 +21,10 @@ struct NativeCharacterMotion::Backend
     std::unique_ptr<AnimationPose> pose;
     std::vector<std::uint32_t> joint_to_node;
     std::vector<CharacterMatrix> world;
+    // Only populated for explicit authored-precision standalone clips.
+    std::optional<ozz::animation::offline::RawAnimation> authored;
+    std::vector<ozz::math::Transform> authored_locals;
+    std::vector<CharacterMatrix> authored_candidate_world;
     std::array<float,4> durations{}, clocks{};
     std::array<float,4> weights{1,0,0};
     CharacterMotionState state = CharacterMotionState::Idle;
@@ -91,6 +95,12 @@ bool NativeCharacterMotion::Initialize(const SkinnedCharacter& character, const 
     return InitializeClips(character,std::span(&clip,1));
 }
 
+bool NativeCharacterMotion::Initialize(const SkinnedCharacter& character,const CharacterMotionClip& clip,NativeClipSamplingMode mode)
+{
+    if(mode!=NativeClipSamplingMode::Compressed&&mode!=NativeClipSamplingMode::AuthoredPrecision)return false;
+    return InitializeClips(character,std::span(&clip,1),nullptr,mode);
+}
+
 bool NativeCharacterMotion::InitializeLocomotion(const SkinnedCharacter& character, const CharacterLocomotion& locomotion)
 {
     if (!std::isfinite(locomotion.move_speed_mps) || locomotion.move_speed_mps <= 0 ||
@@ -122,12 +132,72 @@ bool NativeCharacterMotion::InitializeLocomotion(const SkinnedCharacter& charact
     return AdvanceLocomotion(0,0,true);
 }
 
-bool NativeCharacterMotion::InitializeClips(const SkinnedCharacter& character, std::span<const CharacterMotionClip> clips,
-    const std::array<CharacterMotionClip,2>* turns)
+namespace {
+// New opt-in admission only. Native glTF affine matrices have exact
+// homogeneous row [0,0,0,1]. Current source-precision limits bound each
+// local component/axis scale to 1e4 and reject axes <=1e-6. A normalized
+// dot/relative round-trip tolerance of 4e-6 admits only float32 TRS noise,
+// not orthogonalization of authored shear; no absolute metre floor for
+// tiny scales. Translation/homogeneous row must round-trip exactly.
+constexpr double precise_trs_tolerance=4.e-6;
+constexpr double precise_local_limit=1.e4;
+bool ValidAuthoredRestAffine(const CharacterMatrix& m)
 {
+    if(!std::ranges::all_of(m,[](float x){return std::isfinite(x)&&std::abs(x)<=precise_local_limit;})||
+        m[3]!=0.F||m[7]!=0.F||m[11]!=0.F||m[15]!=1.F)return false;
+    std::array<double,3> lengths{};
+    for(unsigned c=0;c<3;++c)
+    {
+        lengths[c]=std::hypot(double(m[c*4]),double(m[c*4+1]),double(m[c*4+2]));
+        if(!(lengths[c]>1.e-6&&lengths[c]<=precise_local_limit))return false;
+        for(unsigned p=0;p<c;++p)
+        {
+            double dot=0.;for(unsigned k=0;k<3;++k)dot+=double(m[c*4+k])*m[p*4+k];
+            if(std::abs(dot)>precise_trs_tolerance*lengths[c]*lengths[p])return false;
+        }
+    }
+    return true;
+}
+bool AuthoredRestRoundTrip(const CharacterMatrix& m,const ozz::math::Transform& bind)
+{
+    const std::array<double,4> q{bind.rotation.x,bind.rotation.y,bind.rotation.z,bind.rotation.w};
+    const double norm=std::inner_product(q.begin(),q.end(),q.begin(),0.);
+    if(!std::isfinite(norm)||std::abs(norm-1.)>precise_trs_tolerance)return false;
+    for(float scale:{bind.scale.x,bind.scale.y,bind.scale.z})
+        if(!std::isfinite(scale)||std::abs(scale)<=1.e-6||std::abs(scale)>precise_local_limit)return false;
+    const auto reconstructed=ozz::math::Float4x4::FromAffine(bind);
+    CharacterMatrix actual{};
+    for(unsigned c=0;c<4;++c)ozz::math::StorePtrU(reconstructed.cols[c],actual.data()+4*c);
+    if(!std::ranges::all_of(actual,[](float x){return std::isfinite(x);}))return false;
+    for(unsigned i:{3U,7U,11U,12U,13U,14U,15U})if(actual[i]!=m[i])return false;
+    for(unsigned c=0;c<3;++c)
+    {
+        const double length=std::hypot(double(m[c*4]),double(m[c*4+1]),double(m[c*4+2]));
+        for(unsigned k=0;k<3;++k)if(std::abs(double(actual[c*4+k])-m[c*4+k])>precise_trs_tolerance*length)return false;
+    }
+    return true;
+}
+}
+
+bool NativeCharacterMotion::InitializeClips(const SkinnedCharacter& character, std::span<const CharacterMotionClip> clips,
+    const std::array<CharacterMotionClip,2>* turns,NativeClipSamplingMode mode)
+{
+    const bool precise=mode==NativeClipSamplingMode::AuthoredPrecision;
+    if((mode!=NativeClipSamplingMode::Compressed&&!precise)||(precise&&(clips.size()!=1||turns)))return false;
+
     if ((clips.size() != 1 && clips.size() != 3 && clips.size() != 4) || character.bind_local.empty() || character.bind_local.size() != character.node_parents.size() ||
         character.bind_local.size() > ozz::animation::Skeleton::kMaxJoints) return false;
     const auto count = character.bind_local.size();
+    if(precise)
+    {
+        // Same public native motion v1 bounds, enforced here too for direct
+        // C++ callers. No unbounded raw source allocation or implicit T/S.
+        if(!std::isfinite(clips[0].duration_seconds)||clips[0].duration_seconds<=0.F||
+            clips[0].duration_seconds>120.F||clips[0].tracks.empty()||clips[0].tracks.size()>count||
+            !std::ranges::all_of(character.bind_local,ValidAuthoredRestAffine))
+            return false;
+        for(const auto& track:clips[0].tracks)if(track.keys.empty()||track.keys.size()>240U)return false;
+    }
     std::vector<std::vector<std::uint32_t>> children(count);
     std::vector<std::uint32_t> roots;
     for (std::uint32_t i = 0; i < count; ++i)
@@ -147,7 +217,7 @@ bool NativeCharacterMotion::InitializeClips(const SkinnedCharacter& character, s
         ozz::math::Float4x4 local;
         for (int col = 0; col < 4; ++col)
             local.cols[col] = ozz::math::simd_float4::Load(m[col*4], m[col*4+1], m[col*4+2], m[col*4+3]);
-        if (!ozz::math::ToAffine(local,&joint.transform)) return false;
+        if (!ozz::math::ToAffine(local,&joint.transform)||(precise&&!AuthoredRestRoundTrip(m,joint.transform))) return false;
         joint.children.resize(children[i].size());
         for (std::size_t n = 0; n < children[i].size(); ++n)
             if (!self(self,children[i][n],joint.children[n])) return false;
@@ -181,6 +251,7 @@ bool NativeCharacterMotion::InitializeClips(const SkinnedCharacter& character, s
                 local.cols[c] = ozz::math::simd_float4::Load(m[c*4],m[c*4+1],m[c*4+2],m[c*4+3]);
             ozz::math::Transform bind;
             if (!ozz::math::ToAffine(local,&bind)) return false;
+            if(precise&&!AuthoredRestRoundTrip(m,bind))return false;
             auto& out = raw.tracks[j];
             out.translations = {{0,bind.translation}};
             out.scales = {{0,bind.scale}};
@@ -196,6 +267,11 @@ bool NativeCharacterMotion::InitializeClips(const SkinnedCharacter& character, s
             }
         }
         if (!raw.Validate()) return false;
+        if(precise)
+        {
+            candidate->authored.emplace(std::move(raw));
+            return true;
+        }
         output=ozz::animation::offline::AnimationBuilder{}(raw);
         return bool(output);
     };
@@ -209,13 +285,57 @@ bool NativeCharacterMotion::InitializeClips(const SkinnedCharacter& character, s
             if(!build_animation((*turns)[i],candidate->turn_animations[i]))return false;
     candidate->pose = std::make_unique<AnimationPose>(*candidate->rig);
     candidate->world.resize(count);
+    if(precise){candidate->authored_locals.resize(count);candidate->authored_candidate_world.resize(count);}
     backend_ = std::move(candidate);
     return true;
+}
+
+namespace {
+// RawAnimation was completely validated at initialization. Its T/S tracks
+// contain exactly one bind value; rotations are finite normalized keys with
+// strictly increasing float32 times. Exact shortest-path nlerp uses double
+// arithmetic and a binary search (no per-frame raw validation or allocation).
+bool SampleAuthoredTrack(const ozz::animation::offline::RawAnimation::JointTrack& track,
+    float time,ozz::math::Transform& output)
+{
+    const auto& keys=track.rotations;
+    const auto hi=std::lower_bound(keys.begin(),keys.end(),time,[](const auto& k,float t){return k.time<t;});
+    const auto& b=hi==keys.end()?keys.back():*hi;
+    const auto& a=hi==keys.begin()||hi==keys.end()?b:*(hi-1);
+    const double mix=&a==&b?0.:(double(time)-a.time)/(double(b.time)-a.time);
+    const std::array<double,4> left{a.value.x,a.value.y,a.value.z,a.value.w},right{b.value.x,b.value.y,b.value.z,b.value.w};
+    const double sign=std::inner_product(left.begin(),left.end(),right.begin(),0.)<0.?-1.:1.;
+    std::array<double,4> q{};
+    for(unsigned k=0;k<4;++k)q[k]=std::lerp(left[k],sign*right[k],mix);
+    const double length=std::inner_product(q.begin(),q.end(),q.begin(),0.);
+    if(!(length>0.)||!std::isfinite(length))return false;
+    const auto inv=1./std::sqrt(length);
+    output.translation=track.translations.front().value;output.scale=track.scales.front().value;
+    output.rotation={float(q[0]*inv),float(q[1]*inv),float(q[2]*inv),float(q[3]*inv)};
+    return true;
+}
 }
 
 bool NativeCharacterMotion::SampleLoop(float seconds)
 {
     if (!backend_ || !std::isfinite(seconds) || seconds < 0) return false;
+    if(backend_->authored)
+    {
+        auto& b=*backend_;
+        const float time=std::fmod(seconds,b.durations[0]);
+        for(std::size_t j=0;j<b.authored_locals.size();++j)
+            if(!SampleAuthoredTrack(b.authored->tracks[j],time,b.authored_locals[j]))return false;
+        if(!b.pose->SampleAuthoredLocals(b.authored_locals))return false;
+        const auto matrices=b.pose->ModelTransforms();
+        for(std::size_t j=0;j<matrices.size();++j)
+        {
+            auto& out=b.authored_candidate_world[b.joint_to_node[j]];
+            for(unsigned c=0;c<4;++c)ozz::math::StorePtrU(matrices[j].cols[c],out.data()+c*4);
+            if(!std::ranges::all_of(out,[](float x){return std::isfinite(x);}))return false;
+        }
+        b.world.swap(b.authored_candidate_world);
+        b.walk_pose.reset();b.air_pose.reset();return true;
+    }
     const auto ratio = std::fmod(seconds,backend_->durations[0])/backend_->durations[0];
     if (!backend_->pose->SampleWeighted({backend_->animations[0].get(),nullptr,nullptr,nullptr},
         {ratio,0,0,0},{1,0,0,0}) || !CopyWorldPose()) return false;

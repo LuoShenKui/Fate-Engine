@@ -24,6 +24,8 @@ struct CharacterMotionClip
 
 // Convert native imported nodes to the existing ozz runtime, retaining the
 // glTF node mapping needed to feed the renderer's skin matrices.
+// Explicit standalone-only source-preserving sampler; legacy remains compressed.
+enum class NativeClipSamplingMode { Compressed, AuthoredPrecision };
 enum class CharacterMotionState { Idle, Moving, Airborne, Sprinting };
 // One authoritative motion-state policy shared with presentation-rate
 // selection. World motion remains read-only and is never inferred from pose.
@@ -98,6 +100,9 @@ public:
     NativeCharacterMotion(const NativeCharacterMotion&) = delete;
     NativeCharacterMotion& operator=(const NativeCharacterMotion&) = delete;
     bool Initialize(const SkinnedCharacter& character, const CharacterMotionClip& clip);
+    // No Project/locomotion/cloth admission. Bounded source tracks are
+    // validated once and sampled without compression only by explicit request.
+    bool Initialize(const SkinnedCharacter& character, const CharacterMotionClip& clip,NativeClipSamplingMode mode);
     bool InitializeLocomotion(const SkinnedCharacter& character, const CharacterLocomotion& locomotion);
     bool SampleLoop(float seconds);
     bool AdvanceLocomotion(float dt, float speed, bool grounded, bool sprint_active = false,
@@ -112,7 +117,7 @@ public:
     std::optional<CharacterAirPoseSample> AirPoseSample() const;
 private:
     bool InitializeClips(const SkinnedCharacter& character, std::span<const CharacterMotionClip> clips,
-        const std::array<CharacterMotionClip,2>* turns=nullptr);
+        const std::array<CharacterMotionClip,2>* turns=nullptr,NativeClipSamplingMode mode=NativeClipSamplingMode::Compressed);
     bool CopyWorldPose();
     struct Backend;
     std::unique_ptr<Backend> backend_;

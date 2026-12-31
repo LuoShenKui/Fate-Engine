@@ -78,6 +78,32 @@ bool AnimationPose::SampleWeighted(const std::array<const ozz::animation::Animat
     return local_to_model.Run();
 }
 
+bool AnimationPose::SampleAuthoredLocals(std::span<const ozz::math::Transform> locals)
+{
+    if(locals.size()!=static_cast<std::size_t>(skeleton_.num_joints()))return false;
+    // Ozz SkeletonBuilder uses the same AoS -> SoA packing convention.
+    // Reuse existing preallocated local/model buffers and LocalToModelJob.
+    for(std::size_t i=0;i<blended_pose_.size();++i)
+    {
+        ozz::math::SimdFloat4 translations[4],rotations[4],scales[4];
+        for(unsigned k=0;k<4;++k)
+        {
+            const auto index=i*4+k;
+            const auto value=index<locals.size()?locals[index]:ozz::math::Transform::identity();
+            translations[k]=ozz::math::simd_float4::Load3PtrU(&value.translation.x);
+            rotations[k]=ozz::math::simd_float4::LoadPtrU(&value.rotation.x);
+            scales[k]=ozz::math::simd_float4::Load3PtrU(&value.scale.x);
+        }
+        ozz::math::Transpose4x3(translations,&blended_pose_[i].translation.x);
+        ozz::math::Transpose4x4(rotations,&blended_pose_[i].rotation.x);
+        ozz::math::Transpose4x3(scales,&blended_pose_[i].scale.x);
+    }
+    ozz::animation::LocalToModelJob job;
+    job.skeleton=&skeleton_;job.input={blended_pose_.data(),blended_pose_.size()};
+    job.output={model_transforms_.data(),model_transforms_.size()};
+    return job.Run();
+}
+
 std::span<const ozz::math::Float4x4> AnimationPose::ModelTransforms() const
 {
     return model_transforms_;
