@@ -1,0 +1,755 @@
+09:11:20 | INFO: Data are loaded, start creating Blender stuff
+09:11:20 | INFO: Blender create Mesh node 0
+09:11:20 | INFO: glTF import finished in 0.01s
+{
+  "source_sha256": "4e955c58f0e8e2e7b338be8c5b2216fe89f1286a3abe984005adc7d09335fd5a",
+  "actual_objects": [
+    {
+      "name": "Armature",
+      "type": "ARMATURE",
+      "data": "Armature",
+      "parent": null,
+      "matrix_world": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "selected": true,
+      "collections": [
+        {
+          "name": "Scene Collection",
+          "hide_viewport": false,
+          "hide_render": false
+        }
+      ],
+      "modifiers": [],
+      "groups": [],
+      "bones": [
+        {
+          "name": "Chassis",
+          "parent": null,
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "WingB",
+          "parent": "Chassis",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "WingB_Ray2",
+          "parent": "WingB",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "WingB_Ray1",
+          "parent": "WingB",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "WingA",
+          "parent": "Chassis",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "WingA_Ray2",
+          "parent": "WingA",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "WingA_Ray1",
+          "parent": "WingA",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "TailPivot",
+          "parent": "Chassis",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "TailLink",
+          "parent": "TailPivot",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "TailEnd",
+          "parent": "TailLink",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "GraspD",
+          "parent": "Chassis",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "GraspD_End",
+          "parent": "GraspD",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "GraspC",
+          "parent": "Chassis",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "GraspC_End",
+          "parent": "GraspC",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "GraspB",
+          "parent": "Chassis",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "GraspB_End",
+          "parent": "GraspB",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "GraspA",
+          "parent": "Chassis",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              0.9927302598953247,
+              -0.12036047875881195,
+              0.0,
+              0.0
+            ],
+            [
+              0.12036047875881195,
+              0.9927302598953247,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "name": "GraspA_End",
+          "parent": "GraspA",
+          "use_deform": true,
+          "custom_shape": "Icosphere",
+          "basis": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "TechnicalMesh",
+      "type": "MESH",
+      "data": "Mesh_0",
+      "parent": "Armature",
+      "matrix_world": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "selected": true,
+      "collections": [
+        {
+          "name": "Scene Collection",
+          "hide_viewport": false,
+          "hide_render": false
+        }
+      ],
+      "modifiers": [
+        {
+          "name": "Armature",
+          "type": "ARMATURE",
+          "armature": "Armature"
+        }
+      ],
+      "groups": [
+        "WingB_Ray2",
+        "WingB_Ray1",
+        "WingB",
+        "WingA_Ray2",
+        "WingA_Ray1",
+        "WingA",
+        "TailEnd",
+        "TailLink",
+        "TailPivot",
+        "GraspD_End",
+        "GraspD",
+        "GraspC_End",
+        "GraspC",
+        "GraspB_End",
+        "GraspB",
+        "GraspA_End",
+        "GraspA",
+        "Chassis"
+      ],
+      "vertices": 54,
+      "polygons": 18
+    },
+    {
+      "name": "Icosphere",
+      "type": "MESH",
+      "data": "Icosphere",
+      "parent": null,
+      "matrix_world": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "selected": false,
+      "collections": [
+        {
+          "name": "glTF_not_exported",
+          "hide_viewport": true,
+          "hide_render": true
+        }
+      ],
+      "modifiers": [],
+      "groups": [],
+      "vertices": 42,
+      "polygons": 80
+    }
+  ],
+  "source_unchanged": true,
+  "no_file_saved": true,
+  "imported_actions": [
+    "Move_GraspA_Armature",
+    "Move_GraspB_Armature",
+    "Move_GraspC_Armature",
+    "Move_GraspD_Armature",
+    "Move_TailPivot_Armature",
+    "Move_WingA_Armature",
+    "Move_WingB_Armature"
+  ]
+}
+Blender 4.3.2
+
+Blender quit

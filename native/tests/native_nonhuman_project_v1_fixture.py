@@ -26,7 +26,7 @@ def run(exe,*args,want=None):
         return
     assert r.returncode==0,(args,r.stdout,r.stderr)
     return json.loads(r.stdout)
-def main(repo,verifier,kernel):
+def main(repo,verifier,kernel,legacy_diagnostic=False):
     fixture=repo/"native/tests/make_nonhuman_rig_fixture.py"
     spec=importlib.util.spec_from_file_location("fate_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(spec);spec.loader.exec_module(stage)
@@ -64,7 +64,16 @@ def main(repo,verifier,kernel):
         assert receipt["node_count"]==19 and receipt["joint_count"]==18 and receipt["track_node"]=="TailPivot"
         assert receipt["weighted_vertex_oracle_checks"]==270 and receipt["moved_vertex_samples"]>0
         assert receipt["unrelated_and_phase_zero_skin_exact"] is True
-        assert 0<=receipt["raw_to_actual_ozz_neutral_max_component"]<=3e-4
+        if legacy_diagnostic:
+            assert receipt["kind"]=="native.v1.nonhuman.legacy-compressed.diagnostic"
+            assert receipt["sampler"]=="default-compressed" and receipt["default_explicit_compressed_pose_exact"] is True
+            assert receipt["strict_precision_pass"] is False and receipt["skin_raw_failure_count"]>0
+            assert 3e-4<receipt["skin_raw_max_component_m"]<=1e-3+1e-9
+            assert 0<=receipt["raw_to_actual_ozz_neutral_max_component"]<=1e-3+1e-9
+            assert receipt["first_skin_strict_failure"]["max_component_error_m"]>3e-4
+        else:
+            assert receipt["kind"]=="native.v1.nonhuman.standalone.clip.technical"
+            assert 0<=receipt["raw_to_actual_ozz_neutral_max_component"]<=3e-4
         assert 0<=receipt["raw_to_actual_ozz_neutral_vertices_over_old_1e_5_threshold"]<=54
         assert receipt["motion_sha256"]==sha(motion) and receipt["material_sha256"]==sha(material) and receipt["glb_sha256"]==PIN
         assert receipt["scene_sha256"]==sha(src/"navigation_ring.glb") and receipt["recipe_sha256"]==sha(src/"recipe.json")
@@ -133,4 +142,6 @@ def main(repo,verifier,kernel):
             "kernel_packaged_hash_only":original_kernel_sha},sort_keys=True))
     assert sha(kernel)==original_kernel_sha
 if __name__=="__main__":
-    main(*(Path(arg).resolve() for arg in sys.argv[1:]))
+    args=sys.argv[1:]
+    assert len(args)==3 or (len(args)==4 and args[-1]=="--legacy-compressed-diagnostic")
+    main(*(Path(arg).resolve() for arg in args[:3]),legacy_diagnostic=len(args)==4)

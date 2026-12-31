@@ -48,3 +48,36 @@ and build only `fate_native_nonhuman_project_v1_test`. Run
 small and isolated (only tiny verifier + existing kernel copied once).
 No original character art, persistent generated assets or large
 production bundles.
+
+
+## Actual strict failure, separate legacy-compressed diagnostic
+
+Actual 48ee450934da0f4a30443aafac254068fdb46390 build passed, strict
+`fate_native_nonhuman_project_v1` failed at first inspect:
+`Actual weighted skin position differs from independent oracle`.
+No signed package stage/closure was reached. The 48ee CTest log SHA is
+`e951be293c7277f7061ae5c3cce684fd9819e7cc77021f9a937efcb1e3ab73d9`;
+phase receipt SHA `ddfc3a8f5c84992080723b155411311d648b01bacaf731d49796bd81393af447`.
+That outcome remains a genuine strict failure, not reclassified PASS.
+
+New separate tiny target `fate_native_nonhuman_project_v1_legacy_diagnostic`
+and same-named CTest use test-TU-only compile definition and unchanged
+original signed fixture. Normal strict target, threshold 3e-4 and
+original refusal remain registered and numerically unchanged.
+The diagnostic directly compares actual default initialization and
+explicit Compressed overload at all five samples, requires exact pose
+parity, nonfinite/unknown failures reject, exact unrelated and loop
+neutral positions, actual selected movement and all same signed
+asset/motion/material and real NativeBundle closure/relocation/negative
+checks. It measures actual analytical joint/matrix/skin errors and
+requires the original skin threshold failure to be reproduced (all earlier
+strict joint-origin checks, including the failure sample, must pass), reports
+first failing sample/vertex and `strict_precision_pass=false`. Bounded
+0.001m/component ceiling is a diagnostic sanity envelope above the
+previous measured whole-rig maximum, **not an accepted precision
+tolerance**. Any larger, nonfinite, missing/incorrect actual state or
+unrelated movement still fails. No fallback to authored precision.
+
+Actual new diagnostic execution pending. A future pass establishes
+legacy signed-path/closure compatibility and reproduces precise numeric
+failure only; not strict precision, playability or art acceptance.

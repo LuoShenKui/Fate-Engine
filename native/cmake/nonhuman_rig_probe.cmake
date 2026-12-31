@@ -51,4 +51,16 @@ if(Python3_Interpreter_FOUND AND FATE_NATIVE_TEST_NONHUMAN_BUNDLE_KERNEL)
       "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_nonhuman_project_v1_test>"
       "${FATE_NATIVE_TEST_NONHUMAN_BUNDLE_KERNEL}")
   set_tests_properties(fate_native_nonhuman_project_v1 PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+  # Independent historical compressed compatibility diagnostic. The strict
+  # target and its exact gate remain registered/failing until resolved.
+  add_executable(fate_native_nonhuman_project_v1_legacy_diagnostic tests/native_nonhuman_project_v1_test.cpp src/native_bundle.cpp)
+  target_compile_definitions(fate_native_nonhuman_project_v1_legacy_diagnostic PRIVATE FATE_NONHUMAN_V1_LEGACY_COMPRESSED_DIAGNOSTIC=1)
+  target_include_directories(fate_native_nonhuman_project_v1_legacy_diagnostic SYSTEM PRIVATE
+    "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+  target_link_libraries(fate_native_nonhuman_project_v1_legacy_diagnostic PRIVATE fate_native_project fate_native_character_motion picosha2)
+  add_test(NAME fate_native_nonhuman_project_v1_legacy_diagnostic
+    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_nonhuman_project_v1_fixture.py"
+      "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_nonhuman_project_v1_legacy_diagnostic>"
+      "${FATE_NATIVE_TEST_NONHUMAN_BUNDLE_KERNEL}" --legacy-compressed-diagnostic)
+  set_tests_properties(fate_native_nonhuman_project_v1_legacy_diagnostic PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
 endif()

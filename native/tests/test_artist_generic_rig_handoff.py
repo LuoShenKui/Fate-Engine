@@ -30,10 +30,14 @@ def mutate_float(d,buf,a,offset,amount):
 def create():
     require(sha(fixture)==EXPECTED,"Exact original nonhuman fixture required")
     out.mkdir(exist_ok=False);bpy.ops.wm.read_factory_settings(use_empty=True)
-    require(bpy.ops.import_scene.gltf(filepath=str(fixture),bone_heuristic="BLENDER")=={"FINISHED"},"Actual GLB import")
+    require(bpy.ops.import_scene.gltf(filepath=str(fixture),bone_heuristic="BLENDER",disable_bone_shape=True)=={"FINISHED"},"Actual GLB import")
     rs=[o for o in bpy.context.scene.objects if o.type=="ARMATURE"];ms=[o for o in bpy.context.scene.objects if o.type=="MESH"]
     require(len(rs)==len(ms)==1,"Actual imported editable rig/skin object count")
     rig,mesh=rs[0],ms[0];require(set(BONES)=={b.name for b in rig.data.bones},"Actual imported original names")
+    # Only the new synthetic fixture import disables the stock Blender
+    # optional Icosphere custom display mesh. Strict actual runtime skin
+    # owner count and production validator are unchanged.
+    require(all(b.custom_shape is None for b in rig.pose.bones),"Importer still generated custom bone display references")
     actions=sorted(a.name for a in bpy.data.actions)
     # Explicit fixture preparation only: new technical copy, not original
     # motion/pose admission. Remove imports' animation on the neutral copy.
@@ -56,7 +60,7 @@ def create():
     blend=out/"Fate-GenericNeutralDeform-Technical.blend";mp=out/"plan.json";H.write_new(mp,plan)
     bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=str(blend))
     bs,ms=sha(blend),sha(mp)
-    prep={"source_glb_sha256":EXPECTED,"source_imported_actions_removed_on_new_neutral_copy":actions,"imported_object_names":orig_names,"new_blend_sha256":bs,"plan_sha256":ms,"original_input_unchanged":sha(fixture)==EXPECTED,"art_accepted":False}
+    prep={"source_glb_sha256":EXPECTED,"fixture_import_options":{"bone_heuristic":"BLENDER","disable_bone_shape":True,"reason":"Suppress optional hidden importer display mesh, not a skinned artist mesh"},"actual_imported_skin_objects":len(ms),"actual_imported_armatures":len(rs),"actual_imported_custom_shape_references":0,"prior_verified_Blender_4_3_2_import_inventory":{"log_sha256":"3472e37d894c1e175a137c1daf21fc21b8a915513adc45d813af5f4432d5960b","extra_object":"Icosphere","type":"MESH","vertices":42,"polygons":80,"collection":"glTF_not_exported","hide_viewport":True,"hide_render":True,"selected":False,"actual_armature_custom_shape_reference_count":18,"is_skinned_geometry":False},"source_imported_actions_removed_on_new_neutral_copy":actions,"imported_object_names":orig_names,"new_blend_sha256":bs,"plan_sha256":ms,"original_input_unchanged":sha(fixture)==EXPECTED,"art_accepted":False}
     H.write_new(out/"fixture-preparation.json",prep)
     receipt=H.stage(blend,bs,mp,ms,out/"staged")
     # Source negatives in the isolated opened copy; never save.

@@ -1,0 +1,19 @@
+09:10:38 | INFO: Data are loaded, start creating Blender stuff
+09:10:38 | INFO: Blender create Mesh node 0
+09:10:38 | INFO: glTF import finished in 0.02s
+Traceback (most recent call last):
+  File "native/tests/test_artist_generic_rig_handoff.py", line 110, in <module>
+    if mode=="create":create()
+                      ~~~~~~^^
+  File "native/tests/test_artist_generic_rig_handoff.py", line 35, in create
+    require(len(rs)==len(ms)==1,"Actual imported editable rig/skin object count")
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "native/tests/test_artist_generic_rig_handoff.py", line 14, in require
+    def require(x,msg):assert x,msg
+                              ^
+AssertionError: Actual imported editable rig/skin object count
+
+Error: script failed, file: 'native/tests/test_artist_generic_rig_handoff.py', exiting.
+Blender 4.3.2
+
+Blender quit

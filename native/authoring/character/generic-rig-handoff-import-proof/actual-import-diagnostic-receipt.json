@@ -1,0 +1,31 @@
+{
+  "kind": "actual_original_synthetic_glb_import_control_display_diagnostic",
+  "source_glb_sha256": "4e955c58f0e8e2e7b338be8c5b2216fe89f1286a3abe984005adc7d09335fd5a",
+  "first_fixture_exit": 1,
+  "failed_before_source_save_or_export": true,
+  "diagnostic_actual_exit": 0,
+  "no_diagnostic_file_saved": true,
+  "actual_armature_bones": 18,
+  "actual_skin_mesh_vertices": 54,
+  "actual_skin_mesh_triangles": 18,
+  "extra_visual_custom_shape": {
+    "name": "Icosphere",
+    "vertices": 42,
+    "polygons": 80,
+    "collection": "glTF_not_exported",
+    "hidden": true,
+    "selected": false,
+    "bone_custom_shape_reference_count": 18
+  },
+  "source_unchanged": true,
+  "art_accepted": false,
+  "corrected_actual_test_pending": true,
+  "artifact_sha256": {
+    "fate-generic-dcc-rig-actual1-create.sanitized.log": "dda82601bcb8ae62c5e3f03719c78a67550b470ec82a07e834e60386c5ac90c9",
+    "inspect_actual_import.py": "e85496bef314747d2e629dfb5b81e48855454fc286f31ce482ce65bd449f5052",
+    "fate-generic-dcc-rig-import-inventory.log": "3472e37d894c1e175a137c1daf21fc21b8a915513adc45d813af5f4432d5960b"
+  },
+  "historical_first_failure_original_log_sha256": "6d35d3fc8b970a3f6ade6ea1f3d23b058966d81abdd991c023b177bce80da197",
+  "historical_first_failure_sanitized_log_sha256": "dda82601bcb8ae62c5e3f03719c78a67550b470ec82a07e834e60386c5ac90c9",
+  "sanitization": "Only absolute workspace source path in traceback replaced with repository-relative file path; raw first log retained separately"
+}

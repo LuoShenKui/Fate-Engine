@@ -91,3 +91,26 @@ Reusable canonical source helper preflight_original_dcc_glb.py SHA
 3b1c70d82f571118a9ca36bc2db95cbf10c9b5a051510da73e890c5fa30313bd
 (embedded GLB and accessor parser). Art-owned ID/group witness does not
 claim runtime capability mapping or permission to sign.
+
+### Actual first import failure and precise fixture-only correction
+Blender 4.3.2 first create run failed before saving/exporting because the
+stock BLENDER bone heuristic populated an additional hidden display mesh.
+Raw first log SHA256
+6d35d3fc8b970a3f6ade6ea1f3d23b058966d81abdd991c023b177bce80da197.
+Independent actual same-GLB import inventory (no save, source unchanged),
+raw log SHA256
+3472e37d894c1e175a137c1daf21cb8a915513adc45d813af5f4432d5960b,
+confirmed exactly one editable 18-bone Armature, one actual TechnicalMesh
+(54 vertices, 18 triangles, actual Armature modifier and 18 named weights),
+both identity world transforms, plus unselected non-skinned Icosphere
+(42 vertices, 80 polygons, no armature modifier or vertex groups) in
+glTF_not_exported collection with viewport/render hidden. All 18 pose
+bones use that Icosphere solely as a custom display shape; seven original
+motion actions present. Installed Blender importer code explicitly supports
+disabling this optional custom bone shape. The new technical fixture sets
+disable_bone_shape=True, verifies no remaining custom_shape references and
+retains actual one-rig/one-mesh assertion. This is not a production
+validator change or art/source mesh modification. No user asset, rest
+transform, weight, shape or animation data changed by this setting; other
+explicit neutral-copy preparation remains as documented. Corrected actual
+rerun pending.
