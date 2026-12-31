@@ -3747,6 +3747,18 @@ void EditorWorkspace::DrawCharacterEyeOverlayEditor(bool show_button,bool reques
         records.push_back({*row->source.owner,0.F,stack.group,stack.rank});
     }
     valid=valid&&fate::npr::OrderActorOverlayDraws(records).has_value();
+    // Display the actual committed draft values, independently of temporary
+    // text-widget buffers/focus. This gives artists explicit confirmation
+    // of the named group and rank that will be validated on Apply.
+    ImGui::Text("Draft ranked slots: %zu",proposed.ranked.size());
+    constexpr std::size_t summary_limit=6;
+    for(std::size_t i=0;i<std::min(summary_limit,proposed.ranked.size());++i)
+    {
+        const auto& [slot,stack]=proposed.ranked[i];
+        ImGui::TextWrapped("Draft %s | group=%s | rank=%d",slot.c_str(),stack.group.c_str(),stack.rank);
+    }
+    if(proposed.ranked.size()>summary_limit)ImGui::TextDisabled("%zu additional ranked slots (see material rows)",proposed.ranked.size()-summary_limit);
+    ImGui::TextUnformatted(valid?"Draft order valid":"Draft order invalid");
     if(!valid)ImGui::TextWrapped("Use the exact open profile, valid group names, at least two owners per group and unique ranks 0–15.");
     ImGui::TextWrapped("Apply creates an immutable, verified sibling profile and saves the Project link. Cancel/reset affects only this draft. A saved revision is not a scene Undo step; its previous profile remains immutable. To restore ordinary order, clear all ranking and apply a new revision.");
     ImGui::BeginDisabled(!valid||blocked||proposed==eye_overlay_original_);

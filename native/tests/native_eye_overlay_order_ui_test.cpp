@@ -117,13 +117,24 @@ bool TestUi(const char* project_file)
                 drawn_text.find("Overlay.Green")!=std::string::npos&&drawn_text.find("Overlay.Base")!=std::string::npos&&
                 drawn_text.find("eligible textured alpha blend")!=std::string::npos&&
                 drawn_text.find("without reveal role")!=std::string::npos,"actual role/eligibility text");
+            const auto assert_pair=[&](const char* second_rank,bool valid){
+                const std::string green_row=std::string("Draft Overlay.Green | group=Eye.L | rank=")+second_rank;
+                const bool witness=drawn_text.find("Draft ranked slots: 2")!=std::string::npos&&
+                    drawn_text.find("Draft Overlay.Red | group=Eye.L | rank=2")!=std::string::npos&&
+                    drawn_text.find(green_row)!=std::string::npos;
+                if(!witness||drawn_text.find(valid?"Draft order valid":"Draft order invalid")==std::string::npos)
+                    std::cerr<<"Actual eye overlay draft text:\n"<<drawn_text<<'\n';
+                Need(witness,"actual SDL input values must match the intended two draft rows");
+                Need(drawn_text.find(valid?"Draft order valid":"Draft order invalid")!=std::string::npos,
+                    valid?"valid group accepted by UI":"duplicate ranks diagnostic visible");
+            };
             Need(draft_pair("2")&&draw(true),"actual SDL duplicate rank draft");
-            Need(drawn_text.find("unique ranks 0")!=std::string::npos,"duplicate ranks diagnostic visible");
+            assert_pair("2",false);
             Need(item(modal(),"Apply explicit v2 revision")&&draw()&&unchanged(),"disabled duplicate-rank Apply does not write");
             Need(item(modal(),"Reset draft to saved order")&&draw(true)&&unchanged(),"draft reset does not write");
             Need(item(modal(),"Cancel")&&draw()&&unchanged(),"Cancel does not write");
             Need(open()&&draft_pair("5")&&draw(true)&&unchanged(),"actual valid draft still read-only");
-            Need(drawn_text.find("unique ranks 0")==std::string::npos,"valid group accepted by UI");
+            assert_pair("5",true);
             // Deterministic private fixture stale-source refusal; do not let
             // the UI's in-memory draft silently publish a changed source.
             {

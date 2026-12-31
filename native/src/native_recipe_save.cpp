@@ -1736,13 +1736,16 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
             }
             else
             {
-                profile["version"]=2;
-                profile["asset_sha256"]=eye_overlay->asset_sha256;
+                // ordered_json stores object members in a vector. Edit
+                // materials before inserting the top-level asset digest:
+                // insertion can invalidate the existing slots reference.
                 for(const auto& [slot,stack]:eye_overlay->ranked)
                 {
                     if(!slots.contains(slot))throw std::runtime_error("Eye overlay slot is absent from the signed profile: "+slot);
                     slots.at(slot)["eye_overlay_stack"]={{"group",stack.group},{"rank",stack.rank}};
                 }
+                profile["version"]=2;
+                profile["asset_sha256"]=eye_overlay->asset_sha256;
             }
             // Never silently discard legacy notes/unknown keys on migration.
             (void)fate::npr::ParseCharacterMaterialProfile(profile.dump(),eye_overlay->asset_sha256);
