@@ -1,0 +1,749 @@
+{
+  "actual_source_sha256": "777abaa06e11d925ee7e5a83c2261ee0230d49f007f3c4e6fcda059a8153253d",
+  "attachment_sha256": "fca9e8e34d8f35b1b1cb1666b3bb7a37616ab43362f22e2b723829e42c0295ce",
+  "positive": {
+    "schema": "fate.artist.eye-ink-pose-review.v1",
+    "neutral_attachment_sha256": "fdc36dfc43bfa1ef104f88d42951c40758241ce52d20999ab157e513ce44fc12",
+    "exact_neutral_dual_geometry_review": {
+      "kind": "actual_neutral_eye_ink_attachment_geometry_review_v2_raw_and_preview",
+      "actual_authored_strip": {
+        "triangles": 2,
+        "world_vertex_rows_sha256": "f404afc548bf82574fd5aa06d7ce9d243a584b8357d25e401ef16321c1371153",
+        "triangle_rows_sha256": "11a38f97f26b7f79bed856b4049dc19f366506a8cce443793388dc790345f1c7",
+        "min_area_m2": 5.340880733477204e-06,
+        "min_actual_support_orientation_dot": 1.0,
+        "skin_bvh_pairs": 0,
+        "nonadjacent_strip_self_bvh_pairs": 0,
+        "geometry_pass": true
+      },
+      "actual_reconstructed_preview": {
+        "triangles": 2,
+        "world_vertex_rows_sha256": "ef8f0631ad3af3ec1e9a227222dfa218f55d52713efe2d272626e18c3d8112f1",
+        "triangle_rows_sha256": "11a38f97f26b7f79bed856b4049dc19f366506a8cce443793388dc790345f1c7",
+        "min_area_m2": 5.340881220678702e-06,
+        "min_actual_support_orientation_dot": 1.0,
+        "skin_bvh_pairs": 0,
+        "nonadjacent_strip_self_bvh_pairs": 0,
+        "geometry_pass": true
+      },
+      "max_authored_to_anchor_reconstruction_distance_m": 6.984919309616089e-10,
+      "max_authored_to_actual_preview_distance_m": 6.984919309616089e-10,
+      "capture_reconstruction_limit_m": 2.5e-05,
+      "triangles": 2,
+      "aggregate_metric_policy": "top-level minima/worst contact counts across actual raw and actual rebuilt preview; both required",
+      "min_area_m2": 5.340880733477204e-06,
+      "min_actual_support_orientation_dot": 1.0,
+      "skin_bvh_pairs": 0,
+      "nonadjacent_strip_self_bvh_pairs": 0,
+      "source_unchanged": true,
+      "neutral_geometry_pass": true,
+      "material_alpha_reviewed": false,
+      "whole_face_art_accepted": false,
+      "pose_or_rig_reviewed": false,
+      "native_signed": false
+    },
+    "explicit_skin_key": "SyntheticBlinkMetadata",
+    "skin_pose_metadata_sha256": "50fd26a0526145c566bf277f8dc3b2ac1f01e477a5d48a7557c0337c9556f0ed",
+    "scope": "CLOSED_RIM_DRAFT",
+    "source_only_closed_rim_pose": true,
+    "existing_open_blink_proxy_review": null,
+    "actual_samples": [
+      {
+        "sample": 0.0,
+        "actual_skin_world_rows_sha256": "2e190ee37749c6d9b93e4a40713075cb1bceb4abe6372ff66b2e6257b44641f6",
+        "actual_interpolation_max_error_m": 0.0,
+        "skin_min_area_ratio": 1.0,
+        "skin_min_orientation_dot": 0.9999999552965164,
+        "skin_nonadjacent_self_pairs": 0,
+        "degenerate_or_invalid_anchor_vertices": [],
+        "rebuilt_posed_strip": {
+          "actual_world_rows_sha256": "ef8f0631ad3af3ec1e9a227222dfa218f55d52713efe2d272626e18c3d8112f1",
+          "min_area_m2": 5.340881220678702e-06,
+          "min_area_ratio": 1.0,
+          "min_support_orientation_dot": 1.0,
+          "full_posed_skin_contact_pairs": 0,
+          "nonadjacent_strip_self_pairs": 0,
+          "storage_residual_m": 0.0
+        },
+        "strip_pass": true,
+        "pose_geometry_pass": true
+      },
+      {
+        "sample": 0.125,
+        "actual_skin_world_rows_sha256": "8e2bdde27a9ad2846b953dbd668acb3f1146c0d12a461e444e298838b1a8b30a",
+        "actual_interpolation_max_error_m": 0.0,
+        "skin_min_area_ratio": 0.9437500320682098,
+        "skin_min_orientation_dot": 0.9995822310447693,
+        "skin_nonadjacent_self_pairs": 0,
+        "degenerate_or_invalid_anchor_vertices": [],
+        "rebuilt_posed_strip": {
+          "actual_world_rows_sha256": "3cea8e23caebbcc84f609d6c8406836e41634fc422290c4a85dd58784f0e62ec",
+          "min_area_m2": 5.635028942015226e-06,
+          "min_area_ratio": 1.055074754367809,
+          "min_support_orientation_dot": 1.0,
+          "full_posed_skin_contact_pairs": 0,
+          "nonadjacent_strip_self_pairs": 0,
+          "storage_residual_m": 0.0
+        },
+        "strip_pass": true,
+        "pose_geometry_pass": true
+      },
+      {
+        "sample": 0.25,
+        "actual_skin_world_rows_sha256": "463ac893c82c3b302f4674edf19059674a7566084c33a9ab0af2f8ad9ebfefe5",
+        "actual_interpolation_max_error_m": 9.313225746154785e-10,
+        "skin_min_area_ratio": 0.8875000063034263,
+        "skin_min_orientation_dot": 0.9982228577136993,
+        "skin_nonadjacent_self_pairs": 0,
+        "degenerate_or_invalid_anchor_vertices": [],
+        "rebuilt_posed_strip": {
+          "actual_world_rows_sha256": "fb9b36b7191d474c86f7644337c4f50a07d0e311374e70d19317cdb7ffc64681",
+          "min_area_m2": 5.929699456854941e-06,
+          "min_area_ratio": 1.1102473939874313,
+          "min_support_orientation_dot": 0.9999999403953552,
+          "full_posed_skin_contact_pairs": 0,
+          "nonadjacent_strip_self_pairs": 0,
+          "storage_residual_m": 0.0
+        },
+        "strip_pass": true,
+        "pose_geometry_pass": true
+      },
+      {
+        "sample": 0.375,
+        "actual_skin_world_rows_sha256": "33cc4a0800562ee84836b7f59d9ac90996849b67da86e918a787110deb7f51e5",
+        "actual_interpolation_max_error_m": 1.862645149230957e-09,
+        "skin_min_area_ratio": 0.8312500534298332,
+        "skin_min_orientation_dot": 0.9957457855343819,
+        "skin_nonadjacent_self_pairs": 0,
+        "degenerate_or_invalid_anchor_vertices": [],
+        "rebuilt_posed_strip": {
+          "actual_world_rows_sha256": "38b66ff4565e297a8adc8d356769d30ac9a11270793242332c95125ba04ecd16",
+          "min_area_m2": 6.224900173913231e-06,
+          "min_area_ratio": 1.1655193060298372,
+          "min_support_orientation_dot": 1.0,
+          "full_posed_skin_contact_pairs": 0,
+          "nonadjacent_strip_self_pairs": 0,
+          "storage_residual_m": 0.0
+        },
+        "strip_pass": true,
+        "pose_geometry_pass": true
+      },
+      {
+        "sample": 0.5,
+        "actual_skin_world_rows_sha256": "5484cc8c8ce48408c9a9ec970f68c9be826a5afa6af2297ea764dd7062b0754a",
+        "actual_interpolation_max_error_m": 0.0,
+        "skin_min_area_ratio": 0.7750000365140036,
+        "skin_min_orientation_dot": 0.9919518157839775,
+        "skin_nonadjacent_self_pairs": 0,
+        "degenerate_or_invalid_anchor_vertices": [],
+        "rebuilt_posed_strip": {
+          "actual_world_rows_sha256": "2d3f33175d550e713ce4beaa58975b6ec1b78346afcef36bcbaffe1ca92d60be",
+          "min_area_m2": 6.520641022682358e-06,
+          "min_area_ratio": 1.2208923496437045,
+          "min_support_orientation_dot": 0.9999999403953552,
+          "full_posed_skin_contact_pairs": 0,
+          "nonadjacent_strip_self_pairs": 0,
+          "storage_residual_m": 0.0
+        },
+        "strip_pass": true,
+        "pose_geometry_pass": true
+      },
+      {
+        "sample": 0.625,
+        "actual_skin_world_rows_sha256": "ea6611189265dc1e9d5341ee6e6cffc8a54de189a8b4f78121247db38048ab72",
+        "actual_interpolation_max_error_m": 9.313225746154785e-10,
+        "skin_min_area_ratio": 0.7187500503622929,
+        "skin_min_orientation_dot": 0.9866178184747696,
+        "skin_nonadjacent_self_pairs": 0,
+        "degenerate_or_invalid_anchor_vertices": [],
+        "rebuilt_posed_strip": {
+          "actual_world_rows_sha256": "3ce18deaa586bf72f3ccaa78ec22ba075429df70ae525c55be413c9ef46db0ae",
+          "min_area_m2": 6.816945096607886e-06,
+          "min_area_ratio": 1.2763704356013232,
+          "min_support_orientation_dot": 0.9999999403953552,
+          "full_posed_skin_contact_pairs": 0,
+          "nonadjacent_strip_self_pairs": 0,
+          "storage_residual_m": 0.0
+        },
+        "strip_pass": true,
+        "pose_geometry_pass": true
+      },
+      {
+        "sample": 0.75,
+        "actual_skin_world_rows_sha256": "57ba76d3a1ca0a3b3a76d234eca0cab260e1652d089d265a25ce09321e29ef80",
+        "actual_interpolation_max_error_m": 0.0,
+        "skin_min_area_ratio": 0.662500043226547,
+        "skin_min_orientation_dot": 0.9794977158308029,
+        "skin_nonadjacent_self_pairs": 0,
+        "degenerate_or_invalid_anchor_vertices": [],
+        "rebuilt_posed_strip": {
+          "actual_world_rows_sha256": "b4c7e651e13efa85449b305fd4571231835e0c1ec424328b24cc91dec0edc5c6",
+          "min_area_m2": 7.11380932081951e-06,
+          "min_area_ratio": 1.3319540462069974,
+          "min_support_orientation_dot": 0.9999999403953552,
+          "full_posed_skin_contact_pairs": 0,
+          "nonadjacent_strip_self_pairs": 0,
+          "storage_residual_m": 0.0
+        },
+        "strip_pass": true,
+        "pose_geometry_pass": true
+      },
+      {
+        "sample": 0.875,
+        "actual_skin_world_rows_sha256": "214456bcd59fa2eda92105315aa23b5ded1022d8484272b1bf88a7a594734e4a",
+        "actual_interpolation_max_error_m": 9.313225746154785e-10,
+        "skin_min_area_ratio": 0.606250074378585,
+        "skin_min_orientation_dot": 0.9703256748616695,
+        "skin_nonadjacent_self_pairs": 0,
+        "degenerate_or_invalid_anchor_vertices": [],
+        "rebuilt_posed_strip": {
+          "actual_world_rows_sha256": "5892a2bf4af98dc607d1db452a473cb59611daeece600618336d4f8c21d72c74",
+          "min_area_m2": 7.41124760436575e-06,
+          "min_area_ratio": 1.387645090415239,
+          "min_support_orientation_dot": 1.0,
+          "full_posed_skin_contact_pairs": 0,
+          "nonadjacent_strip_self_pairs": 0,
+          "storage_residual_m": 0.0
+        },
+        "strip_pass": true,
+        "pose_geometry_pass": true
+      },
+      {
+        "sample": 1.0,
+        "actual_skin_world_rows_sha256": "9602d711cc80561d9bd77dd3ffc04aadbbba3cf3c4d663cbf10bf9da39b7da2b",
+        "actual_interpolation_max_error_m": 0.0,
+        "skin_min_area_ratio": 0.5499999940788101,
+        "skin_min_orientation_dot": 0.9588207602500916,
+        "skin_nonadjacent_self_pairs": 0,
+        "degenerate_or_invalid_anchor_vertices": [],
+        "rebuilt_posed_strip": {
+          "actual_world_rows_sha256": "e41bfa5dec49ac2efbb6c6aa17babbb005930acafc29a2d358441b088b525ae9",
+          "min_area_m2": 7.709277434013836e-06,
+          "min_area_ratio": 1.4434467114088272,
+          "min_support_orientation_dot": 1.0,
+          "full_posed_skin_contact_pairs": 0,
+          "nonadjacent_strip_self_pairs": 0,
+          "storage_residual_m": 0.0
+        },
+        "strip_pass": true,
+        "pose_geometry_pass": true
+      }
+    ],
+    "sampled_pose_geometry_pass": true,
+    "continuous_motion_reviewed": false,
+    "posed_raw_artist_strip_reviewed": false,
+    "posed_rebuilt_strip_only": true,
+    "material_alpha_coverage_reviewed": false,
+    "rig_verified": false,
+    "art_accepted": false,
+    "native_signed": false
+  },
+  "physical_negatives": {
+    "collision": {
+      "schema": "fate.artist.eye-ink-pose-review.v1",
+      "neutral_attachment_sha256": "24b1b186ca4089b2a00ff43b8d52240eb00ed211a962525bded8c77383268587",
+      "exact_neutral_dual_geometry_review": {
+        "kind": "actual_neutral_eye_ink_attachment_geometry_review_v2_raw_and_preview",
+        "actual_authored_strip": {
+          "triangles": 2,
+          "world_vertex_rows_sha256": "f404afc548bf82574fd5aa06d7ce9d243a584b8357d25e401ef16321c1371153",
+          "triangle_rows_sha256": "11a38f97f26b7f79bed856b4049dc19f366506a8cce443793388dc790345f1c7",
+          "min_area_m2": 5.340880733477204e-06,
+          "min_actual_support_orientation_dot": 1.0,
+          "skin_bvh_pairs": 0,
+          "nonadjacent_strip_self_bvh_pairs": 0,
+          "geometry_pass": true
+        },
+        "actual_reconstructed_preview": {
+          "triangles": 2,
+          "world_vertex_rows_sha256": "ef8f0631ad3af3ec1e9a227222dfa218f55d52713efe2d272626e18c3d8112f1",
+          "triangle_rows_sha256": "11a38f97f26b7f79bed856b4049dc19f366506a8cce443793388dc790345f1c7",
+          "min_area_m2": 5.340881220678702e-06,
+          "min_actual_support_orientation_dot": 1.0,
+          "skin_bvh_pairs": 0,
+          "nonadjacent_strip_self_bvh_pairs": 0,
+          "geometry_pass": true
+        },
+        "max_authored_to_anchor_reconstruction_distance_m": 6.984919309616089e-10,
+        "max_authored_to_actual_preview_distance_m": 6.984919309616089e-10,
+        "capture_reconstruction_limit_m": 2.5e-05,
+        "triangles": 2,
+        "aggregate_metric_policy": "top-level minima/worst contact counts across actual raw and actual rebuilt preview; both required",
+        "min_area_m2": 5.340880733477204e-06,
+        "min_actual_support_orientation_dot": 1.0,
+        "skin_bvh_pairs": 0,
+        "nonadjacent_strip_self_bvh_pairs": 0,
+        "source_unchanged": true,
+        "neutral_geometry_pass": true,
+        "material_alpha_reviewed": false,
+        "whole_face_art_accepted": false,
+        "pose_or_rig_reviewed": false,
+        "native_signed": false
+      },
+      "explicit_skin_key": "SyntheticBlinkMetadata",
+      "skin_pose_metadata_sha256": "b0ae9af1f50c38df2da17540db389148be8c5ee2886f5f3f661ed804157b3458",
+      "scope": "CLOSED_RIM_DRAFT",
+      "source_only_closed_rim_pose": true,
+      "existing_open_blink_proxy_review": null,
+      "actual_samples": [
+        {
+          "sample": 0.0,
+          "actual_skin_world_rows_sha256": "2e190ee37749c6d9b93e4a40713075cb1bceb4abe6372ff66b2e6257b44641f6",
+          "actual_interpolation_max_error_m": 0.0,
+          "skin_min_area_ratio": 1.0,
+          "skin_min_orientation_dot": 0.9999999552965164,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "ef8f0631ad3af3ec1e9a227222dfa218f55d52713efe2d272626e18c3d8112f1",
+            "min_area_m2": 5.340881220678702e-06,
+            "min_area_ratio": 1.0,
+            "min_support_orientation_dot": 1.0,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.125,
+          "actual_skin_world_rows_sha256": "907b85acea13fda000e7e649301001192f86f6d4bc160e2316d677250b887017",
+          "actual_interpolation_max_error_m": 0.0,
+          "skin_min_area_ratio": 0.8310858023733694,
+          "skin_min_orientation_dot": 0.9971207858761773,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "3cea8e23caebbcc84f609d6c8406836e41634fc422290c4a85dd58784f0e62ec",
+            "min_area_m2": 5.635028942015226e-06,
+            "min_area_ratio": 1.055074754367809,
+            "min_support_orientation_dot": 1.0,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.25,
+          "actual_skin_world_rows_sha256": "7d39f3cc5dae305af41f103616d2770edaa690637af8375614f89e0f005a2fa5",
+          "actual_interpolation_max_error_m": 9.313225746154785e-10,
+          "skin_min_area_ratio": 0.6685272735968233,
+          "skin_min_orientation_dot": 0.9903712356317556,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "fb9b36b7191d474c86f7644337c4f50a07d0e311374e70d19317cdb7ffc64681",
+            "min_area_m2": 5.929699456854941e-06,
+            "min_area_ratio": 1.1102473939874313,
+            "min_support_orientation_dot": 0.9999999403953552,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.375,
+          "actual_skin_world_rows_sha256": "5aa593c0882a0890a22558d134a74f5e44015c56f7ba7052c32c216be9a6be79",
+          "actual_interpolation_max_error_m": 1.862645149230957e-09,
+          "skin_min_area_ratio": 0.5155117303827056,
+          "skin_min_orientation_dot": 0.9654483643826097,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "38b66ff4565e297a8adc8d356769d30ac9a11270793242332c95125ba04ecd16",
+            "min_area_m2": 6.224900173913231e-06,
+            "min_area_ratio": 1.1655193060298372,
+            "min_support_orientation_dot": 1.0,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.5,
+          "actual_skin_world_rows_sha256": "88a2641cd3eb6c7e019ea0dc2e2cce5c5d714a73372c5459ae19d89f4179c740",
+          "actual_interpolation_max_error_m": 0.0,
+          "skin_min_area_ratio": 0.3799275872662981,
+          "skin_min_orientation_dot": 0.8836553189903498,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "2d3f33175d550e713ce4beaa58975b6ec1b78346afcef36bcbaffe1ca92d60be",
+            "min_area_m2": 6.520641022682358e-06,
+            "min_area_ratio": 1.2208923496437045,
+            "min_support_orientation_dot": 0.9999999403953552,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.625,
+          "actual_skin_world_rows_sha256": "3a7b2a7fe65103f82c1151ed9bdda44742e305e18ef9e89bac01e5e53d81e4fb",
+          "actual_interpolation_max_error_m": 9.313225746154785e-10,
+          "skin_min_area_ratio": 0.28278931641610516,
+          "skin_min_orientation_dot": 0.6240668212994933,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "3ce18deaa586bf72f3ccaa78ec22ba075429df70ae525c55be413c9ef46db0ae",
+            "min_area_m2": 6.816945096607886e-06,
+            "min_area_ratio": 1.2763704356013232,
+            "min_support_orientation_dot": 0.9999999403953552,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.75,
+          "actual_skin_world_rows_sha256": "e38a7077560e87c9ad9088f8bff63b120a5ce1b2a462f9040b34c0ed9b84cd8e",
+          "actual_interpolation_max_error_m": 2.3283064365386963e-10,
+          "skin_min_area_ratio": 0.2645427599259684,
+          "skin_min_orientation_dot": 0.07546222489327192,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "b4c7e651e13efa85449b305fd4571231835e0c1ec424328b24cc91dec0edc5c6",
+            "min_area_m2": 7.11380932081951e-06,
+            "min_area_ratio": 1.3319540462069974,
+            "min_support_orientation_dot": 0.9999999403953552,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.875,
+          "actual_skin_world_rows_sha256": "84de3766944acbe54335ba76c7593d08350eb06b7034a931625d63f14ac6d39a",
+          "actual_interpolation_max_error_m": 9.313225746154785e-10,
+          "skin_min_area_ratio": 0.258460566385185,
+          "skin_min_orientation_dot": -0.4001741074025631,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "5892a2bf4af98dc607d1db452a473cb59611daeece600618336d4f8c21d72c74",
+            "min_area_m2": 7.41124760436575e-06,
+            "min_area_ratio": 1.387645090415239,
+            "min_support_orientation_dot": 1.0,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": false
+        },
+        {
+          "sample": 1.0,
+          "actual_skin_world_rows_sha256": "1b2ee9d4d6a7209a9ea70438bb075be0f7a5f9d7314a8d5966a987cdabea5e81",
+          "actual_interpolation_max_error_m": 2.3283064365386963e-10,
+          "skin_min_area_ratio": 0.2596893541482121,
+          "skin_min_orientation_dot": -0.6321930605918169,
+          "skin_nonadjacent_self_pairs": 4,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "e41bfa5dec49ac2efbb6c6aa17babbb005930acafc29a2d358441b088b525ae9",
+            "min_area_m2": 7.709277434013836e-06,
+            "min_area_ratio": 1.4434467114088272,
+            "min_support_orientation_dot": 1.0,
+            "full_posed_skin_contact_pairs": 5,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": false,
+          "pose_geometry_pass": false
+        }
+      ],
+      "sampled_pose_geometry_pass": false,
+      "continuous_motion_reviewed": false,
+      "posed_raw_artist_strip_reviewed": false,
+      "posed_rebuilt_strip_only": true,
+      "material_alpha_coverage_reviewed": false,
+      "rig_verified": false,
+      "art_accepted": false,
+      "native_signed": false
+    },
+    "collapse": {
+      "schema": "fate.artist.eye-ink-pose-review.v1",
+      "neutral_attachment_sha256": "f6d1e4d01a7d0c91438ddb04493d25a02546948a0ca220f1f3ee907746c6f859",
+      "exact_neutral_dual_geometry_review": {
+        "kind": "actual_neutral_eye_ink_attachment_geometry_review_v2_raw_and_preview",
+        "actual_authored_strip": {
+          "triangles": 2,
+          "world_vertex_rows_sha256": "f404afc548bf82574fd5aa06d7ce9d243a584b8357d25e401ef16321c1371153",
+          "triangle_rows_sha256": "11a38f97f26b7f79bed856b4049dc19f366506a8cce443793388dc790345f1c7",
+          "min_area_m2": 5.340880733477204e-06,
+          "min_actual_support_orientation_dot": 1.0,
+          "skin_bvh_pairs": 0,
+          "nonadjacent_strip_self_bvh_pairs": 0,
+          "geometry_pass": true
+        },
+        "actual_reconstructed_preview": {
+          "triangles": 2,
+          "world_vertex_rows_sha256": "ef8f0631ad3af3ec1e9a227222dfa218f55d52713efe2d272626e18c3d8112f1",
+          "triangle_rows_sha256": "11a38f97f26b7f79bed856b4049dc19f366506a8cce443793388dc790345f1c7",
+          "min_area_m2": 5.340881220678702e-06,
+          "min_actual_support_orientation_dot": 1.0,
+          "skin_bvh_pairs": 0,
+          "nonadjacent_strip_self_bvh_pairs": 0,
+          "geometry_pass": true
+        },
+        "max_authored_to_anchor_reconstruction_distance_m": 6.984919309616089e-10,
+        "max_authored_to_actual_preview_distance_m": 6.984919309616089e-10,
+        "capture_reconstruction_limit_m": 2.5e-05,
+        "triangles": 2,
+        "aggregate_metric_policy": "top-level minima/worst contact counts across actual raw and actual rebuilt preview; both required",
+        "min_area_m2": 5.340880733477204e-06,
+        "min_actual_support_orientation_dot": 1.0,
+        "skin_bvh_pairs": 0,
+        "nonadjacent_strip_self_bvh_pairs": 0,
+        "source_unchanged": true,
+        "neutral_geometry_pass": true,
+        "material_alpha_reviewed": false,
+        "whole_face_art_accepted": false,
+        "pose_or_rig_reviewed": false,
+        "native_signed": false
+      },
+      "explicit_skin_key": "SyntheticBlinkMetadata",
+      "skin_pose_metadata_sha256": "cb565a6f0601c7dd598c3088a07951d524d1abed691cdc56f8e27697d41ea154",
+      "scope": "CLOSED_RIM_DRAFT",
+      "source_only_closed_rim_pose": true,
+      "existing_open_blink_proxy_review": null,
+      "actual_samples": [
+        {
+          "sample": 0.0,
+          "actual_skin_world_rows_sha256": "2e190ee37749c6d9b93e4a40713075cb1bceb4abe6372ff66b2e6257b44641f6",
+          "actual_interpolation_max_error_m": 0.0,
+          "skin_min_area_ratio": 1.0,
+          "skin_min_orientation_dot": 0.9999999552965164,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "ef8f0631ad3af3ec1e9a227222dfa218f55d52713efe2d272626e18c3d8112f1",
+            "min_area_m2": 5.340881220678702e-06,
+            "min_area_ratio": 1.0,
+            "min_support_orientation_dot": 1.0,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.125,
+          "actual_skin_world_rows_sha256": "3c87bc2cac29bb93f2f3f49dfe7cfeb835908b0e05dcacfcaa2bcf68f3dd3bff",
+          "actual_interpolation_max_error_m": 0.0,
+          "skin_min_area_ratio": 0.8788987561073686,
+          "skin_min_orientation_dot": 0.9883567839860916,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "6c82def3a5470f5870038661915823bf332b49930b1728c106ec6e16d183f8ae",
+            "min_area_m2": 4.86163800518479e-06,
+            "min_area_ratio": 0.9102688516745878,
+            "min_support_orientation_dot": 0.9999999403953552,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.25,
+          "actual_skin_world_rows_sha256": "ce4cdf2dee1ed7c821ae5d7a71101ecbd81b482db3f0d3c0aff0f89f0b8d790f",
+          "actual_interpolation_max_error_m": 9.313225746154785e-10,
+          "skin_min_area_ratio": 0.7567006789782611,
+          "skin_min_orientation_dot": 0.9444593787193298,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "68c396faf9871e5ac4c28ce53eccb1712841dcc7d574a0b52d8e2e09a99ba081",
+            "min_area_m2": 4.32858274359006e-06,
+            "min_area_ratio": 0.8104617871654637,
+            "min_support_orientation_dot": 0.9999999403953552,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.375,
+          "actual_skin_world_rows_sha256": "66fca201b72319854c6dc558bdfed82e599e40044d07be4024fbd5a4ffa9a3d0",
+          "actual_interpolation_max_error_m": 9.313225746154785e-10,
+          "skin_min_area_ratio": 0.6333971382189492,
+          "skin_min_orientation_dot": 0.8580255657434464,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "bc33b8b1dc2347534434e49a2540f656f3d4d595057aa5ef99a1f8cec9272e9f",
+            "min_area_m2": 3.7417009597337206e-06,
+            "min_area_ratio": 0.7005773205441492,
+            "min_support_orientation_dot": 1.0,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.5,
+          "actual_skin_world_rows_sha256": "f8b42aa5bc1f30d18ae58098f19e7143911ea80c361f75c7d3388bee67476dad",
+          "actual_interpolation_max_error_m": 0.0,
+          "skin_min_area_ratio": 0.5089794987983456,
+          "skin_min_orientation_dot": 0.7312826418201439,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "00aec866c88a67c6ef6df8543be6149a6e0041689be7c63cf155395e7e8202e4",
+            "min_area_m2": 3.1010000104159117e-06,
+            "min_area_ratio": 0.5806157400763476,
+            "min_support_orientation_dot": 1.0,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.625,
+          "actual_skin_world_rows_sha256": "7f2317be5e3e1e17f9c755d4026bcd9c420f3354040d9ed7d25e586526be268d",
+          "actual_interpolation_max_error_m": 9.313225746154785e-10,
+          "skin_min_area_ratio": 0.3834390336693123,
+          "skin_min_orientation_dot": 0.5821302458643913,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "7250a4d1e166f146c87cdfd233dd166db81368b22b3566cd35ba7c78037952ea",
+            "min_area_m2": 2.4064797749760694e-06,
+            "min_area_ratio": 0.4505772878188558,
+            "min_support_orientation_dot": 0.9999999403953552,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.75,
+          "actual_skin_world_rows_sha256": "4b56014f801e54f8437a0c3f7659787fd47c247298b3d0a8b6a76d10e79a7cb7",
+          "actual_interpolation_max_error_m": 0.0,
+          "skin_min_area_ratio": 0.2567677026321677,
+          "skin_min_orientation_dot": 0.43355557322502136,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "f6dbdcefd42cb1183d15bfc8e05914e13273a71e681201af22de2734c4fb2489",
+            "min_area_m2": 1.6581409243402907e-06,
+            "min_area_ratio": 0.3104618068099034,
+            "min_support_orientation_dot": 1.0,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": true
+        },
+        {
+          "sample": 0.875,
+          "actual_skin_world_rows_sha256": "338e0e860b3fad57a90a7f51086c920e1fffaa8563b46641b6b77a9011cd8200",
+          "actual_interpolation_max_error_m": 9.313225746154785e-10,
+          "skin_min_area_ratio": 0.12895738158269204,
+          "skin_min_orientation_dot": 0.3012537211179733,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [],
+          "rebuilt_posed_strip": {
+            "actual_world_rows_sha256": "aa011b0e275e56e50dfd44a531a413c31f61f632c126752a2aa9263ae2d1e824",
+            "min_area_m2": 8.559810495070325e-07,
+            "min_area_ratio": 0.16026933758670323,
+            "min_support_orientation_dot": 1.0,
+            "full_posed_skin_contact_pairs": 0,
+            "nonadjacent_strip_self_pairs": 0,
+            "storage_residual_m": 0.0
+          },
+          "strip_pass": true,
+          "pose_geometry_pass": false
+        },
+        {
+          "sample": 1.0,
+          "actual_skin_world_rows_sha256": "8b636466d2933095e5ff74567a8a3e172a5003989553433f679b0722eb82537e",
+          "actual_interpolation_max_error_m": 0.0,
+          "skin_min_area_ratio": 0.0,
+          "skin_min_orientation_dot": -1.0,
+          "skin_nonadjacent_self_pairs": 0,
+          "degenerate_or_invalid_anchor_vertices": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "rebuilt_posed_strip": null,
+          "strip_pass": false,
+          "pose_geometry_pass": false
+        }
+      ],
+      "sampled_pose_geometry_pass": false,
+      "continuous_motion_reviewed": false,
+      "posed_raw_artist_strip_reviewed": false,
+      "posed_rebuilt_strip_only": true,
+      "material_alpha_coverage_reviewed": false,
+      "rig_verified": false,
+      "art_accepted": false,
+      "native_signed": false
+    }
+  },
+  "negatives": [
+    {
+      "case": "tampered actual anchor",
+      "reason": "Tampered source face/corner/barycentric or margin witness"
+    },
+    {
+      "case": "invalid Basis target",
+      "reason": "Choose one direct unmasked unmuted Basis-relative 0..1 authored pose key"
+    },
+    {
+      "case": "closed draft cannot be verified blink",
+      "reason": "Closed rim is generic pose-only draft; no open blink eligibility"
+    },
+    {
+      "case": "stale key rows",
+      "reason": "Stale/tampered exact skin support witness"
+    },
+    {
+      "case": "stale UV",
+      "reason": "Tampered source face/corner/barycentric or margin witness"
+    },
+    {
+      "case": "nonneutral posed source",
+      "reason": "V1 neutral source requires relative shape keys, values zero, no animation"
+    },
+    {
+      "case": "strict physical collision",
+      "reason": "Actual sampled posed EyeInk/skin strict geometry failed"
+    },
+    {
+      "case": "strict physical collapse",
+      "reason": "Actual sampled posed EyeInk/skin strict geometry failed"
+    }
+  ],
+  "source_unchanged": true
+}

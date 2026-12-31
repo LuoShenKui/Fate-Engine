@@ -1,0 +1,23 @@
+Traceback (most recent call last):
+  File "<test-source>/test_artist_eye_ink_pose_review.py", line 157, in <module>
+    if action=="create":create()
+                        ~~~~~~^^
+  File "<test-source>/test_artist_eye_ink_pose_review.py", line 133, in create
+    sk,st,rr=fixture(typ,typ)
+             ~~~~~~~^^^^^^^^^
+  File "<test-source>/test_artist_eye_ink_pose_review.py", line 105, in fixture
+    rows=[I.attach(skin,strip,band,i,"MARGIN" if i%2==0 else "SKIN",3,c[i],[1,2] if i%2==0 else None) for i in range(4)]
+          ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<checkout>/native/authoring/character/fate_artist_eye_ink_attachment.py", line 167, in attach
+    cp=vec(cursor);p=vertex_world(strip,index)
+  File "<checkout>/native/authoring/character/fate_artist_eye_ink_attachment.py", line 31, in vec
+    need(isinstance(x,(list,tuple,Vector))and len(x)==3 and all(finite(v)and abs(v)<=10000 for v in x),"Finite bounded source coordinates required")
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<checkout>/native/authoring/character/fate_face_retopology_workbench.py", line 37, in need
+    raise ValueError(reason)
+ValueError: Finite bounded source coordinates required
+
+Error: script failed, file: '<test-source>/test_artist_eye_ink_pose_review.py', exiting.
+Blender 4.3.2
+
+Blender quit
