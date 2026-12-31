@@ -16,6 +16,7 @@
 #include <iostream>
 #include <unordered_map>
 #include <type_traits>
+#include <exception>
 
 #ifdef FATE_NATIVE_GEOMETRY_SHADERS
 #include "fs_geometry.h"
@@ -120,6 +121,9 @@ bgfx::VertexBufferHandle UploadTriangles(std::span<const float> positions, std::
 
 SceneRenderer::~SceneRenderer()
 {
+    // Owned caller must advance and acknowledge any queued producer before
+    // destruction. Never secretly advance the graphics frame here.
+    if(owned_trio_mode_&&owned_trio_queued_)std::terminate();
     if (bgfx::isValid(pair_primary_depth_.Framebuffer())) bgfx::resetView(13);
     if (bgfx::isValid(pair_secondary_depth_.Framebuffer())) bgfx::resetView(14);
     if (pair_view_submitted_) bgfx::resetView(actor_pair_scene_view);
@@ -191,6 +195,7 @@ SceneRenderer::~SceneRenderer()
 bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels, bool allow_empty)
 {
     if(trio_exclusive_owner&&trio_exclusive_owner!=this)return false;
+    if(owned_trio_mode_&&(verify_pixels||scene_registration_)){RejectOwnedTrioLegacy();return false;}
     if(trio_diagnostic_&&verify_pixels)return false;
     if(!scene_registration_){scene_registration_=true;++scene_renderer_registrations;}
 #ifndef FATE_NATIVE_GEOMETRY_SHADERS
@@ -427,6 +432,7 @@ std::optional<SceneRenderer::TrioStereoPixels> SceneRenderer::CaptureTrioDiagnos
     std::span<const TrioActorSubmission> peers,std::uint16_t width,std::uint16_t height,
     bool primary_reveal,bool stereo,std::string& error)
 {
+    if(RejectOwnedTrioLegacy())return std::nullopt;
     error.clear();
     const auto reject=[&](std::string message)->std::optional<TrioStereoPixels>{error=std::move(message);return std::nullopt;};
     const auto caps=bgfx::getCaps();
@@ -647,8 +653,264 @@ std::optional<SceneRenderer::TrioStereoPixels> SceneRenderer::CaptureTrioDiagnos
     return pixels;
 }
 
+bool SceneRenderer::RejectOwnedTrioLegacy()
+{
+    if(!owned_trio_mode_)return false;
+    owned_trio_failed_=true;owned_trio_batch_ready_=false;
+    return true;
+}
+bool SceneRenderer::FreezeOwnedTrioMutation()
+{
+    if(!owned_trio_mode_||(!owned_trio_attempted_&&!owned_trio_failed_))return false;
+    return RejectOwnedTrioLegacy();
+}
+
+bool SceneRenderer::InitializeOwnedTrioViewport(const SceneGeometry& geometry,std::uint32_t completed_frame)
+{
+    if(scene_registration_||scene_renderer_registrations||trio_exclusive_owner)return false;
+    trio_exclusive_owner=this;owned_trio_mode_=true;
+    owned_trio_last_frame_=completed_frame;current_frame_=completed_frame;
+    return Initialize(geometry,false);
+}
+bool SceneRenderer::BindOwnedTrioPeers(std::span<const OwnedTrioPeerAsset> peers)
+{
+    if(!owned_trio_mode_||!draw_character_||owned_trio_attempted_||owned_trio_failed_||
+        owned_trio_batch_ready_||owned_trio_peers_[0]||owned_trio_peers_[1]||peers.size()!=2||
+        !character_.asset_||!character_.asset_->garment_contacts.empty())return false;
+    std::array<const OwnedTrioPeerAsset*,2> ordered{};
+    const auto valid=[](std::string_view id){return !id.empty()&&id.size()<=64&&id!="primary"&&
+        std::ranges::all_of(id,[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_';});};
+    for(const auto& peer:peers)
+    {
+        if(!valid(peer.id)||peer.owner_slot<2||peer.owner_slot>3||ordered[peer.owner_slot-2]||
+            !peer.asset||!peer.asset->garment_contacts.empty())return false;
+        ordered[peer.owner_slot-2]=&peer;
+    }
+    if(ordered[0]->id==ordered[1]->id)return false;
+    std::array<std::unique_ptr<CharacterGpu>,2> pending;
+    std::array<std::string,2> ids;
+    for(unsigned i=0;i<2;++i)
+    {
+        pending[i]=std::make_unique<CharacterGpu>();
+        if(!pending[i]->Initialize(*ordered[i]->asset))return false;
+        ids[i]=ordered[i]->id;
+    }
+    owned_trio_peers_=std::move(pending);owned_trio_ids_=std::move(ids);
+    return true;
+}
+
+bool SceneRenderer::PublishOwnedTrioPresentation(std::span<const OwnedTrioPose> poses,std::string& error)
+{
+    error.clear();
+    const auto reject=[&](std::string_view why){error=why;owned_trio_batch_ready_=false;owned_trio_failed_=true;return false;};
+    if(!owned_trio_mode_)return false;
+    if(owned_trio_attempted_||owned_trio_failed_||owned_trio_batch_ready_||!draw_character_||
+        !owned_trio_peers_[0]||!owned_trio_peers_[1]||poses.size()!=3)
+        return reject("Owned trio requires exactly one complete presentation batch per caller frame.");
+    try
+    {
+    const std::array<CharacterGpu*,3> actors{&character_,owned_trio_peers_[0].get(),owned_trio_peers_[1].get()};
+    const std::array<std::string_view,3> ids{"primary",owned_trio_ids_[0],owned_trio_ids_[1]};
+    std::array<const OwnedTrioPose*,3> ordered{};
+    const auto bounded=[](float x){return std::isfinite(x)&&std::abs(x)<=128.F;};
+    // Complete metadata/shape validation precedes the first mutable GPU
+    // pose update. Even if a later GPU update fails, the batch is unpublished.
+    for(const auto& pose:poses)
+    {
+        if(pose.owner_slot<1||pose.owner_slot>3)return reject("Owned trio invalid owner slot.");
+        const auto i=pose.owner_slot-1;
+        if(ordered[i]||pose.id!=ids[i]||!actors[i]->asset_||
+            pose.pose.size()!=actors[i]->asset_->bind_world.size()||
+            !std::ranges::all_of(pose.position,bounded)||!std::isfinite(pose.yaw)||std::abs(pose.yaw)>32.F||
+            !std::ranges::all_of(pose.exposure,[](float x){return std::isfinite(x)&&x>=0.F&&x<=2.F;})||
+            !std::ranges::all_of(pose.pose,[&](const auto& m){return std::ranges::all_of(m,bounded);})||
+            !actors[i]->BuildExpressionMix(pose.expression))
+            return reject("Owned trio invalid named pose, expression or transform.");
+        ordered[i]=&pose;
+    }
+    std::array<ActorDrawContext,3> prepared{};
+    for(unsigned i=0;i<3;++i)
+    {
+        const auto& pose=*ordered[i];auto* actor=actors[i];
+        if(!actor->UpdatePoseExpression(pose.pose,pose.expression)||!actor->ReadyForTrioMonoDiagnostic())
+            return reject("Owned trio actual GPU pose publication failed; no complete batch.");
+        const auto published=actor->SnapshotPublishedPose();
+        if(!published||!std::ranges::equal(*published,pose.pose))
+            return reject("Owned trio published pose did not match the complete presentation.");
+        actor->SetExposure(pose.exposure);
+        prepared[i]={actor,pose.position,pose.yaw,i+1,pose.reveal,nullptr,BGFX_INVALID_HANDLE};
+    }
+    character_position_=prepared[0].position;character_yaw_=prepared[0].yaw;
+    owned_trio_batch_=prepared;owned_trio_batch_ready_=true;
+    return true;
+    }
+    catch(const std::exception& ex){return reject(ex.what());}
+}
+
+std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwnedTrioViewport(
+    std::uint16_t width,std::uint16_t height,std::string& error)
+{
+    error.clear();
+    const auto reject=[&](std::string why)->std::optional<OwnedTrioViewportReceipt>{
+        error=std::move(why);owned_trio_failed_=true;owned_trio_batch_ready_=false;return std::nullopt;};
+    if(!owned_trio_mode_)return std::nullopt;
+    if(owned_trio_attempted_||owned_trio_failed_)return reject("Owned trio frame already attempted or poisoned.");
+    owned_trio_attempted_=true;
+    try
+    {
+    const auto caps=bgfx::getCaps();
+    if(!owned_trio_batch_ready_||trio_exclusive_owner!=this||!caps||
+        bgfx::getRendererType()!=bgfx::RendererType::Vulkan||!bgfx::isValid(program_)||
+        !fate::npr::BuildOwnedTrioViewportPassOrder(caps->limits.maxViews).valid||!width||!height||
+        width>caps->limits.maxTextureSize||height>caps->limits.maxTextureSize||std::uint64_t(width)*height>1280ULL*800||
+        viewport_samples_!=1U||runtime_supersample_||scene_shadow_style_||motion_smear_||ribbon_size_||
+        camera_.stereo||!camera_.follow||plain_character_presentation_)
+        return reject("Owned trio unsupported route/control or incomplete presentation.");
+    const auto bounded=[](const auto& v,float limit){return std::ranges::all_of(v,[&](float x){return std::isfinite(x)&&std::abs(x)<=limit;});};
+    if(!bounded(camera_.eye,128.F)||!bounded(camera_.target,128.F))return reject("Owned trio camera domain.");
+    if(!bounded(light_direction_,1.F)||!bounded(actor_outline_style_.linear_ink,1.F)||
+        !std::isfinite(actor_outline_style_.shadow_pixels)||!std::isfinite(actor_outline_style_.lit_pixels)||
+        actor_outline_style_.shadow_pixels<0.F||actor_outline_style_.lit_pixels<0.F||
+        actor_outline_style_.shadow_pixels>32.F||actor_outline_style_.lit_pixels>32.F||
+        std::ranges::any_of(doors_,[&](const auto& d){return !bounded(d.center,128.F)||!std::isfinite(d.yaw)||std::abs(d.yaw)>32.F;}))
+        return reject("Owned trio invalid world/outline control.");
+    const std::array forward{camera_.target[0]-camera_.eye[0],camera_.target[1]-camera_.eye[1],camera_.target[2]-camera_.eye[2]};
+    const auto distance=std::hypot(forward[0],forward[1],forward[2]);
+    if(!std::isfinite(distance)||distance<.3F||distance>120.F||std::hypot(forward[0],forward[2])<1e-4F)
+        return reject("Owned trio degenerate camera.");
+    std::array<float,16> view{},projection{};
+    ViewMatrices(width,height,true,view.data(),projection.data());
+    if(!bounded(view,1e6F)||!bounded(projection,1e6F))return reject("Owned trio invalid view/projection.");
+    TrioDrawContext context{owned_trio_batch_};
+    std::array<CharacterGpu::CameraGeometryPlan,3> plans;
+    std::array<CharacterGpu::CameraGeometry,3> geometry;
+    for(unsigned i=0;i<3;++i)
+    {
+        auto& a=context.actors[i];
+        if(!a.actor||!a.actor->ReadyForTrioMonoDiagnostic()||
+            (a.actor->HasAuthoredCameraMorph()&&!character_camera_morph_enabled_)||
+            std::hypot(a.position[0]-camera_.eye[0],a.position[1]-camera_.eye[1],a.position[2]-camera_.eye[2])>120.F)
+            return reject("Owned trio invalid actor or disabled authored camera geometry.");
+        plans[i]=a.actor->PlanCameraGeometry(a.position,a.yaw,camera_.eye,true);
+        if(plans[i].Status()==CharacterGpu::CameraPlanStatus::Error)return reject("Owned trio camera geometry CPU plan failed.");
+    }
+    const bool layers=anime_enabled_&&character_face_layers_enabled_&&character_transparency_enabled_&&
+        std::ranges::any_of(context.actors,[](const auto& a){return a.actor->HasFaceLayers();});
+    // Scratch never aliases committed color. Resize only the idle candidate,
+    // and never touch the published front on preparation/partial draw failure.
+    const unsigned back=owned_trio_front_receipt_?1U-owned_trio_front_:0U;
+    auto& target=owned_trio_colors_[back];
+    if(!target.Resize(width,height,true,1)||!target.HasStencil()||!bgfx::isValid(target.Color()))
+        return reject("Owned trio scratch color/stencil unavailable.");
+    std::array<bgfx::FrameBufferHandle,5> fbs{};
+    std::array<bgfx::TextureHandle,5> textures{};
+    unsigned used=0;
+    const auto distinct=[&](SceneViewportTarget& t,bgfx::TextureHandle tex){
+        if(!bgfx::isValid(t.Framebuffer())||!bgfx::isValid(tex))return false;
+        for(unsigned i=0;i<used;++i)if(fbs[i].idx==t.Framebuffer().idx||textures[i].idx==tex.idx)return false;
+        fbs[used]=t.Framebuffer();textures[used++]=tex;return true;};
+    if(owned_trio_front_receipt_&&!distinct(owned_trio_colors_[owned_trio_front_],owned_trio_front_receipt_->color))
+        return reject("Owned trio committed front resource unavailable.");
+    if(!distinct(target,target.Color()))return reject("Owned trio aliased scratch target.");
+    if(layers)for(unsigned i=0;i<3;++i)
+    {
+        auto& hard=owned_trio_depth_[i];
+        if(!hard.Resize(width,height)||!distinct(hard,hard.SampledDepth()))return reject("Owned trio owner hard depth unavailable or aliased.");
+        context.actors[i].hard_depth=hard.SampledDepth();
+    }
+    if(!CharacterGpu::MaterializeCameraGeometry(plans,geometry))
+        return reject("Owned trio aggregate transient budget unavailable.");
+    for(unsigned i=0;i<3;++i)
+    {
+        auto& a=context.actors[i];a.geometry=&geometry[i];
+        if(!a.actor->CanOrderEyeOverlays(a.position,a.yaw,camera_.eye,forward,a.geometry))
+            return reject("Owned trio actor-local eye rank preparation failed.");
+    }
+    // Frame producer: no bgfx::frame/readTexture, no secondary scene route.
+    // Even partial queue remains owned through explicit caller acknowledgement.
+    owned_trio_queued_=true;
+    eye_overlay_submission_failed_=false;
+    const auto order=fate::npr::BuildOwnedTrioViewportPassOrder(caps->limits.maxViews);
+    bgfx::setViewOrder(0,order.count,order.ids.data());
+    const auto setup=[&](bgfx::ViewId id,SceneViewportTarget& t,bool color){
+        bgfx::setViewMode(id,bgfx::ViewMode::Sequential);bgfx::setViewFrameBuffer(id,t.Framebuffer());
+        bgfx::setViewRect(id,0,0,width,height);
+        bgfx::setViewClear(id,color?(BGFX_CLEAR_COLOR|BGFX_CLEAR_DEPTH|BGFX_CLEAR_STENCIL):BGFX_CLEAR_DEPTH,scene_clear_color,1.F,0);
+        bgfx::touch(id);
+    };
+    try
+    {
+        if(layers)for(unsigned i=0;i<3;++i)
+        {
+            const auto id=fate::npr::owned_trio_viewport_depth[i];
+            context.excluded_bangs_owner=context.actors[i].owner;
+            setup(id,owned_trio_depth_[i],false);
+            if(!Draw(id,width,height,false,true,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,&context))
+                return reject("Owned trio hard depth submission failed; prior front retained.");
+        }
+        context.excluded_bangs_owner=0;
+        setup(viewport_view,target,true);
+        if(!Draw(viewport_view,width,height,true,false,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,&context)||eye_overlay_submission_failed_)
+            return reject("Owned trio color submission failed; prior front retained.");
+    }
+    catch(const std::exception& ex){return reject(std::string("Owned trio draw failed: ")+ex.what());}
+    owned_trio_pending_index_=back;
+    owned_trio_pending_receipt_=OwnedTrioViewportReceipt{target.Color(),width,height,owned_trio_revision_+1,owned_trio_last_frame_+1U};
+    return owned_trio_pending_receipt_;
+    }
+    catch(const std::exception& ex){return reject(std::string("Owned trio preparation failed: ")+ex.what());}
+}
+
+void SceneRenderer::ResetOwnedTrioViews()
+{
+    for(auto id:fate::npr::owned_trio_viewport_depth)bgfx::resetView(id);
+    bgfx::resetView(viewport_view);
+    bgfx::setViewOrder(0,fate::npr::native_view_limit,nullptr);
+}
+bool SceneRenderer::AcknowledgeOwnedTrioFrame(std::uint32_t frame,bool adopt)
+{
+    if(!owned_trio_mode_||frame!=owned_trio_last_frame_+1U)return false;
+    if(owned_trio_queued_)ResetOwnedTrioViews();
+    if(adopt&&!owned_trio_failed_&&owned_trio_pending_receipt_)
+    {
+        owned_trio_front_=owned_trio_pending_index_;
+        owned_trio_front_receipt_=owned_trio_pending_receipt_;
+        owned_trio_revision_=owned_trio_front_receipt_->revision;
+    }
+    owned_trio_pending_receipt_.reset();
+    owned_trio_attempted_=owned_trio_queued_=owned_trio_failed_=owned_trio_batch_ready_=false;
+    eye_overlay_submission_failed_=false;
+    owned_trio_last_frame_=current_frame_=frame;
+    return true;
+}
+std::optional<std::array<SceneRenderer::OwnedTrioResourceWitness,3>> SceneRenderer::InspectOwnedTrioResources() const
+{
+    if(!owned_trio_mode_||!draw_character_||!owned_trio_peers_[0]||!owned_trio_peers_[1])return std::nullopt;
+    const std::array<const CharacterGpu*,3> actors{&character_,owned_trio_peers_[0].get(),owned_trio_peers_[1].get()};
+    std::array<OwnedTrioResourceWitness,3> out;
+    for(unsigned i=0;i<3;++i)
+    {
+        const auto& a=*actors[i];auto& w=out[i];
+        w.id=i?owned_trio_ids_[i-1]:"primary";w.owner_slot=i+1;w.pose_revision=a.PoseRevision();
+        for(auto h:a.streams_)w.streams.push_back(h.idx);
+        for(const auto& d:a.draws_){w.indices.push_back(d.index.idx);w.textures.push_back(d.texture.idx);}
+    }
+    return out;
+}
+
+std::optional<SceneRenderer::OwnedTrioTargetWitness> SceneRenderer::InspectOwnedTrioTargets() const
+{
+    if(!owned_trio_mode_)return std::nullopt;
+    OwnedTrioTargetWitness out{};
+    for(unsigned i=0;i<2;++i){out.color[i]=owned_trio_colors_[i].Color().idx;out.framebuffer[i]=owned_trio_colors_[i].Framebuffer().idx;}
+    for(unsigned i=0;i<3;++i){out.hard_depth[i]=owned_trio_depth_[i].SampledDepth().idx;out.hard_framebuffer[i]=owned_trio_depth_[i].Framebuffer().idx;}
+    return out;
+}
+
 bool SceneRenderer::SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player)
 {
+    if(owned_trio_mode_&&(draw_character_||owned_trio_attempted_||owned_trio_failed_||!asset.garment_contacts.empty()))
+    {RejectOwnedTrioLegacy();return false;}
     motion_smear_.reset();
     character_position_ = position;
     character_represents_player_ = represents_player;
@@ -658,6 +920,7 @@ bool SceneRenderer::SetCharacter(const SkinnedCharacter& asset, std::array<float
 
 bool SceneRenderer::SetAdditionalActor(std::string_view actor_id,const SkinnedCharacter& asset,std::array<float,3> position,float yaw)
 {
+    if(RejectOwnedTrioLegacy())return false;
     if(trio_diagnostic_||!actor_slots_.CanBindPeer(actor_id,draw_character_)||additional_actor_||!std::isfinite(yaw)||
         !std::ranges::all_of(position,[](float v){return std::isfinite(v);}))return false;
     auto actor=std::make_unique<CharacterGpu>();
@@ -668,25 +931,30 @@ bool SceneRenderer::SetAdditionalActor(std::string_view actor_id,const SkinnedCh
 }
 bool SceneRenderer::SetAdditionalActorPose(std::string_view actor_id,std::span<const CharacterMatrix> pose)
 {
+    if(RejectOwnedTrioLegacy())return false;
     return OwnsPeer(actor_id)&&additional_actor_->Update(pose);
 }
 bool SceneRenderer::SetAdditionalActorPoseExpression(std::string_view actor_id,std::span<const CharacterMatrix> pose,
     std::span<const CharacterExpressionAmount> mix)
 {
+    if(RejectOwnedTrioLegacy())return false;
     return OwnsPeer(actor_id)&&additional_actor_->UpdatePoseExpression(pose,mix);
 }
 bool SceneRenderer::SetAdditionalActorGarmentSimulation(std::string_view actor_id,std::size_t contact,std::span<const std::array<float,3>> positions)
 {
+    if(RejectOwnedTrioLegacy())return false;
     return OwnsPeer(actor_id)&&additional_actor_->SetGarmentSimulation(contact,positions);
 }
 bool SceneRenderer::PlaceAdditionalActor(std::string_view actor_id,std::array<float,3> position,float yaw)
 {
+    if(RejectOwnedTrioLegacy())return false;
     if(!OwnsPeer(actor_id)||!std::isfinite(yaw)||!std::ranges::all_of(position,[](float v){return std::isfinite(v);}))
         return false;
     additional_binding_.position=position;additional_binding_.yaw=yaw;return true;
 }
 bool SceneRenderer::SetAdditionalActorExposure(std::string_view actor_id,std::array<float,3> rgb)
 {
+    if(RejectOwnedTrioLegacy())return false;
     if(!OwnsPeer(actor_id)||!std::ranges::all_of(rgb,[](float v){return std::isfinite(v)&&v>=0.F&&v<=2.F;}))return false;
     additional_actor_->SetExposure(rgb);
     return true;
@@ -694,29 +962,34 @@ bool SceneRenderer::SetAdditionalActorExposure(std::string_view actor_id,std::ar
 
 void SceneRenderer::PlaceCharacter(std::array<float,3> position, float yaw)
 {
+    if(RejectOwnedTrioLegacy())return;
     character_position_ = position;
     character_yaw_ = yaw;
 }
 
 bool SceneRenderer::SetCharacterPose(std::span<const CharacterMatrix> pose,bool preserve_garment_exposure,bool ordinary_garment_hem)
 {
+    if(RejectOwnedTrioLegacy())return false;
     return draw_character_ && character_.Update(pose,preserve_garment_exposure,ordinary_garment_hem,plain_character_presentation_);
 }
 
 bool SceneRenderer::SetCharacterExpressionMix(std::span<const CharacterExpressionAmount> mix)
 {
+    if(RejectOwnedTrioLegacy())return false;
     return draw_character_ && character_.SetExpressionMix(mix);
 }
 
 bool SceneRenderer::SetCharacterPoseExpression(std::span<const CharacterMatrix> pose,std::span<const CharacterExpressionAmount> mix,
     bool preserve_garment_exposure,bool ordinary_garment_hem)
 {
+    if(RejectOwnedTrioLegacy())return false;
     return draw_character_ && character_.UpdatePoseExpression(pose,mix,preserve_garment_exposure,ordinary_garment_hem,plain_character_presentation_);
 }
 
 bool SceneRenderer::SetMotionSmear(std::optional<NativeSmearExposure::Sample> sample,float half_width,
     std::array<float,4> paint)
 {
+    if(RejectOwnedTrioLegacy())return false;
     motion_smear_.reset();
     if (!sample) return true;
     if (!draw_character_ || !bgfx::isValid(smear_program_) || !bgfx::isValid(smear_head_) ||
@@ -737,6 +1010,7 @@ bool SceneRenderer::SetMotionSmear(std::optional<NativeSmearExposure::Sample> sa
 
 bool SceneRenderer::SetSprintRibbon(std::span<const NativeRibbonHistory::Vertex> strip)
 {
+    if(RejectOwnedTrioLegacy())return false;
     ribbon_size_=0;
     if (strip.empty()) return true;
     if (!bgfx::isValid(ribbon_program_) || !bgfx::isValid(actor_effect_exposure_) ||
@@ -1178,6 +1452,7 @@ CharacterGpu::CameraGeometry SceneRenderer::BuildCharacterCameraGeometry(
 
 void SceneRenderer::Submit(int width, int height, bool draw_window)
 {
+    if(RejectOwnedTrioLegacy())return;
     if(trio_diagnostic_){additional_submission_failed_=true;return;}
     if(eye_overlay_submission_failed_)return;
     additional_submission_failed_=false;
@@ -1234,6 +1509,7 @@ void SceneRenderer::Submit(int width, int height, bool draw_window)
 bgfx::TextureHandle SceneRenderer::SubmitCharacterOccluderDepth(bgfx::ViewId earlier_view,
     SceneViewportTarget& target,std::uint32_t width,std::uint32_t height,const CharacterGpu::CameraGeometry* geometry,bool include_actor_bangs)
 {
+    if(RejectOwnedTrioLegacy())return BGFX_INVALID_HANDLE;
     if (trio_diagnostic_||eye_overlay_submission_failed_||!bgfx::isValid(program_) || !draw_character_ || !target.Resize(width,height)) return BGFX_INVALID_HANDLE;
     const auto depth=target.SampledDepth();
     if (!bgfx::isValid(depth)) return BGFX_INVALID_HANDLE;
@@ -1275,6 +1551,7 @@ bgfx::TextureHandle SceneRenderer::SubmitViewportRoute(SceneViewportTarget& targ
     std::uint32_t height,bool supersample_preview,std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations,
     bool runtime_request,bool window_raster)
 {
+    if(RejectOwnedTrioLegacy())return BGFX_INVALID_HANDLE;
     if(trio_diagnostic_)return BGFX_INVALID_HANDLE;
     if (eye_overlay_submission_failed_||!bgfx::isValid(program_)) return BGFX_INVALID_HANDLE;
     const auto caps=bgfx::getCaps();
@@ -1327,6 +1604,7 @@ bgfx::TextureHandle SceneRenderer::SubmitViewportRoute(SceneViewportTarget& targ
 
 bool SceneRenderer::SubmitOwnedActorWindow(int width,int height)
 {
+    if(RejectOwnedTrioLegacy())return false;
     if(eye_overlay_submission_failed_)return false;
     const auto caps=bgfx::getCaps();
     if(!caps||caps->limits.maxViews<=actor_shadow_view||!additional_actor_||width<=0||height<=0||
@@ -1376,6 +1654,7 @@ bgfx::TextureHandle SceneRenderer::SubmitActorPairViewportViews(SceneViewportTar
     bgfx::ViewId primary_view,bgfx::ViewId secondary_view,bgfx::ViewId scene_view,float raster_scale,
     std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations)
 {
+    if(RejectOwnedTrioLegacy())return BGFX_INVALID_HANDLE;
     if(trio_diagnostic_)return BGFX_INVALID_HANDLE;
     // Bounded paired mono viewport; unsupported stereo or MSAA behavior is not silently omitted.
     const bool window_raster=scene_view==fate::npr::window_raster_color;
@@ -1436,6 +1715,7 @@ std::optional<std::array<bgfx::TextureHandle,2>> SceneRenderer::SubmitStereoInsp
     std::array<SceneViewportTarget,2>& targets,const CameraPlacement& observer,
     std::uint16_t width,std::uint16_t height,float ipd,float raster_scale)
 {
+    if(RejectOwnedTrioLegacy())return std::nullopt;
     if(trio_diagnostic_)return std::nullopt;
     if(eye_overlay_submission_failed_)return std::nullopt;
     const bool owned=bool(additional_actor_);
@@ -1527,6 +1807,7 @@ std::optional<std::array<bgfx::TextureHandle,2>> SceneRenderer::SubmitStereoInsp
 
 bool SceneRenderer::SubmitStereoInspectionWindow(int width,int height,const CameraPlacement& observer)
 {
+    if(RejectOwnedTrioLegacy())return false;
     if(trio_diagnostic_)return false;
     if(eye_overlay_submission_failed_)return false;
     // This is an inspection preview: two matching 16:9 display panels,
@@ -1631,6 +1912,7 @@ bool SceneRenderer::ResolveScene(bgfx::TextureHandle source,bgfx::FrameBufferHan
 bgfx::TextureHandle SceneRenderer::SubmitResolvedViewport(SceneViewportTarget& raster,SceneViewportTarget& output,
     std::uint16_t width,std::uint16_t height,std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations)
 {
+    if(RejectOwnedTrioLegacy())return BGFX_INVALID_HANDLE;
     if(trio_diagnostic_)return BGFX_INVALID_HANDLE;
     // A resolve cannot read the same resource it reallocates/writes. Reject
     // aliasing before either target is touched or any pass is queued.
@@ -1643,6 +1925,7 @@ bgfx::TextureHandle SceneRenderer::SubmitResolvedViewport(SceneViewportTarget& r
 
 void SceneRenderer::EndFrame(std::uint32_t frame)
 {
+    if(RejectOwnedTrioLegacy())return;
     current_frame_ = frame;
     if (probe_submitted_ && readback_frame_ == UINT32_MAX)
     {
@@ -1678,6 +1961,7 @@ bool SceneRenderer::EnsureBoxMesh()
 
 bool SceneRenderer::StartDoorUseFeedback(std::size_t door,bool open,const DoorUseFeedbackStyle& style)
 {
+    if(FreezeOwnedTrioMutation())return false;
     if (door>=doors_.size() || !std::isfinite(style.seconds) || style.seconds<=0.F) return false;
     if (door_use_feedback_.size()<doors_.size()) door_use_feedback_.resize(doors_.size());
     door_use_feedback_[door]={open ? style.open_color : style.close_color,style.seconds,style.seconds};
@@ -1686,6 +1970,7 @@ bool SceneRenderer::StartDoorUseFeedback(std::size_t door,bool open,const DoorUs
 
 void SceneRenderer::AdvanceDoorUseFeedback(float seconds)
 {
+    if(FreezeOwnedTrioMutation())return;
     if (!std::isfinite(seconds) || seconds<=0.F) return;
     for (auto& pulse : door_use_feedback_) pulse.remaining=std::max(0.F,pulse.remaining-seconds);
 }
@@ -1697,12 +1982,14 @@ std::size_t SceneRenderer::ActiveDoorUseFeedbackCount() const
 
 void SceneRenderer::TrimDoorPoses(std::size_t count)
 {
+    if(FreezeOwnedTrioMutation())return;
     if (count < doors_.size()) doors_.resize(count);
     if (count < door_use_feedback_.size()) door_use_feedback_.resize(count);
 }
 
 bool SceneRenderer::SetDoorPose(const DoorPose& pose, std::size_t door)
 {
+    if(FreezeOwnedTrioMutation())return false;
     if (door > doors_.size() || !EnsureBoxMesh()) return false;
     if (door == doors_.size()) doors_.push_back(pose);
     else doors_[door] = pose;
@@ -1711,12 +1998,14 @@ bool SceneRenderer::SetDoorPose(const DoorPose& pose, std::size_t door)
 
 bool SceneRenderer::SetPlayerFeet(const std::array<float, 3>& feet)
 {
+    if(RejectOwnedTrioLegacy())return false;
     player_ = DoorPose{{feet[0], feet[1] + player_half_height, feet[2]}, 0.0F};
     return EnsureBoxMesh();
 }
 
 void SceneRenderer::RestartProbe()
 {
+    if(RejectOwnedTrioLegacy())return;
     probe_submitted_ = false;
     readback_frame_ = UINT32_MAX;
 }
@@ -1749,11 +2038,13 @@ bool SceneRenderer::DoorPixelsVerified(bool open) const
 
 void SceneRenderer::SetAnimeProfile(const AnimeRampProfile* profile)
 {
+    if(FreezeOwnedTrioMutation())return;
     profile_ = profile;
 }
 
 void SceneRenderer::ApplyFidelity(const NativeFidelityProfile& profile)
 {
+    if(RejectOwnedTrioLegacy())return;
     SetAnimeProfile(&profile.ramp);
     actor_outline_style_ = profile.actor_outline;
     SetViewportSamples(profile.viewport_samples);
@@ -1798,6 +2089,7 @@ std::optional<NativeFaceKey> NormalizedFaceKey(std::optional<NativeFaceKey> key)
 
 bool SceneRenderer::SetFaceKeyLight(std::optional<NativeFaceKey> key)
 {
+    if(FreezeOwnedTrioMutation())return false;
     if(!ValidFaceKey(key))return false;
     face_key_=NormalizedFaceKey(key);
     return true;
@@ -1805,6 +2097,7 @@ bool SceneRenderer::SetFaceKeyLight(std::optional<NativeFaceKey> key)
 
 bool SceneRenderer::ApplyActorMood(const NativeFidelityProfile& profile,std::string_view id)
 {
+    if(RejectOwnedTrioLegacy())return false;
     if (id.empty())
     {
         if (!ValidFaceKey(profile.face_key) || !ValidActorExposure(profile.actor_exposure_linear) || !SetActorKeyLight(profile.IndependentActorKeyLight(),profile.actor_key_space)) return false;
@@ -1829,6 +2122,7 @@ bool SceneRenderer::ApplyActorMood(const NativeFidelityProfile& profile,std::str
 
 bool SceneRenderer::ApplySceneMood(const NativeFidelityProfile& profile,std::string_view id)
 {
+    if(RejectOwnedTrioLegacy())return false;
     if (!id.empty() && std::ranges::find(profile.actor_moods,id,&NativeActorMood::id)==profile.actor_moods.end())
         return false;
     const auto mood=std::ranges::find(profile.scene_moods,id,&NativeSceneMood::id);
@@ -1846,6 +2140,7 @@ bool SceneRenderer::ApplySceneMood(const NativeFidelityProfile& profile,std::str
 
 bool SceneRenderer::ApplyPresentationMood(const NativeFidelityProfile& profile,std::string_view id)
 {
+    if(RejectOwnedTrioLegacy())return false;
     // Prevalidate both channels before committing scene and actor state.
     const auto mood=std::ranges::find(profile.actor_moods,id,&NativeActorMood::id);
     if (!id.empty() && mood==profile.actor_moods.end()) return false;
@@ -1868,18 +2163,21 @@ bool SceneRenderer::ApplyPresentationMood(const NativeFidelityProfile& profile,s
 
 bool SceneRenderer::SetAnimeEnabled(bool enabled)
 {
+    if(FreezeOwnedTrioMutation())return false;
     anime_enabled_ = enabled && profile_ != nullptr;
     return anime_enabled_;
 }
 
 void SceneRenderer::SetRampLightY(float y)
 {
+    if(FreezeOwnedTrioMutation())return;
     light_y_ = std::clamp(y,-1.0F,1.0F);
     light_direction_ = {0.F,light_y_,std::sqrt(1.F-light_y_*light_y_)};
 }
 
 bool SceneRenderer::SetRampLightDirection(const std::array<float,3>& direction)
 {
+    if(FreezeOwnedTrioMutation())return false;
     const auto length = std::hypot(direction[0],direction[1],direction[2]);
     if (!std::isfinite(length) || length < 1.0e-5F) return false;
     light_direction_ = {direction[0]/length,direction[1]/length,direction[2]/length};
@@ -1889,6 +2187,7 @@ bool SceneRenderer::SetRampLightDirection(const std::array<float,3>& direction)
 
 bool SceneRenderer::SetSceneShadowStyle(std::optional<NativeSceneShadowStyle> style)
 {
+    if(FreezeOwnedTrioMutation()||(style&&RejectOwnedTrioLegacy()))return false;
     if (!style || style->strength==0.F)
     {
         if (style && !style->Valid()) return false;
@@ -2145,6 +2444,7 @@ void SceneRenderer::BindSceneShadow() const
 
 bool SceneRenderer::SetActorKeyLight(std::optional<std::array<float,3>> direction,ActorKeySpace space)
 {
+    if(FreezeOwnedTrioMutation())return false;
     if (!direction) { actor_light_direction_.reset(); actor_light_space_=ActorKeySpace::World; return true; }
     const auto [x,y,z]=*direction;
     const auto length=std::hypot(x,y,z);
@@ -2226,6 +2526,7 @@ bool SceneRenderer::AnimePixelsVerified() const
 
 void SceneRenderer::SetOutlineEnabled(bool enabled)
 {
+    if(FreezeOwnedTrioMutation())return;
     outline_enabled_ = enabled;
 }
 
@@ -2273,11 +2574,13 @@ bool SceneRenderer::OutlinePixelsVerified(bool visible) const
 
 void SceneRenderer::SetCamera(CameraPlacement camera)
 {
+    if(FreezeOwnedTrioMutation())return;
     camera_ = camera;
 }
 
 void SceneRenderer::StartPerspectiveProbe()
 {
+    if(RejectOwnedTrioLegacy())return;
     camera_probe_ = true;
     SetAnimeEnabled(false);
     RestartProbe();

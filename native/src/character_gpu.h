@@ -15,6 +15,7 @@ struct CharacterRasterVertex
 
 class CharacterGpu
 {
+    friend class SceneRenderer; // Owned presentation admission and read-only resource witness.
     friend class NativeReviewedSoleTrace; // Editor-only actual rigid sole vertex diagnostic.
     friend class NativePresentedBodySkinAudit; // Editor-only read-only diagnostic; no runtime work.
 public:

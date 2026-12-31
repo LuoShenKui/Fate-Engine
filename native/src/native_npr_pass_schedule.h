@@ -87,6 +87,32 @@ constexpr bool Before(const NativePassOrder& order,NativeViewId producer,NativeV
     return a<b&&b<order.count;
 }
 
+// Opt-in persistent normal viewport, with two additional exclusively
+// owned depth views before the original viewport color and UI consumers.
+inline constexpr std::array<NativeViewId,3> owned_trio_viewport_depth{viewport_depth,25,26};
+constexpr NativePassOrder BuildOwnedTrioViewportPassOrder(unsigned max_views)
+{
+    NativePassOrder out;
+    const auto legacy=BuildNativePassOrder(max_views,false);
+    if(!legacy.valid||legacy.count!=native_view_limit)return out;
+    for(unsigned i=0;i<legacy.count;++i)
+    {
+        const auto v=legacy.ids[i];
+        if(v==owned_trio_viewport_depth[1]||v==owned_trio_viewport_depth[2])continue;
+        if(v==viewport_color)
+        {
+            out.ids[out.count++]=owned_trio_viewport_depth[1];
+            out.ids[out.count++]=owned_trio_viewport_depth[2];
+        }
+        out.ids[out.count++]=v;
+    }
+    out.valid=out.count==native_view_limit;
+    return out;
+}
+static_assert(Before(BuildOwnedTrioViewportPassOrder(256),viewport_depth,viewport_color)&&
+    Before(BuildOwnedTrioViewportPassOrder(256),25,viewport_color)&&Before(BuildOwnedTrioViewportPassOrder(256),26,viewport_color)&&
+    Before(BuildOwnedTrioViewportPassOrder(256),viewport_color,viewport_resolve)&&
+    Before(BuildOwnedTrioViewportPassOrder(256),viewport_color,comparison_ui));
 struct TrioMonoPassOrder
 {
     std::array<NativeViewId,trio_mono_view_limit> ids{};

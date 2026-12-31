@@ -58,6 +58,63 @@ public:
     std::optional<TrioStereoPixels> CaptureTrioStereoDiagnostic(std::span<const TrioActorSubmission> peers,
         std::uint16_t width,std::uint16_t height,bool primary_reveal,std::string& error);
 
+    // Regular nonblocking owned viewport producer. Fixed registered actors
+    // and caller-owned frame advance; no Project/session admission yet.
+    // completed_frame must be the caller's most recent actual bgfx::frame().
+    bool InitializeOwnedTrioViewport(const SceneGeometry& geometry,std::uint32_t completed_frame);
+    struct OwnedTrioPeerAsset
+    {
+        std::string_view id;
+        unsigned owner_slot{};
+        const SkinnedCharacter* asset{};
+    };
+    bool BindOwnedTrioPeers(std::span<const OwnedTrioPeerAsset> peers);
+    struct OwnedTrioPose
+    {
+        std::string_view id;
+        unsigned owner_slot{};
+        std::span<const CharacterMatrix> pose;
+        std::span<const CharacterExpressionAmount> expression;
+        std::array<float,3> position{};
+        float yaw{};
+        std::array<float,3> exposure{1.F,1.F,1.F};
+        bool reveal=true;
+    };
+    bool PublishOwnedTrioPresentation(std::span<const OwnedTrioPose> poses,std::string& error);
+    // Borrowed candidate may be sampled by a later view of THIS frame.
+    // Committed front remains valid until a newer committed frame; no caller
+    // may keep an old borrowed handle across subsequent submissions.
+    struct OwnedTrioViewportReceipt
+    {
+        bgfx::TextureHandle color=BGFX_INVALID_HANDLE;
+        std::uint16_t width{},height{};
+        std::uint64_t revision{};
+        std::uint32_t frame{}; // actual next caller frame acknowledgement
+    };
+    std::optional<OwnedTrioViewportReceipt> SubmitOwnedTrioViewport(std::uint16_t width,std::uint16_t height,std::string& error);
+    // Trusted caller must acknowledge EACH real bgfx::frame() exactly once,
+    // including idle/drain frames. Never pass a fabricated next token: frame
+    // arithmetic rejects stale/skipped tokens but cannot prove the GPU call.
+    // adopt=false or any poisoned batch leaves prior committed color intact.
+    bool AcknowledgeOwnedTrioFrame(std::uint32_t frame,bool adopt);
+    std::optional<OwnedTrioViewportReceipt> CommittedOwnedTrioViewport() const {return owned_trio_front_receipt_;}
+    bool OwnedTrioFrameFailed() const {return owned_trio_failed_;}
+    // Read-only diagnostic of actual resident/staged handles/revisions,
+    // not an accepted presentation receipt or committed pose snapshot.
+    struct OwnedTrioResourceWitness
+    {
+        std::string id;
+        unsigned owner_slot{};
+        std::uint64_t pose_revision{};
+        std::vector<std::uint16_t> streams,indices,textures;
+    };
+    std::optional<std::array<OwnedTrioResourceWitness,3>> InspectOwnedTrioResources() const;
+    struct OwnedTrioTargetWitness
+    {
+        std::array<std::uint16_t,2> color,framebuffer;
+        std::array<std::uint16_t,3> hard_depth,hard_framebuffer;
+    };
+    std::optional<OwnedTrioTargetWitness> InspectOwnedTrioTargets() const;
     // Submit the same scene to a panel-owned render target. Sample the returned
     // borrowed color in a later view, once per frame; do not resize/destroy the
     // target between scene submission and the consumer's submission.
@@ -121,7 +178,7 @@ public:
     bool AdditionalActorSubmissionFailed() const {return additional_submission_failed_;}
     // Explicit frame-level failure, never silently fall back to legacy order.
     bool EyeOverlaySubmissionFailed() const {return eye_overlay_submission_failed_;}
-    void ResetEyeOverlaySubmissionFailure() {eye_overlay_submission_failed_=false;}
+    void ResetEyeOverlaySubmissionFailure() {if(!FreezeOwnedTrioMutation())eye_overlay_submission_failed_=false;}
     bool SetAdditionalActorExposure(std::string_view actor_id,std::array<float,3> rgb);
     bool HasAdditionalActor() const {return bool(additional_actor_);}
     bgfx::TextureHandle SubmitActorPairViewport(SceneViewportTarget& target,
@@ -178,15 +235,17 @@ public:
     bool SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player = false);
     void PlaceCharacter(std::array<float,3> position, float yaw);
     // Non-persistent comparison overlay; leaves all authored style selections intact.
-    void SetPlainCharacterPresentation(bool enabled) { plain_character_presentation_ = enabled; }
-    void SetCharacterImpact(float amount) { character_.SetImpactFrame(amount); }
+    void SetPlainCharacterPresentation(bool enabled) { if(!FreezeOwnedTrioMutation())plain_character_presentation_ = enabled; }
+    void SetCharacterImpact(float amount) { if(!RejectOwnedTrioLegacy())character_.SetImpactFrame(amount); }
     bool SetCharacterPose(std::span<const CharacterMatrix> pose,bool preserve_garment_exposure=false,bool ordinary_garment_hem=false);
     // Read-only editor snapshot of the last successfully published primary
     // pose. Does not sample motion, advance springs or modify GPU state.
     std::optional<std::vector<CharacterMatrix>> SnapshotCharacterPublishedPose() const
-    {return draw_character_?character_.SnapshotPublishedPose():std::nullopt;}
+    // Owned mode stages multiple mutable GPU poses before frame adoption;
+    // legacy single-role accessor cannot describe the accepted trio image.
+    {return draw_character_&&!owned_trio_mode_?character_.SnapshotPublishedPose():std::nullopt;}
     bool SetCharacterGarmentSimulation(std::size_t contact,std::span<const std::array<float,3>> positions)
-    {return draw_character_ && character_.SetGarmentSimulation(contact,positions);}
+    {return !RejectOwnedTrioLegacy()&&draw_character_ && character_.SetGarmentSimulation(contact,positions);}
     const auto& CharacterGarmentContactResults() const {return character_.GarmentContactResults();}
     const auto& CharacterGarmentHemResults() const {return character_.GarmentHemResults();}
     const auto& CharacterGarmentLayerResults() const {return character_.GarmentLayerResults();}
@@ -207,24 +266,27 @@ public:
     // Headless evidence only: render the same effect without depth to prove
     // that a zero-pixel production result is genuinely occluded. The native
     // smoke harness restores this flag before the next actual render.
-    void SetMotionSmearProbeDepthDisabled(bool disabled) { smear_probe_depth_disabled_=disabled; }
+    void SetMotionSmearProbeDepthDisabled(bool disabled) { if(!RejectOwnedTrioLegacy())smear_probe_depth_disabled_=disabled; }
     bool SetSprintRibbon(std::span<const NativeRibbonHistory::Vertex> strip);
-    void SetCharacterEyeDetailEnabled(bool enabled) { character_eye_detail_enabled_ = enabled; }
-    void SetCharacterFaceDetailEnabled(bool enabled) { character_face_detail_enabled_ = enabled; }
-    void SetCharacterHairDetailEnabled(bool enabled) { character_hair_detail_enabled_ = enabled; }
+    void SetCharacterEyeDetailEnabled(bool enabled) { if(!FreezeOwnedTrioMutation())character_eye_detail_enabled_ = enabled; }
+    void SetCharacterFaceDetailEnabled(bool enabled) { if(!FreezeOwnedTrioMutation())character_face_detail_enabled_ = enabled; }
+    void SetCharacterHairDetailEnabled(bool enabled) { if(!FreezeOwnedTrioMutation())character_hair_detail_enabled_ = enabled; }
     // Isolates only authored camera morphs (not legacy camera correction or stencil).
-    void SetCharacterCameraMorphEnabled(bool enabled) { character_camera_morph_enabled_ = enabled; }
-    void SetCharacterFaceLayersEnabled(bool enabled) { character_face_layers_enabled_ = enabled; }
-    bool HasCharacterFaceLayers() const { return draw_character_ && (character_.HasFaceLayers() || (additional_actor_ && additional_actor_->HasFaceLayers())); }
+    void SetCharacterCameraMorphEnabled(bool enabled) { if(!FreezeOwnedTrioMutation())character_camera_morph_enabled_ = enabled; }
+    void SetCharacterFaceLayersEnabled(bool enabled) { if(!FreezeOwnedTrioMutation())character_face_layers_enabled_ = enabled; }
+    bool HasCharacterFaceLayers() const { return draw_character_ && (character_.HasFaceLayers() ||
+        (additional_actor_ && additional_actor_->HasFaceLayers()) ||
+        (owned_trio_mode_&&((owned_trio_peers_[0]&&owned_trio_peers_[0]->HasFaceLayers())||
+                            (owned_trio_peers_[1]&&owned_trio_peers_[1]->HasFaceLayers())))); }
     bool SupportsCharacterFaceLayerPreview() const;
-    void SetCharacterTransparencyEnabled(bool enabled) { character_transparency_enabled_ = enabled; }
+    void SetCharacterTransparencyEnabled(bool enabled) { if(!FreezeOwnedTrioMutation())character_transparency_enabled_ = enabled; }
     bool GapPixelsVerified() const;
     bool DoorPixelsVerified(bool open) const;
     bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);
     void TrimDoorPoses(std::size_t count);
     bool StartDoorUseFeedback(std::size_t door,bool open,const DoorUseFeedbackStyle& style);
     void AdvanceDoorUseFeedback(float seconds);
-    void ClearDoorUseFeedback() { door_use_feedback_.clear(); }
+    void ClearDoorUseFeedback() { if(!FreezeOwnedTrioMutation())door_use_feedback_.clear(); }
     std::size_t ActiveDoorUseFeedbackCount() const;
     bool SetPlayerFeet(const std::array<float, 3>& feet);
     void RestartProbe();
@@ -240,11 +302,11 @@ public:
     // ID is rejected without changing either light channel.
     bool ApplySceneMood(const NativeFidelityProfile& profile,std::string_view id);
     bool ApplyPresentationMood(const NativeFidelityProfile& profile,std::string_view id);
-    void SetViewportSamples(unsigned samples) { viewport_samples_ = samples; }
-    void SetActorOutlinePreview(const ActorOutlineStyle& style) { actor_outline_style_ = style; }
+    void SetViewportSamples(unsigned samples) { if(!FreezeOwnedTrioMutation())viewport_samples_ = samples; }
+    void SetActorOutlinePreview(const ActorOutlineStyle& style) { if(!FreezeOwnedTrioMutation())actor_outline_style_ = style; }
     // Editor-only isolated look comparison; no change to scene/door outlines
     // or signed style. Restored by the capture harness after each review.
-    void SetActorOutlineReviewEnabled(bool enabled) { actor_outline_review_enabled_=enabled; }
+    void SetActorOutlineReviewEnabled(bool enabled) { if(!FreezeOwnedTrioMutation())actor_outline_review_enabled_=enabled; }
     bool SetAnimeEnabled(bool enabled);
     void SetRampLightY(float y);
     bool SetRampLightDirection(const std::array<float,3>& direction);
@@ -264,6 +326,11 @@ public:
     bool OutlineEnabled() const;
 
 private:
+    // Legacy and frozen-frame routes poison only the owned mode; other
+    // scene render paths retain their existing behavior verbatim.
+    bool RejectOwnedTrioLegacy();
+    bool FreezeOwnedTrioMutation();
+    void ResetOwnedTrioViews();
     bgfx::TextureHandle SubmitViewportRoute(SceneViewportTarget& target,std::uint32_t width,std::uint32_t height,
         bool supersample_preview,std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations,
         bool runtime_request,bool window_raster);
@@ -444,6 +511,16 @@ private:
     bool draw_character_ = false;
     bool CanRevealFaceLayers() const;
     bool scene_registration_=false,trio_diagnostic_=false,trio_capture_active_=false;
+    bool owned_trio_mode_=false,owned_trio_attempted_=false,owned_trio_queued_=false,owned_trio_failed_=false,owned_trio_batch_ready_=false;
+    std::uint32_t owned_trio_last_frame_{};
+    std::uint64_t owned_trio_revision_{};
+    unsigned owned_trio_front_{},owned_trio_pending_index_{};
+    std::array<std::unique_ptr<CharacterGpu>,2> owned_trio_peers_;
+    std::array<std::string,2> owned_trio_ids_;
+    std::array<ActorDrawContext,3> owned_trio_batch_{};
+    std::array<SceneViewportTarget,2> owned_trio_colors_;
+    std::array<SceneViewportTarget,3> owned_trio_depth_;
+    std::optional<OwnedTrioViewportReceipt> owned_trio_front_receipt_,owned_trio_pending_receipt_;
     std::array<SceneViewportTarget,3> trio_hard_depth_;
     SceneViewportTarget trio_color_;
     std::array<SceneViewportTarget,3> trio_right_hard_depth_;
