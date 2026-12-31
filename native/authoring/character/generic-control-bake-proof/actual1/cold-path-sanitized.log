@@ -1,0 +1,19 @@
+ACTUAL CONTROL COLD 3
+Blender 4.3.2
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/bake/baked.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/bake/baked.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/tail/control.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/tail/bake/baked.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/tail/bake/baked.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/wing-a/control.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/wing-a/bake/baked.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/wing-a/bake/baked.blend"
+
+Blender quit

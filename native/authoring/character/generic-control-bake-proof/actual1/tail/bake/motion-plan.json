@@ -1,0 +1,1 @@
+{"action":"Control_tail","fps":12,"frames":[1,4,7,10,13],"group_id":"tail","schema":"fate.artist.generic-motion.v1","track_ids":["b:TailPivot","b:TailLink","b:TailEnd"]}

@@ -1,0 +1,1 @@
+{"controller":"TechnicalExcludedControlRig","motion":{"action":"Control_grasp-a","fps":12,"frames":[1,4,7,10,13],"group_id":"grasp-a","schema":"fate.artist.generic-motion.v1","track_ids":["b:GraspA","b:GraspA_End"]},"pairs":[{"control":"Control_GraspA","deform":"GraspA"},{"control":"Control_GraspA_End","deform":"GraspA_End"}],"schema":"fate.artist.generic-control-bake.v1"}

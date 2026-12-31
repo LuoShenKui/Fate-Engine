@@ -1,0 +1,70 @@
+find_node_operation: Failed for (BONE_DONE, '')
+Blender 4.3.2
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/bake/baked.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/bake/baked.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/tail/control.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/tail/bake/baked.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/tail/bake/baked.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/wing-a/control.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/wing-a/bake/baked.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/wing-a/bake/baked.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+--------------------------------------------------------------------
+Failed to add relation "Copy Rotation"
+Could not find op_from: OperationKey(type: BONE, component name: 'missing', operation code: BONE_DONE)
+
+Trace:
+
+Depth    Type                     Name
+-----    ----                     ----
+1        Object                   TechnicalDeformRig
+2        Pose Channel             GraspA
+3        Constraint               Copy Rotation
+
+Info: Saved "control.blend"
+Info: Saved "baked.blend"
+Info: Saved "control.blend"
+Info: Saved "baked.blend"
+Info: Saved "control.blend"
+Info: Saved "baked.blend"
+ACTUAL CONTROL BAKE 3 27 25
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<CONTROL_FIXTURE_DIR>/grasp-a/control.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+Read blend: "<NEUTRAL_DIR>/Fate-GenericNeutralDeform-Technical.blend"
+
+Blender quit
