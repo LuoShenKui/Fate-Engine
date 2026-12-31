@@ -1,0 +1,68 @@
+{
+  "kind": "fate.adult_anatomy_cc0_technical_derivative.v1",
+  "source_upstream_blend_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+  "selective_source_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+  "license": "CC0",
+  "upstream_objects": [
+    "GEO-body_female_realistic",
+    "GEO-body_female_realistic.eye.L",
+    "GEO-body_female_realistic.eye.R"
+  ],
+  "source_geometry_local_digest": {
+    "GEO-body_female_realistic": "993306f67641f3a0ec6c78c43dba95aa6e0fa9857961c7d0ff03001253dae1fc",
+    "GEO-body_female_realistic.eye.L": "2b4eccc6bde103ad5cfc936bd9c7af0547a4df5a22c2c87503813bbe2a57481e",
+    "GEO-body_female_realistic.eye.R": "4b252b0adc5aa65552aeb9b089c64d71a33f718cf3c7731b12d1c69017849cf6"
+  },
+  "connected_body_vertices": 10582,
+  "connected_body_faces": 10590,
+  "body_nonmanifold_edges": 0,
+  "body_source_topology_unchanged": true,
+  "source_multi_res_levels": [
+    {
+      "name": "Multires",
+      "levels": 3,
+      "render_levels": 3,
+      "total_levels": 3
+    }
+  ],
+  "actual_metric_transform": "remove upstream display x-offset, ground source feet, unit metre scale; no shape change",
+  "metrics": {
+    "height_m": 1.6393198643345386,
+    "head_height_m": 0.21587085723876953,
+    "crown_to_menton_normalization": "actual crown and explicit selected centerline chin region (manual band, not semantic source landmark)",
+    "eye_centers_height_over_head_height": 0.5047772986918894,
+    "eye_center_spacing_over_head_height": 0.30453879974583437,
+    "eye_diameter_over_head_height": [
+      0.11116881670878302,
+      0.1111985505749767
+    ],
+    "nose_tip_height_over_head_height": 0.3564214934815358,
+    "sections": {
+      "cranium_70pct": {
+        "width_over_head_height": 0.6986936357722535,
+        "depth_over_head_height": 0.8422817717145924
+      },
+      "eye_50pct": {
+        "width_over_head_height": 0.7632905377346404,
+        "depth_over_head_height": 0.8773044695436855
+      },
+      "jaw_15pct": {
+        "width_over_head_height": 0.5389759904984163,
+        "depth_over_head_height": 0.7727435386565801
+      },
+      "neck_minus_8pct": {
+        "width_over_head_height": 0.5011212929134067,
+        "depth_over_head_height": 0.5276545146328587
+      },
+      "shoulder_minus_30pct": {
+        "width_over_head_height": 1.467282047827105,
+        "depth_over_head_height": 0.570295467309383
+      }
+    }
+  },
+  "draft_source_sha256": "9256a765894e672abb512ed3bceba796b64af56c9def1989691e71a5730ec142",
+  "retained_user_reference": false,
+  "native_skin_bound": false,
+  "visual_accepted": false,
+  "runtime_accepted": false
+}
