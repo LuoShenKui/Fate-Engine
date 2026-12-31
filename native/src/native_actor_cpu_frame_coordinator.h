@@ -1,6 +1,7 @@
 #pragma once
 #include "native_actor_frame_inputs.h"
 #include "native_actor_simulation_registry.h"
+#include "native_actor_physical_presentation.h"
 
 // Explicit bounded CPU integration path for the supported legacy physical
 // locomotion profile. Not the default session, signed actor admission,
@@ -9,17 +10,21 @@
 class NativeActorCpuFrameCoordinator
 {
 public:
-    struct ActorReceipt {
-        std::string id;
-        std::array<float,3> origin;
-        float yaw{},speed{};
-        bool published{};
-        unsigned support_changed{};
+    using ActorReceipt=NativeActorPhysicalPresentation::ActorReceipt;
+    using OwnerSet=NativeActorPhysicalPresentation::OwnerSet;
+    using OwnedExpression=NativeActorPhysicalPresentation::OwnedExpression;
+    using ActorPresentation=NativeActorPhysicalPresentation::ActorPresentation;
+    struct PresentationSnapshot {
+        NativeActorFrameInputs inputs;
+        std::shared_ptr<const NativeActorPhysicalPresentation> physical;
     };
+    // Complete CPU actor-only presentation. Door/world state and queued
+    // events remain separate work: do not treat this as a whole-scene frame.
     struct FrameReceipt {
         std::uint64_t tick{};
         NativeActorFrameInputs inputs;
         std::vector<ActorReceipt> actors; // stable ID order
+        std::shared_ptr<const PresentationSnapshot> snapshot;
     };
     NativeActorCpuFrameCoordinator(const NativeProject& project,PhysicsWorld& physics,
         NativeActorMotionRegistry& motion,NativeActorSimulationRegistry& simulations)
@@ -40,6 +45,7 @@ public:
     {return initialized_&&!poisoned_&&published_tick_==0&& &project==&project_&& &physics==&physics_;}
     bool Poisoned()const{return poisoned_;}
     std::uint64_t PublishedTick()const{return published_tick_;}
+    std::shared_ptr<const PresentationSnapshot> LastCompleteSnapshot()const{return latest_;}
 private:
     bool ValidateBindings(std::string& error)const;
     const NativeProject& project_;
@@ -48,6 +54,8 @@ private:
     NativeActorSimulationRegistry& simulations_;
     bool initialized_{},poisoned_{};
     std::uint64_t published_tick_{};
+    std::shared_ptr<const OwnerSet> sealed_;
+    std::shared_ptr<const PresentationSnapshot> latest_;
     std::array<NativeSupportSkin,2> primary_support_;
     std::vector<CharacterMatrix> primary_base_;
     std::optional<CharacterWalkPoseSample> primary_shown_;

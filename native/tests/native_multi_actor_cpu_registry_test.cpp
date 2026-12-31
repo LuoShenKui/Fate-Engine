@@ -343,8 +343,8 @@ void ComposedPhysicalFixture(const char* path)
         "four actual physical actor owners");
     NativeActorCpuFrameCoordinator coordinator(p,physics,motion,sim);
     Need(coordinator.Initialize(error)&&!coordinator.Poisoned(),"reusable CPU coordinator initialized actual owners");
-    Need(!coordinator.Advance(error)&&!coordinator.Poisoned()&&coordinator.PublishedTick()==0,
-        "before physics tick preflight refuses without poisoning");
+    Need(!coordinator.Advance(error)&&!coordinator.Poisoned()&&coordinator.PublishedTick()==0&&!coordinator.LastCompleteSnapshot(),
+        "before physics tick preflight refuses without poisoning or snapshot");
     std::map<std::string,std::unique_ptr<NativeRoutedSupportPresentation>> direct;
     for(const auto& id:motion.ActorIds())if(id!="primary"){
         const auto* b=motion.Binding(id);
@@ -391,6 +391,42 @@ void ComposedPhysicalFixture(const char* path)
     const auto same_live=[](const Held& a,const Held& b){
         return a.steps==b.steps&&a.seconds==b.seconds&&a.mesh==b.mesh&&a.ordinary==b.ordinary&&a.support==b.support;
     };
+    std::shared_ptr<const NativeActorCpuFrameCoordinator::PresentationSnapshot> previous_snapshot,first_snapshot,second_snapshot;
+    const auto same_step=[](const NativeJoltGarment::StepResult& a,const NativeJoltGarment::StepResult& b){
+        const auto tie=[](const auto& s){return std::tie(s.pin_error,s.max_displacement,s.max_edge_strain,s.min_capsule_clearance,
+            s.worst_edge_rest,s.worst_edge_error,s.reference_edge_strain,s.worst_a,s.worst_b,s.worst_pins,s.retries,s.iterations_used);};
+        return tie(a)==tie(b);
+    };
+    const auto finite_step=[](const NativeJoltGarment::StepResult& s){return std::ranges::all_of(
+        std::array{s.pin_error,s.max_displacement,s.max_edge_strain,s.min_capsule_clearance,s.worst_edge_rest,s.worst_edge_error,s.reference_edge_strain},
+        [](float x){return std::isfinite(x);});};
+    struct SnapshotWitness {
+        Held display;
+        std::vector<CharacterMatrix> driver;
+        std::vector<NativeActorPhysicalPresentation::OwnedExpression> owned_face;
+        std::uint64_t exposure{},exposure_steps{},live_steps{};
+        NativeJoltGarment::StepResult exposure_step{},live_step{};
+        float exposure_strain{},live_strain{};
+    };
+    std::map<std::string,SnapshotWitness> first_payload,second_payload,last_payload;
+    const auto capture_witness=[&](const auto& saved,const auto& id){
+        const auto* row=saved->physical->Find(id);Need(row&&row->cloth_driver_pose&&row->face,"actual snapshot witness");
+        return SnapshotWitness{snapshot(id),*row->cloth_driver_pose,*row->face,row->exposure_tick,row->cloth_steps_at_exposure,
+            row->live_cloth_steps,row->cloth_step_at_exposure,row->live_cloth_step,row->mapped_strain_at_exposure,row->live_mapped_strain};
+    };
+    unsigned held_driver_diverged=0,held_pose_changed=0,held_reused=0;
+    const auto retained_exact=[&](const auto& saved,const auto& payload){
+        Need(bool(saved)&&bool(saved->physical),"retained complete physical snapshot");
+        for(const auto& [id,old]:payload){
+            const auto* row=saved->physical->Find(id);
+            Need(row&&row->pose==old.display.shown&&*row->raw_cloth==old.display.shown_cloth&&
+                same_face(*row->face,old.display.face)&&*row->face==old.owned_face&&
+                *row->cloth_driver_pose==old.driver&&row->exposure_tick==old.exposure&&row->cloth_steps_at_exposure==old.exposure_steps&&
+                row->live_cloth_steps==old.live_steps&&same_step(row->cloth_step_at_exposure,old.exposure_step)&&
+                same_step(row->live_cloth_step,old.live_step)&&row->mapped_strain_at_exposure==old.exposure_strain&&row->live_mapped_strain==old.live_strain,
+                "retained earlier complete pose/raw cloth/face/driver/exposure metrics unchanged");
+        }
+    };
     for(unsigned tick=0;tick<frames;++tick){
         physics.SetPlayerInput(tick>=6&&tick<62?-1.F:0.F,0.F,false);
         Need(physics.Advance(PhysicsWorld::fixed_step),"one completed actual Jolt tick");
@@ -403,6 +439,7 @@ void ComposedPhysicalFixture(const char* path)
         // display buffers at each actual intermediate preparation boundary.
         const auto prepared=coordinator.Advance(error,[&](std::string_view id,const auto& actual_motion,const auto& actual_sim){
             Need(&actual_motion==&motion&&&actual_sim==&sim&&id==motion.ActorIds().at(observed++),"actual stable coordinator order");
+            Need(coordinator.LastCompleteSnapshot()==previous_snapshot,"no immutable snapshot publication before complete preparation");
             for(const auto& owner:motion.ActorIds()){
                 const auto current=snapshot(owner);
                 Need(same_display(current,before.at(owner)),"display not committed before all owners succeed");
@@ -414,7 +451,13 @@ void ComposedPhysicalFixture(const char* path)
         Need(prepared&&prepared->tick==tick+1&&prepared->actors.size()==4&&observed==4&&!coordinator.Poisoned()&&
             coordinator.PublishedTick()==tick+1,"one actual complete coordinator frame");
         const auto& frame=prepared->inputs;
-        Need(frame.Size()==4&&!frame.Find("absent"),"one immutable four-owner frame");
+        const auto published=prepared->snapshot;Need(published&&published==coordinator.LastCompleteSnapshot()&&published->physical&&
+            published->physical->tick==tick+1&&published->physical->actor_snapshot_revision==physics.ActorSnapshotRevision()&&
+            published->physical->actors.size()==4&&published->physical->owners&&published->physical->owners->actors.size()==4&&
+            published->physical->owners->recipe_sha256==p.recipe_sha256&&published->physical->owners->scene_runtime_sha256==p.scene_runtime_sha256&&
+            (!previous_snapshot||published->physical->owners==previous_snapshot->physical->owners)&&!published->physical->Find("absent"),
+            "actual sealed complete snapshot and retained cohort identity");
+        Need(frame.Size()==4&&!frame.Find("absent")&&published->inputs.Size()==4,"one immutable four-owner frame");
         for(const auto& receipt:prepared->actors){
             const auto& id=receipt.id;const auto* f=frame.Find(id);Need(f,"actual keyed input");
             auto& t=totals.at(id);auto* state=motion.Find(id);auto* cloth=sim.Cloth(id);
@@ -434,6 +477,43 @@ void ComposedPhysicalFixture(const char* path)
             Need(last_frame&&last_frame->Find(id)&&last_frame->Find(id)->feet==t.last,"previous physical frame stays immutable");
             const auto current=snapshot(id);
             Need(same_live(current,expected.at(id)),"display commit cannot alter prepared live simulation");
+            const auto* row=published->physical->Find(id);
+            const auto* binding=motion.Binding(id);
+            const auto oi=std::ranges::find(motion.ActorIds(),id)-motion.ActorIds().begin();
+            const auto& owner=published->physical->owners->actors.at(oi);
+            Need(row&&owner.id==id&&owner.asset==binding->character&&owner.locomotion==binding->character_locomotion&&
+                owner.runtime_sha256==binding->character_runtime_sha256&&owner.material_sha256==binding->character_material_sha256&&
+                owner.identity_sha256==binding->character_identity_sha256&&owner.garment_contact==cloth->GarmentIndex()&&
+                owner.garment_stream==binding->character->garment_contacts[0].stream&&
+                owner.garment_vertex_count==binding->character->vertex_streams[owner.garment_stream].size()&&
+                row->receipt.id==receipt.id&&row->receipt.origin==receipt.origin&&row->receipt.yaw==receipt.yaw&&
+                row->receipt.speed==receipt.speed&&row->receipt.published==receipt.published&&row->receipt.support_changed==receipt.support_changed&&
+                row->pose==state->display_pose&&row->raw_cloth&&*row->raw_cloth==state->display_cloth&&
+                row->face&&same_face(*row->face,state->display_face)&&row->cloth_driver_pose&&
+                row->live_cloth_steps==cloth->Steps()&&same_step(row->live_cloth_step,cloth->LastStep())&&
+                finite_step(row->live_cloth_step)&&finite_step(row->cloth_step_at_exposure)&&
+                std::isfinite(row->live_mapped_strain)&&std::isfinite(row->mapped_strain_at_exposure)&&
+                row->live_mapped_strain==cloth->MappedStrain()&&published->inputs.Find(id)&&Same(*f,*published->inputs.Find(id)),
+                "complete actual identity, measured input and owned display rows");
+            for(std::size_t i=0;i<row->face->size();++i)
+                Need((*row->face)[i].id.data()!=state->display_face[i].id.data(),"retained expression owns ID string, not borrowed view");
+            const auto* prev=previous_snapshot?previous_snapshot->physical->Find(id):nullptr;
+            if(receipt.published){
+                Need(row->exposure_tick==tick+1&&row->cloth_steps_at_exposure==cloth->Steps()&&
+                    std::ranges::equal(*row->cloth_driver_pose,state->motion.WorldPose())&&
+                    same_step(row->cloth_step_at_exposure,cloth->LastStep())&&
+                    row->mapped_strain_at_exposure==cloth->MappedStrain()&&
+                    (!prev||row->raw_cloth!=prev->raw_cloth),"actual new pre-support solver driver and raw exposure generation");
+            }else{
+                Need(prev&&row->exposure_tick==prev->exposure_tick&&row->cloth_steps_at_exposure==prev->cloth_steps_at_exposure&&
+                    row->raw_cloth==prev->raw_cloth&&row->cloth_driver_pose==prev->cloth_driver_pose&&row->face==prev->face&&
+                    same_step(row->cloth_step_at_exposure,prev->cloth_step_at_exposure)&&
+                    row->mapped_strain_at_exposure==prev->mapped_strain_at_exposure&&row->live_cloth_steps>row->cloth_steps_at_exposure,
+                    "held exact raw cloth/face/driver reuse despite ongoing simulation");
+                ++held_reused;
+                held_driver_diverged+=!std::ranges::equal(*row->cloth_driver_pose,state->motion.WorldPose());
+                held_pose_changed+=row->pose!=prev->pose;
+            }
             if(receipt.published){
                 ++t.published;Need(state->display_cloth==cloth->DisplayMesh(),"actual new cloth exposure");
                 const auto face=SampleFacialPresentation(*motion.Binding(id)->character_facial_presentation,before.at(id).seconds);
@@ -462,8 +542,17 @@ void ComposedPhysicalFixture(const char* path)
             Need(!coordinator.Advance(error)&&!coordinator.Poisoned()&&coordinator.PublishedTick()==1,"same physics tick replay refused");
             for(const auto& id:motion.ActorIds())Need(same_display(snapshot(id),committed.at(id))&&same_live(snapshot(id),committed.at(id)),"replay no owner mutation");
         }
-        last_frame=frame;
+        if(tick==0||tick==1){
+            auto& saved=tick==0?first_snapshot:second_snapshot;
+            auto& payload=tick==0?first_payload:second_payload;saved=published;
+            for(const auto& id:motion.ActorIds())payload.emplace(id,capture_witness(saved,id));
+        }
+        retained_exact(first_snapshot,first_payload);
+        if(second_snapshot)retained_exact(second_snapshot,second_payload);
+        last_frame=frame;previous_snapshot=published;
     }
+    Need(first_snapshot!=second_snapshot&&first_snapshot->physical->tick==1&&second_snapshot->physical->tick==2&&
+        held_reused>0&&held_driver_diverged>0&&held_pose_changed>0,"two retained immutable generations and actual distinct held/new physical states");
     unsigned arrived=0;
     for(const auto& id:motion.ActorIds()){
         const auto& t=totals.at(id);const auto* s=motion.Find(id);
@@ -489,16 +578,22 @@ void ComposedPhysicalFixture(const char* path)
     // fabricated solver failure. Prior successful publication stays exact,
     // and partially advanced live solvers cannot be retried.
     std::map<std::string,Held> committed;
-    for(const auto& id:motion.ActorIds())committed.emplace(id,snapshot(id));
+    for(const auto& id:motion.ActorIds()){
+        committed.emplace(id,snapshot(id));last_payload.emplace(id,capture_witness(previous_snapshot,id));
+    }
     Need(physics.Advance(PhysicsWorld::fixed_step),"next actual physical tick for failure semantics");
     unsigned failed_after=0;
     Need(!coordinator.Advance(error,[&](std::string_view,const auto&,const auto&){++failed_after;throw std::runtime_error("intentional diagnostic observation failure");})&&
-        failed_after==1&&coordinator.Poisoned()&&coordinator.PublishedTick()==frames,"mid-prepare diagnostic exception permanently poisons");
+        failed_after==1&&coordinator.Poisoned()&&coordinator.PublishedTick()==frames&&coordinator.LastCompleteSnapshot()==previous_snapshot,
+        "mid-prepare diagnostic exception permanently poisons; prior snapshot remains");
     for(const auto& id:motion.ActorIds())Need(same_display(snapshot(id),committed.at(id)),"prior complete publication retained after partial prepare");
     const auto first=motion.ActorIds().front();
     Need(sim.Cloth(first)->Steps()==committed.at(first).steps+2,"actual first owner advanced before diagnostic failure");
     for(const auto& id:motion.ActorIds())if(id!=first)Need(same_live(snapshot(id),committed.at(id)),"later owners not advanced after failure");
     Need(!coordinator.Advance(error)&&coordinator.Poisoned()&&coordinator.PublishedTick()==frames,"poisoned coordinator refuses retry");
+    retained_exact(first_snapshot,first_payload);retained_exact(second_snapshot,second_payload);retained_exact(previous_snapshot,last_payload);
+    std::cout<<"Immutable physical snapshots: held_reused="<<held_reused<<" actual_held_driver_diverged="<<held_driver_diverged
+        <<", actual_held_pose_changed="<<held_pose_changed<<", retained generations1/2/96 exact, world/door table not included\n";
     std::cout<<"Reusable CPU coordinator: four actual signed-scene Jolt owners advanced through one immutable per-ID frame into Ozz, routed/primary support and independent 120Hz raw cloth; exact replay rejection and partial-prepare poison verified. Final Resolve/Measure surface residual, rendered geometry and art not covered.\n";
 }
 }

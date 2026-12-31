@@ -35,6 +35,8 @@ public:
     bool Poisoned()const{return poisoned_;}
     double FractionalTickDebt()const{return debt_;}
     const std::optional<NativeActorCpuFrameCoordinator::FrameReceipt>& LastFrame()const{return last_;}
+    std::shared_ptr<const NativeActorCpuFrameCoordinator::PresentationSnapshot> LastCompleteSnapshot()const
+    {return last_?last_->snapshot:nullptr;}
 private:
     bool Sample(const std::array<float,3>& feet,unsigned sample,TickEvents& events);
     const NativeProject& project_;

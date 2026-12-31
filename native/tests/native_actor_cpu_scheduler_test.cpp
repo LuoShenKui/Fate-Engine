@@ -56,6 +56,8 @@ Run Scenario(const NativeProject& source,const NativeProject& signed_bricks,bool
     Need(scheduler.Initialize(error),"scheduler physical Door and live Rust start");
     Need(physics.DoorBlocksPassage(p.bricks[1].position,1),"actual initially closed Door");
     Run trace;
+    std::shared_ptr<const NativeActorCpuFrameCoordinator::PresentationSnapshot> retained;
+    std::map<std::string,std::vector<CharacterMatrix>> retained_poses;
     std::map<std::string,V> initial_feet;
     std::map<std::string,float> maximum_cloth_move;
     std::map<std::string,unsigned> moving,grounded;
@@ -78,6 +80,19 @@ Run Scenario(const NativeProject& source,const NativeProject& signed_bricks,bool
             const auto& frame=scheduler.LastFrame();
             Need(frame&&frame->tick==trace.ticks&&frame->actors.size()==3&&
                 frame->inputs.Find("primary")->feet==physics.PlayerFeet(),"latest complete immutable physical frame");
+            const auto complete=scheduler.LastCompleteSnapshot();
+            Need(complete&&complete==frame->snapshot&&complete==coordinator.LastCompleteSnapshot()&&
+                complete->physical&&complete->physical->tick==trace.ticks&&complete->physical->actors.size()==3,
+                "scheduler exposes only last complete immutable actor snapshot");
+            for(const auto& id:motion.ActorIds()){
+                const auto* row=complete->physical->Find(id);
+                Need(row&&row->pose==motion.Find(id)->display_pose&&row->raw_cloth&&
+                    *row->raw_cloth==motion.Find(id)->display_cloth&&row->live_cloth_steps==trace.ticks*2&&
+                    complete->inputs.Find(id)&&complete->inputs.Find(id)->feet==frame->inputs.Find(id)->feet,
+                    "scheduler actual complete held/model-space snapshot row");
+            }
+            if(!retained){retained=complete;for(const auto& row:complete->physical->actors)retained_poses.emplace(row.receipt.id,row.pose);}
+            else for(const auto& row:retained->physical->actors)Need(row.pose==retained_poses.at(row.receipt.id),"older scheduler snapshot remains exact");
             trace.feet.push_back(frame->inputs.Find("primary")->feet);
             for(const auto& id:motion.ActorIds())trace.owner_feet[trace.ticks][id]=frame->inputs.Find(id)->feet;
             for(const auto& id:motion.ActorIds()){
@@ -139,6 +154,9 @@ Run Scenario(const NativeProject& source,const NativeProject& signed_bricks,bool
     Need(!scheduler.Advance(4.*dt,false,false,error).ok&&scheduler.Poisoned()&&physics.SimulationTick()==prev&&scheduler.LastFrame()->tick==prev&&
         trace.final_pose==motion.Find("primary")->display_pose&&trace.final_cloth==motion.Find("primary")->display_cloth,
         "invalidated tick poisons; no additional ticks or altered prior publication");
+    Need(scheduler.LastCompleteSnapshot()->physical->tick==prev&&scheduler.LastCompleteSnapshot()==coordinator.LastCompleteSnapshot(),
+        "checkpoint poison cannot publish new immutable snapshot");
+    for(const auto& row:retained->physical->actors)Need(row.pose==retained_poses.at(row.receipt.id),"first retained actual frame unchanged after scheduler poison");
     Need(!scheduler.Advance(dt,false,false,error).ok&&physics.SimulationTick()==prev,"no retry after poison");
     return trace;
 }
