@@ -64,6 +64,9 @@ public:
     void AddCollisionProbe();
     bool ProbeReachedFloor() const;
     bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);
+    // Exact actual Jolt transform comparison (not an occludable scene ray).
+    // Read-only ownership witness for the explicit world publication bridge.
+    bool DoorPoseMatches(const DoorPose& pose,std::size_t door)const;
     bool AddPlayer(const SceneGeometry& geometry, const std::array<float, 3>& spawn);
     // Default shipping admission remains one routed capsule. A caller may
     // explicitly opt in to a bounded multi-route physics session before any

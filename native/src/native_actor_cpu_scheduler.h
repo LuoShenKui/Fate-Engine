@@ -1,6 +1,7 @@
 #pragma once
 #include "native_actor_cpu_frame_coordinator.h"
 #include "world_kernel.h"
+#include "native_cpu_scene_presentation.h"
 
 // Explicit single-thread CPU bridge, not native session or signed multi-actor
 // admission. Project/physics/coordinator are exclusive borrowed owners and
@@ -14,6 +15,7 @@ public:
     struct TickEvents {
         std::uint64_t tick{};
         nlohmann::json edges,actions; // exact Rust replies for this committed tick
+        std::shared_ptr<const NativeCpuScenePresentation> scene; // full actual tick, even when render skips
     };
     struct UpdateResult {
         bool ok{};
@@ -37,8 +39,12 @@ public:
     const std::optional<NativeActorCpuFrameCoordinator::FrameReceipt>& LastFrame()const{return last_;}
     std::shared_ptr<const NativeActorCpuFrameCoordinator::PresentationSnapshot> LastCompleteSnapshot()const
     {return last_?last_->snapshot:nullptr;}
+    // Tick zero has a verified world table but no actor scene frame.
+    std::shared_ptr<const NativeDoorTriggerWorldTable> InitialWorldTable()const{return initial_world_;}
+    std::shared_ptr<const NativeCpuScenePresentation> LastCompleteScene()const{return scene_;}
 private:
     bool Sample(const std::array<float,3>& feet,unsigned sample,TickEvents& events);
+    std::shared_ptr<const NativeDoorTriggerWorldTable> ReadWorldTable(const TickEvents* events);
     const NativeProject& project_;
     PhysicsWorld& physics_;
     NativeActorCpuFrameCoordinator& coordinator_;
@@ -49,4 +55,7 @@ private:
     double debt_{};
     std::uint64_t actor_revision_{};
     std::optional<NativeActorCpuFrameCoordinator::FrameReceipt> last_;
+    std::shared_ptr<const NativeDoorTriggerWorldTable> initial_world_;
+    std::shared_ptr<const NativeCpuScenePresentation> scene_;
+    nlohmann::json initial_trigger_configs_;
 };

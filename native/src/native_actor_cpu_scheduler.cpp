@@ -8,6 +8,25 @@
 namespace {
 using nlohmann::json;
 bool Fail(std::string& error,const char* reason){error=reason;return false;}
+bool ReadDoorState(const json& state,NativeDoorTriggerWorldTable::Door& row)
+{
+    if(!state.is_object()||state.size()!=5)return false;
+    for(const auto* k:{"enabled","locked","open","has_collision","has_trigger"})if(!state.at(k).is_boolean())return false;
+    row.enabled=state.at("enabled").get<bool>();row.locked=state.at("locked").get<bool>();row.open=state.at("open").get<bool>();
+    row.has_collision=state.at("has_collision").get<bool>();row.has_trigger=state.at("has_trigger").get<bool>();
+    // This physical profile owns ordinary colliders only; disabled or
+    // collisionless states must not be silently represented as physical.
+    if(!row.enabled||!row.has_collision||!row.has_trigger||(row.locked&&row.open))return false;
+    const auto pose=PoseFromDoorHinge(row.hinge,!row.locked&&row.open);
+    row.center=pose.center;row.yaw=pose.yaw;return true;
+}
+bool ReadTriggerState(const json& state,NativeDoorTriggerWorldTable::Trigger& row)
+{
+    if(!state.is_object()||state.size()!=3)return false;
+    for(const auto* k:{"enabled","occupied","has_bounds"})if(!state.at(k).is_boolean())return false;
+    row.enabled=state.at("enabled").get<bool>();row.occupied=state.at("occupied").get<bool>();row.has_bounds=state.at("has_bounds").get<bool>();
+    return row.has_bounds&&(row.enabled||!row.occupied);
+}
 }
 
 bool NativeActorCpuScheduler::Initialize(std::string& error)
@@ -18,7 +37,12 @@ bool NativeActorCpuScheduler::Initialize(std::string& error)
     std::vector<const ProjectBrick*> doors;
     std::map<std::string,const NativeTriggerZone*> triggers;
     std::set<std::string> ids;
+    // Same bounded ordinary Door/Trigger profile only. No silently dropped
+    // different Brick state; no claim to a general mutable world simulator.
+    if(project_.bricks.size()>128U)return Fail(error,"Scheduler bounded Door/Trigger table capacity.");
     for(const auto& brick:project_.bricks){
+        if(brick.locked.has_value()==brick.trigger_zone.has_value())
+            return Fail(error,"Scheduler requires one supported Door or Trigger per Recipe Brick.");
         if(brick.door_audio)return Fail(error,"Scheduler CPU profile does not support configured Door audio.");
         if(brick.locked.has_value()){
             if(!brick.door_instance_id.empty()&&!ids.insert(brick.door_instance_id).second)
@@ -34,6 +58,7 @@ bool NativeActorCpuScheduler::Initialize(std::string& error)
             triggers.emplace(z.instance_id,&z);
         }
     }
+    if(doors.size()>64U||triggers.size()>64U)return Fail(error,"Scheduler bounded Door/Trigger row capacity.");
     bool actions=false;
     for(const auto& [id,zone]:triggers)for(const auto* target:{&zone->enter_door,&zone->leave_door}){
         if(target->empty())continue;
@@ -46,13 +71,89 @@ bool NativeActorCpuScheduler::Initialize(std::string& error)
     poisoned_=true;
     try{
         if(!kernel_.Start(project_))return Fail(error,"Scheduler Rust world start failed.");
-        for(std::size_t i=0;i<doors.size();++i)
-            if(!physics_.SetDoorPose(PoseFromDoorHinge(doors[i]->position,false),i))
-                return Fail(error,"Scheduler initial Door collider failed.");
         doors_=std::move(doors);triggers_=std::move(triggers);has_actions_=actions;
+        auto initial=ReadWorldTable(nullptr);
+        if(!initial)return Fail(error,"Scheduler actual initial Rust world table invalid.");
+        for(const auto& door:initial->doors)
+            if(!physics_.SetDoorPose({door.center,door.yaw},door.door_index)||!physics_.DoorPoseMatches({door.center,door.yaw},door.door_index))
+                return Fail(error,"Scheduler initial authoritative Door collider failed.");
+        initial_world_=std::move(initial);
         actor_revision_=physics_.ActorSnapshotRevision();
         initialized_=true;poisoned_=false;error.clear();return true;
     }catch(const std::exception& ex){error=ex.what();return false;}
+}
+
+std::shared_ptr<const NativeDoorTriggerWorldTable> NativeActorCpuScheduler::ReadWorldTable(const TickEvents* events)
+{
+    // Read actual complete Rust state once at init and each supported fixed
+    // tick, not an inferred state assembled only from potentially missing
+    // edges. Compare against previous complete table + exact event receipts
+    // to ensure intermediate ordered actions/colliders agree with final state.
+    const auto reply=kernel_.Request({{"op","snapshot"}});
+    if(!reply.value("ok",false)||!reply.at("snapshot").is_object())return {};
+    const auto& s=reply.at("snapshot");
+    const unsigned expected_version=triggers_.empty()?1U:has_actions_?3U:2U;
+    if(s.size()!=(triggers_.empty()?3U:4U)||!s.at("version").is_number_integer()||
+        s.at("version")!=expected_version||s.at("recipe")!=project_.recipe_id||
+        !s.at("doors").is_array()||s.at("doors").size()!=doors_.size()||
+        (!triggers_.empty()&&(!s.at("trigger_zones").is_array()||s.at("trigger_zones").size()!=triggers_.size())))return {};
+    auto table=std::make_shared<NativeDoorTriggerWorldTable>();
+    table->recipe_id=project_.recipe_id;table->recipe_sha256=project_.recipe_sha256;
+    table->scene_runtime_sha256=project_.scene_runtime_sha256;table->rust_version=expected_version;
+    table->doors.reserve(doors_.size());table->triggers.reserve(triggers_.size());
+    json configs=json::array();std::size_t d=0,z=0;
+    for(std::size_t i=0;i<project_.bricks.size();++i){
+        const auto& brick=project_.bricks[i];
+        if(brick.locked.has_value()){
+            if(d>=doors_.size()||doors_[d]!=&brick)return {};
+            NativeDoorTriggerWorldTable::Door row;row.recipe_index=i;row.door_index=d;
+            row.id=brick.door_instance_id;row.hinge=brick.position;
+            if(!ReadDoorState(s.at("doors").at(d),row))return {};
+            if(!events&&(row.locked!=*brick.locked||row.open))return {};
+            table->doors.push_back(std::move(row));++d;
+        }else if(brick.trigger_zone){
+            const auto& authored=*brick.trigger_zone;
+            if(z>=triggers_.size()||!triggers_.contains(authored.instance_id)||triggers_.at(authored.instance_id)!=&authored)return {};
+            const auto& node=s.at("trigger_zones").at(z++);
+            if(!node.is_object()||node.size()!=2)return {};
+            const auto& config=node.at("config");
+            // WorldKernel::Start already validates exact authored links.
+            // Retain actual configuration and compare full bytes-as-JSON
+            // across all future reads, not just occupancy.
+            if(config.at("id")!=authored.instance_id||config.at("enabled")!=authored.enabled||
+                config.at("center").get<std::array<float,3>>()!=brick.position||
+                config.at("half_extents").get<std::array<float,3>>()!=authored.half_extents)return {};
+            configs.push_back(config);
+            NativeDoorTriggerWorldTable::Trigger row;
+            row.recipe_index=i;row.id=authored.instance_id;row.enter_door=authored.enter_door;row.leave_door=authored.leave_door;
+            row.center=brick.position;row.half_extents=authored.half_extents;
+            if(!ReadTriggerState(node.at("state"),row)||(!events&&(row.enabled!=authored.enabled||row.occupied)))return {};
+            table->triggers.push_back(std::move(row));
+        }else return {};
+    }
+    if(d!=doors_.size()||z!=triggers_.size())return {};
+    if(!events){initial_trigger_configs_=std::move(configs);return table;}
+    const auto prior=scene_?scene_->world:initial_world_;
+    if(!prior||configs!=initial_trigger_configs_)return {};
+    NativeDoorTriggerWorldTable expected=*prior;
+    for(const auto& edge:events->edges){
+        const auto id=edge.at("id").get<std::string>();
+        const auto it=std::ranges::find(expected.triggers,id,&NativeDoorTriggerWorldTable::Trigger::id);
+        const bool occupied=edge.at("occupied").get<bool>();
+        if(it==expected.triggers.end()||it->occupied==occupied||!it->enabled)return {};
+        it->occupied=occupied;
+    }
+    for(const auto& action:events->actions){
+        const auto i=action.at("door").get<std::size_t>();
+        if(i>=expected.doors.size()||expected.doors[i].id!=action.at("target")||
+            !ReadDoorState(action.at("state"),expected.doors[i]))return {};
+    }
+    // Layout, final actual Rust state and all world presentation values
+    // must match exactly. An omitted edge or action cannot be published.
+    if(expected!=*table||!std::ranges::all_of(table->doors,[&](const auto& door){
+        return physics_.DoorPoseMatches({door.center,door.yaw},door.door_index);
+    }))return {};
+    return table;
 }
 
 bool NativeActorCpuScheduler::Sample(const std::array<float,3>& feet,unsigned sample,TickEvents& events)
@@ -108,10 +209,18 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
     if(!initialized_||poisoned_){error="Scheduler uninitialized or poisoned.";return result;}
     if(!std::isfinite(seconds)||seconds<0.||hitstop){error="Invalid delta or unsupported hitstop.";return result;}
     const auto published=last_?last_->tick:0;
-    if(coordinator_.Poisoned()||coordinator_.PublishedTick()!=published||physics_.SimulationTick()!=published||
+    if(!initial_world_||bool(scene_)!=bool(published)||(scene_&&(scene_->tick!=published||
+        scene_->actors!=last_->snapshot->physical))||
+        coordinator_.Poisoned()||coordinator_.PublishedTick()!=published||physics_.SimulationTick()!=published||
         !physics_.HasExclusiveFixedTickBoundary()||(published&&physics_.CompletedPresentationTick()!=published)||
         physics_.DoorCount()!=doors_.size()||physics_.ActorSnapshotRevision()!=actor_revision_){
         poisoned_=true;error="Exclusive owner changed or completed actor tick invalidated.";return result;
+    }
+    const auto& prior_world=scene_?scene_->world:initial_world_;
+    if(!prior_world||!std::ranges::all_of(prior_world->doors,[&](const auto& door){
+        return physics_.DoorPoseMatches({door.center,door.yaw},door.door_index);
+    })){
+        poisoned_=true;error="Actual Jolt Door collider changed outside scheduler ownership.";return result;
     }
     if(paused){result.ok=true;error.clear();return result;}
     try{
@@ -120,7 +229,7 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
         const auto steps=std::min(4U,static_cast<unsigned>(debt_));
         for(unsigned i=0;i<steps;++i){
             poisoned_=true;
-            TickEvents events{physics_.SimulationTick()+1,json::array(),json::array()};
+            TickEvents events{physics_.SimulationTick()+1,json::array(),json::array(),{}};
             PhysicsWorld::PlayerTickAction action;
             if(!triggers_.empty())action=[&](const auto& feet,unsigned sample){
                 try{return Sample(feet,sample,events);}catch(const std::exception&){return false;}
@@ -128,12 +237,24 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
             if(!physics_.AdvanceOneFixedPresentationTick(action)){
                 error="Scheduler fixed physical/Rust tick failed; rebuild session.";return result;
             }
+            // Build/validate complete world and allocate combined scene
+            // publication before mutating any coordinator display state.
+            auto table=ReadWorldTable(&events);
+            if(!table){error="Scheduler actual Rust world snapshot inconsistent with completed tick.";return result;}
+            auto candidate=std::shared_ptr<NativeCpuScenePresentation>(new NativeCpuScenePresentation);
+            candidate->tick=events.tick;candidate->world=std::move(table);
             auto frame=coordinator_.Advance(error);
             if(!frame)return result;
+            if(!frame->snapshot||!frame->snapshot->physical||frame->snapshot->physical->tick!=events.tick||
+                (scene_&&frame->snapshot->physical->owners!=scene_->actors->owners)){
+                error="Scheduler actual complete actor epoch/tick mismatch.";return result;
+            }
+            candidate->actors=frame->snapshot->physical;
+            events.scene=std::move(candidate);
             // Complete frame receipt and ordered events only after every
             // owner succeeded. Earlier ticks are not rolled back if later
             // live simulation fails. Never retry a partly consumed tick.
-            last_.swap(frame);
+            last_.swap(frame);scene_=events.scene;
             result.completed.push_back(std::move(events));
             debt_-=1.;poisoned_=false;
         }

@@ -185,6 +185,16 @@ bool PhysicsWorld::ProbeReachedFloor() const
     return height >= 0.45F && height <= 0.55F;
 }
 
+bool PhysicsWorld::DoorPoseMatches(const DoorPose& pose,std::size_t door)const
+{
+    if(door>=doors_.size()||!std::isfinite(pose.yaw)||
+        !std::ranges::all_of(pose.center,[](float v){return std::isfinite(v);}))return false;
+    JPH::RVec3 position;JPH::Quat rotation;
+    system_.GetBodyInterface().GetPositionAndRotation(doors_[door],position,rotation);
+    return position==JPH::RVec3(pose.center[0],pose.center[1],pose.center[2])&&
+        rotation==JPH::Quat::sRotation(JPH::Vec3::sAxisY(),pose.yaw);
+}
+
 bool PhysicsWorld::SetDoorPose(const DoorPose& pose, std::size_t door)
 {
     auto& bodies = system_.GetBodyInterface();
