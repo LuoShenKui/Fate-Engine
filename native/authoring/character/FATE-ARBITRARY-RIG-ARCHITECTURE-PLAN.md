@@ -34,3 +34,30 @@ B. 添加小版本化 RigDescriptor/SemanticBinding 数据合同（signed manife
 C. 真实通用 DCC rig handoff：不走 rigid-head binder。新明确 mesh/skin/rig descriptor和导出校验；Blender骨架rest/hierarchy/skin indices、4 weights、UV0/morph exact；DCC controls仅作者可编辑，输出deform骨且烘焙，确保不存在未导出的driver/constraint依赖。单独审核签名、实际 native Ozz & skin。
 D. feature逐项扩展（每项用不同实际fixture+negative）：N支撑点与四足gait/地面接触、腿joint数及共用骨盆约束；tail linear spring from native-owned data并保持protected contact；wing branch及flight controller separate、animation branch owner；蛇形spine曲线/多接触点与独立controller；多臂独立IK/攻击动画层与武器socket，再做明确motion retarget。不能把“支持任意骨树”宣传成“已拥有四足/飞行/蛇形动力学”。
 E. 美术：实际艺术输入另行制作，每类生物形态合理=眼/手/翼/尾应承重与关节可变形；原生可编辑艺术mesh与真正造型审查，然后才UV、绑定、姿态、物理/动画、native signing。
+
+## Runtime admission / capability dispatch 补充（9d19ee42 任意骨架源码探针之后）
+以下是实际接口审计及下一阶段合同设计，不是新增已实现功能。9d19ee42 的独立非人体 fixture 源码已提交；实际 CPU/GPU、签名 Project 冷启动与编辑尚须分别验收。
+
+### 保持签名协议分层
+- **Project v1**：保留原有字节/行为/验收。已有 scene-bound standalone clip 路径（`native/src/native_project.cpp::LoadCharacterBinding`，motion→`ReadNativeMotion`→`DecodeNativeMotionV1`）与 `native_session.cpp` 的 primary clip 分支是任意骨架探针的第一条实际路线。无需新引擎、无需人体骨名映射；controller 未绑定、不得宣称四足行走/飞行。注意 v1 主角色 placement 并非严格未知字段白名单，旧加载器可能忽略新字段；不能只往 v1 塞能力字段就宣称旧引擎会验证。旧 standalone additional actor 分支只能连续采样，loader 明确拒绝非路由 peer 的独立 cadence/springs/facial；不承诺这些组合。
+- **Project v2 humanoid-routed**：仍为独立只读审计合同。`native_project_v2_audit_detail.inc::V2Actor/V2Schema` 要求 player+恰好两 routed peers、每个独立签名 manifest/素材/Idle-Move-Air 和两三骨接触链；`AuditNativeProjectV2` 明确拒绝 garment、次级物理及未验证 locomotion。`native/stage_native_project.py::collect` 拒绝 v2；普通 `LoadNativeProject` 仍 RequireVersionOne。不扩大旧 profile 来装入异形生物。
+- 下一新审计 profile 建议 **rigged-scene-clip**（显式版本、独立严格字段/能力分支，暂不纳入普通 Runtime/Editor/Exporter），复用 V2Closure 实际被消费文件哈希/本地路径/大小上限/重复 JSON key 拒绝，不修改 humanoid-routed 的审计规则。待真实只读 capability audit、CPU pose/skin/持有时钟及实际图形通过后，才单独审核 admission；旧签名资产不要求新增 sidecar。
+
+### 每角色显式能力合同（建议 schema；未实现）
+新 profile actor 的 `rig_capabilities:{path,sha256}` 与已签名 character manifest 及 GLB closure 一起校验。sidecar 绑定：
+- `version:1`、`asset_sha256`、`rig_signature`（对 GLB 实际 nodes/parents/rest local/skin palette/inverse binds 的规范签名，算法须独立版本化测试）；稳定 asset-local opaque bone IDs→唯一实际 node 索引/名的明确映射；单位和 up/forward frame 为经验证的实际资产坐标约定，不自动旋转/重绑。
+- `modules` 显式分派：`pose:{kind:static|named-rotation-clip}`，`controller:{kind:none}`，`support:{kind:none}`，`secondary:{kind:none}`，`cloth:{kind:none}`。第一 profile 仅接受前两种 pose 路径与其余 none；兼容 profile 以后有自己的 controller/support 等 kind。可选 semantic attachment/group 只标识真实唯一 node，不能被误解释为现成 solver。未声明能力不可用，声明但不支持/不合法立即拒绝；不得静默落入人体控制器或忽略新模块。
+- 验证器在初始化任何 Ozz/Jolt/GPU 资源之前检查 exact source/hash、完整图、角色绑定、能力依赖、独立 owner 的写入范围/交集；不能从骨名、骨数量或视觉形状猜测人体。实际 GLB hierarchy/skin 是权威；sidecar 不能重定义父链或替代 inverse bind。未来逻辑控制器与 renderer/pose 更改分离；明确授权保存格式，旧 checkpoint 不恢复未描述的异形动力学状态。
+
+### 真正阻塞接口与独立验收
+| 能力 | 当前实证边界（源码路径均相对 native/src） | 独立正/负条件及何时启用 |
+|---|---|---|
+| Scene skeleton/clip | native_motion_json.h validates unique named rotation track, finite unit quaternion/float32 strictly increasing times, ≤240 keys, ≤120s; native_character_motion.cpp:InitializeClips actual forest, applies bind T/S; current v1 decoder is not a strict arbitrary-channel/unknown-field validator | 复用当前非人体真实资产（四臂+尾翼，无人形命名），逐枝手算模型矩阵与 indexed CPU skin，真实 GPU/360/曝光及 stage/relocate；branch isolation、无效名字/循环/非有限 bind、1025+ Ozz nodes 不通过；新 profile 对未知 T/S channel、错 rig/GLB/hash 直接拒绝，不扩大 v1。 |
+| 地面/其他移动 | player_dimensions.h 固定 half height .85m/radius .28m，physics_world.cpp::MakeCapsule/AddPlayer/AddNavigator；navigation_mesh.cpp 的 Recast height 1.8m/radius .3m + walkable slope，不是按任意骨架外形生成 | 四足先明确签名 collider/agent profile 和地面可走区域、真实 Jolt 实测位移/碰撞/停止；飞行、游泳、蛇形另有 controller 和碰撞/导航验收。未实现能力禁止 player/route，不拿人形 capsule 代替。 |
+| 多接触/IK | native_project.h 坚持 array<SupportSkinChain,2>；native_project.cpp walk_support/VerifyNativeRoutedActorSupport 两条 left/right、3 direct nodes、两 sole markers；native_support_skin.cpp::Bind、native_routed_support_presentation.h::Bind 保留现双足求解 | N 个 contact ID/phase/geometry 与独立接触 ownership；四足实际至少双/三/四点接触交替、无重叠写入、逐点接触/滑移与现有物理上限；禁止 N=4 偷截成两腿、共享骨写入无规则或伪造地面。新 gait 有明确材料点、实际姿态/表面轨迹，旧3mm core/12mm edge/3mm vertical 门不降低。 |
+| 尾、翼等次级物理 | native_character_spring_pose.cpp::Bind 需要实际 VRM0、disjoint nonbranching linear chain、无 custom center、colliders 不可在已模拟节点；native_project.cpp 验证 explicit roots | 线性尾可作为既有 solver 的独立审查输入（真实碰撞/时间域/pose ownership）；分叉翼、羽毛、缠绕要独立拓扑约束、碰撞体和求解器验收。branch overlap/own collider conflict 拒绝，不自动假发链。 |
+| Cloth 与身体碰撞 | native_project.cpp garment_contact schema 精确 masked Skin slot/waist/pelvis/two thigh segments；native_character_cloth.cpp::Initialize 固定两 bind axes、.06m thigh radius、waist/cage/body mesh；底层 Jolt span API 不等于任意 cloth 绑定已支持 | 非人形衣饰、翼膜等先签名实际 body patches/collision primitive/cloth pin & mapping、明确 owner，实际120Hz raw cage/skin contact + 最终呈现 surface 验收；无证明/错 body/不支持 garment profile 拒绝，不解释为旧裙摆。 |
+| CPU scheduler / 世界持久化 | native_actor_cpu_frame_coordinator.cpp::ValidateBindings 必须 legacy grounded locomotion + two-foot support + one physical cloth，native_actor_cpu_scheduler 依赖该 coordinator；WorldKernel Save/Load 当前是 Door/Trigger+player checkpoint，不含任意角色动画/solver state | 不允许异形静态/clip actor 冒充物理 owner。以后调度明确 animation-only 与 physical owner 的独立时钟、每 ID 完整发布、失败 poison，真实新 controller+physics/cloth gate；未实现持久化前明确拒绝保存该新动态 layout。 |
+| NPR / Creator authoring | character_gpu.cpp generic indexed SkinPosition/pose；原版 gait/IK/arm scale/eye/face/Creator Cook 与 QA 仍有 Fate_Head/Fate_Foot/J_Bip/38骨固定规则 | Generic role 材质/轮廓/阴影可实际验证任意 mesh，但不能启用原版专用 gaze/face/shape retarget。模板自身美术未批准不当作引擎能力。UI 用已验证 capability 明确显示 unavailable，asset/Project export 需 closure 完整；旧原版 gates 不改。 |
+
+首个可落地代码切片：完成现有9d19ee42探针真实构建与实际数学/skin proof；然后把同一技术 fixture 作为 v1 standalone scene clip 的真实 native Project/SDL/Vulkan/relocated player 端到端验收。若失败修正实际 generic clip dispatch，不造第二套动画器、不用假回调。其后才实现新只读 capability descriptor/profile，先阻断不受支持组合。仅在 N-contact/controller/secondary/cloth 实际专项完成时加入对应新 kind；不能用重复多肢旋转 demo 代替这些真实架构扩展。
