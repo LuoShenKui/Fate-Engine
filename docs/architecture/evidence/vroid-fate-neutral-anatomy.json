@@ -1,0 +1,3264 @@
+{
+  "all_input_hashes_unchanged": true,
+  "art_accepted": false,
+  "blender_version": "4.3.2",
+  "fate": {
+    "all_skins_same_joint_palette": true,
+    "asset_generator": "Khronos glTF Blender I/O v4.3.47",
+    "asset_sha256": "2a9d1838b8269bb9aa8ef33181e9fa2e9188e13033ddbe27732466512bde94b2",
+    "blender_armatures": [
+      {
+        "bones": 38,
+        "object": "Fate_HeadRig_v01"
+      }
+    ],
+    "blender_importer_helper_meshes_excluded": [
+      "Icosphere"
+    ],
+    "blender_meshes": [
+      {
+        "materials": [
+          {
+            "name": "Fate_BaseBody_Neutral",
+            "polygons": 5924,
+            "used_raw_vertices": 7706
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            1.0248680114746094,
+            0.21386326849460602,
+            1.409000052139163
+          ],
+          "max_m": [
+            0.5124340057373047,
+            0.08900000154972076,
+            1.4290000200271606
+          ],
+          "min_m": [
+            -0.5124340057373047,
+            -0.12486326694488525,
+            0.019999967887997627
+          ]
+        },
+        "object": "Fate_BaseBody_v01",
+        "polygons": 5924,
+        "rest_evaluated_max_delta_m": 1.3838839248572819e-07,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 7706
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Brow",
+            "polygons": 36,
+            "used_raw_vertices": 38
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.052136342972517014,
+            0.016682986170053482,
+            0.007996082305908203
+          ],
+          "max_m": [
+            0.07305950671434402,
+            -0.05369178578257561,
+            1.5822582244873047
+          ],
+          "min_m": [
+            0.02092316374182701,
+            -0.07037477195262909,
+            1.5742621421813965
+          ]
+        },
+        "object": "Fate_Brow_L",
+        "polygons": 36,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 38
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Brow",
+            "polygons": 36,
+            "used_raw_vertices": 38
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.052136342972517014,
+            0.016682986170053482,
+            0.007996082305908203
+          ],
+          "max_m": [
+            -0.02092316374182701,
+            -0.05369178578257561,
+            1.5822582244873047
+          ],
+          "min_m": [
+            -0.07305950671434402,
+            -0.07037477195262909,
+            1.5742621421813965
+          ]
+        },
+        "object": "Fate_Brow_R",
+        "polygons": 36,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 38
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Mouth_Ink",
+            "polygons": 32,
+            "used_raw_vertices": 34
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.0038834884762763977,
+            0.0040000000153668225,
+            0.020148396492004395
+          ],
+          "max_m": [
+            0.09472499787807465,
+            0.003700000001117587,
+            1.547324299812317
+          ],
+          "min_m": [
+            0.09084150940179825,
+            -0.0003000000142492354,
+            1.5271759033203125
+          ]
+        },
+        "object": "Fate_Ear_Fold_L",
+        "polygons": 32,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 34
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Mouth_Ink",
+            "polygons": 32,
+            "used_raw_vertices": 34
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.0038834884762763977,
+            0.0040000000153668225,
+            0.020148396492004395
+          ],
+          "max_m": [
+            -0.09084150940179825,
+            0.003700000001117587,
+            1.547324299812317
+          ],
+          "min_m": [
+            -0.09472499787807465,
+            -0.0003000000142492354,
+            1.5271759033203125
+          ]
+        },
+        "object": "Fate_Ear_Fold_R",
+        "polygons": 32,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 34
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Neck_Skin",
+            "polygons": 120,
+            "used_raw_vertices": 73
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.024000003933906555,
+            0.017007727175951004,
+            0.05000007152557373
+          ],
+          "max_m": [
+            0.09700000286102295,
+            0.01250386331230402,
+            1.5646251440048218
+          ],
+          "min_m": [
+            0.0729999989271164,
+            -0.004503863863646984,
+            1.514625072479248
+          ]
+        },
+        "object": "Fate_Ear_L",
+        "polygons": 120,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 73
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Neck_Skin",
+            "polygons": 120,
+            "used_raw_vertices": 73
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.024000003933906555,
+            0.017007727175951004,
+            0.05000007152557373
+          ],
+          "max_m": [
+            -0.0729999989271164,
+            0.01250386331230402,
+            1.5646251440048218
+          ],
+          "min_m": [
+            -0.09700000286102295,
+            -0.004503863863646984,
+            1.514625072479248
+          ]
+        },
+        "object": "Fate_Ear_R",
+        "polygons": 120,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 73
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Eye_Surface",
+            "polygons": 130,
+            "used_raw_vertices": 79
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.05900000035762787,
+            0.019265346229076385,
+            0.028160452842712402
+          ],
+          "max_m": [
+            0.07349999994039536,
+            -0.04974104464054108,
+            1.5659576654434204
+          ],
+          "min_m": [
+            0.014499999582767487,
+            -0.06900639086961746,
+            1.537797212600708
+          ]
+        },
+        "object": "Fate_Eye_Surface_L",
+        "polygons": 130,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 79
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Eye_Surface",
+            "polygons": 130,
+            "used_raw_vertices": 79
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.05900000035762787,
+            0.019265346229076385,
+            0.028160452842712402
+          ],
+          "max_m": [
+            -0.014499999582767487,
+            -0.04974104464054108,
+            1.5659576654434204
+          ],
+          "min_m": [
+            -0.07349999994039536,
+            -0.06900639086961746,
+            1.537797212600708
+          ]
+        },
+        "object": "Fate_Eye_Surface_R",
+        "polygons": 130,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 79
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Hair_Cap_Painted",
+            "polygons": 1216,
+            "used_raw_vertices": 641
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.1938679963350296,
+            0.16233950853347778,
+            0.17550015449523926
+          ],
+          "max_m": [
+            0.0969339981675148,
+            0.0864391103386879,
+            1.6690001487731934
+          ],
+          "min_m": [
+            -0.0969339981675148,
+            -0.07590039819478989,
+            1.493499994277954
+          ]
+        },
+        "object": "Fate_Hair_Cap_Original",
+        "polygons": 1216,
+        "rest_evaluated_max_delta_m": 9.347519575083719e-23,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 641
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Head_Skin",
+            "polygons": 4952,
+            "used_raw_vertices": 2502
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.18199999630451202,
+            0.1635516881942749,
+            0.22800004482269287
+          ],
+          "max_m": [
+            0.09099999815225601,
+            0.08100000023841858,
+            1.6600000858306885
+          ],
+          "min_m": [
+            -0.09099999815225601,
+            -0.08255168795585632,
+            1.4320000410079956
+          ]
+        },
+        "object": "Fate_Head_Base_v01",
+        "polygons": 4952,
+        "rest_evaluated_max_delta_m": 9.347519575083719e-23,
+        "shape_key_count": 1,
+        "shape_keys": [
+          {
+            "affected_vertices_gt_1um": 188,
+            "max_local_delta_m": 0.004129508102118879,
+            "name": "FATE_EXP_Smile"
+          }
+        ],
+        "vertices": 2502
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Eyelid_Ink",
+            "polygons": 48,
+            "used_raw_vertices": 50
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.05922982096672058,
+            0.019265349954366684,
+            0.016269803047180176
+          ],
+          "max_m": [
+            0.07361585646867752,
+            -0.050941046327352524,
+            1.5536284446716309
+          ],
+          "min_m": [
+            0.01438603550195694,
+            -0.07020639628171921,
+            1.5373586416244507
+          ]
+        },
+        "object": "Fate_LowerLid_L",
+        "polygons": 48,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 1,
+        "shape_keys": [
+          {
+            "affected_vertices_gt_1um": 50,
+            "max_local_delta_m": 0.009606751517100356,
+            "name": "FATE_EXP_Blink"
+          }
+        ],
+        "vertices": 50
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Eyelid_Ink",
+            "polygons": 48,
+            "used_raw_vertices": 50
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.05922982096672058,
+            0.019265349954366684,
+            0.016269803047180176
+          ],
+          "max_m": [
+            -0.01438603550195694,
+            -0.050941046327352524,
+            1.5536284446716309
+          ],
+          "min_m": [
+            -0.07361585646867752,
+            -0.07020639628171921,
+            1.5373586416244507
+          ]
+        },
+        "object": "Fate_LowerLid_R",
+        "polygons": 48,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 1,
+        "shape_keys": [
+          {
+            "affected_vertices_gt_1um": 50,
+            "max_local_delta_m": 0.009606751517100356,
+            "name": "FATE_EXP_Blink"
+          }
+        ],
+        "vertices": 50
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Mouth_Ink",
+            "polygons": 48,
+            "used_raw_vertices": 50
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.038210202008485794,
+            0.0024915337562561035,
+            0.0041610002517700195
+          ],
+          "max_m": [
+            0.019105101004242897,
+            -0.06748658418655396,
+            1.488935947418213
+          ],
+          "min_m": [
+            -0.019105101004242897,
+            -0.06997811794281006,
+            1.4847749471664429
+          ]
+        },
+        "object": "Fate_MouthLine",
+        "polygons": 48,
+        "rest_evaluated_max_delta_m": 9.347519575083719e-23,
+        "shape_key_count": 1,
+        "shape_keys": [
+          {
+            "affected_vertices_gt_1um": 50,
+            "max_local_delta_m": 0.004361768896950188,
+            "name": "FATE_EXP_Smile"
+          }
+        ],
+        "vertices": 50
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Neck_Skin",
+            "polygons": 192,
+            "used_raw_vertices": 128
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.07800000160932541,
+            0.06999999843537807,
+            0.10000002384185791
+          ],
+          "max_m": [
+            0.039000000804662704,
+            0.04699999839067459,
+            1.4520000219345093
+          ],
+          "min_m": [
+            -0.039000000804662704,
+            -0.023000000044703484,
+            1.3519999980926514
+          ]
+        },
+        "object": "Fate_Neck_Interface_v01",
+        "polygons": 192,
+        "rest_evaluated_max_delta_m": 2.285258098310715e-23,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 128
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Mouth_Ink",
+            "polygons": 24,
+            "used_raw_vertices": 26
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.013178559951484203,
+            0.003220580518245697,
+            0.002681255340576172
+          ],
+          "max_m": [
+            0.006589279975742102,
+            -0.07975198328495026,
+            1.5158250331878662
+          ],
+          "min_m": [
+            -0.006589279975742102,
+            -0.08297256380319595,
+            1.51314377784729
+          ]
+        },
+        "object": "Fate_NoseInterior",
+        "polygons": 24,
+        "rest_evaluated_max_delta_m": 9.347519575083719e-23,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 26
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Original_Bow_-1",
+            "polygons": 4,
+            "used_raw_vertices": 12
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.04299999866634607,
+            0.014423679560422897,
+            0.03000009059906006
+          ],
+          "max_m": [
+            -0.006000000052154064,
+            -0.054087985306978226,
+            1.371000051498413
+          ],
+          "min_m": [
+            -0.04899999871850014,
+            -0.06851166486740112,
+            1.340999960899353
+          ]
+        },
+        "object": "Fate_Original_Bow_-1",
+        "polygons": 4,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 12
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Original_Bow_1",
+            "polygons": 4,
+            "used_raw_vertices": 12
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.04299999866634607,
+            0.014513414353132248,
+            0.03000009059906006
+          ],
+          "max_m": [
+            0.04899999871850014,
+            -0.05402921512722969,
+            1.371000051498413
+          ],
+          "min_m": [
+            0.006000000052154064,
+            -0.06854262948036194,
+            1.340999960899353
+          ]
+        },
+        "object": "Fate_Original_Bow_1",
+        "polygons": 4,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 12
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Original_Bow_Knot",
+            "polygons": 2,
+            "used_raw_vertices": 6
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.019999999552965164,
+            0.006663233041763306,
+            0.01699995994567871
+          ],
+          "max_m": [
+            0.009999999776482582,
+            -0.0631282776594162,
+            1.3609999418258667
+          ],
+          "min_m": [
+            -0.009999999776482582,
+            -0.0697915107011795,
+            1.343999981880188
+          ]
+        },
+        "object": "Fate_Original_Bow_Knot",
+        "polygons": 2,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 6
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Original_Bow_Tail_-1",
+            "polygons": 2,
+            "used_raw_vertices": 6
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.022000000812113285,
+            0.013570040464401245,
+            0.04200005531311035
+          ],
+          "max_m": [
+            -0.004999999888241291,
+            -0.06473574787378311,
+            1.347000002861023
+          ],
+          "min_m": [
+            -0.027000000700354576,
+            -0.07830578833818436,
+            1.3049999475479126
+          ]
+        },
+        "object": "Fate_Original_Bow_Tail_-1",
+        "polygons": 2,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 6
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Original_Bow_Tail_1",
+            "polygons": 2,
+            "used_raw_vertices": 6
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.022000000812113285,
+            0.01354914903640747,
+            0.04200005531311035
+          ],
+          "max_m": [
+            0.027000000700354576,
+            -0.06476641446352005,
+            1.347000002861023
+          ],
+          "min_m": [
+            0.004999999888241291,
+            -0.07831556349992752,
+            1.3049999475479126
+          ]
+        },
+        "object": "Fate_Original_Bow_Tail_1",
+        "polygons": 2,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 6
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Original_Collar_-1",
+            "polygons": 2,
+            "used_raw_vertices": 6
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.0430000014603138,
+            0.03162366896867752,
+            0.06699991226196289
+          ],
+          "max_m": [
+            -0.008999999612569809,
+            -0.03246618062257767,
+            1.406999945640564
+          ],
+          "min_m": [
+            -0.052000001072883606,
+            -0.06408984959125519,
+            1.340000033378601
+          ]
+        },
+        "object": "Fate_Original_Collar_-1",
+        "polygons": 2,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 6
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Original_Collar_1",
+            "polygons": 2,
+            "used_raw_vertices": 6
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.0430000014603138,
+            0.032011695206165314,
+            0.06699991226196289
+          ],
+          "max_m": [
+            0.052000001072883606,
+            -0.032290078699588776,
+            1.406999945640564
+          ],
+          "min_m": [
+            0.008999999612569809,
+            -0.06430177390575409,
+            1.340000033378601
+          ]
+        },
+        "object": "Fate_Original_Collar_1",
+        "polygons": 2,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 6
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Original_Pleated_Skirt",
+            "polygons": 1120,
+            "used_raw_vertices": 2240
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.5556024312973022,
+            0.41144993901252747,
+            0.375
+          ],
+          "max_m": [
+            0.2778012156486511,
+            0.2087249755859375,
+            1.0149999856948853
+          ],
+          "min_m": [
+            -0.2778012156486511,
+            -0.20272496342658997,
+            0.6399999856948853
+          ]
+        },
+        "object": "Fate_Original_Pleated_Skirt",
+        "polygons": 1120,
+        "rest_evaluated_max_delta_m": 6.664042548340497e-08,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 2240
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Original_Tailored_Vest",
+            "polygons": 576,
+            "used_raw_vertices": 336
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.3440000116825104,
+            0.21800000220537186,
+            0.20500004291534424
+          ],
+          "max_m": [
+            0.1720000058412552,
+            0.1120000034570694,
+            1.225000023841858
+          ],
+          "min_m": [
+            -0.1720000058412552,
+            -0.10599999874830246,
+            1.0199999809265137
+          ]
+        },
+        "object": "Fate_Original_Tailored_Vest",
+        "polygons": 576,
+        "rest_evaluated_max_delta_m": 1.819797347616661e-23,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 336
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Eyelid_Ink",
+            "polygons": 48,
+            "used_raw_vertices": 50
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.06016377452760935,
+            0.019265349954366684,
+            0.02010524272918701
+          ],
+          "max_m": [
+            0.07407864928245544,
+            -0.050941046327352524,
+            1.5680468082427979
+          ],
+          "min_m": [
+            0.013914874754846096,
+            -0.07020639628171921,
+            1.5479415655136108
+          ]
+        },
+        "object": "Fate_UpperLid_L",
+        "polygons": 48,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 1,
+        "shape_keys": [
+          {
+            "affected_vertices_gt_1um": 50,
+            "max_local_delta_m": 0.017819928021874213,
+            "name": "FATE_EXP_Blink"
+          }
+        ],
+        "vertices": 50
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Eyelid_Ink",
+            "polygons": 48,
+            "used_raw_vertices": 50
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.06016377452760935,
+            0.019265349954366684,
+            0.02010524272918701
+          ],
+          "max_m": [
+            -0.013914874754846096,
+            -0.050941046327352524,
+            1.5680468082427979
+          ],
+          "min_m": [
+            -0.07407864928245544,
+            -0.07020639628171921,
+            1.5479415655136108
+          ]
+        },
+        "object": "Fate_UpperLid_R",
+        "polygons": 48,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 1,
+        "shape_keys": [
+          {
+            "affected_vertices_gt_1um": 50,
+            "max_local_delta_m": 0.017819928021874213,
+            "name": "FATE_EXP_Blink"
+          }
+        ],
+        "vertices": 50
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Head_Skin",
+            "polygons": 258,
+            "used_raw_vertices": 174
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.05900000035762787,
+            0.019265349954366684,
+            0.015777945518493652
+          ],
+          "max_m": [
+            0.07349999994039536,
+            -0.05039104446768761,
+            1.5535751581192017
+          ],
+          "min_m": [
+            0.014499999582767487,
+            -0.06965639442205429,
+            1.537797212600708
+          ]
+        },
+        "object": "Fate_EyelidSkin_Lower_L",
+        "polygons": 258,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 1,
+        "shape_keys": [
+          {
+            "affected_vertices_gt_1um": 129,
+            "max_local_delta_m": 0.008632533750930954,
+            "name": "FATE_EXP_Blink"
+          }
+        ],
+        "vertices": 174
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Head_Skin",
+            "polygons": 258,
+            "used_raw_vertices": 174
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.05900000035762787,
+            0.019265349954366684,
+            0.015777945518493652
+          ],
+          "max_m": [
+            -0.014499999582767487,
+            -0.05039104446768761,
+            1.5535751581192017
+          ],
+          "min_m": [
+            -0.07349999994039536,
+            -0.06965639442205429,
+            1.537797212600708
+          ]
+        },
+        "object": "Fate_EyelidSkin_Lower_R",
+        "polygons": 258,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 1,
+        "shape_keys": [
+          {
+            "affected_vertices_gt_1um": 129,
+            "max_local_delta_m": 0.008632533750930954,
+            "name": "FATE_EXP_Blink"
+          }
+        ],
+        "vertices": 174
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Head_Skin",
+            "polygons": 258,
+            "used_raw_vertices": 174
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.05900000035762787,
+            0.019265349954366684,
+            0.01778256893157959
+          ],
+          "max_m": [
+            0.07349999994039536,
+            -0.05039104446768761,
+            1.5659576654434204
+          ],
+          "min_m": [
+            0.014499999582767487,
+            -0.06965639442205429,
+            1.5481750965118408
+          ]
+        },
+        "object": "Fate_EyelidSkin_Upper_L",
+        "polygons": 258,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 1,
+        "shape_keys": [
+          {
+            "affected_vertices_gt_1um": 129,
+            "max_local_delta_m": 0.016029319913391342,
+            "name": "FATE_EXP_Blink"
+          }
+        ],
+        "vertices": 174
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Head_Skin",
+            "polygons": 258,
+            "used_raw_vertices": 174
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.05900000035762787,
+            0.019265349954366684,
+            0.01778256893157959
+          ],
+          "max_m": [
+            -0.014499999582767487,
+            -0.05039104446768761,
+            1.5659576654434204
+          ],
+          "min_m": [
+            -0.07349999994039536,
+            -0.06965639442205429,
+            1.5481750965118408
+          ]
+        },
+        "object": "Fate_EyelidSkin_Upper_R",
+        "polygons": 258,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 1,
+        "shape_keys": [
+          {
+            "affected_vertices_gt_1um": 129,
+            "max_local_delta_m": 0.016029319913391342,
+            "name": "FATE_EXP_Blink"
+          }
+        ],
+        "vertices": 174
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Hair_Base",
+            "polygons": 7104,
+            "used_raw_vertices": 3938
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.3122028708457947,
+            0.19897307455539703,
+            0.2713073492050171
+          ],
+          "max_m": [
+            0.15792055428028107,
+            0.12786972522735596,
+            1.6279534101486206
+          ],
+          "min_m": [
+            -0.1542823165655136,
+            -0.07110334932804108,
+            1.3566460609436035
+          ]
+        },
+        "object": "Fate_Hair_BackSideShell_Study",
+        "polygons": 7104,
+        "rest_evaluated_max_delta_m": 0.0,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 3938
+      },
+      {
+        "materials": [
+          {
+            "name": "Fate_Hair_Base",
+            "polygons": 2496,
+            "used_raw_vertices": 1252
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.16713999956846237,
+            0.04767075926065445,
+            0.09429872035980225
+          ],
+          "max_m": [
+            0.08487764745950699,
+            -0.04356362670660019,
+            1.6539586782455444
+          ],
+          "min_m": [
+            -0.08226235210895538,
+            -0.09123438596725464,
+            1.5596599578857422
+          ]
+        },
+        "object": "Fate_Hair_AsymmetricFringe_Study",
+        "polygons": 2496,
+        "rest_evaluated_max_delta_m": 9.347519575083719e-23,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 1252
+      }
+    ],
+    "bone_landmark_distances_m": {
+      "head__hips": 0.5500000715255741,
+      "head__neck": 0.09500002861022955,
+      "leftEye__rightEye": null,
+      "leftFoot__head": 1.3569150870473057,
+      "leftShoulder__rightShoulder": 0.31799986958503723,
+      "leftUpperArm__rightUpperArm": 0.31799986958503723
+    },
+    "bone_landmark_map": {
+      "head": "Fate_Head",
+      "hips": "Fate_Pelvis",
+      "leftEye": "Fate_Eye_L",
+      "leftFoot": "Fate_Foot.L",
+      "leftShoulder": "Fate_UpperArm.L",
+      "leftUpperArm": "Fate_UpperArm.L",
+      "neck": "Fate_Neck",
+      "rightEye": "Fate_Eye_R",
+      "rightFoot": "Fate_Foot.R",
+      "rightShoulder": "Fate_UpperArm.R",
+      "rightUpperArm": "Fate_UpperArm.R"
+    },
+    "raw_materials": [
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Hair_Base",
+        "primitives_using": 2
+      },
+      {
+        "alpha": "MASK",
+        "name": "Fate_BaseBody_Neutral",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Brow",
+        "primitives_using": 2
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Mouth_Ink",
+        "primitives_using": 4
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Neck_Skin",
+        "primitives_using": 3
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Eye_Surface",
+        "primitives_using": 2
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Hair_Cap_Painted",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Head_Skin",
+        "primitives_using": 5
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Eyelid_Ink",
+        "primitives_using": 4
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Original_Bow_-1",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Original_Bow_1",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Original_Bow_Knot",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Original_Bow_Tail_-1",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Original_Bow_Tail_1",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Original_Collar_-1",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Original_Collar_1",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Original_Pleated_Skirt",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "Fate_Original_Tailored_Vest",
+        "primitives_using": 1
+      }
+    ],
+    "raw_meshes": [
+      {
+        "declared_target_names": [],
+        "name": "Fate_BaseBody_v01",
+        "position_accessor_ids": [
+          414
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Brow_L",
+        "position_accessor_ids": [
+          340
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Brow_R",
+        "position_accessor_ids": [
+          342
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Ear_Fold_L",
+        "position_accessor_ids": [
+          344
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Ear_Fold_R",
+        "position_accessor_ids": [
+          346
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Ear_L",
+        "position_accessor_ids": [
+          348
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Ear_R",
+        "position_accessor_ids": [
+          350
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Eye_Surface_L",
+        "position_accessor_ids": [
+          352
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Eye_Surface_R",
+        "position_accessor_ids": [
+          355
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Hair_Cap_Original",
+        "position_accessor_ids": [
+          358
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [
+          "FATE_EXP_Smile"
+        ],
+        "name": "Fate_Head_Base_v01",
+        "position_accessor_ids": [
+          361
+        ],
+        "primitives": 1,
+        "target_counts": [
+          1
+        ]
+      },
+      {
+        "declared_target_names": [
+          "FATE_EXP_Blink"
+        ],
+        "name": "Fate_LowerLid_L",
+        "position_accessor_ids": [
+          364
+        ],
+        "primitives": 1,
+        "target_counts": [
+          1
+        ]
+      },
+      {
+        "declared_target_names": [
+          "FATE_EXP_Blink"
+        ],
+        "name": "Fate_LowerLid_R",
+        "position_accessor_ids": [
+          366
+        ],
+        "primitives": 1,
+        "target_counts": [
+          1
+        ]
+      },
+      {
+        "declared_target_names": [
+          "FATE_EXP_Smile"
+        ],
+        "name": "Fate_MouthLine",
+        "position_accessor_ids": [
+          368
+        ],
+        "primitives": 1,
+        "target_counts": [
+          1
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Neck_Interface_v01",
+        "position_accessor_ids": [
+          370
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_NoseInterior",
+        "position_accessor_ids": [
+          373
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Original_Bow_-1",
+        "position_accessor_ids": [
+          375
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Original_Bow_1",
+        "position_accessor_ids": [
+          377
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Original_Bow_Knot",
+        "position_accessor_ids": [
+          379
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Original_Bow_Tail_-1",
+        "position_accessor_ids": [
+          381
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Original_Bow_Tail_1",
+        "position_accessor_ids": [
+          383
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Original_Collar_-1",
+        "position_accessor_ids": [
+          385
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Original_Collar_1",
+        "position_accessor_ids": [
+          387
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Original_Pleated_Skirt",
+        "position_accessor_ids": [
+          414
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Original_Tailored_Vest",
+        "position_accessor_ids": [
+          389
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [
+          "FATE_EXP_Blink"
+        ],
+        "name": "Fate_UpperLid_L",
+        "position_accessor_ids": [
+          392
+        ],
+        "primitives": 1,
+        "target_counts": [
+          1
+        ]
+      },
+      {
+        "declared_target_names": [
+          "FATE_EXP_Blink"
+        ],
+        "name": "Fate_UpperLid_R",
+        "position_accessor_ids": [
+          394
+        ],
+        "primitives": 1,
+        "target_counts": [
+          1
+        ]
+      },
+      {
+        "declared_target_names": [
+          "FATE_EXP_Blink"
+        ],
+        "name": "Fate_EyelidSkin_Lower_L",
+        "position_accessor_ids": [
+          396
+        ],
+        "primitives": 1,
+        "target_counts": [
+          1
+        ]
+      },
+      {
+        "declared_target_names": [
+          "FATE_EXP_Blink"
+        ],
+        "name": "Fate_EyelidSkin_Lower_R",
+        "position_accessor_ids": [
+          399
+        ],
+        "primitives": 1,
+        "target_counts": [
+          1
+        ]
+      },
+      {
+        "declared_target_names": [
+          "FATE_EXP_Blink"
+        ],
+        "name": "Fate_EyelidSkin_Upper_L",
+        "position_accessor_ids": [
+          402
+        ],
+        "primitives": 1,
+        "target_counts": [
+          1
+        ]
+      },
+      {
+        "declared_target_names": [
+          "FATE_EXP_Blink"
+        ],
+        "name": "Fate_EyelidSkin_Upper_R",
+        "position_accessor_ids": [
+          405
+        ],
+        "primitives": 1,
+        "target_counts": [
+          1
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Hair_BackSideShell_Study",
+        "position_accessor_ids": [
+          408
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Fate_Hair_AsymmetricFringe_Study",
+        "position_accessor_ids": [
+          411
+        ],
+        "primitives": 1,
+        "target_counts": [
+          0
+        ]
+      }
+    ],
+    "raw_nodes": 72,
+    "raw_skins": [
+      38
+    ],
+    "role_topology": {
+      "body": {
+        "bbox": {
+          "extent_m": [
+            1.0248680114746094,
+            0.21386326849460602,
+            1.409000052139163
+          ],
+          "max_m": [
+            0.5124340057373047,
+            0.08900000154972076,
+            1.4290000200271606
+          ],
+          "min_m": [
+            -0.5124340057373047,
+            -0.12486326694488525,
+            0.019999967887997627
+          ]
+        },
+        "boundary_components": [],
+        "degenerate_faces_by_weld": 0,
+        "faces": 5924,
+        "geometric_components": 1,
+        "geometric_vertices_10um": 2964,
+        "invalid_vertex_link_fans": 0,
+        "largest_component_vertices": [
+          2964
+        ],
+        "position_weld_boundary_edges": 0,
+        "position_weld_nonmanifold_edges": 0,
+        "raw_index_boundary_edges": 7484,
+        "same_direction_shared_edges": 0,
+        "triangle_faces": 5924
+      },
+      "head": {
+        "bbox": {
+          "extent_m": [
+            0.18199999630451202,
+            0.1635516881942749,
+            0.22800004482269287
+          ],
+          "max_m": [
+            0.09099999815225601,
+            0.08100000023841858,
+            1.6600000858306885
+          ],
+          "min_m": [
+            -0.09099999815225601,
+            -0.08255168795585632,
+            1.4320000410079956
+          ]
+        },
+        "boundary_components": [
+          {
+            "bbox": {
+              "extent_m": [
+                0.05900000035762787,
+                0.019265349954366684,
+                0.028160452842712402
+              ],
+              "max_m": [
+                -0.014499999582767487,
+                -0.05039104446768761,
+                1.5659576654434204
+              ],
+              "min_m": [
+                -0.07349999994039536,
+                -0.06965639442205429,
+                1.537797212600708
+              ]
+            },
+            "closed_ring": false,
+            "vertices": 174
+          },
+          {
+            "bbox": {
+              "extent_m": [
+                0.05900000035762787,
+                0.019265349954366684,
+                0.028160452842712402
+              ],
+              "max_m": [
+                0.07349999994039536,
+                -0.05039104446768761,
+                1.5659576654434204
+              ],
+              "min_m": [
+                0.014499999582767487,
+                -0.06965639442205429,
+                1.537797212600708
+              ]
+            },
+            "closed_ring": false,
+            "vertices": 174
+          },
+          {
+            "bbox": {
+              "extent_m": [
+                0.05900000035762787,
+                0.019265346229076385,
+                0.028160452842712402
+              ],
+              "max_m": [
+                0.07349999994039536,
+                -0.04974104464054108,
+                1.5659576654434204
+              ],
+              "min_m": [
+                0.014499999582767487,
+                -0.06900639086961746,
+                1.537797212600708
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 26
+          },
+          {
+            "bbox": {
+              "extent_m": [
+                0.05900000035762787,
+                0.019265346229076385,
+                0.028160452842712402
+              ],
+              "max_m": [
+                -0.014499999582767487,
+                -0.04974104464054108,
+                1.5659576654434204
+              ],
+              "min_m": [
+                -0.07349999994039536,
+                -0.06900639086961746,
+                1.537797212600708
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 26
+          }
+        ],
+        "degenerate_faces_by_weld": 0,
+        "faces": 5984,
+        "geometric_components": 3,
+        "geometric_vertices_10um": 3194,
+        "invalid_vertex_link_fans": 4,
+        "largest_component_vertices": [
+          2502,
+          346,
+          346
+        ],
+        "position_weld_boundary_edges": 404,
+        "position_weld_nonmanifold_edges": 0,
+        "raw_index_boundary_edges": 404,
+        "same_direction_shared_edges": 0,
+        "triangle_faces": 5984
+      },
+      "head_shell": {
+        "bbox": {
+          "extent_m": [
+            0.18199999630451202,
+            0.1635516881942749,
+            0.22800004482269287
+          ],
+          "max_m": [
+            0.09099999815225601,
+            0.08100000023841858,
+            1.6600000858306885
+          ],
+          "min_m": [
+            -0.09099999815225601,
+            -0.08255168795585632,
+            1.4320000410079956
+          ]
+        },
+        "boundary_components": [
+          {
+            "bbox": {
+              "extent_m": [
+                0.05900000035762787,
+                0.019265346229076385,
+                0.028160452842712402
+              ],
+              "max_m": [
+                0.07349999994039536,
+                -0.04974104464054108,
+                1.5659576654434204
+              ],
+              "min_m": [
+                0.014499999582767487,
+                -0.06900639086961746,
+                1.537797212600708
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 26
+          },
+          {
+            "bbox": {
+              "extent_m": [
+                0.05900000035762787,
+                0.019265346229076385,
+                0.028160452842712402
+              ],
+              "max_m": [
+                -0.014499999582767487,
+                -0.04974104464054108,
+                1.5659576654434204
+              ],
+              "min_m": [
+                -0.07349999994039536,
+                -0.06900639086961746,
+                1.537797212600708
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 26
+          }
+        ],
+        "degenerate_faces_by_weld": 0,
+        "faces": 4952,
+        "geometric_components": 1,
+        "geometric_vertices_10um": 2502,
+        "invalid_vertex_link_fans": 0,
+        "largest_component_vertices": [
+          2502
+        ],
+        "position_weld_boundary_edges": 52,
+        "position_weld_nonmanifold_edges": 0,
+        "raw_index_boundary_edges": 52,
+        "same_direction_shared_edges": 0,
+        "triangle_faces": 4952
+      },
+      "neck": {
+        "bbox": {
+          "extent_m": [
+            0.1940000057220459,
+            0.06999999843537807,
+            0.2126251459121704
+          ],
+          "max_m": [
+            0.09700000286102295,
+            0.04699999839067459,
+            1.5646251440048218
+          ],
+          "min_m": [
+            -0.09700000286102295,
+            -0.023000000044703484,
+            1.3519999980926514
+          ]
+        },
+        "boundary_components": [
+          {
+            "bbox": {
+              "extent_m": [
+                0.06599999964237213,
+                0.05999999865889549,
+                0.0
+              ],
+              "max_m": [
+                0.032999999821186066,
+                0.041999999433755875,
+                1.3519999980926514
+              ],
+              "min_m": [
+                -0.032999999821186066,
+                -0.017999999225139618,
+                1.3519999980926514
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 32
+          },
+          {
+            "bbox": {
+              "extent_m": [
+                0.07800000160932541,
+                0.06999999843537807,
+                0.0
+              ],
+              "max_m": [
+                0.039000000804662704,
+                0.04699999839067459,
+                1.4520000219345093
+              ],
+              "min_m": [
+                -0.039000000804662704,
+                -0.023000000044703484,
+                1.4520000219345093
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 32
+          },
+          {
+            "bbox": {
+              "extent_m": [
+                0.024000003933906555,
+                0.017007727175951004,
+                0.05000007152557373
+              ],
+              "max_m": [
+                0.09700000286102295,
+                0.01250386331230402,
+                1.5646251440048218
+              ],
+              "min_m": [
+                0.0729999989271164,
+                -0.004503863863646984,
+                1.514625072479248
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 24
+          },
+          {
+            "bbox": {
+              "extent_m": [
+                0.024000003933906555,
+                0.017007727175951004,
+                0.05000007152557373
+              ],
+              "max_m": [
+                -0.0729999989271164,
+                0.01250386331230402,
+                1.5646251440048218
+              ],
+              "min_m": [
+                -0.09700000286102295,
+                -0.004503863863646984,
+                1.514625072479248
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 24
+          }
+        ],
+        "degenerate_faces_by_weld": 0,
+        "faces": 432,
+        "geometric_components": 3,
+        "geometric_vertices_10um": 274,
+        "invalid_vertex_link_fans": 0,
+        "largest_component_vertices": [
+          128,
+          73,
+          73
+        ],
+        "position_weld_boundary_edges": 112,
+        "position_weld_nonmanifold_edges": 0,
+        "raw_index_boundary_edges": 112,
+        "same_direction_shared_edges": 48,
+        "triangle_faces": 432
+      },
+      "neck_shell": {
+        "bbox": {
+          "extent_m": [
+            0.07800000160932541,
+            0.06999999843537807,
+            0.10000002384185791
+          ],
+          "max_m": [
+            0.039000000804662704,
+            0.04699999839067459,
+            1.4520000219345093
+          ],
+          "min_m": [
+            -0.039000000804662704,
+            -0.023000000044703484,
+            1.3519999980926514
+          ]
+        },
+        "boundary_components": [
+          {
+            "bbox": {
+              "extent_m": [
+                0.06599999964237213,
+                0.05999999865889549,
+                0.0
+              ],
+              "max_m": [
+                0.032999999821186066,
+                0.041999999433755875,
+                1.3519999980926514
+              ],
+              "min_m": [
+                -0.032999999821186066,
+                -0.017999999225139618,
+                1.3519999980926514
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 32
+          },
+          {
+            "bbox": {
+              "extent_m": [
+                0.07800000160932541,
+                0.06999999843537807,
+                0.0
+              ],
+              "max_m": [
+                0.039000000804662704,
+                0.04699999839067459,
+                1.4520000219345093
+              ],
+              "min_m": [
+                -0.039000000804662704,
+                -0.023000000044703484,
+                1.4520000219345093
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 32
+          }
+        ],
+        "degenerate_faces_by_weld": 0,
+        "faces": 192,
+        "geometric_components": 1,
+        "geometric_vertices_10um": 128,
+        "invalid_vertex_link_fans": 0,
+        "largest_component_vertices": [
+          128
+        ],
+        "position_weld_boundary_edges": 64,
+        "position_weld_nonmanifold_edges": 0,
+        "raw_index_boundary_edges": 64,
+        "same_direction_shared_edges": 0,
+        "triangle_faces": 192
+      }
+    },
+    "seams": {
+      "head__body": {
+        "a_to_b": null,
+        "b_to_a": null,
+        "matched_seam_edges_le_1um": 0,
+        "matching_named_weight_rows_le_1e5_l1": 0,
+        "max_symmetric_named_weight_l1": null,
+        "mean_symmetric_corner_normal_dot": null,
+        "min_symmetric_corner_normal_dot": null,
+        "mutual_nearest_seam_vertices_le_1um": 0,
+        "opposite_winding_edges_le_1um": 0,
+        "shared_position_keys_10um_grid": 0,
+        "shared_seam_bbox": null,
+        "shared_weld_boundary_edges_10um_grid": 0
+      },
+      "head__neck": {
+        "a_to_b": {
+          "max_m": 0.08786030858755112,
+          "median_m": 0.06719265878200531,
+          "minimum_m": 0.045349568128585815,
+          "source_boundary_vertices": 400,
+          "within_0_1mm": 0,
+          "within_1mm": 0,
+          "within_5mm": 0
+        },
+        "b_to_a": {
+          "max_m": 0.21691380441188812,
+          "median_m": 0.10051574558019638,
+          "minimum_m": 0.045349568128585815,
+          "source_boundary_vertices": 112,
+          "within_0_1mm": 0,
+          "within_1mm": 0,
+          "within_5mm": 0
+        },
+        "matched_seam_edges_le_1um": 0,
+        "matching_named_weight_rows_le_1e5_l1": 0,
+        "max_symmetric_named_weight_l1": null,
+        "mean_symmetric_corner_normal_dot": null,
+        "min_symmetric_corner_normal_dot": null,
+        "mutual_nearest_seam_vertices_le_1um": 0,
+        "opposite_winding_edges_le_1um": 0,
+        "shared_position_keys_10um_grid": 0,
+        "shared_seam_bbox": null,
+        "shared_weld_boundary_edges_10um_grid": 0
+      },
+      "head_shell__neck_shell": {
+        "a_to_b": {
+          "max_m": 0.12601476907730103,
+          "median_m": 0.11348730325698853,
+          "minimum_m": 0.09837948530912399,
+          "source_boundary_vertices": 52,
+          "within_0_1mm": 0,
+          "within_1mm": 0,
+          "within_5mm": 0
+        },
+        "b_to_a": {
+          "max_m": 0.21691380441188812,
+          "median_m": 0.19339194893836975,
+          "minimum_m": 0.09837948530912399,
+          "source_boundary_vertices": 64,
+          "within_0_1mm": 0,
+          "within_1mm": 0,
+          "within_5mm": 0
+        },
+        "matched_seam_edges_le_1um": 0,
+        "matching_named_weight_rows_le_1e5_l1": 0,
+        "max_symmetric_named_weight_l1": null,
+        "mean_symmetric_corner_normal_dot": null,
+        "min_symmetric_corner_normal_dot": null,
+        "mutual_nearest_seam_vertices_le_1um": 0,
+        "opposite_winding_edges_le_1um": 0,
+        "shared_position_keys_10um_grid": 0,
+        "shared_seam_bbox": null,
+        "shared_weld_boundary_edges_10um_grid": 0
+      },
+      "neck__body": {
+        "a_to_b": null,
+        "b_to_a": null,
+        "matched_seam_edges_le_1um": 0,
+        "matching_named_weight_rows_le_1e5_l1": 0,
+        "max_symmetric_named_weight_l1": null,
+        "mean_symmetric_corner_normal_dot": null,
+        "min_symmetric_corner_normal_dot": null,
+        "mutual_nearest_seam_vertices_le_1um": 0,
+        "opposite_winding_edges_le_1um": 0,
+        "shared_position_keys_10um_grid": 0,
+        "shared_seam_bbox": null,
+        "shared_weld_boundary_edges_10um_grid": 0
+      },
+      "neck_shell__body": {
+        "a_to_b": null,
+        "b_to_a": null,
+        "matched_seam_edges_le_1um": 0,
+        "matching_named_weight_rows_le_1e5_l1": 0,
+        "max_symmetric_named_weight_l1": null,
+        "mean_symmetric_corner_normal_dot": null,
+        "min_symmetric_corner_normal_dot": null,
+        "mutual_nearest_seam_vertices_le_1um": 0,
+        "opposite_winding_edges_le_1um": 0,
+        "shared_position_keys_10um_grid": 0,
+        "shared_seam_bbox": null,
+        "shared_weld_boundary_edges_10um_grid": 0
+      }
+    },
+    "skin_body_bbox": {
+      "extent_m": [
+        1.0248680114746094,
+        0.21386326849460602,
+        1.6400001179426908
+      ],
+      "max_m": [
+        0.5124340057373047,
+        0.08900000154972076,
+        1.6600000858306885
+      ],
+      "min_m": [
+        -0.5124340057373047,
+        -0.12486326694488525,
+        0.019999967887997627
+      ]
+    },
+    "vrm_author_declared": null,
+    "vrm_exporter_version": null,
+    "vrm_expression_groups": [],
+    "vrm_humanoid_count": null,
+    "vrm_license": null,
+    "vrm_secondary_groups": 0,
+    "vrm_title": null
+  },
+  "fate_uncooked_authoring_morph_inventory": {
+    "asset_sha256": "fd39624dac7418be981803397d59ad64e61e3e0ab2e8e61cb8706414cd425931",
+    "target_names_by_mesh": {
+      "Fate_BaseBody_v01": [
+        "FATE_ID_BodyWaist",
+        "FATE_ID_BodyShoulder",
+        "FATE_ID_BodyLegBuild"
+      ],
+      "Fate_EyelidSkin_Lower_L": [
+        "FATE_EXP_Blink"
+      ],
+      "Fate_EyelidSkin_Lower_R": [
+        "FATE_EXP_Blink"
+      ],
+      "Fate_EyelidSkin_Upper_L": [
+        "FATE_EXP_Blink"
+      ],
+      "Fate_EyelidSkin_Upper_R": [
+        "FATE_EXP_Blink"
+      ],
+      "Fate_Head_Base_v01": [
+        "FATE_ID_JawTaper",
+        "FATE_ID_ChinLength",
+        "FATE_ID_CheekFull",
+        "FATE_EXP_Smile"
+      ],
+      "Fate_LowerLid_L": [
+        "FATE_EXP_Blink"
+      ],
+      "Fate_LowerLid_R": [
+        "FATE_EXP_Blink"
+      ],
+      "Fate_MouthLine": [
+        "FATE_EXP_Smile"
+      ],
+      "Fate_Original_Pleated_Skirt": [
+        "FATE_BODY_DRAFT_Waist",
+        "FATE_BODY_DRAFT_Shoulder",
+        "FATE_BODY_DRAFT_LegBuild"
+      ],
+      "Fate_Original_Tailored_Vest": [
+        "FATE_BODY_DRAFT_Waist",
+        "FATE_BODY_DRAFT_Shoulder",
+        "FATE_BODY_DRAFT_LegBuild"
+      ],
+      "Fate_UpperLid_L": [
+        "FATE_EXP_Blink"
+      ],
+      "Fate_UpperLid_R": [
+        "FATE_EXP_Blink"
+      ]
+    }
+  },
+  "kind": "read_only_blender_vroid_fate_neutral_anatomy_benchmark",
+  "shino": {
+    "all_skins_same_joint_palette": true,
+    "asset_generator": "UniGLTF-1.24",
+    "asset_sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5",
+    "blender_armatures": [
+      {
+        "bones": 148,
+        "object": "Armature"
+      }
+    ],
+    "blender_importer_helper_meshes_excluded": [
+      "Icosphere"
+    ],
+    "blender_meshes": [
+      {
+        "materials": [
+          {
+            "name": "F00_000_00_FaceMouth_00_FACE",
+            "polygons": 496,
+            "used_raw_vertices": 532
+          },
+          {
+            "name": "F00_000_00_EyeWhite_00_EYE",
+            "polygons": 96,
+            "used_raw_vertices": 142
+          },
+          {
+            "name": "F00_000_00_FaceEyeline_00_FACE",
+            "polygons": 384,
+            "used_raw_vertices": 274
+          },
+          {
+            "name": "F00_000_00_FaceEyelash_00_FACE",
+            "polygons": 224,
+            "used_raw_vertices": 168
+          },
+          {
+            "name": "F00_000_00_FaceBrow_00_FACE",
+            "polygons": 160,
+            "used_raw_vertices": 110
+          },
+          {
+            "name": "F00_000_00_EyeIris_00_EYE",
+            "polygons": 192,
+            "used_raw_vertices": 122
+          },
+          {
+            "name": "F00_000_00_EyeHighlight_00_EYE",
+            "polygons": 192,
+            "used_raw_vertices": 122
+          },
+          {
+            "name": "F00_000_00_Face_00_SKIN",
+            "polygons": 1342,
+            "used_raw_vertices": 819
+          },
+          {
+            "name": "F00_000_00_EyeExtra_01_EYE",
+            "polygons": 64,
+            "used_raw_vertices": 50
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.21745827794075012,
+            0.14848342537879944,
+            0.2331857681274414
+          ],
+          "max_m": [
+            0.10903824120759964,
+            0.10796698182821274,
+            1.616398572921753
+          ],
+          "min_m": [
+            -0.10842003673315048,
+            -0.0405164435505867,
+            1.3832128047943115
+          ]
+        },
+        "object": "Face",
+        "polygons": 3150,
+        "rest_evaluated_max_delta_m": 4.656612873077393e-10,
+        "shape_key_count": 41,
+        "shape_keys": [
+          {
+            "affected_vertices_gt_1um": 881,
+            "max_local_delta_m": 0.020460454388699898,
+            "name": "target_0"
+          },
+          {
+            "affected_vertices_gt_1um": 1497,
+            "max_local_delta_m": 0.01558105328872406,
+            "name": "target_1"
+          },
+          {
+            "affected_vertices_gt_1um": 1538,
+            "max_local_delta_m": 0.026386596569460366,
+            "name": "target_2"
+          },
+          {
+            "affected_vertices_gt_1um": 1485,
+            "max_local_delta_m": 0.018809796195581773,
+            "name": "target_3"
+          },
+          {
+            "affected_vertices_gt_1um": 1460,
+            "max_local_delta_m": 0.026314793736216896,
+            "name": "target_4"
+          },
+          {
+            "affected_vertices_gt_1um": 140,
+            "max_local_delta_m": 0.020460454388699898,
+            "name": "target_5"
+          },
+          {
+            "affected_vertices_gt_1um": 110,
+            "max_local_delta_m": 0.013182593384424452,
+            "name": "target_6"
+          },
+          {
+            "affected_vertices_gt_1um": 110,
+            "max_local_delta_m": 0.007147841396896836,
+            "name": "target_7"
+          },
+          {
+            "affected_vertices_gt_1um": 110,
+            "max_local_delta_m": 0.018809796195581773,
+            "name": "target_8"
+          },
+          {
+            "affected_vertices_gt_1um": 110,
+            "max_local_delta_m": 0.012209537755059782,
+            "name": "target_9"
+          },
+          {
+            "affected_vertices_gt_1um": 0,
+            "max_local_delta_m": 0.0,
+            "name": "target_10"
+          },
+          {
+            "affected_vertices_gt_1um": 418,
+            "max_local_delta_m": 0.006918893996575096,
+            "name": "target_11"
+          },
+          {
+            "affected_vertices_gt_1um": 737,
+            "max_local_delta_m": 0.0359866032718298,
+            "name": "target_12"
+          },
+          {
+            "affected_vertices_gt_1um": 370,
+            "max_local_delta_m": 0.0359866032718298,
+            "name": "target_13"
+          },
+          {
+            "affected_vertices_gt_1um": 370,
+            "max_local_delta_m": 0.03598660141504326,
+            "name": "target_14"
+          },
+          {
+            "affected_vertices_gt_1um": 750,
+            "max_local_delta_m": 0.016850613398151186,
+            "name": "target_15"
+          },
+          {
+            "affected_vertices_gt_1um": 376,
+            "max_local_delta_m": 0.016850613398151186,
+            "name": "target_16"
+          },
+          {
+            "affected_vertices_gt_1um": 376,
+            "max_local_delta_m": 0.016850612770703634,
+            "name": "target_17"
+          },
+          {
+            "affected_vertices_gt_1um": 700,
+            "max_local_delta_m": 0.007227376585978189,
+            "name": "target_18"
+          },
+          {
+            "affected_vertices_gt_1um": 640,
+            "max_local_delta_m": 0.005378307903947306,
+            "name": "target_19"
+          },
+          {
+            "affected_vertices_gt_1um": 1134,
+            "max_local_delta_m": 0.030324912039727404,
+            "name": "target_20"
+          },
+          {
+            "affected_vertices_gt_1um": 673,
+            "max_local_delta_m": 0.010834795101281824,
+            "name": "target_21"
+          },
+          {
+            "affected_vertices_gt_1um": 683,
+            "max_local_delta_m": 0.017639783544046096,
+            "name": "target_22"
+          },
+          {
+            "affected_vertices_gt_1um": 387,
+            "max_local_delta_m": 0.006341573451293624,
+            "name": "target_23"
+          },
+          {
+            "affected_vertices_gt_1um": 349,
+            "max_local_delta_m": 0.0033584828046387305,
+            "name": "target_24"
+          },
+          {
+            "affected_vertices_gt_1um": 745,
+            "max_local_delta_m": 0.01558105328872406,
+            "name": "target_25"
+          },
+          {
+            "affected_vertices_gt_1um": 744,
+            "max_local_delta_m": 0.026386596569460366,
+            "name": "target_26"
+          },
+          {
+            "affected_vertices_gt_1um": 673,
+            "max_local_delta_m": 0.014904470732330486,
+            "name": "target_27"
+          },
+          {
+            "affected_vertices_gt_1um": 760,
+            "max_local_delta_m": 0.026314793736216896,
+            "name": "target_28"
+          },
+          {
+            "affected_vertices_gt_1um": 663,
+            "max_local_delta_m": 0.012807255653871193,
+            "name": "target_29"
+          },
+          {
+            "affected_vertices_gt_1um": 648,
+            "max_local_delta_m": 0.009938115624865209,
+            "name": "target_30"
+          },
+          {
+            "affected_vertices_gt_1um": 666,
+            "max_local_delta_m": 0.012608765453519986,
+            "name": "target_31"
+          },
+          {
+            "affected_vertices_gt_1um": 682,
+            "max_local_delta_m": 0.01538079023707848,
+            "name": "target_32"
+          },
+          {
+            "affected_vertices_gt_1um": 673,
+            "max_local_delta_m": 0.022522896529486205,
+            "name": "target_33"
+          },
+          {
+            "affected_vertices_gt_1um": 116,
+            "max_local_delta_m": 0.005950510964868797,
+            "name": "target_34"
+          },
+          {
+            "affected_vertices_gt_1um": 56,
+            "max_local_delta_m": 0.005162101474565173,
+            "name": "target_35"
+          },
+          {
+            "affected_vertices_gt_1um": 60,
+            "max_local_delta_m": 0.005950510964868797,
+            "name": "target_36"
+          },
+          {
+            "affected_vertices_gt_1um": 136,
+            "max_local_delta_m": 0.0063956052303195165,
+            "name": "target_37"
+          },
+          {
+            "affected_vertices_gt_1um": 60,
+            "max_local_delta_m": 0.0060565438753159735,
+            "name": "target_38"
+          },
+          {
+            "affected_vertices_gt_1um": 66,
+            "max_local_delta_m": 0.0063956052303195165,
+            "name": "target_39"
+          },
+          {
+            "affected_vertices_gt_1um": 50,
+            "max_local_delta_m": 0.045829548461323616,
+            "name": "target_40"
+          }
+        ],
+        "vertices": 2339
+      },
+      {
+        "materials": [
+          {
+            "name": "F00_001_01_Body_00_SKIN",
+            "polygons": 7732,
+            "used_raw_vertices": 4648
+          },
+          {
+            "name": "F00_001_01_Tops_01_CLOTH",
+            "polygons": 2065,
+            "used_raw_vertices": 1424
+          },
+          {
+            "name": "F00_001_01_AccessoryNeck_01_CLOTH",
+            "polygons": 214,
+            "used_raw_vertices": 215
+          },
+          {
+            "name": "F00_001_01_Bottoms_01_CLOTH",
+            "polygons": 700,
+            "used_raw_vertices": 742
+          },
+          {
+            "name": "F00_001_01_Shoes_01_CLOTH",
+            "polygons": 540,
+            "used_raw_vertices": 542
+          },
+          {
+            "name": "F00_000_HairBack_00_HAIR",
+            "polygons": 394,
+            "used_raw_vertices": 225
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            1.383997917175293,
+            0.2917759567499161,
+            1.6276355863301433
+          ],
+          "max_m": [
+            0.6923084855079651,
+            0.13898545503616333,
+            1.6275596618652344
+          ],
+          "min_m": [
+            -0.6916894316673279,
+            -0.15279050171375275,
+            -7.592446490889415e-05
+          ]
+        },
+        "object": "Body",
+        "polygons": 11645,
+        "rest_evaluated_max_delta_m": 1.3333208984265686e-07,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 7796
+      },
+      {
+        "materials": [
+          {
+            "name": "F00_000_Hair_00_HAIR_01",
+            "polygons": 16216,
+            "used_raw_vertices": 12660
+          },
+          {
+            "name": "F00_000_Hair_00_HAIR_02",
+            "polygons": 200,
+            "used_raw_vertices": 172
+          }
+        ],
+        "neutral_bbox": {
+          "extent_m": [
+            0.3767678588628769,
+            0.3130194842815399,
+            0.5701375007629395
+          ],
+          "max_m": [
+            0.1956150382757187,
+            0.11165356636047363,
+            1.6451448202133179
+          ],
+          "min_m": [
+            -0.1811528205871582,
+            -0.20136591792106628,
+            1.0750073194503784
+          ]
+        },
+        "object": "Hair001",
+        "polygons": 16416,
+        "rest_evaluated_max_delta_m": 1.2013742885176816e-07,
+        "shape_key_count": 0,
+        "shape_keys": [],
+        "vertices": 12832
+      }
+    ],
+    "bone_landmark_distances_m": {
+      "head__hips": 0.48170503380257296,
+      "head__neck": 0.0743597046082403,
+      "leftEye__rightEye": 0.0413401499390629,
+      "leftFoot__head": 1.3126182595370561,
+      "leftShoulder__rightShoulder": 0.04477126337984631,
+      "leftUpperArm__rightUpperArm": 0.21736057847820342
+    },
+    "bone_landmark_map": {
+      "head": "J_Bip_C_Head",
+      "hips": "J_Bip_C_Hips",
+      "leftEye": "J_Adj_L_FaceEye",
+      "leftFoot": "J_Bip_L_Foot",
+      "leftShoulder": "J_Bip_L_Shoulder",
+      "leftUpperArm": "J_Bip_L_UpperArm",
+      "neck": "J_Bip_C_Neck",
+      "rightEye": "J_Adj_R_FaceEye",
+      "rightFoot": "J_Bip_R_Foot",
+      "rightShoulder": "J_Bip_R_Shoulder",
+      "rightUpperArm": "J_Bip_R_UpperArm"
+    },
+    "raw_materials": [
+      {
+        "alpha": "OPAQUE",
+        "name": "F00_000_00_FaceMouth_00_FACE",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "F00_000_00_EyeWhite_00_EYE",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "BLEND",
+        "name": "F00_000_00_FaceEyeline_00_FACE",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "BLEND",
+        "name": "F00_000_00_FaceEyelash_00_FACE",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "BLEND",
+        "name": "F00_000_00_FaceBrow_00_FACE",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "MASK",
+        "name": "F00_000_00_EyeIris_00_EYE",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "BLEND",
+        "name": "F00_000_00_EyeHighlight_00_EYE",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "OPAQUE",
+        "name": "F00_000_00_Face_00_SKIN",
+        "primitives_using": 2
+      },
+      {
+        "alpha": "BLEND",
+        "name": "F00_000_00_EyeExtra_01_EYE",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "MASK",
+        "name": "F00_001_01_Body_00_SKIN",
+        "primitives_using": 4
+      },
+      {
+        "alpha": "MASK",
+        "name": "F00_001_01_Tops_01_CLOTH",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "MASK",
+        "name": "F00_001_01_AccessoryNeck_01_CLOTH",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "MASK",
+        "name": "F00_001_01_Bottoms_01_CLOTH",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "MASK",
+        "name": "F00_001_01_Shoes_01_CLOTH",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "BLEND",
+        "name": "F00_000_HairBack_00_HAIR",
+        "primitives_using": 1
+      },
+      {
+        "alpha": "MASK",
+        "name": "F00_000_Hair_00_HAIR_01",
+        "primitives_using": 46
+      },
+      {
+        "alpha": "MASK",
+        "name": "F00_000_Hair_00_HAIR_02",
+        "primitives_using": 2
+      }
+    ],
+    "raw_meshes": [
+      {
+        "declared_target_names": [
+          "Face.M_F00_000_00_Fcl_ALL_Angry",
+          "Face.M_F00_000_00_Fcl_ALL_Fun",
+          "Face.M_F00_000_00_Fcl_ALL_Joy",
+          "Face.M_F00_000_00_Fcl_ALL_Sorrow",
+          "Face.M_F00_000_00_Fcl_ALL_Surprised",
+          "Face.M_F00_000_00_Fcl_BRW_Angry",
+          "Face.M_F00_000_00_Fcl_BRW_Fun",
+          "Face.M_F00_000_00_Fcl_BRW_Joy",
+          "Face.M_F00_000_00_Fcl_BRW_Sorrow",
+          "Face.M_F00_000_00_Fcl_BRW_Surprised",
+          "Face.M_F00_000_00_Fcl_EYE_Natural",
+          "Face.M_F00_000_00_Fcl_EYE_Angry",
+          "Face.M_F00_000_00_Fcl_EYE_Close",
+          "Face.M_F00_000_00_Fcl_EYE_Close_R",
+          "Face.M_F00_000_00_Fcl_EYE_Close_L",
+          "Face.M_F00_000_00_Fcl_EYE_Joy",
+          "Face.M_F00_000_00_Fcl_EYE_Joy_R",
+          "Face.M_F00_000_00_Fcl_EYE_Joy_L",
+          "Face.M_F00_000_00_Fcl_EYE_Sorrow",
+          "Face.M_F00_000_00_Fcl_EYE_Surprised",
+          "Face.M_F00_000_00_Fcl_EYE_Extra",
+          "Face.M_F00_000_00_Fcl_MTH_Up",
+          "Face.M_F00_000_00_Fcl_MTH_Down",
+          "Face.M_F00_000_00_Fcl_MTH_Angry",
+          "Face.M_F00_000_00_Fcl_MTH_Neutral",
+          "Face.M_F00_000_00_Fcl_MTH_Fun",
+          "Face.M_F00_000_00_Fcl_MTH_Joy",
+          "Face.M_F00_000_00_Fcl_MTH_Sorrow",
+          "Face.M_F00_000_00_Fcl_MTH_Surprised",
+          "Face.M_F00_000_00_Fcl_MTH_A",
+          "Face.M_F00_000_00_Fcl_MTH_I",
+          "Face.M_F00_000_00_Fcl_MTH_U",
+          "Face.M_F00_000_00_Fcl_MTH_E",
+          "Face.M_F00_000_00_Fcl_MTH_O",
+          "Face.M_F00_000_00_Fcl_HA_Fung1",
+          "Face.M_F00_000_00_Fcl_HA_Fung1_Low",
+          "Face.M_F00_000_00_Fcl_HA_Fung1_Up",
+          "Face.M_F00_000_00_Fcl_HA_Fung2",
+          "Face.M_F00_000_00_Fcl_HA_Fung2_Low",
+          "Face.M_F00_000_00_Fcl_HA_Fung2_Up",
+          "EyeExtra_01.M_F00_000_00_EyeExtra_On"
+        ],
+        "name": "Face.baked",
+        "position_accessor_ids": [
+          0
+        ],
+        "primitives": 10,
+        "target_counts": [
+          41
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Body.baked",
+        "position_accessor_ids": [
+          97
+        ],
+        "primitives": 9,
+        "target_counts": [
+          0
+        ]
+      },
+      {
+        "declared_target_names": [],
+        "name": "Hair001.baked",
+        "position_accessor_ids": [
+          111
+        ],
+        "primitives": 48,
+        "target_counts": [
+          0
+        ]
+      }
+    ],
+    "raw_nodes": 153,
+    "raw_skins": [
+      148,
+      148,
+      148
+    ],
+    "role_topology": {
+      "body": {
+        "bbox": {
+          "extent_m": [
+            1.383997917175293,
+            0.24236279726028442,
+            1.6087327096611261
+          ],
+          "max_m": [
+            0.6923084855079651,
+            0.12620876729488373,
+            1.624875545501709
+          ],
+          "min_m": [
+            -0.6916894316673279,
+            -0.1161540299654007,
+            0.016142835840582848
+          ]
+        },
+        "boundary_components": [
+          {
+            "bbox": {
+              "extent_m": [
+                0.18551115691661835,
+                0.06493009440600872,
+                0.2256298065185547
+              ],
+              "max_m": [
+                0.09306467324495316,
+                0.03955749794840813,
+                1.6163982152938843
+              ],
+              "min_m": [
+                -0.09244648367166519,
+                -0.025372596457600594,
+                1.3907684087753296
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 38
+          }
+        ],
+        "degenerate_faces_by_weld": 0,
+        "faces": 7732,
+        "geometric_components": 11,
+        "geometric_vertices_10um": 3906,
+        "invalid_vertex_link_fans": 0,
+        "largest_component_vertices": [
+          3726,
+          18,
+          18,
+          18,
+          18,
+          18,
+          18,
+          18
+        ],
+        "position_weld_boundary_edges": 38,
+        "position_weld_nonmanifold_edges": 0,
+        "raw_index_boundary_edges": 1480,
+        "same_direction_shared_edges": 0,
+        "triangle_faces": 7732
+      },
+      "head": {
+        "bbox": {
+          "extent_m": [
+            0.21745827794075012,
+            0.14848342537879944,
+            0.2331857681274414
+          ],
+          "max_m": [
+            0.10903824120759964,
+            0.10796698182821274,
+            1.616398572921753
+          ],
+          "min_m": [
+            -0.10842003673315048,
+            -0.0405164435505867,
+            1.3832128047943115
+          ]
+        },
+        "boundary_components": [
+          {
+            "bbox": {
+              "extent_m": [
+                0.18551115691661835,
+                0.06493009626865387,
+                0.2256298065185547
+              ],
+              "max_m": [
+                0.09306467324495316,
+                0.03955749422311783,
+                1.616398572921753
+              ],
+              "min_m": [
+                -0.09244648367166519,
+                -0.02537260204553604,
+                1.3907687664031982
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 38
+          },
+          {
+            "bbox": {
+              "extent_m": [
+                0.02138730976730585,
+                0.0010952576994895935,
+                0.000737309455871582
+              ],
+              "max_m": [
+                0.011002560146152973,
+                0.09035929292440414,
+                1.4161975383758545
+              ],
+              "min_m": [
+                -0.010384749621152878,
+                0.08926403522491455,
+                1.415460228919983
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 32
+          },
+          {
+            "bbox": {
+              "extent_m": [
+                0.03682619519531727,
+                0.015609018504619598,
+                0.02688884735107422
+              ],
+              "max_m": [
+                0.063648521900177,
+                0.07822486758232117,
+                1.488671898841858
+              ],
+              "min_m": [
+                0.026822326704859734,
+                0.06261584907770157,
+                1.4617830514907837
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 24
+          },
+          {
+            "bbox": {
+              "extent_m": [
+                0.03682622127234936,
+                0.015608996152877808,
+                0.026889324188232422
+              ],
+              "max_m": [
+                -0.0262040663510561,
+                0.07822491973638535,
+                1.4886723756790161
+              ],
+              "min_m": [
+                -0.06303028762340546,
+                0.06261592358350754,
+                1.4617830514907837
+              ]
+            },
+            "closed_ring": true,
+            "vertices": 24
+          }
+        ],
+        "degenerate_faces_by_weld": 0,
+        "faces": 1342,
+        "geometric_components": 1,
+        "geometric_vertices_10um": 728,
+        "invalid_vertex_link_fans": 0,
+        "largest_component_vertices": [
+          728
+        ],
+        "position_weld_boundary_edges": 118,
+        "position_weld_nonmanifold_edges": 0,
+        "raw_index_boundary_edges": 288,
+        "same_direction_shared_edges": 0,
+        "triangle_faces": 1342
+      }
+    },
+    "seams": {
+      "head__body": {
+        "a_to_b": {
+          "max_m": 0.09437282383441925,
+          "median_m": 0.056955620646476746,
+          "minimum_m": 1.862645149230957e-09,
+          "source_boundary_vertices": 118,
+          "within_0_1mm": 38,
+          "within_1mm": 38,
+          "within_5mm": 38
+        },
+        "b_to_a": {
+          "max_m": 5.960581006547727e-07,
+          "median_m": 2.385640414104273e-07,
+          "minimum_m": 1.862645149230957e-09,
+          "source_boundary_vertices": 38,
+          "within_0_1mm": 38,
+          "within_1mm": 38,
+          "within_5mm": 38
+        },
+        "matched_seam_edges_le_1um": 38,
+        "matched_seam_union_diagnostic": {
+          "bbox": {
+            "extent_m": [
+              1.383997917175293,
+              0.24236279726028442,
+              1.6087327096611261
+            ],
+            "max_m": [
+              0.6923084855079651,
+              0.12620876729488373,
+              1.624875545501709
+            ],
+            "min_m": [
+              -0.6916894316673279,
+              -0.1161540299654007,
+              0.016142835840582848
+            ]
+          },
+          "boundary_components": [
+            {
+              "bbox": {
+                "extent_m": [
+                  0.02138730976730585,
+                  0.0010952576994895935,
+                  0.000737309455871582
+                ],
+                "max_m": [
+                  0.011002560146152973,
+                  0.09035929292440414,
+                  1.4161975383758545
+                ],
+                "min_m": [
+                  -0.010384749621152878,
+                  0.08926403522491455,
+                  1.415460228919983
+                ]
+              },
+              "closed_ring": true,
+              "vertices": 32
+            },
+            {
+              "bbox": {
+                "extent_m": [
+                  0.03682619519531727,
+                  0.015609018504619598,
+                  0.02688884735107422
+                ],
+                "max_m": [
+                  0.063648521900177,
+                  0.07822486758232117,
+                  1.488671898841858
+                ],
+                "min_m": [
+                  0.026822326704859734,
+                  0.06261584907770157,
+                  1.4617830514907837
+                ]
+              },
+              "closed_ring": true,
+              "vertices": 24
+            },
+            {
+              "bbox": {
+                "extent_m": [
+                  0.03682622127234936,
+                  0.015608996152877808,
+                  0.026889324188232422
+                ],
+                "max_m": [
+                  -0.0262040663510561,
+                  0.07822491973638535,
+                  1.4886723756790161
+                ],
+                "min_m": [
+                  -0.06303028762340546,
+                  0.06261592358350754,
+                  1.4617830514907837
+                ]
+              },
+              "closed_ring": true,
+              "vertices": 24
+            }
+          ],
+          "degenerate_faces_by_weld": 0,
+          "faces": 9074,
+          "geometric_components": 11,
+          "geometric_vertices_10um": 4596,
+          "invalid_vertex_link_fans": 0,
+          "largest_component_vertices": [
+            4416,
+            18,
+            18,
+            18,
+            18,
+            18,
+            18,
+            18
+          ],
+          "position_weld_boundary_edges": 80,
+          "position_weld_nonmanifold_edges": 0,
+          "raw_index_boundary_edges": 1768,
+          "same_direction_shared_edges": 0,
+          "triangle_faces": 9074
+        },
+        "matching_named_weight_rows_le_1e5_l1": 38,
+        "max_symmetric_named_weight_l1": 0.0,
+        "mean_symmetric_corner_normal_dot": 0.9995171585355599,
+        "min_symmetric_corner_normal_dot": 0.9892228514033868,
+        "mutual_nearest_seam_vertices_le_1um": 38,
+        "opposite_winding_edges_le_1um": 38,
+        "shared_position_keys_10um_grid": 34,
+        "shared_seam_bbox": {
+          "extent_m": [
+            0.18551115691661835,
+            0.06493009626865387,
+            0.2256298065185547
+          ],
+          "max_m": [
+            0.09306467324495316,
+            0.03955749422311783,
+            1.616398572921753
+          ],
+          "min_m": [
+            -0.09244648367166519,
+            -0.02537260204553604,
+            1.3907687664031982
+          ]
+        },
+        "shared_weld_boundary_edges_10um_grid": 30
+      }
+    },
+    "skin_body_bbox": {
+      "extent_m": [
+        1.383997917175293,
+        0.24236279726028442,
+        1.6087327096611261
+      ],
+      "max_m": [
+        0.6923084855079651,
+        0.12620876729488373,
+        1.624875545501709
+      ],
+      "min_m": [
+        -0.6916894316673279,
+        -0.1161540299654007,
+        0.016142835840582848
+      ]
+    },
+    "vrm_author_declared": "",
+    "vrm_exporter_version": "VRoidStudio-0.8.1",
+    "vrm_expression_groups": [
+      {
+        "bindings": 0,
+        "name": "Neutral",
+        "preset": "neutral"
+      },
+      {
+        "bindings": 1,
+        "name": "A",
+        "preset": "a"
+      },
+      {
+        "bindings": 1,
+        "name": "I",
+        "preset": "i"
+      },
+      {
+        "bindings": 1,
+        "name": "U",
+        "preset": "u"
+      },
+      {
+        "bindings": 1,
+        "name": "E",
+        "preset": "e"
+      },
+      {
+        "bindings": 1,
+        "name": "O",
+        "preset": "o"
+      },
+      {
+        "bindings": 1,
+        "name": "Blink",
+        "preset": "blink"
+      },
+      {
+        "bindings": 1,
+        "name": "Blink_L",
+        "preset": "blink_l"
+      },
+      {
+        "bindings": 1,
+        "name": "Blink_R",
+        "preset": "blink_r"
+      },
+      {
+        "bindings": 1,
+        "name": "Angry",
+        "preset": "angry"
+      },
+      {
+        "bindings": 1,
+        "name": "Fun",
+        "preset": "fun"
+      },
+      {
+        "bindings": 1,
+        "name": "Joy",
+        "preset": "joy"
+      },
+      {
+        "bindings": 1,
+        "name": "Sorrow",
+        "preset": "sorrow"
+      },
+      {
+        "bindings": 1,
+        "name": "Surprised",
+        "preset": "unknown"
+      },
+      {
+        "bindings": 2,
+        "name": "Extra",
+        "preset": "unknown"
+      }
+    ],
+    "vrm_humanoid_count": 54,
+    "vrm_license": "CC0",
+    "vrm_secondary_groups": 17,
+    "vrm_title": "Sendagaya Shino"
+  },
+  "source_assets_mutated": false,
+  "version": 1,
+  "weld_diagnostic_quantization_m": 1e-05
+}
