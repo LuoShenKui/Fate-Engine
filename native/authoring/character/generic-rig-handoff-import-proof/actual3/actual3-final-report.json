@@ -1,0 +1,91 @@
+{
+  "kind": "actual3_generic_artist_neutral_deform_rig_handoff_final_technical_proof",
+  "remote_test_source_commit": "0ad160b30e7031b3cffa75c2bca75a742d53d77b",
+  "validator_sha256": "f4650073d58490ee12162ac06493d9ce3d8815ef7986d9b8d17fd123253a4ad5",
+  "test_sha256": "d278ce8c77e42d2d27eb1a155dd53becdf409769ba9fb4405555c5b40dde0f75",
+  "actual_input_fixture_sha256": "4e955c58f0e8e2e7b338be8c5b2216fe89f1286a3abe984005adc7d09335fd5a",
+  "actual_source_blend_sha256": "34af655b41f84067d0628b299d4d6550f7df24c35db0ce0a15a33d26f50ca997",
+  "actual_plan_sha256": "18d3d78fe0942ba7a66933b74ff4caa16e816d80242d8bb9579279e626f56513",
+  "actual_stage_receipt_sha256": "b8ad5f41322554340eac1ffceadb8f4b898a0ff30c423973d46bba4fc2450f2b",
+  "actual_cold_sha256": "14987aecdebfb0ee0b2b0edf031bef35ccab0281bd992146a62dece7e5bce7b9",
+  "actual_preparation_counts": {
+    "skin_objects": 1,
+    "armatures": 1,
+    "custom_shape_references": 0
+  },
+  "actual_preparation_raw_matches_embedded": true,
+  "actual_17_negative_cases_pass": true,
+  "negative_categories": [
+    "duplicate stable ID",
+    "unknown semantic member",
+    "disconnected semantic branch",
+    "stale exact source hash",
+    "nondeform ancestor in export graph",
+    "unbaked constraint",
+    "control weight",
+    "actual five nonzero source influences",
+    "actual export IBM tamper",
+    "actual exported weight tamper",
+    "actual exported position morph tamper",
+    "actual exported control leakage",
+    "actual exported parent tamper",
+    "actual exported palette reorder without corresponding IBM/weights",
+    "actual unsupported JOINTS_2 stream",
+    "actual unsupported WEIGHTS_2 stream",
+    "actual unsupported TEXCOORD_2 float stream"
+  ],
+  "actual_semantic_groups": 7,
+  "actual_independent_cold_replay_pass": true,
+  "actual_stage_proof": {
+    "all_four_export_weight_slots_reviewed": true,
+    "art_accepted": false,
+    "deform_joints": 18,
+    "exact_bone_parent_rest_inverse_bind": true,
+    "excluded_controls_absent": true,
+    "export_nodes": 20,
+    "export_vertices": 54,
+    "glb_sha256": "f503a599050f25f01a827ff226faf3c156471b4c5af94fd2ba3f171d931799f8",
+    "kind": "actual_generic_neutral_deform_glb_review",
+    "native_load_verified": false,
+    "neutral_position_morph_targets": [
+      "TailAccent"
+    ],
+    "runtime_pose_verified": false,
+    "signed": false,
+    "source_named_weights_correspondence": true,
+    "source_triangle_corner_correspondence_sha256": "eec3e3565b850cd9ef91d2bf40616d33960fa6313a9d83fe9e7d5ae1f2b19251",
+    "source_witness_sha256": "aeb9f82fb040d2fbb39d515a6ad38b1394121ec39e11045c4912b9dfc47802e5",
+    "triangles": 18,
+    "uv0_verified": false
+  },
+  "actual3_glb_and_proof_byte_or_value_identical_to_historical_actual2": true,
+  "raw_artifacts": {
+    "actual-technical-neutral.glb": "f503a599050f25f01a827ff226faf3c156471b4c5af94fd2ba3f171d931799f8",
+    "stage-receipt.json": "b8ad5f41322554340eac1ffceadb8f4b898a0ff30c423973d46bba4fc2450f2b",
+    "plan.json": "18d3d78fe0942ba7a66933b74ff4caa16e816d80242d8bb9579279e626f56513",
+    "cold-receipt.json": "14987aecdebfb0ee0b2b0edf031bef35ccab0281bd992146a62dece7e5bce7b9",
+    "actual-test-receipt.json": "c9e26c75ecf950499e18aa24927da522e12c189cdf99235e15485ac7a8ffaa33",
+    "fixture-preparation.json": "4afb807dc6fa84ff825f553cd01a19272b5626d72c49d47f5b6075123919b7dc"
+  },
+  "actual_process_logs": [
+    {
+      "stage": "create",
+      "raw_sha256": "9d3f2f0a4e8aab75c0db22f86bed275c7d046c4b701bc188ca47fc9e4ba344f7",
+      "sanitized_sha256": "6bbc9060e42198dd94c1e94021868c6b7e0981b672422a9f814a5dde2a363969",
+      "actual_exit": 0
+    },
+    {
+      "stage": "cold",
+      "raw_sha256": "e4aa76b851df804bbbc9f4df19a028b1b5def6af64d9d64e4b4c821e902926b4",
+      "sanitized_sha256": "26468cd5142d67a75140df74ee563231135657a5c4fb46c0656e37e3d363b621",
+      "actual_exit": 0
+    }
+  ],
+  "source_unchanged": true,
+  "native_load_verified": false,
+  "native_signed": false,
+  "art_accepted": false,
+  "optional_export_warning": "Draco library not available; actual emitted GLB uncompressed and all strict selected source/export checks pass. No compression used.",
+  "scope": "zero source UV0, not a positive UV case; neutral only, no runtime pose/IK/physical/cook/artist quality acceptance",
+  "binary_policy": "Only tiny original synthetic actual exported GLB included; actual editable neutral .blend retained separately with exact hash, no user asset or private reference"
+}
