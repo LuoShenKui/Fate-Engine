@@ -137,6 +137,12 @@ class ClosureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"requires signed sole material"):
             self.invoke("missing_selector")
 
+    def test_v2_staging_rejects_before_any_dependency_or_destination(self):
+        self.store("room.json", {"version": 2, "recipe": "absent.json"})
+        with self.assertRaisesRegex(ValueError, "Project v2 is review-only"):
+            self.invoke("v2")
+        self.assertFalse((self.parent/"v2").exists())
+
     def test_never_replaces_an_existing_destination(self):
         (self.parent/"bundle").mkdir()
         with self.assertRaisesRegex(ValueError,"new destination"):

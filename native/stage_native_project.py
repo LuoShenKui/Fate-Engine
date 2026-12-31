@@ -175,6 +175,8 @@ class Closure:
     def collect(self, source):
         project = self.add(source)
         data = self.read(project)
+        if data.get("version") == 2:
+            raise ValueError("Project v2 is review-only; native staging/export does not admit it")
         self.project_recipe = self.ref(project,data["recipe"]).relative_to(self.root)
         recipe_file = self.root / self.project_recipe
         recipe_raw = recipe_file.read_bytes()

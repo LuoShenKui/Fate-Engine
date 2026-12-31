@@ -19,6 +19,9 @@
 #include "native_support_pivot_geometry.h"
 #include "native_motion_json.h"
 #include "native_eye_overlay_profile.h"
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+#include "native_project_v2_audit.h"
+#endif
 
 #include <json.hpp>
 #include <picosha2.h>
@@ -52,6 +55,10 @@ namespace
 using nlohmann::json;
 using std::filesystem::path;
 
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+#include "native_project_v2_audit_detail.inc"
+#endif
+
 json ParseSource(const std::string& bytes, const path& file)
 {
     try
@@ -67,7 +74,11 @@ json ParseSource(const std::string& bytes, const path& file)
 std::string ReadSource(const path& file,NativeProjectFileAccess* gate)
 {
     if (gate) gate->BeforeRead(file);
+    #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+    auto bytes=dynamic_cast<V2Closure*>(gate) ? V2ReadBounded(file,V2FileLimit) : ReadNativeSourceFile(file);
+#else
     auto bytes=ReadNativeSourceFile(file);
+#endif
     if (gate) gate->AfterRead(file,bytes);
     return bytes;
 }
@@ -685,10 +696,12 @@ const NativeFidelityProfile* NativeProject::SelectedFidelity() const
 // Brick state remain owned by the calling project. This extraction does not
 // admit a second actor, change the schema, or adjust any validation rules.
 static bool LoadCharacterBinding(const json& placement,const path& project_path,
-    NativeActorBinding& result,bool has_player_spawn,std::string& error,NativeProjectFileAccess* gate, bool routed_surface_support=false)
+    NativeActorBinding& result,bool has_player_spawn,std::string& error,NativeProjectFileAccess* gate, bool routed_surface_support=false,const json* reviewed_manifest_sha=nullptr)
 {
             const auto manifest_path = Resolve(project_path, placement.at("asset_manifest").get<std::string>());
-            const auto manifest = ReadJson(manifest_path,gate);
+            const auto manifest = reviewed_manifest_sha ? ParseSource(
+                ReadVerified(manifest_path,*reviewed_manifest_sha,1024U*1024U,"V2 Character manifest",gate),manifest_path)
+                : ReadJson(manifest_path,gate);
             const auto& compatibility = manifest.at("compatibility");
             const auto& runtime = manifest.at("runtime");
             if (runtime.at("format") != "glb" || manifest.at("license").at("id").get<std::string>().empty() ||
@@ -2541,18 +2554,38 @@ bool fate::asset_inspection_detail::VerifySavedActorBinding(const std::filesyste
 
 static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std::string& error,NativeProjectSource* source,
     NativeProjectFileAccess* gate,bool allow_empty = false,const std::string* proposed_project = nullptr,
-    const std::string* proposed_recipe = nullptr)
+    const std::string* proposed_recipe = nullptr,bool audit_v2=false)
 {
     try
     {
         const auto project_path = std::filesystem::absolute(std::filesystem::u8path(input));
         const auto project_bytes = proposed_project ? *proposed_project : ReadSource(project_path,gate);
         const auto project = ParseSource(project_bytes, project_path);
+        #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+        if(audit_v2) V2Schema(project);
+        else
+#endif
         RequireVersionOne(project, "Fate Project");
         const auto recipe_path = Resolve(project_path, project.at("recipe").get<std::string>());
         const auto recipe_bytes = proposed_recipe ? *proposed_recipe : ReadSource(recipe_path,gate);
         const auto recipe = ParseRecipeWithDoorAudioGuard(recipe_bytes, recipe_path);
         RequireVersionOne(recipe, "Recipe");
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+        if(audit_v2){
+            // Initial profile only permits the established basic scene/Brick
+            // composition, not newer camera/identity editor/trigger features.
+            V2Keys(recipe,{"version","id","steps","player_spawn_meters"},{"name","player_spawn_facing_degrees"});
+            V2Need(V2Vector(recipe.at("player_spawn_meters"))==V2Vector(project.at("character").at("position_meters")),
+                "V2 player placement must equal Recipe spawn");
+            V2Need(recipe.at("steps").is_array(),"V2 Recipe requires steps array");
+            for(const auto& step:recipe.at("steps")){
+                V2Keys(step,{"brick","position_meters","params"});
+                V2Need(step.at("brick")=="door","V2 initial profile supports basic Door Brick only");
+                (void)V2Vector(step.at("position_meters"));
+                V2Keys(step.at("params"),{},{"locked"});
+            }
+        }
+#endif
         const auto lockfile_path = Resolve(project_path, project.at("brick_lockfile").get<std::string>());
         const auto lockfile = ReadJson(lockfile_path,gate);
         RequireVersionOne(lockfile, "Brick lockfile");
@@ -2892,13 +2925,14 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         }
 
         if (project.contains("character") &&
-            !LoadCharacterBinding(project.at("character"),project_path,result,bool(result.player_spawn),error,gate))
+            !LoadCharacterBinding(project.at("character"),project_path,result,bool(result.player_spawn),error,gate,false,
+                audit_v2?&project.at("character").at("asset_manifest_sha256"):nullptr))
             return std::nullopt;
         if (project.contains("additional_actors"))
         {
             const auto& actors=project.at("additional_actors");
-            if(!result.character||!actors.is_array()||actors.empty()||actors.size()>1)
-                throw std::runtime_error("Additional actors require a primary character and one supported scene instance.");
+            if(!result.character||!actors.is_array()||actors.empty()||(audit_v2?actors.size()!=2:actors.size()>1))
+                throw std::runtime_error(audit_v2?"V2 additional actors require two scene instances.":"Additional actors require a primary character and one supported scene instance.");
             for(const auto& entry:actors)
             {
                 if(!entry.is_object()||entry.size()!=2U+std::size_t(entry.contains("yaw_degrees"))+std::size_t(entry.contains("support_sole_material"))||!entry.contains("id")||!entry.at("id").is_string()||
@@ -2926,7 +2960,7 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                         member.key()!="route_goal_meters"&&member.key()!="locomotion"&&
                         member.key()!="presentation_pose_hz"&&member.key()!="secondary_spring_roots"&&
                         member.key()!="secondary_spring_root_motion_scale"&&member.key()!="secondary_spring_bend_preference_degrees"&&
-                        member.key()!="facial_presentation"&&member.key()!="original_iris_palette"&&member.key()!="original_hair_palette"&&member.key()!="original_skin_palette")
+                        member.key()!="facial_presentation"&&member.key()!="original_iris_palette"&&member.key()!="original_hair_palette"&&member.key()!="original_skin_palette"&&!(audit_v2&&member.key()=="asset_manifest_sha256"))
                         throw std::runtime_error("Additional actor field not yet supported: "+member.key());
                 }
                 if(placement.value("binding",std::string("scene"))!="scene")
@@ -2945,7 +2979,8 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                     if(actor.support_sole_material.empty()||actor.support_sole_material.size()>256)
                         throw std::runtime_error("Invalid routed support sole material.");
                 }
-                if(!LoadCharacterBinding(placement,project_path,actor.binding,false,error,gate,routed&&!actor.support_sole_material.empty()))
+                if(!LoadCharacterBinding(placement,project_path,actor.binding,false,error,gate,routed&&!actor.support_sole_material.empty(),
+                    audit_v2?&placement.at("asset_manifest_sha256"):nullptr))
                     return std::nullopt;
                 VerifyNativeRoutedActorSupport(actor.binding,routed,actor.support_sole_material);
                 result.additional_actors.push_back(std::move(actor));
@@ -3015,6 +3050,53 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         return std::nullopt;
     }
 }
+
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+std::optional<std::string> AuditNativeProjectV2(const char* input,std::string_view reviewed_sha,std::string& error)
+{
+    try {
+        V2Need(V2Digest(reviewed_sha),"V2 requires exact reviewed Project SHA256");
+        const auto file=std::filesystem::absolute(std::filesystem::u8path(input)).lexically_normal();
+        V2Need(std::filesystem::is_regular_file(std::filesystem::symlink_status(file))&&
+            std::filesystem::canonical(file)==file,"V2 Project must be regular and non-symlink");
+        const auto project_bytes=V2ReadBounded(file,1024U*1024U);
+        V2Need(V2Hash(project_bytes)==reviewed_sha,"V2 reviewed Project digest mismatch");
+        const auto doc=V2Strict(project_bytes);V2Schema(doc);
+        V2Closure gate(file.parent_path(),file,doc.at("dependency_sha256"));
+        auto result=LoadNativeProjectImpl(input,error,nullptr,&gate,false,&project_bytes,nullptr,true);
+        if(!result)return std::nullopt;
+        gate.Complete();
+        V2Need(result->character&&result->character_binds_player&&result->player_spawn&&
+            result->additional_actors.size()==2,"V2 decoded actor inventory mismatch");
+        json rows=json::object();
+        const auto record=[&](const std::string& id,const json& j,const NativeActorBinding& binding){
+            V2Need(binding.character&&binding.character_locomotion&&binding.character_walk_support&&
+                binding.character_pose_hz>0&&!binding.character_pose_hz_by_state&&
+                binding.character_spring_roots.empty()&&binding.character->garment_contacts.empty(),
+                "V2 unsupported decoded profile: garment contacts, secondary physics or missing humanoid locomotion");
+            V2Need(binding.character_runtime_sha256.size()==64&&binding.character_material_sha256==j.at("material_profile").at("sha256")&&
+                (j.contains("identity_profile")?binding.character_identity_sha256==j.at("identity_profile").at("sha256"):binding.character_identity_sha256.empty()),
+                "V2 decoded binding digest mismatch");
+            json motion=json::object();
+            for(auto k:{"idle","move","air"})motion[k]=j.at("locomotion").at(k).at("sha256");
+            rows[id]={{"manifest_sha256",j.at("asset_manifest_sha256")},{"glb_sha256",binding.character_runtime_sha256},
+                {"material_sha256",binding.character_material_sha256},{"identity_sha256",j.contains("identity_profile")?j.at("identity_profile").at("sha256"):json(nullptr)},
+                {"motion_sha256_by_role",motion}};
+        };
+        record("primary",doc.at("character"),*result);
+        for(std::size_t i=0;i<2;++i){
+            const auto& actor=result->additional_actors[i];
+            const auto& entry=doc.at("additional_actors").at(i);
+            V2Need(actor.id==entry.at("id").get<std::string>()&&!actor.binding.character_binds_player&&actor.binding.character_route_goal.has_value(),
+                "V2 decoded peer ownership mismatch");
+            record(actor.id,entry.at("character"),actor.binding);
+        }
+        error.clear();
+        return json{{"kind","fate.project.v2.read_only_audit"},{"profile","humanoid-routed"},{"project_sha256",std::string(reviewed_sha)},
+                    {"actors",rows},{"dependency_sha256",gate.seen},{"production_admitted",false}}.dump();
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+#endif
 
 std::optional<NativeProject> LoadNativeProject(const char* path,std::string& error,NativeProjectSource* source)
 {
