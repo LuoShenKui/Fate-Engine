@@ -1,0 +1,171 @@
+{
+  "kind": "actual_shino_embedded_eye_texture_alpha_metadata",
+  "source_sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5",
+  "source_unchanged": true,
+  "actual_texture_histograms": [
+    {
+      "material": "F00_000_00_FaceMouth_00_FACE",
+      "actual_texture_sha256": "6dfa22d2fee3a0b7a426b670d7adf75827395c9ec7ebbd20634c9357675abca7",
+      "texture_extent": [
+        512,
+        512
+      ],
+      "glTF_alpha_mode": "OPAQUE",
+      "alpha0_fraction": 0.0,
+      "alpha255_fraction": 0.9958877563476562,
+      "alpha_below_128_fraction": 0.0,
+      "any_alpha_bbox": [
+        0,
+        0,
+        512,
+        512
+      ]
+    },
+    {
+      "material": "F00_000_00_EyeWhite_00_EYE",
+      "actual_texture_sha256": "e8bae84f98516a37db5149ee8306732dd08f80cca41010bcff35babd71e3921c",
+      "texture_extent": [
+        1024,
+        512
+      ],
+      "glTF_alpha_mode": "OPAQUE",
+      "alpha0_fraction": 0.0,
+      "alpha255_fraction": 1.0,
+      "alpha_below_128_fraction": 0.0,
+      "any_alpha_bbox": [
+        0,
+        0,
+        1024,
+        512
+      ]
+    },
+    {
+      "material": "F00_000_00_FaceEyeline_00_FACE",
+      "actual_texture_sha256": "54869096df25e1ebeafba1875eee16fd1863caa23c9b029c23710ef9a065e315",
+      "texture_extent": [
+        1024,
+        256
+      ],
+      "glTF_alpha_mode": "BLEND",
+      "alpha0_fraction": 0.8289718627929688,
+      "alpha255_fraction": 0.14447021484375,
+      "alpha_below_128_fraction": 0.8404464721679688,
+      "any_alpha_bbox": [
+        90,
+        58,
+        934,
+        139
+      ]
+    },
+    {
+      "material": "F00_000_00_FaceEyelash_00_FACE",
+      "actual_texture_sha256": "89d5c576f261ce1c7579fc3252d4ef905911ca7b22684c49a02eba05be906ff5",
+      "texture_extent": [
+        1024,
+        256
+      ],
+      "glTF_alpha_mode": "BLEND",
+      "alpha0_fraction": 0.8402252197265625,
+      "alpha255_fraction": 0.107421875,
+      "alpha_below_128_fraction": 0.86590576171875,
+      "any_alpha_bbox": [
+        49,
+        30,
+        975,
+        153
+      ]
+    },
+    {
+      "material": "F00_000_00_FaceBrow_00_FACE",
+      "actual_texture_sha256": "50bf7637a37478d7b1be9bf206a34e0fda369b6553b42feb97fb12045627ee45",
+      "texture_extent": [
+        1024,
+        256
+      ],
+      "glTF_alpha_mode": "BLEND",
+      "alpha0_fraction": 0.9427413940429688,
+      "alpha255_fraction": 0.0453948974609375,
+      "alpha_below_128_fraction": 0.9487991333007812,
+      "any_alpha_bbox": [
+        73,
+        118,
+        951,
+        164
+      ]
+    },
+    {
+      "material": "F00_000_00_EyeIris_00_EYE",
+      "actual_texture_sha256": "4c1726376851b37a5db6313f81dfc73c0b91adfa7fd71c3a39d476f27b1568ba",
+      "texture_extent": [
+        1024,
+        512
+      ],
+      "glTF_alpha_mode": "MASK",
+      "alpha0_fraction": 0.807159423828125,
+      "alpha255_fraction": 0.18422317504882812,
+      "alpha_below_128_fraction": 0.8125896453857422,
+      "any_alpha_bbox": [
+        138,
+        123,
+        886,
+        394
+      ]
+    },
+    {
+      "material": "F00_000_00_EyeHighlight_00_EYE",
+      "actual_texture_sha256": "b71463e28a6cf081506c6f11e30ab60be6d43481e1facba75286d6d6d0730514",
+      "texture_extent": [
+        1024,
+        512
+      ],
+      "glTF_alpha_mode": "BLEND",
+      "alpha0_fraction": 0.9821281433105469,
+      "alpha255_fraction": 0.0055694580078125,
+      "alpha_below_128_fraction": 0.9921989440917969,
+      "any_alpha_bbox": [
+        113,
+        192,
+        747,
+        264
+      ]
+    },
+    {
+      "material": "F00_000_00_Face_00_SKIN",
+      "actual_texture_sha256": "90d0d8403408844da9e7087f5286bf8efb9dcdeb5ef13b6c2d5da0672ba2e175",
+      "texture_extent": [
+        1024,
+        1024
+      ],
+      "glTF_alpha_mode": "OPAQUE",
+      "alpha0_fraction": 0.0,
+      "alpha255_fraction": 1.0,
+      "alpha_below_128_fraction": 0.0,
+      "any_alpha_bbox": [
+        0,
+        0,
+        1024,
+        1024
+      ]
+    },
+    {
+      "material": "F00_000_00_EyeExtra_01_EYE",
+      "actual_texture_sha256": "e2b10828b60d28d4dec20215412cd1c76d9c7e8a3288f5d77da23f249632dd50",
+      "texture_extent": [
+        512,
+        256
+      ],
+      "glTF_alpha_mode": "BLEND",
+      "alpha0_fraction": 0.8027496337890625,
+      "alpha255_fraction": 0.042236328125,
+      "alpha_below_128_fraction": 0.86163330078125,
+      "any_alpha_bbox": [
+        28,
+        17,
+        484,
+        237
+      ]
+    }
+  ],
+  "no_texture_pixels_exported": true,
+  "reference_only": true
+}

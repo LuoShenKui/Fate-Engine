@@ -1,0 +1,1016 @@
+{
+  "kind": "actual_jumpjun_cc0_head_only_reference",
+  "source_sha256": "f61a3d760ab6e88979a0893c3e9f277f0cc790512d2d92ee0c8fb961c875537c",
+  "source_metadata_sha256": "cb50d82cfde5bc3f121ae435c159cf34017703fafa6500969c492c2931d1c81a",
+  "actual_geometry_digest": "3103d76589010bb9cd5772af7fd059e39afb7aa0a8b23d9096e17753c9c66140",
+  "source_unchanged": true,
+  "polygon_type": "all quads",
+  "head_vertices": 13256,
+  "head_faces": 13136,
+  "connected_components": 34,
+  "closed_edge_manifold_components": 4,
+  "component_metrics": [
+    {
+      "component": 0,
+      "vertices": 3524,
+      "faces": 3520,
+      "edges": 7044,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 3516
+      },
+      "bbox": [
+        [
+          -0.09014703333377838,
+          -0.07907925546169281,
+          1.2721441984176636
+        ],
+        [
+          0.08746533840894699,
+          0.13512304425239563,
+          1.531450867652893
+        ]
+      ],
+      "vertex_ids_sha256": "8d5e2f4f76a4edb0f09453bee01615669d1cf22c18da71b023ae65befcfcbf46"
+    },
+    {
+      "component": 1,
+      "vertices": 2100,
+      "faces": 2096,
+      "edges": 4196,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 2092
+      },
+      "bbox": [
+        [
+          -0.08158782124519348,
+          -0.07728569954633713,
+          1.2764101028442383
+        ],
+        [
+          0.050771474838256836,
+          -0.002591548254713416,
+          1.405097484588623
+        ]
+      ],
+      "vertex_ids_sha256": "1f81756815cf906b1e44974e7bd0a9a641c48f8fb68b805cfc0674f518644021"
+    },
+    {
+      "component": 2,
+      "vertices": 1188,
+      "faces": 1184,
+      "edges": 2372,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 1180
+      },
+      "bbox": [
+        [
+          -0.04996955767273903,
+          -0.09318313747644424,
+          1.283625841140747
+        ],
+        [
+          0.07590080797672272,
+          -0.036348361521959305,
+          1.4048649072647095
+        ]
+      ],
+      "vertex_ids_sha256": "600948efe99d6bc671071b095a4cdf9140d5101107491033ee6f313924eb2e5b"
+    },
+    {
+      "component": 3,
+      "vertices": 868,
+      "faces": 864,
+      "edges": 1732,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 860
+      },
+      "bbox": [
+        [
+          -0.08640696853399277,
+          0.005026581231504679,
+          1.2797179222106934
+        ],
+        [
+          0.06952250003814697,
+          0.12857647240161896,
+          1.51838219165802
+        ]
+      ],
+      "vertex_ids_sha256": "daa4ae84b4f7120be6edc2c24f3d6e4639a003b7829e12e639886f94b16ba04d"
+    },
+    {
+      "component": 4,
+      "vertices": 660,
+      "faces": 656,
+      "edges": 1316,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 652
+      },
+      "bbox": [
+        [
+          -0.0003923476906493306,
+          -0.036770351231098175,
+          1.3569390773773193
+        ],
+        [
+          0.09166813641786575,
+          0.12807556986808777,
+          1.5025418996810913
+        ]
+      ],
+      "vertex_ids_sha256": "168debba1b6f0268f209f441c043cf7c13b9feb43f92ea207a1c26ab3fbe52cc"
+    },
+    {
+      "component": 5,
+      "vertices": 644,
+      "faces": 640,
+      "edges": 1284,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 636
+      },
+      "bbox": [
+        [
+          -0.0915985181927681,
+          -0.01895768567919731,
+          1.279708743095398
+        ],
+        [
+          0.09156884253025055,
+          0.07155998051166534,
+          1.5313332080841064
+        ]
+      ],
+      "vertex_ids_sha256": "8813edf575dca553495f88b7caec9e2b1e7f1d7d9c623b844439a9b29105605f"
+    },
+    {
+      "component": 6,
+      "vertices": 532,
+      "faces": 528,
+      "edges": 1060,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 524
+      },
+      "bbox": [
+        [
+          -0.09166371822357178,
+          0.023255692794919014,
+          1.2867790460586548
+        ],
+        [
+          0.03540734574198723,
+          0.13512000441551208,
+          1.467673897743225
+        ]
+      ],
+      "vertex_ids_sha256": "561a89cfcfce0108566ed6d96f76f9d8845f9a4e46a75b26d3da0cb745085e61"
+    },
+    {
+      "component": 7,
+      "vertices": 420,
+      "faces": 416,
+      "edges": 836,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 412
+      },
+      "bbox": [
+        [
+          -0.057349927723407745,
+          0.016441160812973976,
+          1.283040165901184
+        ],
+        [
+          0.08647172898054123,
+          0.10633546113967896,
+          1.5241833925247192
+        ]
+      ],
+      "vertex_ids_sha256": "6ea0dfbf334b2fad7923085744cfa40b1d21eeb9d3f336244492120c2fc03247"
+    },
+    {
+      "component": 8,
+      "vertices": 388,
+      "faces": 384,
+      "edges": 772,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 380
+      },
+      "bbox": [
+        [
+          0.03351834416389465,
+          -0.014699901454150677,
+          1.362418293952942
+        ],
+        [
+          0.06968183815479279,
+          0.128611758351326,
+          1.5245939493179321
+        ]
+      ],
+      "vertex_ids_sha256": "aff3238053387c9365daf7d0aac040d3a100d23f94afff9cef77915c33a9ce2e"
+    },
+    {
+      "component": 9,
+      "vertices": 304,
+      "faces": 304,
+      "edges": 608,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "4": 304
+      },
+      "bbox": [
+        [
+          -0.08413518220186234,
+          0.007941105403006077,
+          1.3301621675491333
+        ],
+        [
+          -0.059795841574668884,
+          0.035865139216184616,
+          1.3819165229797363
+        ]
+      ],
+      "vertex_ids_sha256": "5c5ef1854f906fa92ede4940bb2996874c9a0d9eda63f713bf3704b8aafed9a4"
+    },
+    {
+      "component": 10,
+      "vertices": 304,
+      "faces": 304,
+      "edges": 608,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "4": 304
+      },
+      "bbox": [
+        [
+          0.059795841574668884,
+          0.007941106334328651,
+          1.3301621675491333
+        ],
+        [
+          0.08413518220186234,
+          0.035865139216184616,
+          1.3819165229797363
+        ]
+      ],
+      "vertex_ids_sha256": "66889102b91d6a0a045c3825055fd1828b8094337e2f5e0464398ad8eae698c1"
+    },
+    {
+      "component": 11,
+      "vertices": 292,
+      "faces": 288,
+      "edges": 580,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 284
+      },
+      "bbox": [
+        [
+          -0.03445712849497795,
+          -0.01027239765971899,
+          1.2733888626098633
+        ],
+        [
+          0.04923488199710846,
+          0.05612870305776596,
+          1.326629400253296
+        ]
+      ],
+      "vertex_ids_sha256": "c5122709d91b643167207f32beb132f168c398da0931e11c94e152ea8d868777"
+    },
+    {
+      "component": 12,
+      "vertices": 276,
+      "faces": 272,
+      "edges": 548,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 268
+      },
+      "bbox": [
+        [
+          0.007180644664913416,
+          -0.04869809374213219,
+          1.2724874019622803
+        ],
+        [
+          0.07302222400903702,
+          -0.012475238181650639,
+          1.3846560716629028
+        ]
+      ],
+      "vertex_ids_sha256": "e23ed3410f840236f1cca19ca596a5513fc31cc23254b795ab056d0de05c5480"
+    },
+    {
+      "component": 13,
+      "vertices": 272,
+      "faces": 272,
+      "edges": 544,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "4": 272
+      },
+      "bbox": [
+        [
+          -0.10308688879013062,
+          0.009701360948383808,
+          1.3273686170578003
+        ],
+        [
+          -0.06954359263181686,
+          0.044956594705581665,
+          1.3849520683288574
+        ]
+      ],
+      "vertex_ids_sha256": "6e654cf9756a0854e519be511c3b7f306353691b8321e20bb38820fcd25902f2"
+    },
+    {
+      "component": 14,
+      "vertices": 272,
+      "faces": 272,
+      "edges": 544,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "4": 272
+      },
+      "bbox": [
+        [
+          0.06954359263181686,
+          0.009701360948383808,
+          1.3273686170578003
+        ],
+        [
+          0.10308688879013062,
+          0.044956594705581665,
+          1.3849520683288574
+        ]
+      ],
+      "vertex_ids_sha256": "cd81f44a4bd1874ce59d7d25c3d8d90a49bc6ca212e4342ea78a85506c845a1a"
+    },
+    {
+      "component": 15,
+      "vertices": 164,
+      "faces": 160,
+      "edges": 324,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 156
+      },
+      "bbox": [
+        [
+          -0.07592760026454926,
+          -0.06216442212462425,
+          1.3268308639526367
+        ],
+        [
+          -0.04920518025755882,
+          -0.04192657396197319,
+          1.404737114906311
+        ]
+      ],
+      "vertex_ids_sha256": "0e2356e1a23c59646149153f25f46183b62d050eeb2211977f23c57c0a3d882e"
+    },
+    {
+      "component": 16,
+      "vertices": 148,
+      "faces": 144,
+      "edges": 292,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 140
+      },
+      "bbox": [
+        [
+          0.01381902489811182,
+          -0.06834150850772858,
+          1.2978887557983398
+        ],
+        [
+          0.049992866814136505,
+          -0.059340428560972214,
+          1.3269615173339844
+        ]
+      ],
+      "vertex_ids_sha256": "25aedcb2171f5ff2c9aa6c7281b4d45faa3468aa22e7d3829006ce904694bf2c"
+    },
+    {
+      "component": 17,
+      "vertices": 116,
+      "faces": 112,
+      "edges": 228,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 108
+      },
+      "bbox": [
+        [
+          -0.058957409113645554,
+          -0.024677470326423645,
+          1.273708462715149
+        ],
+        [
+          -0.011796667240560055,
+          0.00494619132950902,
+          1.3245035409927368
+        ]
+      ],
+      "vertex_ids_sha256": "5c1bc42bd4c9dc04847412dec92e69881f4b15a940403985f8b0424f2080c7f4"
+    },
+    {
+      "component": 18,
+      "vertices": 100,
+      "faces": 96,
+      "edges": 196,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 92
+      },
+      "bbox": [
+        [
+          -0.027468299493193626,
+          -0.06904617697000504,
+          1.30020272731781
+        ],
+        [
+          -0.013532214798033237,
+          -0.06382064521312714,
+          1.3156542778015137
+        ]
+      ],
+      "vertex_ids_sha256": "ad56f4099a1d7024e0ef9ebd7eb68671023edfecf0301ee47f2890d7891b933e"
+    },
+    {
+      "component": 19,
+      "vertices": 84,
+      "faces": 80,
+      "edges": 164,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 76
+      },
+      "bbox": [
+        [
+          -0.035973094403743744,
+          -0.07224337756633759,
+          1.3657282590866089
+        ],
+        [
+          -0.014267878606915474,
+          -0.050374869257211685,
+          1.4041680097579956
+        ]
+      ],
+      "vertex_ids_sha256": "73accf8f50ed3e5f63bb025926915d534f049448dd8df86d342f08eda613571e"
+    },
+    {
+      "component": 20,
+      "vertices": 84,
+      "faces": 80,
+      "edges": 164,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 76
+      },
+      "bbox": [
+        [
+          0.014267878606915474,
+          -0.07224337756633759,
+          1.3657282590866089
+        ],
+        [
+          0.035973094403743744,
+          -0.050374869257211685,
+          1.4041680097579956
+        ]
+      ],
+      "vertex_ids_sha256": "6ab3285415cb989a78fe8a805925bd0d8aaa11273bddf8fcbdc3916b3a4907d2"
+    },
+    {
+      "component": 21,
+      "vertices": 68,
+      "faces": 64,
+      "edges": 132,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 60
+      },
+      "bbox": [
+        [
+          -0.08686839044094086,
+          -0.00026915184571407735,
+          1.3573018312454224
+        ],
+        [
+          -0.0733095332980156,
+          0.023650065064430237,
+          1.3912962675094604
+        ]
+      ],
+      "vertex_ids_sha256": "6dcd5d5dfe0c1e1d6fdcebfd376efee460266f1db401742e43098fbb10f9a324"
+    },
+    {
+      "component": 22,
+      "vertices": 52,
+      "faces": 48,
+      "edges": 100,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 44
+      },
+      "bbox": [
+        [
+          -0.06964810937643051,
+          0.04793291166424751,
+          1.3529837131500244
+        ],
+        [
+          -0.0577755868434906,
+          0.09342750906944275,
+          1.3630247116088867
+        ]
+      ],
+      "vertex_ids_sha256": "b1bc2048019faa21ba1681820ac4e461c7578e2d8ddfa0b7a21c9669ecc1a30f"
+    },
+    {
+      "component": 23,
+      "vertices": 52,
+      "faces": 48,
+      "edges": 100,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 44
+      },
+      "bbox": [
+        [
+          0.01942741498351097,
+          -0.06643063575029373,
+          1.3146010637283325
+        ],
+        [
+          0.021386999636888504,
+          -0.06503885984420776,
+          1.316183090209961
+        ]
+      ],
+      "vertex_ids_sha256": "ca65c0d468f2c0c080235ae6a44b38bd6667f1365161d27876acf3c2c7da1c49"
+    },
+    {
+      "component": 24,
+      "vertices": 36,
+      "faces": 32,
+      "edges": 68,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 28
+      },
+      "bbox": [
+        [
+          -0.00774868531152606,
+          -0.01574382185935974,
+          1.2720094919204712
+        ],
+        [
+          5.164727190276608e-05,
+          -0.013517339713871479,
+          1.273120403289795
+        ]
+      ],
+      "vertex_ids_sha256": "77e097050b3103ab7cb48b2bca3e3522a842cdd04639944a1347dbaffc282acf"
+    },
+    {
+      "component": 25,
+      "vertices": 36,
+      "faces": 32,
+      "edges": 68,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 28
+      },
+      "bbox": [
+        [
+          -0.06194842606782913,
+          -0.04775203764438629,
+          1.358855128288269
+        ],
+        [
+          -0.04576735571026802,
+          -0.040980491787195206,
+          1.3676683902740479
+        ]
+      ],
+      "vertex_ids_sha256": "abdbd75d6ac64c8570716541031cd3c6d56cdeb3037387ba3ff62e18f1c9f60d"
+    },
+    {
+      "component": 26,
+      "vertices": 36,
+      "faces": 32,
+      "edges": 68,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 28
+      },
+      "bbox": [
+        [
+          -0.03583325818181038,
+          -0.05317904055118561,
+          1.3746074438095093
+        ],
+        [
+          -0.019905555993318558,
+          -0.04982630908489227,
+          1.3879101276397705
+        ]
+      ],
+      "vertex_ids_sha256": "b5a8c0c6fef85a3657f9218c93759974585d1982ffb020ea61051c9c0e5b08ca"
+    },
+    {
+      "component": 27,
+      "vertices": 36,
+      "faces": 32,
+      "edges": 68,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 28
+      },
+      "bbox": [
+        [
+          -0.019821995869278908,
+          -0.06808998435735703,
+          1.3130273818969727
+        ],
+        [
+          -0.013808141462504864,
+          -0.06507106125354767,
+          1.315396785736084
+        ]
+      ],
+      "vertex_ids_sha256": "f83987bad48fcd0485382f54b9d5b3f938c733a5d63daae1d70d51448ce0eeda"
+    },
+    {
+      "component": 28,
+      "vertices": 36,
+      "faces": 32,
+      "edges": 68,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 28
+      },
+      "bbox": [
+        [
+          -4.1290040826424956e-05,
+          0.024901781231164932,
+          1.2867786884307861
+        ],
+        [
+          0.014385674148797989,
+          0.028392484411597252,
+          1.288874626159668
+        ]
+      ],
+      "vertex_ids_sha256": "0af4529dac5140345d486be9ddea9c106810054eb28a0bebb62282ab4a7bbfae"
+    },
+    {
+      "component": 29,
+      "vertices": 36,
+      "faces": 32,
+      "edges": 68,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 28
+      },
+      "bbox": [
+        [
+          0.06882473826408386,
+          0.04619738087058067,
+          1.3537139892578125
+        ],
+        [
+          0.08246033638715744,
+          0.04949013143777847,
+          1.3785070180892944
+        ]
+      ],
+      "vertex_ids_sha256": "e454b7da5678fcee91bb4f2c9d6e8af13224f4b54aff5131cb5626024a1b59d0"
+    },
+    {
+      "component": 30,
+      "vertices": 36,
+      "faces": 32,
+      "edges": 68,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 28
+      },
+      "bbox": [
+        [
+          0.04576735571026802,
+          -0.04775203764438629,
+          1.358855128288269
+        ],
+        [
+          0.06194842606782913,
+          -0.040980491787195206,
+          1.3676683902740479
+        ]
+      ],
+      "vertex_ids_sha256": "4910809d8f8ef806c4f20428588cd986b15f2803cb3bf647764f814bd8340aaf"
+    },
+    {
+      "component": 31,
+      "vertices": 36,
+      "faces": 32,
+      "edges": 68,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 28
+      },
+      "bbox": [
+        [
+          0.019905555993318558,
+          -0.05317904055118561,
+          1.3746074438095093
+        ],
+        [
+          0.03583325818181038,
+          -0.04982630908489227,
+          1.3879101276397705
+        ]
+      ],
+      "vertex_ids_sha256": "756b12102a399e202b24502e3fa520531b372b5df503533231d5cdf853c76109"
+    },
+    {
+      "component": 32,
+      "vertices": 36,
+      "faces": 32,
+      "edges": 68,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 28
+      },
+      "bbox": [
+        [
+          -9.817599493544549e-05,
+          -0.07145629078149796,
+          1.311711072921753
+        ],
+        [
+          0.014117163605988026,
+          -0.06723581999540329,
+          1.3139240741729736
+        ]
+      ],
+      "vertex_ids_sha256": "77824d56ed1a36846e7a021a78cf592905247a6f2974b05108962d0f04051a86"
+    },
+    {
+      "component": 33,
+      "vertices": 20,
+      "faces": 16,
+      "edges": 36,
+      "boundary_edges": 8,
+      "nonmanifold_edges": 0,
+      "valence_counts": {
+        "3": 8,
+        "4": 12
+      },
+      "bbox": [
+        [
+          0.0583239421248436,
+          -0.0030471854843199253,
+          1.3238258361816406
+        ],
+        [
+          0.06795371323823929,
+          0.0050063529051840305,
+          1.3347606658935547
+        ]
+      ],
+      "vertex_ids_sha256": "f7ab23b4683760452e491b630b66d5aed190685e86fd0356c07468df031bd70d"
+    }
+  ],
+  "actual_material_names": [
+    "Material.029"
+  ],
+  "actual_material_count": 1,
+  "source_smooth_polygons": 0,
+  "source_separate_eye_objects": 0,
+  "source_shape_keys": 0,
+  "source_modifiers": 0,
+  "only_imported_mesh_name": "JumpJun_CC0_ActualHead_Reference",
+  "body_images_rendered": false,
+  "head_bbox": [
+    [
+      -0.10308688879013062,
+      -0.09318313747644424,
+      1.2720094919204712
+    ],
+    [
+      0.10308688879013062,
+      0.13512304425239563,
+      1.531450867652893
+    ]
+  ],
+  "head_extents": [
+    0.20617377758026123,
+    0.22830618172883987,
+    0.2594413757324219
+  ],
+  "camera_views": [
+    {
+      "view": "front",
+      "name": "JumpJun_front",
+      "ortho_scale": 0.3165184783935547,
+      "matrix_world": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "view": "quarter",
+      "name": "JumpJun_quarter",
+      "ortho_scale": 0.3165184783935547,
+      "matrix_world": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "view": "profile",
+      "name": "JumpJun_profile",
+      "ortho_scale": 0.3165184783935547,
+      "matrix_world": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "view": "rear",
+      "name": "JumpJun_rear",
+      "ortho_scale": 0.3165184783935547,
+      "matrix_world": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  ],
+  "reference_only": true,
+  "native_accepted": false,
+  "private_head_only_source_sha256": "ac9267116a5378271e363bf0c45503bdc9efc082fba0da8e96f5c12b5f30e714"
+}

@@ -1,0 +1,404 @@
+{
+  "kind": "actual_konserwa_cc0_anime_woman_head_only_workbench_eight_views",
+  "source_sha256": "ea0dbb1d5dfde19c4c6cc11001e73e95014578984a36045ddbd7b189ed5c7a1c",
+  "source_unchanged": true,
+  "head_only": true,
+  "no_body_images": true,
+  "basecolor_palette_source": {
+    "Material.007": {
+      "original_viewport_diffuse": [
+        0.800000011920929,
+        0.800000011920929,
+        0.800000011920929,
+        1.0
+      ],
+      "note": "source base color is linked or not a unique Principled shader; no substitution"
+    },
+    "Material.001": {
+      "original_viewport_diffuse": [
+        0.800000011920929,
+        0.800000011920929,
+        0.800000011920929,
+        1.0
+      ],
+      "note": "source base color is linked or not a unique Principled shader; no substitution"
+    },
+    "Material.009": {
+      "actual_source_principled_unlinked_base_color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "Material.006": {
+      "actual_source_principled_unlinked_base_color": [
+        0.7379062175750732,
+        0.08437589555978775,
+        0.9130990505218506,
+        0.0
+      ]
+    },
+    "Material.003": {
+      "actual_source_principled_unlinked_base_color": [
+        0.6583709120750427,
+        0.0,
+        0.9130989909172058,
+        1.0
+      ]
+    },
+    "Material": {
+      "actual_source_principled_unlinked_base_color": [
+        0.23073837161064148,
+        0.0,
+        0.9130989909172058,
+        0.0
+      ]
+    },
+    "Material.008": {
+      "actual_source_principled_unlinked_base_color": [
+        0.10116278380155563,
+        0.0,
+        0.38250723481178284,
+        0.0
+      ]
+    },
+    "Material.002": {
+      "actual_source_principled_unlinked_base_color": [
+        0.9111422300338745,
+        0.6480074524879456,
+        0.23394650220870972,
+        0.0
+      ]
+    }
+  },
+  "workbench_not_authored_shader": true,
+  "actual_frames": [
+    {
+      "variant": "author-basecolor-head",
+      "view": "front",
+      "image_sha256": "3883ecfc1cbe9466062d9580207a8c9a4ad1ff1c6312ea364dfe45df9acec757",
+      "camera_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0037043392658233643
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          -1.0,
+          -1.493898868560791
+        ],
+        [
+          0.0,
+          1.0,
+          -1.6292068494294654e-07,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    },
+    {
+      "variant": "author-basecolor-head",
+      "view": "quarter",
+      "image_sha256": "8f390df84a26e5bdd7000115e7df7e8d2891612350ac8b7d981dab1cc0d49a8a",
+      "camera_matrix": [
+        [
+          0.7071068286895752,
+          -7.450235983696984e-08,
+          0.7071067690849304,
+          1.0643644332885742
+        ],
+        [
+          0.7071067690849304,
+          -1.3631958495352592e-07,
+          -0.7071068286895752,
+          -1.0545589923858643
+        ],
+        [
+          1.490736281084537e-07,
+          1.0,
+          -4.371138828673793e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    },
+    {
+      "variant": "author-basecolor-head",
+      "view": "profile",
+      "image_sha256": "5e3a7ef39b6aa3332e7b998ad80ca4f4a9b55163e5badf695f4ff9893dff6b56",
+      "camera_matrix": [
+        [
+          -4.371138828673793e-08,
+          4.371138828673793e-08,
+          1.0,
+          1.503704309463501
+        ],
+        [
+          1.0,
+          1.910685676922942e-15,
+          4.371138828673793e-08,
+          0.006101109087467194
+        ],
+        [
+          0.0,
+          1.0,
+          -4.371138828673793e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    },
+    {
+      "variant": "author-basecolor-head",
+      "view": "rear",
+      "image_sha256": "7097ec0837ef737de8ad7384984221110e513a2797d9048db6cb8bbe5f01c49e",
+      "camera_matrix": [
+        [
+          -1.0,
+          -1.5099580252808664e-07,
+          1.1399865765455465e-14,
+          0.0037043392658233643
+        ],
+        [
+          0.0,
+          7.549790126404332e-08,
+          1.0,
+          1.506101131439209
+        ],
+        [
+          -1.5099580252808664e-07,
+          1.0,
+          -7.549790126404332e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    },
+    {
+      "variant": "hair-hidden-clay",
+      "view": "front",
+      "image_sha256": "db0d691e502e8c1826bed43ba3cd1cb60655035b6e6e7d08ba7cc7d58ae5ced1",
+      "camera_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0037043392658233643
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          -1.0,
+          -1.493898868560791
+        ],
+        [
+          0.0,
+          1.0,
+          -1.6292068494294654e-07,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002"
+      ]
+    },
+    {
+      "variant": "hair-hidden-clay",
+      "view": "quarter",
+      "image_sha256": "383c201c5acc78f02ca97d38da332a93e90106b4455ce52635101ebfc8683443",
+      "camera_matrix": [
+        [
+          0.7071068286895752,
+          -7.450235983696984e-08,
+          0.7071067690849304,
+          1.0643644332885742
+        ],
+        [
+          0.7071067690849304,
+          -1.3631958495352592e-07,
+          -0.7071068286895752,
+          -1.0545589923858643
+        ],
+        [
+          1.490736281084537e-07,
+          1.0,
+          -4.371138828673793e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002"
+      ]
+    },
+    {
+      "variant": "hair-hidden-clay",
+      "view": "profile",
+      "image_sha256": "ce08d44f78a766217b093501975c1bfa30349d282915bf2b1e146e4217c893a2",
+      "camera_matrix": [
+        [
+          -4.371138828673793e-08,
+          4.371138828673793e-08,
+          1.0,
+          1.503704309463501
+        ],
+        [
+          1.0,
+          1.910685676922942e-15,
+          4.371138828673793e-08,
+          0.006101109087467194
+        ],
+        [
+          0.0,
+          1.0,
+          -4.371138828673793e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002"
+      ]
+    },
+    {
+      "variant": "hair-hidden-clay",
+      "view": "rear",
+      "image_sha256": "355bc9451248c37ea2ae39551a7bac628a63016e861c2c222f9bd3264480908c",
+      "camera_matrix": [
+        [
+          -1.0,
+          -1.5099580252808664e-07,
+          1.1399865765455465e-14,
+          0.0037043392658233643
+        ],
+        [
+          0.0,
+          7.549790126404332e-08,
+          1.0,
+          1.506101131439209
+        ],
+        [
+          -1.5099580252808664e-07,
+          1.0,
+          -7.549790126404332e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002"
+      ]
+    }
+  ],
+  "reference_only": true,
+  "native_or_art_accepted": false
+}

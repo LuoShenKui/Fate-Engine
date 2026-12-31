@@ -1,0 +1,1164 @@
+{
+  "kind": "actual_shino_clothed_vroid_eye_layer_source_study",
+  "source_sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5",
+  "source_unchanged": true,
+  "vrm_meta_title": "Sendagaya Shino",
+  "vrm_meta_license": "CC0",
+  "source_generator": "UniGLTF-1.24",
+  "vrm_exporter": "VRoidStudio-0.8.1",
+  "source_meshes": [
+    {
+      "object": "Face",
+      "vertices": 2339,
+      "faces": 3150,
+      "materials": [
+        "F00_000_00_FaceMouth_00_FACE",
+        "F00_000_00_EyeWhite_00_EYE",
+        "F00_000_00_FaceEyeline_00_FACE",
+        "F00_000_00_FaceEyelash_00_FACE",
+        "F00_000_00_FaceBrow_00_FACE",
+        "F00_000_00_EyeIris_00_EYE",
+        "F00_000_00_EyeHighlight_00_EYE",
+        "F00_000_00_Face_00_SKIN",
+        "F00_000_00_EyeExtra_01_EYE"
+      ]
+    },
+    {
+      "object": "Body",
+      "vertices": 7796,
+      "faces": 11645,
+      "materials": [
+        "F00_001_01_Body_00_SKIN",
+        "F00_001_01_Tops_01_CLOTH",
+        "F00_001_01_AccessoryNeck_01_CLOTH",
+        "F00_001_01_Bottoms_01_CLOTH",
+        "F00_001_01_Shoes_01_CLOTH",
+        "F00_000_HairBack_00_HAIR"
+      ]
+    },
+    {
+      "object": "Hair001",
+      "vertices": 12832,
+      "faces": 16416,
+      "materials": [
+        "F00_000_Hair_00_HAIR_01",
+        "F00_000_Hair_00_HAIR_02"
+      ]
+    }
+  ],
+  "original_clothing_kept_intact": true,
+  "actual_face_material_layers": [
+    {
+      "material": "F00_000_00_FaceMouth_00_FACE",
+      "faces": 496,
+      "raw_vertices": 532,
+      "actual_bbox": [
+        [
+          -0.021754758432507515,
+          0.0532921701669693,
+          1.4060574769973755
+        ],
+        [
+          0.022372687235474586,
+          0.09319952130317688,
+          1.4330867528915405
+        ]
+      ],
+      "actual_role_topology": {
+        "position_weld_vertices_10um": 298,
+        "connected_components": 4,
+        "component_vertex_counts": [
+          107,
+          81,
+          55,
+          55
+        ],
+        "boundary_edges": 92,
+        "nonmanifold_edges": 0,
+        "boundary_loops": [
+          {
+            "vertices": 32,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.01038,
+                0.08926,
+                1.41546
+              ],
+              [
+                0.011,
+                0.09036,
+                1.4162
+              ]
+            ]
+          },
+          {
+            "vertices": 20,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.01383,
+                0.05329,
+                1.41873
+              ],
+              [
+                0.01445,
+                0.05472,
+                1.42509
+              ]
+            ]
+          },
+          {
+            "vertices": 20,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.02175,
+                0.06628,
+                1.42438
+              ],
+              [
+                0.02237,
+                0.0932,
+                1.43309
+              ]
+            ]
+          },
+          {
+            "vertices": 20,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.02175,
+                0.0597,
+                1.40606
+              ],
+              [
+                0.02237,
+                0.08616,
+                1.41599
+              ]
+            ]
+          }
+        ]
+      },
+      "glTF_alpha_mode": "OPAQUE",
+      "glTF_unlit": true,
+      "base_color_texture_index": 0,
+      "base_color_image_mime": "image/png",
+      "base_color_image_bufferView": 0,
+      "source_mtoon_shader": "VRM/MToon",
+      "source_mtoon_flags": {
+        "_Cutoff": 0.5,
+        "_ShadeShift": -0.6,
+        "_ShadeToony": 0,
+        "_OutlineWidth": 0.165,
+        "_BlendMode": 0,
+        "_CullMode": 2,
+        "_ZWrite": 1
+      }
+    },
+    {
+      "material": "F00_000_00_EyeWhite_00_EYE",
+      "faces": 96,
+      "raw_vertices": 142,
+      "actual_bbox": [
+        [
+          -0.0667392835021019,
+          0.053170327097177505,
+          1.4571123123168945
+        ],
+        [
+          0.06735751032829285,
+          0.07822491973638535,
+          1.4927717447280884
+        ]
+      ],
+      "actual_role_topology": {
+        "position_weld_vertices_10um": 74,
+        "connected_components": 2,
+        "component_vertex_counts": [
+          37,
+          37
+        ],
+        "boundary_edges": 48,
+        "nonmanifold_edges": 0,
+        "boundary_loops": [
+          {
+            "vertices": 24,
+            "closed_ring": true,
+            "bbox": [
+              [
+                0.02682,
+                0.06262,
+                1.46178
+              ],
+              [
+                0.06365,
+                0.07822,
+                1.48867
+              ]
+            ]
+          },
+          {
+            "vertices": 24,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.06303,
+                0.06262,
+                1.46178
+              ],
+              [
+                -0.0262,
+                0.07822,
+                1.48867
+              ]
+            ]
+          }
+        ]
+      },
+      "glTF_alpha_mode": "OPAQUE",
+      "glTF_unlit": true,
+      "base_color_texture_index": 4,
+      "base_color_image_mime": "image/png",
+      "base_color_image_bufferView": 4,
+      "source_mtoon_shader": "VRM/MToon",
+      "source_mtoon_flags": {
+        "_Cutoff": 0.5,
+        "_ShadeShift": -0.6,
+        "_ShadeToony": 0,
+        "_OutlineWidth": 0.165,
+        "_BlendMode": 0,
+        "_CullMode": 2,
+        "_ZWrite": 1
+      },
+      "bilateral_layer_extent": {
+        "R": {
+          "raw_vertices": 71,
+          "bbox": [
+            [
+              0.0208728089928627,
+              0.053170327097177505,
+              1.4571123123168945
+            ],
+            [
+              0.06735751032829285,
+              0.07822486758232117,
+              1.4927712678909302
+            ]
+          ],
+          "extent": [
+            0.046484701335430145,
+            0.02505454048514366,
+            0.035658955574035645
+          ],
+          "projected_width_to_height": 1.303591218170087,
+          "forward_depth_over_width": 0.5389846501185833
+        },
+        "L": {
+          "raw_vertices": 71,
+          "bbox": [
+            [
+              -0.0667392835021019,
+              0.05317040532827377,
+              1.4571123123168945
+            ],
+            [
+              -0.020254550501704216,
+              0.07822491973638535,
+              1.4927717447280884
+            ]
+          ],
+          "extent": [
+            0.04648473300039768,
+            0.025054514408111572,
+            0.03565943241119385
+          ],
+          "projected_width_to_height": 1.303574674559477,
+          "forward_depth_over_width": 0.5389837219866839
+        }
+      }
+    },
+    {
+      "material": "F00_000_00_FaceEyeline_00_FACE",
+      "faces": 384,
+      "raw_vertices": 274,
+      "actual_bbox": [
+        [
+          -0.0939265713095665,
+          0.05077921599149704,
+          1.4520854949951172
+        ],
+        [
+          0.09454478323459625,
+          0.09044785797595978,
+          1.5060944557189941
+        ]
+      ],
+      "actual_role_topology": {
+        "position_weld_vertices_10um": 260,
+        "connected_components": 4,
+        "component_vertex_counts": [
+          75,
+          75,
+          55,
+          55
+        ],
+        "boundary_edges": 128,
+        "nonmanifold_edges": 0,
+        "boundary_loops": [
+          {
+            "vertices": 36,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.09393,
+                0.05078,
+                1.45209
+              ],
+              [
+                -0.00998,
+                0.08979,
+                1.50609
+              ]
+            ]
+          },
+          {
+            "vertices": 36,
+            "closed_ring": true,
+            "bbox": [
+              [
+                0.0106,
+                0.05078,
+                1.45209
+              ],
+              [
+                0.09454,
+                0.08979,
+                1.50609
+              ]
+            ]
+          },
+          {
+            "vertices": 28,
+            "closed_ring": true,
+            "bbox": [
+              [
+                0.02124,
+                0.06316,
+                1.45461
+              ],
+              [
+                0.07482,
+                0.09045,
+                1.47205
+              ]
+            ]
+          },
+          {
+            "vertices": 28,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.0742,
+                0.06316,
+                1.45461
+              ],
+              [
+                -0.02062,
+                0.09045,
+                1.47205
+              ]
+            ]
+          }
+        ]
+      },
+      "glTF_alpha_mode": "BLEND",
+      "glTF_unlit": true,
+      "base_color_texture_index": 5,
+      "base_color_image_mime": "image/png",
+      "base_color_image_bufferView": 5,
+      "source_mtoon_shader": "VRM/MToon",
+      "source_mtoon_flags": {
+        "_Cutoff": 0.5,
+        "_ShadeShift": -0.6,
+        "_ShadeToony": 0,
+        "_OutlineWidth": 0.165,
+        "_BlendMode": 2,
+        "_CullMode": 0,
+        "_ZWrite": 0
+      },
+      "bilateral_layer_extent": {
+        "R": {
+          "raw_vertices": 137,
+          "bbox": [
+            [
+              0.010595835745334625,
+              0.05077921599149704,
+              1.4520857334136963
+            ],
+            [
+              0.09454478323459625,
+              0.0904478132724762,
+              1.506093978881836
+            ]
+          ],
+          "extent": [
+            0.08394894748926163,
+            0.039668597280979156,
+            0.05400824546813965
+          ],
+          "projected_width_to_height": 1.5543727955166493,
+          "forward_depth_over_width": 0.47253239578796846
+        },
+        "L": {
+          "raw_vertices": 137,
+          "bbox": [
+            [
+              -0.0939265713095665,
+              0.05077928677201271,
+              1.4520854949951172
+            ],
+            [
+              -0.009977580048143864,
+              0.09044785797595978,
+              1.5060944557189941
+            ]
+          ],
+          "extent": [
+            0.08394899126142263,
+            0.03966857120394707,
+            0.05400896072387695
+          ],
+          "projected_width_to_height": 1.5543530209850793,
+          "forward_depth_over_width": 0.47253183877357796
+        }
+      }
+    },
+    {
+      "material": "F00_000_00_FaceEyelash_00_FACE",
+      "faces": 224,
+      "raw_vertices": 168,
+      "actual_bbox": [
+        [
+          -0.08680400252342224,
+          0.06270159035921097,
+          1.4568369388580322
+        ],
+        [
+          0.08742223680019379,
+          0.09485211223363876,
+          1.5005347728729248
+        ]
+      ],
+      "actual_role_topology": {
+        "position_weld_vertices_10um": 150,
+        "connected_components": 2,
+        "component_vertex_counts": [
+          75,
+          75
+        ],
+        "boundary_edges": 72,
+        "nonmanifold_edges": 0,
+        "boundary_loops": [
+          {
+            "vertices": 36,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.0868,
+                0.0627,
+                1.45684
+              ],
+              [
+                -0.01522,
+                0.09485,
+                1.50053
+              ]
+            ]
+          },
+          {
+            "vertices": 36,
+            "closed_ring": true,
+            "bbox": [
+              [
+                0.01584,
+                0.0627,
+                1.45684
+              ],
+              [
+                0.08742,
+                0.09485,
+                1.50053
+              ]
+            ]
+          }
+        ]
+      },
+      "glTF_alpha_mode": "BLEND",
+      "glTF_unlit": true,
+      "base_color_texture_index": 7,
+      "base_color_image_mime": "image/png",
+      "base_color_image_bufferView": 7,
+      "source_mtoon_shader": "VRM/MToon",
+      "source_mtoon_flags": {
+        "_Cutoff": 0.5,
+        "_ShadeShift": -0.6,
+        "_ShadeToony": 0,
+        "_OutlineWidth": 0.165,
+        "_BlendMode": 2,
+        "_CullMode": 0,
+        "_ZWrite": 0
+      },
+      "bilateral_layer_extent": {
+        "R": {
+          "raw_vertices": 84,
+          "bbox": [
+            [
+              0.015839437022805214,
+              0.06270159035921097,
+              1.4568371772766113
+            ],
+            [
+              0.08742223680019379,
+              0.09485204517841339,
+              1.500534176826477
+            ]
+          ],
+          "extent": [
+            0.07158279977738857,
+            0.03215045481920242,
+            0.04369699954986572
+          ],
+          "projected_width_to_height": 1.6381628147191296,
+          "forward_depth_over_width": 0.4491365931366943
+        },
+        "L": {
+          "raw_vertices": 84,
+          "bbox": [
+            [
+              -0.08680400252342224,
+              0.06270164251327515,
+              1.4568369388580322
+            ],
+            [
+              -0.01522117294371128,
+              0.09485211223363876,
+              1.5005347728729248
+            ]
+          ],
+          "extent": [
+            0.07158282957971096,
+            0.03215046972036362,
+            0.04369783401489258
+          ],
+          "projected_width_to_height": 1.6381322139517247,
+          "forward_depth_over_width": 0.4491366143128291
+        }
+      }
+    },
+    {
+      "material": "F00_000_00_FaceBrow_00_FACE",
+      "faces": 160,
+      "raw_vertices": 110,
+      "actual_bbox": [
+        [
+          -0.07676099240779877,
+          0.06595171242952347,
+          1.492755651473999
+        ],
+        [
+          0.07737923413515091,
+          0.0958850234746933,
+          1.5328150987625122
+        ]
+      ],
+      "actual_role_topology": {
+        "position_weld_vertices_10um": 110,
+        "connected_components": 2,
+        "component_vertex_counts": [
+          55,
+          55
+        ],
+        "boundary_edges": 56,
+        "nonmanifold_edges": 0,
+        "boundary_loops": [
+          {
+            "vertices": 28,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.07676,
+                0.06595,
+                1.49276
+              ],
+              [
+                -0.01381,
+                0.09589,
+                1.53282
+              ]
+            ]
+          },
+          {
+            "vertices": 28,
+            "closed_ring": true,
+            "bbox": [
+              [
+                0.01443,
+                0.06595,
+                1.49276
+              ],
+              [
+                0.07738,
+                0.09589,
+                1.53281
+              ]
+            ]
+          }
+        ]
+      },
+      "glTF_alpha_mode": "BLEND",
+      "glTF_unlit": true,
+      "base_color_texture_index": 8,
+      "base_color_image_mime": "image/png",
+      "base_color_image_bufferView": 8,
+      "source_mtoon_shader": "VRM/MToon",
+      "source_mtoon_flags": {
+        "_Cutoff": 0.5,
+        "_ShadeShift": -0.6,
+        "_ShadeToony": 0,
+        "_OutlineWidth": 0.193,
+        "_BlendMode": 2,
+        "_CullMode": 0,
+        "_ZWrite": 0
+      },
+      "bilateral_layer_extent": {
+        "R": {
+          "raw_vertices": 55,
+          "bbox": [
+            [
+              0.014426320791244507,
+              0.06595171242952347,
+              1.4927558898925781
+            ],
+            [
+              0.07737923413515091,
+              0.0958850234746933,
+              1.5328149795532227
+            ]
+          ],
+          "extent": [
+            0.0629529133439064,
+            0.02993331104516983,
+            0.04005908966064453
+          ],
+          "projected_width_to_height": 1.571501346565885,
+          "forward_depth_over_width": 0.4754873040052444
+        },
+        "L": {
+          "raw_vertices": 55,
+          "bbox": [
+            [
+              -0.07676099240779877,
+              0.06595171988010406,
+              1.492755651473999
+            ],
+            [
+              -0.013808056712150574,
+              0.0958850085735321,
+              1.5328150987625122
+            ]
+          ],
+          "extent": [
+            0.0629529356956482,
+            0.02993328869342804,
+            0.040059447288513184
+          ],
+          "projected_width_to_height": 1.5714878750636079,
+          "forward_depth_over_width": 0.4754867801263995
+        }
+      }
+    },
+    {
+      "material": "F00_000_00_EyeIris_00_EYE",
+      "faces": 192,
+      "raw_vertices": 122,
+      "actual_bbox": [
+        [
+          -0.057527221739292145,
+          0.0660988986492157,
+          1.4579105377197266
+        ],
+        [
+          0.058145489543676376,
+          0.07915843278169632,
+          1.4974695444107056
+        ]
+      ],
+      "actual_role_topology": {
+        "position_weld_vertices_10um": 122,
+        "connected_components": 2,
+        "component_vertex_counts": [
+          61,
+          61
+        ],
+        "boundary_edges": 48,
+        "nonmanifold_edges": 0,
+        "boundary_loops": [
+          {
+            "vertices": 24,
+            "closed_ring": true,
+            "bbox": [
+              [
+                0.02532,
+                0.0661,
+                1.45791
+              ],
+              [
+                0.05815,
+                0.07916,
+                1.49747
+              ]
+            ]
+          },
+          {
+            "vertices": 24,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.05753,
+                0.0661,
+                1.45791
+              ],
+              [
+                -0.0247,
+                0.07916,
+                1.49747
+              ]
+            ]
+          }
+        ]
+      },
+      "glTF_alpha_mode": "MASK",
+      "glTF_unlit": true,
+      "base_color_texture_index": 9,
+      "base_color_image_mime": "image/png",
+      "base_color_image_bufferView": 9,
+      "source_mtoon_shader": "VRM/MToon",
+      "source_mtoon_flags": {
+        "_Cutoff": 0.5,
+        "_ShadeShift": -0.6,
+        "_ShadeToony": 0,
+        "_OutlineWidth": 0.165,
+        "_BlendMode": 1,
+        "_CullMode": 2,
+        "_ZWrite": 1
+      },
+      "bilateral_layer_extent": {
+        "R": {
+          "raw_vertices": 61,
+          "bbox": [
+            [
+              0.025316709652543068,
+              0.0660988986492157,
+              1.4579105377197266
+            ],
+            [
+              0.058145489543676376,
+              0.07915838807821274,
+              1.497469425201416
+            ]
+          ],
+          "extent": [
+            0.03282877989113331,
+            0.01305948942899704,
+            0.03955888748168945
+          ],
+          "projected_width_to_height": 0.8298711612233459,
+          "forward_depth_over_width": 0.3978061162280437
+        },
+        "L": {
+          "raw_vertices": 61,
+          "bbox": [
+            [
+              -0.057527221739292145,
+              0.06609896570444107,
+              1.4579105377197266
+            ],
+            [
+              -0.02469843253493309,
+              0.07915843278169632,
+              1.4974695444107056
+            ]
+          ],
+          "extent": [
+            0.032828789204359055,
+            0.013059467077255249,
+            0.039559006690979004
+          ],
+          "projected_width_to_height": 0.8298688958700599,
+          "forward_depth_over_width": 0.39780532251616496
+        }
+      }
+    },
+    {
+      "material": "F00_000_00_EyeHighlight_00_EYE",
+      "faces": 192,
+      "raw_vertices": 122,
+      "actual_bbox": [
+        [
+          -0.057618968188762665,
+          0.0662245899438858,
+          1.4578927755355835
+        ],
+        [
+          0.058237235993146896,
+          0.0798463299870491,
+          1.4974021911621094
+        ]
+      ],
+      "actual_role_topology": {
+        "position_weld_vertices_10um": 122,
+        "connected_components": 2,
+        "component_vertex_counts": [
+          61,
+          61
+        ],
+        "boundary_edges": 48,
+        "nonmanifold_edges": 0,
+        "boundary_loops": [
+          {
+            "vertices": 24,
+            "closed_ring": true,
+            "bbox": [
+              [
+                0.02556,
+                0.06622,
+                1.45789
+              ],
+              [
+                0.05824,
+                0.07985,
+                1.4974
+              ]
+            ]
+          },
+          {
+            "vertices": 24,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.05762,
+                0.06622,
+                1.45789
+              ],
+              [
+                -0.02494,
+                0.07985,
+                1.4974
+              ]
+            ]
+          }
+        ]
+      },
+      "glTF_alpha_mode": "BLEND",
+      "glTF_unlit": true,
+      "base_color_texture_index": 10,
+      "base_color_image_mime": "image/png",
+      "base_color_image_bufferView": 10,
+      "source_mtoon_shader": "VRM/MToon",
+      "source_mtoon_flags": {
+        "_Cutoff": 0.5,
+        "_ShadeShift": -0.6,
+        "_ShadeToony": 0,
+        "_OutlineWidth": 0.165,
+        "_BlendMode": 2,
+        "_CullMode": 0,
+        "_ZWrite": 0
+      },
+      "bilateral_layer_extent": {
+        "R": {
+          "raw_vertices": 61,
+          "bbox": [
+            [
+              0.02555837109684944,
+              0.0662245899438858,
+              1.4578927755355835
+            ],
+            [
+              0.058237235993146896,
+              0.07984628528356552,
+              1.4974021911621094
+            ]
+          ],
+          "extent": [
+            0.032678864896297455,
+            0.013621695339679718,
+            0.03950941562652588
+          ],
+          "projected_width_to_height": 0.8271158754967127,
+          "forward_depth_over_width": 0.416835021133891
+        },
+        "L": {
+          "raw_vertices": 61,
+          "bbox": [
+            [
+              -0.057618968188762665,
+              0.06622465699911118,
+              1.457892894744873
+            ],
+            [
+              -0.024940095841884613,
+              0.0798463299870491,
+              1.4974021911621094
+            ]
+          ],
+          "extent": [
+            0.03267887234687805,
+            0.013621672987937927,
+            0.03950929641723633
+          ],
+          "projected_width_to_height": 0.8271185596871719,
+          "forward_depth_over_width": 0.41683424211665804
+        }
+      }
+    },
+    {
+      "material": "F00_000_00_Face_00_SKIN",
+      "faces": 1342,
+      "raw_vertices": 819,
+      "actual_bbox": [
+        [
+          -0.10842003673315048,
+          -0.0405164435505867,
+          1.3832128047943115
+        ],
+        [
+          0.10903824120759964,
+          0.10796698182821274,
+          1.616398572921753
+        ]
+      ],
+      "actual_role_topology": {
+        "position_weld_vertices_10um": 728,
+        "connected_components": 1,
+        "component_vertex_counts": [
+          728
+        ],
+        "boundary_edges": 118,
+        "nonmanifold_edges": 0,
+        "boundary_loops": [
+          {
+            "vertices": 38,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.09245,
+                -0.02537,
+                1.39077
+              ],
+              [
+                0.09306,
+                0.03956,
+                1.6164
+              ]
+            ]
+          },
+          {
+            "vertices": 32,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.01038,
+                0.08926,
+                1.41546
+              ],
+              [
+                0.011,
+                0.09036,
+                1.4162
+              ]
+            ]
+          },
+          {
+            "vertices": 24,
+            "closed_ring": true,
+            "bbox": [
+              [
+                0.02682,
+                0.06262,
+                1.46178
+              ],
+              [
+                0.06365,
+                0.07822,
+                1.48867
+              ]
+            ]
+          },
+          {
+            "vertices": 24,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.06303,
+                0.06262,
+                1.46178
+              ],
+              [
+                -0.0262,
+                0.07822,
+                1.48867
+              ]
+            ]
+          }
+        ]
+      },
+      "glTF_alpha_mode": "OPAQUE",
+      "glTF_unlit": true,
+      "base_color_texture_index": 11,
+      "base_color_image_mime": "image/png",
+      "base_color_image_bufferView": 11,
+      "source_mtoon_shader": "VRM/MToon",
+      "source_mtoon_flags": {
+        "_Cutoff": 0.5,
+        "_ShadeShift": -0.9,
+        "_ShadeToony": 0,
+        "_OutlineWidth": 0.075,
+        "_BlendMode": 0,
+        "_CullMode": 2,
+        "_ZWrite": 1
+      }
+    },
+    {
+      "material": "F00_000_00_EyeExtra_01_EYE",
+      "faces": 64,
+      "raw_vertices": 50,
+      "actual_bbox": [
+        [
+          -0.051163747906684875,
+          0.04352452978491783,
+          1.4643269777297974
+        ],
+        [
+          0.051781971007585526,
+          0.056136492639780045,
+          1.4927396774291992
+        ]
+      ],
+      "actual_role_topology": {
+        "position_weld_vertices_10um": 50,
+        "connected_components": 2,
+        "component_vertex_counts": [
+          25,
+          25
+        ],
+        "boundary_edges": 32,
+        "nonmanifold_edges": 0,
+        "boundary_loops": [
+          {
+            "vertices": 16,
+            "closed_ring": true,
+            "bbox": [
+              [
+                0.02069,
+                0.04352,
+                1.46433
+              ],
+              [
+                0.05178,
+                0.05614,
+                1.49274
+              ]
+            ]
+          },
+          {
+            "vertices": 16,
+            "closed_ring": true,
+            "bbox": [
+              [
+                -0.05116,
+                0.04352,
+                1.46433
+              ],
+              [
+                -0.02007,
+                0.05614,
+                1.49274
+              ]
+            ]
+          }
+        ]
+      },
+      "glTF_alpha_mode": "BLEND",
+      "glTF_unlit": true,
+      "base_color_texture_index": 14,
+      "base_color_image_mime": "image/png",
+      "base_color_image_bufferView": 14,
+      "source_mtoon_shader": "VRM/MToon",
+      "source_mtoon_flags": {
+        "_Cutoff": 0.5,
+        "_ShadeShift": -0.6,
+        "_ShadeToony": 0,
+        "_OutlineWidth": 0.193,
+        "_BlendMode": 2,
+        "_CullMode": 2,
+        "_ZWrite": 0
+      },
+      "bilateral_layer_extent": {
+        "R": {
+          "raw_vertices": 25,
+          "bbox": [
+            [
+              0.020685041323304176,
+              0.04352452978491783,
+              1.464327096939087
+            ],
+            [
+              0.051781971007585526,
+              0.05613645911216736,
+              1.4927396774291992
+            ]
+          ],
+          "extent": [
+            0.03109692968428135,
+            0.012611929327249527,
+            0.028412580490112305
+          ],
+          "projected_width_to_height": 1.0944774866578277,
+          "forward_depth_over_width": 0.40556831350538486
+        },
+        "L": {
+          "raw_vertices": 25,
+          "bbox": [
+            [
+              -0.051163747906684875,
+              0.04352457821369171,
+              1.4643269777297974
+            ],
+            [
+              -0.02006680890917778,
+              0.056136492639780045,
+              1.4927396774291992
+            ]
+          ],
+          "extent": [
+            0.031096938997507095,
+            0.012611914426088333,
+            0.028412699699401855
+          ],
+          "projected_width_to_height": 1.0944732224147553,
+          "forward_depth_over_width": 0.4055677128575058
+        }
+      }
+    }
+  ],
+  "actual_highlight_to_iris_nearest_distance_m": {
+    "min": 8.953919314080849e-05,
+    "max": 0.0021726801060140133,
+    "mean": 0.0006274005237606079
+  },
+  "asset_role": "third_party_reference_only",
+  "native_or_art_accepted": false
+}

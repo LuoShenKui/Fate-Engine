@@ -1,0 +1,14 @@
+{
+  "kind": "actual_bounded_software_eevee_stop",
+  "source_sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5",
+  "actual_render_attempt": "Blender imported source glTF KHR_materials_unlit head-only camera, source clothing intact, EEVEE software GPU",
+  "observed_duration_seconds_approx": 60,
+  "actual_exit_code": 130,
+  "actual_completed_frames": 0,
+  "observed_min_available_memory_mib": 2707,
+  "source_unchanged": true,
+  "captured_log_sha256": "3cbd6e04a054c23bb4dfb22efc63d9a9a3ebd022e55474bce05e2c57d04908cb",
+  "observed_log_status": "glTF source imported, EGL_BAD_MATCH warnings, no frame before deliberate stop",
+  "later_cpu_cycles_fallback_exit_code": 0,
+  "later_completed_frames": 3
+}

@@ -1,0 +1,437 @@
+{
+  "kind": "actual_konserwa_cc0_anime_woman_head_only_workbench_eight_views",
+  "source_sha256": "ea0dbb1d5dfde19c4c6cc11001e73e95014578984a36045ddbd7b189ed5c7a1c",
+  "source_unchanged": true,
+  "head_only": true,
+  "no_body_images": true,
+  "basecolor_palette_source": {
+    "Material.007": {
+      "original_viewport_diffuse": [
+        0.800000011920929,
+        0.800000011920929,
+        0.800000011920929,
+        1.0
+      ],
+      "diagnostic_viewport_alpha_forced_opaque": true,
+      "note": "source base color linked; no RGB substitution"
+    },
+    "Material.001": {
+      "original_viewport_diffuse": [
+        0.800000011920929,
+        0.800000011920929,
+        0.800000011920929,
+        1.0
+      ],
+      "diagnostic_viewport_alpha_forced_opaque": true,
+      "note": "source base color linked; no RGB substitution"
+    },
+    "Material.009": {
+      "actual_source_principled_unlinked_base_color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "actual_source_principled_separate_alpha_linked": false,
+      "actual_source_principled_separate_alpha_value": 1.0,
+      "diagnostic_viewport_alpha_forced_opaque": true
+    },
+    "Material.006": {
+      "actual_source_principled_unlinked_base_color": [
+        0.7379062175750732,
+        0.08437589555978775,
+        0.9130990505218506,
+        0.0
+      ],
+      "actual_source_principled_separate_alpha_linked": false,
+      "actual_source_principled_separate_alpha_value": 1.0,
+      "diagnostic_viewport_alpha_forced_opaque": true
+    },
+    "Material.003": {
+      "actual_source_principled_unlinked_base_color": [
+        0.6583709120750427,
+        0.0,
+        0.9130989909172058,
+        1.0
+      ],
+      "actual_source_principled_separate_alpha_linked": false,
+      "actual_source_principled_separate_alpha_value": 1.0,
+      "diagnostic_viewport_alpha_forced_opaque": true
+    },
+    "Material": {
+      "actual_source_principled_unlinked_base_color": [
+        0.23073837161064148,
+        0.0,
+        0.9130989909172058,
+        0.0
+      ],
+      "actual_source_principled_separate_alpha_linked": false,
+      "actual_source_principled_separate_alpha_value": 1.0,
+      "diagnostic_viewport_alpha_forced_opaque": true
+    },
+    "Material.008": {
+      "actual_source_principled_unlinked_base_color": [
+        0.10116278380155563,
+        0.0,
+        0.38250723481178284,
+        0.0
+      ],
+      "actual_source_principled_separate_alpha_linked": false,
+      "actual_source_principled_separate_alpha_value": 1.0,
+      "diagnostic_viewport_alpha_forced_opaque": true
+    },
+    "Material.002": {
+      "actual_source_principled_unlinked_base_color": [
+        0.9111422300338745,
+        0.6480074524879456,
+        0.23394650220870972,
+        0.0
+      ],
+      "actual_source_principled_separate_alpha_linked": false,
+      "actual_source_principled_separate_alpha_value": 1.0,
+      "diagnostic_viewport_alpha_forced_opaque": true
+    }
+  },
+  "workbench_not_authored_shader": true,
+  "all_geometry_opaque_diagnostic": true,
+  "actual_frames": [
+    {
+      "variant": "opaque-author-rgb-head",
+      "view": "front",
+      "image_sha256": "ae06b87d4f28eab39e2434f92d4b88537f7108fe912a0724f865273db3132925",
+      "camera_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0037043392658233643
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          -1.0,
+          -1.493898868560791
+        ],
+        [
+          0.0,
+          1.0,
+          -1.6292068494294654e-07,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    },
+    {
+      "variant": "opaque-author-rgb-head",
+      "view": "quarter",
+      "image_sha256": "755fa0c0b2e306e046fd05e8d8410e2f443f913d544fd53ea83edfb56d6ae58e",
+      "camera_matrix": [
+        [
+          0.7071068286895752,
+          -7.450235983696984e-08,
+          0.7071067690849304,
+          1.0643644332885742
+        ],
+        [
+          0.7071067690849304,
+          -1.3631958495352592e-07,
+          -0.7071068286895752,
+          -1.0545589923858643
+        ],
+        [
+          1.490736281084537e-07,
+          1.0,
+          -4.371138828673793e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    },
+    {
+      "variant": "opaque-author-rgb-head",
+      "view": "profile",
+      "image_sha256": "d940d162c7b75c932da370eb3c6ca8047b24bc8c059f3909f6bf6b63e5d95a71",
+      "camera_matrix": [
+        [
+          -4.371138828673793e-08,
+          4.371138828673793e-08,
+          1.0,
+          1.503704309463501
+        ],
+        [
+          1.0,
+          1.910685676922942e-15,
+          4.371138828673793e-08,
+          0.006101109087467194
+        ],
+        [
+          0.0,
+          1.0,
+          -4.371138828673793e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    },
+    {
+      "variant": "opaque-author-rgb-head",
+      "view": "rear",
+      "image_sha256": "5feaeb1714a6ef110470539ddb4003da51c72f914273691eac70658d09c277eb",
+      "camera_matrix": [
+        [
+          -1.0,
+          -1.5099580252808664e-07,
+          1.1399865765455465e-14,
+          0.0037043392658233643
+        ],
+        [
+          0.0,
+          7.549790126404332e-08,
+          1.0,
+          1.506101131439209
+        ],
+        [
+          -1.5099580252808664e-07,
+          1.0,
+          -7.549790126404332e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    },
+    {
+      "variant": "all-geometry-clay",
+      "view": "front",
+      "image_sha256": "aa780a59dbafaed21df7cb404c24705440a910a06bf1a1899b91dcee27145e7e",
+      "camera_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0037043392658233643
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          -1.0,
+          -1.493898868560791
+        ],
+        [
+          0.0,
+          1.0,
+          -1.6292068494294654e-07,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    },
+    {
+      "variant": "all-geometry-clay",
+      "view": "quarter",
+      "image_sha256": "151154a917febe9e2301237f081c894a275f95e3d6dacf4b6267482fa21286c6",
+      "camera_matrix": [
+        [
+          0.7071068286895752,
+          -7.450235983696984e-08,
+          0.7071067690849304,
+          1.0643644332885742
+        ],
+        [
+          0.7071067690849304,
+          -1.3631958495352592e-07,
+          -0.7071068286895752,
+          -1.0545589923858643
+        ],
+        [
+          1.490736281084537e-07,
+          1.0,
+          -4.371138828673793e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    },
+    {
+      "variant": "all-geometry-clay",
+      "view": "profile",
+      "image_sha256": "8a82b49ec0a8c8c37edf3d6ea261f736aef43b23f81b276fa61479e9a6225dc0",
+      "camera_matrix": [
+        [
+          -4.371138828673793e-08,
+          4.371138828673793e-08,
+          1.0,
+          1.503704309463501
+        ],
+        [
+          1.0,
+          1.910685676922942e-15,
+          4.371138828673793e-08,
+          0.006101109087467194
+        ],
+        [
+          0.0,
+          1.0,
+          -4.371138828673793e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    },
+    {
+      "variant": "all-geometry-clay",
+      "view": "rear",
+      "image_sha256": "9b075600d23aac05b37fdba546b6084d9327610cd1ab1404d16613d5dc872568",
+      "camera_matrix": [
+        [
+          -1.0,
+          -1.5099580252808664e-07,
+          1.1399865765455465e-14,
+          0.0037043392658233643
+        ],
+        [
+          0.0,
+          7.549790126404332e-08,
+          1.0,
+          1.506101131439209
+        ],
+        [
+          -1.5099580252808664e-07,
+          1.0,
+          -7.549790126404332e-08,
+          0.8514490127563477
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3941621482372284,
+      "actual_visible_meshes": [
+        "Konserwa_CC0_Cube.003",
+        "Konserwa_CC0_Cube.002",
+        "Konserwa_CC0_Cube.001",
+        "Konserwa_CC0_Circle.001",
+        "Konserwa_CC0_Circle.002",
+        "Konserwa_CC0_NurbsCurve.001",
+        "Konserwa_CC0_NurbsCurve.002",
+        "Konserwa_CC0_NurbsCurve.003"
+      ]
+    }
+  ],
+  "reference_only": true,
+  "native_or_art_accepted": false
+}

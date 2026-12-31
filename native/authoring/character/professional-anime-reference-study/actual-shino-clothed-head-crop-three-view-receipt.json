@@ -1,0 +1,126 @@
+{
+  "kind": "actual_original_shino_clothed_gltf_unlit_head_crop",
+  "source_sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5",
+  "source_unchanged": true,
+  "original_meshes_all_visible": [
+    "Face",
+    "Body",
+    "Hair001"
+  ],
+  "importer_helper_meshes_excluded": [
+    "Icosphere"
+  ],
+  "original_clothing_materials_untouched": true,
+  "whole_body_rendered": false,
+  "head_crop_only": true,
+  "renderer": "Blender CPU Cycles imported glTF KHR_materials_unlit fallback, 4 samples, original texture/alpha, not VRoid MToon or Fate",
+  "actual_frames": [
+    {
+      "view": "front",
+      "image_sha256": "bff3a6c55321d84c17df3c83bdf5ed0e7a1dbf9c1c50beec4d072d13917efb8a",
+      "camera_matrix": [
+        [
+          -1.0,
+          -1.5099580252808664e-07,
+          1.1399865765455465e-14,
+          0.0003000000142492354
+        ],
+        [
+          0.0,
+          7.549790126404332e-08,
+          1.0,
+          1.3199999332427979
+        ],
+        [
+          -1.5099580252808664e-07,
+          1.0,
+          -7.549790126404332e-08,
+          1.4950000047683716
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.36,
+      "vertical_crop_world_z": [
+        1.3150000047683716,
+        1.6750000047683715
+      ]
+    },
+    {
+      "view": "quarter",
+      "image_sha256": "7aab263179725dfd51385069f594274d1a42136f214f0ce402e1eb40185ab6c2",
+      "camera_matrix": [
+        [
+          -0.7071067690849304,
+          -4.696859434716316e-08,
+          0.7071067690849304,
+          0.9195387363433838
+        ],
+        [
+          0.7071067690849304,
+          1.0878583367457395e-07,
+          0.7071067690849304,
+          0.9392387270927429
+        ],
+        [
+          -1.1013501222123523e-07,
+          1.0,
+          -4.371138828673793e-08,
+          1.4950000047683716
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.36,
+      "vertical_crop_world_z": [
+        1.3150000047683716,
+        1.6750000047683715
+      ]
+    },
+    {
+      "view": "profile",
+      "image_sha256": "4e6c93051153007d3d427c08f95cc6fe203a3da95d182f6fbc97a717817aa75a",
+      "camera_matrix": [
+        [
+          -4.371138828673793e-08,
+          4.371138828673793e-08,
+          1.0,
+          1.3003000020980835
+        ],
+        [
+          1.0,
+          1.910685676922942e-15,
+          4.371138828673793e-08,
+          0.019999999552965164
+        ],
+        [
+          0.0,
+          1.0,
+          -4.371138828673793e-08,
+          1.4950000047683716
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.36,
+      "vertical_crop_world_z": [
+        1.3150000047683716,
+        1.6750000047683715
+      ]
+    }
+  ],
+  "reference_only": true,
+  "art_or_runtime_accepted": false
+}
