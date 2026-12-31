@@ -18,33 +18,26 @@ public:
     NativeActorSimulationRegistry& operator=(const NativeActorSimulationRegistry&)=delete;
     ~NativeActorSimulationRegistry()
     {
-        // Preserve the old role-local destruction order explicitly: peer
-        // cloth first, then primary, both before global Jolt teardown.
-        if(auto* peer=Find(peer_id_))peer->cloth.reset();
+        // Preserve the original pair destruction order and extend it
+        // deterministically: additional IDs (stable order) before primary.
+        for(auto& [id,state]:states_)
+            if(id!=NativeActorMotionRegistry::PrimaryId)state.cloth.reset();
         if(auto* primary=Find(NativeActorMotionRegistry::PrimaryId))primary->cloth.reset();
     }
 
     bool Initialize(const NativeProject* project,const NativeActorMotionRegistry& motion)
     {
-        if(initialized_)return false;
+        if(initialized_||!motion.MatchesProject(project))return false;
         States next;
-        if(project&&project->character)
+        for(const auto& id:motion.ActorIds())
         {
-            if(!motion.Find(NativeActorMotionRegistry::PrimaryId))return false;
-            next.try_emplace(std::string(NativeActorMotionRegistry::PrimaryId),*project);
+            const auto* binding=motion.Binding(id);
+            if(!binding||!binding->character||!motion.Find(id)||
+                !next.try_emplace(id,*binding,motion.AdditionalBinding(id)).second)return false;
         }
-        const auto* peer=motion.PeerBinding();
-        if(peer)
-        {
-            if(!project||project->additional_actors.size()!=1||
-                peer!=&project->additional_actors[0]||!motion.Find(peer->id)||
-                !peer->binding.character||!next.try_emplace(peer->id,peer->binding).second)return false;
-        }
-        if(next.size()!=motion.Size()||(project&&project->additional_actors.size()!=std::size_t(peer!=nullptr)))return false;
-        states_.swap(next);
-        if(peer){peer_id_=peer->id;peer_sole_material_=peer->support_sole_material;}
-        initialized_=true;
-        return true;
+        if(next.size()!=motion.Size()||(project&&project->additional_actors.size()+
+            std::size_t(bool(project->character))!=next.size()))return false;
+        states_.swap(next);multi_cpu_=motion.MultiActorCpu();initialized_=true;return true;
     }
 
     // Construct the existing solver only after finding its exact actor
@@ -70,10 +63,11 @@ public:
     bool BindRoutedSupport(std::string_view id)
     {
         auto* state=Find(id);
-        if(!state||id!=peer_id_||state->support_bound||!state->binding.character||
-            !state->binding.character_walk_support)return false;
+        if(!state||!state->additional||state->support_bound||!state->binding.character||
+            !state->binding.character_walk_support||
+            (multi_cpu_&&(!state->binding.character_route_goal||!state->binding.character_locomotion)))return false;
         state->support_bound=state->support.Bind(*state->binding.character,
-            *state->binding.character_walk_support,peer_sole_material_);
+            *state->binding.character_walk_support,state->additional->support_sole_material);
         return state->support_bound;
     }
     NativeRoutedSupportPresentation* RoutedSupport(std::string_view id)
@@ -82,8 +76,9 @@ public:
 private:
     struct State
     {
-        explicit State(const NativeActorBinding& source):binding(source){}
+        State(const NativeActorBinding& source,const NativeActorInstance* instance):binding(source),additional(instance){}
         const NativeActorBinding& binding;
+        const NativeActorInstance* additional;
         std::unique_ptr<NativeCharacterCloth> cloth;
         NativeRoutedSupportPresentation support;
         bool support_bound=false;
@@ -94,6 +89,5 @@ private:
     const State* Find(std::string_view id) const
     {const auto it=states_.find(id);return it==states_.end()?nullptr:&it->second;}
     States states_;
-    std::string peer_id_,peer_sole_material_;
-    bool initialized_=false;
+    bool initialized_=false,multi_cpu_=false;
 };
