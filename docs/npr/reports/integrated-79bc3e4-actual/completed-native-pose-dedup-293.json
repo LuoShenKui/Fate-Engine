@@ -1,0 +1,103 @@
+{
+  "free_after_bytes": 2380439552,
+  "free_before_bytes": 2032459776,
+  "groups": [
+    {
+      "canonical": "integrated-497d957/hair-l04-v1/native-pose.json",
+      "existing_paths": [
+        "integrated-abf9637/hair-l04-v1/native-pose.json",
+        "integrated-b7d6fc8/hair-l04-v1/native-pose.json",
+        "integrated-bc5e8c6/hair-l04-v1/native-pose.json",
+        "integrated-d43e777/hair-l04-v1/native-pose.json",
+        "integrated-25fe06a/hair-l04-v1/native-pose.json",
+        "integrated-e7ec887/hair-l04-v1/native-pose.json"
+      ],
+      "link_count_after": 8,
+      "new_completed_path": "integrated-79bc3e4/hair-l04-v1/native-pose.json",
+      "sha256": "571c1c91a7a1128fd92e4512c6e06f6ecc34e1e49ec218ebc56010e67368f2ac"
+    },
+    {
+      "canonical": "integrated-497d957/hair-f02-v1/native-pose.json",
+      "existing_paths": [
+        "integrated-abf9637/hair-f02-v1/native-pose.json",
+        "integrated-b7d6fc8/hair-f02-v1/native-pose.json",
+        "integrated-bc5e8c6/hair-f02-v1/native-pose.json",
+        "integrated-d43e777/hair-f02-v1/native-pose.json",
+        "integrated-25fe06a/hair-f02-v1/native-pose.json",
+        "integrated-e7ec887/hair-f02-v1/native-pose.json"
+      ],
+      "link_count_after": 8,
+      "new_completed_path": "integrated-79bc3e4/hair-f02-v1/native-pose.json",
+      "sha256": "66739f9c59843d1d1fabb86ce2d490ca765a9ed5c770033c51d67056820cec22"
+    },
+    {
+      "canonical": "integrated-497d957/hair-f02-v2/native-pose.json",
+      "existing_paths": [
+        "integrated-abf9637/hair-f02-v2/native-pose.json",
+        "integrated-b7d6fc8/hair-f02-v2/native-pose.json",
+        "integrated-bc5e8c6/hair-f02-v2/native-pose.json",
+        "integrated-d43e777/hair-f02-v2/native-pose.json",
+        "integrated-25fe06a/hair-f02-v2/native-pose.json",
+        "integrated-e7ec887/hair-f02-v2/native-pose.json"
+      ],
+      "link_count_after": 8,
+      "new_completed_path": "integrated-79bc3e4/hair-f02-v2/native-pose.json",
+      "sha256": "928e04cb3c00bdfb532d2fcaf1bb407d0a4e5b8e1249596ea090fb979bd28be1"
+    },
+    {
+      "canonical": "integrated-497d957/hair-l04-baseline/native-pose.json",
+      "existing_paths": [
+        "integrated-abf9637/hair-l04-baseline/native-pose.json",
+        "integrated-b7d6fc8/hair-l04-baseline/native-pose.json",
+        "integrated-bc5e8c6/hair-l04-baseline/native-pose.json",
+        "integrated-d43e777/hair-l04-baseline/native-pose.json",
+        "integrated-25fe06a/hair-l04-baseline/native-pose.json",
+        "integrated-e7ec887/hair-l04-baseline/native-pose.json"
+      ],
+      "link_count_after": 8,
+      "new_completed_path": "integrated-79bc3e4/hair-l04-baseline/native-pose.json",
+      "sha256": "a0c069e6f70d31892a2a793e3b13220793ca11c16ccc15dff4612fb8d2b1d427"
+    },
+    {
+      "canonical": "integrated-497d957/hair-l04-v2/native-pose.json",
+      "existing_paths": [
+        "integrated-abf9637/hair-l04-v2/native-pose.json",
+        "integrated-b7d6fc8/hair-l04-v2/native-pose.json",
+        "integrated-bc5e8c6/hair-l04-v2/native-pose.json",
+        "integrated-d43e777/hair-l04-v2/native-pose.json",
+        "integrated-25fe06a/hair-l04-v2/native-pose.json",
+        "integrated-e7ec887/hair-l04-v2/native-pose.json"
+      ],
+      "link_count_after": 8,
+      "new_completed_path": "integrated-79bc3e4/hair-l04-v2/native-pose.json",
+      "sha256": "d3ab7c1216ddfca46156d02482070c586ba91fc9bed1b8b4d75eea408c2cafd1"
+    },
+    {
+      "canonical": "integrated-497d957/hair-f02-baseline/native-pose.json",
+      "existing_paths": [
+        "integrated-abf9637/hair-f02-baseline/native-pose.json",
+        "integrated-b7d6fc8/hair-f02-baseline/native-pose.json",
+        "integrated-bc5e8c6/hair-f02-baseline/native-pose.json",
+        "integrated-d43e777/hair-f02-baseline/native-pose.json",
+        "integrated-25fe06a/hair-f02-baseline/native-pose.json",
+        "integrated-e7ec887/hair-f02-baseline/native-pose.json"
+      ],
+      "link_count_after": 8,
+      "new_completed_path": "integrated-79bc3e4/hair-f02-baseline/native-pose.json",
+      "sha256": "e3315911e2f484f168dd2bb56f37dc1267eca690233b7ad4527194a484b62893"
+    }
+  ],
+  "previous_dedup_sha256": "af05ea7547c0e00e78a2d8a18951396dbaeed5233bc521d19409f58881c49ad4",
+  "reclaimed_allocated_bytes": 348016640,
+  "scope": "Added six completed exact293 direct pose outputs to verified same-content groups; all48 named JSON paths and eight raw receipts verified unchanged. No active build, artifact binary or private source changes.",
+  "verified_receipt_sha256": {
+    "integrated-25fe06a": "d124c3d07ea81eb39b8ddff27e7c05af9eb7ee5262af020f51f64dfb5f28f145",
+    "integrated-497d957": "3e27a624133c65dc8692568334c27bc3bd3068474baea760ea012c9e3c6c13cb",
+    "integrated-79bc3e4": "2634d35b63984f73750c10b002622e92e40b7d8ad7c5b91833b2e64ff350060b",
+    "integrated-abf9637": "e768b38efeb0d27888f5decc1ba07dcbd893ce3b0ab4cbc34cf3560e1f05f7a1",
+    "integrated-b7d6fc8": "cf1b1ca20f38151eba3b5e048ab8eaf734e2bb6b415615b952727f954e58350f",
+    "integrated-bc5e8c6": "117e1690c37e44d235a76ba0b414a6b8a7d22a62ab7019261b02c050bbd04c58",
+    "integrated-d43e777": "d284937bbf302a574471e543cdf0ee6b739ee4c5df16bd9629392f21d849d8f4",
+    "integrated-e7ec887": "1f4107227a22f7a552eec26e6380fc42a2a34087d3108ce4f4c045cc62415cc9"
+  }
+}

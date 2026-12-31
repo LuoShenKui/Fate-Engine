@@ -85,6 +85,25 @@ GROUPS.update({
         "", "reviewed_fullrun_ozz_probe", "FULLRUN_PROBE_PROJECT FULLRUN_PROBE_REVIEW FULLRUN_PROBE_REFERENCE"),
     "garment-draft-review": (
         "original_garment_draft_review", "reviewed_garment_draft original_garment_draft_fixture", "GARMENT_DRAFT_PROJECT"),
+    "sewn-identity-review": ("sewn_identity_review", "sewn_identity_review_test", ""),
+    "asset-inspection": ("asset_inspection vulkan_asset_inspection_ui", "asset_inspection_test asset_inspection_ui_test", "ASSET_INSPECTION_PROJECT ASSET_INSPECTION_CANDIDATE"),
+    "npr-stage-review": ("npr_stage_compare npr_stage_png_decode vulkan_npr_stage_review vulkan_scene_viewport", "room npr_stage_compare_test scene_viewport_test", "NPR_STAGE_PROJECT NPR_STAGE_NEGATIVE_PROJECT NPR_STAGE_CLASSIC_PROJECT"),
+    "motion-audition": ("motion_audition", "motion_audition_test", ""),
+    "static-revision": ("reviewed_static_revision vulkan_static_revision_ui",
+                        "static_revision_test static_revision_ui_test", ""),
+    "motion-audition-ui": ("vulkan_motion_audition_ui vulkan_motion_audition_held_ui",
+                           "motion_audition_ui_test", "MOTION_AUDITION_PROJECT MOTION_AUDITION_FILE MOTION_AUDITION_STATIC_ASSET SHINO_VRM SHINO_WALK"),
+    "composed-editor": ("composed_editor_author vulkan_composed_editor_game vulkan_composed_original_owner_game",
+                        "composed_editor_game_test room player", "COMPOSED_ORIGINAL_PRIMARY COMPOSED_ORIGINAL_PEER"),
+    "npr-window-ownership": ("npr_pass_schedule vulkan_window_view_ownership vulkan_window_tagged_view_ownership",
+                             "npr_pass_schedule_test window_view_ownership_test",
+                             "NPR_STAGE_PROJECT NPR_STAGE_NEGATIVE_PROJECT NPR_WINDOW_TAGGED_PROJECT NPR_WINDOW_TAGGED_ROOT"),
+    "artist-detail-technical": ("vulkan_artist_detail_technical", "artist_detail_technical_test",
+                                "NPR_STAGE_PROJECT NPR_WINDOW_TAGGED_PROJECT NPR_WINDOW_TAGGED_ROOT NPR_HAIR_DIAGNOSTIC_GUIDE NPR_HAIR_DIAGNOSTIC_RECEIPT"),
+    "transition-preview": ("transition_preview transition_preview_original", "transition_preview_test",
+                           "MOTION_AUDITION_PROJECT"),
+    "first-hair-band-preflight": ("first_hair_band_preflight", "", ""),
+    "connected-skin-split-preflight": ("connected_skin_split_preflight", "", ""),
     "skin-known-rejections": ("original_skin_geometry_known_rejections",
                               "original_skin_pose_dump",
                               "ORIGINAL_SKIN_BASELINE ORIGINAL_SKIN_V1 ORIGINAL_SKIN_V2"),
@@ -254,6 +273,28 @@ def main():
             before["FULLRUN_PROBE_REVIEW"].get("sha256") != FULLRUN_REVIEW_SHA or
             before["FULLRUN_PROBE_REFERENCE"].get("sha256") != FULLRUN_REFERENCE_SHA):
         raise ValueError("exact reviewed fullrun source/oracle hash mismatch")
+    if "npr-stage-review" in groups:
+        for key,digest in {
+            "NPR_STAGE_PROJECT":"ac77363e9715d8567b04347bcb845562271e5571fab6bea5673b3f9d9831b6ac",
+            "NPR_STAGE_NEGATIVE_PROJECT":"bdadba7124a0b970f16820f65726d1d5d0fc99e79acbc816495316de7823a623",
+            "NPR_STAGE_CLASSIC_PROJECT":"78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6",
+        }.items():
+            if before[key].get("sha256")!=digest:
+                raise ValueError(f"exact signed NPR stage fixture hash mismatch: {key}")
+    for key,digest in {
+        "NPR_WINDOW_TAGGED_PROJECT":"2734495b7cddec5f65d954ffd2c29dc1615c036aae1b9af27d8d42bc6bd72eab",
+        "MOTION_AUDITION_FILE":"602cdac41e84d1a0fb52407746c77ccdd057bd61fdbbcface13d4ccd9cf5b7d7",
+        "MOTION_AUDITION_STATIC_ASSET":"66385a798e2fe46fa535981d2a0c154e1b2f2dd6b7f92779ab84f2f15f718d15",
+        "MOTION_AUDITION_PROJECT":"78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6",
+    }.items():
+        if key in before and before[key].get("sha256")!=digest:
+            raise ValueError(f"exact verified new native fixture hash mismatch: {key}")
+    if "artist-detail-technical" in groups:
+        guide=json.loads(supplied["NPR_HAIR_DIAGNOSTIC_RECEIPT"].read_text())
+        assert before["NPR_HAIR_DIAGNOSTIC_GUIDE"]["sha256"]=="497701426495d9e5348983c096e1efc1c7c19450d6c9eff34afde00f66fcd422"
+        assert before["NPR_HAIR_DIAGNOSTIC_RECEIPT"]["sha256"]=="1fe9ccbe4b61850930ef497ee8abab917882c55a1d421a7046975694c1491f14"
+        assert guide["guide_sha256"]==before["NPR_HAIR_DIAGNOSTIC_GUIDE"]["sha256"] and guide["source_glb_sha256"]=="2a9d1838b8269bb9aa8ef33181e9fa2e9188e13033ddbe27732466512bde94b2"
+        assert guide["signed_runtime_material"] is False and guide["native_admission"] is False and guide["artist_acceptance"] is False
     receipt.mkdir(parents=True, exist_ok=False)
     os.chmod(receipt, 0o700)
     result = {"commit": args.commit, "tree": args.tree, "groups": groups,
@@ -263,7 +304,8 @@ def main():
                                              (["primary-character-revision-CPU"] if "primary-character-revision" in groups else []) +
                                              (["reviewed-rolling-old-Move-classified"] if "reviewed-rolling-sole" in groups else []) +
                                              (["unsigned-fullrun-ozz"] if "unsigned-fullrun-ozz" in groups else []) +
-                                             (["garment-draft-review"] if "garment-draft-review" in groups else []),
+                                             (["garment-draft-review"] if "garment-draft-review" in groups else []) +
+                                             (["classic-npr-stage-real"] if "npr-stage-review" in groups else []),
               "jobs": args.jobs, "test_jobs": args.test_jobs, "configure_only": args.configure_only,
               "commands": [], "outcome": "incomplete"}
     def write_receipt():
@@ -305,7 +347,24 @@ def main():
             if actual != deps[name] or capture("git", "-C", str(checkout), "status", "--porcelain"):
                 raise ValueError(f"pinned dependency dirty or mismatched: {name}")
             result["dependencies"][name] = actual
-        fixture_flags = [f"-D{FIXTURE_PREFIX}{k}={supplied.get(k, '')}" for k in sorted(KNOWN_INPUTS) if not k.startswith(("HAIR_", "FULLRUN_PROBE_"))]
+        fixture_flags = [f"-D{FIXTURE_PREFIX}{k}={supplied.get(k, '')}" for k in sorted(KNOWN_INPUTS) if not k.startswith(("HAIR_", "FULLRUN_PROBE_", "NPR_STAGE_", "NPR_WINDOW_", "NPR_HAIR_", "COMPOSED_ORIGINAL_", "MOTION_AUDITION_STATIC_ASSET"))]
+        fixture_flags += [
+            f"-DFATE_NATIVE_NPR_STAGE_PROJECT={supplied.get('NPR_STAGE_PROJECT','')}",
+            f"-DFATE_NATIVE_NPR_STAGE_NEGATIVE_PROJECT={supplied.get('NPR_STAGE_NEGATIVE_PROJECT','')}",
+            "-DFATE_NATIVE_NPR_STAGE_REQUIRE_OBSERVED=actor-outline;independent-actor-key" if "npr-stage-review" in groups
+            else "-DFATE_NATIVE_NPR_STAGE_REQUIRE_OBSERVED=",
+        ]
+        fixture_flags += [
+            f"-DFATE_NATIVE_NPR_HAIR_DIAGNOSTIC_GUIDE={supplied.get('NPR_HAIR_DIAGNOSTIC_GUIDE','')}",
+            f"-DFATE_NATIVE_NPR_WINDOW_TAGGED_PROJECT={supplied.get('NPR_WINDOW_TAGGED_PROJECT','')}",
+            f"-DFATE_NATIVE_COMPOSED_ORIGINAL_PRIMARY={supplied.get('COMPOSED_ORIGINAL_PRIMARY','')}",
+            f"-DFATE_NATIVE_COMPOSED_ORIGINAL_PEER={supplied.get('COMPOSED_ORIGINAL_PEER','')}",
+        ]
+        if "motion-audition-ui" in groups:
+            static_at=supplied["MOTION_AUDITION_STATIC_ASSET"].relative_to(supplied["MOTION_AUDITION_PROJECT"].parent)
+            fixture_flags += [f"-DFATE_NATIVE_TEST_MOTION_AUDITION_STATIC_ASSET={static_at.as_posix()}"]
+        else:
+            fixture_flags += ["-DFATE_NATIVE_TEST_MOTION_AUDITION_STATIC_ASSET="]
         fixture_flags += [f"-D{FIXTURE_PREFIX}STUDIO_BUNDLE_KERNEL={build / 'fate_world_kernel' if 'original-authoring' in groups else ''}"]
         if args.blender:
             fixture_flags.append(f"-DFATE_NATIVE_DCC_BLENDER={args.blender.resolve()}")
@@ -382,7 +441,7 @@ def main():
         result["artifact_sha256"] = artifacts
         if "fate_native_player" in targets:
             symbols = capture("nm", "-C", str(build / "fate_native_player"))
-            if re.search(r"NativeEditSession|NativeEditorWorkspace|ImGui::|CaptureNative", symbols):
+            if re.search(r"NativeEditSession|NativeEditorWorkspace|ImGui::|CaptureNative|InspectNativeCookedAsset|DrawCookedAssetInspector|NativeMotionAudition|NativeTransitionPreview", symbols):
                 raise ValueError("shipping player contains forbidden editor/authoring/capture symbols")
             result["player_symbol_boundary"] = "passed"
         write_receipt()
@@ -547,6 +606,18 @@ def main():
             result["ctest_counts"] = {}
             result["ctest_exit"] = None
 
+        if "npr-stage-review" in groups:
+            out=receipt / "classic-npr-stage"
+            rc=run("classic-npr-stage-real",[sys.executable,"-B",
+                str(source/"native/tests/native_npr_stage_review_test.py"),str(build/"fate_native_room"),
+                str(supplied["NPR_STAGE_CLASSIC_PROJECT"]),str(out),
+                "--require-observed","actor-outline","independent-actor-key",
+                "--require-inactive","eye-detail","hair-detail","face-detail","independent-face-key"])
+            code=rc or code
+            stage_receipt=out/"npr-stage-review.json"
+            result["classic_npr_stage_direct"]={"exit":rc,"report_sha256":sha(stage_receipt) if stage_receipt.is_file() else None,
+                "output_sha256":{p.name:sha(p) for p in sorted(out.iterdir()) if p.is_file()} if out.is_dir() else {}}
+            write_receipt()
         if "reviewed-rolling-sole" in groups:
             # Independent classified old-Move runtime diagnostic: it is not
             # a green CTest. Exit 1 is measured contact rejection; exit 2 is
