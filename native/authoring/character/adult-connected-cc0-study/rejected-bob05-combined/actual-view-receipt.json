@@ -1,0 +1,293 @@
+{
+  "kind": "actual_combined_face_eye_primary_vs_layered_artist_hair",
+  "source_sha256": "ec1fefe2539cb7d994550834e9f820fbf532b9e50f5f86d6c79bfd8a3dc9eb15",
+  "strict_source_gate_pass": false,
+  "same_camera": true,
+  "same_pose": true,
+  "actual_workbench_texture_mode": "TEXTURE",
+  "actual_hair_packed_texture_sha256": [
+    "841514d351d81c36339432961a3aea2f5da56b019509bd2f06f757f2b742b166",
+    "7c490b66fe981fce7019a6048bd4cf08243288ce61eef7ec01f71f413a336675"
+  ],
+  "actual_skin_eye_materials": [
+    [
+      "Fate_Artist_EyeStudy_NeutralSkin_Draft",
+      "Fate_Artist_ActualUpperLidRim_Pigment_Draft"
+    ],
+    [
+      "Fate_Artist_EyeSurface_PaintedOpaque_L_Draft"
+    ],
+    [
+      "Fate_Artist_EyeSurface_PaintedOpaque_R_Draft"
+    ]
+  ],
+  "source_unchanged": true,
+  "actual_frames": [
+    {
+      "view": "front",
+      "variant": "primary-only",
+      "layers_visible": false,
+      "image_sha256": "780434cddf91c9b16c908ecc4ba4a561d05bd6206cb221090bc4ec88bfddecd4",
+      "camera_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          -1.0,
+          -1.38606595993042
+        ],
+        [
+          0.0,
+          1.0,
+          -1.6292068494294654e-07,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "view": "front",
+      "variant": "layered",
+      "layers_visible": true,
+      "image_sha256": "e34d3d76fbbfa0dc5f674d8ef11b2e15c1a3fe7b46bfa353cfcd3df2b60b1f7a",
+      "camera_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          -1.0,
+          -1.38606595993042
+        ],
+        [
+          0.0,
+          1.0,
+          -1.6292068494294654e-07,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "view": "quarter",
+      "variant": "primary-only",
+      "layers_visible": false,
+      "image_sha256": "8fb7da6e66c35334a65d4eb91c9e9bd81415f037ba99b214f9ef81c46d05b333",
+      "camera_matrix": [
+        [
+          0.7071067690849304,
+          -2.4158891775982738e-08,
+          0.7071067690849304,
+          0.919238805770874
+        ],
+        [
+          0.7071067690849304,
+          -8.597613287975037e-08,
+          -0.7071067690849304,
+          -1.0053048133850098
+        ],
+        [
+          7.787722466900959e-08,
+          1.0,
+          -4.371138828673793e-08,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "view": "quarter",
+      "variant": "layered",
+      "layers_visible": true,
+      "image_sha256": "e7eb043a3e3e78b7e2313a0e28f84d30a9ea673723c9636c59cb6c3284c71f9f",
+      "camera_matrix": [
+        [
+          0.7071067690849304,
+          -2.4158891775982738e-08,
+          0.7071067690849304,
+          0.919238805770874
+        ],
+        [
+          0.7071067690849304,
+          -8.597613287975037e-08,
+          -0.7071067690849304,
+          -1.0053048133850098
+        ],
+        [
+          7.787722466900959e-08,
+          1.0,
+          -4.371138828673793e-08,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "view": "profile",
+      "variant": "primary-only",
+      "layers_visible": false,
+      "image_sha256": "0841f1b1c7944acc4fc4aa7b0910a3e8ace22b6cb4b96174097ec212482bdbc5",
+      "camera_matrix": [
+        [
+          -4.371138828673793e-08,
+          4.371138828673793e-08,
+          1.0,
+          1.2999999523162842
+        ],
+        [
+          1.0,
+          1.910685676922942e-15,
+          4.371138828673793e-08,
+          -0.08606599271297455
+        ],
+        [
+          0.0,
+          1.0,
+          -4.371138828673793e-08,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "view": "profile",
+      "variant": "layered",
+      "layers_visible": true,
+      "image_sha256": "f48333dade5e8126252f056d94b1f559ddc7234b83e4cd0325302072a75f495a",
+      "camera_matrix": [
+        [
+          -4.371138828673793e-08,
+          4.371138828673793e-08,
+          1.0,
+          1.2999999523162842
+        ],
+        [
+          1.0,
+          1.910685676922942e-15,
+          4.371138828673793e-08,
+          -0.08606599271297455
+        ],
+        [
+          0.0,
+          1.0,
+          -4.371138828673793e-08,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "view": "rear",
+      "variant": "primary-only",
+      "layers_visible": false,
+      "image_sha256": "558e56652c62cfaae73a94be6cb96ef3a173ea99b950858ac2e0a2a4b31d7f48",
+      "camera_matrix": [
+        [
+          -1.0,
+          1.5099580252808664e-07,
+          -1.1399865765455465e-14,
+          1.5920407760118202e-16
+        ],
+        [
+          0.0,
+          7.549790126404332e-08,
+          1.0,
+          1.2139339447021484
+        ],
+        [
+          1.5099580252808664e-07,
+          1.0,
+          -7.549790126404332e-08,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "view": "rear",
+      "variant": "layered",
+      "layers_visible": true,
+      "image_sha256": "9bfee142ca48f521e4632c73d4da68ba7f67994d4a0f1ac3b573880d653adf46",
+      "camera_matrix": [
+        [
+          -1.0,
+          1.5099580252808664e-07,
+          -1.1399865765455465e-14,
+          1.5920407760118202e-16
+        ],
+        [
+          0.0,
+          7.549790126404332e-08,
+          1.0,
+          1.2139339447021484
+        ],
+        [
+          1.5099580252808664e-07,
+          1.0,
+          -7.549790126404332e-08,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3993610739707947
+    }
+  ],
+  "art_accepted": false,
+  "runtime_accepted": false
+}

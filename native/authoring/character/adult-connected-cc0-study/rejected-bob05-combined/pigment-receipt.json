@@ -1,0 +1,325 @@
+{
+  "kind": "artist_explicit_hair_pigment_draft",
+  "palette": {
+    "base": [
+      63,
+      40,
+      36
+    ],
+    "dark": [
+      43,
+      27,
+      27
+    ],
+    "mid": [
+      82,
+      52,
+      47
+    ],
+    "soft": [
+      104,
+      70,
+      64
+    ],
+    "light": [
+      122,
+      86,
+      78
+    ]
+  },
+  "size_px": 1024,
+  "primary": {
+    "HairPrimary.left.00": {
+      "rect_px": [
+        0,
+        0,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.24,
+        0.34,
+        0.15,
+        0.09,
+        0.11
+      ]
+    },
+    "HairPrimary.left.01": {
+      "rect_px": [
+        256,
+        0,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.33,
+        0.37,
+        0.17,
+        0.08,
+        0.19
+      ]
+    },
+    "HairPrimary.left.02": {
+      "rect_px": [
+        512,
+        0,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.41,
+        0.32,
+        0.15,
+        0.09,
+        0.27
+      ]
+    },
+    "HairPrimary.left.03": {
+      "rect_px": [
+        768,
+        0,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.56,
+        0.38,
+        0.19,
+        0.1,
+        0.32
+      ]
+    },
+    "HairPrimary.left.04": {
+      "rect_px": [
+        0,
+        336,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.47,
+        0.41,
+        0.16,
+        0.08,
+        0.29
+      ]
+    },
+    "HairPrimary.left.05": {
+      "rect_px": [
+        256,
+        336,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.59,
+        0.35,
+        0.18,
+        0.1,
+        0.38
+      ]
+    },
+    "HairPrimary.right.00": {
+      "rect_px": [
+        512,
+        336,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.33,
+        0.31,
+        0.18,
+        0.08,
+        0.21
+      ]
+    },
+    "HairPrimary.right.01": {
+      "rect_px": [
+        768,
+        336,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.44,
+        0.35,
+        0.15,
+        0.09,
+        0.28
+      ]
+    },
+    "HairPrimary.right.02": {
+      "rect_px": [
+        0,
+        672,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.52,
+        0.37,
+        0.18,
+        0.1,
+        0.34
+      ]
+    },
+    "HairPrimary.right.03": {
+      "rect_px": [
+        256,
+        672,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.4,
+        0.36,
+        0.19,
+        0.08,
+        0.22
+      ]
+    },
+    "HairPrimary.right.04": {
+      "rect_px": [
+        512,
+        672,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.57,
+        0.34,
+        0.16,
+        0.08,
+        0.35
+      ]
+    },
+    "HairPrimary.right.05": {
+      "rect_px": [
+        768,
+        672,
+        248,
+        328
+      ],
+      "stroke_plan": [
+        0.48,
+        0.38,
+        0.18,
+        0.09,
+        0.31
+      ]
+    }
+  },
+  "secondary": {
+    "Sweep.hero": {
+      "rect_px": [
+        0,
+        0,
+        248,
+        504
+      ],
+      "stroke_plan": [
+        0.36,
+        0.33,
+        0.25,
+        0.14,
+        0.14
+      ]
+    },
+    "Sweep.crown": {
+      "rect_px": [
+        256,
+        0,
+        248,
+        504
+      ],
+      "stroke_plan": [
+        0.48,
+        0.29,
+        0.22,
+        0.11,
+        0.25
+      ]
+    },
+    "Left.temple": {
+      "rect_px": [
+        512,
+        0,
+        248,
+        504
+      ],
+      "stroke_plan": [
+        0.31,
+        0.38,
+        0.16,
+        0.1,
+        0.17
+      ]
+    },
+    "Left.back": {
+      "rect_px": [
+        768,
+        0,
+        248,
+        504
+      ],
+      "stroke_plan": [
+        0.55,
+        0.38,
+        0.2,
+        0.12,
+        0.34
+      ]
+    },
+    "Right.front": {
+      "rect_px": [
+        0,
+        512,
+        248,
+        504
+      ],
+      "stroke_plan": [
+        0.43,
+        0.32,
+        0.2,
+        0.1,
+        0.22
+      ]
+    },
+    "Right.flow": {
+      "rect_px": [
+        256,
+        512,
+        248,
+        504
+      ],
+      "stroke_plan": [
+        0.4,
+        0.37,
+        0.2,
+        0.11,
+        0.18
+      ]
+    },
+    "Right.back": {
+      "rect_px": [
+        512,
+        512,
+        248,
+        504
+      ],
+      "stroke_plan": [
+        0.55,
+        0.36,
+        0.19,
+        0.1,
+        0.31
+      ]
+    }
+  },
+  "primary_sha256": "841514d351d81c36339432961a3aea2f5da56b019509bd2f06f757f2b742b166",
+  "secondary_sha256": "7c490b66fe981fce7019a6048bd4cf08243288ce61eef7ec01f71f413a336675",
+  "private_reference_ingested": false,
+  "native_signed": false,
+  "artist_accepted": false
+}

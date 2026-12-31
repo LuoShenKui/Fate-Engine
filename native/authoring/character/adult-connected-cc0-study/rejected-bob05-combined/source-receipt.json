@@ -1,0 +1,564 @@
+{
+  "source_combined_face_eye_sha256": "383173754c98522954c7320c96f5eb04a1f820b673562aa0a277918a30a59056",
+  "primary_source_sha256": "0026400fd98ed868df3668de249432cb3601ade33d10e809d83ec0b23d097c77",
+  "source_body_eye_geometry_material_uv_unchanged": true,
+  "source_body_eye_digest": "6ed9cf199ec9bfc3836ade10dce6cb8aa7b5d1003366590fa8b23c83f75b6607",
+  "strict_source_gate_pass": false,
+  "primary_object": "Artist_Primary_Bob03_Draft",
+  "actual_layer_objects": [
+    "Bob05Layer_Sweep.hero",
+    "Bob05Layer_Sweep.crown",
+    "Bob05Layer_Left.temple",
+    "Bob05Layer_Left.back",
+    "Bob05Layer_Right.front",
+    "Bob05Layer_Right.flow",
+    "Bob05Layer_Right.back"
+  ],
+  "actual_primary_contacts": [
+    {
+      "body_triangle_pairs": 0,
+      "eye_triangle_pairs": 0,
+      "nonadjacent_self_pairs": 0,
+      "body_contact_triangle_centroid_z": null
+    },
+    {
+      "body_triangle_pairs": 0,
+      "eye_triangle_pairs": 0,
+      "nonadjacent_self_pairs": 0,
+      "body_contact_triangle_centroid_z": null
+    }
+  ],
+  "manual_actual_primary_chart_paths": {
+    "Sweep.hero": [
+      "left",
+      [
+        [
+          3,
+          1.4,
+          0.45,
+          0.001
+        ],
+        [
+          10,
+          1.0,
+          1.2,
+          0.004
+        ],
+        [
+          16,
+          0.25,
+          1.5,
+          0.0045
+        ],
+        [
+          22,
+          -1.45,
+          1.55,
+          0.0045
+        ],
+        [
+          27,
+          -0.75,
+          1.05,
+          0.0035
+        ],
+        [
+          30,
+          0.8,
+          0.7,
+          0.0035
+        ],
+        [
+          35,
+          1.2,
+          0.85,
+          0.003
+        ],
+        [
+          40.9,
+          0.9,
+          0.2,
+          0.002
+        ]
+      ]
+    ],
+    "Sweep.crown": [
+      "left",
+      [
+        [
+          3,
+          4.2,
+          0.4,
+          0.001
+        ],
+        [
+          10,
+          4.5,
+          1.4,
+          0.004
+        ],
+        [
+          19,
+          5.4,
+          1.65,
+          0.005
+        ],
+        [
+          29,
+          6.3,
+          1.45,
+          0.004
+        ],
+        [
+          38,
+          6.4,
+          0.7,
+          0.003
+        ],
+        [
+          41.1,
+          6.3,
+          0.18,
+          0.002
+        ]
+      ]
+    ],
+    "Left.temple": [
+      "left",
+      [
+        [
+          5,
+          8.8,
+          0.45,
+          0.001
+        ],
+        [
+          14,
+          9.2,
+          1.5,
+          0.004
+        ],
+        [
+          24,
+          9.8,
+          1.45,
+          0.0045
+        ],
+        [
+          33,
+          9.1,
+          1.0,
+          0.003
+        ],
+        [
+          40.8,
+          8.4,
+          0.22,
+          0.002
+        ]
+      ]
+    ],
+    "Left.back": [
+      "left",
+      [
+        [
+          4,
+          15.6,
+          0.45,
+          0.001
+        ],
+        [
+          13,
+          15.5,
+          1.6,
+          0.004
+        ],
+        [
+          22,
+          16.8,
+          1.7,
+          0.0045
+        ],
+        [
+          33,
+          17.3,
+          1.35,
+          0.0037
+        ],
+        [
+          41.2,
+          16.5,
+          0.24,
+          0.002
+        ]
+      ]
+    ],
+    "Right.front": [
+      "right",
+      [
+        [
+          3,
+          1.35,
+          0.4,
+          0.001
+        ],
+        [
+          12,
+          1.6,
+          1.45,
+          0.004
+        ],
+        [
+          22,
+          1.45,
+          1.35,
+          0.0037
+        ],
+        [
+          32,
+          1.45,
+          1.0,
+          0.0035
+        ],
+        [
+          40.7,
+          2.0,
+          0.2,
+          0.002
+        ]
+      ]
+    ],
+    "Right.flow": [
+      "right",
+      [
+        [
+          4,
+          7.2,
+          0.45,
+          0.001
+        ],
+        [
+          13,
+          7.9,
+          1.65,
+          0.004
+        ],
+        [
+          23,
+          8.8,
+          1.65,
+          0.0048
+        ],
+        [
+          33,
+          9.3,
+          1.2,
+          0.0035
+        ],
+        [
+          41.0,
+          9.0,
+          0.22,
+          0.002
+        ]
+      ]
+    ],
+    "Right.back": [
+      "right",
+      [
+        [
+          4,
+          17.3,
+          0.5,
+          0.001
+        ],
+        [
+          13,
+          17.8,
+          1.7,
+          0.004
+        ],
+        [
+          23,
+          19.0,
+          1.7,
+          0.0048
+        ],
+        [
+          33,
+          20.0,
+          1.25,
+          0.0035
+        ],
+        [
+          41.2,
+          19.1,
+          0.25,
+          0.002
+        ]
+      ]
+    ]
+  },
+  "actual_layer_audit": [
+    {
+      "vertices": 215,
+      "quads": 168,
+      "components": [
+        215
+      ],
+      "boundary_loops": [
+        {
+          "vertices": 92,
+          "closed": true
+        }
+      ],
+      "nonmanifold_edge_count": 0,
+      "inconsistent_winding_edges": 0,
+      "bad_quads": 1,
+      "body_triangle_pairs": 0,
+      "eye_triangle_pairs": 0,
+      "nonadjacent_self_pairs": 0,
+      "body_contact_triangle_centroid_z": null,
+      "lock_id": "Sweep.hero",
+      "primary_evaluated_triangle_pairs": 0,
+      "primary_raw_triangle_pairs": 0,
+      "root_max_actual_primary_gap_m": 0.002300027757883072,
+      "max_distance_to_primary_m": 0.028809240087866783,
+      "explicit_front_or_hem_continuation_vertices": 72
+    },
+    {
+      "vertices": 155,
+      "quads": 120,
+      "components": [
+        155
+      ],
+      "boundary_loops": [
+        {
+          "vertices": 68,
+          "closed": true
+        }
+      ],
+      "nonmanifold_edge_count": 0,
+      "inconsistent_winding_edges": 0,
+      "bad_quads": 0,
+      "body_triangle_pairs": 0,
+      "eye_triangle_pairs": 0,
+      "nonadjacent_self_pairs": 0,
+      "body_contact_triangle_centroid_z": null,
+      "lock_id": "Sweep.crown",
+      "primary_evaluated_triangle_pairs": 0,
+      "primary_raw_triangle_pairs": 0,
+      "root_max_actual_primary_gap_m": 0.0023000638466328382,
+      "max_distance_to_primary_m": 0.011190006509423256,
+      "explicit_front_or_hem_continuation_vertices": 15
+    },
+    {
+      "vertices": 125,
+      "quads": 96,
+      "components": [
+        125
+      ],
+      "boundary_loops": [
+        {
+          "vertices": 56,
+          "closed": true
+        }
+      ],
+      "nonmanifold_edge_count": 0,
+      "inconsistent_winding_edges": 0,
+      "bad_quads": 0,
+      "body_triangle_pairs": 0,
+      "eye_triangle_pairs": 0,
+      "nonadjacent_self_pairs": 0,
+      "body_contact_triangle_centroid_z": null,
+      "lock_id": "Left.temple",
+      "primary_evaluated_triangle_pairs": 0,
+      "primary_raw_triangle_pairs": 0,
+      "root_max_actual_primary_gap_m": 0.0022999814245849848,
+      "max_distance_to_primary_m": 0.00762924226000905,
+      "explicit_front_or_hem_continuation_vertices": 5
+    },
+    {
+      "vertices": 125,
+      "quads": 96,
+      "components": [
+        125
+      ],
+      "boundary_loops": [
+        {
+          "vertices": 56,
+          "closed": true
+        }
+      ],
+      "nonmanifold_edge_count": 0,
+      "inconsistent_winding_edges": 0,
+      "bad_quads": 0,
+      "body_triangle_pairs": 0,
+      "eye_triangle_pairs": 0,
+      "nonadjacent_self_pairs": 0,
+      "body_contact_triangle_centroid_z": null,
+      "lock_id": "Left.back",
+      "primary_evaluated_triangle_pairs": 0,
+      "primary_raw_triangle_pairs": 0,
+      "root_max_actual_primary_gap_m": 0.002299998654052615,
+      "max_distance_to_primary_m": 0.012068921700119972,
+      "explicit_front_or_hem_continuation_vertices": 5
+    },
+    {
+      "vertices": 125,
+      "quads": 96,
+      "components": [
+        125
+      ],
+      "boundary_loops": [
+        {
+          "vertices": 56,
+          "closed": true
+        }
+      ],
+      "nonmanifold_edge_count": 0,
+      "inconsistent_winding_edges": 0,
+      "bad_quads": 0,
+      "body_triangle_pairs": 0,
+      "eye_triangle_pairs": 0,
+      "nonadjacent_self_pairs": 0,
+      "body_contact_triangle_centroid_z": null,
+      "lock_id": "Right.front",
+      "primary_evaluated_triangle_pairs": 0,
+      "primary_raw_triangle_pairs": 0,
+      "root_max_actual_primary_gap_m": 0.0022999627981334925,
+      "max_distance_to_primary_m": 0.006574241444468498,
+      "explicit_front_or_hem_continuation_vertices": 5
+    },
+    {
+      "vertices": 125,
+      "quads": 96,
+      "components": [
+        125
+      ],
+      "boundary_loops": [
+        {
+          "vertices": 56,
+          "closed": true
+        }
+      ],
+      "nonmanifold_edge_count": 0,
+      "inconsistent_winding_edges": 0,
+      "bad_quads": 0,
+      "body_triangle_pairs": 0,
+      "eye_triangle_pairs": 0,
+      "nonadjacent_self_pairs": 0,
+      "body_contact_triangle_centroid_z": null,
+      "lock_id": "Right.flow",
+      "primary_evaluated_triangle_pairs": 0,
+      "primary_raw_triangle_pairs": 0,
+      "root_max_actual_primary_gap_m": 0.0022999884095042944,
+      "max_distance_to_primary_m": 0.009972609579563141,
+      "explicit_front_or_hem_continuation_vertices": 5
+    },
+    {
+      "vertices": 125,
+      "quads": 96,
+      "components": [
+        125
+      ],
+      "boundary_loops": [
+        {
+          "vertices": 56,
+          "closed": true
+        }
+      ],
+      "nonmanifold_edge_count": 0,
+      "inconsistent_winding_edges": 0,
+      "bad_quads": 0,
+      "body_triangle_pairs": 0,
+      "eye_triangle_pairs": 0,
+      "nonadjacent_self_pairs": 0,
+      "body_contact_triangle_centroid_z": null,
+      "lock_id": "Right.back",
+      "primary_evaluated_triangle_pairs": 0,
+      "primary_raw_triangle_pairs": 0,
+      "root_max_actual_primary_gap_m": 0.002300054533407092,
+      "max_distance_to_primary_m": 0.01287353876978159,
+      "explicit_front_or_hem_continuation_vertices": 5
+    }
+  ],
+  "root_witnesses": [
+    {
+      "lock_id": "Sweep.hero",
+      "root_actual_primary_triangle_indices": [
+        98,
+        104,
+        104,
+        106,
+        106
+      ]
+    },
+    {
+      "lock_id": "Sweep.crown",
+      "root_actual_primary_triangle_indices": [
+        122,
+        1377,
+        1376,
+        1376,
+        1378
+      ]
+    },
+    {
+      "lock_id": "Left.temple",
+      "root_actual_primary_triangle_indices": [
+        2695,
+        2722,
+        2722,
+        2703,
+        2728
+      ]
+    },
+    {
+      "lock_id": "Left.back",
+      "root_actual_primary_triangle_indices": [
+        3992,
+        3992,
+        3965,
+        3965,
+        5223
+      ]
+    },
+    {
+      "lock_id": "Right.front",
+      "root_actual_primary_triangle_indices": [
+        7781,
+        7791,
+        7791,
+        7789,
+        7789
+      ]
+    },
+    {
+      "lock_id": "Right.flow",
+      "root_actual_primary_triangle_indices": [
+        9109,
+        9109,
+        9119,
+        9119,
+        9082
+      ]
+    },
+    {
+      "lock_id": "Right.back",
+      "root_actual_primary_triangle_indices": [
+        12933,
+        12943,
+        12943,
+        12941,
+        12941
+      ]
+    }
+  ],
+  "interlayer_pairs": [],
+  "actual_primary_pigment_sha256": "841514d351d81c36339432961a3aea2f5da56b019509bd2f06f757f2b742b166",
+  "actual_layer_pigment_sha256": "7c490b66fe981fce7019a6048bd4cf08243288ce61eef7ec01f71f413a336675",
+  "blend_sha256": "ec1fefe2539cb7d994550834e9f820fbf532b9e50f5f86d6c79bfd8a3dc9eb15",
+  "art_accepted": false,
+  "runtime_accepted": false
+}
