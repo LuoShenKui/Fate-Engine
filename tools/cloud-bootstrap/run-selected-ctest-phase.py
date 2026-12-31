@@ -29,6 +29,7 @@ def main():
     ap.add_argument("configure_receipt", type=Path, help="directory from configure-only runner")
     ap.add_argument("previous_receipt", type=Path, help="previous immutable integrated receipt JSON")
     ap.add_argument("previous_archive", type=Path, help="immutable previously verified artifact directory")
+    ap.add_argument("--previous-archive-representation", type=Path, help="optional exact segmented representation; never restores or retires paths")
     ap.add_argument("receipt", type=Path, help="new private result directory")
     ap.add_argument("--jobs", type=int, choices=(1, 2), default=2)
     args = ap.parse_args()
@@ -72,6 +73,10 @@ def main():
         return {k: fingerprint(Path(v["path"])) for k, v in conf["fixtures_before"].items()} == conf["fixtures_before"]
 
     def old_exact():
+        if args.previous_archive_representation is not None:
+            from verify_segmented_archive import verify_archive
+            verify_archive(olddir, args.previous_archive_representation, old["artifact_sha256"])
+            return True
         return all(sha(olddir / name) == digest for name, digest in old["artifact_sha256"].items())
 
     def artifacts_exact(artifacts):
