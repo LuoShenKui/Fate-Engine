@@ -1,0 +1,1 @@
+{"physics":"none","protected_bone_ids":["b:Chassis","b:WingB","b:WingB_Ray2","b:WingB_Ray1","b:TailPivot","b:TailLink","b:TailEnd","b:GraspD","b:GraspD_End","b:GraspC","b:GraspC_End","b:GraspB","b:GraspB_End","b:GraspA","b:GraspA_End"],"root_id":"b:WingA","schema":"fate.artist.generic-display-scale.v1"}
