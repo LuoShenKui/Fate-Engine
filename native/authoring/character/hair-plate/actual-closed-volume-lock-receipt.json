@@ -1,0 +1,145 @@
+{
+  "actual_cold_exit": 0,
+  "actual_cold_log_sha256": "2d6da9da217bc9e6be1c850f9732a6dba555466ea2756f2080590c81134ccb59",
+  "actual_create_exit": 0,
+  "actual_create_log_sha256": "04f135a89fb2e1898a9af62b52c0649436c52882b17f436a3315dcf08bcbf02d",
+  "actual_module_sha256": "fdb7adba152a557c5417c90fd880548d0d618804c04d64331ab21613cd8dfcb8",
+  "actual_test_sha256": "3cf5fe84eae6b8638901e2dcf3a1b1dec0f9caadb5b7bd6393c188a4a6d03fed",
+  "art_accepted": false,
+  "cold": {
+    "art_accepted": false,
+    "blend_sha256": "ce3484ca19af8f869e12a515dbfa4703acbaadeeacb3f7693873a56f2acc0851",
+    "create_receipt_sha256": "b594050be8e7ca684529376d64152fbcd018d5bbf7c2f8ae66468f6cde956495",
+    "exact_review_replayed": true,
+    "kind": "synthetic_actual_blender_closed_volume_lock_cold_reopen",
+    "runtime_accepted": false,
+    "source_blend_unchanged": true
+  },
+  "cold_receipt_sha256": "9014438c33e53e5434a14668f020204ff49141d93ffc5428cfe2f66999f2b70c",
+  "create": {
+    "actual_operators": true,
+    "art_accepted": false,
+    "blend_sha256": "ce3484ca19af8f869e12a515dbfa4703acbaadeeacb3f7693873a56f2acc0851",
+    "canonical_hair_plate_sha256": "66f591ca64521a979fc2bfc8c5c57a9e7e867adc95abffaaffcbcf1fcaa0ece6",
+    "kind": "synthetic_actual_blender_closed_volume_lock_create",
+    "negative_cases": [
+      {
+        "case": "ambiguous seam",
+        "reason": "Each ring must own exactly one declared UV seam vertex",
+        "rejected": true
+      },
+      {
+        "case": "ambiguous section membership",
+        "reason": "Every guide vertex must belong to exactly one section",
+        "rejected": true
+      },
+      {
+        "case": "unowned ring vertex",
+        "reason": "Every guide vertex must belong to exactly one section",
+        "rejected": true
+      },
+      {
+        "case": "collapsed ring",
+        "reason": "Collapsed ring edge",
+        "rejected": true
+      },
+      {
+        "case": "nonplanar ring",
+        "reason": "Section is not a planar cross-section",
+        "rejected": true
+      },
+      {
+        "case": "twisted ring correspondence",
+        "reason": "Folded or inward-facing loft interval; edit artist ring/declared seam correspondence",
+        "rejected": true
+      },
+      {
+        "case": "detached root",
+        "reason": "Declared root ring is not within the neutral scalp tolerance",
+        "rejected": true
+      },
+      {
+        "case": "ambiguous spatial root",
+        "reason": "Ambiguous root: competing disconnected scalp surfaces",
+        "rejected": true
+      },
+      {
+        "case": "non-root scalp contact",
+        "reason": "Non-root lock intersects neutral scalp",
+        "rejected": true
+      },
+      {
+        "case": "open section edge",
+        "reason": "Each closed ring must have exactly two neighbors per vertex",
+        "rejected": true
+      },
+      {
+        "case": "bad role",
+        "reason": "Assign exactly one explicit HairBase/HairDetail material",
+        "rejected": true
+      },
+      {
+        "case": "shared per-lock paint ownership",
+        "reason": "One distinct stable material per independent source lock; shared paint must be explicitly reviewed separately",
+        "rejected": true
+      },
+      {
+        "case": "stale source",
+        "reason": "Stale ring or scalp/material source; rebuild",
+        "rejected": true
+      },
+      {
+        "case": "edited preview UV",
+        "reason": "Preview was edited; rebuild",
+        "rejected": true
+      },
+      {
+        "case": "edited preview seam",
+        "reason": "Preview was edited; rebuild",
+        "rejected": true
+      }
+    ],
+    "review": {
+      "art_accepted": false,
+      "body_contact_reviewed": false,
+      "closed_manifold_verified": true,
+      "geometry": {
+        "boundary_edges": 0,
+        "cap_uv_seam_edges": 16,
+        "euler": 2,
+        "material": "SyntheticArtistLockMaterial",
+        "mesh_vertices": 34,
+        "nonadjacent_self_pairs": 0,
+        "nonroot_scalp_pairs": 0,
+        "ring_vertices": 8,
+        "rings": 4,
+        "role": "HairBase",
+        "root_competitive_triangles": [
+          0,
+          1
+        ],
+        "root_max_gap_m": 0.0010000000474974513,
+        "side_uv_seam_edges": 3,
+        "signed_volume_m3": 5.618352624724617e-06,
+        "triangle_faces": 64
+      },
+      "kind": "artist_closed_volume_lock_draft",
+      "preview_sha256": "01017a985fbe952c9fa38b1c04702794ed1e4357ea50fb85c249d73dcdfbe44d",
+      "rig_accepted": false,
+      "runtime_accepted": false,
+      "source_sha256": "ffcb3a28a347bd56203dc999ad033692d635f9df94b34fa0c55c31f5247823f0",
+      "uv0_and_seams_verified": true,
+      "version": 1
+    },
+    "runtime_accepted": false
+  },
+  "create_receipt_sha256": "b594050be8e7ca684529376d64152fbcd018d5bbf7c2f8ae66468f6cde956495",
+  "first_fixture_setup_exit": 2,
+  "first_fixture_setup_log_sha256": "f2eb0d3eddee214cc6d0ebd57e9fa298afaeb8aa8c17ca9362f569bce053e24d",
+  "first_fixture_setup_problem": "floating arithmetic restore made exact source digest stale; no threshold changed; fixture restore copies original transform bytes",
+  "kind": "actual_synthetic_closed_artist_volume_lock_review",
+  "no_default_extension_change": true,
+  "old_module_unchanged": true,
+  "opt_in_only": true,
+  "runtime_accepted": false
+}
