@@ -1,0 +1,1175 @@
+{
+  "kind": "actual-source-comparative-eye-role-topology-alpha-frontal-witness",
+  "source_unchanged": true,
+  "shino_source_sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5",
+  "primary02_source_sha256": "ccc0f79ee19507b04e8d8e15ddf59a32cce99e9ff0cbb5f170d9c72ee6289da7",
+  "primary_rim_witness_sha256": "37f0d8b2d09c94c0600cab156b8ad17bbe92ba102a446a27706b7696f00e6725",
+  "existing_shino_view_receipt_sha256": "bab216ef876063c89c9fab4b64130deac6843daede896a325c7a8048466513fb",
+  "existing_primary02_view_receipt_sha256": "870b785dabdf6083d2323d6d205cf130efaf1122ef3acfefef066910c74cce83",
+  "shino_reference_only": true,
+  "primary02_art_accepted": false,
+  "native_art_or_rig_acceptance": false,
+  "method": "Original neutral source actual vertices/active UV, position-welded source skin aperture rings (10um) versus Primary02 explicit artist rim; gather every material triangle; independent frontal projected geometric and nearest-texel alpha threshold 5% and50% (MASK source cutoff), unculled raw geometry support plus source-sidedness sensitivity, no anti-alias / transparency ordering / MToon or stereo render claim. Skin depth and independent layer depth, actual raw BVH geometry pairs, not semantic contact approval. No hair occlusion or source image output. Original Shino clothed intact.",
+  "shino": {
+    "x_positive": {
+      "skin": {
+        "triangles": 1342,
+        "projected_front_winding_positive": 1100,
+        "projected_front_winding_negative": 242,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 1340,
+        "uv_signed_negative": 2,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_Face_00_SKIN",
+        "material_double_sided": false,
+        "actual_closed_boundary_vertex_counts_10um": [
+          24,
+          24,
+          32,
+          38
+        ],
+        "uv0_min_max": [
+          [
+            0.0075470199808478355,
+            0.006523013114929199
+          ],
+          [
+            0.9924529790878296,
+            0.992624819278717
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.0,
+        "alpha_mode": "OPAQUE",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.6399999999999997,
+          2.1
+        ],
+        "alpha50_width_height_over_aperture": [
+          1.6399999999999997,
+          2.1
+        ],
+        "alpha50_area_over_aperture": 3.6006807351940093,
+        "alpha05_area_over_aperture": 3.6006807351940093,
+        "alpha50_inside_aperture_fraction": 0.0,
+        "alpha50_coverage_of_aperture": 0.0
+      },
+      "sclera": {
+        "triangles": 48,
+        "projected_front_winding_positive": 12,
+        "projected_front_winding_negative": 36,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 48,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_EyeWhite_00_EYE",
+        "material_double_sided": false,
+        "actual_closed_boundary_vertex_counts_10um": [
+          24
+        ],
+        "uv0_min_max": [
+          [
+            0.012714499607682228,
+            0.08551198244094849
+          ],
+          [
+            0.4868530035018921,
+            0.8493419885635376
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 1.0,
+        "alpha_mode": "OPAQUE",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.2536125654450259,
+          1.308000000000002
+        ],
+        "alpha50_width_height_over_aperture": [
+          1.2536125654450259,
+          1.308000000000002
+        ],
+        "alpha50_area_over_aperture": 1.5938733832539143,
+        "alpha05_area_over_aperture": 1.5938733832539143,
+        "alpha50_inside_aperture_fraction": 0.6274024088152388,
+        "alpha50_coverage_of_aperture": 1.0
+      },
+      "iris": {
+        "triangles": 96,
+        "projected_front_winding_positive": 96,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 96,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_EyeIris_00_EYE",
+        "material_double_sided": false,
+        "actual_closed_boundary_vertex_counts_10um": [
+          24
+        ],
+        "uv0_min_max": [
+          [
+            0.09662990272045135,
+            0.1866999864578247
+          ],
+          [
+            0.4039370119571686,
+            0.8279340267181396
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.7066031313818925,
+        "alpha_mode": "MASK",
+        "alpha_cutoff": 0.5,
+        "projected_geometry_width_height_over_aperture": [
+          0.884397905759162,
+          1.4639999999999993
+        ],
+        "alpha50_width_height_over_aperture": [
+          0.6697382198952879,
+          1.1760000000000024
+        ],
+        "alpha50_area_over_aperture": 0.8300884955752212,
+        "alpha05_area_over_aperture": 0.8300884955752212,
+        "alpha50_inside_aperture_fraction": 0.8512383139248811,
+        "alpha50_coverage_of_aperture": 0.7066031313818925
+      },
+      "highlight": {
+        "triangles": 96,
+        "projected_front_winding_positive": 96,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 96,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_EyeHighlight_00_EYE",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          24
+        ],
+        "uv0_min_max": [
+          [
+            0.09599889814853668,
+            0.1863570213317871
+          ],
+          [
+            0.40200701355934143,
+            0.8262959718704224
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.04057181756296801,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          0.875811518324607,
+          1.4639999999999993
+        ],
+        "alpha50_width_height_over_aperture": [
+          0.1889005235602095,
+          0.21600000000000397
+        ],
+        "alpha50_area_over_aperture": 0.04057181756296801,
+        "alpha05_area_over_aperture": 0.06902654867256637,
+        "alpha50_inside_aperture_fraction": 1.0,
+        "alpha50_coverage_of_aperture": 0.04057181756296801
+      },
+      "eyeline": {
+        "triangles": 192,
+        "projected_front_winding_positive": 192,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 192,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_FaceEyeline_00_FACE",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          28,
+          36
+        ],
+        "uv0_min_max": [
+          [
+            0.0047209900803864,
+            0.14075201749801636
+          ],
+          [
+            0.49441900849342346,
+            0.9762178063392639
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.014976174268209666,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.6399999999999997,
+          1.895999999999999
+        ],
+        "alpha50_width_height_over_aperture": [
+          1.3824083769633506,
+          1.283999999999996
+        ],
+        "alpha50_area_over_aperture": 0.5225323349217155,
+        "alpha05_area_over_aperture": 0.5474472430224643,
+        "alpha50_inside_aperture_fraction": 0.0286607608129234,
+        "alpha50_coverage_of_aperture": 0.014976174268209666,
+        "alpha50_above_upper_contour_fraction": 0.7243355914538823,
+        "alpha50_below_lower_contour_fraction": 0.01485148514851485,
+        "alpha50_lateral_to_rim_x_range_fraction": 0.23215216258467952
+      },
+      "lash": {
+        "triangles": 112,
+        "projected_front_winding_positive": 112,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 112,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_FaceEyelash_00_FACE",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          36
+        ],
+        "uv0_min_max": [
+          [
+            0.004255979787558317,
+            0.24391502141952515
+          ],
+          [
+            0.4948509931564331,
+            0.9873952865600586
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.0008168822328114364,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.6142408376963349,
+          1.6080000000000019
+        ],
+        "alpha50_width_height_over_aperture": [
+          1.3995811518324606,
+          0.6839999999999961
+        ],
+        "alpha50_area_over_aperture": 0.22314499659632403,
+        "alpha05_area_over_aperture": 0.24628999319264805,
+        "alpha50_inside_aperture_fraction": 0.0036607687614399025,
+        "alpha50_coverage_of_aperture": 0.0008168822328114364,
+        "alpha50_above_upper_contour_fraction": 0.4942037827943868,
+        "alpha50_below_lower_contour_fraction": 0.0012202562538133007,
+        "alpha50_lateral_to_rim_x_range_fraction": 0.50091519219036
+      },
+      "brow": {
+        "triangles": 80,
+        "projected_front_winding_positive": 80,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 80,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_FaceBrow_00_FACE",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          28
+        ],
+        "uv0_min_max": [
+          [
+            0.049091000109910965,
+            0.021714985370635986
+          ],
+          [
+            0.45142900943756104,
+            0.9771466851234436
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.0,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.5112041884816751,
+          0.395999999999999
+        ],
+        "alpha50_width_height_over_aperture": null,
+        "alpha50_area_over_aperture": 0.0,
+        "alpha05_area_over_aperture": 0.0,
+        "alpha50_inside_aperture_fraction": 0.0,
+        "alpha50_coverage_of_aperture": 0.0
+      },
+      "extra": {
+        "triangles": 32,
+        "projected_front_winding_positive": 32,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 32,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_EyeExtra_01_EYE",
+        "material_double_sided": false,
+        "actual_closed_boundary_vertex_counts_10um": [
+          16
+        ],
+        "uv0_min_max": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.49959900975227356,
+            1.0
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.12171545268890402,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          0.8414659685863871,
+          1.0439999999999945
+        ],
+        "alpha50_width_height_over_aperture": [
+          0.49801047120418834,
+          0.7559999999999973
+        ],
+        "alpha50_area_over_aperture": 0.14554118447923758,
+        "alpha05_area_over_aperture": 0.18162014976174268,
+        "alpha50_inside_aperture_fraction": 0.8362956033676333,
+        "alpha50_coverage_of_aperture": 0.12171545268890402
+      },
+      "cull_sensitivity": {
+        "source_sidedness_applied": true,
+        "iris_visible_area_over_aperture": 0.6962559564329476,
+        "sclera_alpha_coverage_over_aperture": 1.0,
+        "iris_sclera_overlap_samples": 6047,
+        "iris_minus_sclera_depth_mm_min_median_max": [
+          7.107521628327965,
+          9.500930239714878,
+          11.599967641412023
+        ],
+        "note": "Analytic sidedness sensitivity only; not runtime rasterizer or source transparency ordering."
+      },
+      "iris_visibility": {
+        "alpha50_mask_samples": 6097,
+        "alpha50_projected_visible_bbox_over_aperture": [
+          0.6697382198952879,
+          0.9720000000000013
+        ],
+        "alpha50_visible_area_over_aperture": 0.6962559564329476,
+        "alpha50_outside_actual_aperture_fraction": 0.14876168607511892,
+        "alpha50_above_upper_contour_fraction": 0.12629161882893225,
+        "alpha50_below_lower_contour_fraction": 0.02247006724618665,
+        "alpha50_occluded_by_skin_depth_fraction": 0.14859767098573068,
+        "alpha50_occluded_by_separate_eyeline_or_lash_fraction": 0.1425291126783664,
+        "sclera_depth_overlap_samples": 6047,
+        "iris_minus_sclera_depth_mm_min_median_max": [
+          -1.2517075902346715,
+          9.500930239714878,
+          11.599967641412023
+        ]
+      },
+      "aperture": {
+        "raw_rim_vertices": 24,
+        "upper_arc_vertices_inclusive_canthi": 12,
+        "lower_arc_vertices_inclusive_canthi": 14,
+        "width_height_mm": [
+          36.82619519531727,
+          26.88884735107422
+        ],
+        "width_to_height": 1.369571358507714,
+        "canthal_height_difference_over_width": 0.1528839866929767,
+        "geodesic_skin_vertex_counts_from_rim_0_1_2_3_edges": [
+          24,
+          24,
+          24,
+          13
+        ],
+        "raw_aperture_sample_count": 7345,
+        "frontal_grid_resolution": [
+          192,
+          176
+        ]
+      },
+      "actual_raw_bvh_triangle_pairs": {
+        "sclera_skin": 3,
+        "iris_skin": 19,
+        "highlight_skin": 40,
+        "eyeline_skin": 22,
+        "lash_skin": 15,
+        "brow_skin": 0,
+        "extra_skin": 0,
+        "sclera_iris": 50,
+        "sclera_highlight": 27,
+        "sclera_eyeline": 3,
+        "sclera_lash": 4,
+        "sclera_brow": 0,
+        "sclera_extra": 0,
+        "iris_highlight": 11,
+        "iris_eyeline": 9,
+        "iris_lash": 3,
+        "iris_brow": 0,
+        "iris_extra": 0,
+        "highlight_eyeline": 30,
+        "highlight_lash": 14,
+        "highlight_brow": 0,
+        "highlight_extra": 0,
+        "eyeline_lash": 48,
+        "eyeline_brow": 0,
+        "eyeline_extra": 0,
+        "lash_brow": 0,
+        "lash_extra": 0,
+        "brow_extra": 0
+      }
+    },
+    "x_negative": {
+      "skin": {
+        "triangles": 1342,
+        "projected_front_winding_positive": 1100,
+        "projected_front_winding_negative": 242,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 1340,
+        "uv_signed_negative": 2,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_Face_00_SKIN",
+        "material_double_sided": false,
+        "actual_closed_boundary_vertex_counts_10um": [
+          24,
+          24,
+          32,
+          38
+        ],
+        "uv0_min_max": [
+          [
+            0.0075470199808478355,
+            0.006523013114929199
+          ],
+          [
+            0.9924529790878296,
+            0.992624819278717
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.0,
+        "alpha_mode": "OPAQUE",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.6400000000000001,
+          2.0999999999999934
+        ],
+        "alpha50_width_height_over_aperture": [
+          1.6400000000000001,
+          2.0999999999999934
+        ],
+        "alpha50_area_over_aperture": 3.6006807351940093,
+        "alpha05_area_over_aperture": 3.6006807351940093,
+        "alpha50_inside_aperture_fraction": 0.0,
+        "alpha50_coverage_of_aperture": 0.0
+      },
+      "sclera": {
+        "triangles": 48,
+        "projected_front_winding_positive": 12,
+        "projected_front_winding_negative": 36,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 48,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_EyeWhite_00_EYE",
+        "material_double_sided": false,
+        "actual_closed_boundary_vertex_counts_10um": [
+          24
+        ],
+        "uv0_min_max": [
+          [
+            0.5131469964981079,
+            0.08551198244094849
+          ],
+          [
+            0.9872850179672241,
+            0.8493419885635376
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 1.0,
+        "alpha_mode": "OPAQUE",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.2536125654450263,
+          1.3079999999999972
+        ],
+        "alpha50_width_height_over_aperture": [
+          1.2536125654450263,
+          1.3079999999999972
+        ],
+        "alpha50_area_over_aperture": 1.5937372362151123,
+        "alpha05_area_over_aperture": 1.5937372362151123,
+        "alpha50_inside_aperture_fraction": 0.6274560054672818,
+        "alpha50_coverage_of_aperture": 1.0
+      },
+      "iris": {
+        "triangles": 96,
+        "projected_front_winding_positive": 96,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 96,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_EyeIris_00_EYE",
+        "material_double_sided": false,
+        "actual_closed_boundary_vertex_counts_10um": [
+          24
+        ],
+        "uv0_min_max": [
+          [
+            0.5960630178451538,
+            0.1866999864578247
+          ],
+          [
+            0.9033700227737427,
+            0.8279340267181396
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.7066031313818925,
+        "alpha_mode": "MASK",
+        "alpha_cutoff": 0.5,
+        "projected_geometry_width_height_over_aperture": [
+          0.8843979057591623,
+          1.4639999999999938
+        ],
+        "alpha50_width_height_over_aperture": [
+          0.6697382198952879,
+          1.1759999999999937
+        ],
+        "alpha50_area_over_aperture": 0.8300884955752212,
+        "alpha05_area_over_aperture": 0.8300884955752212,
+        "alpha50_inside_aperture_fraction": 0.8512383139248811,
+        "alpha50_coverage_of_aperture": 0.7066031313818925
+      },
+      "highlight": {
+        "triangles": 96,
+        "projected_front_winding_positive": 96,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 96,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_EyeHighlight_00_EYE",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          24
+        ],
+        "uv0_min_max": [
+          [
+            0.597993016242981,
+            0.1863570213317871
+          ],
+          [
+            0.9040020108222961,
+            0.8262959718704224
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.028863172226004083,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          0.8758115183246075,
+          1.4639999999999938
+        ],
+        "alpha50_width_height_over_aperture": [
+          0.1717277486910995,
+          0.21599999999999597
+        ],
+        "alpha50_area_over_aperture": 0.03716814159292035,
+        "alpha05_area_over_aperture": 0.06480599046970728,
+        "alpha50_inside_aperture_fraction": 0.7765567765567766,
+        "alpha50_coverage_of_aperture": 0.028863172226004083
+      },
+      "eyeline": {
+        "triangles": 192,
+        "projected_front_winding_positive": 192,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 192,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_FaceEyeline_00_FACE",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          28,
+          36
+        ],
+        "uv0_min_max": [
+          [
+            0.5055810213088989,
+            0.14075201749801636
+          ],
+          [
+            0.9952790141105652,
+            0.9762178063392639
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.014976174268209666,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.6400000000000001,
+          1.895999999999994
+        ],
+        "alpha50_width_height_over_aperture": [
+          1.3824083769633506,
+          1.2839999999999958
+        ],
+        "alpha50_area_over_aperture": 0.5225323349217155,
+        "alpha05_area_over_aperture": 0.5474472430224643,
+        "alpha50_inside_aperture_fraction": 0.0286607608129234,
+        "alpha50_coverage_of_aperture": 0.014976174268209666,
+        "alpha50_above_upper_contour_fraction": 0.7243355914538823,
+        "alpha50_below_lower_contour_fraction": 0.01485148514851485,
+        "alpha50_lateral_to_rim_x_range_fraction": 0.23215216258467952
+      },
+      "lash": {
+        "triangles": 112,
+        "projected_front_winding_positive": 112,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 112,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_FaceEyelash_00_FACE",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          36
+        ],
+        "uv0_min_max": [
+          [
+            0.5051490068435669,
+            0.24391502141952515
+          ],
+          [
+            0.995743989944458,
+            0.9873952865600586
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.0008168822328114364,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.6142408376963349,
+          1.6079999999999939
+        ],
+        "alpha50_width_height_over_aperture": [
+          1.3995811518324606,
+          0.6839999999999942
+        ],
+        "alpha50_area_over_aperture": 0.22328114363512594,
+        "alpha05_area_over_aperture": 0.24642614023144996,
+        "alpha50_inside_aperture_fraction": 0.003658536585365854,
+        "alpha50_coverage_of_aperture": 0.0008168822328114364,
+        "alpha50_above_upper_contour_fraction": 0.49390243902439024,
+        "alpha50_below_lower_contour_fraction": 0.0012195121951219512,
+        "alpha50_lateral_to_rim_x_range_fraction": 0.501219512195122
+      },
+      "brow": {
+        "triangles": 80,
+        "projected_front_winding_positive": 80,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 80,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_FaceBrow_00_FACE",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          28
+        ],
+        "uv0_min_max": [
+          [
+            0.548570990562439,
+            0.021714985370635986
+          ],
+          [
+            0.9509090185165405,
+            0.9771466851234436
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.0,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.5112041884816754,
+          0.39600000000000224
+        ],
+        "alpha50_width_height_over_aperture": null,
+        "alpha50_area_over_aperture": 0.0,
+        "alpha05_area_over_aperture": 0.0,
+        "alpha50_inside_aperture_fraction": 0.0,
+        "alpha50_coverage_of_aperture": 0.0
+      },
+      "extra": {
+        "triangles": 32,
+        "projected_front_winding_positive": 32,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 32,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "F00_000_00_EyeExtra_01_EYE",
+        "material_double_sided": false,
+        "actual_closed_boundary_vertex_counts_10um": [
+          16
+        ],
+        "uv0_min_max": [
+          [
+            0.5004010200500488,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.12171545268890402,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          0.8414659685863874,
+          1.0439999999999985
+        ],
+        "alpha50_width_height_over_aperture": [
+          0.49801047120418845,
+          0.75599999999999
+        ],
+        "alpha50_area_over_aperture": 0.14554118447923758,
+        "alpha05_area_over_aperture": 0.18162014976174268,
+        "alpha50_inside_aperture_fraction": 0.8362956033676333,
+        "alpha50_coverage_of_aperture": 0.12171545268890402
+      },
+      "cull_sensitivity": {
+        "source_sidedness_applied": true,
+        "iris_visible_area_over_aperture": 0.6962559564329476,
+        "sclera_alpha_coverage_over_aperture": 1.0,
+        "iris_sclera_overlap_samples": 6047,
+        "iris_minus_sclera_depth_mm_min_median_max": [
+          7.107515633982514,
+          9.500857402280003,
+          11.599941840170782
+        ],
+        "note": "Analytic sidedness sensitivity only; not runtime rasterizer or source transparency ordering."
+      },
+      "iris_visibility": {
+        "alpha50_mask_samples": 6097,
+        "alpha50_projected_visible_bbox_over_aperture": [
+          0.6697382198952879,
+          0.9720000000000025
+        ],
+        "alpha50_visible_area_over_aperture": 0.6962559564329476,
+        "alpha50_outside_actual_aperture_fraction": 0.14876168607511892,
+        "alpha50_above_upper_contour_fraction": 0.12629161882893225,
+        "alpha50_below_lower_contour_fraction": 0.02247006724618665,
+        "alpha50_occluded_by_skin_depth_fraction": 0.14859767098573068,
+        "alpha50_occluded_by_separate_eyeline_or_lash_fraction": 0.1425291126783664,
+        "sclera_depth_overlap_samples": 6047,
+        "iris_minus_sclera_depth_mm_min_median_max": [
+          -1.251840373762858,
+          9.500857402280003,
+          11.599941840170782
+        ]
+      },
+      "aperture": {
+        "raw_rim_vertices": 24,
+        "upper_arc_vertices_inclusive_canthi": 12,
+        "lower_arc_vertices_inclusive_canthi": 14,
+        "width_height_mm": [
+          36.82622127234936,
+          26.889324188232422
+        ],
+        "width_to_height": 1.3695480412432834,
+        "canthal_height_difference_over_width": -0.15283855936547638,
+        "geodesic_skin_vertex_counts_from_rim_0_1_2_3_edges": [
+          24,
+          24,
+          24,
+          13
+        ],
+        "raw_aperture_sample_count": 7345,
+        "frontal_grid_resolution": [
+          192,
+          176
+        ]
+      },
+      "actual_raw_bvh_triangle_pairs": {
+        "sclera_skin": 0,
+        "iris_skin": 19,
+        "highlight_skin": 40,
+        "eyeline_skin": 22,
+        "lash_skin": 15,
+        "brow_skin": 0,
+        "extra_skin": 0,
+        "sclera_iris": 50,
+        "sclera_highlight": 27,
+        "sclera_eyeline": 3,
+        "sclera_lash": 4,
+        "sclera_brow": 0,
+        "sclera_extra": 0,
+        "iris_highlight": 11,
+        "iris_eyeline": 9,
+        "iris_lash": 3,
+        "iris_brow": 0,
+        "iris_extra": 0,
+        "highlight_eyeline": 30,
+        "highlight_lash": 14,
+        "highlight_brow": 0,
+        "highlight_extra": 0,
+        "eyeline_lash": 48,
+        "eyeline_brow": 0,
+        "eyeline_extra": 0,
+        "lash_brow": 0,
+        "lash_extra": 0,
+        "brow_extra": 0
+      }
+    }
+  },
+  "primary02": {
+    "L": {
+      "skin": {
+        "triangles": 20820,
+        "projected_front_winding_positive": 12620,
+        "projected_front_winding_negative": 8200,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 10989,
+        "uv_signed_negative": 9831,
+        "uv_degenerate": 0,
+        "material_name": null,
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [],
+        "uv0_min_max": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            8.948705673217773,
+            3.9667110443115234
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 1.0,
+        "alpha_mode": "OPAQUE",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.6399999999999997,
+          2.1000000000000045
+        ],
+        "alpha50_width_height_over_aperture": [
+          1.6399999999999997,
+          2.1000000000000045
+        ],
+        "alpha50_area_over_aperture": 4.88182606183184,
+        "alpha05_area_over_aperture": 4.88182606183184,
+        "alpha50_inside_aperture_fraction": 0.20484138257575757,
+        "alpha50_coverage_of_aperture": 1.0
+      },
+      "sclera": {
+        "triangles": 238,
+        "projected_front_winding_positive": 238,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 238,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "Fate_Primary02_IndependentSclera_L",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          34
+        ],
+        "uv0_min_max": [
+          [
+            0.032710280269384384,
+            0.032710280269384384
+          ],
+          [
+            0.9672897458076477,
+            0.9672897458076477
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.9787633631898295,
+        "alpha_mode": "OPAQUE",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          0.9874345549738218,
+          0.9719999999999951
+        ],
+        "alpha50_width_height_over_aperture": [
+          0.9874345549738218,
+          0.9719999999999951
+        ],
+        "alpha50_area_over_aperture": 0.9787633631898295,
+        "alpha05_area_over_aperture": 0.9787633631898295,
+        "alpha50_inside_aperture_fraction": 1.0,
+        "alpha50_coverage_of_aperture": 0.9787633631898295
+      },
+      "iris": {
+        "triangles": 80,
+        "projected_front_winding_positive": 80,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 80,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "Fate_Primary02_IndependentIrisMask_L",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          16
+        ],
+        "uv0_min_max": [
+          [
+            0.032710280269384384,
+            0.032710280269384384
+          ],
+          [
+            0.9672897458076477,
+            0.9672897458076477
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.3838485986709044,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          0.4121465968586387,
+          0.8639999999999957
+        ],
+        "alpha50_width_height_over_aperture": [
+          0.4035602094240837,
+          0.8400000000000108
+        ],
+        "alpha50_area_over_aperture": 0.3838485986709044,
+        "alpha05_area_over_aperture": 0.39901762496388327,
+        "alpha50_inside_aperture_fraction": 1.0,
+        "alpha50_coverage_of_aperture": 0.3838485986709044
+      },
+      "cull_sensitivity": {
+        "source_sidedness_applied": true,
+        "iris_visible_area_over_aperture": 0.3838485986709044,
+        "sclera_alpha_coverage_over_aperture": 0.9787633631898295,
+        "iris_sclera_overlap_samples": 2657,
+        "iris_minus_sclera_depth_mm_min_median_max": [
+          0.37681090197372313,
+          0.5257297113842041,
+          0.5974259789096326
+        ],
+        "note": "Analytic sidedness sensitivity only; not runtime rasterizer or source transparency ordering."
+      },
+      "iris_visibility": {
+        "alpha50_mask_samples": 2657,
+        "alpha50_projected_visible_bbox_over_aperture": [
+          0.4035602094240837,
+          0.8400000000000108
+        ],
+        "alpha50_visible_area_over_aperture": 0.3838485986709044,
+        "alpha50_outside_actual_aperture_fraction": 0.0,
+        "alpha50_above_upper_contour_fraction": 0.0,
+        "alpha50_below_lower_contour_fraction": 0.0,
+        "alpha50_occluded_by_skin_depth_fraction": 0.0,
+        "alpha50_occluded_by_separate_eyeline_or_lash_fraction": 0.0,
+        "sclera_depth_overlap_samples": 2657,
+        "iris_minus_sclera_depth_mm_min_median_max": [
+          0.37681090197372313,
+          0.5257297113842041,
+          0.5974259789096326
+        ]
+      },
+      "aperture": {
+        "raw_rim_vertices": 34,
+        "upper_arc_vertices_inclusive_canthi": 14,
+        "lower_arc_vertices_inclusive_canthi": 22,
+        "width_height_mm": [
+          39.000000804662704,
+          19.548892974853516
+        ],
+        "width_to_height": 1.9949979190550529,
+        "canthal_height_difference_over_width": 0.09743678063093617,
+        "geodesic_skin_vertex_counts_from_rim_0_1_2_3_edges": [
+          34,
+          68,
+          68,
+          68
+        ],
+        "raw_aperture_sample_count": 6922,
+        "frontal_grid_resolution": [
+          192,
+          176
+        ]
+      },
+      "actual_raw_bvh_triangle_pairs": {
+        "sclera_skin": 0,
+        "iris_skin": 0,
+        "sclera_iris": 0
+      }
+    },
+    "R": {
+      "skin": {
+        "triangles": 20820,
+        "projected_front_winding_positive": 12620,
+        "projected_front_winding_negative": 8200,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 10989,
+        "uv_signed_negative": 9831,
+        "uv_degenerate": 0,
+        "material_name": null,
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [],
+        "uv0_min_max": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            8.948705673217773,
+            3.9667110443115234
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 1.0,
+        "alpha_mode": "OPAQUE",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          1.6399999999999997,
+          2.1000000000000045
+        ],
+        "alpha50_width_height_over_aperture": [
+          1.6399999999999997,
+          2.1000000000000045
+        ],
+        "alpha50_area_over_aperture": 4.883236994219653,
+        "alpha05_area_over_aperture": 4.883236994219653,
+        "alpha50_inside_aperture_fraction": 0.20478219696969696,
+        "alpha50_coverage_of_aperture": 1.0
+      },
+      "sclera": {
+        "triangles": 238,
+        "projected_front_winding_positive": 238,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 238,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "Fate_Primary02_IndependentSclera_R",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          34
+        ],
+        "uv0_min_max": [
+          [
+            0.032710280269384384,
+            0.032710280269384384
+          ],
+          [
+            0.9672897458076477,
+            0.9672897458076477
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.9783236994219653,
+        "alpha_mode": "OPAQUE",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          0.9874345549738218,
+          0.9719999999999923
+        ],
+        "alpha50_width_height_over_aperture": [
+          0.9874345549738218,
+          0.9719999999999923
+        ],
+        "alpha50_area_over_aperture": 0.9783236994219653,
+        "alpha05_area_over_aperture": 0.9783236994219653,
+        "alpha50_inside_aperture_fraction": 1.0,
+        "alpha50_coverage_of_aperture": 0.9783236994219653
+      },
+      "iris": {
+        "triangles": 80,
+        "projected_front_winding_positive": 80,
+        "projected_front_winding_negative": 0,
+        "projected_edge_on": 0,
+        "uv_signed_positive": 80,
+        "uv_signed_negative": 0,
+        "uv_degenerate": 0,
+        "material_name": "Fate_Primary02_IndependentIrisMask_R",
+        "material_double_sided": true,
+        "actual_closed_boundary_vertex_counts_10um": [
+          16
+        ],
+        "uv0_min_max": [
+          [
+            0.032710280269384384,
+            0.032710280269384384
+          ],
+          [
+            0.9672897458076477,
+            0.9672897458076477
+          ]
+        ],
+        "alpha50_source_culled_coverage_of_aperture": 0.38410404624277455,
+        "alpha_mode": "BLEND",
+        "alpha_cutoff": null,
+        "projected_geometry_width_height_over_aperture": [
+          0.4035602094240837,
+          0.863999999999997
+        ],
+        "alpha50_width_height_over_aperture": [
+          0.4035602094240837,
+          0.8400000000000019
+        ],
+        "alpha50_area_over_aperture": 0.38410404624277455,
+        "alpha05_area_over_aperture": 0.3988439306358382,
+        "alpha50_inside_aperture_fraction": 1.0,
+        "alpha50_coverage_of_aperture": 0.38410404624277455
+      },
+      "cull_sensitivity": {
+        "source_sidedness_applied": true,
+        "iris_visible_area_over_aperture": 0.38410404624277455,
+        "sclera_alpha_coverage_over_aperture": 0.9783236994219653,
+        "iris_sclera_overlap_samples": 2658,
+        "iris_minus_sclera_depth_mm_min_median_max": [
+          0.3995888847252438,
+          0.5248131315133547,
+          0.597324115775788
+        ],
+        "note": "Analytic sidedness sensitivity only; not runtime rasterizer or source transparency ordering."
+      },
+      "iris_visibility": {
+        "alpha50_mask_samples": 2658,
+        "alpha50_projected_visible_bbox_over_aperture": [
+          0.4035602094240837,
+          0.8400000000000019
+        ],
+        "alpha50_visible_area_over_aperture": 0.38410404624277455,
+        "alpha50_outside_actual_aperture_fraction": 0.0,
+        "alpha50_above_upper_contour_fraction": 0.0,
+        "alpha50_below_lower_contour_fraction": 0.0,
+        "alpha50_occluded_by_skin_depth_fraction": 0.0,
+        "alpha50_occluded_by_separate_eyeline_or_lash_fraction": 0.0,
+        "sclera_depth_overlap_samples": 2658,
+        "iris_minus_sclera_depth_mm_min_median_max": [
+          0.3995888847252438,
+          0.5248131315133547,
+          0.597324115775788
+        ]
+      },
+      "aperture": {
+        "raw_rim_vertices": 34,
+        "upper_arc_vertices_inclusive_canthi": 14,
+        "lower_arc_vertices_inclusive_canthi": 22,
+        "width_height_mm": [
+          39.000000804662704,
+          19.553065299987793
+        ],
+        "width_to_height": 1.9945722170061515,
+        "canthal_height_difference_over_width": -0.09743678063093617,
+        "geodesic_skin_vertex_counts_from_rim_0_1_2_3_edges": [
+          34,
+          68,
+          68,
+          68
+        ],
+        "raw_aperture_sample_count": 6920,
+        "frontal_grid_resolution": [
+          192,
+          176
+        ]
+      },
+      "actual_raw_bvh_triangle_pairs": {
+        "sclera_skin": 0,
+        "iris_skin": 0,
+        "sclera_iris": 0
+      }
+    }
+  }
+}
