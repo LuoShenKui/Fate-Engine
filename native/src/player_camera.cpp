@@ -119,7 +119,7 @@ CameraPlacement PlayerCamera::Place(const PhysicsWorld& physics, ReviewLens lens
             // Don't anticipate a character already hidden behind a static wall.
             auto available=boom;
             for(auto& v:available)v*=length_fraction;
-            length_fraction*=PeerCameraSoftFraction(target,available,physics.NavigatorFeet());
+            length_fraction*=physics.CameraPeerSoftFraction(target,available);
         }
         else
         {

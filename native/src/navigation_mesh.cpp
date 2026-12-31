@@ -1,4 +1,5 @@
 #include "navigation_mesh.h"
+#include <picosha2.h>
 
 #include <DetourAlloc.h>
 #include <DetourNavMesh.h>
@@ -21,6 +22,23 @@ constexpr unsigned short walkable = 1;
 NavigationMesh::~NavigationMesh()
 {
     dtFreeNavMesh(mesh_);
+}
+
+std::string NavigationMesh::GeometryDigest(std::span<const float> vertices,std::span<const int> triangles)
+{
+    picosha2::hash256_one_by_one hash;
+    const auto append=[&](auto values){
+        const std::uint64_t count=values.size();
+        const auto* size=reinterpret_cast<const unsigned char*>(&count);
+        hash.process(size,size+sizeof(count));
+        if(!values.empty()){
+            const auto bytes=std::as_bytes(values);
+            const auto* data=reinterpret_cast<const unsigned char*>(bytes.data());
+            hash.process(data,data+bytes.size());
+        }
+    };
+    append(vertices);append(triangles);
+    hash.finish();return picosha2::get_hash_hex_string(hash);
 }
 
 bool NavigationMesh::Bake(std::span<const float> vertices, std::span<const int> triangles)
@@ -128,8 +146,13 @@ bool NavigationMesh::Bake(std::span<const float> vertices, std::span<const int> 
         dtFreeNavMesh(candidate);
         return false;
     }
+    // Commit identity with the successfully built mesh. Failed re-bakes
+    // preserve the prior generation and provenance.
+    auto digest=GeometryDigest(vertices,triangles);
     dtFreeNavMesh(mesh_);
     mesh_ = candidate;
+    baked_geometry_digest_=std::move(digest);
+    ++bake_generation_;
     return true;
 }
 

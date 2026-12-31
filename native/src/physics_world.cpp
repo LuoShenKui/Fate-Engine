@@ -72,8 +72,12 @@ bool PhysicsWorld::AdvanceImpl(double frame_seconds,std::vector<std::array<float
 {
     // Callbacks can synchronize a collider but cannot recursively advance the
     // global Jolt world or reuse scratch/job state from another fixed update.
-    if(advancing_)return false;
+    const auto mesh_current=[&]{
+        return navigator_capacity_==1||!shared_nav_mesh_||shared_nav_mesh_->BakeGeneration()==shared_nav_generation_;
+    };
+    if(advancing_||!mesh_current())return false;
     advancing_=true;
+    advance_started_=true;
     struct ResetAdvance { bool& flag; ~ResetAdvance(){flag=false;} } reset{advancing_};
     if(player_tick_samples)player_tick_samples->clear();
     unsigned sample=0;
@@ -81,11 +85,16 @@ bool PhysicsWorld::AdvanceImpl(double frame_seconds,std::vector<std::array<float
     accumulator_ += std::min(frame_seconds, 4.0 * fixed_step);
     while (accumulator_ >= fixed_step)
     {
+        // Caller owns the shared mesh and may explicitly replace it from
+        // the post-tick callback. Never advance another tick on stale routes.
+        if(!mesh_current())return false;
         if (player_)
         {
             if(!AdvancePlayer(static_cast<float>(fixed_step)))return false;
         }
-        if (navigator_) AdvanceNavigator(static_cast<float>(fixed_step));
+        // Stable ID order, every actor once per fixed step; never hash/map
+        // insertion order or simultaneous access to shared Jolt scratch.
+        for(auto& [id,state]:navigators_) AdvanceNavigator(id,state,static_cast<float>(fixed_step));
         const auto error = system_.Update(static_cast<float>(fixed_step), 1, &scratch_, &jobs_);
         if (error != JPH::EPhysicsUpdateError::None)
         {
@@ -117,10 +126,13 @@ bool PhysicsWorld::AdvanceImpl(double frame_seconds,std::vector<std::array<float
                         system_.GetDefaultLayerFilter(moving_layer),{},{},scratch_);
                 };
                 if(player_)refresh(player_.GetPtr());
-                if(navigator_)refresh(navigator_.GetPtr());
+                for(auto& [id,state]:navigators_)refresh(state.capsule.GetPtr());
                 action_colliders_changed_=false;
             }
-            if(!accepted)return false;
+            // A callback may have replaced the mesh. This already completed
+            // tick stays consumed, including any collider/contact updates;
+            // return false without advancing the remaining accumulated time.
+            if(!accepted||!mesh_current())return false;
         }
         ++sample;
     }
@@ -205,9 +217,16 @@ bool PhysicsWorld::DoorBlocksPassage(const std::array<float, 3>& hinge, std::siz
 
 bool PhysicsWorld::LoadStaticRoom(const SceneGeometry& geometry)
 {
-    if (static_room_loaded_) return true;
+    if(static_room_loaded_&&navigator_capacity_==1)return true;
     const auto indices=geometry.CollisionTriangles();
     const auto positions=geometry.CollisionPositions();
+    const auto partitions=geometry.CollisionPartitions();
+    std::string geometry_digest;
+    if(navigator_capacity_>1){
+        geometry_digest=NavigationMesh::GeometryDigest(positions,indices);
+        if(static_room_loaded_)return geometry_digest==static_geometry_digest_&&
+            std::ranges::equal(partitions,static_geometry_partitions_);
+    }
     const auto vertex = [&](int index)
     {
         const auto offset = static_cast<std::size_t>(index) * 3;
@@ -254,6 +273,10 @@ bool PhysicsWorld::LoadStaticRoom(const SceneGeometry& geometry)
         created.push_back(body);
     }
 
+    if(navigator_capacity_>1){
+        static_geometry_digest_=std::move(geometry_digest);
+        static_geometry_partitions_.assign(partitions.begin(),partitions.end());
+    }
     static_room_loaded_ = true;
     return true;
 }
@@ -269,25 +292,38 @@ JPH::Ref<JPH::CharacterVirtual> PhysicsWorld::MakeCapsule(const JPH::RVec3& posi
 
 void PhysicsWorld::BindCharacterPair()
 {
-    // CharacterVirtual has no simulation body and does not automatically
-    // see other CharacterVirtual objects. Only register the pair when
-    // both are present: all original one-character paths remain exact.
+    // CharacterVirtual has no simulation body: use the existing collision
+    // provider for every capsule. Keep one-character behavior exactly.
     character_pair_.mCharacters.clear();
-    if(player_&&navigator_)
-    {
-        character_pair_.Add(player_);character_pair_.Add(navigator_);
-        player_->SetCharacterVsCharacterCollision(&character_pair_);
-        navigator_->SetCharacterVsCharacterCollision(&character_pair_);
-        player_->SetListener(&character_pair_contact_);navigator_->SetListener(&character_pair_contact_);
-    }
-    else
-    {
-        if(player_){player_->SetCharacterVsCharacterCollision(nullptr);player_->SetListener(nullptr);}
-        if(navigator_){navigator_->SetCharacterVsCharacterCollision(nullptr);navigator_->SetListener(nullptr);}
-    }
+    const bool shared=navigators_.size()+std::size_t(bool(player_))>1;
+    const auto bind=[&](JPH::CharacterVirtual* actor){
+        if(shared)character_pair_.Add(actor);
+        actor->SetCharacterVsCharacterCollision(shared?&character_pair_:nullptr);
+        actor->SetListener(shared?&character_pair_contact_:nullptr);
+    };
+    if(player_)bind(player_.GetPtr());
+    for(auto& [id,state]:navigators_)bind(state.capsule.GetPtr());
 }
+
+bool PhysicsWorld::ConfigureNavigatorCapacity(std::size_t capacity)
+{
+    if(advance_started_||advancing_||player_||!navigators_.empty()||capacity<1||capacity>max_navigators)return false;
+    navigator_capacity_=capacity;return true;
+}
+
 bool PhysicsWorld::AddPlayer(const SceneGeometry& geometry, const std::array<float,3>& spawn)
 {
+    if(navigator_capacity_>1)
+    {
+        if(advance_started_||advancing_||player_||navigators_.contains("primary")||
+            !std::ranges::all_of(spawn,[](float v){return std::isfinite(v);}))return false;
+        for(const auto& [id,state]:navigators_)
+        {
+            const auto feet=NavigatorFeet(state);
+            if(std::abs(feet[1]-spawn[1])<2.F*player_half_height&&
+                std::hypot(feet[0]-spawn[0],feet[2]-spawn[2])<2.F*player_radius+.02F)return false;
+        }
+    }
     if (!LoadStaticRoom(geometry)) return false;
     player_spawn_ = JPH::RVec3(spawn[0],spawn[1]+player_half_height,spawn[2]);
     player_ = MakeCapsule(player_spawn_);
@@ -298,19 +334,31 @@ bool PhysicsWorld::AddPlayer(const SceneGeometry& geometry, const std::array<flo
 bool PhysicsWorld::AddNavigator(std::string_view actor_id,const SceneGeometry& geometry,const NavigationMesh& mesh,
     const std::array<float,3>& start,const std::array<float,3>& goal,bool avoid_stationary_player)
 {
-    // Same bounded portable key syntax as Project actor descriptors, including
-    // the reserved primary key for a routed primary scene character.
-    if(navigator_||actor_id.empty()||actor_id.size()>64||!std::ranges::all_of(actor_id,[](unsigned char c){
+    // Preserve primary as a valid single scene route. In the opt-in multi
+    // session reserve it for the fixed player/primary owner, never an NPC.
+    if(advance_started_||advancing_||navigators_.size()>=navigator_capacity_||navigators_.contains(actor_id)||
+        (navigator_capacity_>1&&actor_id=="primary")||actor_id.empty()||actor_id.size()>64||!std::ranges::all_of(actor_id,[](unsigned char c){
         return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_';
     }))return false;
-    std::string owner(actor_id);
-    if (!navigator_route_.Plan(mesh,start,goal) || !LoadStaticRoom(geometry)) return false;
-    navigator_mesh_=&mesh;navigator_avoids_stationary_player_=avoid_stationary_player;
-    const auto point = navigator_route_.Start();
-    navigator_ = MakeCapsule(JPH::RVec3(point[0],point[1]+player_half_height,point[2]));
+    const auto finite=[](const auto& v){return std::ranges::all_of(v,[](float x){return std::isfinite(x);});};
+    if(navigator_capacity_>1)
+    {
+        const auto geometry_digest=NavigationMesh::GeometryDigest(geometry.CollisionPositions(),geometry.CollisionTriangles());
+        if(!finite(start)||!finite(goal)||!mesh.BakeGeneration()||mesh.BakedGeometryDigest()!=geometry_digest||
+            (shared_nav_mesh_&&(shared_nav_mesh_!=&mesh||shared_nav_generation_!=mesh.BakeGeneration()))||
+            (static_room_loaded_&&(static_geometry_digest_!=geometry_digest||
+                !std::ranges::equal(static_geometry_partitions_,geometry.CollisionPartitions()))))return false;
+    }
+    NavigatorState next;
+    if(!next.route.Plan(mesh,start,goal))return false;
+    const auto point=next.route.Start();
+    if(!LoadStaticRoom(geometry))return false;
+    next.mesh=&mesh;next.avoids_stationary_player=avoid_stationary_player;
+    auto final_position=JPH::RVec3(point[0],point[1]+player_half_height,point[2]);
+    // Default one-route path retains the original construct-then-snap order.
+    if(navigator_capacity_==1)next.capsule=MakeCapsule(final_position);
     // Recast's voxelized route surface can sit several centimeters above
-    // the actual mesh. A routed walker should not start with an unintended
-    // airborne animation simply because those two surfaces differ.
+    // the actual mesh. Keep the existing signed-floor snap semantics.
     const JPH::RRayCast floor_ray(JPH::RVec3(point[0],point[1]+.12F,point[2]),JPH::Vec3(0.F,-.38F,0.F));
     JPH::RayCastResult hit;
     if(system_.GetNarrowPhaseQuery().CastRay(floor_ray,hit))
@@ -321,42 +369,75 @@ bool PhysicsWorld::AddNavigator(std::string_view actor_id,const SceneGeometry& g
            lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2,floor).GetY()>=.7F &&
            std::abs(floor.GetY()-point[1])<=.25F)
         {
-            navigator_->SetPosition(JPH::RVec3(point[0],floor.GetY()+player_half_height,point[2]));
+            final_position=JPH::RVec3(point[0],floor.GetY()+player_half_height,point[2]);
+            if(navigator_capacity_==1)next.capsule->SetPosition(final_position);
         }
     }
+    if(navigator_capacity_>1)
+    {
+        // Actual floor snap can move the route point by up to 25 cm.
+        // Reject using the final snapped capsule, before insertion, shared
+        // character collision registration or contact refresh. If an existing
+        // actor is present the static room was already loaded.
+        const std::array<float,3> feet{static_cast<float>(final_position.GetX()),
+            static_cast<float>(final_position.GetY())-player_half_height,static_cast<float>(final_position.GetZ())};
+        const auto overlaps=[&](const std::array<float,3>& other){
+            return std::abs(other[1]-feet[1])<2.F*player_half_height&&
+                std::hypot(other[0]-feet[0],other[2]-feet[2])<2.F*player_radius+.02F;
+        };
+        if(player_&&overlaps(PlayerFeet()))return false;
+        for(const auto& [id,state]:navigators_)if(overlaps(NavigatorFeet(state)))return false;
+    }
+    // In opt-in multi mode allocate only after every admission check.
+    // Rejected candidates cannot even consume a CharacterVirtual ID.
+    if(navigator_capacity_>1)next.capsule=MakeCapsule(final_position);
+    auto [it,added]=navigators_.try_emplace(std::string(actor_id),std::move(next));
+    if(!added)return false;
+    if(navigator_capacity_>1&&!shared_nav_mesh_){shared_nav_mesh_=&mesh;shared_nav_generation_=mesh.BakeGeneration();}
     BindCharacterPair();
-    navigator_->RefreshContacts(system_.GetDefaultBroadPhaseLayerFilter(moving_layer),
-        system_.GetDefaultLayerFilter(moving_layer),{},{},scratch_);
-    navigator_motion_={0.F,0.F,navigator_->GetGroundState()==JPH::CharacterVirtual::EGroundState::OnGround};
-    navigator_actor_id_=std::move(owner);
+    const auto refresh=[&](NavigatorState& state){
+        state.capsule->RefreshContacts(system_.GetDefaultBroadPhaseLayerFilter(moving_layer),
+            system_.GetDefaultLayerFilter(moving_layer),{},{},scratch_);
+        state.motion={0.F,0.F,state.capsule->GetGroundState()==JPH::CharacterVirtual::EGroundState::OnGround};
+    };
+    if(navigator_capacity_==1)refresh(it->second);
+    else for(auto& [id,state]:navigators_)refresh(state);
     return true;
 }
 
 std::optional<PhysicsWorld::NavigatorSnapshot> PhysicsWorld::ReadNavigator(std::string_view actor_id) const
 {
-    if(!navigator_||navigator_actor_id_!=actor_id)return std::nullopt;
-    return NavigatorSnapshot{NavigatorFeet(),navigator_motion_,navigator_route_.Arrived(),navigator_detours_};
+    const auto it=navigators_.find(actor_id);if(it==navigators_.end())return std::nullopt;
+    const auto& s=it->second;
+    return NavigatorSnapshot{NavigatorFeet(s),s.motion,s.route.Arrived(),s.detours};
 }
 
-std::array<float,3> PhysicsWorld::NavigatorFeet() const
+std::array<float,3> PhysicsWorld::NavigatorFeet(const NavigatorState& state)
 {
-    const auto p = navigator_->GetPosition();
+    const auto p=state.capsule->GetPosition();
     return {static_cast<float>(p.GetX()),static_cast<float>(p.GetY())-player_half_height,
         static_cast<float>(p.GetZ())};
 }
 
-void PhysicsWorld::AdvanceNavigator(float seconds)
+// Legacy scalar diagnostic access is intentionally unavailable for a
+// multi-route world. Production presentation always uses the stable ID.
+std::array<float,3> PhysicsWorld::NavigatorFeet() const
+{return navigators_.size()==1?NavigatorFeet(navigators_.begin()->second):std::array<float,3>{};}
+bool PhysicsWorld::NavigatorArrived()const{return navigators_.size()==1&&navigators_.begin()->second.route.Arrived();}
+std::uint64_t PhysicsWorld::NavigatorDetours()const{return navigators_.size()==1?navigators_.begin()->second.detours:0;}
+
+void PhysicsWorld::AdvanceNavigator(std::string_view actor_id,NavigatorState& state,float seconds)
 {
-    const auto previous = navigator_->GetPosition();
-    if(navigator_detour_cooldown_)--navigator_detour_cooldown_;
-    const bool blocked=navigator_avoids_stationary_player_&&player_&&navigator_mesh_&&!navigator_route_.Arrived()&&
+    const auto previous = state.capsule->GetPosition();
+    if(state.detour_cooldown)--state.detour_cooldown;
+    const bool blocked=state.avoids_stationary_player&&player_&&state.mesh&&!state.route.Arrived()&&
         player_input_.LengthSq()<.001F&&std::hypot(player_motion_.world_x,player_motion_.world_z)<.05F&&
-        navigator_->HasCollidedWith(player_.GetPtr())&&std::hypot(navigator_motion_.world_x,navigator_motion_.world_z)<.10F;
-    navigator_blocked_ticks_=blocked?std::min(navigator_blocked_ticks_+1,600U):0U;
-    if(navigator_blocked_ticks_>=45&&!navigator_detour_cooldown_)
+        state.capsule->HasCollidedWith(player_.GetPtr())&&std::hypot(state.motion.world_x,state.motion.world_z)<.10F;
+    state.blocked_ticks=blocked?std::min(state.blocked_ticks+1,600U):0U;
+    if(state.blocked_ticks>=45&&!state.detour_cooldown)
     {
         std::vector<NavigationFollower::ObstacleRect> obstacles;
-        const auto feet=NavigatorFeet();
+        const auto feet=NavigatorFeet(state);
         for(const auto id:doors_) {
             const JPH::BodyLockRead lock(system_.GetBodyLockInterface(),id);
             if(!lock.Succeeded())continue;
@@ -371,14 +452,15 @@ void PhysicsWorld::AdvanceNavigator(float seconds)
         }
         // Keep the bounded search predictable; too many nearby doors mean
         // waiting for passage, not silently ignoring collision geometry.
-        if(obstacles.size()<=4&&navigator_route_.DetourAround(*navigator_mesh_,feet,PlayerFeet(),obstacles))
+        if(obstacles.size()<=4&&state.route.DetourAround(*state.mesh,feet,PlayerFeet(),obstacles))
         {
-            ++navigator_detours_;navigator_blocked_ticks_=0;
+            ++state.detours;state.blocked_ticks=0;
             if(std::getenv("FATE_NATIVE_NAV_AVOID_TRACE"))
             {
                 std::cout<<"NavDetour,"<<simulation_tick_<<",player";
+                if(navigator_capacity_>1)std::cout<<",actor,"<<actor_id;
                 for(auto v:PlayerFeet())std::cout<<','<<v;
-                for(const auto& point:navigator_route_.Waypoints())
+                for(const auto& point:state.route.Waypoints())
                 {
                     std::cout<<",point";for(auto v:point)std::cout<<','<<v;
                 }
@@ -387,26 +469,27 @@ void PhysicsWorld::AdvanceNavigator(float seconds)
         }
         // Bounded retry: navigating around a blocked narrow passage is not
         // possible, so remain physically blocked until the situation changes.
-        navigator_detour_cooldown_=60;
+        state.detour_cooldown=60;
     }
-    const auto desired = navigator_route_.DesiredVelocity(NavigatorFeet(),seconds,1.8F);
-    const auto grounded = navigator_->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
-    const float vertical = navigator_->GetLinearVelocity().GetY();
-    navigator_->SetLinearVelocity(JPH::Vec3(desired[0],
+    const auto desired = state.route.DesiredVelocity(NavigatorFeet(state),seconds,1.8F);
+    const auto grounded = state.capsule->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
+    const float vertical = state.capsule->GetLinearVelocity().GetY();
+    state.capsule->SetLinearVelocity(JPH::Vec3(desired[0],
         (grounded && vertical <= 0.1F ? 0.F : vertical) + system_.GetGravity().GetY()*seconds,desired[2]));
-    navigator_->ExtendedUpdate(seconds,system_.GetGravity(),{},
+    state.capsule->ExtendedUpdate(seconds,system_.GetGravity(),{},
         system_.GetDefaultBroadPhaseLayerFilter(moving_layer),system_.GetDefaultLayerFilter(moving_layer),{},{},scratch_);
-    const auto displacement = navigator_->GetPosition()-previous;
-    navigator_motion_ = {static_cast<float>(displacement.GetX())/seconds,
+    const auto displacement = state.capsule->GetPosition()-previous;
+    state.motion = {static_cast<float>(displacement.GetX())/seconds,
         static_cast<float>(displacement.GetZ())/seconds,
-        navigator_->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround};
+        state.capsule->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround};
     if(std::getenv("FATE_NATIVE_NAV_AVOID_TRACE")&&player_&&simulation_tick_%30==0)
     {
         std::cout<<"NavAvoidTrace,"<<simulation_tick_<<",npc";
-        for(auto v:NavigatorFeet())std::cout<<','<<v;
+        if(navigator_capacity_>1)std::cout<<",actor,"<<actor_id;
+        for(auto v:NavigatorFeet(state))std::cout<<','<<v;
         std::cout<<",player";for(auto v:PlayerFeet())std::cout<<','<<v;
-        std::cout<<",desire,"<<desired[0]<<','<<desired[2]<<",actual,"<<navigator_motion_.world_x<<','<<navigator_motion_.world_z
-            <<",blocked,"<<navigator_blocked_ticks_<<",contact,"<<navigator_->HasCollidedWith(player_.GetPtr())<<std::endl;
+        std::cout<<",desire,"<<desired[0]<<','<<desired[2]<<",actual,"<<state.motion.world_x<<','<<state.motion.world_z
+            <<",blocked,"<<state.blocked_ticks<<",contact,"<<state.capsule->HasCollidedWith(player_.GetPtr())<<std::endl;
     }
 }
 
@@ -533,7 +616,18 @@ float PhysicsWorld::CameraBoomFraction(const std::array<float, 3>& focus, const 
 
 float PhysicsWorld::CameraPeerFraction(const std::array<float,3>& focus,const std::array<float,3>& boom) const
 {
-    return player_&&navigator_ ? PeerCameraFraction(focus,boom,NavigatorFeet()) : 1.F;
+    float fraction=1.F;
+    if(player_)for(const auto& [id,state]:navigators_)
+        fraction=std::min(fraction,PeerCameraFraction(focus,boom,NavigatorFeet(state)));
+    return fraction;
+}
+
+float PhysicsWorld::CameraPeerSoftFraction(const std::array<float,3>& focus,const std::array<float,3>& boom) const
+{
+    float fraction=1.F;
+    if(player_)for(const auto& [id,state]:navigators_)
+        fraction=std::min(fraction,PeerCameraSoftFraction(focus,boom,NavigatorFeet(state)));
+    return fraction;
 }
 
 std::array<float, 3> PhysicsWorld::PlayerFeet() const

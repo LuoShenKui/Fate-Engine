@@ -166,7 +166,7 @@ FetchContent_MakeAvailable(ozz cgltf picosha2)
 
 add_library(fate_native_navigation STATIC src/navigation_mesh.cpp)
 target_include_directories(fate_native_navigation PUBLIC src)
-target_link_libraries(fate_native_navigation PRIVATE RecastNavigation::Recast RecastNavigation::Detour)
+target_link_libraries(fate_native_navigation PRIVATE RecastNavigation::Recast RecastNavigation::Detour picosha2)
 
 # Both entry points use the same game/session sources. The editor adds
 # look inspection and its authoring/UI translation units separately.
@@ -731,6 +731,9 @@ add_test(NAME fate_native_character_pair_physics COMMAND fate_native_character_p
 add_executable(fate_native_navigator_owner_test tests/native_navigator_owner_test.cpp src/physics_world.cpp)
 target_link_libraries(fate_native_navigator_owner_test PRIVATE fate_native_project fate_native_navigation Jolt)
 add_test(NAME fate_native_navigator_owner COMMAND fate_native_navigator_owner_test)
+add_executable(fate_native_multi_navigator_test tests/native_multi_navigator_test.cpp src/physics_world.cpp)
+target_link_libraries(fate_native_multi_navigator_test PRIVATE fate_native_project fate_native_navigation Jolt)
+add_test(NAME fate_native_multi_navigator COMMAND fate_native_multi_navigator_test)
 add_executable(fate_native_actor_frame_inputs_test tests/native_actor_frame_inputs_test.cpp src/physics_world.cpp)
 target_link_libraries(fate_native_actor_frame_inputs_test PRIVATE fate_native_project fate_native_character_motion fate_native_navigation Jolt)
 add_test(NAME fate_native_actor_frame_inputs COMMAND fate_native_actor_frame_inputs_test)

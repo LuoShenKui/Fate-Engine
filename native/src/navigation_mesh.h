@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
+#include <string>
 #include <span>
 #include <optional>
 #include <vector>
@@ -19,6 +21,12 @@ public:
 
     // Coordinates are Y-up in meters. Triangles use counterclockwise winding.
     bool Bake(std::span<const float> vertices, std::span<const int> triangles);
+    // Process-local immutable input identity for opt-in multi-route physics.
+    // The successful bake generation also detects replacement of the same
+    // mesh object while a world retains its route/mesh reference.
+    static std::string GeometryDigest(std::span<const float> vertices,std::span<const int> triangles);
+    const std::string& BakedGeometryDigest() const {return baked_geometry_digest_;}
+    std::uint64_t BakeGeneration() const {return bake_generation_;}
     std::vector<Point> FindPath(const Point& start, const Point& goal) const;
     std::vector<Point> FindAuthoredRoute(const Point& start,const Point& goal) const;
     // Unlike route endpoints, an explicit placement projection must not
@@ -27,6 +35,8 @@ public:
 
 private:
     dtNavMesh* mesh_ = nullptr;
+    std::string baked_geometry_digest_;
+    std::uint64_t bake_generation_{};
 };
 
 // Explicit authoring ground query: use the same Recast walkability contract

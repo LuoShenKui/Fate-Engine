@@ -9,6 +9,7 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 
+#include <map>
 #include <optional>
 #include <functional>
 #include <string>
@@ -51,8 +52,12 @@ public:
     bool ProbeReachedFloor() const;
     bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);
     bool AddPlayer(const SceneGeometry& geometry, const std::array<float, 3>& spawn);
-    // The existing physics world holds exactly one routed capsule. Its
-    // owner key is captured once and cannot be reassigned by a second actor.
+    // Default shipping admission remains one routed capsule. A caller may
+    // explicitly opt in to a bounded multi-route physics session before any
+    // actor or advance; Project admission is separately unchanged.
+    static constexpr std::size_t max_navigators=4;
+    bool ConfigureNavigatorCapacity(std::size_t capacity);
+    std::size_t NavigatorCount() const {return navigators_.size();}
     bool AddNavigator(std::string_view actor_id,const SceneGeometry& geometry,const NavigationMesh& mesh,
         const std::array<float,3>& start,const std::array<float,3>& goal,bool avoid_stationary_player=false);
     struct NavigatorSnapshot
@@ -68,8 +73,8 @@ public:
     // Physical camera-peer/contact compatibility and role-level test probes.
     // Never use these scalar reads to publish a particular actor's pose.
     std::array<float,3> NavigatorFeet() const;
-    bool NavigatorArrived() const { return navigator_route_.Arrived(); }
-    std::uint64_t NavigatorDetours() const {return navigator_detours_;}
+    bool NavigatorArrived() const;
+    std::uint64_t NavigatorDetours() const;
     void SetPlayerInput(float x, float z, bool jump);
     bool ConfigurePlayerMoveSpeed(float meters_per_second);
     bool ConfigurePlayerTurnDrive(NativePlayerTurnDriveProfile profile,float initial_world_yaw);
@@ -105,7 +110,8 @@ public:
     }
     float CameraBoomFraction(const std::array<float, 3>& focus, const std::array<float, 3>& boom) const;
     float CameraPeerFraction(const std::array<float,3>& focus,const std::array<float,3>& boom) const;
-    bool HasCameraPeer() const { return player_ && navigator_; }
+    float CameraPeerSoftFraction(const std::array<float,3>& focus,const std::array<float,3>& boom) const;
+    bool HasCameraPeer() const { return player_ && !navigators_.empty(); }
     bool DoorBlocksPassage(const std::array<float, 3>& hinge, std::size_t door = 0) const;
     // Read actual static upward surface beneath a presented world point;
     // no guessed capsule-feet padding, no mutation or contact refresh.
@@ -135,7 +141,19 @@ private:
     bool advancing_=false;
     bool action_callback_active_=false,action_colliders_changed_=false;
     bool AdvancePlayer(float seconds);
-    void AdvanceNavigator(float seconds);
+    struct NavigatorState
+    {
+        NavigationFollower route;
+        // Caller owns the baked mesh for the entire session.
+        const NavigationMesh* mesh{};
+        bool avoids_stationary_player{};
+        unsigned blocked_ticks{},detour_cooldown{};
+        std::uint64_t detours{};
+        JPH::Ref<JPH::CharacterVirtual> capsule;
+        PlayerMotion motion;
+    };
+    static std::array<float,3> NavigatorFeet(const NavigatorState&);
+    void AdvanceNavigator(std::string_view id,NavigatorState&,float seconds);
     bool LoadStaticRoom(const SceneGeometry& geometry);
     JPH::Ref<JPH::CharacterVirtual> MakeCapsule(const JPH::RVec3& position);
     void BindCharacterPair();
@@ -150,17 +168,13 @@ private:
         {settings.mCanPushCharacter=false;}
     } character_pair_contact_;
     bool static_room_loaded_ = false;
-    NavigationFollower navigator_route_;
-    // AddNavigator's caller owns the baked mesh for the lifetime of
-    // navigation updates. Never used after the last simulation step.
-    const NavigationMesh* navigator_mesh_{};
-    bool navigator_avoids_stationary_player_{};
-    unsigned navigator_blocked_ticks_{},navigator_detour_cooldown_{};
-    std::uint64_t navigator_detours_{};
-
-    JPH::Ref<JPH::CharacterVirtual> navigator_;
-    std::string navigator_actor_id_;
-    PlayerMotion navigator_motion_;
+    std::map<std::string,NavigatorState,std::less<>> navigators_;
+    std::size_t navigator_capacity_=1;
+    bool advance_started_=false;
+    std::string static_geometry_digest_;
+    std::vector<std::size_t> static_geometry_partitions_;
+    const NavigationMesh* shared_nav_mesh_{};
+    std::uint64_t shared_nav_generation_{};
 
 
     JPH::Ref<JPH::CharacterVirtual> player_;
