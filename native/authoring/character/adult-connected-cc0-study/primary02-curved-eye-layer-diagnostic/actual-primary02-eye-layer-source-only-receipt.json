@@ -1,0 +1,523 @@
+{
+  "actual_comparison_sheet_sha256": "b2723e0630b4dbb0379d0edb5b67b19b2e7a498c2f362351ccb99cdb3be609bb",
+  "actual_layer_geometry_pass": true,
+  "actual_layer_visual_accepted": false,
+  "actual_probe_sha256": "88763ce0d59f0011120da34e2228ddf93ad3f6a1e69c9ae87e636a5b085c900d",
+  "actual_skin_absolute_pass": false,
+  "actual_skin_relative_pass": true,
+  "actual_source_author_script_sha256": "002521c541cbf8abb590c7ee8a6d2456f38865847bad2998d037a59ef5e58172",
+  "actual_tool_sha256": "f0089ec1e80217ff6fbcfa75754eba4fe25d70db86e2961e6e382ba135f9f268",
+  "actual_view_exit": 0,
+  "actual_views": {
+    "actual_color_material_texture_views_not_native_alpha_render": true,
+    "candidate_sha256": "ccc0f79ee19507b04e8d8e15ddf59a32cce99e9ff0cbb5f170d9c72ee6289da7",
+    "candidate_unchanged": true,
+    "exact_prior_camera_matched_for_front_quarter_profile": true,
+    "frames": [
+      {
+        "camera_matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.6292068494294654e-07,
+            -1.0,
+            -1.38606595993042
+          ],
+          [
+            0.0,
+            1.0,
+            -1.6292068494294654e-07,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.3993610739707947,
+        "prior_skin_only_sha256": "b16166d28ba4a085626ffcb0a4d20ee0589d9d6e15ec7a6279687597fc695362",
+        "resolution": [
+          720,
+          720
+        ],
+        "sha256": "8f9eae2b8dd2124bb56868ad84b73b0b9187c795c328dcab046b7f2a31c7accd",
+        "view": "front"
+      },
+      {
+        "camera_matrix": [
+          [
+            0.7071067690849304,
+            -2.4158891775982738e-08,
+            0.7071067690849304,
+            0.919238805770874
+          ],
+          [
+            0.7071067690849304,
+            -8.597613287975037e-08,
+            -0.7071067690849304,
+            -1.0053048133850098
+          ],
+          [
+            7.787722466900959e-08,
+            1.0,
+            -4.371138828673793e-08,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.3993610739707947,
+        "prior_skin_only_sha256": "776639c3794c136f4495d75a4d191418567cce659ca8908a4ef0d7010a165dbe",
+        "resolution": [
+          720,
+          720
+        ],
+        "sha256": "bbafa5e17ff8fd97a347542bfe7fce753a64ff3e29e4872960508f3711b88312",
+        "view": "quarter"
+      },
+      {
+        "camera_matrix": [
+          [
+            -4.371138828673793e-08,
+            4.371138828673793e-08,
+            1.0,
+            1.2999999523162842
+          ],
+          [
+            1.0,
+            1.910685676922942e-15,
+            4.371138828673793e-08,
+            -0.08606599271297455
+          ],
+          [
+            0.0,
+            1.0,
+            -4.371138828673793e-08,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.3993610739707947,
+        "prior_skin_only_sha256": "1977e26975f246882a22a4dab9b26c1045e9b3c9947c42bffa497df611ab7d33",
+        "resolution": [
+          720,
+          720
+        ],
+        "sha256": "204a50bf4fe593d7af30a7c4e6c58e01f92c4cb0af5d8ace2aca1404e8b83b5b",
+        "view": "profile"
+      },
+      {
+        "camera_matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.6292068494294654e-07,
+            -1.0,
+            -1.38606595993042
+          ],
+          [
+            0.0,
+            1.0,
+            -1.6292068494294654e-07,
+            1.5299999713897705
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.13500000536441803,
+        "prior_skin_only_sha256": null,
+        "resolution": [
+          768,
+          512
+        ],
+        "sha256": "6971f1f84f1f025d1219571fbd34ba69a461167578a9728d3b04d9a552783029",
+        "view": "close"
+      }
+    ],
+    "kind": "actual_primary02_eye_architecture_workbench_texture_views",
+    "prior_skin_only_receipt_sha256": "89f4a1b7f591fb69f162b79e41bf81034c037bdb92b7b475f2bad002e97271a8",
+    "render_only_skin_clay_same_color_value_different_color_mode": true,
+    "skin_only_prior_frames_verified": true,
+    "source_skin_unchanged": true,
+    "visual_accepted": false
+  },
+  "art_accepted": false,
+  "kind": "actual_primary02_curved_eye_layer_diagnostic_rejected_art",
+  "native_signed": false,
+  "review": "Actual eye layers occupy the aperture but appear flat/pasted on, geometric iris perimeter visibly faceted; whole face still doll-like, lower-lid skin defect retained. No retune.",
+  "source": {
+    "actual_gate_failures": [],
+    "art_accepted": false,
+    "candidate_sha256": "ccc0f79ee19507b04e8d8e15ddf59a32cce99e9ff0cbb5f170d9c72ee6289da7",
+    "eye_layer_geometry_pass": true,
+    "eye_layer_visual_accepted": false,
+    "iris_explicit_artist_outline_mm": [
+      [
+        8.2,
+        0
+      ],
+      [
+        7.65,
+        3.45
+      ],
+      [
+        5.55,
+        6.35
+      ],
+      [
+        2.95,
+        8.45
+      ],
+      [
+        0,
+        8.8
+      ],
+      [
+        -2.95,
+        8.45
+      ],
+      [
+        -5.55,
+        6.35
+      ],
+      [
+        -7.65,
+        3.45
+      ],
+      [
+        -8.2,
+        0
+      ],
+      [
+        -7.55,
+        -3.55
+      ],
+      [
+        -5.6,
+        -6.4
+      ],
+      [
+        -3.0,
+        -7.8
+      ],
+      [
+        0,
+        -8.2
+      ],
+      [
+        3.0,
+        -7.8
+      ],
+      [
+        5.6,
+        -6.4
+      ],
+      [
+        7.55,
+        -3.55
+      ]
+    ],
+    "iris_explicit_center_offset_m": [
+      0.0,
+      0.00225
+    ],
+    "iris_explicit_layer_depth_rows_m": [
+      [
+        1.0,
+        0.0006
+      ],
+      [
+        0.62,
+        0.00055
+      ],
+      [
+        0.27,
+        0.0005
+      ]
+    ],
+    "kind": "actual_primary02_independent_curved_eye_layer_architecture_diagnostic",
+    "native_signed": false,
+    "no_sphere_or_external_geometry": true,
+    "probe_sha256": "88763ce0d59f0011120da34e2228ddf93ad3f6a1e69c9ae87e636a5b085c900d",
+    "rim_witness_sha256": "37f0d8b2d09c94c0600cab156b8ad17bbe92ba102a446a27706b7696f00e6725",
+    "sclera_explicit_artist_row_fraction_bow_m": [
+      [
+        0.99,
+        -0.00035
+      ],
+      [
+        0.72,
+        0.00025
+      ],
+      [
+        0.42,
+        0.00095
+      ],
+      [
+        0.16,
+        0.00118
+      ]
+    ],
+    "skin_geometry_uv_groups_materials_modifiers_transform_unchanged": true,
+    "skin_prior_absolute_geometry_pass": false,
+    "skin_prior_relative_geometry_pass": true,
+    "skin_source_asset_unchanged": true,
+    "source_eye_roles": {
+      "L": {
+        "Fate_Primary02_CurvedIrisMask_L_actual_skin_contact": {
+          "raw_skin_pairs": 0,
+          "subsurf1_skin_pairs": 0
+        },
+        "Fate_Primary02_CurvedSclera_L_actual_skin_contact": {
+          "raw_skin_pairs": 0,
+          "subsurf1_skin_pairs": 0
+        },
+        "actual_aperture_rim_sha256": "5ab79cd603b93be1f3ebe56d8783c535f1e4d4fd89f527febaa18870487991a2",
+        "actual_aperture_width_height_m": [
+          0.039000000804662704,
+          0.019548892974853516
+        ],
+        "actual_posterior_coverage": {
+          "raw": {
+            "actual_posterior_visible_rays": 5846,
+            "covered_fraction": 0.9793020868970236,
+            "misses": 121,
+            "new_layer_in_front_covered_rays": 5725
+          },
+          "subsurf1": {
+            "actual_posterior_visible_rays": 5836,
+            "covered_fraction": 0.9809801233721728,
+            "misses": 111,
+            "new_layer_in_front_covered_rays": 5725
+          }
+        },
+        "actual_sclera_projected_area_fraction_of_raw_rim": 0.9800999999999999,
+        "iris_mask_pigment_sha256": "627db0bcef62c3e4e8be408e9c8a4635eaf450c3c83d265b221342e18ce9d730",
+        "patch_review": {
+          "art_accepted": false,
+          "eye_collision_proxy_reviewed": false,
+          "eye_lid_coverage_reviewed": false,
+          "frame_name": "Fate_Primary02_ArtistEyeFrame_L",
+          "frame_world_matrix_sha256": "8225e9ea2f296644e4f97b2c1d896f9392f0eacff7929ec333f2806c3d7f1825",
+          "iris": {
+            "material": {
+              "alpha_mode": "BLEND",
+              "base_color_constant": null,
+              "blender_render_method": "BLENDED",
+              "candidate_material_role": "EyeSurface",
+              "layer": "Iris",
+              "name": "Fate_Primary02_IndependentIrisMask_L",
+              "texture": {
+                "alpha_max": 1.0,
+                "alpha_min": 0.0,
+                "colorspace": "sRGB",
+                "extent": [
+                  512,
+                  512
+                ],
+                "name": "original-primary02-iris-mask-L.png",
+                "packed_sha256": "627db0bcef62c3e4e8be408e9c8a4635eaf450c3c83d265b221342e18ce9d730"
+              }
+            },
+            "object": "Fate_Primary02_CurvedIrisMask_L",
+            "outer_boundary_edges": 16,
+            "projected_nonadjacent_interior_overlap": 0,
+            "rim_vertices": 16,
+            "rows": 3,
+            "source_sha256": "0186e5bf75e00c920d7a5b435b0189c83a29413c9e5c8cd8e172999b8080f5c3",
+            "triangles": 80,
+            "uv0_interior_overlap": 0,
+            "uv0_sha256": "cebf819f84498c2720459604a4c29e725850a2dd88e9bd6f93067bad8bc1418c",
+            "vertices": 49
+          },
+          "iris_supported_projected_area_m2": 0.00021847504216867573,
+          "maximum_actual_layer_depth_m": 0.0006000168594779451,
+          "minimum_actual_layer_depth_m": 0.0003651250231590207,
+          "native_signed": false,
+          "neutral_layer_geometry_verified": true,
+          "oblique_visual_reviewed": false,
+          "overlap_intersection_polygons_checked": 743,
+          "required_max_m": 0.0015,
+          "required_min_m": 0.0001,
+          "rig_accepted": false,
+          "schema": "fate.artist.eye-patch-review.v1",
+          "sclera": {
+            "material": {
+              "alpha_mode": "OPAQUE",
+              "base_color_constant": null,
+              "blender_render_method": "DITHERED",
+              "candidate_material_role": "EyeSurface",
+              "layer": "Sclera",
+              "name": "Fate_Primary02_IndependentSclera_L",
+              "texture": {
+                "alpha_max": 1.0,
+                "alpha_min": 1.0,
+                "colorspace": "sRGB",
+                "extent": [
+                  512,
+                  512
+                ],
+                "name": "original-primary02-sclera-L.png",
+                "packed_sha256": "e94a459a671644b73d05c9153a78979ba3c9d72399137f1347ec2d43209afa30"
+              }
+            },
+            "object": "Fate_Primary02_CurvedSclera_L",
+            "outer_boundary_edges": 34,
+            "projected_nonadjacent_interior_overlap": 0,
+            "rim_vertices": 34,
+            "rows": 4,
+            "source_sha256": "fcd905cf25a16cb218eabd681abb42cee543f8bc82ed7dab901006bd9055c8df",
+            "triangles": 238,
+            "uv0_interior_overlap": 0,
+            "uv0_sha256": "0fc5f2fa7527ba08240878c3d13a1ee036d9a8bcca5baa81c7c3b6f83f2cf294",
+            "vertices": 137
+          },
+          "uv0_and_material_ownership_verified": true
+        },
+        "sclera_pigment_sha256": "e94a459a671644b73d05c9153a78979ba3c9d72399137f1347ec2d43209afa30"
+      },
+      "R": {
+        "Fate_Primary02_CurvedIrisMask_R_actual_skin_contact": {
+          "raw_skin_pairs": 0,
+          "subsurf1_skin_pairs": 0
+        },
+        "Fate_Primary02_CurvedSclera_R_actual_skin_contact": {
+          "raw_skin_pairs": 0,
+          "subsurf1_skin_pairs": 0
+        },
+        "actual_aperture_rim_sha256": "409774c4d1fd8aed41fcfd62a86a2fdd6151d5946eb38def165be46d88df56c7",
+        "actual_aperture_width_height_m": [
+          0.039000000804662704,
+          0.019553065299987793
+        ],
+        "actual_posterior_coverage": {
+          "raw": {
+            "actual_posterior_visible_rays": 5838,
+            "covered_fraction": 0.9803014731072285,
+            "misses": 115,
+            "new_layer_in_front_covered_rays": 5723
+          },
+          "subsurf1": {
+            "actual_posterior_visible_rays": 5830,
+            "covered_fraction": 0.9816466552315609,
+            "misses": 107,
+            "new_layer_in_front_covered_rays": 5723
+          }
+        },
+        "actual_sclera_projected_area_fraction_of_raw_rim": 0.9801000000000003,
+        "iris_mask_pigment_sha256": "627db0bcef62c3e4e8be408e9c8a4635eaf450c3c83d265b221342e18ce9d730",
+        "patch_review": {
+          "art_accepted": false,
+          "eye_collision_proxy_reviewed": false,
+          "eye_lid_coverage_reviewed": false,
+          "frame_name": "Fate_Primary02_ArtistEyeFrame_R",
+          "frame_world_matrix_sha256": "216e00c271060376c81e60a6dc1f04859f055d823fef400fb16ce524dd863113",
+          "iris": {
+            "material": {
+              "alpha_mode": "BLEND",
+              "base_color_constant": null,
+              "blender_render_method": "BLENDED",
+              "candidate_material_role": "EyeSurface",
+              "layer": "Iris",
+              "name": "Fate_Primary02_IndependentIrisMask_R",
+              "texture": {
+                "alpha_max": 1.0,
+                "alpha_min": 0.0,
+                "colorspace": "sRGB",
+                "extent": [
+                  512,
+                  512
+                ],
+                "name": "original-primary02-iris-mask-R.png",
+                "packed_sha256": "627db0bcef62c3e4e8be408e9c8a4635eaf450c3c83d265b221342e18ce9d730"
+              }
+            },
+            "object": "Fate_Primary02_CurvedIrisMask_R",
+            "outer_boundary_edges": 16,
+            "projected_nonadjacent_interior_overlap": 0,
+            "rim_vertices": 16,
+            "rows": 3,
+            "source_sha256": "98bb3bf7eb6b844783e7f81a2aaf355eefccff8610faef1fdbaf15b4b71f3e59",
+            "triangles": 80,
+            "uv0_interior_overlap": 0,
+            "uv0_sha256": "b190fe1be1ac45801b5c1c7f56c7d790d429995d1bab20c21f4275aba54b424c",
+            "vertices": 49
+          },
+          "iris_supported_projected_area_m2": 0.00021847504216867573,
+          "maximum_actual_layer_depth_m": 0.0006000135926560964,
+          "minimum_actual_layer_depth_m": 0.0003845823845953758,
+          "native_signed": false,
+          "neutral_layer_geometry_verified": true,
+          "oblique_visual_reviewed": false,
+          "overlap_intersection_polygons_checked": 736,
+          "required_max_m": 0.0015,
+          "required_min_m": 0.0001,
+          "rig_accepted": false,
+          "schema": "fate.artist.eye-patch-review.v1",
+          "sclera": {
+            "material": {
+              "alpha_mode": "OPAQUE",
+              "base_color_constant": null,
+              "blender_render_method": "DITHERED",
+              "candidate_material_role": "EyeSurface",
+              "layer": "Sclera",
+              "name": "Fate_Primary02_IndependentSclera_R",
+              "texture": {
+                "alpha_max": 1.0,
+                "alpha_min": 1.0,
+                "colorspace": "sRGB",
+                "extent": [
+                  512,
+                  512
+                ],
+                "name": "original-primary02-sclera-R.png",
+                "packed_sha256": "1a8c1587883e2332ec62760e0fcc8fea2157b0b3cbef180b2aee54a05e4a4d43"
+              }
+            },
+            "object": "Fate_Primary02_CurvedSclera_R",
+            "outer_boundary_edges": 34,
+            "projected_nonadjacent_interior_overlap": 0,
+            "rim_vertices": 34,
+            "rows": 4,
+            "source_sha256": "cdfd09a3bd2a03b8e4c4336831345018237df10ae27906e0465dee7e9f457a84",
+            "triangles": 238,
+            "uv0_interior_overlap": 0,
+            "uv0_sha256": "be0c0be826dcd3daadb081b32d8583af28b263b775b237597e599e04f1a3ceed",
+            "vertices": 137
+          },
+          "uv0_and_material_ownership_verified": true
+        },
+        "sclera_pigment_sha256": "1a8c1587883e2332ec62760e0fcc8fea2157b0b3cbef180b2aee54a05e4a4d43"
+      }
+    },
+    "source_sha256": "19412a00e16089b66693aabe66a16edcccc43464d617102c262014600b9bf206"
+  },
+  "source_author_exit": 0,
+  "source_receipt_sha256": "5769453e1b59e2e9a3f206c438cd13facd048696f6ffe3e2a106953e1c04835d",
+  "view_receipt_sha256": "870b785dabdf6083d2323d6d205cf130efaf1122ef3acfefef066910c74cce83"
+}
