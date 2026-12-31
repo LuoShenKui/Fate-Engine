@@ -90,6 +90,8 @@ GROUPS.update({
     "asset-readiness": ("asset_readiness asset_readiness_original", "asset_readiness_test", "ASSET_INSPECTION_PROJECT"),
     "eye-gaze-preview": ("eye_gaze_preview", "eye_gaze_preview_test", ""),
     "npr-overlay-order": ("npr_overlay_order", "npr_overlay_order_test", ""),
+    "eye-overlay-v2": ("eye_overlay_profile vulkan_eye_overlay_order",
+                       "eye_overlay_profile_test eye_overlay_order_render_test", ""),
     "npr-stage-review": ("npr_stage_compare npr_stage_png_decode vulkan_npr_stage_review vulkan_scene_viewport", "room npr_stage_compare_test scene_viewport_test", "NPR_STAGE_PROJECT NPR_STAGE_NEGATIVE_PROJECT NPR_STAGE_CLASSIC_PROJECT"),
     "motion-audition": ("motion_audition", "motion_audition_test", ""),
     "static-revision": ("reviewed_static_revision vulkan_static_revision_ui",
