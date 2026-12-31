@@ -72,3 +72,29 @@ from this same exact Project snapshot, keyed runtime ownership, as well as
 editor Open/authoring/save/Undo/Redo and full closure refresh/export and
 relocated package/player with all three actors. Old v1 must remain
 unchanged. Do not advertise v2 as usable until all those gates pass.
+
+### Bounded build scope and negative linkage (proposed proof)
+
+The private compile switch occurs only in `native/src/native_project.cpp`.
+The detail include is private to that translation unit; no conditional
+public class layout, inline declarations or other consumers compile this
+macro. The production CMake module sets it on that one source (only
+`fate_native_project` owns it), not every project library source or
+dependent. Default OFF retains the ordinary v1-only loader and no audit
+test executable. The configure-only `fate_native_project_v2_build_scope`
+regression (single-config compile-database generators) exercises the
+actual option module, default OFF → ON → OFF in the same tiny CMake build;
+checks compile database, private link direction and actual CTest
+registration. No fixture or native code executed there.
+
+For actual source-matched builds, verify OFF `libfate_native_project.a`
+(or platform equivalent) lacks a definition of
+`AuditNativeProjectV2`, and ON archive has exactly one definition in
+the native_project object. On Linux use `nm -C --defined-only`
+for the archive/symbol manifest; compare actual compile commands to
+ensure only native_project.cpp has `FATE_NATIVE_PROJECT_V2_AUDIT=1`.
+Do not claim this from a CMake source check alone. ON real audit
+fixture tests ordinary runtime/editor/Bundle decoder refusal while
+the explicit audit can succeed; standard legacy regressions and
+default OFF remain independent. No production admission or artifact
+ABI mixing.

@@ -1,0 +1,16 @@
+option(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT "Build read-only Project v2 humanoid-routed audit (no runtime or editor admission)" OFF)
+if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
+    # Only native_project.cpp uses this private switch; no conditional shared
+    # declarations/layout. Preserve ordinary default OFF and avoid rebuilding
+    # unrelated project TUs when the optional audit is enabled or disabled.
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/native_project.cpp"
+        TARGET_DIRECTORY fate_native_project APPEND PROPERTY COMPILE_DEFINITIONS FATE_NATIVE_PROJECT_V2_AUDIT=1)
+    add_executable(fate_native_project_v2_audit_test tests/native_project_v2_audit_test.cpp)
+    target_link_libraries(fate_native_project_v2_audit_test PRIVATE fate_native_project)
+    if(FATE_NATIVE_TEST_SHINO_VRM AND Python3_Interpreter_FOUND)
+        add_test(NAME fate_native_project_v2_audit COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_audit_fixture.py"
+            $<TARGET_FILE:fate_native_project_v2_audit_test> "${CMAKE_CURRENT_SOURCE_DIR}/.." "${FATE_NATIVE_TEST_SHINO_VRM}")
+        set_tests_properties(fate_native_project_v2_audit PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    endif()
+endif()

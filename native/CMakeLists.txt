@@ -959,17 +959,12 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(fate_native_artist_pigment_synthetic_signed_loader PROPERTIES TIMEOUT 120)
 endif()
 set(FATE_NATIVE_TEST_SHINO_VRM "" CACHE FILEPATH "Optional pinned CC0 Shino native character acceptance fixture")
-option(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT "Build read-only Project v2 humanoid-routed audit (no runtime or editor admission)" OFF)
-if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
-    target_compile_definitions(fate_native_project PRIVATE FATE_NATIVE_PROJECT_V2_AUDIT=1)
-    add_executable(fate_native_project_v2_audit_test tests/native_project_v2_audit_test.cpp)
-    target_link_libraries(fate_native_project_v2_audit_test PRIVATE fate_native_project)
-    if(FATE_NATIVE_TEST_SHINO_VRM AND Python3_Interpreter_FOUND)
-        add_test(NAME fate_native_project_v2_audit COMMAND "${Python3_EXECUTABLE}" -B
-            "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_audit_fixture.py"
-            $<TARGET_FILE:fate_native_project_v2_audit_test> "${CMAKE_CURRENT_SOURCE_DIR}/.." "${FATE_NATIVE_TEST_SHINO_VRM}")
-        set_tests_properties(fate_native_project_v2_audit PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
-    endif()
+include(cmake/project_v2_audit.cmake)
+if(Python3_Interpreter_FOUND AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles" AND NOT CMAKE_CONFIGURATION_TYPES)
+    add_test(NAME fate_native_project_v2_build_scope
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_build_scope_test.py"
+            "${CMAKE_COMMAND}" "${CMAKE_CTEST_COMMAND}" "${CMAKE_GENERATOR}")
+    set_tests_properties(fate_native_project_v2_build_scope PROPERTIES TIMEOUT 120)
 endif()
 
 if(FATE_NATIVE_TEST_SHINO_VRM)
