@@ -1,0 +1,42 @@
+{
+  "allocated_reclaimed_bytes": 215044096,
+  "ba3_exact_source_commit": "ba3c835df37c36e1d8165eae819f2858150da803",
+  "free_after_bytes": 2259333120,
+  "free_before_bytes": 2046668800,
+  "isolated_source_blob_comparison": {
+    "changed": [
+      "native/cmake/original_physical_cloth_project_test.cmake"
+    ],
+    "exact_archived_patch_verified": true,
+    "extra": 0,
+    "files": 2375,
+    "missing": 0
+  },
+  "preserved_small_proof_files_sha256": {
+    "scratch/ba3-garment-cmake-proof/CMakeCache.configure-proof.txt": "7f5c19ee2d02acad2516d640c8a0e5a9751ddb60df50dea5f00169ab600a7655",
+    "scratch/ba3-garment-cmake-proof/configure.log": "5ee09ce5c1af3efe2631b8f6cd8f012a0c765a4af60b83658456728e54ec5436",
+    "scratch/ba3-garment-cmake-proof/fixture-generated-commands.txt": "4a34b85563185494e9eca7041f57a87e75d0b5a41ca40767b60ba803001c6a85",
+    "scratch/ba3-garment-cmake-proof/status.txt": "44ab7d5b4dbf3ea8f998904c81e4d0656b65a5a1867a611ae88097c165d36676",
+    "scratch/integrated-runner/ba3-garment-json-include.patch": "89c7a37a5b8053a91bfbd8d93e055a7fff86b79f6baa2a43a9b65821be77554f"
+  },
+  "regeneration": [
+    "Rust incremental: rerun pinned offline cargo test and soak in separate rust-test target directory; actual prior Rust logs remain unchanged.",
+    "ba3 isolated configure: git archive exact ba3 commit, apply archived one-line include patch, configure using pinned disconnected dependencies and preserved CMakeCache.configure-proof.txt + original generated command receipt."
+  ],
+  "removed_generated_paths_relative": {
+    "rust-test/debug/incremental": 155684864,
+    "scratch/ba3-garment-cmake-proof/build": 15138816,
+    "scratch/ba3-garment-cmake-proof/source": 44220416
+  },
+  "rust_actual_command_log_sha256": {
+    "rust-soak": "748e12ab545eccf8f755e0317c61888f4dc3dd962410c4292a76a9ad767b3f60",
+    "rust-test": "2fd9f0f0d1154a01db26bc8676fcc9fe9090dc7df6160f1266a6937c4ec9fc37"
+  },
+  "scope": "Removed only own regenerated Rust incremental compiler cache and prior isolated ba3 configure-only source/build. No completed raw evidence, user fixture, archive or active exact293 build removed.",
+  "unchanged_exact293_core_artifact_sha256": {
+    "fate_native_player": "565c005a256f02fb6c66e96909083f76ec625dad8bab1497a907c5887f11cf46",
+    "fate_native_room": "1f21bc27bd7efb658188cfe396e0e904be8047dae47e9dddb232b20c6c076366",
+    "fate_world_kernel": "65a697113e3a93f0ec0ae075f7143161410672f6d08b0a46b2baff706e357320"
+  },
+  "unchanged_exact293_raw_receipt_sha256": "2634d35b63984f73750c10b002622e92e40b7d8ad7c5b91833b2e64ff350060b"
+}
