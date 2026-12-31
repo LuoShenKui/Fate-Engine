@@ -1,0 +1,265 @@
+{
+  "source_sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5",
+  "license": "CC0",
+  "metadata_only": true,
+  "source_exporter": "VRoidStudio-0.8.1",
+  "face_primitives": [
+    {
+      "primitive": 0,
+      "material": "F00_000_00_FaceMouth_00_FACE",
+      "alpha": "OPAQUE",
+      "double_sided": false,
+      "triangles": 496,
+      "author_vrm_render_queue": 2000
+    },
+    {
+      "primitive": 1,
+      "material": "F00_000_00_EyeWhite_00_EYE",
+      "alpha": "OPAQUE",
+      "double_sided": false,
+      "triangles": 96,
+      "author_vrm_render_queue": 2000
+    },
+    {
+      "primitive": 2,
+      "material": "F00_000_00_FaceEyeline_00_FACE",
+      "alpha": "BLEND",
+      "double_sided": true,
+      "triangles": 384,
+      "author_vrm_render_queue": 3000
+    },
+    {
+      "primitive": 3,
+      "material": "F00_000_00_FaceEyelash_00_FACE",
+      "alpha": "BLEND",
+      "double_sided": true,
+      "triangles": 224,
+      "author_vrm_render_queue": 4500
+    },
+    {
+      "primitive": 4,
+      "material": "F00_000_00_FaceBrow_00_FACE",
+      "alpha": "BLEND",
+      "double_sided": true,
+      "triangles": 160,
+      "author_vrm_render_queue": 3000
+    },
+    {
+      "primitive": 5,
+      "material": "F00_000_00_EyeIris_00_EYE",
+      "alpha": "MASK",
+      "double_sided": false,
+      "triangles": 192,
+      "author_vrm_render_queue": 2450
+    },
+    {
+      "primitive": 6,
+      "material": "F00_000_00_EyeHighlight_00_EYE",
+      "alpha": "BLEND",
+      "double_sided": true,
+      "triangles": 192,
+      "author_vrm_render_queue": 3000
+    },
+    {
+      "primitive": 7,
+      "material": "F00_000_00_Face_00_SKIN",
+      "alpha": "OPAQUE",
+      "double_sided": false,
+      "triangles": 1064,
+      "author_vrm_render_queue": 2000
+    },
+    {
+      "primitive": 8,
+      "material": "F00_000_00_Face_00_SKIN",
+      "alpha": "OPAQUE",
+      "double_sided": false,
+      "triangles": 278,
+      "author_vrm_render_queue": 2000
+    },
+    {
+      "primitive": 9,
+      "material": "F00_000_00_EyeExtra_01_EYE",
+      "alpha": "BLEND",
+      "double_sided": false,
+      "triangles": 64,
+      "author_vrm_render_queue": 3000
+    }
+  ],
+  "views": [
+    {
+      "front_relative_yaw_degrees": 0,
+      "approx_native_blend_draw_order": [
+        9,
+        2,
+        6,
+        3,
+        4
+      ],
+      "prior_queue_inversions": [
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "front_relative_yaw_degrees": 45,
+      "approx_native_blend_draw_order": [
+        9,
+        2,
+        6,
+        3,
+        4
+      ],
+      "prior_queue_inversions": [
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "front_relative_yaw_degrees": 90,
+      "approx_native_blend_draw_order": [
+        6,
+        4,
+        3,
+        9,
+        2
+      ],
+      "prior_queue_inversions": [
+        [
+          3,
+          9
+        ],
+        [
+          3,
+          2
+        ]
+      ]
+    },
+    {
+      "front_relative_yaw_degrees": 135,
+      "approx_native_blend_draw_order": [
+        4,
+        3,
+        6,
+        2,
+        9
+      ],
+      "prior_queue_inversions": [
+        [
+          3,
+          6
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          3,
+          9
+        ]
+      ]
+    },
+    {
+      "front_relative_yaw_degrees": 180,
+      "approx_native_blend_draw_order": [
+        4,
+        3,
+        6,
+        2,
+        9
+      ],
+      "prior_queue_inversions": [
+        [
+          3,
+          6
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          3,
+          9
+        ]
+      ]
+    },
+    {
+      "front_relative_yaw_degrees": 225,
+      "approx_native_blend_draw_order": [
+        4,
+        3,
+        6,
+        2,
+        9
+      ],
+      "prior_queue_inversions": [
+        [
+          3,
+          6
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          3,
+          9
+        ]
+      ]
+    },
+    {
+      "front_relative_yaw_degrees": 270,
+      "approx_native_blend_draw_order": [
+        2,
+        9,
+        3,
+        4,
+        6
+      ],
+      "prior_queue_inversions": [
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          6
+        ]
+      ]
+    },
+    {
+      "front_relative_yaw_degrees": 315,
+      "approx_native_blend_draw_order": [
+        9,
+        2,
+        6,
+        3,
+        4
+      ],
+      "prior_queue_inversions": [
+        [
+          3,
+          4
+        ]
+      ]
+    }
+  ],
+  "view_order_is_bind_centroid_cpu_not_gpu": true,
+  "original_MToon_queue_not_Fate_material_profile": true,
+  "visible_overlap_not_verified": true,
+  "illustrative_rgb_source_over": {
+    "black_then_white": [
+      0.55,
+      0.55,
+      0.55
+    ],
+    "white_then_black": [
+      0.3,
+      0.3,
+      0.3
+    ]
+  }
+}
