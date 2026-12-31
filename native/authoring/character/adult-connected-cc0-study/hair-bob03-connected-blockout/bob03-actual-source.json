@@ -1,0 +1,728 @@
+{
+  "source_sha256": "1188a58ac79323729c700487d869dc0e3a63f142750a77a230f198878906d0ba",
+  "source_body_eye_geometry_unchanged": true,
+  "body_eye_geometry_sha256": "714df9ed3ca11e819b90decc810d5fbba2e89b00bb383fe19f1cb02a32db9000",
+  "existing_orbital_key": "FATE_ARTIST_OrbitalAlmond_EnclosedSocket02",
+  "review_weight": 1.0,
+  "preview_object": "Artist_Primary_Bob03_Draft",
+  "manual_part_targets": [
+    [
+      0.023,
+      -0.119,
+      1.615
+    ],
+    [
+      0.026,
+      -0.1,
+      1.628
+    ],
+    [
+      0.022,
+      -0.073,
+      1.64
+    ],
+    [
+      0.018,
+      -0.041,
+      1.641
+    ],
+    [
+      0.014,
+      -0.009,
+      1.634
+    ],
+    [
+      0.007,
+      0.015,
+      1.624
+    ],
+    [
+      0,
+      0.033,
+      1.607
+    ]
+  ],
+  "manual_left_guides": [
+    [
+      [
+        -0.003,
+        -0.139,
+        1.623
+      ],
+      [
+        -0.045,
+        -0.157,
+        1.595
+      ],
+      [
+        -0.073,
+        -0.146,
+        1.553
+      ],
+      [
+        -0.094,
+        -0.105,
+        1.49
+      ],
+      [
+        -0.078,
+        -0.102,
+        1.414
+      ]
+    ],
+    [
+      [
+        -0.02,
+        -0.126,
+        1.636
+      ],
+      [
+        -0.065,
+        -0.151,
+        1.605
+      ],
+      [
+        -0.09,
+        -0.129,
+        1.55
+      ],
+      [
+        -0.104,
+        -0.083,
+        1.481
+      ],
+      [
+        -0.09,
+        -0.076,
+        1.409
+      ]
+    ],
+    [
+      [
+        -0.022,
+        -0.099,
+        1.645
+      ],
+      [
+        -0.072,
+        -0.121,
+        1.617
+      ],
+      [
+        -0.104,
+        -0.102,
+        1.55
+      ],
+      [
+        -0.113,
+        -0.05,
+        1.477
+      ],
+      [
+        -0.095,
+        -0.036,
+        1.407
+      ]
+    ],
+    [
+      [
+        -0.03,
+        -0.058,
+        1.648
+      ],
+      [
+        -0.083,
+        -0.078,
+        1.621
+      ],
+      [
+        -0.106,
+        -0.058,
+        1.55
+      ],
+      [
+        -0.113,
+        -0.013,
+        1.474
+      ],
+      [
+        -0.091,
+        -0.003,
+        1.399
+      ]
+    ],
+    [
+      [
+        -0.03,
+        -0.016,
+        1.646
+      ],
+      [
+        -0.075,
+        0.005,
+        1.62
+      ],
+      [
+        -0.097,
+        0.01,
+        1.55
+      ],
+      [
+        -0.1,
+        0.036,
+        1.475
+      ],
+      [
+        -0.08,
+        0.044,
+        1.4
+      ]
+    ],
+    [
+      [
+        -0.025,
+        0.038,
+        1.628
+      ],
+      [
+        -0.055,
+        0.061,
+        1.603
+      ],
+      [
+        -0.071,
+        0.076,
+        1.548
+      ],
+      [
+        -0.07,
+        0.08,
+        1.475
+      ],
+      [
+        -0.056,
+        0.06,
+        1.396
+      ]
+    ]
+  ],
+  "manual_right_guides": [
+    [
+      [
+        0.044,
+        -0.13,
+        1.616
+      ],
+      [
+        0.068,
+        -0.141,
+        1.59
+      ],
+      [
+        0.092,
+        -0.129,
+        1.55
+      ],
+      [
+        0.105,
+        -0.085,
+        1.49
+      ],
+      [
+        0.088,
+        -0.084,
+        1.421
+      ]
+    ],
+    [
+      [
+        0.055,
+        -0.104,
+        1.635
+      ],
+      [
+        0.085,
+        -0.12,
+        1.602
+      ],
+      [
+        0.102,
+        -0.1,
+        1.55
+      ],
+      [
+        0.111,
+        -0.055,
+        1.481
+      ],
+      [
+        0.09,
+        -0.055,
+        1.413
+      ]
+    ],
+    [
+      [
+        0.059,
+        -0.069,
+        1.642
+      ],
+      [
+        0.092,
+        -0.079,
+        1.616
+      ],
+      [
+        0.113,
+        -0.06,
+        1.55
+      ],
+      [
+        0.115,
+        -0.019,
+        1.479
+      ],
+      [
+        0.095,
+        -0.017,
+        1.411
+      ]
+    ],
+    [
+      [
+        0.061,
+        -0.026,
+        1.644
+      ],
+      [
+        0.094,
+        -0.036,
+        1.618
+      ],
+      [
+        0.112,
+        -0.016,
+        1.55
+      ],
+      [
+        0.11,
+        0.018,
+        1.477
+      ],
+      [
+        0.085,
+        0.017,
+        1.404
+      ]
+    ],
+    [
+      [
+        0.054,
+        0.015,
+        1.638
+      ],
+      [
+        0.084,
+        0.029,
+        1.61
+      ],
+      [
+        0.101,
+        0.041,
+        1.55
+      ],
+      [
+        0.099,
+        0.056,
+        1.476
+      ],
+      [
+        0.076,
+        0.052,
+        1.404
+      ]
+    ],
+    [
+      [
+        0.033,
+        0.044,
+        1.623
+      ],
+      [
+        0.057,
+        0.064,
+        1.6
+      ],
+      [
+        0.074,
+        0.077,
+        1.55
+      ],
+      [
+        0.07,
+        0.083,
+        1.477
+      ],
+      [
+        0.052,
+        0.061,
+        1.4
+      ]
+    ]
+  ],
+  "manual_rear_guide": [
+    [
+      0,
+      0.055,
+      1.602
+    ],
+    [
+      0,
+      0.072,
+      1.565
+    ],
+    [
+      0,
+      0.077,
+      1.522
+    ],
+    [
+      0,
+      0.085,
+      1.47
+    ],
+    [
+      0,
+      0.061,
+      1.397
+    ]
+  ],
+  "actual_part_root_witness": [
+    {
+      "target": [
+        0.023,
+        -0.119,
+        1.615
+      ],
+      "surface_gap_m": 0.007173200137913227,
+      "source_triangle": 31086,
+      "outward_offset_m": 0.004
+    },
+    {
+      "target": [
+        0.026,
+        -0.1,
+        1.628
+      ],
+      "surface_gap_m": 0.008095253258943558,
+      "source_triangle": 23636,
+      "outward_offset_m": 0.004
+    },
+    {
+      "target": [
+        0.022,
+        -0.073,
+        1.64
+      ],
+      "surface_gap_m": 0.008309531956911087,
+      "source_triangle": 24133,
+      "outward_offset_m": 0.004
+    },
+    {
+      "target": [
+        0.018,
+        -0.041,
+        1.641
+      ],
+      "surface_gap_m": 0.004345516208559275,
+      "source_triangle": 25688,
+      "outward_offset_m": 0.004
+    },
+    {
+      "target": [
+        0.014,
+        -0.009,
+        1.634
+      ],
+      "surface_gap_m": 0.0017371245194226503,
+      "source_triangle": 33263,
+      "outward_offset_m": 0.004
+    },
+    {
+      "target": [
+        0.007,
+        0.015,
+        1.624
+      ],
+      "surface_gap_m": 0.003966917283833027,
+      "source_triangle": 26429,
+      "outward_offset_m": 0.004
+    },
+    {
+      "target": [
+        0,
+        0.033,
+        1.607
+      ],
+      "surface_gap_m": 0.005962260998785496,
+      "source_triangle": 33337,
+      "outward_offset_m": 0.004
+    }
+  ],
+  "actual_guide_controls_sha256": "1dfb62333a5b57a90ff2dc86e5c5bc81801e684816a4b12fdfde42b7b836e1f8",
+  "grid": {
+    "rows": 41,
+    "columns_each_side": 25,
+    "shared_part_vertices": 25,
+    "shared_rear_vertices": 40
+  },
+  "raw_topology": {
+    "vertices": 1985,
+    "quads": 1920,
+    "components": [
+      1985
+    ],
+    "boundary_loops": [
+      {
+        "vertices": 128,
+        "closed": true
+      }
+    ],
+    "nonmanifold_edge_count": 0,
+    "inconsistent_winding_edges": 0,
+    "bad_quads": 0
+  },
+  "raw_actual_contacts": {
+    "body_triangle_pairs": 0,
+    "eye_triangle_pairs": 0,
+    "nonadjacent_self_pairs": 0,
+    "body_contact_triangle_centroid_z": null
+  },
+  "evaluated_actual_contacts": {
+    "body_triangle_pairs": 0,
+    "eye_triangle_pairs": 0,
+    "nonadjacent_self_pairs": 0,
+    "body_contact_triangle_centroid_z": null
+  },
+  "evaluated_vertices": 7809,
+  "actual_scalp_ray_coverage": {
+    "upper_crown": {
+      "tested_source_triangles": 936,
+      "covered": 936,
+      "coverage": 1.0,
+      "max_hit_distance_m": 0.031357672065496445
+    },
+    "back_crown": {
+      "tested_source_triangles": 519,
+      "covered": 519,
+      "coverage": 1.0,
+      "max_hit_distance_m": 0.04807925224304199
+    },
+    "upper_side": {
+      "tested_source_triangles": 375,
+      "covered": 375,
+      "coverage": 1.0,
+      "max_hit_distance_m": 0.050285495817661285
+    }
+  },
+  "strict_source_gate_pass": true,
+  "stable_panel_allocations": {
+    "HairPrimary.left.00": {
+      "side": "left",
+      "source_pair": [
+        "Primary.Left.00",
+        "Primary.Left.01"
+      ],
+      "rect_px": [
+        0,
+        0,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.002,
+      "faces": 160
+    },
+    "HairPrimary.left.01": {
+      "side": "left",
+      "source_pair": [
+        "Primary.Left.01",
+        "Primary.Left.02"
+      ],
+      "rect_px": [
+        256,
+        0,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.0015,
+      "faces": 160
+    },
+    "HairPrimary.left.02": {
+      "side": "left",
+      "source_pair": [
+        "Primary.Left.02",
+        "Primary.Left.03"
+      ],
+      "rect_px": [
+        512,
+        0,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.0022,
+      "faces": 160
+    },
+    "HairPrimary.left.03": {
+      "side": "left",
+      "source_pair": [
+        "Primary.Left.03",
+        "Primary.Left.04"
+      ],
+      "rect_px": [
+        768,
+        0,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.0014,
+      "faces": 160
+    },
+    "HairPrimary.left.04": {
+      "side": "left",
+      "source_pair": [
+        "Primary.Left.04",
+        "Primary.Left.05"
+      ],
+      "rect_px": [
+        0,
+        336,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.0018,
+      "faces": 160
+    },
+    "HairPrimary.left.05": {
+      "side": "left",
+      "source_pair": [
+        "Primary.Left.05",
+        "Primary.SharedRear"
+      ],
+      "rect_px": [
+        256,
+        336,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.0012,
+      "faces": 160
+    },
+    "HairPrimary.right.00": {
+      "side": "right",
+      "source_pair": [
+        "Primary.Right.00",
+        "Primary.Right.01"
+      ],
+      "rect_px": [
+        512,
+        336,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.0017,
+      "faces": 160
+    },
+    "HairPrimary.right.01": {
+      "side": "right",
+      "source_pair": [
+        "Primary.Right.01",
+        "Primary.Right.02"
+      ],
+      "rect_px": [
+        768,
+        336,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.002,
+      "faces": 160
+    },
+    "HairPrimary.right.02": {
+      "side": "right",
+      "source_pair": [
+        "Primary.Right.02",
+        "Primary.Right.03"
+      ],
+      "rect_px": [
+        0,
+        672,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.0012,
+      "faces": 160
+    },
+    "HairPrimary.right.03": {
+      "side": "right",
+      "source_pair": [
+        "Primary.Right.03",
+        "Primary.Right.04"
+      ],
+      "rect_px": [
+        256,
+        672,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.0017,
+      "faces": 160
+    },
+    "HairPrimary.right.04": {
+      "side": "right",
+      "source_pair": [
+        "Primary.Right.04",
+        "Primary.Right.05"
+      ],
+      "rect_px": [
+        512,
+        672,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.0015,
+      "faces": 160
+    },
+    "HairPrimary.right.05": {
+      "side": "right",
+      "source_pair": [
+        "Primary.Right.05",
+        "Primary.SharedRear"
+      ],
+      "rect_px": [
+        768,
+        672,
+        248,
+        328
+      ],
+      "padding_px": 10,
+      "camber_m": 0.0012,
+      "faces": 160
+    }
+  },
+  "uv_invalid_corners_or_faces": 0,
+  "blend_sha256": "0026400fd98ed868df3668de249432cb3601ade33d10e809d83ec0b23d097c77",
+  "art_accepted": false,
+  "rig_accepted": false,
+  "runtime_accepted": false
+}
