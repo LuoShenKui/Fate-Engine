@@ -552,7 +552,7 @@ std::optional<SceneRenderer::TrioStereoPixels> SceneRenderer::CaptureTrioDiagnos
         }
     }
     TrioStereoPixels pixels;
-    std::array<bgfx::TextureHandle,2> readbacks{BGFX_INVALID_HANDLE,BGFX_INVALID_HANDLE};
+    std::array<bgfx::TextureHandle,2> readbacks{bgfx::TextureHandle{bgfx::kInvalidHandle},bgfx::TextureHandle{bgfx::kInvalidHandle}};
     for(unsigned e=0;e<eye_count;++e)pixels[e].resize(std::size_t(width)*height);
     for(unsigned e=0;e<eye_count;++e)
     {
