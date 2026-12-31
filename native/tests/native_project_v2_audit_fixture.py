@@ -160,6 +160,12 @@ def main(exe, repo, shino):
         invalid("unknown actor capability",lambda x:x["additional_actors"][0]["character"].update(secondary_spring_roots=["dummy"]),"unsupported member")
         invalid("unknown locomotion capability",lambda x:x["character"]["locomotion"].update(unknown=True),"unsupported member")
         invalid("unknown profile",lambda x:x.update(profile="arbitrary-creature"),"Unsupported Project v2 profile")
+        # Digest comparison consumes only strings already explicitly required
+        # by V2Actor/V2Link; never coerce numbers, arrays or booleans.
+        invalid("manifest digest nonstring",lambda x:x["character"].update(asset_manifest_sha256=7),"invalid actor manifest reference")
+        invalid("material digest nonstring",lambda x:x["character"]["material_profile"].update(sha256=7),"invalid signed file reference")
+        invalid("identity digest nonstring",lambda x:x["additional_actors"][1]["character"]["identity_profile"].update(sha256=[]),"invalid signed file reference")
+        invalid("motion digest nonstring",lambda x:x["additional_actors"][0]["character"]["locomotion"]["move"].update(sha256=True),"invalid signed file reference")
         invalid("wrong signed sole",lambda x:x["additional_actors"][1].update(support_sole_material="not-a-signed-slot"),"cannot identify distinct signed heel/toe")
         invalid("missing closure",lambda x:x["dependency_sha256"].pop("npc-b.move.json"),"undeclared dependency")
         extra=root/"unused.json";dump(extra,{"unused":True})

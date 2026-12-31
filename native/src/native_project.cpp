@@ -3074,8 +3074,8 @@ std::optional<std::string> AuditNativeProjectV2(const char* input,std::string_vi
                 binding.character_pose_hz>0&&!binding.character_pose_hz_by_state&&
                 binding.character_spring_roots.empty()&&binding.character->garment_contacts.empty(),
                 "V2 unsupported decoded profile: garment contacts, secondary physics or missing humanoid locomotion");
-            V2Need(binding.character_runtime_sha256.size()==64&&binding.character_material_sha256==j.at("material_profile").at("sha256")&&
-                (j.contains("identity_profile")?binding.character_identity_sha256==j.at("identity_profile").at("sha256"):binding.character_identity_sha256.empty()),
+            V2Need(binding.character_runtime_sha256.size()==64&&binding.character_material_sha256==j.at("material_profile").at("sha256").get_ref<const std::string&>()&&
+                (j.contains("identity_profile")?binding.character_identity_sha256==j.at("identity_profile").at("sha256").get_ref<const std::string&>():binding.character_identity_sha256.empty()),
                 "V2 decoded binding digest mismatch");
             json motion=json::object();
             for(auto k:{"idle","move","air"})motion[k]=j.at("locomotion").at(k).at("sha256");
