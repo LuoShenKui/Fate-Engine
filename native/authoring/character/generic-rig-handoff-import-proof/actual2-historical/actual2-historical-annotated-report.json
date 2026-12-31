@@ -1,0 +1,66 @@
+{
+  "kind": "historical_actual2_generic_deform_rig_export_pass_with_incorrect_fixture_preparation_metadata",
+  "actual_17_negative_cases_pass": true,
+  "actual_independent_cold_replay_pass": true,
+  "fixture_preparation_metadata_accepted": false,
+  "error": {
+    "raw_field": "actual_imported_skin_objects",
+    "actual_recorded_value": 64,
+    "reason": "fixture variable ms changed from initially asserted list of one actual imported mesh to plan SHA string before len(ms) logged",
+    "historical_actual_assertion": "len(rs)==len(ms)==1 at import",
+    "correction_pending_actual_rerun": true
+  },
+  "raw_receipts_retained_unmodified": true,
+  "actual_stage_proof": {
+    "all_four_export_weight_slots_reviewed": true,
+    "art_accepted": false,
+    "deform_joints": 18,
+    "exact_bone_parent_rest_inverse_bind": true,
+    "excluded_controls_absent": true,
+    "export_nodes": 20,
+    "export_vertices": 54,
+    "glb_sha256": "f503a599050f25f01a827ff226faf3c156471b4c5af94fd2ba3f171d931799f8",
+    "kind": "actual_generic_neutral_deform_glb_review",
+    "native_load_verified": false,
+    "neutral_position_morph_targets": [
+      "TailAccent"
+    ],
+    "runtime_pose_verified": false,
+    "signed": false,
+    "source_named_weights_correspondence": true,
+    "source_triangle_corner_correspondence_sha256": "eec3e3565b850cd9ef91d2bf40616d33960fa6313a9d83fe9e7d5ae1f2b19251",
+    "source_witness_sha256": "aeb9f82fb040d2fbb39d515a6ad38b1394121ec39e11045c4912b9dfc47802e5",
+    "triangles": 18,
+    "uv0_verified": false
+  },
+  "technical_editable_blend_sha256": "529818f7c535ad79fdf7fc988a377c42b9eeb0a17b3b9bd84d18b6bfee08aae4",
+  "actual_exported_glb_sha256": "f503a599050f25f01a827ff226faf3c156471b4c5af94fd2ba3f171d931799f8",
+  "raw_artifacts": {
+    "stage-receipt.json": "a7275a831d49f15a773df7360a8a68bd4f902f058d61d8b20def691eb5768217",
+    "plan.json": "18d3d78fe0942ba7a66933b74ff4caa16e816d80242d8bb9579279e626f56513",
+    "cold-receipt.json": "e8325d35be08e7ac70e8aa7e9d1c977532b64ceeb16f8a69dd7f73937321913c",
+    "actual-test-receipt.json": "1f2505a74dc2b3bd5bc09e7a29dd67dd45a4aa010c7a14cbaf3108372bae08ad",
+    "fixture-preparation.json": "787d0f3a44a12ba11f8f1be355e091e989fb2779c4f49cd12a14bf3e57f0cc7c"
+  },
+  "actual_process_logs": [
+    {
+      "stage": "create",
+      "raw_sha256": "7d3dbebbd30274ff6882177fd3548011c933dd48e9a2e1ca757b840fad3a62ae",
+      "sanitized_sha256": "23aa0a9943f64b08c18dfe5f2800857433ef11fd3dcb7b0a42fee93c4f0a9bf4",
+      "actual_exit": 0
+    },
+    {
+      "stage": "cold",
+      "raw_sha256": "0102e071b032f43bff16b32c0e8cd40c752d8a29914a84b487658f378925ad7c",
+      "sanitized_sha256": "26468cd5142d67a75140df74ee563231135657a5c4fb46c0656e37e3d363b621",
+      "actual_exit": 0
+    }
+  ],
+  "source_unchanged": true,
+  "native_load_verified": false,
+  "native_signed": false,
+  "art_accepted": false,
+  "optional_export_warning": "Draco library not available; output uncompressed GLB, actual strict exported streams verify. No compression used.",
+  "scope": "zero source UV0, not a real UV0-positive test; neutral only, not runtime pose",
+  "technical_neutral_export_geometry_source_proof_pass": true
+}

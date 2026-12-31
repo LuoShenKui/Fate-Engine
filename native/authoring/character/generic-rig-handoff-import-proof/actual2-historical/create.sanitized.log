@@ -1,0 +1,15 @@
+09:14:16 | INFO: Data are loaded, start creating Blender stuff
+09:14:16 | INFO: Blender create Mesh node 0
+09:14:16 | INFO: glTF import finished in 0.01s
+Info: Saved "Fate-GenericNeutralDeform-Technical.blend"
+ERROR Draco mesh compression is not available because library could not be found at <Blender bundled Python>/libextern_draco.so
+09:14:16 | INFO: Starting glTF 2.0 export
+09:14:16 | INFO: Extracting primitive: Mesh_0
+09:14:16 | INFO: Primitives created: 1
+09:14:16 | INFO: Finished glTF 2.0 export in 0.013080358505249023 s
+
+ACTUAL GENERIC DEFORM RIG HANDOFF 18 7 17
+Blender 4.3.2
+Read blend: "Fate-GenericNeutralDeform-Technical.blend"
+
+Blender quit

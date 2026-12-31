@@ -27,13 +27,17 @@ def mutate_float(d,buf,a,offset,amount):
     row=ac["sparse"]["values"]if "sparse"in ac else ac
     v=d["bufferViews"][row["bufferView"]];at=v.get("byteOffset",0)+row.get("byteOffset",0)+offset
     x=struct.unpack_from("<f",buf,at)[0];struct.pack_into("<f",buf,at,x+amount)
+def check_fixture_preparation(prep):
+    require(prep["source_glb_sha256"]==EXPECTED and prep["original_input_unchanged"] is True,"Exact nonhuman fixture provenance")
+    require(prep["actual_imported_armatures"]==1 and prep["actual_imported_skin_objects"]==1 and prep["actual_imported_custom_shape_references"]==0,"Actual neutral import preparation owner counts")
+    require(prep["fixture_import_options"]["disable_bone_shape"] is True,"Explicit optional display-helper exclusion")
 def create():
     require(sha(fixture)==EXPECTED,"Exact original nonhuman fixture required")
     out.mkdir(exist_ok=False);bpy.ops.wm.read_factory_settings(use_empty=True)
     require(bpy.ops.import_scene.gltf(filepath=str(fixture),bone_heuristic="BLENDER",disable_bone_shape=True)=={"FINISHED"},"Actual GLB import")
-    rs=[o for o in bpy.context.scene.objects if o.type=="ARMATURE"];ms=[o for o in bpy.context.scene.objects if o.type=="MESH"]
-    require(len(rs)==len(ms)==1,"Actual imported editable rig/skin object count")
-    rig,mesh=rs[0],ms[0];require(set(BONES)=={b.name for b in rig.data.bones},"Actual imported original names")
+    rs=[o for o in bpy.context.scene.objects if o.type=="ARMATURE"];meshes=[o for o in bpy.context.scene.objects if o.type=="MESH"]
+    require(len(rs)==len(meshes)==1,"Actual imported editable rig/skin object count")
+    rig,mesh=rs[0],meshes[0];require(set(BONES)=={b.name for b in rig.data.bones},"Actual imported original names")
     # Only the new synthetic fixture import disables the stock Blender
     # optional Icosphere custom display mesh. Strict actual runtime skin
     # owner count and production validator are unchanged.
@@ -59,16 +63,17 @@ def create():
     H.capture(plan)
     blend=out/"Fate-GenericNeutralDeform-Technical.blend";mp=out/"plan.json";H.write_new(mp,plan)
     bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=str(blend))
-    bs,ms=sha(blend),sha(mp)
-    prep={"source_glb_sha256":EXPECTED,"fixture_import_options":{"bone_heuristic":"BLENDER","disable_bone_shape":True,"reason":"Suppress optional hidden importer display mesh, not a skinned artist mesh"},"actual_imported_skin_objects":len(ms),"actual_imported_armatures":len(rs),"actual_imported_custom_shape_references":0,"prior_verified_Blender_4_3_2_import_inventory":{"log_sha256":"3472e37d894c1e175a137c1daf21fc21b8a915513adc45d813af5f4432d5960b","extra_object":"Icosphere","type":"MESH","vertices":42,"polygons":80,"collection":"glTF_not_exported","hide_viewport":True,"hide_render":True,"selected":False,"actual_armature_custom_shape_reference_count":18,"is_skinned_geometry":False},"source_imported_actions_removed_on_new_neutral_copy":actions,"imported_object_names":orig_names,"new_blend_sha256":bs,"plan_sha256":ms,"original_input_unchanged":sha(fixture)==EXPECTED,"art_accepted":False}
+    bs,plan_sha=sha(blend),sha(mp)
+    prep={"source_glb_sha256":EXPECTED,"fixture_import_options":{"bone_heuristic":"BLENDER","disable_bone_shape":True,"reason":"Suppress optional hidden importer display mesh, not a skinned artist mesh"},"actual_imported_skin_objects":len(meshes),"actual_imported_armatures":len(rs),"actual_imported_custom_shape_references":0,"prior_verified_Blender_4_3_2_import_inventory":{"log_sha256":"3472e37d894c1e175a137c1daf21fc21b8a915513adc45d813af5f4432d5960b","extra_object":"Icosphere","type":"MESH","vertices":42,"polygons":80,"collection":"glTF_not_exported","hide_viewport":True,"hide_render":True,"selected":False,"actual_armature_custom_shape_reference_count":18,"is_skinned_geometry":False},"source_imported_actions_removed_on_new_neutral_copy":actions,"imported_object_names":orig_names,"new_blend_sha256":bs,"plan_sha256":plan_sha,"original_input_unchanged":sha(fixture)==EXPECTED,"art_accepted":False}
+    check_fixture_preparation(prep)
     H.write_new(out/"fixture-preparation.json",prep)
-    receipt=H.stage(blend,bs,mp,ms,out/"staged")
+    receipt=H.stage(blend,bs,mp,plan_sha,out/"staged")
     # Source negatives in the isolated opened copy; never save.
     rig,obj,w,tris=H.capture(plan)
     neg=[];q=copy.deepcopy(plan);q["bone_ids"][1]["id"]=q["bone_ids"][0]["id"];reject(lambda:H.capture(q),"duplicate stable ID",neg)
     q=copy.deepcopy(plan);q["semantic_groups"][0]["bones"].append("b:MissingBone");reject(lambda:H.capture(q),"unknown semantic member",neg)
     q=copy.deepcopy(plan);q["semantic_groups"]=[{"id":"bad","kind":"wing","root":"b:WingA","bones":["b:WingA","b:TailEnd"]}];reject(lambda:H.capture(q),"disconnected semantic branch",neg)
-    reject(lambda:H.inputs(blend,"0"*64,mp,ms),"stale exact source hash",neg)
+    reject(lambda:H.inputs(blend,"0"*64,mp,plan_sha),"stale exact source hash",neg)
     bone=rig.data.bones["Chassis"];bone.use_deform=False;reject(lambda:H.capture(plan),"nondeform ancestor in export graph",neg);bone.use_deform=True
     pb=rig.pose.bones["GraspA"];c=pb.constraints.new("COPY_LOCATION");reject(lambda:H.capture(plan),"unbaked constraint",neg);pb.constraints.remove(c)
     vg=obj.vertex_groups.new(name="UnresolvedControl");vg.add([0],.1,"REPLACE");reject(lambda:H.capture(plan),"control weight",neg);obj.vertex_groups.remove(vg)
@@ -103,11 +108,13 @@ def create():
         a["TEXCOORD_2"]=len(d["accessors"]);d["accessors"].append({"bufferView":i,"componentType":5126,"count":count,"type":"VEC2"})
     for label,change in (("actual export IBM tamper",bad_ibm),("actual exported weight tamper",bad_weight),("actual exported position morph tamper",bad_delta),("actual exported control leakage",bad_control),("actual exported parent tamper",bad_parent),("actual exported palette reorder without corresponding IBM/weights",bad_palette),("actual unsupported JOINTS_2 stream",extra_joints),("actual unsupported WEIGHTS_2 stream",extra_weights),("actual unsupported TEXCOORD_2 float stream",extra_uv)):
         reject(lambda change=change:H.verify_export(glb_change(raw,change),w,tris),label,neg)
-    require(sha(blend)==bs and sha(mp)==ms and sha(fixture)==EXPECTED and H.verify_export(raw,w,tris)==receipt["proof"],"Actual inputs and positive proof unchanged")
+    require(sha(blend)==bs and sha(mp)==plan_sha and sha(fixture)==EXPECTED and H.verify_export(raw,w,tris)==receipt["proof"],"Actual inputs and positive proof unchanged")
     H.write_new(out/"actual-test-receipt.json",{"fixture_preparation":prep,"stage_receipt_sha256":sha(out/"staged/receipt.json"),"positive":receipt,"actual_negative_count":len(neg),"actual_negatives":neg,"source_unchanged":True,"art_accepted":False})
     print("ACTUAL GENERIC DEFORM RIG HANDOFF",len(BONES),len(group_members),len(neg))
 def cold():
     td=json.loads((out/"actual-test-receipt.json").read_text());prep=td["fixture_preparation"]
+    require(json.loads((out/"fixture-preparation.json").read_text())==prep,"Cold raw fixture preparation record mismatch")
+    check_fixture_preparation(prep)
     p=H.cold(out/"Fate-GenericNeutralDeform-Technical.blend",prep["new_blend_sha256"],out/"plan.json",prep["plan_sha256"],out/"staged",td["stage_receipt_sha256"],out/"cold-receipt.json")
     require(p==td["positive"]["proof"]and sha(fixture)==EXPECTED,"Cold actual source/export proof")
     print("ACTUAL GENERIC DEFORM RIG COLD PASS")

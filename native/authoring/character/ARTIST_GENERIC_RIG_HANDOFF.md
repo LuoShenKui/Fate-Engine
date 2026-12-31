@@ -114,3 +114,24 @@ validator change or art/source mesh modification. No user asset, rest
 transform, weight, shape or animation data changed by this setting; other
 explicit neutral-copy preparation remains as documented. Corrected actual
 rerun pending.
+
+### Actual corrected export and cold proof; preparation metadata correction
+Actual create2 and independent cold process both EXIT0 after display-helper
+exclusion: 18 deform bones, 7 explicit connected semantic groups,
+20 actual exported nodes (armature + mesh + deform bones), 54 vertices,
+18 triangles, actual TailAccent position morph, all 17 actual negatives,
+no UV0/animation/pigment/production signing. Actual source/plan/GLB and
+stage proof re-derived exactly cold. Source remained immutable.
+However the historical create2 fixture-only preparation record contains
+**incorrect actual_imported_skin_objects=64**. The fixture strictly
+asserted exactly one skin mesh before saving, but variable ms was
+later reassigned to the 64-character plan SHA before logging len(ms).
+This is diagnostic metadata shadowing, not an extra 63 exported meshes
+or a weakened source gate. Historical raw preparation and full test
+receipts are retained unchanged and explicitly labeled. Corrected
+fixture uses separate meshes and plan_sha variables and requires the
+actual count equals 1 both before saving the preparation record and in
+the independently reopened cold test; the raw preparation file must
+match the embedded receipt. No validator, source mesh, rig, thresholds,
+geometry, export settings or biological art changes. Fresh actual
+rerun pending; actual2 does not establish corrected preparation metadata.
