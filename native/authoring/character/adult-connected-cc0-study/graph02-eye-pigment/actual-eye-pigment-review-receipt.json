@@ -1,0 +1,505 @@
+{
+  "actual_metadata_sha256": "88474ae9c3ba4cf3771788a71bc2eabb8e124d080e26d6bbc25cbf4eb97fa419",
+  "actual_render_exit": 0,
+  "actual_source_creation_exit": 0,
+  "blender_version": "4.3.2",
+  "contact_sheet_sha256": "e9de41767a4f94eddc2e0c1093c7d3f5aac3b8f846d931dfc71012345fce7c3a",
+  "external_asset_in_product": false,
+  "independent_visual_review": {
+    "eye_close": "Actual source UV paint visible, small highlight and dark pupil, subtle clean upper ink; value separation insufficient for hand-drawn anime ambition.",
+    "eye_pigment_visible": true,
+    "front": "Muted purple irises and small reflection visible; thin upper pigmented rim follows actual tissue; iris still too dark and grey sclera with wide staring anatomy reads realistic/doll rather than mature anime.",
+    "geometry_unchanged": true,
+    "profile": "No added overlay protrusion; actual source shape unchanged. Profile does not establish dynamic eyelid contacts.",
+    "quarter": "Pigment remains attached and both eyes read; inherited globe/socket and neutral face still not convincingly stylized.",
+    "recommended_next": "Controlled brighter muted flat-cel iris lower value band and ivory sclera, same source geometry/UV and non-glowing highlight; no iris enlargement or geometry tricks unless separately reviewed.",
+    "visual_accepted": false
+  },
+  "initial_render_setup_failure": "Scene had no World datablock; fixed render-only environment creation, no source or art change",
+  "kind": "actual_original_graph02_eye_pigment_draft_and_independent_visual_review",
+  "measured_actual_eyes": {
+    "L": {
+      "actual_external_upper_rim_face_count": 11,
+      "ambiguous_upper_rim_edge_count": 0,
+      "faces": 544,
+      "original_uv_layers": [
+        {
+          "active_render": true,
+          "front_uv_range": [
+            [
+              0.7170699834823608,
+              0.7923499941825867
+            ],
+            [
+              0.2106499969959259,
+              0.2877100110054016
+            ]
+          ],
+          "frontmost_uv": [
+            [
+              0.7475500106811523,
+              0.25123000144958496
+            ]
+          ],
+          "multi_uv_vertices": 32,
+          "name": "UVMap",
+          "range": [
+            [
+              0.020230000838637352,
+              0.9782099723815918
+            ],
+            [
+              0.022849999368190765,
+              0.5068699717521667
+            ]
+          ]
+        }
+      ],
+      "radii_m": [
+        0.01415888499468565,
+        0.014098621904850006,
+        0.014173150062561035
+      ],
+      "rim_extent_m": [
+        0.033687105402350426,
+        0.011032342910766602,
+        0.012532591819763184
+      ],
+      "vertices": 546
+    },
+    "R": {
+      "actual_external_upper_rim_face_count": 11,
+      "ambiguous_upper_rim_edge_count": 0,
+      "faces": 544,
+      "original_uv_layers": [
+        {
+          "active_render": true,
+          "front_uv_range": [
+            [
+              0.7085300087928772,
+              0.7815700173377991
+            ],
+            [
+              0.2154500037431717,
+              0.2924799919128418
+            ]
+          ],
+          "frontmost_uv": [
+            [
+              0.7475500106811523,
+              0.25123000144958496
+            ]
+          ],
+          "multi_uv_vertices": 32,
+          "name": "UVMap",
+          "range": [
+            [
+              0.020230000838637352,
+              0.9782099723815918
+            ],
+            [
+              0.022849999368190765,
+              0.5068699717521667
+            ]
+          ]
+        }
+      ],
+      "radii_m": [
+        0.014162670820951462,
+        0.014111250638961792,
+        0.014173150062561035
+      ],
+      "rim_extent_m": [
+        0.03345088381320238,
+        0.011021390557289124,
+        0.012498140335083008
+      ],
+      "vertices": 546
+    }
+  },
+  "native_signed": false,
+  "product_default_changed": false,
+  "source": {
+    "candidate_blend_sha256": "8489def8dac79dda9409328a7c4cd683ebc972122e7766b5e859758892081bcf",
+    "declared_source_license": "CC0 adult derivative diagnostic; original new pigments only",
+    "eye_pigment": {
+      "L": {
+        "front_roi": [
+          1338,
+          271,
+          1787,
+          712
+        ],
+        "highlight_half_width_m": 0.0005380376297980546,
+        "image_sha256": "168cfa08b7ff85ee9ef9947f9498c2d70f67d35e1d50c0ee375e35524b3dc54f",
+        "iris_painted_texels": 59573,
+        "iris_radius_m_lateral": 0.00686705922242254,
+        "iris_region_mask_sha256": "022ad02029cfd32215245372bbc4f1b6aa5a831bf37d7a696cc66b4ea2694a9e",
+        "original_uv_chart": "UVMap",
+        "pupil_radius_m_lateral": 0.0025408119122963396,
+        "resolution": [
+          2048,
+          2048
+        ],
+        "sampled_alias_max_normalized_xyz_delta": 0.0,
+        "sampled_alias_on_iris_texels": 0,
+        "sampled_strict_uv_alias_texels": 0,
+        "uv_coverage_texels": 198009
+      },
+      "R": {
+        "front_roi": [
+          1283,
+          319,
+          1731,
+          761
+        ],
+        "highlight_half_width_m": 0.0005381814911961556,
+        "image_sha256": "b8c4559402a644a4f3ede973c111d082a0a866178eefa7e709bde867a187d6ee",
+        "iris_painted_texels": 59629,
+        "iris_radius_m_lateral": 0.006868895348161459,
+        "iris_region_mask_sha256": "f5f1abfc7c7b837d795876de30839abdd1b2e93bf4b22acafe37fecd6bbfd480",
+        "original_uv_chart": "UVMap",
+        "pupil_radius_m_lateral": 0.0025414912788197398,
+        "resolution": [
+          2048,
+          2048
+        ],
+        "sampled_alias_max_normalized_xyz_delta": 0.0,
+        "sampled_alias_on_iris_texels": 0,
+        "sampled_strict_uv_alias_texels": 0,
+        "uv_coverage_texels": 198016
+      }
+    },
+    "geometry_shape_key_skin_transform_original_uv_identical": true,
+    "globe_topology": "original opaque globe; distinct iris/sclera UV region, no geometric iris/overlay or lash fabricated",
+    "kind": "actual_graph02_original_eye_pigment_source_draft",
+    "metadata_sha256": "88474ae9c3ba4cf3771788a71bc2eabb8e124d080e26d6bbc25cbf4eb97fa419",
+    "native_signed": false,
+    "new_body_uv_chart": "Fate_Artist_UpperLidRim_UV",
+    "selection_sha256": "2c9122fad366c080b3aeda9b2ab5a79c7044f0a8a9df1f38ab44ff7e73406a63",
+    "source_asset_unchanged": true,
+    "source_sha256": "1188a58ac79323729c700487d869dc0e3a63f142750a77a230f198878906d0ba",
+    "upper_lid_image_sha256": "601ab47cabdaa0fe5a7005ff4efca4deb9d7ad8d80246098207bfc52841ea398",
+    "upper_lid_pigment": {
+      "L": {
+        "actual_external_upper_rim_faces": 11,
+        "face_ids_sha256": "c1a094414aa1d400dc940bb3656d3ce798524148a2729a9f8f793f04be910b7a",
+        "max_tissue_distance_m": 0.0015750411369735698,
+        "no_inner_face_assignment": true,
+        "paint_width_max_m": 0.00108,
+        "rim_arc_length_m": 0.04170741489168648
+      },
+      "R": {
+        "actual_external_upper_rim_faces": 11,
+        "face_ids_sha256": "db14dad47dfd8fa408d6774f690ece5fdf4823ba57427c7387243c58c077f96c",
+        "max_tissue_distance_m": 0.0015571408555057438,
+        "no_inner_face_assignment": true,
+        "paint_width_max_m": 0.00108,
+        "rim_arc_length_m": 0.04174003855569622
+      }
+    },
+    "visual_accepted": false
+  },
+  "source_receipt_sha256": "d1fe17742245323674ed8fa14739ece5b211b97195bfe3e9e81bddfcf91fb219",
+  "version": 1,
+  "view_receipt_sha256": "63150204f230e7da5ed4c143f6cb45a437dc69b13a15a3a4174cbb29624ebe6f",
+  "views": {
+    "actual_frames": [
+      {
+        "camera_matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.6292068494294654e-07,
+            -1.0,
+            -1.38606595993042
+          ],
+          [
+            0.0,
+            1.0,
+            -1.6292068494294654e-07,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "image_sha256": "b73a8fc17cade8075e312d085fc9259148654c143b6828c7d943af5f9bfbe878",
+        "ortho_scale": 0.3993610739707947,
+        "resolution": [
+          720,
+          720
+        ],
+        "variant": "neutral-sclera",
+        "view": "head-front"
+      },
+      {
+        "camera_matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.6292068494294654e-07,
+            -1.0,
+            -1.38606595993042
+          ],
+          [
+            0.0,
+            1.0,
+            -1.6292068494294654e-07,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "image_sha256": "3e5e3fff02f93921bfd34efa910421404b011355c137cde68b1164c2aa073128",
+        "ortho_scale": 0.3993610739707947,
+        "resolution": [
+          720,
+          720
+        ],
+        "variant": "painted-eye",
+        "view": "head-front"
+      },
+      {
+        "camera_matrix": [
+          [
+            0.7071067690849304,
+            -2.4158891775982738e-08,
+            0.7071067690849304,
+            0.919238805770874
+          ],
+          [
+            0.7071067690849304,
+            -8.597613287975037e-08,
+            -0.7071067690849304,
+            -1.0053048133850098
+          ],
+          [
+            7.787722466900959e-08,
+            1.0,
+            -4.371138828673793e-08,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "image_sha256": "e96d8495386c3bde8311121a78da604d4285a88f7befebeb2f7ebd1788b36341",
+        "ortho_scale": 0.3993610739707947,
+        "resolution": [
+          720,
+          720
+        ],
+        "variant": "neutral-sclera",
+        "view": "head-quarter"
+      },
+      {
+        "camera_matrix": [
+          [
+            0.7071067690849304,
+            -2.4158891775982738e-08,
+            0.7071067690849304,
+            0.919238805770874
+          ],
+          [
+            0.7071067690849304,
+            -8.597613287975037e-08,
+            -0.7071067690849304,
+            -1.0053048133850098
+          ],
+          [
+            7.787722466900959e-08,
+            1.0,
+            -4.371138828673793e-08,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "image_sha256": "54088dbf1d8e0f2933318a3aa3ee5457903b32caba61e6939a1a7fb058d63dec",
+        "ortho_scale": 0.3993610739707947,
+        "resolution": [
+          720,
+          720
+        ],
+        "variant": "painted-eye",
+        "view": "head-quarter"
+      },
+      {
+        "camera_matrix": [
+          [
+            -4.371138828673793e-08,
+            4.371138828673793e-08,
+            1.0,
+            1.2999999523162842
+          ],
+          [
+            1.0,
+            1.910685676922942e-15,
+            4.371138828673793e-08,
+            -0.08606599271297455
+          ],
+          [
+            0.0,
+            1.0,
+            -4.371138828673793e-08,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "image_sha256": "d19f97505b5095363dabc026494daee58be61eecfc60db829ba6c15c92462c64",
+        "ortho_scale": 0.3993610739707947,
+        "resolution": [
+          720,
+          720
+        ],
+        "variant": "neutral-sclera",
+        "view": "head-profile"
+      },
+      {
+        "camera_matrix": [
+          [
+            -4.371138828673793e-08,
+            4.371138828673793e-08,
+            1.0,
+            1.2999999523162842
+          ],
+          [
+            1.0,
+            1.910685676922942e-15,
+            4.371138828673793e-08,
+            -0.08606599271297455
+          ],
+          [
+            0.0,
+            1.0,
+            -4.371138828673793e-08,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "image_sha256": "59c7514eed041cf5bf0ccadd9f2d2bf97da3c459ffa4186fd47908cdc139bf6a",
+        "ortho_scale": 0.3993610739707947,
+        "resolution": [
+          720,
+          720
+        ],
+        "variant": "painted-eye",
+        "view": "head-profile"
+      },
+      {
+        "camera_matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.6292068494294654e-07,
+            -1.0,
+            -1.38606595993042
+          ],
+          [
+            0.0,
+            1.0,
+            -1.6292068494294654e-07,
+            1.534999966621399
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "image_sha256": "0faa8a69f6316f2bcbc612af8adff12adb216035aeb78a6e3852deaf799ea3df",
+        "ortho_scale": 0.13500000536441803,
+        "resolution": [
+          768,
+          512
+        ],
+        "variant": "neutral-sclera",
+        "view": "eye-close-front"
+      },
+      {
+        "camera_matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.6292068494294654e-07,
+            -1.0,
+            -1.38606595993042
+          ],
+          [
+            0.0,
+            1.0,
+            -1.6292068494294654e-07,
+            1.534999966621399
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "image_sha256": "f0609eeebf0bb4966ef53efdc584e2f43c343fdfefb1caddd1986d7975482b90",
+        "ortho_scale": 0.13500000536441803,
+        "resolution": [
+          768,
+          512
+        ],
+        "variant": "painted-eye",
+        "view": "eye-close-front"
+      }
+    ],
+    "candidate_source_sha256": "8489def8dac79dda9409328a7c4cd683ebc972122e7766b5e859758892081bcf",
+    "geometry_same_graph02_endpoint_level1": true,
+    "kind": "actual_graph02_eye_pigment_matched_workbench_views",
+    "native_signed": false,
+    "same_camera_per_pair": true,
+    "source_unchanged": true,
+    "visual_accepted": false
+  }
+}
