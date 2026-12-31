@@ -1,0 +1,27 @@
+Blender 4.3.2
+Read blend: "<diagnostic-temp>/envelope/Fate-H01-H02-Primary02-InnerEnvelope-DRAFT.blend"
+Fra:1 Mem:22.62M (Peak 22.72M) | Time:00:02.53 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | H01_PrimaryVolume_Draft
+Fra:1 Mem:22.65M (Peak 22.72M) | Time:00:02.53 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Synchronizing object | Fate_Artist_CC0_MaturePrimary02Retopo_SkinDraft
+Fra:1 Mem:28.31M (Peak 28.31M) | Time:00:02.60 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Initializing
+Fra:1 Mem:20.06M (Peak 28.31M) | Time:00:02.61 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Waiting for render to start
+Failed to denoise, build has no OpenImageDenoise support
+Fra:1 Mem:20.06M (Peak 28.31M) | Time:00:02.61 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading render kernels (may take a few minutes the first time)
+Fra:1 Mem:20.06M (Peak 28.31M) | Time:00:02.61 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Scene
+Fra:1 Mem:20.06M (Peak 28.31M) | Time:00:02.61 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Updating Shaders
+Fra:1 Mem:20.15M (Peak 28.31M) | Time:00:02.61 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Loading denoising kernels (may take a few minutes the first time)
+Fra:1 Mem:20.15M (Peak 28.31M) | Time:00:02.61 | Mem:0.00M, Peak:0.00M | Scene, ViewLayer | Failed to denoise, build has no OpenImageDenoise support
+Traceback (most recent call last):
+  File "<diagnostic-temp>/render_two_primary.py", line 28, in <module>
+    p=out/f'{variant}-{view}.png';s.render.filepath=str(p);bpy.ops.render.render(write_still=True)
+                                                           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/share/blender/scripts/modules/bpy/ops.py", line 109, in __call__
+    ret = _op_call(self.idname_py(), kw)
+RuntimeError: Error: Failed to denoise, build has no OpenImageDenoise support
+Error: Failed to denoise, build has no OpenImageDenoise support
+
+
+Error: script failed, file: '<diagnostic-temp>/render_two_primary.py', exiting.
+Error: Failed to denoise, build has no OpenImageDenoise support
+Error: Failed to denoise, build has no OpenImageDenoise support
+
+Blender quit
