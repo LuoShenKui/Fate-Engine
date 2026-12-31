@@ -1,0 +1,326 @@
+{
+  "kind": "actual_connected_mature_primary_surface_geometry_solve",
+  "source_sha256": "9256a765894e672abb512ed3bceba796b64af56c9def1989691e71a5730ec142",
+  "style_delta_sha256": "295e42612e3f3e826c93344b786e19a79e19b35985289a19870391669c318abb",
+  "primary_delta_sha256": "4a8b9f98439695756ed38c39fdd8056715a58d3b13a86e12afa64e2083e4ea15",
+  "orbit_selection_sha256": "2c9122fad366c080b3aeda9b2ab5a79c7044f0a8a9df1f38ab44ff7e73406a63",
+  "style_selection_sha256": "b3ad6ec875e61d32e2038f52b86d4491ff18a1c0e0efa3d8ea6951e83df3e1db",
+  "parameters": {
+    "z_control_source_m": [
+      1.34,
+      1.36,
+      1.38,
+      1.395,
+      1.405,
+      1.415,
+      1.425,
+      1.435,
+      1.45,
+      1.465,
+      1.48,
+      1.5,
+      1.52,
+      1.535,
+      1.56,
+      1.6,
+      1.64
+    ],
+    "z_control_delta_m": [
+      0,
+      0,
+      0.001,
+      0.003,
+      0.005,
+      0.007,
+      0.009,
+      0.009,
+      0.008,
+      0.007,
+      0.005,
+      0.002,
+      -0.001,
+      -0.0025,
+      -0.001,
+      0,
+      0
+    ],
+    "x_cross_section_source_z_m": [
+      1.34,
+      1.36,
+      1.375,
+      1.385,
+      1.395,
+      1.405,
+      1.415,
+      1.425,
+      1.435,
+      1.45,
+      1.465,
+      1.48,
+      1.5,
+      1.52,
+      1.535,
+      1.56,
+      1.6,
+      1.64
+    ],
+    "x_cross_section_scale": [
+      1,
+      1,
+      0.98,
+      0.91,
+      0.82,
+      0.76,
+      0.76,
+      0.83,
+      0.9,
+      0.94,
+      0.95,
+      0.95,
+      0.96,
+      0.97,
+      0.98,
+      0.99,
+      1,
+      1
+    ],
+    "neck_depth_control_z_m": [
+      1.34,
+      1.375,
+      1.385,
+      1.395,
+      1.405,
+      1.415,
+      1.425,
+      1.44,
+      1.64
+    ],
+    "neck_depth_scale": [
+      1,
+      1,
+      0.94,
+      0.88,
+      0.85,
+      0.92,
+      1,
+      1,
+      1
+    ],
+    "neck_depth_center_y_m": -0.035,
+    "ocular_center_x_scale": 1.15,
+    "ocular_center_z_delta_m": -0.0025,
+    "ocular_region_scale_xyz": [
+      1.2,
+      0.95,
+      1.62
+    ],
+    "nasal_positive_affine_scale_xyz": [
+      0.91,
+      1.18,
+      0.87
+    ],
+    "nasal_center": [
+      0.0,
+      -0.14,
+      1.5
+    ],
+    "mouth_positive_affine_scale_xyz": [
+      0.76,
+      1.0,
+      0.88
+    ],
+    "mouth_center": [
+      0.0,
+      -0.145,
+      1.467
+    ],
+    "mouth_posterior_delta_m": 0.0045,
+    "residual_geodesic_radius_m": 0.095,
+    "residual_lower_neck_locked_z_m": 1.415,
+    "residual_rear_locked_y_m": 0.015,
+    "method": "actual source explicit broad primary proportion design, PCHIP monotone z map and positive neck/cheek cross-section scalings; positive affines of entire graph-cut oral/nasal/orbital regions; biharmonic residual over exact graph, no radial patches"
+  },
+  "global_z_map_min_derivative": 0.8415077202543213,
+  "global_x_cross_section_min_positive_scale": 0.76,
+  "locked_residual_vertices": 7965,
+  "exact_lower_body_fixed_vertices": 6678,
+  "actual_changed_vertices": 3898,
+  "max_additive_delta_mm": 15.238838549168133,
+  "hard_residual_anchor_categories": {
+    "NasalEnclosure": 166,
+    "OralVermilion": 440,
+    "OcularEnclosure_L": 312,
+    "OcularEnclosure_R": 312,
+    "OnlyBroadPrimaryMap": 7965
+  },
+  "actual_ocular_regions": {
+    "L": {
+      "actual_enclosure_vertices": 312,
+      "actual_rim_vertices": 24,
+      "source_center": [
+        0.032859280705451965,
+        -0.1216006726026535,
+        1.5344300270080566
+      ],
+      "target_center": [
+        0.037788172811269755,
+        -0.1216006726026535,
+        1.5319300270080567
+      ],
+      "actual_rim_width_height_before_m": [
+        0.033687106408178805,
+        0.01253250877856571
+      ],
+      "actual_rim_width_height_after_m": [
+        0.04042452768981456,
+        0.020302664221276467
+      ]
+    },
+    "R": {
+      "actual_enclosure_vertices": 312,
+      "actual_rim_vertices": 24,
+      "source_center": [
+        -0.03288150578737259,
+        -0.121413454413414,
+        1.5344297885894775
+      ],
+      "target_center": [
+        -0.03781373165547847,
+        -0.121413454413414,
+        1.5319297885894776
+      ],
+      "actual_rim_width_height_before_m": [
+        0.033450882621109485,
+        0.012498125736791543
+      ],
+      "actual_rim_width_height_after_m": [
+        0.040141059145331386,
+        0.020246963693602238
+      ]
+    }
+  },
+  "new_center_spacing_m": 0.07560190446674822,
+  "primary_profile_landmarks": {
+    "menton": {
+      "source": [
+        3.501173705444671e-05,
+        -0.13816465437412262,
+        1.4251631996154785
+      ],
+      "target": [
+        3.283211105159837e-05,
+        -0.13592306991270808,
+        1.434698391583313
+      ],
+      "delta_mm": [
+        -0.002179626002848341,
+        2.2415844614145364,
+        9.535191967834367
+      ]
+    },
+    "nose_tip": {
+      "source": [
+        1.2984013525294264e-05,
+        -0.1600756604083978,
+        1.5018925841746988
+      ],
+      "target": [
+        1.1815452308017781e-05,
+        -0.1636892792819094,
+        1.503646548231988
+      ],
+      "delta_mm": [
+        -0.0011685612172764829,
+        -3.6136188735116095,
+        1.7539640572892257
+      ]
+    },
+    "upper_lip_crest": {
+      "source": [
+        -0.000219029731897934,
+        -0.15418801331501117,
+        1.4714428467259537
+      ],
+      "target": [
+        -0.00016646259624242984,
+        -0.14968801331501116,
+        1.4776931108106173
+      ],
+      "delta_mm": [
+        0.052567135655504166,
+        4.5000000000000036,
+        6.250264084663559
+      ]
+    },
+    "mouth_upper_rim": {
+      "source": [
+        -0.00014413859174425503,
+        -0.1519637117807105,
+        1.468009218514348
+      ],
+      "target": [
+        -0.00010954532972563382,
+        -0.1474637117807105,
+        1.4746715179844043
+      ],
+      "delta_mm": [
+        0.03459326201862121,
+        4.5000000000000036,
+        6.662299470056254
+      ]
+    },
+    "mouth_lower_rim": {
+      "source": [
+        7.20698168152012e-05,
+        -0.15011461687088012,
+        1.4658291373825074
+      ],
+      "target": [
+        5.477306077955291e-05,
+        -0.14561461687088012,
+        1.4727530465883845
+      ],
+      "delta_mm": [
+        -0.01729675603564829,
+        4.5000000000000036,
+        6.9239092058770435
+      ]
+    }
+  },
+  "actual_new_geometry_relative_ratios": {
+    "eye_center_to_source_menton_control_over_center_spacing": 1.286098768295173,
+    "eye_center_to_mouth_control_over_center_spacing": 0.7700550128069651,
+    "nose_tip_lip_crest_projection_over_eye_menton": 0.1439992557132709
+  },
+  "actual_relative_to_style01_raw_half": {
+    "changed_region_triangles": 7875,
+    "min_area_ratio": 0.7468603832525363,
+    "min_normal_dot": 0.9644413278657235,
+    "low_area": 0,
+    "reversed": 0,
+    "low_area_source_triangle_ids": [],
+    "reversed_source_triangle_ids": []
+  },
+  "actual_relative_to_style01_raw_full": {
+    "changed_region_triangles": 7875,
+    "min_area_ratio": 0.5766910964944348,
+    "min_normal_dot": 0.829506720731439,
+    "low_area": 0,
+    "reversed": 0,
+    "low_area_source_triangle_ids": [],
+    "reversed_source_triangle_ids": []
+  },
+  "actual_relative_to_adult_basis_raw_full": {
+    "changed_region_triangles": 7875,
+    "min_area_ratio": 0.4867950444526575,
+    "min_normal_dot": 0.6698510913863619,
+    "low_area": 0,
+    "reversed": 0,
+    "low_area_source_triangle_ids": [],
+    "reversed_source_triangle_ids": []
+  },
+  "clinical_globes_not_intended_as_prototype_eye_surface": true,
+  "blender_contact_pending": true,
+  "art_accepted": false,
+  "runtime_accepted": false
+}
