@@ -12,6 +12,7 @@
 #include <iomanip>
 #include <sstream>
 #include <numbers>
+#include <limits>
 #include <stdexcept>
 using V=std::array<float,3>;
 using M=CharacterMatrix;
@@ -41,6 +42,46 @@ void NeedVertex(bool ok,const char* what,unsigned root,float t,std::size_t i,V m
  std::ostringstream msg;msg<<std::setprecision(9)<<what<<" branch="<<names[root]<<" sample="<<t<<" vertex="<<i
   <<" max_component_delta_m="<<max_delta(measured,expected)
   <<" actual=("<<measured[0]<<","<<measured[1]<<","<<measured[2]<<") expected=("<<expected[0]<<","<<expected[1]<<","<<expected[2]<<")";
+ throw std::runtime_error(msg.str());
+}
+// Reporting only: this does not produce the expected pose used by any
+// assertion. Recompute the ideal source quaternion nlerp in double from
+// the actual independently validated GLB key rows, for failure diagnosis.
+void NeedMatrix(bool ok,const char* what,const CharacterMotionClip& clip,unsigned root,float t,unsigned logical,unsigned id,const M& measured,const M& expected,float theta){
+ if(ok)return;
+ std::size_t worst=0;float maximum=0.F;
+ for(std::size_t k=0;k<measured.size();++k){
+  const float delta=(std::isfinite(measured[k])&&std::isfinite(expected[k]))?std::abs(measured[k]-expected[k]):std::numeric_limits<float>::infinity();
+  if(delta>maximum){maximum=delta;worst=k;}
+ }
+ const double wrapped=std::fmod(static_cast<double>(t),static_cast<double>(clip.duration_seconds));
+ const auto& keys=clip.tracks.front().keys;
+ auto high=std::upper_bound(keys.begin(),keys.end(),wrapped,[](double x,const CharacterRotationKey& k){return x<k.time_seconds;});
+ if(high==keys.begin())++high;
+ if(high==keys.end())--high;
+ const auto& a=*(high-1);const auto& b=*high;
+ const double denominator=static_cast<double>(b.time_seconds)-a.time_seconds;
+ const double numerator=wrapped-a.time_seconds;
+ const double ratio=numerator/denominator;
+ double dot=0.;for(std::size_t k=0;k<4;++k)dot+=static_cast<double>(a.local_rotation_xyzw[k])*b.local_rotation_xyzw[k];
+ std::array<double,4> q{};double len=0.;
+ for(std::size_t k=0;k<4;++k){
+  q[k]=(1.-ratio)*a.local_rotation_xyzw[k]+ratio*(dot<0.?-b.local_rotation_xyzw[k]:b.local_rotation_xyzw[k]);len+=q[k]*q[k];
+ }
+ for(double& x:q)x/=std::sqrt(len);
+ const auto ideal_z=std::atan2(2.*(q[3]*q[2]+q[0]*q[1]),1.-2.*(q[1]*q[1]+q[2]*q[2]));
+ std::ostringstream msg;msg<<std::setprecision(12)<<what
+  <<" branch="<<names[root]<<" branch_logical_id="<<root<<" branch_glb_node_id="<<actual(root)
+  <<" sample_seconds="<<t<<" wrapped_seconds="<<wrapped<<" logical_node="<<logical<<" glb_node="<<id<<" node_name="<<names[logical]
+  <<" maximum_component_delta="<<maximum<<" matrix_component_index="<<worst<<" column="<<worst/4<<" row="<<worst%4
+  <<" actual_component="<<measured[worst]<<" expected_component="<<expected[worst]<<" unchanged_analytical_epsilon="<<eps
+  <<" theoretical_theta_rad="<<theta<<" observed_matrix_z_angle_rad="<<std::atan2(measured[1],measured[0])
+  <<" expected_matrix_z_angle_rad="<<std::atan2(expected[1],expected[0])
+  <<" actual_GLTF_key_interval=["<<a.time_seconds<<","<<b.time_seconds<<"]"
+  <<" ideal_lerp_fraction="<<numerator<<"/"<<denominator<<" ideal_nlerp_z_angle_rad="<<ideal_z<<" ideal_nlerp_xyzw=("<<q[0]<<","<<q[1]<<","<<q[2]<<","<<q[3]<<")";
+ msg<<" actual_matrix_column_major=[";for(auto x:measured)msg<<x<<",";
+ msg<<"] expected_matrix_column_major=[";for(auto x:expected)msg<<x<<",";
+ msg<<"]";
  throw std::runtime_error(msg.str());
 }
 std::string read(const std::filesystem::path& p){std::ifstream f(p,std::ios::binary);Need(bool(f),"Open fixture");return {std::istreambuf_iterator<char>(f),{}};}
@@ -118,8 +159,8 @@ int main(int argc,char**argv)
      auto expected=I;
      if(inside(n,root)){expected[0]=std::cos(theta);expected[1]=std::sin(theta);expected[4]=-std::sin(theta);expected[5]=std::cos(theta);}
      auto q=xform(n,world[n]);std::copy(q.begin(),q.end(),expected.begin()+12);
-     Need(close(pose[id],expected),"Actual Ozz branch matrix != independent analytical oracle");
-     if(!inside(n,root))Need(pose[id]==neutral[id],"Unrelated branch Ozz matrix not exact neutral");
+     NeedMatrix(close(pose[id],expected),"Actual Ozz branch matrix != independent analytical oracle",*clip,root,t,n,id,pose[id],expected,theta);
+     if(!inside(n,root))NeedMatrix(pose[id]==neutral[id],"Unrelated branch Ozz matrix not exact neutral",*clip,root,t,n,id,pose[id],neutral[id],theta);
     }
     unsigned moved=0;
     for(std::size_t i=0;i<v.size();++i){
