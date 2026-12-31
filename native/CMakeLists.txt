@@ -440,6 +440,7 @@ add_library(fate_native_authoring STATIC
     src/native_reviewed_move_motion.cpp
     src/native_reviewed_base_color.cpp
     src/native_primary_character_revision.cpp
+    src/native_eye_gaze_preview.cpp
     src/native_asset_inspection.cpp
     src/native_asset_readiness.cpp
 )
@@ -555,6 +556,12 @@ add_test(NAME fate_native_character_identity COMMAND fate_native_character_ident
 add_executable(fate_native_character_bodyfit_test tests/native_character_bodyfit_test.cpp)
 target_link_libraries(fate_native_character_bodyfit_test PRIVATE fate_native_project)
 add_test(NAME fate_native_character_bodyfit COMMAND fate_native_character_bodyfit_test)
+
+# Unsigned explicit artist gaze math, separate from runtime animation.
+add_executable(fate_native_eye_gaze_preview_test tests/native_eye_gaze_preview_test.cpp)
+target_include_directories(fate_native_eye_gaze_preview_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+target_link_libraries(fate_native_eye_gaze_preview_test PRIVATE fate_native_authoring)
+add_test(NAME fate_native_eye_gaze_preview COMMAND fate_native_eye_gaze_preview_test)
 # Versioned review-only sewn companion policy. Does not enable runtime loader.
 add_executable(fate_native_sewn_identity_review_test
     tests/native_sewn_identity_review_test.cpp src/native_sewn_identity_review.cpp)
