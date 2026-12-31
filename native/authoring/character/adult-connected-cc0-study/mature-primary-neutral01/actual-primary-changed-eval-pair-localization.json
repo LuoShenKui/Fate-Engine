@@ -1,0 +1,70 @@
+{
+  "kind": "actual_mature_primary01_changed_eval_pair_localization",
+  "source_sha256": "45d599ccadf8e7bce2db2123f5e64bbd552667920980c184b3d3f966fb0a99a9",
+  "source_receipt_sha256": "c9ebfa5b03b7ddae10e298c6aaf48f0667cf50367bebceb96a1003654d3f9dcd",
+  "source_unchanged": true,
+  "actual_source_face_to_subsurf_child_ownership_verified": true,
+  "prior_raw_BVH_pair_count": 83,
+  "candidate_raw_BVH_pair_count": 83,
+  "new_pairs": [
+    [
+      {
+        "actual_evaluated_fan_triangle": 10852,
+        "source_polygon": 1356,
+        "source_polygon_vertices": [
+          1376,
+          1476,
+          1398,
+          1387
+        ],
+        "source_anatomical_region": [
+          "Ocular_R"
+        ],
+        "before_world_centroid": [
+          -0.028047390282154083,
+          -0.10388141870498657,
+          1.529820442199707
+        ],
+        "after_world_centroid": [
+          -0.03201279789209366,
+          -0.10475802421569824,
+          1.5257110595703125
+        ],
+        "max_actual_evaluated_vertex_delta_m": 0.005854011357569732
+      },
+      {
+        "actual_evaluated_fan_triangle": 10970,
+        "source_polygon": 1371,
+        "source_polygon_vertices": [
+          1396,
+          1385,
+          1386,
+          1397
+        ],
+        "source_anatomical_region": [
+          "Ocular_R"
+        ],
+        "before_world_centroid": [
+          -0.027995586395263672,
+          -0.10386453568935394,
+          1.5299432277679443
+        ],
+        "after_world_centroid": [
+          -0.031950630247592926,
+          -0.10474197566509247,
+          1.5259103775024414
+        ],
+        "max_actual_evaluated_vertex_delta_m": 0.005901389382423772
+      }
+    ]
+  ],
+  "removed_pair_ids": [
+    [
+      10853,
+      10892
+    ]
+  ],
+  "strict_contact_accepted": false,
+  "art_accepted": false,
+  "runtime_accepted": false
+}
