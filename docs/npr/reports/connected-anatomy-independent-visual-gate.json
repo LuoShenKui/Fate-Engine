@@ -1,0 +1,304 @@
+{
+  "schema": "fate.qa.connected-anatomy-visual-review.v1",
+  "actual_current_fate_neutral_source_sha256": "1c2b5f44817e8aebbd7a61fcc8e703f4334b27245ce295cf5bf774c3700fd206",
+  "actual_private_neutral_receipt_sha256": "267ae84fb33dc63ab2806681cfd613040bce15f2a7197fde626285b57ae63836",
+  "actual_neutral_frames": [
+    {
+      "variant": "head-only",
+      "view": "front",
+      "sha256": "10f42eb9cac2d7b40e3bdda15ce874574bb8bb11075ae0e70e5c1a2f59ef4c62",
+      "resolution": [
+        720,
+        720
+      ],
+      "camera": {
+        "name": "FATE_ART_CAMERA_FRONT",
+        "matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.6292068494294654e-07,
+            -1.0,
+            -1.4235005378723145
+          ],
+          [
+            0.0,
+            1.0,
+            -1.6292068494294654e-07,
+            1.5520000457763672
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.43290016055107117,
+        "clip_start": 0.004999999888241291,
+        "clip_end": 100.0
+      }
+    },
+    {
+      "variant": "head-only",
+      "view": "quarter",
+      "sha256": "208390e23dfea8c10d982beab2ca1cad7ab5614b4422bff2591b62cbbe10c1f4",
+      "resolution": [
+        720,
+        720
+      ],
+      "camera": {
+        "name": "FATE_ART_CAMERA_QUARTER",
+        "matrix": [
+          [
+            0.7071068286895752,
+            -7.450235983696984e-08,
+            0.7071067690849304,
+            0.9927783012390137
+          ],
+          [
+            0.7071067690849304,
+            -1.3631958495352592e-07,
+            -0.7071068286895752,
+            -1.0122783184051514
+          ],
+          [
+            1.490736281084537e-07,
+            1.0,
+            -4.371138828673793e-08,
+            1.5520000457763672
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.43290016055107117,
+        "clip_start": 0.004999999888241291,
+        "clip_end": 100.0
+      }
+    },
+    {
+      "variant": "head-only",
+      "view": "profile",
+      "sha256": "dee7345d9838fe250a4031edb66c47b2cf8982cc710ca758fc2fbe0b6a1fb19a",
+      "resolution": [
+        720,
+        720
+      ],
+      "camera": {
+        "name": "FATE_ART_CAMERA_PROFILE",
+        "matrix": [
+          [
+            -1.6292068494294654e-07,
+            1.6292069915380125e-07,
+            1.0,
+            1.4040005207061768
+          ],
+          [
+            1.0,
+            -1.192092469182171e-07,
+            1.6292069915380125e-07,
+            -0.019500000402331352
+          ],
+          [
+            1.1920927533992653e-07,
+            1.0,
+            -1.6292068494294654e-07,
+            1.5520000457763672
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.43290016055107117,
+        "clip_start": 0.004999999888241291,
+        "clip_end": 100.0
+      }
+    },
+    {
+      "variant": "head-plus-hair",
+      "view": "front",
+      "sha256": "041732865f625074f05908cf6d025cd39aeba614a4e8c5ce615c6641063f6f89",
+      "resolution": [
+        720,
+        720
+      ],
+      "camera": {
+        "name": "FATE_ART_CAMERA_FRONT",
+        "matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.6292068494294654e-07,
+            -1.0,
+            -1.4235005378723145
+          ],
+          [
+            0.0,
+            1.0,
+            -1.6292068494294654e-07,
+            1.5520000457763672
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.43290016055107117,
+        "clip_start": 0.004999999888241291,
+        "clip_end": 100.0
+      }
+    },
+    {
+      "variant": "head-plus-hair",
+      "view": "quarter",
+      "sha256": "072199d06b3fe9b7c134df7b4e25853b7dd4e233f7d075a59cf6fd066f698579",
+      "resolution": [
+        720,
+        720
+      ],
+      "camera": {
+        "name": "FATE_ART_CAMERA_QUARTER",
+        "matrix": [
+          [
+            0.7071068286895752,
+            -7.450235983696984e-08,
+            0.7071067690849304,
+            0.9927783012390137
+          ],
+          [
+            0.7071067690849304,
+            -1.3631958495352592e-07,
+            -0.7071068286895752,
+            -1.0122783184051514
+          ],
+          [
+            1.490736281084537e-07,
+            1.0,
+            -4.371138828673793e-08,
+            1.5520000457763672
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.43290016055107117,
+        "clip_start": 0.004999999888241291,
+        "clip_end": 100.0
+      }
+    },
+    {
+      "variant": "head-plus-hair",
+      "view": "profile",
+      "sha256": "2948cd6365d0662aa3ed2a3d89f1bcfcb2dc5b5b3351dcced78067bb600b46aa",
+      "resolution": [
+        720,
+        720
+      ],
+      "camera": {
+        "name": "FATE_ART_CAMERA_PROFILE",
+        "matrix": [
+          [
+            -1.6292068494294654e-07,
+            1.6292069915380125e-07,
+            1.0,
+            1.4040005207061768
+          ],
+          [
+            1.0,
+            -1.192092469182171e-07,
+            1.6292069915380125e-07,
+            -0.019500000402331352
+          ],
+          [
+            1.1920927533992653e-07,
+            1.0,
+            -1.6292068494294654e-07,
+            1.5520000457763672
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.43290016055107117,
+        "clip_start": 0.004999999888241291,
+        "clip_end": 100.0
+      }
+    }
+  ],
+  "actual_head_only_and_head_hair_review": "stop: disconnected eye/orbit and jaw/neck form, cap/panel hair; not attractive coherent adult anime character",
+  "actual_rear_or_shoulders_currently_captured": false,
+  "licensed_professional_benchmark": {
+    "publisher": "Blender Studio and community contributors",
+    "license": "CC0",
+    "official_info_url": "https://www.blender.org/download/demo-files/",
+    "official_exact_release_url": "https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip",
+    "bundle_sha256": "811f43accbb31a88266d932f8f5563b2d13586fca0ba2693aad1f5fe582b3515",
+    "bundle_bytes": 50643039,
+    "blend_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+    "official_reference_thumbnail_sha256": {
+      "realistic_head_anim.png": "36a3f33a554ab4b934a6eb7b96012e3e73256678c35bd0eedbb202f76afa1f52",
+      "stylized_head.png": "ca88ee174b22a2d433fbcf4e7b0149a2fbeffdf205339a82d67c8d5bf8e1ab65",
+      "planar_head.png": "ceab67bb869aca51ddc47934108ce4a862891aa231f1b507420ccbef8d230afd"
+    },
+    "scope": "reference-only anatomy and topology benchmark, not Fate-owned original identity or visual target; thumbnail not matched actual render"
+  },
+  "local_archive_inventory": [
+    {
+      "name": "Fate-reference-registration-actual-original-neutral-proof.tgz",
+      "sha256": "331bf7cbedda2a4c713cbf2b6024bccb70ecd46432b1da067ae0993bb1ba2880",
+      "size_bytes": 129515,
+      "public_repo_safe": true,
+      "scope": "local exact archive only, no new Library save claimed"
+    },
+    {
+      "name": "Fate-reference-registration-source-checkpoint-pending-actual-render.tgz",
+      "sha256": "ecc40da1bc9ef3123effbc3f0641ca643961dc4a4545db4f125e70b9636beec5",
+      "size_bytes": 127405,
+      "public_repo_safe": true,
+      "scope": "local exact archive only, no new Library save claimed"
+    },
+    {
+      "name": "Fate-primary-artist-workfile-actual-source-and-cold-proof.tgz",
+      "sha256": "986eb562c822f352e63230be4a8183a2d216e2d66f33b4a8e20336551644b426",
+      "size_bytes": 127828,
+      "public_repo_safe": true,
+      "scope": "local exact archive only, no new Library save claimed"
+    },
+    {
+      "name": "PRIVATE-Fate-primary-manual-artist-workfile-relocated-tested.tgz",
+      "sha256": "585da33685a0c1b08f2eb6acc0e011c594cbc3230d5ee8349b1f75666911a969",
+      "size_bytes": 1692591,
+      "public_repo_safe": false,
+      "scope": "local exact archive only, no new Library save claimed"
+    }
+  ],
+  "persistence_scope": "source/synthetic and sanitized evidence backed by root research branch; exact private workfile local only, previous owner Library upload refused capacity, do not retry/delete; original user reference still owner Library. CC0 source exact public download recoverable; private source not included in report.",
+  "actual_connected_professional_mesh_derivative_review_pending": true,
+  "artist_approved": false,
+  "runtime_accepted": false
+}
