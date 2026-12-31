@@ -1,0 +1,9 @@
+{
+  "initial_authored_projection_failure": "actual artist ribbon projection triangles overlap in their interiors; source not saved; no art handle retune",
+  "structural_correction": "same path, width nodes; monotonic x-aligned vertical sections, keeps analytic artistic design",
+  "serialization_failure": "NumPy int64 not JSON serializable after exact corrected source save; serializer-only repeat, no geometry changes",
+  "first_corrected_saved_source_sha256": "55d6a8e6a2e061e69c4c5916c7def5e6211106454d34bb2e34b830f24e36888a",
+  "first_actual_render_failure": "this Blender CPU build lacks OpenImageDenoise; no frames; renderer-only disabled denoise for both unchanged sources",
+  "source_art_accepted": false,
+  "source_native_signed": false
+}

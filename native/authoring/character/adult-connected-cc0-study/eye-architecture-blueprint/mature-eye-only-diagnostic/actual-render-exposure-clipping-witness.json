@@ -1,0 +1,20 @@
+{
+  "fixed_frame_rect_xyxy": [
+    210,
+    150,
+    420,
+    500
+  ],
+  "near_white_rgb_all_channels_ge250_fraction": {
+    "overexposed": {
+      "old-curved-iris": 0.8597414965986394,
+      "new-mature-iris-line-lash": 0.8507074829931973
+    },
+    "corrected_minus3": {
+      "old-curved-iris": 0.00025850340136054423,
+      "new-mature-iris-line-lash": 0.00023129251700680273
+    }
+  },
+  "render_only_correction": true,
+  "not_aesthetic_score": true
+}

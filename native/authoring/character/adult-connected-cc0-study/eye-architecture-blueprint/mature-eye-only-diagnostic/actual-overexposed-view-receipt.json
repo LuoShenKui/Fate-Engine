@@ -1,0 +1,302 @@
+{
+  "kind": "actual-original-eye-layer-matched-true-alpha-diagnostic",
+  "baseline_sha256": "ccc0f79ee19507b04e8d8e15ddf59a32cce99e9ff0cbb5f170d9c72ee6289da7",
+  "candidate_sha256": "26013f41f64dfbc15721b3b478ce5dea8030581b9e5a1ce63a29ab756f2e3f83",
+  "both_sources_unchanged": true,
+  "exact_prior_camera_match_all_four": true,
+  "both_actual_sources_same_camera_and_lights": true,
+  "source_skin_unchanged": true,
+  "renderer": "Blender Cycles CPU 8 samples, denoise unavailable, actual source material graphs and alpha; transient same neutral clay skin and lighting, not native Fate/MToon",
+  "actual_frames": [
+    {
+      "variant": "old-curved-iris",
+      "view": "front",
+      "frame_sha256": "6f47d793aaecc7417f51c1e9f7c1308f0f2017da16ed5de9f1be511c2dd610e8",
+      "camera_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          -1.0,
+          -1.38606595993042
+        ],
+        [
+          0.0,
+          1.0,
+          -1.6292068494294654e-07,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "resolution": [
+        640,
+        640
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "variant": "old-curved-iris",
+      "view": "quarter",
+      "frame_sha256": "2ef180809f8d58267960dfeaf1037ac3240d28e62b7f5c90df8b7ad979cc1ae1",
+      "camera_matrix": [
+        [
+          0.7071067690849304,
+          -2.4158891775982738e-08,
+          0.7071067690849304,
+          0.919238805770874
+        ],
+        [
+          0.7071067690849304,
+          -8.597613287975037e-08,
+          -0.7071067690849304,
+          -1.0053048133850098
+        ],
+        [
+          7.787722466900959e-08,
+          1.0,
+          -4.371138828673793e-08,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "resolution": [
+        640,
+        640
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "variant": "old-curved-iris",
+      "view": "profile",
+      "frame_sha256": "7c0bcc19e6c87212e660b45ca1ff9344ac8c7c6f2337974ec5fb70bc88b6fb4e",
+      "camera_matrix": [
+        [
+          -4.371138828673793e-08,
+          4.371138828673793e-08,
+          1.0,
+          1.2999999523162842
+        ],
+        [
+          1.0,
+          1.910685676922942e-15,
+          4.371138828673793e-08,
+          -0.08606599271297455
+        ],
+        [
+          0.0,
+          1.0,
+          -4.371138828673793e-08,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "resolution": [
+        640,
+        640
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "variant": "old-curved-iris",
+      "view": "close",
+      "frame_sha256": "82403e6cd41e0510354d8338dc9433e7e405659c0a5f13e9f7524b4b36f0113c",
+      "camera_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          -1.0,
+          -1.38606595993042
+        ],
+        [
+          0.0,
+          1.0,
+          -1.6292068494294654e-07,
+          1.5299999713897705
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "resolution": [
+        768,
+        512
+      ],
+      "ortho_scale": 0.13500000536441803
+    },
+    {
+      "variant": "new-mature-iris-line-lash",
+      "view": "front",
+      "frame_sha256": "2323e2f37d5433fe7a66eaec0fac8b3495cf38698968966dd1de9bd6ae6321d0",
+      "camera_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          -1.0,
+          -1.38606595993042
+        ],
+        [
+          0.0,
+          1.0,
+          -1.6292068494294654e-07,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "resolution": [
+        640,
+        640
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "variant": "new-mature-iris-line-lash",
+      "view": "quarter",
+      "frame_sha256": "a30c519d2f51ff6f6d65f36dc9b7042a94f03bec8d1bee543fa52dba8c8c28b5",
+      "camera_matrix": [
+        [
+          0.7071067690849304,
+          -2.4158891775982738e-08,
+          0.7071067690849304,
+          0.919238805770874
+        ],
+        [
+          0.7071067690849304,
+          -8.597613287975037e-08,
+          -0.7071067690849304,
+          -1.0053048133850098
+        ],
+        [
+          7.787722466900959e-08,
+          1.0,
+          -4.371138828673793e-08,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "resolution": [
+        640,
+        640
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "variant": "new-mature-iris-line-lash",
+      "view": "profile",
+      "frame_sha256": "baef97e609a32e22a1725b1d3495f99984d4df347b92c05f9a2c50266741d66e",
+      "camera_matrix": [
+        [
+          -4.371138828673793e-08,
+          4.371138828673793e-08,
+          1.0,
+          1.2999999523162842
+        ],
+        [
+          1.0,
+          1.910685676922942e-15,
+          4.371138828673793e-08,
+          -0.08606599271297455
+        ],
+        [
+          0.0,
+          1.0,
+          -4.371138828673793e-08,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "resolution": [
+        640,
+        640
+      ],
+      "ortho_scale": 0.3993610739707947
+    },
+    {
+      "variant": "new-mature-iris-line-lash",
+      "view": "close",
+      "frame_sha256": "5d624b3639533e8bed16ca1ed62426455722c9f96ec2fc8e5dd9877c3e789a8c",
+      "camera_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          -1.0,
+          -1.38606595993042
+        ],
+        [
+          0.0,
+          1.0,
+          -1.6292068494294654e-07,
+          1.5299999713897705
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "resolution": [
+        768,
+        512
+      ],
+      "ortho_scale": 0.13500000536441803
+    }
+  ],
+  "art_accepted": false,
+  "native_signed": false
+}
