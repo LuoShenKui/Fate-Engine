@@ -2,7 +2,7 @@
 No resnap, guide generation, closed loft admission, rig, signing or art approval.
 """
 bl_info={"name":"Fate Selected Hair Root Witness (draft)","author":"Fate Engine","version":(0,1,0),"blender":(4,3,0),"location":"View3D > Fate Hair","category":"Object"}
-import bpy,math,json
+import bpy,math,json,os
 from pathlib import Path
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -18,6 +18,63 @@ BARY_INTERIOR_MIN=1e-5
 # Existing canonical nearest_root uses the same 0.25 mm competition band.
 # Selecting a triangle does not widen it or exempt a subsequent scalp contact.
 ROOT_COMPETITION_M=.00025
+MAX_WITNESS_BYTES=65536
+BLENDER_CURSOR_FLOAT_MAX=3.4e38
+
+def finite_number(value):
+    if type(value) not in (int,float):return False
+    try:return math.isfinite(value)
+    except (OverflowError,ValueError,TypeError):return False
+
+def finite_cursor(values):
+    return isinstance(values,(list,tuple,Vector)) and len(values)==3 and all(finite_number(x) and abs(x)<=BLENDER_CURSOR_FLOAT_MAX for x in values)
+
+def encode_witness(record):
+    """Exact common UTF-8/pretty JSON format and byte limit for persistence."""
+    try:raw=(json.dumps(record,sort_keys=True,indent=2,allow_nan=False)+"\n").encode("utf-8")
+    except (ValueError,TypeError,OverflowError,RecursionError) as exc:
+        raise ValueError("Malformed/nonfinite selected root witness JSON") from exc
+    require(len(raw)<=MAX_WITNESS_BYTES,"Selected root witness exceeds 65536 serialized bytes; no output written")
+    return raw
+
+def write_witness(path,record):
+    # Every byte is known and really reviewable before exclusive creation.
+    # I/O failure cleanup removes only the file created by this operation.
+    raw=encode_witness(record);p=Path(path)
+    require(p.suffix==".json" and p.parent.is_dir(),"Choose new JSON path in existing folder")
+    created=None
+    try:
+        with p.open("xb") as f:
+            created=os.fstat(f.fileno())
+            if f.write(raw)!=len(raw):raise OSError("Incomplete selected root witness write")
+            f.flush();os.fsync(f.fileno())
+    except OSError:
+        if created is not None:
+            try:
+                current=p.stat(follow_symlinks=False)
+                if (current.st_dev,current.st_ino)==(created.st_dev,created.st_ino):p.unlink()
+            except OSError:pass
+        raise
+
+def _parse_int(token):
+    # Valid witness indices are small. Refuse unrepresentable numeric tokens
+    # before math.isfinite can overflow on arbitrary Python integers.
+    require(len(token.lstrip("-"))<=308,"Nonfinite or oversized numeric token in selected root witness")
+    v=int(token);require(finite_number(v),"Nonfinite or oversized numeric token in selected root witness");return v
+
+def _parse_float(token):
+    v=float(token);require(finite_number(v),"Nonfinite numeric token in selected root witness");return v
+
+def _parse_constant(token):
+    raise ValueError("Nonfinite numeric token in selected root witness")
+
+def read_witness(path):
+    p=Path(path)
+    require(p.suffix==".json" and p.is_file(),"Choose bounded explicit local root witness JSON")
+    with p.open("rb") as f:raw=f.read(MAX_WITNESS_BYTES+1)
+    require(0<len(raw)<=MAX_WITNESS_BYTES,"Selected root witness exceeds 65536 serialized bytes or is empty")
+    try:return json.loads(raw.decode("utf-8"),parse_int=_parse_int,parse_float=_parse_float,parse_constant=_parse_constant)
+    except (UnicodeError,OverflowError,RecursionError) as exc:raise ValueError("Malformed/nonfinite selected root witness JSON") from exc
 
 def scalp_snapshot(scalp):
     require(scalp and scalp.mode=="OBJECT" and not scalp.library and not scalp.data.library,"Select local static neutral scalp in Object Mode")
@@ -64,7 +121,7 @@ def capture(scene,guide,face_index,cursor_world):
     require(scalp and guide and scalp!=guide and scalp.type=="MESH","Choose distinct explicit scalp and tagged root guide")
     require(scalp.name in scene.objects and scene.objects[scalp.name]==scalp and guide.name in scene.objects and scene.objects[guide.name]==guide,"Both sources must belong to current artist scene")
     require(guide.mode=="OBJECT" and not guide.library and not guide.data.library,"Root guide must be local Object Mode source")
-    require(isinstance(cursor_world,(list,tuple,Vector)) and len(cursor_world)==3 and hp.finite(cursor_world),"Explicit finite 3D cursor point required")
+    require(finite_cursor(cursor_world),"Explicit finite representable 3D cursor point required")
     v,t,scalp_hash,topology_hash=scalp_snapshot(scalp)
     guide_rec,rows,centers,normals,tan,_=vol.lock_source(guide);guide_hash=digest(guide_rec)
     tol=float(scene.fate_hair_root_tolerance);require(.001<=tol<=.008,"Root tolerance must remain canonical 1–8 mm")
@@ -90,10 +147,11 @@ def capture(scene,guide,face_index,cursor_world):
             "selected_root_witness_pass":True,"nonroot_scalp_contact_reviewed":False,"closed_loft_reviewed":False,"art_accepted":False,"rig_accepted":False,"native_signed":False}
 
 def review(scene,guide,record):
+    encode_witness(record) # reject even compact/in-memory records that cannot be safely captured
     require(isinstance(record,dict) and record.get("kind")==KIND and type(record.get("version"))==int and record["version"]==1,"Unsupported selected root witness")
     try:
         face=record["selected_triangle"]["polygon_index"];cursor=record["explicit_cursor_world_m"];old_scalp=record["scalp"];old_guide=record["guide"]
-        require(isinstance(old_scalp,dict) and isinstance(old_guide,dict) and isinstance(cursor,list) and len(cursor)==3 and all(type(x)in (float,int) and math.isfinite(x)for x in cursor) and type(face)==int,"Malformed selected root witness")
+        require(isinstance(old_scalp,dict) and isinstance(old_guide,dict) and isinstance(cursor,list) and finite_cursor(cursor) and type(face)==int,"Malformed selected root witness")
         scalp=scene.fate_hair_scalp
         require(scalp and guide and scalp.name==old_scalp["name"] and guide.name==old_guide["name"],"Stale or mismatched explicit root source names")
         _,_,world_hash,topo_hash=scalp_snapshot(scalp)
@@ -101,7 +159,7 @@ def review(scene,guide,record):
         require(world_hash==old_scalp["world_geometry_sha256"] and topo_hash==old_scalp["raw_topology_sha256"],"Stale selected scalp geometry/transform/topology")
         require(guide_hash==old_guide["exact_source_sha256"],"Stale selected root guide")
         require(float(scene.fate_hair_root_tolerance)==record["root_tolerance_m"],"Stale selected root tolerance")
-    except (KeyError,TypeError) as exc:raise ValueError("Malformed selected root witness") from exc
+    except (KeyError,TypeError,OverflowError) as exc:raise ValueError("Malformed selected root witness") from exc
     derived=capture(scene,guide,face,cursor)
     # No current cursor or nearest-triangle reassignment: validate the exact
     # recorded explicit choice, with every witness field independently rederived.
@@ -120,8 +178,7 @@ class FATEROOT_OT_capture(bpy.types.Operator):
     def execute(self,context):
         try:
             rec=selected_capture(context);p=Path(bpy.path.abspath(self.filepath))
-            require(p.suffix==".json" and p.parent.is_dir(),"Choose new JSON path in existing folder")
-            with p.open("x",encoding="utf-8")as f:json.dump(rec,f,sort_keys=True,indent=2,allow_nan=False);f.write("\n")
+            write_witness(p,rec)
             self.report({"INFO"},"Selected root captured. Non-root contacts and full loft NOT reviewed.");return {"FINISHED"}
         except (ValueError,OSError) as exc:self.report({"ERROR"},str(exc));return {"CANCELLED"}
 
@@ -132,8 +189,7 @@ class FATEROOT_OT_review(bpy.types.Operator):
     def execute(self,context):
         try:
             p=Path(bpy.path.abspath(self.filepath))
-            require(p.suffix==".json" and p.is_file() and p.stat().st_size<=65536,"Choose bounded explicit local root witness JSON")
-            rec=json.loads(p.read_text(encoding="utf-8"));r=review(context.scene,context.scene.fate_hair_root_guide,rec)
+            rec=read_witness(p);r=review(context.scene,context.scene.fate_hair_root_guide,rec)
             self.report({"INFO"},f"Exact root witness {r['root_center_anchor_distance_m']*1000:.2f}mm; full loft/non-root NOT reviewed");return {"FINISHED"}
         except (ValueError,OSError) as exc:self.report({"ERROR"},str(exc));return {"CANCELLED"}
 

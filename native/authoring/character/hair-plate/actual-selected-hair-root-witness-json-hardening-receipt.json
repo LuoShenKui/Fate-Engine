@@ -1,0 +1,290 @@
+{
+  "actual_cold_exit": 0,
+  "actual_cold_log_sha256": "179976e8b531e4f2f3f2809ca1635041030eb6a72ebddb92adceba3b433034c9",
+  "actual_cold_receipt_sha256": "c0cfcd9bb4d83cbe8c7635a8695fd69c5a68d94ce371c950df04a024bef2f6f6",
+  "actual_create_exit": 0,
+  "actual_create_log_sha256": "78f520667fe9cc8334ddc0b55c776184803664d277d0cd9cb3702b3541b17a70",
+  "actual_create_receipt_sha256": "6be66306295133bd2ff7041efa82b844a8de3fcf4ad3a67018642003c9fcae01",
+  "actual_malformed_huge_input_sha256": "8f4c700269910015e38a970b3e067016191b72123b1b7f0094f303ab4c0b2b4c",
+  "actual_overbudget_read_input_sha256": "76c002eec0c9da854ca2ee5dae9fb0069a622274b6638ab712fcb70384304899",
+  "actual_source_module_sha256": "5547fb19818844a564564af2188259163af48b23f8c76f79625744a8cce9ea37",
+  "actual_test_sha256": "0759b32ad3f7eed4577822c551d55d3d737af63e09141cfc78904fc21c3b3e3b",
+  "art_accepted": false,
+  "canonical_closed_volume_lock_sha256": "fdb7adba152a557c5417c90fd880548d0d618804c04d64331ab21613cd8dfcb8",
+  "canonical_hair_plate_sha256": "66f591ca64521a979fc2bfc8c5c57a9e7e867adc95abffaaffcbcf1fcaa0ece6",
+  "canonical_root_and_nonroot_gates_unchanged": true,
+  "cold": {
+    "art_accepted": false,
+    "blend_sha256": "bfa6ff180e454a75fe4cd31617a05db37cf45e015eb22bb94ed24f78e6a59780",
+    "create_receipt_sha256": "6be66306295133bd2ff7041efa82b844a8de3fcf4ad3a67018642003c9fcae01",
+    "exact_review_replayed": true,
+    "kind": "actual_blender_selected_hair_root_witness_cold",
+    "native_signed": false,
+    "source_and_witness_unchanged": true
+  },
+  "create": {
+    "actual_capture_review_operators": true,
+    "art_accepted": false,
+    "blend_sha256": "bfa6ff180e454a75fe4cd31617a05db37cf45e015eb22bb94ed24f78e6a59780",
+    "canonical_nonroot_rejection_unchanged": true,
+    "created_geometry": false,
+    "durable_json_byte_limit_hardening": {
+      "actual_center_competitive_triangles": 14458,
+      "actual_root_competitive_triangles": 14900,
+      "actual_scalp_triangles": 16928,
+      "actual_scalp_vertices": 8649,
+      "canonical_root_pass_before_size_gate": true,
+      "output_exists": false,
+      "serialized_utf8_bytes": 306288
+    },
+    "kind": "actual_blender_selected_hair_root_witness_create",
+    "native_signed": false,
+    "negative_cases": [
+      {
+        "case": "existing JSON no overwrite",
+        "reason": "Actual existing output refused; exact prior receipt bytes unchanged",
+        "refused": true
+      },
+      {
+        "case": "ambiguous selected faces",
+        "reason": "Select exactly one visible scalp face explicitly",
+        "refused": true
+      },
+      {
+        "case": "no selected face",
+        "reason": "Select exactly one visible scalp face explicitly",
+        "refused": true
+      },
+      {
+        "case": "different triangle outside explicit cursor",
+        "reason": "3D cursor must be strictly inside the explicitly selected scalp triangle, not on edge/outside",
+        "refused": true
+      },
+      {
+        "case": "cursor on triangle diagonal",
+        "reason": "3D cursor must be strictly inside the explicitly selected scalp triangle, not on edge/outside",
+        "refused": true
+      },
+      {
+        "case": "cursor away from triangle plane",
+        "reason": "3D cursor is not on the explicitly selected scalp triangle plane",
+        "refused": true
+      },
+      {
+        "case": "explicit far same triangle anchor",
+        "reason": "Explicit barycentric anchor lies outside the existing root-center tolerance",
+        "refused": true
+      },
+      {
+        "case": "wrong triangle not root competition",
+        "reason": "Selected scalp triangle is not an actual root-center nearest competitor; no automatic reassignment",
+        "refused": true
+      },
+      {
+        "case": "unavailable face id",
+        "reason": "Selected scalp face index invalid",
+        "refused": true
+      },
+      {
+        "case": "no guessed n-gon diagonal",
+        "reason": "Selected scalp face must already be a triangle",
+        "refused": true
+      },
+      {
+        "case": "stale scalp transform",
+        "reason": "Stale selected scalp geometry/transform/topology",
+        "refused": true
+      },
+      {
+        "case": "stale raw scalp topology",
+        "reason": "Stale selected scalp geometry/transform/topology",
+        "refused": true
+      },
+      {
+        "case": "stale guide source",
+        "reason": "Stale selected root guide",
+        "refused": true
+      },
+      {
+        "case": "stale tolerance",
+        "reason": "Stale selected root tolerance",
+        "refused": true
+      },
+      {
+        "case": "tampered normalized barycentric",
+        "reason": "Selected root witness fields or barycentric/world anchor are stale/tampered",
+        "refused": true
+      },
+      {
+        "case": "tampered world anchor",
+        "reason": "Selected root witness fields or barycentric/world anchor are stale/tampered",
+        "refused": true
+      },
+      {
+        "case": "canonical root gap still enforced",
+        "reason": "Declared root ring is not within the neutral scalp tolerance",
+        "refused": true
+      },
+      {
+        "case": "canonical nonroot scalp rejection remains",
+        "reason": "Non-root lock intersects neutral scalp",
+        "refused": true
+      },
+      {
+        "case": "actual huge decoded integer JSON",
+        "reason": "Error: Nonfinite or oversized numeric token in selected root witness\n",
+        "refused": true
+      },
+      {
+        "case": "direct huge integer cursor record",
+        "reason": "Malformed selected root witness",
+        "refused": true
+      },
+      {
+        "case": "finite but unrepresentable Blender cursor",
+        "reason": "Malformed selected root witness",
+        "refused": true
+      },
+      {
+        "case": "actual nonfinite JSON token",
+        "reason": "Error: Nonfinite numeric token in selected root witness\n",
+        "refused": true
+      },
+      {
+        "case": "actual over-budget read",
+        "reason": "Error: Selected root witness exceeds 65536 serialized bytes or is empty\n",
+        "refused": true
+      },
+      {
+        "case": "actual dense scalp over-budget capture",
+        "reason": "Error: Selected root witness exceeds 65536 serialized bytes; no output written\n",
+        "refused": true
+      },
+      {
+        "case": "actual dense in-memory review exceeds same serialized limit",
+        "reason": "Selected root witness exceeds 65536 serialized bytes; no output written",
+        "refused": true
+      }
+    ],
+    "normal_utf8_capture_review_exact": true,
+    "proof": {
+      "actual_center_competitive_triangle_ids": [
+        0
+      ],
+      "art_accepted": false,
+      "barycentric_weights": [
+        0.42500003958120663,
+        0.12499996507540592,
+        0.44999999534338747
+      ],
+      "canonical_competitive_triangle_ids": [
+        0
+      ],
+      "canonical_root_max_gap_m": 0.0010000000474974513,
+      "closed_loft_reviewed": false,
+      "cursor_plane_signed_gap_m": 4.999999873689376e-05,
+      "explicit_cursor_world_m": [
+        0.014999999664723873,
+        -0.009999999776482582,
+        4.999999873689376e-05
+      ],
+      "guide": {
+        "exact_source_sha256": "851743449dc8fd3939ae8add026d159ba209f864d183b955fbf4f04eb381af4c",
+        "name": "SyntheticExplicitArtistWire",
+        "root_center_world_m": [
+          0.015000000596046448,
+          -0.009999999776482582,
+          0.0010000000474974513
+        ],
+        "root_ring_vertex_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "root_tangent_world": [
+          0.11664239317178726,
+          0.058321140706539154,
+          0.9914600849151611
+        ],
+        "root_world_rows_sha256": "8da1eadabdc70a4c4ea997ed10eeb69f4751e2a9e254a94c389b3bdec907ec8e"
+      },
+      "kind": "fate.artist.selected_hair_root_witness.v1",
+      "native_signed": false,
+      "nonroot_scalp_contact_reviewed": false,
+      "reconstructed_anchor_world_m": [
+        0.014999989420175552,
+        -0.010000001639127731,
+        0.0
+      ],
+      "rig_accepted": false,
+      "root_center_anchor_distance_m": 0.0010000000556452235,
+      "root_tolerance_m": 0.004000000189989805,
+      "scalp": {
+        "matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "name": "SyntheticExplicitTriScalp",
+        "raw_topology_sha256": "dca57bb9d70717204945ff276522cf704695f9af7642b3e1a3c4cb3ab27c9ad2",
+        "world_geometry_sha256": "f752cb93e0845c77e86bd2ac0e7c75a46b2b7301f6a717f6c95fcd9d158cc80c"
+      },
+      "selected_root_witness_pass": true,
+      "selected_triangle": {
+        "actual_loop_triangle_index": 0,
+        "corner_world_rows_sha256": "2c886225cddb5ea1aa3bc406bf60a196ee8616c869af98015a9fbf07bed2142c",
+        "ordered_corner_vertex_ids": [
+          0,
+          1,
+          2
+        ],
+        "outward_normal_world": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "polygon_index": 0
+      },
+      "version": 1
+    },
+    "source_signature": "533e8a357f404a1b1720e684d6c1e096bb842ff4c5281a5aebc354c742fda6fd",
+    "source_unchanged": true,
+    "witness_sha256": "b6e4b287457ecd900983795903cc3d1040023270da41ec10f5266636ff4c4da0"
+  },
+  "dense_over_budget_output_absent": true,
+  "kind": "actual_selected_hair_root_witness_json_hardening",
+  "native_signed": false,
+  "new_normal_witness_sha256": "b6e4b287457ecd900983795903cc3d1040023270da41ec10f5266636ff4c4da0",
+  "normal_exact_bytes_unchanged": true,
+  "prior_18_negative_cases_retained": true,
+  "prior_normal_witness_sha256": "b6e4b287457ecd900983795903cc3d1040023270da41ec10f5266636ff4c4da0",
+  "shared_limit_bytes": 65536,
+  "source_geometry_unchanged": true,
+  "v07_default_unchanged": true
+}

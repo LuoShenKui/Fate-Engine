@@ -81,12 +81,60 @@ if mode=="create":
     require(root_only["selected_root_witness_pass"] and not root_only["nonroot_scalp_contact_reviewed"]);rejects("canonical nonroot scalp rejection remains",lambda:vol.geometry(s,guide),"Non-root lock intersects",rows)
     s.fate_hair_scalp=scalp;bpy.data.objects.remove(blocked,do_unlink=True);bpy.context.view_layer.update()
     require(witness.review(s,guide,proof)==proof and signature(s,scalp,guide)==before)
+    # Durable JSON bound: real malicious serialized inputs, not mocks.
+    # An ordinary witness remains exactly the same UTF-8 pretty bytes.
+    require(receipt.read_bytes()==witness.encode_witness(proof) and witness.read_witness(receipt)==proof)
+    huge=copy.deepcopy(proof);huge["explicit_cursor_world_m"][0]=10**500
+    huge_path=root/"malformed-huge-integer.json";huge_path.write_text(json.dumps(huge),encoding="utf-8")
+    require(huge_path.stat().st_size<witness.MAX_WITNESS_BYTES)
+    op_reject("actual huge decoded integer JSON",lambda:bpy.ops.fate_hair_root.review('EXEC_DEFAULT',filepath=str(huge_path.resolve())),rows)
+    require("numeric token" in rows[-1].get("reason",""),rows[-1])
+    rejects("direct huge integer cursor record",lambda:witness.review(s,guide,huge),"Malformed selected root witness",rows)
+    enormous_float=copy.deepcopy(proof);enormous_float["explicit_cursor_world_m"][0]=1e300
+    rejects("finite but unrepresentable Blender cursor",lambda:witness.review(s,guide,enormous_float),"Malformed selected root witness",rows)
+    nonfinite=copy.deepcopy(proof);nonfinite["explicit_cursor_world_m"][0]=float('nan')
+    nonfinite_path=root/"malformed-nonfinite.json";nonfinite_path.write_text(json.dumps(nonfinite),encoding="utf-8")
+    op_reject("actual nonfinite JSON token",lambda:bpy.ops.fate_hair_root.review('EXEC_DEFAULT',filepath=str(nonfinite_path.resolve())),rows)
+    require("Nonfinite numeric token" in rows[-1].get("reason",""),rows[-1])
+    oversized=root/"oversized-input.json";oversized.write_bytes(b" "*(witness.MAX_WITNESS_BYTES+1))
+    op_reject("actual over-budget read",lambda:bpy.ops.fate_hair_root.review('EXEC_DEFAULT',filepath=str(oversized.resolve())),rows)
+    require("65536" in rows[-1].get("reason",""),rows[-1])
+    require(signature(s,scalp,guide)==before and sha(receipt)==old_sha)
+    # True dense connected planar scalp, not monkeypatch or forged array:
+    # a local fine grid around the explicit root yields thousands of actual
+    # canonical nearest competitor triangles. The surrounding coarse grid
+    # retains one connected planar neutral source and all root guards pass.
+    count=90;cx=.015;cy=-.010;extent=.0007
+    xs=[-.10]+[cx-extent+2*extent*i/count for i in range(count+1)]+[.10]
+    ys=[-.10]+[cy-extent+2*extent*i/count for i in range(count+1)]+[.10]
+    nx=len(xs);dv=[(x,y,0.)for y in ys for x in xs];df=[]
+    for j in range(len(ys)-1):
+        for i in range(len(xs)-1):
+            a=j*nx+i;b=a+1;c=b+nx;d=a+nx;df.extend(((a,b,c),(a,c,d)))
+    dense=mesh("SyntheticDenseConnectedScalp",dv,[],df)
+    chosen=2*((1+count//2)*(nx-1)+(1+count//2))
+    center=sum((Vector(dv[v])for v in df[chosen]),Vector())/3
+    s.fate_hair_scalp=dense;select(dense);s.cursor.location=center
+    for p in dense.data.polygons:p.select=p.index==chosen
+    bpy.context.view_layer.update()
+    dense_record=witness.selected_capture(bpy.context)
+    size=len((json.dumps(dense_record,sort_keys=True,indent=2,allow_nan=False)+"\n").encode("utf-8"))
+    require(size>witness.MAX_WITNESS_BYTES and dense_record["selected_root_witness_pass"],f"Actual dense witness {size} bytes")
+    # Actual capture operator must fail before creating anything; direct
+    # review must also refuse a compressed/in-memory unpersistable record.
+    refused=root/"dense-over-budget-capture.json"
+    op_reject("actual dense scalp over-budget capture",lambda:bpy.ops.fate_hair_root.capture('EXEC_DEFAULT',filepath=str(refused.resolve())),rows)
+    require("65536" in rows[-1].get("reason","") and not refused.exists(),rows[-1])
+    rejects("actual dense in-memory review exceeds same serialized limit",lambda:witness.review(s,guide,dense_record),"65536 serialized bytes",rows)
+    dense_metrics={"actual_scalp_vertices":len(dv),"actual_scalp_triangles":len(df),"actual_root_competitive_triangles":len(dense_record["canonical_competitive_triangle_ids"]),"actual_center_competitive_triangles":len(dense_record["actual_center_competitive_triangle_ids"]),"serialized_utf8_bytes":size,"output_exists":refused.exists(),"canonical_root_pass_before_size_gate":True}
+    s.fate_hair_scalp=scalp;select(scalp);s.cursor.location=cursor;bpy.data.objects.remove(dense,do_unlink=True);bpy.context.view_layer.update()
+    require(witness.review(s,guide,proof)==proof and signature(s,scalp,guide)==before and sha(receipt)==old_sha)
     # Companion lifecycle independent of existing HairPlate/VolumeLock.
     witness.unregister();require(vol.FATELOCK_PT_panel.is_registered and hasattr(bpy.types.Object,"fate_hair_plate"))
     witness.register();s.fate_hair_root_guide=guide;require(witness.review(s,guide,proof)==proof and signature(s,scalp,guide)==before)
     bpy.context.preferences.filepaths.save_version=0;blend=root/"Fate-SelectedHairRoot-synthetic.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend.resolve()),compress=True)
-    report={"kind":"actual_blender_selected_hair_root_witness_create","blend_sha256":sha(blend),"witness_sha256":sha(receipt),"proof":proof,"source_signature":before,"actual_capture_review_operators":True,"source_unchanged":True,"canonical_nonroot_rejection_unchanged":True,"negative_cases":rows,"created_geometry":False,"art_accepted":False,"native_signed":False}
+    report={"kind":"actual_blender_selected_hair_root_witness_create","blend_sha256":sha(blend),"witness_sha256":sha(receipt),"proof":proof,"source_signature":before,"actual_capture_review_operators":True,"source_unchanged":True,"canonical_nonroot_rejection_unchanged":True,"negative_cases":rows,"created_geometry":False,"durable_json_byte_limit_hardening":dense_metrics,"normal_utf8_capture_review_exact":True,"art_accepted":False,"native_signed":False}
     (root/"create-receipt.json").write_text(json.dumps(report,sort_keys=True,indent=2)+"\n");print("Actual selected root witness",len(rows),"negative cases",sha(blend))
 elif mode=="cold":
     blend=root/"Fate-SelectedHairRoot-synthetic.blend";p=root/"selected-root-witness.json";rec=json.loads((root/"create-receipt.json").read_text());before=sha(blend);require(before==rec["blend_sha256"]and sha(p)==rec["witness_sha256"])
