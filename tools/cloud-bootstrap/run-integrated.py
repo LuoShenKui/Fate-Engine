@@ -59,6 +59,17 @@ GROUPS.update({
                        "trigger_zone_editor_test trigger_zone_editor_ui_test", ""),
     "trigger-door-actions": ("vulkan_trigger_door_actions vulkan_trigger_door_action_ui",
                              "trigger_zone_editor_test trigger_zone_editor_ui_test", ""),
+    # This group uses the repository navigation/locked Door+Trigger fixtures
+    # and generates an original short WAV in a disposable test directory.
+    "door-audio": ("door_audio door_audio_asset vulkan_door_audio_asset",
+                   "door_audio_test trigger_zone_test player", ""),
+    # Explicit legacy signed closure/restore compatibility on the repository
+    # navigation fixture, with no new private asset or fixture-lock input.
+    "door-audio-compat": (
+        """package_closure scene_reimport static_placement_bundle doorless_bundle
+        disk_snapshot editor_save vulkan_door_feedback vulkan_two_doors
+        vulkan_cooked_scene_bundle vulkan_doorless_bundle vulkan_scene_viewport vulkan_offscreen""",
+        "room player editor_save_test scene_viewport_test", ""),
     "original-body-diagnostics": ("original_body_v02_endpoints original_body_v03_contact",
                                   "original_body_v02_endpoint_test original_body_v03_contact_test",
                                   "ORIGINAL_BODY_V02_BASELINE_PROJECT ORIGINAL_BODY_V02_DIAGNOSTIC_PROJECT "
