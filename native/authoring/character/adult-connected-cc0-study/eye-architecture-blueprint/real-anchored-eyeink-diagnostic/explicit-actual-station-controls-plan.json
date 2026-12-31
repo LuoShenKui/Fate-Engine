@@ -1,0 +1,1163 @@
+{
+  "kind": "primary02_actual_fixed_source_explicit_artist_station_control_plan_only",
+  "exact_fixed_skin_source_sha256": "50e2dba827b27854ee26c596d7c21e7b17fcd7fe34f193a2c118b065ce332ce3",
+  "exact_actual_source_receipt_sha256": "7b361c9ffb3f81846dbf0263fe9290c7df9a9f7d0c8d8010fb4618ad87080f09",
+  "exact_cold_source_receipt_sha256": "5820ac1496e083fa92626819437ccaae5b144ce51e98b7c532260a7be9bea69c",
+  "private_actual_station_witness_sha256": "87e3b454ecc9d2d97553c3242c072337d09a3aa1630518cec7adb95dedd929e8",
+  "prior_raw_parent_plan_sha256": "d12a3c70e7cf2e31d815f8298464e4eb2f4b559b43985f0b21988a6eb3d86c4c",
+  "same_fixed_actual_skin_no_changes": true,
+  "artist_direction": "crest to temporal, narrow tips, controlled wider mid-upper, no whole-eye/medial seam",
+  "sides": {
+    "L": {
+      "explicit_stations": [
+        {
+          "actual_upper_arc_ordinal": 5,
+          "actual_margin_edge": [
+            9985,
+            30368
+          ],
+          "actual_center_triangle": 79685,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 79413,
+          "actual_far_directed_child_edge": [
+            9951,
+            30300
+          ],
+          "far_triangle_used_for_outer_anchor": false,
+          "outer_taper_near_triangle_exception": true,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              9985,
+              30368
+            ],
+            "actual_fixed_exterior_triangle": 79685,
+            "actual_edge_t": 0.65,
+            "positive_normal_lift_m": 0.00017,
+            "margin_overhang_m": 8e-05,
+            "actual_edge_length_mm": 1.5076485866087808
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79685,
+            "ordered_fixed_triangle_vertices": [
+              41263,
+              9985,
+              30368
+            ],
+            "ordered_barycentric_weights": [
+              0.2,
+              0.27999999999999997,
+              0.52
+            ],
+            "positive_normal_lift_m": 0.00017,
+            "explicit_support_row_edge": [
+              9985,
+              30368
+            ],
+            "artist_third_vertex_weight": 0.2
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79685,
+            "ordered_fixed_triangle_vertices": [
+              41263,
+              9985,
+              30368
+            ],
+            "ordered_barycentric_weights": [
+              0.72,
+              0.098,
+              0.18200000000000002
+            ],
+            "positive_normal_lift_m": 0.00017,
+            "explicit_support_row_edge": [
+              9985,
+              30368
+            ],
+            "artist_third_vertex_weight": 0.72
+          },
+          "planned_3d_rail_width_mm": 0.5824153381100758,
+          "planned_margin_center_width_mm": 0.21002159763673336,
+          "planned_center_outer_width_mm": 0.37724988726006603
+        },
+        {
+          "actual_upper_arc_ordinal": 6,
+          "actual_margin_edge": [
+            9984,
+            30366
+          ],
+          "actual_center_triangle": 79677,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 79405,
+          "actual_far_directed_child_edge": [
+            9950,
+            30298
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              9984,
+              30366
+            ],
+            "actual_fixed_exterior_triangle": 79677,
+            "actual_edge_t": 0.7,
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "margin_overhang_m": 0.00014000000000000001,
+            "actual_edge_length_mm": 2.2967150970694292
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79677,
+            "ordered_fixed_triangle_vertices": [
+              41262,
+              9984,
+              30366
+            ],
+            "ordered_barycentric_weights": [
+              0.25,
+              0.22500000000000003,
+              0.5249999999999999
+            ],
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "explicit_support_row_edge": [
+              9984,
+              30366
+            ],
+            "artist_third_vertex_weight": 0.25
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79405,
+            "ordered_fixed_triangle_vertices": [
+              41228,
+              9950,
+              30298
+            ],
+            "ordered_barycentric_weights": [
+              0.18,
+              0.24600000000000005,
+              0.574
+            ],
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "explicit_support_row_edge": [
+              9950,
+              30298
+            ],
+            "artist_third_vertex_weight": 0.18
+          },
+          "planned_3d_rail_width_mm": 1.3914051147727187,
+          "planned_margin_center_width_mm": 0.3172201770521985,
+          "planned_center_outer_width_mm": 1.138128185286479
+        },
+        {
+          "actual_upper_arc_ordinal": 7,
+          "actual_margin_edge": [
+            9983,
+            30364
+          ],
+          "actual_center_triangle": 79669,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 79397,
+          "actual_far_directed_child_edge": [
+            9949,
+            30296
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              9983,
+              30364
+            ],
+            "actual_fixed_exterior_triangle": 79669,
+            "actual_edge_t": 0.75,
+            "positive_normal_lift_m": 0.0002,
+            "margin_overhang_m": 0.0002,
+            "actual_edge_length_mm": 2.9042034804433627
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79669,
+            "ordered_fixed_triangle_vertices": [
+              41261,
+              9983,
+              30364
+            ],
+            "ordered_barycentric_weights": [
+              0.3,
+              0.175,
+              0.5249999999999999
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              9983,
+              30364
+            ],
+            "artist_third_vertex_weight": 0.3
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79397,
+            "ordered_fixed_triangle_vertices": [
+              41227,
+              9949,
+              30296
+            ],
+            "ordered_barycentric_weights": [
+              0.28,
+              0.18,
+              0.54
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              9949,
+              30296
+            ],
+            "artist_third_vertex_weight": 0.28
+          },
+          "planned_3d_rail_width_mm": 1.575036584159703,
+          "planned_margin_center_width_mm": 0.4134792920312786,
+          "planned_center_outer_width_mm": 1.2326153650329703
+        },
+        {
+          "actual_upper_arc_ordinal": 8,
+          "actual_margin_edge": [
+            9982,
+            30362
+          ],
+          "actual_center_triangle": 79661,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 79389,
+          "actual_far_directed_child_edge": [
+            9948,
+            30294
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              9982,
+              30362
+            ],
+            "actual_fixed_exterior_triangle": 79661,
+            "actual_edge_t": 0.75,
+            "positive_normal_lift_m": 0.0002,
+            "margin_overhang_m": 0.00025,
+            "actual_edge_length_mm": 2.5939163812576935
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79661,
+            "ordered_fixed_triangle_vertices": [
+              41260,
+              9982,
+              30362
+            ],
+            "ordered_barycentric_weights": [
+              0.35,
+              0.1625,
+              0.48750000000000004
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              9982,
+              30362
+            ],
+            "artist_third_vertex_weight": 0.35
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79389,
+            "ordered_fixed_triangle_vertices": [
+              41226,
+              9948,
+              30294
+            ],
+            "ordered_barycentric_weights": [
+              0.35,
+              0.1625,
+              0.48750000000000004
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              9948,
+              30294
+            ],
+            "artist_third_vertex_weight": 0.35
+          },
+          "planned_3d_rail_width_mm": 1.6788881276581522,
+          "planned_margin_center_width_mm": 0.4792419103614081,
+          "planned_center_outer_width_mm": 1.2680629794909994
+        },
+        {
+          "actual_upper_arc_ordinal": 9,
+          "actual_margin_edge": [
+            9981,
+            30360
+          ],
+          "actual_center_triangle": 79653,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 79381,
+          "actual_far_directed_child_edge": [
+            9947,
+            30292
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              9981,
+              30360
+            ],
+            "actual_fixed_exterior_triangle": 79653,
+            "actual_edge_t": 0.75,
+            "positive_normal_lift_m": 0.00022,
+            "margin_overhang_m": 0.00028000000000000003,
+            "actual_edge_length_mm": 2.290551147271467
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79653,
+            "ordered_fixed_triangle_vertices": [
+              41259,
+              9981,
+              30360
+            ],
+            "ordered_barycentric_weights": [
+              0.36,
+              0.16,
+              0.48
+            ],
+            "positive_normal_lift_m": 0.00022,
+            "explicit_support_row_edge": [
+              9981,
+              30360
+            ],
+            "artist_third_vertex_weight": 0.36
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79381,
+            "ordered_fixed_triangle_vertices": [
+              41225,
+              9947,
+              30292
+            ],
+            "ordered_barycentric_weights": [
+              0.4,
+              0.15,
+              0.44999999999999996
+            ],
+            "positive_normal_lift_m": 0.00022,
+            "explicit_support_row_edge": [
+              9947,
+              30292
+            ],
+            "artist_third_vertex_weight": 0.4
+          },
+          "planned_3d_rail_width_mm": 1.7260572158243082,
+          "planned_margin_center_width_mm": 0.4974023002072919,
+          "planned_center_outer_width_mm": 1.2874237040596561
+        },
+        {
+          "actual_upper_arc_ordinal": 10,
+          "actual_margin_edge": [
+            9980,
+            30358
+          ],
+          "actual_center_triangle": 79645,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 79373,
+          "actual_far_directed_child_edge": [
+            9946,
+            30290
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              9980,
+              30358
+            ],
+            "actual_fixed_exterior_triangle": 79645,
+            "actual_edge_t": 0.7,
+            "positive_normal_lift_m": 0.0002,
+            "margin_overhang_m": 0.00022,
+            "actual_edge_length_mm": 1.9614800736785076
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79645,
+            "ordered_fixed_triangle_vertices": [
+              41258,
+              9980,
+              30358
+            ],
+            "ordered_barycentric_weights": [
+              0.32,
+              0.20400000000000001,
+              0.4759999999999999
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              9980,
+              30358
+            ],
+            "artist_third_vertex_weight": 0.32
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79373,
+            "ordered_fixed_triangle_vertices": [
+              41224,
+              9946,
+              30290
+            ],
+            "ordered_barycentric_weights": [
+              0.3,
+              0.21000000000000002,
+              0.48999999999999994
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              9946,
+              30290
+            ],
+            "artist_third_vertex_weight": 0.3
+          },
+          "planned_3d_rail_width_mm": 1.5961781764632827,
+          "planned_margin_center_width_mm": 0.4159606515609937,
+          "planned_center_outer_width_mm": 1.242211736999124
+        },
+        {
+          "actual_upper_arc_ordinal": 11,
+          "actual_margin_edge": [
+            9979,
+            30356
+          ],
+          "actual_center_triangle": 79637,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 79365,
+          "actual_far_directed_child_edge": [
+            9945,
+            30288
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              9979,
+              30356
+            ],
+            "actual_fixed_exterior_triangle": 79637,
+            "actual_edge_t": 0.65,
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "margin_overhang_m": 0.00015,
+            "actual_edge_length_mm": 1.5439634533102904
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79637,
+            "ordered_fixed_triangle_vertices": [
+              41257,
+              9979,
+              30356
+            ],
+            "ordered_barycentric_weights": [
+              0.27,
+              0.2555,
+              0.4745
+            ],
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "explicit_support_row_edge": [
+              9979,
+              30356
+            ],
+            "artist_third_vertex_weight": 0.27
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79365,
+            "ordered_fixed_triangle_vertices": [
+              41223,
+              9945,
+              30288
+            ],
+            "ordered_barycentric_weights": [
+              0.18,
+              0.287,
+              0.533
+            ],
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "explicit_support_row_edge": [
+              9945,
+              30288
+            ],
+            "artist_third_vertex_weight": 0.18
+          },
+          "planned_3d_rail_width_mm": 1.4912579667594985,
+          "planned_margin_center_width_mm": 0.3192444416191297,
+          "planned_center_outer_width_mm": 1.22419512399796
+        },
+        {
+          "actual_upper_arc_ordinal": 12,
+          "actual_margin_edge": [
+            30354,
+            9977
+          ],
+          "actual_center_triangle": 79631,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 79359,
+          "actual_far_directed_child_edge": [
+            30286,
+            9943
+          ],
+          "far_triangle_used_for_outer_anchor": false,
+          "outer_taper_near_triangle_exception": true,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              30354,
+              9977
+            ],
+            "actual_fixed_exterior_triangle": 79631,
+            "actual_edge_t": 0.45,
+            "positive_normal_lift_m": 0.00015,
+            "margin_overhang_m": 6e-05,
+            "actual_edge_length_mm": 0.841953628332498
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79631,
+            "ordered_fixed_triangle_vertices": [
+              30351,
+              30354,
+              9977
+            ],
+            "ordered_barycentric_weights": [
+              0.2,
+              0.44000000000000006,
+              0.36000000000000004
+            ],
+            "positive_normal_lift_m": 0.00015,
+            "explicit_support_row_edge": [
+              30354,
+              9977
+            ],
+            "artist_third_vertex_weight": 0.2
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 79631,
+            "ordered_fixed_triangle_vertices": [
+              30351,
+              30354,
+              9977
+            ],
+            "ordered_barycentric_weights": [
+              0.72,
+              0.15400000000000003,
+              0.12600000000000003
+            ],
+            "positive_normal_lift_m": 0.00015,
+            "explicit_support_row_edge": [
+              30354,
+              9977
+            ],
+            "artist_third_vertex_weight": 0.72
+          },
+          "planned_3d_rail_width_mm": 0.5942129165177398,
+          "planned_margin_center_width_mm": 0.20288989034946125,
+          "planned_center_outer_width_mm": 0.3933719808748416
+        }
+      ],
+      "planned_winding": "station-forward, transverse margin-to-outer",
+      "planned_vertex_count": 24,
+      "planned_quad_count": 14,
+      "planned_min_fan_area_m2": 2.9851512543102823e-07,
+      "planned_min_fan_support_normal_dot": 0.966424242097393,
+      "planned_min_max_rail_width_mm": [
+        0.5824153381100758,
+        1.7260572158243082
+      ],
+      "actual_geometry_material_contact_verified": false
+    },
+    "R": {
+      "explicit_stations": [
+        {
+          "actual_upper_arc_ordinal": 5,
+          "actual_margin_edge": [
+            10258,
+            30955
+          ],
+          "actual_center_triangle": 82103,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 81831,
+          "actual_far_directed_child_edge": [
+            10224,
+            30887
+          ],
+          "far_triangle_used_for_outer_anchor": false,
+          "outer_taper_near_triangle_exception": true,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              10258,
+              30955
+            ],
+            "actual_fixed_exterior_triangle": 82103,
+            "actual_edge_t": 0.65,
+            "positive_normal_lift_m": 0.00017,
+            "margin_overhang_m": 8e-05,
+            "actual_edge_length_mm": 1.5619525105027265
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 82103,
+            "ordered_fixed_triangle_vertices": [
+              30952,
+              30955,
+              10258
+            ],
+            "ordered_barycentric_weights": [
+              0.2,
+              0.52,
+              0.27999999999999997
+            ],
+            "positive_normal_lift_m": 0.00017,
+            "explicit_support_row_edge": [
+              10258,
+              30955
+            ],
+            "artist_third_vertex_weight": 0.2
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 82103,
+            "ordered_fixed_triangle_vertices": [
+              30952,
+              30955,
+              10258
+            ],
+            "ordered_barycentric_weights": [
+              0.72,
+              0.18200000000000002,
+              0.098
+            ],
+            "positive_normal_lift_m": 0.00017,
+            "explicit_support_row_edge": [
+              10258,
+              30955
+            ],
+            "artist_third_vertex_weight": 0.72
+          },
+          "planned_3d_rail_width_mm": 0.857068716986616,
+          "planned_margin_center_width_mm": 0.2698276644406045,
+          "planned_center_outer_width_mm": 0.5943400676193933
+        },
+        {
+          "actual_upper_arc_ordinal": 6,
+          "actual_margin_edge": [
+            10259,
+            30957
+          ],
+          "actual_center_triangle": 82111,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 81839,
+          "actual_far_directed_child_edge": [
+            10225,
+            30889
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              10259,
+              30957
+            ],
+            "actual_fixed_exterior_triangle": 82111,
+            "actual_edge_t": 0.7,
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "margin_overhang_m": 0.00014000000000000001,
+            "actual_edge_length_mm": 2.374573155303508
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 82111,
+            "ordered_fixed_triangle_vertices": [
+              30954,
+              30957,
+              10259
+            ],
+            "ordered_barycentric_weights": [
+              0.25,
+              0.5249999999999999,
+              0.22500000000000003
+            ],
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "explicit_support_row_edge": [
+              10259,
+              30957
+            ],
+            "artist_third_vertex_weight": 0.25
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 81839,
+            "ordered_fixed_triangle_vertices": [
+              30886,
+              30889,
+              10225
+            ],
+            "ordered_barycentric_weights": [
+              0.18,
+              0.574,
+              0.24600000000000005
+            ],
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "explicit_support_row_edge": [
+              10225,
+              30889
+            ],
+            "artist_third_vertex_weight": 0.18
+          },
+          "planned_3d_rail_width_mm": 1.2849921269265068,
+          "planned_margin_center_width_mm": 0.5015067193313333,
+          "planned_center_outer_width_mm": 0.983468212872235
+        },
+        {
+          "actual_upper_arc_ordinal": 7,
+          "actual_margin_edge": [
+            10260,
+            30959
+          ],
+          "actual_center_triangle": 82119,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 81847,
+          "actual_far_directed_child_edge": [
+            10226,
+            30891
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              10260,
+              30959
+            ],
+            "actual_fixed_exterior_triangle": 82119,
+            "actual_edge_t": 0.75,
+            "positive_normal_lift_m": 0.0002,
+            "margin_overhang_m": 0.0002,
+            "actual_edge_length_mm": 2.817240736262166
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 82119,
+            "ordered_fixed_triangle_vertices": [
+              30956,
+              30959,
+              10260
+            ],
+            "ordered_barycentric_weights": [
+              0.3,
+              0.5249999999999999,
+              0.175
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              10260,
+              30959
+            ],
+            "artist_third_vertex_weight": 0.3
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 81847,
+            "ordered_fixed_triangle_vertices": [
+              30888,
+              30891,
+              10226
+            ],
+            "ordered_barycentric_weights": [
+              0.28,
+              0.54,
+              0.18
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              10226,
+              30891
+            ],
+            "artist_third_vertex_weight": 0.28
+          },
+          "planned_3d_rail_width_mm": 1.5555997457512385,
+          "planned_margin_center_width_mm": 0.7446935677848674,
+          "planned_center_outer_width_mm": 1.0553818466193767
+        },
+        {
+          "actual_upper_arc_ordinal": 8,
+          "actual_margin_edge": [
+            10261,
+            30961
+          ],
+          "actual_center_triangle": 82127,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 81855,
+          "actual_far_directed_child_edge": [
+            10227,
+            30893
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              10261,
+              30961
+            ],
+            "actual_fixed_exterior_triangle": 82127,
+            "actual_edge_t": 0.75,
+            "positive_normal_lift_m": 0.0002,
+            "margin_overhang_m": 0.00025,
+            "actual_edge_length_mm": 2.583445845129934
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 82127,
+            "ordered_fixed_triangle_vertices": [
+              30958,
+              30961,
+              10261
+            ],
+            "ordered_barycentric_weights": [
+              0.35,
+              0.48750000000000004,
+              0.1625
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              10261,
+              30961
+            ],
+            "artist_third_vertex_weight": 0.35
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 81855,
+            "ordered_fixed_triangle_vertices": [
+              30890,
+              30893,
+              10227
+            ],
+            "ordered_barycentric_weights": [
+              0.35,
+              0.48750000000000004,
+              0.1625
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              10227,
+              30893
+            ],
+            "artist_third_vertex_weight": 0.35
+          },
+          "planned_3d_rail_width_mm": 1.7454433468757182,
+          "planned_margin_center_width_mm": 0.8373578649506865,
+          "planned_center_outer_width_mm": 1.1131222479577867
+        },
+        {
+          "actual_upper_arc_ordinal": 9,
+          "actual_margin_edge": [
+            10262,
+            30963
+          ],
+          "actual_center_triangle": 82135,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 81863,
+          "actual_far_directed_child_edge": [
+            10228,
+            30895
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              10262,
+              30963
+            ],
+            "actual_fixed_exterior_triangle": 82135,
+            "actual_edge_t": 0.75,
+            "positive_normal_lift_m": 0.00022,
+            "margin_overhang_m": 0.00028000000000000003,
+            "actual_edge_length_mm": 2.3092626768868865
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 82135,
+            "ordered_fixed_triangle_vertices": [
+              30960,
+              30963,
+              10262
+            ],
+            "ordered_barycentric_weights": [
+              0.36,
+              0.48,
+              0.16
+            ],
+            "positive_normal_lift_m": 0.00022,
+            "explicit_support_row_edge": [
+              10262,
+              30963
+            ],
+            "artist_third_vertex_weight": 0.36
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 81863,
+            "ordered_fixed_triangle_vertices": [
+              30892,
+              30895,
+              10228
+            ],
+            "ordered_barycentric_weights": [
+              0.4,
+              0.44999999999999996,
+              0.15
+            ],
+            "positive_normal_lift_m": 0.00022,
+            "explicit_support_row_edge": [
+              10228,
+              30895
+            ],
+            "artist_third_vertex_weight": 0.4
+          },
+          "planned_3d_rail_width_mm": 1.8659582971005058,
+          "planned_margin_center_width_mm": 0.8218016313342829,
+          "planned_center_outer_width_mm": 1.1899699651990503
+        },
+        {
+          "actual_upper_arc_ordinal": 10,
+          "actual_margin_edge": [
+            10263,
+            30965
+          ],
+          "actual_center_triangle": 82143,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 81871,
+          "actual_far_directed_child_edge": [
+            10229,
+            30897
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              10263,
+              30965
+            ],
+            "actual_fixed_exterior_triangle": 82143,
+            "actual_edge_t": 0.7,
+            "positive_normal_lift_m": 0.0002,
+            "margin_overhang_m": 0.00022,
+            "actual_edge_length_mm": 1.9550812529762884
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 82143,
+            "ordered_fixed_triangle_vertices": [
+              30962,
+              30965,
+              10263
+            ],
+            "ordered_barycentric_weights": [
+              0.32,
+              0.4759999999999999,
+              0.20400000000000001
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              10263,
+              30965
+            ],
+            "artist_third_vertex_weight": 0.32
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 81871,
+            "ordered_fixed_triangle_vertices": [
+              30894,
+              30897,
+              10229
+            ],
+            "ordered_barycentric_weights": [
+              0.3,
+              0.48999999999999994,
+              0.21000000000000002
+            ],
+            "positive_normal_lift_m": 0.0002,
+            "explicit_support_row_edge": [
+              10229,
+              30897
+            ],
+            "artist_third_vertex_weight": 0.3
+          },
+          "planned_3d_rail_width_mm": 1.6309498236030613,
+          "planned_margin_center_width_mm": 0.6217033709298987,
+          "planned_center_outer_width_mm": 1.1255542923781756
+        },
+        {
+          "actual_upper_arc_ordinal": 11,
+          "actual_margin_edge": [
+            10264,
+            30967
+          ],
+          "actual_center_triangle": 82151,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 81879,
+          "actual_far_directed_child_edge": [
+            10230,
+            30899
+          ],
+          "far_triangle_used_for_outer_anchor": true,
+          "outer_taper_near_triangle_exception": false,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              10264,
+              30967
+            ],
+            "actual_fixed_exterior_triangle": 82151,
+            "actual_edge_t": 0.65,
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "margin_overhang_m": 0.00015,
+            "actual_edge_length_mm": 1.566098847567618
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 82151,
+            "ordered_fixed_triangle_vertices": [
+              30964,
+              30967,
+              10264
+            ],
+            "ordered_barycentric_weights": [
+              0.27,
+              0.4745,
+              0.2555
+            ],
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "explicit_support_row_edge": [
+              10264,
+              30967
+            ],
+            "artist_third_vertex_weight": 0.27
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 81879,
+            "ordered_fixed_triangle_vertices": [
+              30896,
+              30899,
+              10230
+            ],
+            "ordered_barycentric_weights": [
+              0.18,
+              0.533,
+              0.287
+            ],
+            "positive_normal_lift_m": 0.00017999999999999998,
+            "explicit_support_row_edge": [
+              10230,
+              30899
+            ],
+            "artist_third_vertex_weight": 0.18
+          },
+          "planned_3d_rail_width_mm": 1.397960337756484,
+          "planned_margin_center_width_mm": 0.4274770241379648,
+          "planned_center_outer_width_mm": 1.0577834569513804
+        },
+        {
+          "actual_upper_arc_ordinal": 12,
+          "actual_margin_edge": [
+            30969,
+            10266
+          ],
+          "actual_center_triangle": 82157,
+          "actual_far_triangle_from_explicit_same_sector_row2_child_edge": 81885,
+          "actual_far_directed_child_edge": [
+            30901,
+            10232
+          ],
+          "far_triangle_used_for_outer_anchor": false,
+          "outer_taper_near_triangle_exception": true,
+          "margin": {
+            "kind": "MARGIN",
+            "actual_fixed_directed_edge": [
+              30969,
+              10266
+            ],
+            "actual_fixed_exterior_triangle": 82157,
+            "actual_edge_t": 0.45,
+            "positive_normal_lift_m": 0.00015,
+            "margin_overhang_m": 6e-05,
+            "actual_edge_length_mm": 0.8338895659523663
+          },
+          "center": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 82157,
+            "ordered_fixed_triangle_vertices": [
+              41584,
+              10266,
+              30969
+            ],
+            "ordered_barycentric_weights": [
+              0.2,
+              0.36000000000000004,
+              0.44000000000000006
+            ],
+            "positive_normal_lift_m": 0.00015,
+            "explicit_support_row_edge": [
+              30969,
+              10266
+            ],
+            "artist_third_vertex_weight": 0.2
+          },
+          "outer": {
+            "kind": "SKIN",
+            "actual_fixed_triangle_ID": 82157,
+            "ordered_fixed_triangle_vertices": [
+              41584,
+              10266,
+              30969
+            ],
+            "ordered_barycentric_weights": [
+              0.72,
+              0.12600000000000003,
+              0.15400000000000003
+            ],
+            "positive_normal_lift_m": 0.00015,
+            "explicit_support_row_edge": [
+              30969,
+              10266
+            ],
+            "artist_third_vertex_weight": 0.72
+          },
+          "planned_3d_rail_width_mm": 0.5606926125035595,
+          "planned_margin_center_width_mm": 0.19251923558066011,
+          "planned_center_outer_width_mm": 0.37073437408445087
+        }
+      ],
+      "planned_winding": "reverse same station connectivity for opposite side",
+      "planned_vertex_count": 24,
+      "planned_quad_count": 14,
+      "planned_min_fan_area_m2": 2.6099937793129074e-07,
+      "planned_min_fan_support_normal_dot": 0.9545612545650355,
+      "planned_min_max_rail_width_mm": [
+        0.5606926125035595,
+        1.8659582971005058
+      ],
+      "actual_geometry_material_contact_verified": false
+    }
+  },
+  "no_actual_mesh_geometry_created": true,
+  "no_actual_alpha_or_contact_proof": true,
+  "art_or_native_accepted": false
+}

@@ -1,0 +1,434 @@
+{
+  "kind": "one_primary02_actual_fixed_S1_explicit_anchored_eyeink_source_diagnostic",
+  "exact_fixed_skin_source_sha256": "50e2dba827b27854ee26c596d7c21e7b17fcd7fe34f193a2c118b065ce332ce3",
+  "exact_original_raw_skin_sha256": "19412a00e16089b66693aabe66a16edcccc43464d617102c262014600b9bf206",
+  "exact_old_eye_source_sha256": "ccc0f79ee19507b04e8d8e15ddf59a32cce99e9ff0cbb5f170d9c72ee6289da7",
+  "exact_manual_controls_plan_sha256": "1ccd12b0db0d769c407a05ab64542f88d8f3a8a5fea1955d0b3783a39aa13223",
+  "private_actual_station_witness_sha256": "87e3b454ecc9d2d97553c3242c072337d09a3aa1630518cec7adb95dedd929e8",
+  "hardened_EyeInk_module_sha256": "a9bed648975a4e7926336d21328bf1983da7a1474c7e930cf794cf058256b84c",
+  "candidate_source_sha256": "51fe18d801175159d0287b05a02a6c47415c41b5dac44f64e199d157f10d69f7",
+  "fixed_skin_source_data_unchanged": true,
+  "all_original_source_files_unchanged": true,
+  "no_new_face_or_eyeball": true,
+  "original_raw_body_absolute_pass": false,
+  "immutable_raw_collision_geometry": {
+    "object": "Fate_Artist_CC0_MaturePrimary02Retopo_SkinDraft",
+    "actual_triangles": 20820,
+    "actual_vertices": 10412,
+    "actual_world_vertices_sha256": "192dc6995e4b5450c1b66c8240cd7e50bc0fb5f639c9e2da2e1cdf5d5ceea93f",
+    "actual_loop_triangles_sha256": "2ede3599ca6f85f336c99712182af0cdcf20d6209cf748e56b6f6984074dfa0a",
+    "world_matrix": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002014192519709468
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "immutable_old_eye_collision_geometry": {
+    "old_sclera_L": {
+      "object": "Fate_Primary02_CurvedSclera_L",
+      "actual_triangles": 238,
+      "actual_vertices": 137,
+      "actual_world_vertices_sha256": "077b2a68f8ed836ddd1f5dfa754a7ab2ae12b7a72e90f3d0ca3395f0b693a953",
+      "actual_loop_triangles_sha256": "dc1c3c62b8cebcf021b76e63fffa222ecf5573d699131006f64a11c6cc55a215",
+      "world_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    "old_iris_L": {
+      "object": "Fate_Primary02_CurvedIrisMask_L",
+      "actual_triangles": 80,
+      "actual_vertices": 49,
+      "actual_world_vertices_sha256": "f21e0b77f8ae07938100f26ce7b4ea9d0aa173288fcd3b030e92a0dc3a8ae216",
+      "actual_loop_triangles_sha256": "819197d60de6150ce6ad3d9a4b4eebe78465ce3477905c2321c5ad48ffd1ac74",
+      "world_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    "old_sclera_R": {
+      "object": "Fate_Primary02_CurvedSclera_R",
+      "actual_triangles": 238,
+      "actual_vertices": 137,
+      "actual_world_vertices_sha256": "8381e4a69e47d4062925710e7e5a9ac905901551843c14f4c9d63d0ed0414a7e",
+      "actual_loop_triangles_sha256": "dc1c3c62b8cebcf021b76e63fffa222ecf5573d699131006f64a11c6cc55a215",
+      "world_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    "old_iris_R": {
+      "object": "Fate_Primary02_CurvedIrisMask_R",
+      "actual_triangles": 80,
+      "actual_vertices": 49,
+      "actual_world_vertices_sha256": "fe547f738955bee323465efeb735c2e35ca0ba10a5634131db93e7303cc84438",
+      "actual_loop_triangles_sha256": "819197d60de6150ce6ad3d9a4b4eebe78465ce3477905c2321c5ad48ffd1ac74",
+      "world_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  },
+  "transient_comparison_only_datablocks_removed": {
+    "mesh": 5,
+    "material": 4,
+    "image": 4
+  },
+  "actual_anchored_strip_source_sides": {
+    "L": {
+      "attachment_witness_sha256": "5a3ee902e5b1d48c6bbcdbda9439d106e1d54a47787de8a575c62f7833c82085",
+      "actual_canonical_dual_neutral_review": {
+        "kind": "actual_neutral_eye_ink_attachment_geometry_review_v2_raw_and_preview",
+        "actual_authored_strip": {
+          "triangles": 28,
+          "world_vertex_rows_sha256": "b709a49f2b0cc4a2f2dca09a68752b6128d406adff84b5db2e2918e79796e463",
+          "triangle_rows_sha256": "7659679caf9f7e9cd1ac0aa4ae871b115dff90a717aaec31f4640fc816acca9b",
+          "min_area_m2": 2.9853490616313174e-07,
+          "min_actual_support_orientation_dot": 0.9665156975388527,
+          "skin_bvh_pairs": 0,
+          "nonadjacent_strip_self_bvh_pairs": 0,
+          "geometry_pass": true
+        },
+        "actual_reconstructed_preview": {
+          "triangles": 28,
+          "world_vertex_rows_sha256": "00830d1f225d0bbc93c2a26e7a5b443005c5ae7867637272471af8dfd2cd567c",
+          "triangle_rows_sha256": "7659679caf9f7e9cd1ac0aa4ae871b115dff90a717aaec31f4640fc816acca9b",
+          "min_area_m2": 2.9852543333371586e-07,
+          "min_actual_support_orientation_dot": 0.9665027484297752,
+          "skin_bvh_pairs": 0,
+          "nonadjacent_strip_self_bvh_pairs": 0,
+          "geometry_pass": true
+        },
+        "max_authored_to_anchor_reconstruction_distance_m": 1.3333208984265686e-07,
+        "max_authored_to_actual_preview_distance_m": 1.3333208984265686e-07,
+        "capture_reconstruction_limit_m": 2.5e-05,
+        "triangles": 28,
+        "aggregate_metric_policy": "top-level minima/worst contact counts across actual raw and actual rebuilt preview; both required",
+        "min_area_m2": 2.9852543333371586e-07,
+        "min_actual_support_orientation_dot": 0.9665027484297752,
+        "skin_bvh_pairs": 0,
+        "nonadjacent_strip_self_bvh_pairs": 0,
+        "source_unchanged": true,
+        "neutral_geometry_pass": true,
+        "material_alpha_reviewed": false,
+        "whole_face_art_accepted": false,
+        "pose_or_rig_reviewed": false,
+        "native_signed": false
+      },
+      "independent_actual_raw_original_and_old_eye_geometry_contacts": {
+        "immutable_original_raw_skin": {
+          "actual_artist_raw_BVH_pairs": 26,
+          "actual_rebuilt_preview_BVH_pairs": 26
+        },
+        "old_sclera_L": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_iris_L": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_sclera_R": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_iris_R": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        }
+      },
+      "material_source": {
+        "original_packed_rgba_sha256": "bd28cf5bd2c10e577b5edeb9ffcbad150adc4faadaafe9a34f0445ea86a82a72",
+        "actual_image_size": [
+          256,
+          64
+        ],
+        "actual_nonconstant_alpha_minmax": [
+          0,
+          255
+        ],
+        "direct_Base_Color_and_Alpha_node_graph": true,
+        "native_alpha_render_verified": false,
+        "art_accepted": false
+      },
+      "actual_authored_strip_source_snapshot": {
+        "object": "Fate_ActualS1_AnchoredEyeInk_DRAFT_L",
+        "mesh": "Fate_ActualS1_AnchoredEyeInk_DRAFT_L",
+        "vertices": 24,
+        "faces": 14,
+        "topology_sha256": "4e2467181086c0ed041a0d35498ac83de67a5e8978b2183c2721954edc649206",
+        "neutral_local_geometry_sha256": "b709a49f2b0cc4a2f2dca09a68752b6128d406adff84b5db2e2918e79796e463",
+        "world_matrix_sha256": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+        "uv_loop_sha256": "1df495a2d19d60a8607ae4601e920dc4e03234356acfad1339b8176023e4c6ba",
+        "active_uv": "AuthoredEyeInkUV0",
+        "pose_metadata_sha256": "59c1f8d62f89f955e322c0e02433c892465f77b313b5e427be65ee89b5906915",
+        "material_slot_and_faces_sha256": "8c5de762418f9dcbf1335bd897c99c05be09eda8c0834eb6f04f113d9391db92",
+        "source_role": "EyeInk"
+      }
+    },
+    "R": {
+      "attachment_witness_sha256": "383163bab575ef5f4278a9dbf44e4108f6f9ae5a40d1a869ec2aee544746df99",
+      "actual_canonical_dual_neutral_review": {
+        "kind": "actual_neutral_eye_ink_attachment_geometry_review_v2_raw_and_preview",
+        "actual_authored_strip": {
+          "triangles": 28,
+          "world_vertex_rows_sha256": "f66b681e047046e6760513f3975b4563563d8cf9194190d01b36a0322713fab7",
+          "triangle_rows_sha256": "f48b1e6161529b24325e86d34ac6686951cac04d79cdcf53d5827389d6831ff6",
+          "min_area_m2": 2.610261564380934e-07,
+          "min_actual_support_orientation_dot": 0.9546197652816772,
+          "skin_bvh_pairs": 0,
+          "nonadjacent_strip_self_bvh_pairs": 0,
+          "geometry_pass": true
+        },
+        "actual_reconstructed_preview": {
+          "triangles": 28,
+          "world_vertex_rows_sha256": "7b93818c5fa295263292dda34977bee3dcfe3b6e5865de313897b9fa41b1e97e",
+          "triangle_rows_sha256": "f48b1e6161529b24325e86d34ac6686951cac04d79cdcf53d5827389d6831ff6",
+          "min_area_m2": 2.610303067751388e-07,
+          "min_actual_support_orientation_dot": 0.9547394439578056,
+          "skin_bvh_pairs": 0,
+          "nonadjacent_strip_self_bvh_pairs": 0,
+          "geometry_pass": true
+        },
+        "max_authored_to_anchor_reconstruction_distance_m": 1.3890138408170757e-07,
+        "max_authored_to_actual_preview_distance_m": 1.3890138408170757e-07,
+        "capture_reconstruction_limit_m": 2.5e-05,
+        "triangles": 28,
+        "aggregate_metric_policy": "top-level minima/worst contact counts across actual raw and actual rebuilt preview; both required",
+        "min_area_m2": 2.610261564380934e-07,
+        "min_actual_support_orientation_dot": 0.9546197652816772,
+        "skin_bvh_pairs": 0,
+        "nonadjacent_strip_self_bvh_pairs": 0,
+        "source_unchanged": true,
+        "neutral_geometry_pass": true,
+        "material_alpha_reviewed": false,
+        "whole_face_art_accepted": false,
+        "pose_or_rig_reviewed": false,
+        "native_signed": false
+      },
+      "independent_actual_raw_original_and_old_eye_geometry_contacts": {
+        "immutable_original_raw_skin": {
+          "actual_artist_raw_BVH_pairs": 47,
+          "actual_rebuilt_preview_BVH_pairs": 47
+        },
+        "old_sclera_L": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_iris_L": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_sclera_R": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_iris_R": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        }
+      },
+      "material_source": {
+        "original_packed_rgba_sha256": "bd28cf5bd2c10e577b5edeb9ffcbad150adc4faadaafe9a34f0445ea86a82a72",
+        "actual_image_size": [
+          256,
+          64
+        ],
+        "actual_nonconstant_alpha_minmax": [
+          0,
+          255
+        ],
+        "direct_Base_Color_and_Alpha_node_graph": true,
+        "native_alpha_render_verified": false,
+        "art_accepted": false
+      },
+      "actual_authored_strip_source_snapshot": {
+        "object": "Fate_ActualS1_AnchoredEyeInk_DRAFT_R",
+        "mesh": "Fate_ActualS1_AnchoredEyeInk_DRAFT_R",
+        "vertices": 24,
+        "faces": 14,
+        "topology_sha256": "bf60c5a1ecbed0f5231e1375a1204a6148404cfb8329690b094564eb7f49ed6a",
+        "neutral_local_geometry_sha256": "f66b681e047046e6760513f3975b4563563d8cf9194190d01b36a0322713fab7",
+        "world_matrix_sha256": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+        "uv_loop_sha256": "8311968a96889fa6d7233d5096ec3e9a0a0a3d40e6ea6230187bb6859f31973e",
+        "active_uv": "AuthoredEyeInkUV0",
+        "pose_metadata_sha256": "59c1f8d62f89f955e322c0e02433c892465f77b313b5e427be65ee89b5906915",
+        "material_slot_and_faces_sha256": "e451bd9964ba6b7cce4b751f391909c6d0a0010d5623f603b65f0391183584b8",
+        "source_role": "EyeInk"
+      }
+    }
+  },
+  "actual_opposite_strip_raw_preview_contacts": {
+    "L_raw__R_raw": 0,
+    "L_raw__R_preview": 0,
+    "L_preview__R_raw": 0,
+    "L_preview__R_preview": 0
+  },
+  "actual_gate_failures": [
+    {
+      "side": "L",
+      "stage": "independent_immutable_raw_or_old_eye_contact",
+      "actual_external_contacts": {
+        "immutable_original_raw_skin": {
+          "actual_artist_raw_BVH_pairs": 26,
+          "actual_rebuilt_preview_BVH_pairs": 26
+        },
+        "old_sclera_L": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_iris_L": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_sclera_R": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_iris_R": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        }
+      }
+    },
+    {
+      "side": "R",
+      "stage": "independent_immutable_raw_or_old_eye_contact",
+      "actual_external_contacts": {
+        "immutable_original_raw_skin": {
+          "actual_artist_raw_BVH_pairs": 47,
+          "actual_rebuilt_preview_BVH_pairs": 47
+        },
+        "old_sclera_L": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_iris_L": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_sclera_R": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        },
+        "old_iris_R": {
+          "actual_artist_raw_BVH_pairs": 0,
+          "actual_rebuilt_preview_BVH_pairs": 0
+        }
+      }
+    }
+  ],
+  "actual_neutral_source_contact_pass": false,
+  "actual_alpha_or_visual_accepted": false,
+  "original_skin_art_accepted": false,
+  "pose_rig_native_accepted": false
+}

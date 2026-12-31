@@ -1,0 +1,25 @@
+{
+  "kind": "actual_real_skin_attachment_source_aggregate_no_private_geometry_coordinates",
+  "sides": {
+    "L": {
+      "actual_attachment_sha256": "5a3ee902e5b1d48c6bbcdbda9439d106e1d54a47787de8a575c62f7833c82085",
+      "actual_attachment_rows": 24,
+      "skin_rows": 16,
+      "margin_rows": 8,
+      "max_actual_capture_residual_m": 1.3333208984265686e-07,
+      "actual_source_selected_band_triangles": 1128,
+      "actual_source_side_draft_only": true,
+      "actual_art_accepted": false
+    },
+    "R": {
+      "actual_attachment_sha256": "383163bab575ef5f4278a9dbf44e4108f6f9ae5a40d1a869ec2aee544746df99",
+      "actual_attachment_rows": 24,
+      "skin_rows": 16,
+      "margin_rows": 8,
+      "max_actual_capture_residual_m": 1.3890138408170757e-07,
+      "actual_source_selected_band_triangles": 1116,
+      "actual_source_side_draft_only": true,
+      "actual_art_accepted": false
+    }
+  }
+}
