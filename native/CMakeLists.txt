@@ -682,6 +682,9 @@ if(Python3_Interpreter_FOUND)
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_same_rig_motion.cmake")
 endif()
 
+# Generic nonhumanoid rig CPU/reload acceptance, separate from legacy Creator.
+include(cmake/nonhuman_rig_probe.cmake)
+
 add_executable(fate_native_character_pose_exposure_test tests/character_pose_exposure_test.cpp)
 target_include_directories(fate_native_character_pose_exposure_test PRIVATE src)
 add_test(NAME fate_native_character_pose_exposure COMMAND fate_native_character_pose_exposure_test)

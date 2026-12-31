@@ -1,0 +1,11 @@
+if(Python3_Interpreter_FOUND)
+  add_executable(fate_native_nonhuman_rig_test tests/native_nonhuman_rig_test.cpp)
+  target_link_libraries(fate_native_nonhuman_rig_test PRIVATE fate_native_project fate_native_character_motion)
+  add_test(NAME fate_native_nonhuman_rig
+    COMMAND "${CMAKE_COMMAND}" "-DPYTHON=${Python3_EXECUTABLE}"
+      "-DMAKE_FIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/tests/make_nonhuman_rig_fixture.py"
+      "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/nonhuman-rig-fixture"
+      "-DTEST=$<TARGET_FILE:fate_native_nonhuman_rig_test>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nonhuman_rig.cmake")
+  set_tests_properties(fate_native_nonhuman_rig PROPERTIES TIMEOUT 30)
+endif()
