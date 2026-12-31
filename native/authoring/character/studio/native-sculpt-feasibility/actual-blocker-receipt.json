@@ -1,0 +1,38 @@
+{
+  "kind": "actual_cloud_native_blender_gui_feasibility_blocked",
+  "xorg_display": 77,
+  "xorg_start_exit": 1,
+  "failure": "both local/unix listening sockets failed; no existing display lock/socket detected",
+  "independent_actual_local_unix_bind_probe": {
+    "result": "PermissionError",
+    "errno": 1,
+    "message": "Operation not permitted"
+  },
+  "raw_source_log_hashes": [
+    {
+      "name": "Xorg.log",
+      "original_sha256": "1948c5a7604a8e3ee06996231f34e2452392b70fce3b5558a2871a1f309cd4fc",
+      "sanitized_sha256": "fc11b2510b3b0cfad8a5a963b4d41154f7f62c43cabff266a1d60cf2da2a8e45",
+      "prior_sanitized_sha256": "46c4e07008fa2d2758520c5bc2d75984a30ee48fc4eed790178a9af01a4fc5dd"
+    },
+    {
+      "name": "xorg-console.log",
+      "original_sha256": "b617cc64c0d054a9a86f2759e13d5cb483c68fe6877e319d0b647bed2bf87b94",
+      "sanitized_sha256": "c68ddc40f1aa9f88891cc020c3fa308c0653515b811d3659542054778e9d2e3f",
+      "prior_sanitized_sha256": "e77e1749293664186ae3d95e461c31410f06d88830577f5931943132fd2141d8"
+    },
+    {
+      "name": "fate-native-sculpt-actual1-run.log",
+      "original_sha256": "66f81a7b4aa035b2f26e37f07a8f9c6bca81e2ba0c291d82e08549f1cc478d04",
+      "sanitized_sha256": "866fb090da4634d13ae08f068296fd99822dee84f541646ad6d76a54462c9585",
+      "prior_sanitized_sha256": "fa5a57982796810d699d35419194754930e25244e71c55bab7a8bd49f596a6a2"
+    }
+  ],
+  "blender_gui_started": false,
+  "actual_brush_stroke_verified": false,
+  "actual_undo_redo_verified": false,
+  "actual_cold_editable_mesh_verified": false,
+  "no_user_source_loaded": true,
+  "no_native_server_process_left": true,
+  "resources_released": true
+}

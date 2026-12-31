@@ -1,0 +1,16 @@
+_XSERVTransSocketOpenCOTSServer: Unable to open socket for local
+_XSERVTransOpen: transport open failed for local/<isolated-host>:77
+_XSERVTransMakeAllCOTSServerListeners: failed to open listener for local
+_XSERVTransSocketOpenCOTSServer: Unable to open socket for unix
+_XSERVTransOpen: transport open failed for unix/<isolated-host>:77
+_XSERVTransMakeAllCOTSServerListeners: failed to open listener for unix
+(EE)
+Fatal server error:
+(EE) Cannot establish any listening sockets - Make sure an X server isn't already running(EE)
+(EE)
+Please consult the The X.Org Foundation support
+	 at http://wiki.x.org
+ for help.
+(EE) Please also check the log file at "/tmp/fate-native-sculpt-actual1/Xorg.log" for additional information.
+(EE)
+(EE) Server terminated with error (1). Closing log file.
