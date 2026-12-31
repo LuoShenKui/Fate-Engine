@@ -1,0 +1,242 @@
+{
+  "schema": "fate.qa.connected-adult-cc0-anatomy-visual-review.v1",
+  "actual_source_derivative_sha256": "9256a765894e672abb512ed3bceba796b64af56c9def1989691e71a5730ec142",
+  "actual_derivative_bytes": 12628505,
+  "public_source_upstream_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+  "official_cc0_license_info": "https://www.blender.org/download/demo-files/",
+  "official_versioned_release": "https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip",
+  "actual_derivative_receipt_sha256": "42f945ea455fc66d533bbd4d4548122d860aab18bada91ab828f097c76a938f3",
+  "actual_clay_receipt_sha256": "fa432c62792430de196ce3243ebc8c6929e8fedce9bdec92f78eb037100d02e7",
+  "actual_derivative_geometry_receipt": {
+    "kind": "fate.adult_anatomy_cc0_technical_derivative.v1",
+    "source_upstream_blend_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+    "selective_source_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+    "license": "CC0",
+    "upstream_objects": [
+      "GEO-body_female_realistic",
+      "GEO-body_female_realistic.eye.L",
+      "GEO-body_female_realistic.eye.R"
+    ],
+    "source_geometry_local_digest": {
+      "GEO-body_female_realistic": "993306f67641f3a0ec6c78c43dba95aa6e0fa9857961c7d0ff03001253dae1fc",
+      "GEO-body_female_realistic.eye.L": "2b4eccc6bde103ad5cfc936bd9c7af0547a4df5a22c2c87503813bbe2a57481e",
+      "GEO-body_female_realistic.eye.R": "4b252b0adc5aa65552aeb9b089c64d71a33f718cf3c7731b12d1c69017849cf6"
+    },
+    "connected_body_vertices": 10582,
+    "connected_body_faces": 10590,
+    "body_nonmanifold_edges": 0,
+    "body_source_topology_unchanged": true,
+    "source_multi_res_levels": [
+      {
+        "name": "Multires",
+        "levels": 3,
+        "render_levels": 3,
+        "total_levels": 3
+      }
+    ],
+    "actual_metric_transform": "remove upstream display x-offset, ground source feet, unit metre scale; no shape change",
+    "metrics": {
+      "height_m": 1.6393198643345386,
+      "head_height_m": 0.21587085723876953,
+      "crown_to_menton_normalization": "actual crown and explicit selected centerline chin region (manual band, not semantic source landmark)",
+      "eye_centers_height_over_head_height": 0.5047772986918894,
+      "eye_center_spacing_over_head_height": 0.30453879974583437,
+      "eye_diameter_over_head_height": [
+        0.11116881670878302,
+        0.1111985505749767
+      ],
+      "nose_tip_height_over_head_height": 0.3564214934815358,
+      "sections": {
+        "cranium_70pct": {
+          "width_over_head_height": 0.6986936357722535,
+          "depth_over_head_height": 0.8422817717145924
+        },
+        "eye_50pct": {
+          "width_over_head_height": 0.7632905377346404,
+          "depth_over_head_height": 0.8773044695436855
+        },
+        "jaw_15pct": {
+          "width_over_head_height": 0.5389759904984163,
+          "depth_over_head_height": 0.7727435386565801
+        },
+        "neck_minus_8pct": {
+          "width_over_head_height": 0.5011212929134067,
+          "depth_over_head_height": 0.5276545146328587
+        },
+        "shoulder_minus_30pct": {
+          "width_over_head_height": 1.467282047827105,
+          "depth_over_head_height": 0.570295467309383
+        }
+      }
+    },
+    "draft_source_sha256": "9256a765894e672abb512ed3bceba796b64af56c9def1989691e71a5730ec142",
+    "retained_user_reference": false,
+    "native_skin_bound": false,
+    "visual_accepted": false,
+    "runtime_accepted": false
+  },
+  "actual_clay_frames": {
+    "kind": "actual_cc0_adult_connected_source_neutral_clay",
+    "source_derivative_sha256": "9256a765894e672abb512ed3bceba796b64af56c9def1989691e71a5730ec142",
+    "workbench": true,
+    "diagnostic_multires_level": 2,
+    "upstream_saved_multires_level": 3,
+    "all_four_actual_frames": [
+      {
+        "view": "front",
+        "image_sha256": "b8cdc33ce0e6474037d9ca52d98eba71c874904790c8a88199c7b25a489a675c",
+        "camera_matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.6292068494294654e-07,
+            -1.0,
+            -1.38606595993042
+          ],
+          [
+            0.0,
+            1.0,
+            -1.6292068494294654e-07,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.3993610739707947,
+        "resolution": [
+          720,
+          720
+        ]
+      },
+      {
+        "view": "quarter",
+        "image_sha256": "5f105240e096792f7656269639fa31075762b0691da8679f50771572446f89fc",
+        "camera_matrix": [
+          [
+            0.7071067690849304,
+            -2.4158891775982738e-08,
+            0.7071067690849304,
+            0.919238805770874
+          ],
+          [
+            0.7071067690849304,
+            -8.597613287975037e-08,
+            -0.7071067690849304,
+            -1.0053048133850098
+          ],
+          [
+            7.787722466900959e-08,
+            1.0,
+            -4.371138828673793e-08,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.3993610739707947,
+        "resolution": [
+          720,
+          720
+        ]
+      },
+      {
+        "view": "profile",
+        "image_sha256": "23c8b2c84532521ce7ea099e4d88a2633be18f23593e6f20b1a6e3ee03404e4b",
+        "camera_matrix": [
+          [
+            -4.371138828673793e-08,
+            4.371138828673793e-08,
+            1.0,
+            1.2999999523162842
+          ],
+          [
+            1.0,
+            1.910685676922942e-15,
+            4.371138828673793e-08,
+            -0.08606599271297455
+          ],
+          [
+            0.0,
+            1.0,
+            -4.371138828673793e-08,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.3993610739707947,
+        "resolution": [
+          720,
+          720
+        ]
+      },
+      {
+        "view": "rear",
+        "image_sha256": "0142411612f74d6c2cbc5d9762213aa5abae0529bb5a0d622e9ac8edc47120c5",
+        "camera_matrix": [
+          [
+            -1.0,
+            1.5099580252808664e-07,
+            -1.1399865765455465e-14,
+            1.5920407760118202e-16
+          ],
+          [
+            0.0,
+            7.549790126404332e-08,
+            1.0,
+            1.2139339447021484
+          ],
+          [
+            1.5099580252808664e-07,
+            1.0,
+            -7.549790126404332e-08,
+            1.5313844680786133
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "ortho_scale": 0.3993610739707947,
+        "resolution": [
+          720,
+          720
+        ]
+      }
+    ],
+    "source_unchanged": true,
+    "art_accepted": false,
+    "runtime_accepted": false
+  },
+  "visual_scope": "actual realistic connected adult anatomy and volume base only; earlier Fate comparison qualitative due to different framing/ortho scale; no matched anime derivative yet",
+  "anatomical_reference_go": true,
+  "artist_approved": false,
+  "runtime_accepted": false,
+  "observations": {
+    "front": "coherent actual orbital rims, nasal bridge/ala, lips, jaw and continuous neck/shoulder; adult but realistic small eyes, broad nose and full lips unlike target anime",
+    "quarter": "natural orbit/cheek-zygomatic/ear and mandibular volume to neck, no separate cylinder; lower-left shoulder patch abrupt boundary",
+    "profile": "coherent forehead/nose/mouth/chin and occiput/neck transition; contrast Fate egg and neck cylinder, realistic profile needs controlled stylization",
+    "rear": "connected occiput/nape/trapezius to shoulders; visible fine faceting on skull/neck, lower shoulder edge crop",
+    "unresolved": "front/quarter lower-left shoulder abrupt patch, source SINGLE color so not explained by material color alone; possible normal/cavity/evaluated stock source artifact, not confirmed topology issue. Inspect deliberately before derivative acceptance."
+  },
+  "required_next_visual_gate": "actual same-camera 0/45/90/180 neutral mature anime derivative with connected anatomy, larger natural almond orbital opening, restrained nose/lip/chin, preserved rear/neck, avoid independent disk/wedge pieces; no texture or hair concealment; full shoulders and explicit patch diagnosis before visual gate. No binding."
+}
