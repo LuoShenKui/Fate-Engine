@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "legacy_auto_exact": true,
+  "blend_sha256": "84f5c8d0f42d0b63ba674f1fbb451e041d2808db525abdcee965b8ccf444951a",
+  "first": {
+    "lock.alpha": "429d83ff041f53439c4c2b9f7394bc9e39a15df44393af7cf1b24bac12d4b733",
+    "lock.beta": "cd8a0a4da115f315d615b654ce7dc5320156a2a06258d150180fc0c7932eb810"
+  },
+  "combined": {
+    "lock.gamma": "6fbee07e659ca18343aa846370580b5a620075aad09a943f2aedcd8aca1ef3af",
+    "lock.alpha": "429d83ff041f53439c4c2b9f7394bc9e39a15df44393af7cf1b24bac12d4b733",
+    "lock.beta": "cd8a0a4da115f315d615b654ce7dc5320156a2a06258d150180fc0c7932eb810"
+  },
+  "source_unchanged": true
+}

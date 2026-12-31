@@ -1,0 +1,37 @@
+{
+  "first": {
+    "lock.alpha": "429d83ff041f53439c4c2b9f7394bc9e39a15df44393af7cf1b24bac12d4b733",
+    "lock.beta": "cd8a0a4da115f315d615b654ce7dc5320156a2a06258d150180fc0c7932eb810"
+  },
+  "combined": {
+    "lock.gamma": "6fbee07e659ca18343aa846370580b5a620075aad09a943f2aedcd8aca1ef3af",
+    "lock.alpha": "429d83ff041f53439c4c2b9f7394bc9e39a15df44393af7cf1b24bac12d4b733",
+    "lock.beta": "cd8a0a4da115f315d615b654ce7dc5320156a2a06258d150180fc0c7932eb810"
+  },
+  "selected_source_retained": "293e04c475a4806f9f9619768f62d833ccbe01edd64b925989cc22e60ad5811d",
+  "negatives": {
+    "duplicate_register": "Stable atlas module already registered",
+    "duplicate_stable_id": "Duplicate stable lock ID",
+    "unselected_atlas_overlap": "Overlapping atlas allocations: lock.alpha / lock.gamma",
+    "out_of_bounds": "Atlas pixel rectangle out of bounds or too small for padding",
+    "insufficient_padding": "Atlas pixel rectangle out of bounds or too small for padding",
+    "changed_selected_allocation": "Stale selected source or atlas allocation",
+    "missing_group": "Explicit stable group and lock IDs required",
+    "mismatched_material_role": "Explicit per-lock material role mismatch",
+    "tampered_uv": "Edited preview geometry/UV/material/seam",
+    "tampered_material": "Edited preview geometry/UV/material/seam",
+    "old_auto_review_not_alias": "Select untouched generated preview",
+    "new_review_not_alias": "Select untouched stable atlas draft",
+    "occupied_report": "actual existing report unchanged"
+  },
+  "old_canonical_module_sha256": "66f591ca64521a979fc2bfc8c5c57a9e7e867adc95abffaaffcbcf1fcaa0ece6",
+  "new_module_sha256": "be33e22a13704e2c9c523d180561b010a47fdbefe72809c189c58ca900fd0aa0",
+  "blend_sha256": "84f5c8d0f42d0b63ba674f1fbb451e041d2808db525abdcee965b8ccf444951a",
+  "ui_review_sha256": "b5ce87c89e4d6079da4de1e23b0782d32816aae16158d067459bdc68edf7816c",
+  "source_unchanged": true,
+  "legacy_auto_review_pass": true,
+  "reordered_renamed_added_exact": true,
+  "art_accepted": false,
+  "rig_accepted": false,
+  "runtime_accepted": false
+}
