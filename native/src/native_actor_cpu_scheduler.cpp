@@ -8,6 +8,11 @@
 namespace {
 using nlohmann::json;
 bool Fail(std::string& error,const char* reason){error=reason;return false;}
+// Keep Rust string fields typed and fail closed, including pinned
+// nlohmann 3.11's asymmetric scalar comparison overloads.
+bool StringEquals(const json& value,std::string_view expected)
+{return value.is_string()&&value.get_ref<const json::string_t&>()==expected;}
+
 bool ReadDoorState(const json& state,NativeDoorTriggerWorldTable::Door& row)
 {
     if(!state.is_object()||state.size()!=5)return false;
@@ -94,7 +99,7 @@ std::shared_ptr<const NativeDoorTriggerWorldTable> NativeActorCpuScheduler::Read
     const auto& s=reply.at("snapshot");
     const unsigned expected_version=triggers_.empty()?1U:has_actions_?3U:2U;
     if(s.size()!=(triggers_.empty()?3U:4U)||!s.at("version").is_number_integer()||
-        s.at("version")!=expected_version||s.at("recipe")!=project_.recipe_id||
+        s.at("version")!=expected_version||!StringEquals(s.at("recipe"),project_.recipe_id)||
         !s.at("doors").is_array()||s.at("doors").size()!=doors_.size()||
         (!triggers_.empty()&&(!s.at("trigger_zones").is_array()||s.at("trigger_zones").size()!=triggers_.size())))return {};
     auto table=std::make_shared<NativeDoorTriggerWorldTable>();
@@ -120,7 +125,7 @@ std::shared_ptr<const NativeDoorTriggerWorldTable> NativeActorCpuScheduler::Read
             // WorldKernel::Start already validates exact authored links.
             // Retain actual configuration and compare full bytes-as-JSON
             // across all future reads, not just occupancy.
-            if(config.at("id")!=authored.instance_id||config.at("enabled")!=authored.enabled||
+            if(!StringEquals(config.at("id"),authored.instance_id)||config.at("enabled")!=authored.enabled||
                 config.at("center").get<std::array<float,3>>()!=brick.position||
                 config.at("half_extents").get<std::array<float,3>>()!=authored.half_extents)return {};
             configs.push_back(config);
@@ -145,7 +150,7 @@ std::shared_ptr<const NativeDoorTriggerWorldTable> NativeActorCpuScheduler::Read
     }
     for(const auto& action:events->actions){
         const auto i=action.at("door").get<std::size_t>();
-        if(i>=expected.doors.size()||expected.doors[i].id!=action.at("target")||
+        if(i>=expected.doors.size()||!StringEquals(action.at("target"),expected.doors[i].id)||
             !ReadDoorState(action.at("state"),expected.doors[i]))return {};
     }
     // Layout, final actual Rust state and all world presentation values
