@@ -1,0 +1,244 @@
+{
+  "kind": "actual_graph02_connected_face_style_coherent_oral_sketch_solve",
+  "source_sha256": "9256a765894e672abb512ed3bceba796b64af56c9def1989691e71a5730ec142",
+  "body_topology_sha256": "993306f67641f3a0ec6c78c43dba95aa6e0fa9857961c7d0ff03001253dae1fc",
+  "selection_sha256": "b3ad6ec875e61d32e2038f52b86d4491ff18a1c0e0efa3d8ea6951e83df3e1db",
+  "prior_delta_sha256": "2360ac8bd66055bbeadaa629617d90704109995af3f121b96e6e6a3f8e4b48a1",
+  "prior_solve_receipt_sha256": "a5ca9ac75456c82510a29bcdea78d0a172b43ca31aab97ea3be03cec456262da",
+  "parameters": {
+    "nose_scale_xyz": [
+      0.84,
+      0.7,
+      0.94
+    ],
+    "nose_center": [
+      0.0,
+      -0.14,
+      1.5
+    ],
+    "mouth_enclosure_scale_xz": [
+      0.9,
+      0.82
+    ],
+    "mouth_enclosure_z_center": 1.467,
+    "mouth_enclosure_posterior_shift_m": 0.003,
+    "lip_crest_scale_xz": [
+      0.9,
+      0.82
+    ],
+    "lip_crest_posterior_shift_m": 0.003,
+    "lip_vermilion_outer_scale_xz": [
+      0.9,
+      0.82
+    ],
+    "lip_vermilion_outer_posterior_shift_m": 0.003,
+    "lip_skin_soft_scale_xz": [
+      0.95,
+      0.9
+    ],
+    "lip_skin_soft_posterior_shift_m": 0.0015,
+    "lip_skin_soft_weight": 0.16,
+    "neck_fixed_z_m": 1.418,
+    "rear_fixed_y_m": -0.035,
+    "domain_geodesic_radius_m": 0.115,
+    "solver": "same inverse source edge length normalized graph biharmonic, exact positive affine nested nasal/oral regions, explicit bilateral jaw and profile anchors; exact prior eye exterior and rear/neck fixed"
+  },
+  "nasal_cut_vertices": 166,
+  "oral_rim_cut_vertices": 360,
+  "protected_orbit_vertices": 668,
+  "exact_protected_total": 8321,
+  "changed_additive_vertices": 2258,
+  "max_additive_delta_mm": 8.604702849147442,
+  "hard_anchor_categories": {
+    "NasalEnclosure": 166,
+    "CoherentOralVermilionEnclosure": 440,
+    "MandibleContour": 24,
+    "ChinProfile": 6,
+    "ProtectedEyeNeckRearFar": 8321
+  },
+  "nose_profile": {
+    "tip": {
+      "before": [
+        1.545715895868365e-05,
+        -0.1686795148691397,
+        1.5020133874198924
+      ],
+      "after": [
+        1.2984013525294266e-05,
+        -0.1600756604083978,
+        1.5018925841746988
+      ],
+      "delta_mm": [
+        -0.0024731454333893847,
+        8.60385446074191,
+        -0.12080324519359031
+      ]
+    },
+    "supratip": {
+      "before": [
+        -4.5647559021276323e-05,
+        -0.16782951413278002,
+        1.5079216977496688
+      ],
+      "after": [
+        -3.834394957787211e-05,
+        -0.15948065989294602,
+        1.5074463958846887
+      ],
+      "delta_mm": [
+        0.007303609443404211,
+        8.348854239834003,
+        -0.4753018649801266
+      ]
+    },
+    "bridge": {
+      "before": [
+        -9.456451357034399e-05,
+        -0.1556648100744818,
+        1.5223789438676953
+      ],
+      "after": [
+        -7.943419139908895e-05,
+        -0.15096536705213726,
+        1.5210362072356336
+      ],
+      "delta_mm": [
+        0.015130322171255046,
+        4.699443022344541,
+        -1.3427366320617473
+      ]
+    },
+    "base": {
+      "before": [
+        2.5329942691860216e-06,
+        -0.16278781038733375,
+        1.493786042751538
+      ],
+      "after": [
+        2.127715186116258e-06,
+        -0.15595146727113363,
+        1.4941588801864456
+      ],
+      "delta_mm": [
+        -0.00040527908306976356,
+        6.836343116200128,
+        0.3728374349076802
+      ]
+    },
+    "philtrum_top": {
+      "before": [
+        -0.00013367379130054314,
+        -0.15429399150716058,
+        1.4861698889619654
+      ],
+      "after": [
+        -0.00011228598469245624,
+        -0.1500057940550124,
+        1.4869996956242475
+      ],
+      "delta_mm": [
+        0.0213878066080869,
+        4.288197452148173,
+        0.829806662282051
+      ]
+    }
+  },
+  "mouth_profile": {
+    "upper_crest": {
+      "before": [
+        -0.00024336636877548222,
+        -0.15718801331501117,
+        1.4724181057633583
+      ],
+      "after": [
+        -0.000219029731897934,
+        -0.15418801331501117,
+        1.4714428467259537
+      ],
+      "delta_mm": [
+        0.024336636877548223,
+        3.0000000000000027,
+        -0.9752590374045855
+      ]
+    },
+    "lower_crest": {
+      "before": [
+        1.99668065761216e-05,
+        -0.15481415390968323,
+        1.461654543876648
+      ],
+      "after": [
+        1.797012591850944e-05,
+        -0.15181415390968322,
+        1.4626167259788514
+      ],
+      "delta_mm": [
+        -0.0019966806576121577,
+        3.0000000000000027,
+        0.962182102203446
+      ]
+    },
+    "upper_rim": {
+      "before": [
+        -0.00016015399082695004,
+        -0.1549637117807105,
+        1.4682307542857904
+      ],
+      "after": [
+        -0.00014413859174425503,
+        -0.1519637117807105,
+        1.468009218514348
+      ],
+      "delta_mm": [
+        0.016015399082695007,
+        3.0000000000000027,
+        -0.22153577144234937
+      ]
+    },
+    "lower_rim": {
+      "before": [
+        8.007757423911244e-05,
+        -0.15311461687088013,
+        1.4655721187591553
+      ],
+      "after": [
+        7.20698168152012e-05,
+        -0.15011461687088012,
+        1.4658291373825074
+      ],
+      "delta_mm": [
+        -0.008007757423911235,
+        3.0000000000000027,
+        0.2570186233521454
+      ]
+    }
+  },
+  "actual_relative_to_graph02_raw_end": {
+    "region_triangles": 4768,
+    "min_area_ratio": 0.5881095664705409,
+    "min_normal_dot": 0.7460988292472829,
+    "low_area": 0,
+    "reversed": 0,
+    "reversed_source_triangle_ids": []
+  },
+  "actual_relative_to_graph02_raw_half": {
+    "region_triangles": 4768,
+    "min_area_ratio": 0.7820628597903062,
+    "min_normal_dot": 0.8825600854196078,
+    "low_area": 0,
+    "reversed": 0,
+    "reversed_source_triangle_ids": []
+  },
+  "actual_relative_to_adult_basis_raw_end": {
+    "region_triangles": 4768,
+    "min_area_ratio": 0.5875588826041396,
+    "min_normal_dot": 0.7410756828249623,
+    "low_area": 0,
+    "reversed": 0,
+    "reversed_source_triangle_ids": []
+  },
+  "blender_geometry_contact_pending": true,
+  "art_accepted": false,
+  "runtime_accepted": false,
+  "style_delta_sha256": "295e42612e3f3e826c93344b786e19a79e19b35985289a19870391669c318abb"
+}
