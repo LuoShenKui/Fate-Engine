@@ -1,0 +1,62 @@
+{
+  "source_sha256": "d398fecaefd9fbbc8ba4f2b1a2edd6e20548bd3577a92c43ce692aefc1f5279e",
+  "source_unchanged": true,
+  "negative_child_count": 2,
+  "defects": [
+    {
+      "parent_lineage": 10881,
+      "new_recipe_face_index": 290,
+      "child": 0,
+      "fan": 1,
+      "normal_dot": -0.09656636044383049,
+      "actual_parent_vertex_ids": [
+        10112,
+        10113,
+        10138
+      ],
+      "recipe_face_vertex_ids": [
+        10828,
+        10829,
+        10854
+      ],
+      "parent_normal": [
+        0.6935423016548157,
+        -0.6807692050933838,
+        -0.2356952279806137
+      ],
+      "child_normal": [
+        -0.0375283919274807,
+        -0.23283632099628448,
+        0.9717915654182434
+      ]
+    },
+    {
+      "parent_lineage": 11211,
+      "new_recipe_face_index": 620,
+      "child": 1,
+      "fan": 0,
+      "normal_dot": -0.09979598224163055,
+      "actual_parent_vertex_ids": [
+        10402,
+        10403,
+        10411
+      ],
+      "recipe_face_vertex_ids": [
+        11118,
+        11119,
+        11127
+      ],
+      "parent_normal": [
+        -0.6975458860397339,
+        -0.6763649582862854,
+        -0.23655901849269867
+      ],
+      "child_normal": [
+        0.03708536550402641,
+        -0.23076273500919342,
+        0.9723030924797058
+      ]
+    }
+  ],
+  "source_private_geometry_coordinates_omitted": true
+}
