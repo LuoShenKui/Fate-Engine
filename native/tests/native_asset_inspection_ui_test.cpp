@@ -81,10 +81,10 @@ bool TestUi(const char* path,const char* primary,const char* candidate,const cha
             Need(drawn_text.find("Inspection refused:")!=std::string::npos&&drawn_text.find("Runtime GLB SHA-256 (matched):")==std::string::npos&&unchanged(),"Unsafe inspection unexpectedly admitted or wrote");
             Need(click_item(modal(),"Close")&&draw(),"Close refused asset");
             Need(open_modal()&&type_asset(primary)&&click_item(modal(),"Inspect saved asset")&&draw(true),"Actual bound inspection UI action");
-            Need(drawn_text.find(bound_sha)!=std::string::npos&&drawn_text.find("Saved uses: 1")!=std::string::npos&&drawn_text.find("Material profile")!=std::string::npos&&drawn_text.find("Face field")!=std::string::npos&&drawn_text.find("Locomotion move")!=std::string::npos&&unchanged(),"Actual bound dependency/sha not visible or changed project/viewport");
+            Need(drawn_text.find(bound_sha)!=std::string::npos&&drawn_text.find("Saved uses: 1")!=std::string::npos&&drawn_text.find("Material profile")!=std::string::npos&&drawn_text.find("Face field")!=std::string::npos&&drawn_text.find("Locomotion move")!=std::string::npos&&drawn_text.find("Decoded skin joint nodes: 38")!=std::string::npos&&drawn_text.find("Independent eye-joint gaze blocked")!=std::string::npos&&drawn_text.find("positive catchlight blocked by material rule")!=std::string::npos&&unchanged(),"Actual bound dependency/sha not visible or changed project/viewport");
             Need(click_item(modal(),"Close")&&draw(),"Close bound read-only snapshot");
             Need(open_modal()&&type_asset(candidate)&&click_item(modal(),"Inspect saved asset")&&draw(true),"Actual unbound inspection UI action");
-            Need(drawn_text.find(unbound_sha)!=std::string::npos&&drawn_text.find("Unbound in saved Project")!=std::string::npos&&drawn_text.find("Consumed dependency files")==std::string::npos&&unchanged(),"Unbound asset guessed dependencies or altered open editor");
+            Need(drawn_text.find(unbound_sha)!=std::string::npos&&drawn_text.find("Unbound in saved Project")!=std::string::npos&&drawn_text.find("Consumed dependency files")==std::string::npos&&drawn_text.find("Verified material roles:")==std::string::npos&&drawn_text.find("Decoded skin joint nodes:")!=std::string::npos&&unchanged(),"Unbound asset guessed dependencies or altered open editor");
             Need(click_item(modal(),"Close")&&draw()&&unchanged(),"Close unbound read-only snapshot");
             bgfx::resetView(4);
         }

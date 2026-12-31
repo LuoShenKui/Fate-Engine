@@ -1,5 +1,7 @@
 #pragma once
+#include "native_asset_readiness.h"
 #include <cstdint>
+#include <memory>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -21,6 +23,7 @@ struct NativeAssetSavedUseInspection
     // Actual files consumed by the selected native binding, not candidate
     // siblings or unrelated scene resources. Partial rows if binding failed.
     std::vector<NativeAssetDependencyInspection> dependencies;
+    std::optional<NativeVerifiedCharacterMaterialReadiness> verified_material_roles;
 };
 struct NativeCookedAssetInspection
 {
@@ -29,6 +32,7 @@ struct NativeCookedAssetInspection
     std::vector<NativeAssetDependencyInspection> asset_files;
     std::vector<NativeAssetSavedUseInspection> saved_uses;
     bool payload_verified=false,native_decode_verified=false;
+    std::optional<NativeCharacterGeometryReadiness> character_geometry;
 };
 
 // Inspect only the explicit Project-local cooked asset and its actual saved
@@ -44,5 +48,6 @@ namespace fate::asset_inspection_detail {
 // Narrow read-only reuse of the existing native character-binding decoder;
 // no NativeActorBinding schema/layout change or alternate interpretation.
 bool VerifySavedActorBinding(const std::filesystem::path& project,std::string_view placement_json,
-    bool has_player_spawn,bool additional,std::string_view support_sole_material,NativeProjectFileAccess& gate,std::string& error);
+    bool has_player_spawn,bool additional,std::string_view support_sole_material,NativeProjectFileAccess& gate,std::string& error,
+    std::shared_ptr<const SkinnedCharacter>* inspected_character=nullptr);
 }

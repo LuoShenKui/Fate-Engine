@@ -441,6 +441,7 @@ add_library(fate_native_authoring STATIC
     src/native_reviewed_base_color.cpp
     src/native_primary_character_revision.cpp
     src/native_asset_inspection.cpp
+    src/native_asset_readiness.cpp
 )
 target_include_directories(fate_native_authoring PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_include_directories(fate_native_authoring SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
@@ -457,6 +458,12 @@ endif()
 # Optional actual private source fixture; inspector never imports or signs.
 set(FATE_NATIVE_TEST_ASSET_INSPECTION_PROJECT "" CACHE FILEPATH "Private original saved bound asset Project")
 set(FATE_NATIVE_TEST_ASSET_INSPECTION_CANDIDATE "" CACHE FILEPATH "Private independently cooked unbound candidate Project")
+add_executable(fate_native_asset_readiness_test tests/native_asset_readiness_test.cpp)
+target_link_libraries(fate_native_asset_readiness_test PRIVATE fate_native_authoring)
+add_test(NAME fate_native_asset_readiness COMMAND fate_native_asset_readiness_test)
+if(FATE_NATIVE_TEST_ASSET_INSPECTION_PROJECT)
+    add_test(NAME fate_native_asset_readiness_original COMMAND fate_native_asset_readiness_test "${FATE_NATIVE_TEST_ASSET_INSPECTION_PROJECT}")
+endif()
 if(FATE_NATIVE_TEST_ASSET_INSPECTION_PROJECT AND FATE_NATIVE_TEST_ASSET_INSPECTION_CANDIDATE)
     if(NOT Python3_EXECUTABLE)
         message(FATAL_ERROR "Actual asset inspection test needs Python interpreter")

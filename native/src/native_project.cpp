@@ -2399,8 +2399,10 @@ static void VerifyNativeRoutedActorSupport(const NativeActorBinding& b,bool rout
 // Selected asset dependency inspection uses this same decoder on a saved
 // actor placement. It does not perform descriptor publication or scene edits.
 bool fate::asset_inspection_detail::VerifySavedActorBinding(const std::filesystem::path& project,std::string_view placement_json,
-    bool has_player_spawn,bool additional,std::string_view support_sole_material,NativeProjectFileAccess& gate,std::string& error)
+    bool has_player_spawn,bool additional,std::string_view support_sole_material,NativeProjectFileAccess& gate,std::string& error,
+    std::shared_ptr<const SkinnedCharacter>* inspected_character)
 {
+    if(inspected_character)inspected_character->reset();
     try
     {
         const auto placement=nlohmann::json::parse(placement_json);
@@ -2410,6 +2412,7 @@ bool fate::asset_inspection_detail::VerifySavedActorBinding(const std::filesyste
         NativeActorBinding binding;
         if(!LoadCharacterBinding(placement,project,binding,has_player_spawn,error,&gate,additional&&routed&&!support_sole_material.empty())||!binding.character)return false;
         if(additional)VerifyNativeRoutedActorSupport(binding,routed,std::string(support_sole_material));
+        if(inspected_character)*inspected_character=binding.character;
         return true;
     }
     catch(const std::exception& e){error=e.what();return false;}

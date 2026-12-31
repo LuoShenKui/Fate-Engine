@@ -2385,6 +2385,23 @@ void EditorWorkspace::DrawCookedAssetInspector(bool show_button,bool requested)
         ImGui::TextUnformatted("Manifest SHA-256 (observed):");ImGui::TextWrapped("%s",a.manifest_sha256.c_str());
         ImGui::TextUnformatted("Runtime GLB SHA-256 (matched):");ImGui::TextWrapped("%s",a.runtime_sha256.c_str());
         ImGui::TextUnformatted("Payload integrity and native GLB decode passed.");
+        if(a.character_geometry){
+            const auto& g=*a.character_geometry;
+            ImGui::Text("Decoded skin joint nodes: %u",g.joint_nodes);
+            const char* ownership="Eye ownership: unknown (no verified original role mapping).";
+            switch(g.eye_ownership){
+                case NativeEyeOwnership::RigidHeadOnly: ownership="Independent eye-joint gaze blocked: both original eye surfaces rigid Head.";break;
+                case NativeEyeOwnership::DistinctRigidHeadDescendants: ownership="Distinct rigid eye owners observed; gaze pivots, limits and runtime not verified.";break;
+                case NativeEyeOwnership::MixedOrUnverified: ownership="Eye ownership mixed/unverified; independent gaze not established.";break;
+                case NativeEyeOwnership::Unmapped: break;
+            }
+            ImGui::TextWrapped("%s",ownership);
+            if(g.eyes[0].referenced_vertices||g.eyes[1].referenced_vertices)
+                ImGui::TextWrapped("Left %u indexed vertices: %s | Right %u: %s",
+                    g.eyes[0].referenced_vertices,g.eyes[0].rigid_owner.empty()?"unverified":g.eyes[0].rigid_owner.c_str(),
+                    g.eyes[1].referenced_vertices,g.eyes[1].rigid_owner.empty()?"unverified":g.eyes[1].rigid_owner.c_str());
+            ImGui::TextDisabled("Geometry ownership only; not gaze or art acceptance.");
+        }
         const auto rows=[](const auto& list){for(const auto& f:list){
             ImGui::BulletText("%s (%llu bytes)",f.role.c_str(),static_cast<unsigned long long>(f.bytes));
             ImGui::TextWrapped("%s",f.relative_path.c_str());ImGui::TextWrapped("SHA-256: %s",f.sha256.c_str());
@@ -2396,6 +2413,17 @@ void EditorWorkspace::DrawCookedAssetInspector(bool show_button,bool requested)
             for(std::size_t i=0;i<a.saved_uses.size();++i){const auto& use=a.saved_uses[i];ImGui::PushID(static_cast<int>(i));
                 ImGui::TextWrapped("%s | %s | %s",use.id.c_str(),use.kind.c_str(),use.verified?"selected scope verified":"selected scope refused");
                 if(!use.error.empty())ImGui::TextWrapped("%s",use.error.c_str());
+                if(use.verified_material_roles){
+                    const auto& roles=*use.verified_material_roles;
+                    ImGui::Text("Verified material roles: %u face fields, %u bangs, %u reveal lines",roles.used_face_fields,roles.used_bangs_occluders,roles.used_reveal_lines);
+                    if(roles.eyes.empty())ImGui::TextDisabled("No used signed Eye material slot.");
+                    for(const auto& eye:roles.eyes){
+                        ImGui::TextWrapped("%s: %s; %s",eye.name.c_str(),
+                            eye.positive_catchlight_material_requirements?"catchlight material rule met":"positive catchlight blocked by material rule",
+                            eye.reveal_line_material_requirements?"reveal-line material rule met":"reveal-line material rule not met");
+                    }
+                    ImGui::TextDisabled("Material requirements only; not a rendered effect or geometry approval.");
+                }
                 if(ImGui::TreeNodeEx("Consumed dependency files",ImGuiTreeNodeFlags_DefaultOpen)){rows(use.dependencies);ImGui::TreePop();}
                 ImGui::PopID();
             }

@@ -105,7 +105,7 @@ std::optional<NativeCookedAssetInspection> InspectNativeCookedAsset(const fs::pa
         const auto payload=Ref(root,manifest,run.at("entry").get<std::string>(),true);
         const auto raw=base.Capture(payload,(out.type=="CharacterAsset"?128:64)*Meb,"Cooked GLB payload");Need(Hash(raw)==out.runtime_sha256,"Cooked GLB checksum differs from its manifest.");out.payload_verified=true;
         std::string decode_error;
-        if(out.type=="CharacterAsset"){const auto decoded=LoadSkinnedCharacterBytes(raw,decode_error);Need(bool(decoded),"Native character GLB decoder rejected asset: "+decode_error);}
+        if(out.type=="CharacterAsset"){const auto decoded=LoadSkinnedCharacterBytes(raw,decode_error);Need(bool(decoded),"Native character GLB decoder rejected asset: "+decode_error);out.character_geometry=InspectCharacterGeometryReadiness(*decoded);}
         else {const auto decoded=LoadGlbGeometryBytes(raw,decode_error);Need(bool(decoded),"Native scene GLB decoder rejected asset: "+decode_error);}
         out.native_decode_verified=true;base.Mark(payload,"Cooked GLB (manifest digest matched)",out.runtime_sha256);out.asset_files=base.Rows();
         // Determine exact saved role references, not same-content heuristic.
@@ -119,13 +119,17 @@ std::optional<NativeCookedAssetInspection> InspectNativeCookedAsset(const fs::pa
             // Existing native binding parser reads the very material/profile/
             // mask/motion bytes it verifies. Errors keep partial observed rows
             // so recovery is actionable, but never set verified on failure.
-            u.verified=fate::asset_inspection_detail::VerifySavedActorBinding(project,place.dump(),player_spawn,additional,support,closure,u.error);
+            std::shared_ptr<const SkinnedCharacter> inspected_character;
+            u.verified=fate::asset_inspection_detail::VerifySavedActorBinding(project,place.dump(),player_spawn,additional,support,closure,u.error,&inspected_character);
             if(!u.verified&&u.error.empty())u.error="Native actor binding rejected selected asset.";
             if(u.verified){
                 try {LabelActor(closure,project,manifest,payload,place,out.runtime_sha256);Need(closure.files.at(closure.Name(manifest)).sha256==out.manifest_sha256,"Selected manifest changed during binding inspection.");}
                 catch(const std::exception& e){u.verified=false;u.error=std::string("Consumed dependency review refused: ")+e.what();}
             }
-            closure.Check();u.dependencies=closure.Rows();out.saved_uses.push_back(std::move(u));
+            closure.Check();
+            if(u.verified&&inspected_character&&place.contains("material_profile"))
+                u.verified_material_roles=InspectVerifiedCharacterMaterialReadiness(*inspected_character);
+            u.dependencies=closure.Rows();out.saved_uses.push_back(std::move(u));
         };
         if(doc.contains("character")){
             bool has_spawn=false;
