@@ -1,5 +1,5 @@
 """Build the version-pinned local Blender extension from canonical Fate add-ons.
-Usage: python build_extension.py --studio STUDIO.py --pigment PIGMENT.py --motion MOTION.py --garment GARMENT.py --retopo RETOPO.py --hair HAIR.py --eyelid EYELID.py [--hair-volume HAIR_VOLUME.py --eye-patch EYE_PATCH.py --hair-root HAIR_ROOT.py] --license LICENSE --template-dir SOURCE --output FRESH_DIR
+Usage: python build_extension.py --studio STUDIO.py --pigment PIGMENT.py --motion MOTION.py --garment GARMENT.py --retopo RETOPO.py --hair HAIR.py --eyelid EYELID.py [--hair-volume HAIR_VOLUME.py --eye-patch EYE_PATCH.py --hair-root HAIR_ROOT.py --eye-ink EYE_INK.py] --license LICENSE --template-dir SOURCE --output FRESH_DIR
 No network. This release deliberately rejects source drift until provenance is updated.
 """
 import argparse,hashlib,json,shutil,subprocess,tempfile
@@ -10,7 +10,7 @@ ap.add_argument('--motion',required=True,type=Path)
 ap.add_argument('--garment',required=True,type=Path)
 ap.add_argument('--retopo',required=True,type=Path)
 ap.add_argument('--hair',required=True,type=Path);ap.add_argument('--eyelid',required=True,type=Path)
-ap.add_argument('--hair-volume',type=Path);ap.add_argument('--eye-patch',type=Path);ap.add_argument('--hair-root',type=Path)
+ap.add_argument('--hair-volume',type=Path);ap.add_argument('--eye-patch',type=Path);ap.add_argument('--hair-root',type=Path);ap.add_argument('--eye-ink',type=Path)
 ap.add_argument('--template-dir',required=True,type=Path);ap.add_argument('--output',required=True,type=Path)
 ap.add_argument('--blender',default='blender')
 a=ap.parse_args()
@@ -18,7 +18,7 @@ def git_blob(p):
  b=p.read_bytes();return hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
 prov=json.loads((a.template_dir/'source-provenance.json').read_text())
 pinned=[(a.studio,'studio_git_blob'),(a.pigment,'pigment_git_blob'),(a.motion,'motion_git_blob'),(a.garment,'garment_git_blob'),(a.retopo,'retopo_git_blob'),(a.hair,'hair_git_blob'),(a.eyelid,'eyelid_git_blob')]
-companions=[(a.hair_volume,'hair_volume_git_blob','fate_hair_volume_lock.py'),(a.eye_patch,'eye_patch_git_blob','fate_artist_eye_patch.py'),(a.hair_root,'hair_root_git_blob','fate_hair_root_witness.py')]
+companions=[(a.hair_volume,'hair_volume_git_blob','fate_hair_volume_lock.py'),(a.eye_patch,'eye_patch_git_blob','fate_artist_eye_patch.py'),(a.hair_root,'hair_root_git_blob','fate_hair_root_witness.py'),(a.eye_ink,'eye_ink_git_blob','fate_artist_eye_ink_attachment.py')]
 for p,key,_ in companions:
  if (key in prov)!=(p is not None):raise SystemExit('Exact optional companion argument/provenance mismatch: '+key)
  if p is not None:pinned.append((p,key))

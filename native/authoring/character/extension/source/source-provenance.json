@@ -16,11 +16,13 @@
     "Opt-in closed artist volume lock and independent curved artist eye-patch reviewers; exact tested canonical sources, no bundled art or automatic geometry; registration off by default",
     "Local explicit optional-source-tool enable/disable and persisted preference; no scene edit on registration",
     "Optional exact selected scalp triangle/barycentric root witness source-only; explicit dependency on packaged closed volume lock registration, both default off; no auto capture, source change, loft, rig or signing",
-    "Dependency-safe reverse unload, standalone conflict refusal and explicit saved preference restoration; no implicit parent enable/disable"
+    "Dependency-safe reverse unload, standalone conflict refusal and explicit saved preference restoration; no implicit parent enable/disable",
+    "Optional exact neutral artist EyeInk attachment module; reviewed actual source and actual reconstructed preview, manual selected support anchors only; default off",
+    "Exact packaged Retopo, Eyelid and pure EyePatch helper identity; independent opt-in, no optional EyePatch class/Scene registration dependency"
   ],
   "private_assets_included": false,
   "runtime_signing": false,
-  "extension_version": "0.8.0",
+  "extension_version": "0.9.0",
   "motion_git_blob": "61ffaf0451f5c4b2b9c15542806b376c6b2c1a23",
   "garment_git_blob": "6dc08f10cb646078eb573d9f797a00311b5883fa",
   "retopo_git_blob": "6c4f852e25d95f07026a62b892824a9f6604d874",
@@ -44,5 +46,8 @@
   "eye_patch_canonical_test_sha256": "5bfeaaf869918b9f22ff270b3ada4acb60b6f103df4a0f1a14145d556bb023b3",
   "hair_root_git_blob": "5852e03fe8fd0b661aed424189a508fc2156f047",
   "hair_root_canonical_source_sha256": "5547fb19818844a564564af2188259163af48b23f8c76f79625744a8cce9ea37",
-  "hair_root_canonical_test_sha256": "0759b32ad3f7eed4577822c551d55d3d737af63e09141cfc78904fc21c3b3e3b"
+  "hair_root_canonical_test_sha256": "0759b32ad3f7eed4577822c551d55d3d737af63e09141cfc78904fc21c3b3e3b",
+  "eye_ink_git_blob": "471893694883b794cafd6c8ef88034bdd469c4d9",
+  "eye_ink_canonical_source_sha256": "a9bed648975a4e7926336d21328bf1983da7a1474c7e930cf794cf058256b84c",
+  "eye_ink_canonical_test_sha256": "c56bbd6c2fb9d6bbda0d0f9864e4ee0951feae20f95b4b72fca76ff31986e2cf"
 }

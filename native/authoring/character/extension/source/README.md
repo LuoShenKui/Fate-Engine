@@ -1,8 +1,8 @@
-# Fate Technical Art Authoring 0.8.0
+# Fate Technical Art Authoring 0.9.0
 One **local Blender 4.3+ extension** wrapping the original Fate Studio and Artist Pigment add-ons. Source files are byte-identical to published Fate Engine branch checkpoint e8a5c2d; the extension adds a unified manual readiness dashboard and explicit local geometry-only handoff. Original MPL-2.0 license retained. No network service, no automatic installation, no private assets, no runtime sign/Cook and no production character. The optional Handoff button runs only the existing local geometry bind tool on explicit request.
 
 ## 安装与使用
-1. 下载 `fate_authoring-0.8.0.zip`，无需解压。Blender 4.3 或更高版本：Preferences → Get Extensions 的下拉菜单 → **Install from Disk**，选择 ZIP 后启用。若之前已安装独立的 Fate Technical Art Studio / Fate Artist Pigment / Fate Original Key Pose Authoring / Fate Artist Garment Studio / Fate Face Retopology Workbench / Fate Hair Plates / Fate Artist Eyelid Review 插件，先禁用它们；合并扩展会拒绝冲突的重复注册，不改动已有插件或美术数据。
+1. 下载 `fate_authoring-0.9.0.zip`，无需解压。Blender 4.3 或更高版本：Preferences → Get Extensions 的下拉菜单 → **Install from Disk**，选择 ZIP 后启用。若之前已安装独立的 Fate Technical Art Studio / Fate Artist Pigment / Fate Original Key Pose Authoring / Fate Artist Garment Studio / Fate Face Retopology Workbench / Fate Hair Plates / Fate Artist Eyelid Review 插件，先禁用它们；合并扩展会拒绝冲突的重复注册，不改动已有插件或美术数据。
 2. 在 3D View 按 N 打开侧栏，选择 **Fate Art**（几何工作台）或 **Fate Pigment**（贴图工作台）。两处顶部的 **Fate Authoring Readiness** 面板提供同一份手动刷新状态。点击 Refresh authoring readiness；不要将快照当实时验收。
 3. 建议先打开配套 `Fate-authoring-portable-sample.blend`。它是两个简单测试球及三个原始模拟贴图的**非角色美术样例**，有 3 个正交相机、21 个标志点、实际 B04 骨骼静止矩阵、明确角色、UVMap、一个显式 blink 测试绑定和已审核的模拟贴图。它不是可用于游戏的人物。无需外部贴图目录即可打开；仅明确批准的模拟贴图被打包，没有参考图或私密路径。
 4. 新项目使用自己保存的原始 Blender 美术母模（不使用示例球体作为角色），Fate Art 初始化正交相机、导入授权本地参考、调整标志点、雕刻和重拓扑。几何体和中性表情外形应先通过人工视觉审查，之后才标记稳定 Fate 节点、canonical role 及动态形变绑定。
@@ -223,3 +223,44 @@ without silently activating the parent or rewriting preferences. Unloading
 the extension removes its own dependents before prerequisites; independently
 registered RNA owners are not adopted or removed. The prior 0.7.0 package and
 all canonical source module bytes remain independent and unchanged.
+
+
+## Optional artist EyeInk attachment (v0.9.0)
+
+The extension packages the exact proven neutral
+`fate_artist_eye_ink_attachment.py` module. All optional tools, including
+EyeInk, start disabled. In the existing Fate Retopo **Independent eye layers
+and ink** panel or extension Preferences, explicitly enable **artist eye-ink
+attachment**. The canonical Retopo/Eyelid and EyePatch helper functions are
+integrated by exact package identity. EyeInk uses only pure EyePatch UV
+helpers, and does **not** require or automatically enable the optional curved
+eye-patch module. EyeInk and EyePatch can be independently enabled/disabled.
+The existing selected scalp root witness continues to require explicit
+prior closed-volume opt-in; that dependency has not changed.
+
+In the enabled EyeInk panel, choose the actual artist-created skin and
+EyeInk strip source, actual upper rim/support/arc and selected exterior
+band, then manually capture explicit selected triangle or directed upper
+margin anchors for each actual strip vertex. Use the explicit source review,
+new JSON export or separate nonexportable neutral preview operations only
+when intended. See canonical `ARTIST_EYE_INK_ATTACHMENT.md` for the actual
+dual raw-authored and rebuilt-preview geometry contract, exact pose/UV/source
+witness and strict collision/ownership. Enabling the companion never
+executes these actions, opens a witness, creates a source/preview mesh,
+chooses or moves an attachment, edits any skin or texture, changes a
+material, or writes a file. No alpha/art/pose/runtime acceptance is implied.
+
+```python
+bpy.ops.fate_authoring.toggle_source_tool(tool="EYE_INK", enable=True)
+# Explicitly choose actual source inputs in the canonical EyeInk panel.
+# Use the original capture/export/preview/review operators only on request.
+# bpy.ops.fate_eyeink.review()
+bpy.ops.fate_authoring.toggle_source_tool(tool="EYE_INK", enable=False)
+```
+
+Full/partial standalone RNA conflicts are refused without adopting or
+unregistering their existing registration. Add-on unload removes only
+its own classes/Scene properties; saved explicit opt-ins restore on cold
+startup. Old package 0.8, exact existing canonical modules and source
+fixtures remain unchanged. No artist asset or prior visual rejection is
+bundled.

@@ -1,0 +1,137 @@
+{
+  "actual_build_validate_install_and_cold_exit": 0,
+  "actual_log_sha256": {
+    "actual-cold.log": "f3f63f38d8dffb19d83d8f5e16d409f0bfa3a9ac22837b1656d15ed972ea4f3e",
+    "actual-install.log": "24b99594c2a2b2145139640d2ed6c0701f2588c78b84daa6a7e8b2a170c80551",
+    "build.log": "48c2b9d41ca72b6503432a7bc96a7b007a30f4bc6b6cf730c0364c41e4ee4e02",
+    "install.log": "fb0c9b7257909bcad1b914d4a0fe9fa8de119a69fbe45cbf48eea6b8f0a54eb1",
+    "negative-drift.log": "8891f82df70d2983e3b8bfb9da8bf46d4042773a62cbc1fe3696813231aaf3d8",
+    "negative-missing.log": "c507d8c3601eaaa05b216b363f0f271fb5f8aefc2a712f56cc880d3d33ac6aaa"
+  },
+  "blender": "4.3.2",
+  "canonical_eye_ink_bytes_exact": true,
+  "cold": {
+    "actual_existing_root_and_volume_reviews_replayed": true,
+    "actual_eye_ink_exact_replayed": true,
+    "addon_lifecycle_scene_unchanged": true,
+    "addon_reenable_restored_keys": [],
+    "art_accepted": false,
+    "explicit_saved_eye_ink_on_eye_patch_off_restored": true,
+    "independent_eye_ink_only_reenabled": true,
+    "install_receipt_sha256": "f4c7387c2af8a112cb1c24a011218d5ca1da8e6dfc0e11d37e06bb83c5b207dd",
+    "kind": "actual_v09_independent_eye_ink_cold",
+    "native_signed": false,
+    "reverse_unload_order": [
+      "EYE_INK",
+      "ROOT_WITNESS",
+      "VOLUME_LOCK"
+    ]
+  },
+  "initial_actual_install_exit": 2,
+  "initial_failed_log_sha256": "e8c0c07f1866a591f819dfcd8799f839a93544e4405629c1d860295d928dd59e",
+  "initial_failure": "Actual PropertyGroup InkSettings was registered in RNA, but bpy.types lookup was missing; conflict detection and rollback required PropertyGroup.bl_rna_get_subclass_py. Fixed wrapper only before fresh retry.",
+  "install": {
+    "actual_export_same_bytes": true,
+    "actual_eye_ink_raw_preview_review_while_eye_patch_off": true,
+    "actual_full_partial_standalone_owners_preserved": true,
+    "actual_partial_own_registration_rollback": true,
+    "art_accepted": false,
+    "asset_binaries_packaged": false,
+    "default_all_optional_off": true,
+    "exact_packaged_helpers": true,
+    "eye": {
+      "actual_operator_review": true,
+      "canonical_review_digest": "2b07871d23fab915d0d0ecd9cb0fb8037ac3bd4b9ac6d8915290535d1a2bbd67",
+      "source_sha256": "49db98d0bddf7de3259cc360552ebcca94012d373fabea14e6a95dd837895bfe",
+      "unchanged": true
+    },
+    "eye_ink_no_optional_eye_patch_dependency": true,
+    "hair": {
+      "actual_operator_review": true,
+      "canonical_review_digest": "eee17e46912bd41fbaf556aa7c27a62f69cdf4758118a175999121c005e4a6fc",
+      "source_sha256": "ce3484ca19af8f869e12a515dbfa4703acbaadeeacb3f7693873a56f2acc0851",
+      "unchanged": true
+    },
+    "ink": {
+      "actual_operator_review": true,
+      "canonical_review_digest": "686a59fc2307ed7f85d979d467817570d5cc335fbce0b98b812776ee983ce20c",
+      "source_sha256": "c4fa5be1ffb19d100fa02d9bfd308fc667cf41e4316eaaa813a8e6d9e44a497e",
+      "unchanged": true
+    },
+    "kind": "actual_installed_v09_independent_eye_ink",
+    "native_signed": false,
+    "negatives": [
+      {
+        "case": "existing root dependency still explicit",
+        "reason": "Error: Enable packaged VOLUME_LOCK explicitly before ROOT_WITNESS\n",
+        "refused": true
+      },
+      {
+        "case": "standalone EyeInk conflict",
+        "reason": "Error: Disable standalone EYE_INK first; its existing registration was not changed\n",
+        "refused": true
+      },
+      {
+        "case": "partial standalone EyeInk propertygroup conflict",
+        "reason": "Error: Disable standalone EYE_INK first; its existing registration was not changed\n",
+        "refused": true
+      },
+      {
+        "case": "partial standalone EyeInk operator conflict",
+        "reason": "Error: Disable standalone EYE_INK first; its existing registration was not changed\n",
+        "refused": true
+      },
+      {
+        "case": "actual partial EyeInk registration rollback",
+        "reason": "Error: Synthetic interrupted own EyeInk registration\n",
+        "refused": true
+      },
+      {
+        "case": "existing owned root blocks volume disable",
+        "reason": "Error: Disable ROOT_WITNESS explicitly first; VOLUME_LOCK is its prerequisite\n",
+        "refused": true
+      },
+      {
+        "case": "EyeInk exact saved output no overwrite",
+        "reason": "Error: [Errno 17] File exists (local output path omitted)",
+        "refused": true
+      },
+      {
+        "case": "EyeInk wrong exact witness SHA",
+        "reason": "Error: Exact saved witness SHA differs\n",
+        "refused": true
+      },
+      {
+        "case": "EyeInk bounded witness input",
+        "reason": "Error: Attachment witness byte limit\n",
+        "refused": true
+      },
+      {
+        "case": "EyeInk stale actual authored strip",
+        "reason": "Tampered source face/corner/barycentric or margin witness",
+        "refused": true
+      }
+    ],
+    "root": {
+      "actual_operator_review": true,
+      "canonical_review_digest": "e64025e3eebeb9518ac15eda8e037522efd0e90001fc9eb9bd50f48684a6af22",
+      "source_sha256": "bfa6ff180e454a75fe4cd31617a05db37cf45e015eb22bb94ed24f78e6a59780",
+      "unchanged": true
+    },
+    "unrelated_scene_signature": "ce3896c9b9eed9461366c94e78dc7345232d8292113d7b0578fa13e55f1c8dc0",
+    "unrelated_scene_unchanged": true
+  },
+  "kind": "actual_isolated_blender_v09_eye_ink_lifecycle_source_only",
+  "package_bytes": 120197,
+  "package_entries": 18,
+  "package_sha256": "797202932f73f30360adc2ec1968714ef0fc7dd8a8fbcf3472a5dc1e51d0f5d4",
+  "previous_canonical_modules_bytes_unchanged": true,
+  "prior_v08_package_sha256_unchanged": "17c604679dbe73844cb27a60b55c6a0b0e5dbbc8d17ddf2174fe736265d1c75e",
+  "provenance_negative_exit_codes": [
+    1,
+    1
+  ],
+  "raw_cold_receipt_sha256": "d224b83933b5db6c982f6be616e72d7cb5abe9e64e47015cbf751ed5fd5c647f",
+  "raw_install_receipt_sha256": "f4c7387c2af8a112cb1c24a011218d5ca1da8e6dfc0e11d37e06bb83c5b207dd",
+  "runtime_negatives_count": 10
+}

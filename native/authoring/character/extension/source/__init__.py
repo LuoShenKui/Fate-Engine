@@ -27,8 +27,14 @@ if eyelid.audit is not retopo.audit or eyelid.edge is not retopo.edge or eyelid.
 from . import fate_hair_volume_lock as volume_lock
 from . import fate_artist_eye_patch as eye_patch
 from . import fate_hair_root_witness as root_witness
+from . import fate_artist_eye_ink_attachment as eye_ink
 if volume_lock.hp is not hair or root_witness.vol is not volume_lock or root_witness.hp is not hair or any(getattr(eye_patch,k) is not getattr(retopo,k) for k in ("ordered_cycle","edge","canonical","need","component")):
     raise RuntimeError("Optional source tool failed exact packaged helper binding")
+# EyeInk depends on exact pure helper functions, not EyePatch RNA.
+# In particular signed_area/nonoverlap do not require optional registration.
+if (eye_ink.retopo is not retopo or eye_ink.eyelid is not eyelid or eye_ink.ep is not eye_patch
+    or any(getattr(eye_ink,k) is not getattr(retopo,k) for k in ("need","edge","canonical"))):
+    raise RuntimeError("EyeInk failed exact packaged source helper binding")
 import bpy
 from bpy.props import BoolProperty, EnumProperty
 
@@ -38,6 +44,7 @@ _optional = {
     "VOLUME_LOCK": (volume_lock, "enable_volume_lock", ()),
     "EYE_PATCH": (eye_patch, "enable_eye_patch", tuple("fate_eye_patch_"+n for n in ("sclera","iris","frame","min_depth","max_depth","row","role","alpha"))),
     "ROOT_WITNESS": (root_witness, "enable_root_witness", ("fate_hair_root_guide",)),
+    "EYE_INK": (eye_ink, "enable_eye_ink", ("fate_eye_ink_attach",)),
 }
 # Explicit dependency order: a source witness is not a substitute for the
 # separately enabled canonical closed-lock tool. Never adopt a standalone.
@@ -53,9 +60,15 @@ def _rna_name(c):
         namespace,op=c.bl_idname.split(".",1)
         return namespace.upper()+"_OT_"+op
     return getattr(c,"bl_idname","") or c.__name__
+def _rna_owner(c):
+    # PropertyGroup subclasses are registered in RNA but not exposed on bpy.types.
+    name=_rna_name(c)
+    if issubclass(c,bpy.types.PropertyGroup):
+        return bpy.types.PropertyGroup.bl_rna_get_subclass_py(name)
+    return getattr(bpy.types,name,None)
 def _optional_conflict(key):
     m,_,props=_optional[key]
-    return any(hasattr(bpy.types.Scene,n) for n in props) or any(hasattr(bpy.types,_rna_name(c)) for c in _classes(m))
+    return any(hasattr(bpy.types.Scene,n) for n in props) or any(_rna_owner(c) is not None for c in _classes(m))
 def _register_optional(key):
     if key in _optional_registered:return
     for prerequisite in _optional_dependencies.get(key,()):
@@ -71,7 +84,7 @@ def _register_optional(key):
         for n in props:
             if hasattr(bpy.types.Scene,n):delattr(bpy.types.Scene,n)
         for c in reversed(_classes(m)):
-            if getattr(bpy.types,_rna_name(c),None) is c:bpy.utils.unregister_class(c)
+            if _rna_owner(c) is c:bpy.utils.unregister_class(c)
         raise
     _optional_registered.append(key)
 def _check_dependents(key,include_external=False):
@@ -108,18 +121,20 @@ class FATE_AuthoringPreferences(bpy.types.AddonPreferences):
     enable_volume_lock: BoolProperty(default=False)
     enable_eye_patch: BoolProperty(default=False)
     enable_root_witness: BoolProperty(default=False)
+    enable_eye_ink: BoolProperty(default=False)
     def draw(self,context):
         l=self.layout
         l.label(text="Optional local artist source checks; no auto generation")
         _draw_optional(l,"VOLUME_LOCK","closed volume locks")
         _draw_optional(l,"EYE_PATCH","curved eye patches")
         _draw_optional(l,"ROOT_WITNESS","selected scalp root witness")
+        _draw_optional(l,"EYE_INK","artist eye-ink attachment")
 
 class FATE_OT_toggle_source_tool(bpy.types.Operator):
     bl_idname="fate_authoring.toggle_source_tool"
     bl_label="Toggle optional artist source tool"
     bl_options={"INTERNAL"}
-    tool: EnumProperty(items=(("VOLUME_LOCK","Closed volume locks","Artist wire ring source"),("EYE_PATCH","Curved eye patches","Actual authored sclera/iris disk pair"),("ROOT_WITNESS","Selected scalp root witness","Explicit selected triangle/barycentric source metadata")))
+    tool: EnumProperty(items=(("VOLUME_LOCK","Closed volume locks","Artist wire ring source"),("EYE_PATCH","Curved eye patches","Actual authored sclera/iris disk pair"),("ROOT_WITNESS","Selected scalp root witness","Explicit selected triangle/barycentric source metadata"),("EYE_INK","Artist EyeInk attachment","Explicit authored skin-supported ink strip")))
     enable: BoolProperty(default=True)
     def execute(self,context):
         try:
@@ -130,7 +145,7 @@ class FATE_OT_toggle_source_tool(bpy.types.Operator):
             self.report({"ERROR"},str(exc));return {"CANCELLED"}
 
 class FATEEYE_PT_patch_discovery(bpy.types.Panel):
-    bl_label="Independent curved eye layers (optional)"
+    bl_label="Independent eye layers and ink (optional)"
     bl_idname="FATEEYE_PT_patch_discovery"
     bl_space_type="VIEW_3D";bl_region_type="UI";bl_category="Fate Retopo"
     bl_order=-10
@@ -139,6 +154,8 @@ class FATEEYE_PT_patch_discovery(bpy.types.Panel):
         l.label(text="Actual artist sclera/iris meshes only.")
         _draw_optional(l,"EYE_PATCH","curved eye patch review")
         l.label(text="No eye, face, rig or texture generation.")
+        _draw_optional(l,"EYE_INK","artist eye-ink attachment")
+        l.label(text="Actual authored strip / selected skin support.")
 
 class FATEHAIR_PT_mass_first(bpy.types.Panel):
     bl_label="Artist volume first — secondary accents only"
