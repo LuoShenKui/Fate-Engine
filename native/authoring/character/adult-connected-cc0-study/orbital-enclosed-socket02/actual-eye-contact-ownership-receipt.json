@@ -1,0 +1,518 @@
+{
+  "kind": "actual_cc0_graph02_anatomical_eye_pair_ownership",
+  "source_sha256": "1188a58ac79323729c700487d869dc0e3a63f142750a77a230f198878906d0ba",
+  "selection_sha256": "2c9122fad366c080b3aeda9b2ab5a79c7044f0a8a9df1f38ab44ff7e73406a63",
+  "candidate_receipt_sha256": "cdc62c1fccb07903b42f1a81f9e1b72356c321ce79b497d009f9dc69fb98ec38",
+  "base_face_ownership": {
+    "ExternalSkin": 9992,
+    "R_PosteriorSocket": 225,
+    "R_InnerLid": 50,
+    "R_OuterLid": 24,
+    "L_PosteriorSocket": 225,
+    "L_InnerLid": 50,
+    "L_OuterLid": 24
+  },
+  "actual_subsurf1_child_face_count_ownership_verified": true,
+  "triangulation": "same face-first fan as strict source audit",
+  "signed_depth_limitations": "conservative nearest-surface vertex sample on each intersecting triangle; not exact penetration distance or aperture coverage, no intended-contact exemption",
+  "actual_rows": [
+    {
+      "actual_subsurf1": false,
+      "alpha": 0.0,
+      "by_eye": {
+        "L": {
+          "pairs_total": 237,
+          "new_pair_count": 0,
+          "all_by_region": {
+            "L_InnerLid": {
+              "pair_count": 121,
+              "body_triangle_vertex_count": 43,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0005107575270812958,
+                "max_m": 0.0021647759203915484,
+                "mean_m": 0.00040042874801488694
+              }
+            },
+            "L_PosteriorSocket": {
+              "pair_count": 116,
+              "body_triangle_vertex_count": 40,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.000564681708056014,
+                "max_m": 0.001195421101328975,
+                "mean_m": 0.0003084505741625776
+              }
+            }
+          },
+          "new_by_region": {},
+          "external_or_opposite_new_count": 0,
+          "raw_rim_signed_nearest_distance": {
+            "min_m": 0.0005518337929970585,
+            "max_m": 0.006653094489593059,
+            "mean_m": 0.002602468023875796
+          }
+        },
+        "R": {
+          "pairs_total": 212,
+          "new_pair_count": 0,
+          "all_by_region": {
+            "R_InnerLid": {
+              "pair_count": 95,
+              "body_triangle_vertex_count": 33,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0002898469101637602,
+                "max_m": 0.0023125970401451923,
+                "mean_m": 0.0003635447577082549
+              }
+            },
+            "R_PosteriorSocket": {
+              "pair_count": 117,
+              "body_triangle_vertex_count": 28,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0004770157829625532,
+                "max_m": 0.001142096549301641,
+                "mean_m": 0.00031018440053084566
+              }
+            }
+          },
+          "new_by_region": {},
+          "external_or_opposite_new_count": 0,
+          "raw_rim_signed_nearest_distance": {
+            "min_m": 0.0006807253921579104,
+            "max_m": 0.006825080548878759,
+            "mean_m": 0.0027009115741094547
+          }
+        }
+      }
+    },
+    {
+      "actual_subsurf1": false,
+      "alpha": 0.5,
+      "by_eye": {
+        "L": {
+          "pairs_total": 238,
+          "new_pair_count": 30,
+          "all_by_region": {
+            "L_InnerLid": {
+              "pair_count": 122,
+              "body_triangle_vertex_count": 40,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0005187311035115272,
+                "max_m": 0.002375274503719993,
+                "mean_m": 0.0003759025050243281
+              }
+            },
+            "L_PosteriorSocket": {
+              "pair_count": 116,
+              "body_triangle_vertex_count": 40,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.000615615070273634,
+                "max_m": 0.0013028465173192672,
+                "mean_m": 0.00033620818568813604
+              }
+            }
+          },
+          "new_by_region": {
+            "L_InnerLid": {
+              "pair_count": 30,
+              "body_triangle_vertex_count": 22,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0005187311035115272,
+                "max_m": 0.0017158991267933743,
+                "mean_m": 0.00031249180839087
+              }
+            }
+          },
+          "external_or_opposite_new_count": 0,
+          "raw_rim_signed_nearest_distance": {
+            "min_m": 0.0006041263914084993,
+            "max_m": 0.007142603579268325,
+            "mean_m": 0.0028203975627244895
+          }
+        },
+        "R": {
+          "pairs_total": 210,
+          "new_pair_count": 12,
+          "all_by_region": {
+            "R_InnerLid": {
+              "pair_count": 93,
+              "body_triangle_vertex_count": 32,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0002821175330609549,
+                "max_m": 0.002534157392801717,
+                "mean_m": 0.0003776082898334643
+              }
+            },
+            "R_PosteriorSocket": {
+              "pair_count": 117,
+              "body_triangle_vertex_count": 28,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0005197908831178211,
+                "max_m": 0.0012449744499463122,
+                "mean_m": 0.0003390405079741754
+              }
+            }
+          },
+          "new_by_region": {
+            "R_InnerLid": {
+              "pair_count": 12,
+              "body_triangle_vertex_count": 11,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0002821175330609549,
+                "max_m": 0.0014780920537305064,
+                "mean_m": 0.0003085792713929695
+              }
+            }
+          },
+          "external_or_opposite_new_count": 0,
+          "raw_rim_signed_nearest_distance": {
+            "min_m": 0.0007386830366158392,
+            "max_m": 0.007299949502339587,
+            "mean_m": 0.002928423521060116
+          }
+        }
+      }
+    },
+    {
+      "actual_subsurf1": false,
+      "alpha": 1.0,
+      "by_eye": {
+        "L": {
+          "pairs_total": 240,
+          "new_pair_count": 46,
+          "all_by_region": {
+            "L_InnerLid": {
+              "pair_count": 124,
+              "body_triangle_vertex_count": 40,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0005265651707304642,
+                "max_m": 0.0025857511209324002,
+                "mean_m": 0.00042442750150719635
+              }
+            },
+            "L_PosteriorSocket": {
+              "pair_count": 116,
+              "body_triangle_vertex_count": 40,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0006663065796601586,
+                "max_m": 0.0014105257696428453,
+                "mean_m": 0.0003639781674198872
+              }
+            }
+          },
+          "new_by_region": {
+            "L_InnerLid": {
+              "pair_count": 46,
+              "body_triangle_vertex_count": 28,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0005265651707304642,
+                "max_m": 0.0019792200218944345,
+                "mean_m": 0.00031168620104894885
+              }
+            }
+          },
+          "external_or_opposite_new_count": 0,
+          "raw_rim_signed_nearest_distance": {
+            "min_m": 0.0006548586534336209,
+            "max_m": 0.007656258840142982,
+            "mean_m": 0.003046947157486102
+          }
+        },
+        "R": {
+          "pairs_total": 213,
+          "new_pair_count": 27,
+          "all_by_region": {
+            "R_InnerLid": {
+              "pair_count": 96,
+              "body_triangle_vertex_count": 33,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0005627772407024167,
+                "max_m": 0.0027556759741855785,
+                "mean_m": 0.0003966078228158794
+              }
+            },
+            "R_PosteriorSocket": {
+              "pair_count": 117,
+              "body_triangle_vertex_count": 28,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0005627772407024167,
+                "max_m": 0.0013477725169650512,
+                "mean_m": 0.00036600401018408287
+              }
+            }
+          },
+          "new_by_region": {
+            "R_InnerLid": {
+              "pair_count": 27,
+              "body_triangle_vertex_count": 17,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0005627772407024167,
+                "max_m": 0.001709029168523557,
+                "mean_m": 0.0003359430210703435
+              }
+            }
+          },
+          "external_or_opposite_new_count": 0,
+          "raw_rim_signed_nearest_distance": {
+            "min_m": 0.0008006491916603409,
+            "max_m": 0.007817700439773034,
+            "mean_m": 0.003166822898644265
+          }
+        }
+      }
+    },
+    {
+      "actual_subsurf1": true,
+      "alpha": 0.0,
+      "by_eye": {
+        "L": {
+          "pairs_total": 282,
+          "new_pair_count": 0,
+          "all_by_region": {
+            "L_InnerLid": {
+              "pair_count": 140,
+              "body_triangle_vertex_count": 71,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.00039745560025039595,
+                "max_m": 0.0007994868865353055,
+                "mean_m": 0.00011011982585754557
+              }
+            },
+            "L_PosteriorSocket": {
+              "pair_count": 142,
+              "body_triangle_vertex_count": 78,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0004926857072860003,
+                "max_m": 0.0006479248734194698,
+                "mean_m": 5.1747584085599823e-05
+              }
+            }
+          },
+          "new_by_region": {},
+          "external_or_opposite_new_count": 0
+        },
+        "R": {
+          "pairs_total": 250,
+          "new_pair_count": 0,
+          "all_by_region": {
+            "R_InnerLid": {
+              "pair_count": 126,
+              "body_triangle_vertex_count": 63,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.00039577401912538335,
+                "max_m": 0.0007816441939212382,
+                "mean_m": 6.447580105596617e-05
+              }
+            },
+            "R_PosteriorSocket": {
+              "pair_count": 124,
+              "body_triangle_vertex_count": 63,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0004134176633669995,
+                "max_m": 0.0005157774321560282,
+                "mean_m": 6.017427616128886e-05
+              }
+            }
+          },
+          "new_by_region": {},
+          "external_or_opposite_new_count": 0
+        }
+      }
+    },
+    {
+      "actual_subsurf1": true,
+      "alpha": 0.5,
+      "by_eye": {
+        "L": {
+          "pairs_total": 288,
+          "new_pair_count": 42,
+          "all_by_region": {
+            "L_InnerLid": {
+              "pair_count": 147,
+              "body_triangle_vertex_count": 72,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.000488838275487069,
+                "max_m": 0.0008930444164434448,
+                "mean_m": 0.000109109293688346
+              }
+            },
+            "L_PosteriorSocket": {
+              "pair_count": 141,
+              "body_triangle_vertex_count": 78,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0005121297253936063,
+                "max_m": 0.0007059490485517017,
+                "mean_m": 5.797647753315352e-05
+              }
+            }
+          },
+          "new_by_region": {
+            "L_InnerLid": {
+              "pair_count": 41,
+              "body_triangle_vertex_count": 48,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.000488838275487069,
+                "max_m": 0.0007008929242147133,
+                "mean_m": 7.727858174701406e-05
+              }
+            },
+            "L_PosteriorSocket": {
+              "pair_count": 1,
+              "body_triangle_vertex_count": 3,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0001480847122365958,
+                "max_m": 0.00023248780871654162,
+                "mean_m": 2.5314411727113868e-05
+              }
+            }
+          },
+          "external_or_opposite_new_count": 0
+        },
+        "R": {
+          "pairs_total": 246,
+          "new_pair_count": 35,
+          "all_by_region": {
+            "R_InnerLid": {
+              "pair_count": 121,
+              "body_triangle_vertex_count": 63,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.00040938128950074315,
+                "max_m": 0.000855997197504621,
+                "mean_m": 7.659910269210168e-05
+              }
+            },
+            "R_PosteriorSocket": {
+              "pair_count": 125,
+              "body_triangle_vertex_count": 63,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.00043461321911308914,
+                "max_m": 0.0005621859527309425,
+                "mean_m": 6.737458203076585e-05
+              }
+            }
+          },
+          "new_by_region": {
+            "R_InnerLid": {
+              "pair_count": 32,
+              "body_triangle_vertex_count": 34,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.00040938128950074315,
+                "max_m": 0.0006514510459965095,
+                "mean_m": 1.97468428223938e-05
+              }
+            },
+            "R_PosteriorSocket": {
+              "pair_count": 3,
+              "body_triangle_vertex_count": 3,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.00011639885997283272,
+                "max_m": 0.0001928682904690504,
+                "mean_m": 8.981766768556554e-06
+              }
+            }
+          },
+          "external_or_opposite_new_count": 0
+        }
+      }
+    },
+    {
+      "actual_subsurf1": true,
+      "alpha": 1.0,
+      "by_eye": {
+        "L": {
+          "pairs_total": 283,
+          "new_pair_count": 70,
+          "all_by_region": {
+            "L_InnerLid": {
+              "pair_count": 143,
+              "body_triangle_vertex_count": 71,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0004915735480608419,
+                "max_m": 0.000986698127235286,
+                "mean_m": 8.173913163679779e-05
+              }
+            },
+            "L_PosteriorSocket": {
+              "pair_count": 140,
+              "body_triangle_vertex_count": 76,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0005314064037520438,
+                "max_m": 0.0007644778702342592,
+                "mean_m": 5.925797296387583e-05
+              }
+            }
+          },
+          "new_by_region": {
+            "L_InnerLid": {
+              "pair_count": 68,
+              "body_triangle_vertex_count": 59,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0004915735480608419,
+                "max_m": 0.0007682982736696431,
+                "mean_m": 4.13206793244762e-05
+              }
+            },
+            "L_PosteriorSocket": {
+              "pair_count": 2,
+              "body_triangle_vertex_count": 3,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.00014423700758925406,
+                "max_m": 0.00025434188069084485,
+                "mean_m": 3.8760752874604045e-05
+              }
+            }
+          },
+          "external_or_opposite_new_count": 0
+        },
+        "R": {
+          "pairs_total": 238,
+          "new_pair_count": 48,
+          "all_by_region": {
+            "R_InnerLid": {
+              "pair_count": 113,
+              "body_triangle_vertex_count": 58,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0004232027495163493,
+                "max_m": 0.0009300972160417587,
+                "mean_m": 5.88037963014424e-05
+              }
+            },
+            "R_PosteriorSocket": {
+              "pair_count": 125,
+              "body_triangle_vertex_count": 63,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.00045561723527498543,
+                "max_m": 0.0006085715140216053,
+                "mean_m": 7.490420299423779e-05
+              }
+            }
+          },
+          "new_by_region": {
+            "R_InnerLid": {
+              "pair_count": 44,
+              "body_triangle_vertex_count": 46,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.0004232027495163493,
+                "max_m": 0.0005433517872006632,
+                "mean_m": 3.702159769542154e-06
+              }
+            },
+            "R_PosteriorSocket": {
+              "pair_count": 4,
+              "body_triangle_vertex_count": 6,
+              "nearest_eye_surface_signed_vertex_distance": {
+                "min_m": -0.00012624412192963064,
+                "max_m": 0.0005053481290815398,
+                "mean_m": 0.00012602612559931003
+              }
+            }
+          },
+          "external_or_opposite_new_count": 0
+        }
+      }
+    }
+  ],
+  "strict_source_contact_accepted": false,
+  "art_accepted": false,
+  "runtime_accepted": false,
+  "source_unchanged": true
+}
