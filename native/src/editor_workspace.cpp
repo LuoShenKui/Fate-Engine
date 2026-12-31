@@ -6092,7 +6092,27 @@ void EditorWorkspace::Draw()
                 preview_face_layers_=!preview_face_layers_;
         }
         scene_->SetCharacterFaceLayersEnabled(preview_face_layers_);
-        if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
+        // Status feedback must not resize the scene image/camera projection.
+        // Reserve exactly one text row even before the first edit, clip its
+        // visual summary to that row, and expose the complete message on hover.
+        const auto status_width=std::max(1.F,ImGui::GetContentRegionAvail().x);
+        ImGui::Dummy({status_width,ImGui::GetTextLineHeight()});
+        const auto status_min=ImGui::GetItemRectMin();
+        const auto status_max=ImGui::GetItemRectMax();
+        const auto status_summary=status_.empty()?std::string("Ready"):
+            status_.substr(0,status_.find_first_of("\r\n"));
+        auto* status_draw=ImGui::GetWindowDrawList();
+        status_draw->PushClipRect(status_min,status_max,true);
+        status_draw->AddText(status_min,ImGui::GetColorU32(ImGuiCol_Text),
+            status_summary.c_str());
+        status_draw->PopClipRect();
+        if(!status_.empty()&&ImGui::BeginItemTooltip())
+        {
+            ImGui::PushTextWrapPos(ImGui::GetFontSize()*35.F);
+            ImGui::TextUnformatted(status_.c_str());
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
         const auto size = ImGui::GetContentRegionAvail();
         const auto scale = ImGui::GetIO().DisplayFramebufferScale;
         const auto limit = bgfx::getCaps()->limits.maxTextureSize;
