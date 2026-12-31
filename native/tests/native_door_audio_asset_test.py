@@ -66,9 +66,11 @@ with tempfile.TemporaryDirectory(prefix="fate-door-audio-v1-") as tmp:
     project = fixtures / "navigation.project.json"
     recipe = fixtures / "navigation.recipe.json"
     authored = json.loads(recipe.read_text())
-    # Exact previously validated nonblocking side action route.
+    # Match the existing real Trigger/Door editor shipping fixture. The
+    # earlier x=5.7 side Door is valid for the CPU non-jumping route, but
+    # outside ordinary interaction reach at airborne OnLeave in player smoke.
     authored["steps"] = [authored["steps"][0],
-        {"brick": "door", "instance_id": "side_door", "position_meters": [5.7, 0, 1.35], "params": {"locked": False}},
+        {"brick": "door", "instance_id": "side_door", "position_meters": [3.6, 0, 1.35], "params": {"locked": False}},
         {"brick": "trigger_zone", "instance_id": "zone_ui", "position_meters": [5.25, .5, 1.35],
          "half_extents_meters": [.5, 1, .45], "params": {"enabled": True}}]
     authored["params"] = {"event_links": [{"from": "zone_ui", "to": "side_door", "event": edge, "action": "Interact"}
