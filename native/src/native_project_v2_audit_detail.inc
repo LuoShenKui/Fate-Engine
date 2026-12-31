@@ -76,7 +76,7 @@ void V2Actor(const json& j,bool primary)
             if(s.contains(k))V2Need(s.at(k).is_number()&&std::isfinite(s.at(k).get<double>()),"V2 invalid support scalar");
     }
 }
-void V2Schema(const json& j)
+void V2HumanoidSchema(const json& j)
 {
     V2Keys(j,{"version","profile","recipe","brick_lockfile","asset_manifest","character","additional_actors","dependency_sha256"},
         {"anime_ramp_profile"});
@@ -100,6 +100,108 @@ void V2Schema(const json& j)
         V2Need(starts.insert(V2Vector(c.at("position_meters"))).second&&goals.insert(V2Vector(c.at("route_goal_meters"))).second,
             "V2 routed starts/goals must be distinct");
     }
+}
+enum class V2AuditProfile { HumanoidRouted, AuthoredPrecisionSceneClip };
+V2AuditProfile V2Schema(const json& j)
+{
+    // Distinct capability profile; neither legacy v1 nor existing dry-routed
+    // actor layout can implicitly select the authored precision sampler.
+    if(j.at("profile")=="humanoid-routed"){V2HumanoidSchema(j);return V2AuditProfile::HumanoidRouted;}
+    V2Need(j.at("profile")=="authored-precision-scene-clip","Unsupported Project v2 profile");
+    V2Keys(j,{"version","profile","recipe","brick_lockfile","asset_manifest","character","dependency_sha256"});
+    V2Need(j.at("version").is_number_integer()&&j.at("version")==2,"Unsupported Project v2 profile");
+    for(auto k:{"recipe","brick_lockfile","asset_manifest"})
+        V2Need(j.at(k).is_string()&&V2Portable(j.at(k).get<std::string>()),"V2 invalid Project reference");
+    const auto& c=j.at("character");
+    V2Keys(c,{"asset_manifest","asset_manifest_sha256","binding","material_profile","position_meters","presentation_pose_hz","motion"});
+    V2Need(c.at("asset_manifest").is_string()&&V2Portable(c.at("asset_manifest").get<std::string>())&&
+        c.at("asset_manifest_sha256").is_string()&&V2Digest(c.at("asset_manifest_sha256").get<std::string>()),"V2 invalid actor manifest reference");
+    V2Need(c.at("binding")=="scene","V2 authored precision requires one scene-bound actor");
+    (void)V2Vector(c.at("position_meters"));
+    V2Need(c.at("presentation_pose_hz").is_number_integer()&&
+        std::ranges::any_of(CharacterPoseExposure::Rates,[&](int rate){return rate>0&&c.at("presentation_pose_hz")==rate;}),"V2 unsupported pose rate");
+    V2Link(c.at("material_profile"));V2Link(c.at("motion"));
+    return V2AuditProfile::AuthoredPrecisionSceneClip;
+}
+void V2PrecisionClip(const json& j)
+{
+    V2Keys(j,{"version","duration_seconds","tracks"});
+    V2Need(j.at("version").is_number_integer()&&j.at("version")==1&&j.at("duration_seconds").is_number()&&
+        j.at("tracks").is_array(),"V2 precision clip requires exact v1 source shape");
+    for(const auto& track:j.at("tracks"))V2Keys(track,{"node","rotation_xyzw"});
+}
+void V2PrecisionMaterial(const json& j)
+{
+    // First small source-only profile covers generic opaque skinning
+    // without active material-specific rendering/secondary features.
+    V2Keys(j,{"version","materials"});
+    V2Need(j.at("version").is_number_integer()&&j.at("version")==1&&j.at("materials").is_object(),
+        "V2 precision requires exact generic material source");
+    for(const auto& slot:j.at("materials")){
+        V2Keys(slot,{"semantic"});
+        V2Need(slot.at("semantic")=="Generic","V2 precision requires generic material slots");
+    }
+}
+json V2PrecisionReceipt(const NativeProject& p,const json& doc,std::string_view reviewed_sha)
+{
+    const auto& j=doc.at("character");
+    V2Need(p.character&&p.character_motion&&!p.character_binds_player&&!p.player_spawn&&!p.character_route_goal&&
+        !p.character_locomotion&&!p.character_walk_support&&p.additional_actors.empty()&&p.bricks.empty()&&
+        !p.character_facial_presentation&&p.character_spring_roots.empty()&&p.character_identity_sha256.empty(),
+        "V2 precision decoded unsupported actor capability");
+    const auto& c=*p.character;
+    V2Need(c.garment_contacts.empty()&&!c.authored_vrm0_springs&&c.expressions.empty()&&
+        std::ranges::all_of(c.materials,[](const auto& m){return m.semantic=="Generic"&&!m.camera_correction&&m.alpha==CharacterMaterial::Alpha::Opaque;})&&
+        std::ranges::all_of(c.primitives,[](const auto& primitive){return primitive.camera_morphs.empty();}),
+        "V2 precision decoded unsupported material or secondary capability");
+    V2Need(V2Digest(p.character_runtime_sha256)&&
+        p.character_material_sha256==j.at("material_profile").at("sha256").get_ref<const std::string&>()&&
+        p.character_motion_sha256==j.at("motion").at("sha256").get_ref<const std::string&>(),
+        "V2 precision decoded binding digest mismatch");
+    // Bounded, explicit audited sample receipt only; no playable Project,
+    // unbounded pose stream or native renderer state escapes this function.
+    std::set<std::pair<std::uint32_t,std::uint32_t>> streams;
+    std::size_t points=0;
+    for(const auto& primitive:c.primitives){
+        const auto stream=static_cast<std::uint32_t>(primitive.vertex_stream),skin=static_cast<std::uint32_t>(primitive.skin);
+        V2Need(stream<c.vertex_streams.size()&&skin<c.skins.size(),"V2 precision missing signed skin stream");
+        if(streams.emplace(stream,skin).second){
+            V2Need(c.vertex_streams[stream].size()<=4096-points,"V2 precision sample vertex budget exceeded");
+            points+=c.vertex_streams[stream].size();
+        }
+    }
+    V2Need(points>0&&!streams.empty(),"V2 precision missing actual skin vertices");
+    NativeCharacterMotion sampler;
+    V2Need(sampler.Initialize(c,*p.character_motion,NativeClipSamplingMode::AuthoredPrecision),
+        "V2 authored precision rest/rig/clip initialization refused");
+    const auto finite=[](const auto& a){return std::ranges::all_of(a,[](float x){return std::isfinite(x);});};
+    json frames=json::array();
+    for(float phase:{0.F,.25F,.5F,.75F,1.F}){
+        const float t=phase*p.character_motion->duration_seconds;
+        V2Need(sampler.SampleLoop(t),"V2 authored precision sample refused");
+        const auto world=sampler.WorldPose();
+        V2Need(world.size()==c.node_names.size(),"V2 precision actual pose node mismatch");
+        json pose=json::array(),skinned=json::array();
+        for(const auto& m:world){V2Need(finite(m),"V2 precision nonfinite pose");pose.push_back(m);}
+        for(const auto& [stream,skin]:streams){
+            json positions=json::array();
+            for(const auto& v:c.vertex_streams[stream]){
+                const auto x=SkinPosition(v,c.skins[skin],world);
+                V2Need(x.has_value()&&finite(*x),"V2 precision actual skin sample refused");
+                positions.push_back(*x);
+            }
+            skinned.push_back({{"stream",stream},{"skin",skin},{"positions",positions}});
+        }
+        frames.push_back({{"seconds",t},{"pose",pose},{"skin",skinned}});
+    }
+    json tracks=json::array();for(const auto& t:p.character_motion->tracks)tracks.push_back(c.node_names.at(t.node));
+    return json{{"kind","fate.project.v2.read_only_audit"},{"profile","authored-precision-scene-clip"},
+        {"sampler","authored-precision"},{"project_sha256",std::string(reviewed_sha)},
+        {"manifest_sha256",j.at("asset_manifest_sha256")},{"glb_sha256",p.character_runtime_sha256},
+        {"material_sha256",p.character_material_sha256},{"motion_sha256",p.character_motion_sha256},
+        {"resolved_track_nodes",tracks},{"node_names",c.node_names},{"sample_vertex_count",points},
+        {"scene_sha256",p.scene_runtime_sha256},{"recipe_sha256",p.recipe_sha256},
+        {"pose_skin_sha256",V2Hash(frames.dump())},{"samples",std::move(frames)},{"production_admitted",false}};
 }
 using V2Map=std::map<std::string,std::string>;
 constexpr std::size_t V2FileLimit=128U*1024U*1024U;

@@ -676,11 +676,14 @@ ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path
     return brick;
 }
 CharacterMotionClip ReadNativeMotion(const std::filesystem::path& project_path, const nlohmann::json& binding,
-    const SkinnedCharacter& character,NativeProjectFileAccess* gate)
+    const SkinnedCharacter& character,NativeProjectFileAccess* gate,bool precision_audit=false)
 {
     const auto motion_path = Resolve(project_path, binding.at("path").get<std::string>());
     const auto motion = ParseSource(ReadVerified(motion_path,binding.at("sha256"),64U*1024U*1024U,
         "Character motion",gate),motion_path);
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+    if(precision_audit)V2PrecisionClip(motion);
+#endif
     return DecodeNativeMotionV1(motion,character);
 }
 
@@ -696,7 +699,7 @@ const NativeFidelityProfile* NativeProject::SelectedFidelity() const
 // Brick state remain owned by the calling project. This extraction does not
 // admit a second actor, change the schema, or adjust any validation rules.
 static bool LoadCharacterBinding(const json& placement,const path& project_path,
-    NativeActorBinding& result,bool has_player_spawn,std::string& error,NativeProjectFileAccess* gate, bool routed_surface_support=false,const json* reviewed_manifest_sha=nullptr)
+    NativeActorBinding& result,bool has_player_spawn,std::string& error,NativeProjectFileAccess* gate, bool routed_surface_support=false,const json* reviewed_manifest_sha=nullptr,bool precision_audit=false)
 {
             const auto manifest_path = Resolve(project_path, placement.at("asset_manifest").get<std::string>());
             const auto manifest = reviewed_manifest_sha ? ParseSource(
@@ -748,8 +751,11 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
             {
                 const auto& link = placement.at("material_profile");
                 const auto profile_path = Resolve(project_path,link.at("path").get<std::string>());
-                const auto profile = fate::npr::ParseCharacterMaterialProfile(ReadVerified(profile_path,link.at("sha256"),8U*1024U*1024U,
-                    "Character material profile",gate),result.character_runtime_sha256);
+                const auto profile_bytes=ReadVerified(profile_path,link.at("sha256"),8U*1024U*1024U,"Character material profile",gate);
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+                if(precision_audit)V2PrecisionMaterial(ParseSource(profile_bytes,profile_path));
+#endif
+                const auto profile = fate::npr::ParseCharacterMaterialProfile(profile_bytes,result.character_runtime_sha256);
                 result.character_material_sha256 = link.at("sha256").get<std::string>();
                 const auto& slots = profile.at("materials");
                 if (!slots.is_object() || slots.size() != character->materials.size())
@@ -2022,7 +2028,7 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
             if (placement.contains("motion"))
             {
                 result.character_motion = std::make_shared<CharacterMotionClip>(
-                    ReadNativeMotion(project_path, placement.at("motion"), *result.character,gate));
+                    ReadNativeMotion(project_path, placement.at("motion"), *result.character,gate,precision_audit));
                 result.character_motion_sha256 = placement.at("motion").at("sha256").get<std::string>();
             }
             if (placement.contains("clip_hitstop"))
@@ -2561,8 +2567,9 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         const auto project_path = std::filesystem::absolute(std::filesystem::u8path(input));
         const auto project_bytes = proposed_project ? *proposed_project : ReadSource(project_path,gate);
         const auto project = ParseSource(project_bytes, project_path);
-        #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
-        if(audit_v2) V2Schema(project);
+        bool precision_v2=false;
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+        if(audit_v2)precision_v2=V2Schema(project)==V2AuditProfile::AuthoredPrecisionSceneClip;
         else
 #endif
         RequireVersionOne(project, "Fate Project");
@@ -2571,7 +2578,10 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         const auto recipe = ParseRecipeWithDoorAudioGuard(recipe_bytes, recipe_path);
         RequireVersionOne(recipe, "Recipe");
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
-        if(audit_v2){
+        if(precision_v2){
+            V2Keys(recipe,{"version","id","steps"},{"name"});
+            V2Need(recipe.at("steps").is_array()&&recipe.at("steps").empty(),"V2 precision requires an empty standalone scene Recipe");
+        }else if(audit_v2){
             // Initial profile only permits the established basic scene/Brick
             // composition, not newer camera/identity editor/trigger features.
             V2Keys(recipe,{"version","id","steps","player_spawn_meters"},{"name","player_spawn_facing_degrees"});
@@ -2589,6 +2599,12 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         const auto lockfile_path = Resolve(project_path, project.at("brick_lockfile").get<std::string>());
         const auto lockfile = ReadJson(lockfile_path,gate);
         RequireVersionOne(lockfile, "Brick lockfile");
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+        if(precision_v2){
+            V2Keys(lockfile,{"version","packages"});
+            V2Need(lockfile.at("packages").is_array()&&lockfile.at("packages").empty(),"V2 precision requires an empty Brick lock");
+        }
+#endif
         if (!recipe.at("steps").is_array() || !lockfile.at("packages").is_array())
         {
             throw std::runtime_error("expected Recipe steps and locked packages arrays");
@@ -2926,7 +2942,7 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
 
         if (project.contains("character") &&
             !LoadCharacterBinding(project.at("character"),project_path,result,bool(result.player_spawn),error,gate,false,
-                audit_v2?&project.at("character").at("asset_manifest_sha256"):nullptr))
+                audit_v2?&project.at("character").at("asset_manifest_sha256"):nullptr,precision_v2))
             return std::nullopt;
         if (project.contains("additional_actors"))
         {
@@ -3061,11 +3077,15 @@ std::optional<std::string> AuditNativeProjectV2(const char* input,std::string_vi
             std::filesystem::canonical(file)==file,"V2 Project must be regular and non-symlink");
         const auto project_bytes=V2ReadBounded(file,1024U*1024U);
         V2Need(V2Hash(project_bytes)==reviewed_sha,"V2 reviewed Project digest mismatch");
-        const auto doc=V2Strict(project_bytes);V2Schema(doc);
+        const auto doc=V2Strict(project_bytes);const auto profile=V2Schema(doc);
         V2Closure gate(file.parent_path(),file,doc.at("dependency_sha256"));
         auto result=LoadNativeProjectImpl(input,error,nullptr,&gate,false,&project_bytes,nullptr,true);
         if(!result)return std::nullopt;
         gate.Complete();
+        if(profile==V2AuditProfile::AuthoredPrecisionSceneClip){
+            auto receipt=V2PrecisionReceipt(*result,doc,reviewed_sha);
+            receipt["dependency_sha256"]=gate.seen;error.clear();return receipt.dump();
+        }
         V2Need(result->character&&result->character_binds_player&&result->player_spawn&&
             result->additional_actors.size()==2,"V2 decoded actor inventory mismatch");
         json rows=json::object();

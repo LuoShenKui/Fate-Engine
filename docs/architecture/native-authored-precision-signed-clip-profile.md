@@ -1,7 +1,8 @@
 # Signed authored-precision scene clip: proposed isolated profile
 
-**Design only. No new admitted Project profile, production sampler
-switch, arbitrary-rig/asset approval, or change to legacy tests.**
+**Opt-in read-only source implementation; actual signed precision test pending.
+No production Project admission, sampler switch, arbitrary-rig/asset
+approval, or change to legacy precision thresholds.**
 The explicit source precision sampler and signed Project are separate
 boundaries. [Physical three-owner Project profile](native-three-actor-physical-profile-integration-contract.md)
 is a different capability and is not widened here.
@@ -16,25 +17,24 @@ The original two-argument API and locomotion remain compressed.
 Ordinary signed Project readers and consumers have no authored-precision
 profile selecting that overload. The [actual standalone runtime acceptance](../restart-evidence/nonhuman-authored-precision-5a40106-actual/README.md)
 passed 10/10 selected CPU tests, including the 70 authored samples;
-this is not signed Project or editor admission.
+this is not signed Project or editor admission. The [actual 48ee dry-v2 audit](../restart-evidence/project-v1-v2-48ee450-actual-mixed/README.md)
+passed 26 closure entries and 50 refusal cases; its original strict
+v1 diagnostic failed separately.
 
 The [actual compressed-vs-raw diagnostic](../restart-evidence/nonhuman-precision-8e0fa7d-actual/README.md)
 isolated the deviation to the compressed sampling stage: whole-rig weighted skin
 max error about 0.000688 m, matrix max 0.000754, 33 skin and 52 matrix
 strict failures, independent raw offline oracle about 1.49e-7 m.
-This is not a measured failure of the standalone TailPivot signed
-Project test. That original [v1 technical clip test](../../native/tests/NONHUMAN-PROJECT-V1-PROBE.md)
+Actual 48ee450 standalone signed TailPivot strict first inspect subsequently failed
+its skin oracle; no package closure ran. That original [v1 technical clip test](../../native/tests/NONHUMAN-PROJECT-V1-PROBE.md)
 remains default compressed with its independent 3e-4 authored oracle,
-exact unrelated actual phase-zero skin and cold closure. Run and report
-its actual outcome; if it fails the strict oracle, retain the failure
-and optionally add a separately named legacy-compressed compatibility
-diagnostic reporting measured errors/strict pass status, without replacing
-the original threshold or silently selecting precision.
+exact unrelated actual phase-zero skin and cold closure. Retain its actual failure and a separately named legacy-compressed
+compatibility diagnostic reporting measured errors/strict pass status,
+without replacing the original threshold or silently selecting precision.
 
 ## Proposed signed capability
 
-After actual precision sampler and existing dry v2 audit gates pass,
-introduce a *separate explicit* read-only Project v2 profile
+After the existing gates, the opt-in source now defines a *separate explicit* read-only Project v2 profile
 `authored-precision-scene-clip`. Never add ignored new metadata to a v1
 Project or select the sampler via an unsigned command-line override.
 Ordinary v1 runtime/editor/Bundle/stager refuse v2; existing
@@ -90,3 +90,30 @@ descriptor save/undo/cold, explicit stage/relocation and exact runtime
 mode ownership. A future approved new mode must be honored everywhere
 or rejected, never silently reinterpreted as compressed. This does not
 admit locomotion/physics/three-owner rendering.
+
+## Source implementation boundary (actual execution pending)
+
+The existing optional `AuditNativeProjectV2` dispatches on the exact
+reviewed profile, still uses the actual loader and V2 byte closure, and
+returns five bounded pose/skin sample rows for independent numerical
+review with no playable object. The first profile has an empty
+Recipe/Brick lock, a single explicit scene actor with fixed exposure
+rate, generic opaque material slots (strict signed material keys),
+no active identity, expression, spring/cloth or camera-morph features, and
+no active morph deformation sampling (the generic fixture retains a morph
+definition but this audit measures base weighted skin only),
+and a 4,096 unique stream/skin vertex sample budget; these are initial
+review limits, not global skeleton/material restrictions. Strict clip
+source version/duration/track fields are checked on the same actual
+verified bytes the original decoder uses. No runtime/session ABI or
+normal load/stage policy changed.
+
+Build existing opt-in audit target and run
+`fate_native_project_v2_precision_clip_audit` alongside existing
+`fate_native_project_v2_audit`, scope and package tests. New small
+Python fixture verifies all 5 actual pose samples and 270 weighted
+positions against independently declared original rig topology/skin
+weights, strict raw3e-4 and unrelated1e-5, exact unrelated and loop
+return, actual selected movement, cold identical receipt and strict
+hash/schema/motion/source-stage refusals. No automatic signer,
+shipping bundle, numerical acceptance claim until actual execution.
