@@ -78,11 +78,14 @@ bool CheckUi(const char* path,const char* root,const char* destination,bool boun
                 const auto stable=edit->Project().bricks[0].door_instance_id;
                 Require(stable=="primary_door"&&!edit->SelectedDoorAudioBinding(),"initial fallback");
                 const auto type_path=[&]{
-                    if(!click_item("Inspector","Door audio manifest",.25F))return false;
+                    if(!click_item("Inspector","##Door audio manifest",.25F))return false;
                     auto* window=ImGui::FindWindowByName("Inspector");
-                    if(!window||ImGui::GetActiveID()!=window->GetID("Door audio manifest"))return false;
+                    if(!window||ImGui::GetActiveID()!=window->GetID("##Door audio manifest"))return false;
+                    const auto id=window->GetID("##Door audio manifest");
                     SDL_Event text{};text.type=SDL_EVENT_TEXT_INPUT;text.text.windowID=1;text.text.text="door-click.asset.json";
-                    return QueueEditorInput(text,1)&&draw()&&ImGui::GetActiveID()==window->GetID("Door audio manifest");
+                    if(!QueueEditorInput(text,1)||!draw()||ImGui::GetActiveID()!=id)return false;
+                    const auto* state=ImGui::GetInputTextState(id);
+                    return state&&state->TextA.Data&&std::string_view(state->TextA.Data)=="door-click.asset.json";
                 };
                 Require(type_path()&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==old_recipe,"actual typed manifest draft only");
                 Require(click_item("Inspector","Revert Door audio draft")&&draw()&&!edit->IsDirty(),"actual revert draft");

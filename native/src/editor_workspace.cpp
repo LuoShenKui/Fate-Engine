@@ -5294,7 +5294,10 @@ void EditorWorkspace::DrawDoorAudioInspector(std::size_t step)
     }else ImGui::TextUnformatted("Built-in open/close cue");
     ImGui::TextWrapped("Explicit Project-relative manifest. Apply validates the exact reviewed bytes; no sound is played.");
     if(id.empty()){ImGui::TextDisabled("Assign a stable Door ID to bind an AudioAsset.");return;}
-    ImGui::InputText("Door audio manifest",draft.value.data(),draft.value.size());
+    // Keep the visible label and edit frame inside narrow Inspector docks.
+    ImGui::TextUnformatted("Door audio manifest");
+    ImGui::SetNextItemWidth(-1.F);
+    ImGui::InputText("##Door audio manifest",draft.value.data(),draft.value.size());
     if(ImGui::Button("Apply Door audio"))
     {
         std::string error;
