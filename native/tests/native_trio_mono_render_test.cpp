@@ -3,6 +3,9 @@
 #include "native_project.h"
 #include "scene_renderer.h"
 #include "scene_geometry.h"
+#include "stereo_inspection_camera.h"
+#include <cmath>
+#include <numbers>
 #include <algorithm>
 #include <array>
 #include <iostream>
@@ -292,6 +295,242 @@ void VerifyActiveMorph(const Assets& originals,const Positions& positions,const 
     std::cout<<"Trio active camera exact disjoint union "<<union_count<<" outside changes 0\n";
     Need(neutral==Capture(originals,positions,ramp,{true,true,true},true,true),"exact no-morph restoration");
 }
+using StereoImages=SceneRenderer::TrioStereoPixels;
+
+StereoImages CaptureStereo(const Assets& assets,const Positions& positions,float yaw,const CameraPlacement& observer,
+    const AnimeRampProfile& ramp,std::array<bool,3> reveal={true,true,true},bool anime=true,bool outline=true,
+    bool negative=false,bool wall=false,bool door=false)
+{
+    SceneRenderer renderer;CharacterGpu b,c;
+    Need(renderer.InitializeTrioDiagnostic(Floor(wall))&&renderer.SetCharacter(*assets[0],positions[0])&&
+        renderer.SetCharacterPoseExpression(assets[0]->bind_world,{})&&b.Initialize(*assets[1])&&c.Initialize(*assets[2])&&
+        b.Update(assets[1]->bind_world)&&c.Update(assets[2]->bind_world),"actual three stereo actor instances");
+    renderer.PlaceCharacter(positions[0],yaw);renderer.SetCamera(observer);
+    renderer.SetAnimeProfile(&ramp);renderer.SetAnimeEnabled(anime);renderer.SetOutlineEnabled(outline);
+    if(door)Need(renderer.SetDoorPose(DoorPose{{0,1.1F,-.01F},0.F}),"actual interleaved stereo Door pose");
+    std::array<SceneRenderer::TrioActorSubmission,2> peers{{
+        {"peer-b",2,&b,positions[1],yaw,reveal[1]},{"peer-c",3,&c,positions[2],yaw,reveal[2]}}};
+    std::string error;
+    const auto capture=[&](){
+        auto images=renderer.CaptureTrioStereoDiagnostic(peers,W,H,reveal[0],error);
+        if(!images){std::cerr<<"Trio stereo positive rejected: "<<error<<'\n';throw std::runtime_error("actual stereo raster failed");}
+        Need(renderer.CurrentCamera().eye==observer.eye&&renderer.CurrentCamera().target==observer.target&&
+            !renderer.CurrentCamera().stereo,"actual observer restored after synchronized stereo");
+        return *images;
+    };
+    const auto images=capture();
+    if(negative)
+    {
+        std::swap(peers[0],peers[1]);Need(capture()==images,"stable stereo owner slot permutation");
+        auto bad=peers;bad[0].actor=bad[1].actor;
+        Need(!renderer.CaptureTrioStereoDiagnostic(bad,W,H,true,error),"stereo duplicate actor alias refused");
+        std::array excess{peers[0],peers[1],peers[1]};
+        Need(!renderer.CaptureTrioStereoDiagnostic(excess,W,H,true,error),"stereo fourth actor refused");
+        SceneRenderer other;SceneViewportTarget legacy;
+        std::array<SceneViewportTarget,2> old_pair;
+        Need(!other.Initialize(Floor(),false)&&!bgfx::isValid(renderer.SubmitViewport(legacy,W,H))&&
+            !renderer.SubmitStereoInspectionPair(old_pair,observer,W,H),"stereo exclusive legacy route refused");
+        renderer.SetViewportSamples(4);
+        Need(!renderer.CaptureTrioStereoDiagnostic(peers,W,H,true,error),"stereo multisample refused");
+        renderer.SetViewportSamples(1);
+        NativeSceneShadowStyle shadow;shadow.actor_cast=true;
+        Need(renderer.SetSceneShadowStyle(shadow)&&!renderer.CaptureTrioStereoDiagnostic(peers,W,H,true,error),"stereo caster refused");
+        Need(renderer.SetSceneShadowStyle(std::nullopt),"restore stereo no caster");
+        const auto eyes=BuildStereoInspectionEyes(observer);
+        Need(bool(eyes),"independent eyes available");
+        renderer.SetCamera((*eyes)[0]);
+        Need(!renderer.CaptureTrioStereoDiagnostic(peers,W,H,true,error),"pre-offset stereo eye cannot be center observer");
+        renderer.SetCamera(observer);
+        renderer.SetCharacterCameraMorphEnabled(false);
+        Need(!renderer.CaptureTrioStereoDiagnostic(peers,W,H,true,error)&&error.find("cannot be silently disabled")!=std::string::npos,
+            "active shared camera geometry cannot be disabled in stereo");
+        renderer.SetCharacterCameraMorphEnabled(true);
+        Need(capture()==images,"stereo failures and routes restore exact both eye outputs");
+        auto mono=renderer.CaptureTrioDiagnostic(peers,W,H,reveal[0],error);
+        Need(bool(mono)&&capture()==images,"successive drained mono/stereo independent view ownership");
+    }
+    return images;
+}
+
+// Independent actual legacy single-actor eye raster (no trio route, no
+// active camera morph). Each fixed left/right image is compared to a
+// composition of world and three separate CPU-baked actors.
+Image LegacyBakedEye(const SkinnedCharacter* asset,const std::array<float,3>& position,float yaw,
+    const CameraPlacement& eye,const AnimeRampProfile& ramp,bool anime,bool outline)
+{
+    SceneViewportTarget target;SceneRenderer renderer;
+    Need(renderer.Initialize(Floor(),false),"independent legacy eye scene");
+    if(asset)
+    {
+        Need(renderer.SetCharacter(*asset,position)&&renderer.SetCharacterPoseExpression(asset->bind_world,{}),"independent baked actor");
+        renderer.PlaceCharacter(position,yaw);
+    }
+    renderer.SetCamera(eye);renderer.SetAnimeProfile(&ramp);renderer.SetAnimeEnabled(anime);renderer.SetOutlineEnabled(outline);
+    const auto color=renderer.SubmitViewport(target,W,H);
+    Need(bgfx::isValid(color),"independent single eye legacy raster");
+    constexpr bgfx::ViewId copy=fate::npr::viewport_resolve;
+    auto read=bgfx::createTexture2D(W,H,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+    Need(bgfx::isValid(read),"independent legacy eye readback");
+    bgfx::blit(copy,{.handle=read},{.handle=color});bgfx::frame();
+    Image pixels(W*H);
+    const auto ready=bgfx::read({.handle=read},pixels.data());
+    while(!fate::npr::TrioReadbackFrameReached(bgfx::frame(),ready)){}
+    bgfx::destroy(read);bgfx::resetView(copy);
+    return pixels;
+}
+
+std::array<float,3> RotateY(std::array<float,3> v,float yaw)
+{
+    const float c=std::cos(yaw),s=std::sin(yaw);
+    return {c*v[0]-s*v[2],v[1],s*v[0]+c*v[2]};
+}
+
+void VerifyStereo(const Assets& originals,const AnimeRampProfile& ramp)
+{
+    // Different near/far depths give opposite horizontal disparity against
+    // the fixation plane. Orbit world heading 0/45/180 relative to fixed
+    // actor yaw. Space the three roots in the camera plane for independent
+    // supports; reverse sees actual backs (rank/Reveal positive front only).
+    const Positions local{{{-1.35F,0,.55F},{0,0,-.65F},{1.35F,0,.40F}}};
+    for(unsigned view=0;view<3;++view)
+    {
+        const float heading=std::array{0.F,.78539816339F,3.14159265359F}[view];
+        constexpr float yaw=0.F;
+        const CameraPlacement observer{RotateY({0,1.49F,3.6F},heading),{0,1.49F,0},true};
+        const auto eyes=BuildStereoInspectionEyes(observer,.064F,60.F);
+        Need(bool(eyes),"actual 64mm parallel off-axis observer");
+        const auto& l=(*eyes)[0];const auto& r_eye=(*eyes)[1];
+        Need(std::abs(std::hypot(l.eye[0]-r_eye.eye[0],l.eye[1]-r_eye.eye[1],l.eye[2]-r_eye.eye[2])-.064F)<1e-6F&&
+            l.stereo&&r_eye.stereo&&l.stereo->horizontal_shift_tangent*r_eye.stereo->horizontal_shift_tangent<0.F&&
+            l.stereo->observer_eye==observer.eye&&r_eye.stereo->observer_eye==observer.eye,"exact common observer and opposite off-axis frusta");
+        Positions positions{};
+        std::array<SkinnedCharacter,3> active{*originals[0],*originals[1],*originals[2]},baked=active;
+        Assets ap{},bp{};
+        constexpr float degrees=180.F/std::numbers::pi_v<float>;
+        for(unsigned i=0;i<3;++i)
+        {
+            positions[i]=RotateY(local[i],heading);
+            auto& a=active[i];auto& b=baked[i];
+            // Independent local fixture geometry. Narrow full-weight center
+            // plateau deliberately makes both displaced eye rays DIFFER from
+            // center weight; a per-eye corrective geometry cannot match baked.
+            std::array<float,3> ray{};
+            for(unsigned k=0;k<3;++k)ray[k]=observer.eye[k]-positions[i][k];
+            if(a.faces_negative_z)ray[2]=-ray[2];
+            const float azimuth=std::atan2(ray[0],ray[2])*degrees;
+            const float elevation=std::atan2(ray[1],std::hypot(ray[0],ray[2]))*degrees;
+            const std::array<float,3> shift{.12F+.03F*i,.035F+.01F*i,0.F};
+            for(std::size_t j=0;j<a.primitives.size();++j)
+            {
+                auto& p=a.primitives[j];auto& q=b.primitives[j];
+                const auto target=static_cast<std::uint32_t>(p.morph_targets.size());
+                const auto delta=static_cast<std::uint32_t>(a.morph_delta_streams.size());
+                const auto& base=a.vertex_streams[p.vertex_stream];
+                a.morph_delta_streams.emplace_back(base.size(),shift);
+                p.morph_targets.push_back({"Trio binocular common center",0.F,delta,{},{}});
+                p.camera_morphs={{0,target,azimuth,elevation,1.2F,1.2F,1.F,.15F,.15F}};
+                const auto& morph=p.camera_morphs.front();
+                Need(CameraMorphWeight(morph,ray)==1.F,"independent expected center weight one");
+                for(unsigned e=0;e<2;++e)
+                {
+                    auto er=(*eyes)[e].eye;
+                    for(unsigned k=0;k<3;++k)er[k]-=positions[i][k];
+                    if(a.faces_negative_z)er[2]=-er[2];
+                    Need(CameraMorphWeight(morph,er)<.98F,"displaced eye weight differs meaningfully from center");
+                }
+                q.vertex_stream=static_cast<std::uint32_t>(b.vertex_streams.size());
+                auto& stream=b.vertex_streams.emplace_back(base);
+                for(auto& v:stream)for(unsigned k=0;k<3;++k)v.position[k]+=shift[k];
+            }
+            ap[i]=&a;bp[i]=&b;
+        }
+        const auto active_pair=CaptureStereo(ap,positions,yaw,observer,ramp,{true,true,true},true,true,view==0);
+        const auto neutral_pair=CaptureStereo(originals,positions,yaw,observer,ramp);
+        Need(active_pair==CaptureStereo(bp,positions,yaw,observer,ramp),"both active eyes equal exact common CPU baked geometry");
+        for(unsigned e=0;e<2;++e)
+        {
+            const auto world=LegacyBakedEye(nullptr,{},yaw,(*eyes)[e],ramp,true,true);
+            auto expected=world;std::vector<bool> used(world.size());
+            for(unsigned i=0;i<3;++i)
+            {
+                const auto solo=LegacyBakedEye(bp[i],positions[i],yaw,(*eyes)[e],ramp,true,true);
+                unsigned count=0,changed=0;
+                for(std::size_t k=0;k<world.size();++k)if(solo[k]!=world[k])
+                {
+                    ++count;changed+=solo[k]!=neutral_pair[e][k];Need(!used[k],"independent legacy eye actor supports disjoint");
+                    used[k]=true;expected[k]=solo[k];
+                }
+                Need(count>=100&&changed>=16,"each eye each active actor visible and nonzero correction");
+            }
+            Need(active_pair[e]==expected,"each trio eye exact independently rastered legacy baked world + three actor union");
+            std::cout<<"Trio stereo heading "<<view<<" eye "<<e<<" independent baked changes "<<Changes(neutral_pair[e],active_pair[e])<<'\n';
+        }
+        Need(Changes(active_pair[0],active_pair[1])>=100,"left/right actual raster disparity");
+        if(view==0)
+        {
+            // Actual ordinary rank and per-eye disparity witness from separate
+            // legacy solo controls; front and back-of-fixation reverse sign.
+            const auto rank_pair=CaptureStereo(bp,positions,yaw,observer,ramp,{},false,false);
+            std::array<float,3> disparity{};
+            for(unsigned i=0;i<3;++i)
+            {
+                std::array<float,2> cx{},cy{};
+                for(unsigned e=0;e<2;++e)
+                {
+                    const auto solo=LegacyBakedEye(bp[i],positions[i],yaw,(*eyes)[e],ramp,false,false);
+                    const auto marker=i==1?gr:rg;
+                    unsigned n=0;float sx=0,sy=0;
+                    for(std::size_t k=0;k<solo.size();++k)if(solo[k]==marker)
+                    {
+                        Need(rank_pair[e][k]==marker,"each eye actor-local expected rank color");
+                        ++n;sx+=float(k%W);sy+=float(k/W);
+                    }
+                    Need(n>=16,"positive each eye rank overlap");
+                    cx[e]=sx/n;cy[e]=sy/n;
+                }
+                disparity[i]=cx[0]-cx[1];
+                Need(std::abs(disparity[i])>.1F&&std::abs(cy[0]-cy[1])<1.F,"nonzero horizontal, subpixel vertical disparity");
+            }
+            Need(disparity[0]*disparity[1]<0.F&&disparity[2]*disparity[1]<0.F,"near/far disparity opposite signs");
+            std::cout<<"Trio stereo near/far horizontal disparity "<<disparity[0]<<','<<disparity[1]<<','<<disparity[2]<<'\n';
+            const auto off=CaptureStereo(ap,positions,yaw,observer,ramp,{},true,true);
+            std::array<StereoImages,3> alone;
+            for(unsigned i=0;i<3;++i)
+            {
+                std::array<bool,3> reveal{};reveal[i]=true;
+                alone[i]=CaptureStereo(ap,positions,yaw,observer,ramp,reveal);
+                for(unsigned e=0;e<2;++e)Marker(off[e],alone[i][e],i);
+            }
+            for(unsigned e=0;e<2;++e)for(std::size_t k=0;k<off[e].size();++k)
+            {
+                unsigned count=0;auto expected=off[e][k];
+                for(const auto& a:alone)if(a[e][k]!=off[e][k]){++count;expected=a[e][k];}
+                Need(count<=1&&active_pair[e][k]==expected,"each eye distinct owner reveal exact disjoint union");
+            }
+        }
+    }
+    // No-morph original fixture: interleave nearer foreign/world/Door depth
+    // between own bangs and reveal at both views. No stencil-only imitation.
+    const CameraPlacement front{{0,1.49F,3.6F},{0,1.49F,0},true};
+    const Positions interleaved{{{0,0,0},{0,0,-.04F},{-1.35F,0,-.30F}}};
+    const auto hidden=CaptureStereo(originals,interleaved,0.F,front,ramp,{},true,false);
+    Need(hidden==CaptureStereo(originals,interleaved,0.F,front,ramp,{true,false,false},true,false),"both eyes foreign bangs hard occlusion");
+    auto apart=interleaved;apart[1][0]=1.35F;
+    const auto off=CaptureStereo(originals,apart,0.F,front,ramp,{},true,false);
+    const auto on=CaptureStereo(originals,apart,0.F,front,ramp,{true,false,false},true,false);
+    for(unsigned e=0;e<2;++e)Marker(off[e],on[e],0);
+    for(unsigned blocker=0;blocker<2;++blocker)
+        Need(CaptureStereo(originals,apart,0.F,front,ramp,{},true,false,false,blocker==0,blocker==1)==
+            CaptureStereo(originals,apart,0.F,front,ramp,{true,false,false},true,false,false,blocker==0,blocker==1),
+            "both eye own reveal blocked by independently actual world or Door");
+    const auto order=fate::npr::BuildTrioStereoPassOrder(256);
+    const auto mono=fate::npr::BuildTrioMonoPassOrder(256);
+    Need(order.valid&&!fate::npr::BuildTrioStereoPassOrder(46).valid&&
+        std::equal(mono.ids.begin(),mono.ids.begin()+mono.count,order.ids.begin()),"complete exact mono schedule prefix with dedicated stereo copies");
+    std::array<bool,fate::npr::trio_stereo_view_limit> used{};
+    for(unsigned i=0;i<order.count;++i){const auto id=order.ids[i];Need(id<used.size()&&!used[id],"complete stereo unique view order");used[id]=true;}
+    Need(std::ranges::all_of(used,[](bool x){return x;}),"complete stereo schedule permutation");
+}
 bool Verify(const std::array<NativeProject,6>& p)
 {
     for(const auto& x:p)Need(x.character&&x.anime_ramp,"verified fixture project");
@@ -432,6 +671,7 @@ bool Verify(const std::array<NativeProject,6>& p)
     for(unsigned i=0;i<schedule.count;++i){const auto id=schedule.ids[i];Need(id<seen.size()&&!seen[id],"unique complete view order");seen[id]=true;}
     Need(std::ranges::all_of(seen,[](bool v){return v;}),"complete view order permutation");
     VerifyActiveMorph(ordered,separated,ramp);
+    VerifyStereo(ordered,ramp);
     return true;
 }
 }

@@ -51,6 +51,13 @@ public:
     std::optional<std::vector<TrioPixel>> CaptureTrioDiagnostic(std::span<const TrioActorSubmission> peers,
         std::uint16_t width,std::uint16_t height,bool primary_reveal,std::string& error);
 
+    using TrioStereoPixels=std::array<std::vector<TrioPixel>,2>;
+    // CurrentCamera is the common observer, not an already offset eye.
+    // Fixed human-like 64mm IPD, parallel views, 60deg vertical FOV,
+    // two independently owned eye targets and one synchronous frame.
+    std::optional<TrioStereoPixels> CaptureTrioStereoDiagnostic(std::span<const TrioActorSubmission> peers,
+        std::uint16_t width,std::uint16_t height,bool primary_reveal,std::string& error);
+
     // Submit the same scene to a panel-owned render target. Sample the returned
     // borrowed color in a later view, once per frame; do not resize/destroy the
     // target between scene submission and the consumer's submission.
@@ -293,6 +300,8 @@ private:
         bgfx::TextureHandle hard_depth = BGFX_INVALID_HANDLE,float outline_raster_scale = 1.F,
         const CharacterGpu::CameraGeometry* geometry = nullptr, bool include_actor_bangs = false,
         const PairDrawContext* pair = nullptr,const TrioDrawContext* trio=nullptr) const;
+    std::optional<TrioStereoPixels> CaptureTrioDiagnosticFrame(std::span<const TrioActorSubmission> peers,
+        std::uint16_t width,std::uint16_t height,bool primary_reveal,bool stereo,std::string& error);
     void ViewMatrices(int width, int height, bool perspective, float* view, float* projection) const;
     bool EnsureBoxMesh();
     bool SupportsRuntimeSupersampling() const;
@@ -437,6 +446,8 @@ private:
     bool scene_registration_=false,trio_diagnostic_=false,trio_capture_active_=false;
     std::array<SceneViewportTarget,3> trio_hard_depth_;
     SceneViewportTarget trio_color_;
+    std::array<SceneViewportTarget,3> trio_right_hard_depth_;
+    SceneViewportTarget trio_right_color_;
     SceneViewportTarget character_occlusion_,window_character_occlusion_;
     SceneViewportTarget pair_primary_depth_,pair_secondary_depth_;
     // Explicit owned viewport has separate immutable-for-frame depth attachments.

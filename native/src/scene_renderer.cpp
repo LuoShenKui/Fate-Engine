@@ -411,20 +411,37 @@ std::optional<std::vector<SceneRenderer::TrioPixel>> SceneRenderer::CaptureTrioD
     std::span<const TrioActorSubmission> peers,std::uint16_t width,std::uint16_t height,
     bool primary_reveal,std::string& error)
 {
+    auto result=CaptureTrioDiagnosticFrame(peers,width,height,primary_reveal,false,error);
+    if(!result)return std::nullopt;
+    return std::move((*result)[0]);
+}
+
+std::optional<SceneRenderer::TrioStereoPixels> SceneRenderer::CaptureTrioStereoDiagnostic(
+    std::span<const TrioActorSubmission> peers,std::uint16_t width,std::uint16_t height,
+    bool primary_reveal,std::string& error)
+{
+    return CaptureTrioDiagnosticFrame(peers,width,height,primary_reveal,true,error);
+}
+
+std::optional<SceneRenderer::TrioStereoPixels> SceneRenderer::CaptureTrioDiagnosticFrame(
+    std::span<const TrioActorSubmission> peers,std::uint16_t width,std::uint16_t height,
+    bool primary_reveal,bool stereo,std::string& error)
+{
     error.clear();
-    const auto reject=[&](std::string message)->std::optional<std::vector<TrioPixel>>{error=std::move(message);return std::nullopt;};
+    const auto reject=[&](std::string message)->std::optional<TrioStereoPixels>{error=std::move(message);return std::nullopt;};
     const auto caps=bgfx::getCaps();
     if(!trio_diagnostic_||trio_exclusive_owner!=this||trio_capture_active_)
         return reject("Trio diagnostic requires its exclusive idle renderer.");
     if(!caps||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||
         !bgfx::isTextureValid(0,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK)||
-        !fate::npr::BuildTrioMonoPassOrder(caps->limits.maxViews).valid||
+        !(stereo?fate::npr::BuildTrioStereoPassOrder(caps->limits.maxViews).valid:
+                 fate::npr::BuildTrioMonoPassOrder(caps->limits.maxViews).valid)||
         !width||!height||std::uint64_t(width)*height>1280ULL*800||viewport_samples_!=1U||
         runtime_supersample_||!bgfx::isValid(program_))
         return reject("Unsupported trio diagnostic backend, view/texture budget or sample count.");
     if(additional_actor_||motion_smear_||ribbon_size_||(scene_shadow_style_&&scene_shadow_style_->actor_cast)||
         camera_.stereo||!camera_.follow)
-        return reject("Trio mono diagnostic does not admit owned peers, stereo, actor casts or motion effects.");
+        return reject("Trio diagnostic requires a center observer and does not admit owned peers, actor casts or motion effects.");
     if(peers.size()!=2||!draw_character_||!character_.ReadyForTrioMonoDiagnostic())
         return reject("Trio requires exactly three independently published actors.");
     const auto bounded=[](const auto& v,float limit){return std::ranges::all_of(v,[&](float x){
@@ -438,10 +455,26 @@ std::optional<std::vector<SceneRenderer::TrioPixel>> SceneRenderer::CaptureTrioD
     const auto distance=std::hypot(forward[0],forward[1],forward[2]);
     if(!std::isfinite(distance)||distance<.3F||distance>120.F||std::hypot(forward[0],forward[2])<1e-4F)
         return reject("Invalid trio camera.");
-    std::array<float,16> actual_view{},actual_projection{};
-    ViewMatrices(width,height,true,actual_view.data(),actual_projection.data());
-    if(!bounded(actual_view,1e6F)||!bounded(actual_projection,1e6F))
-        return reject("Trio camera produced invalid actual view/projection matrices.");
+    const auto center=camera_;
+    struct RestoreCamera {CameraPlacement& camera;CameraPlacement original;~RestoreCamera(){camera=original;}} restore{camera_,center};
+    std::array<CameraPlacement,2> eyes{center,center};
+    const unsigned eye_count=stereo?2U:1U;
+    if(stereo)
+    {
+        const auto pair=BuildStereoInspectionEyes(center,.064F,60.F);
+        if(!pair)return reject("Invalid trio binocular center observer.");
+        eyes=*pair;
+    }
+    for(unsigned i=0;i<eye_count;++i)
+    {
+        camera_=eyes[i];
+        std::array<float,16> actual_view{},actual_projection{};
+        ViewMatrices(width,height,true,actual_view.data(),actual_projection.data());
+        if(!bounded(camera_.eye,128.F)||!bounded(camera_.target,128.F)||
+            !bounded(actual_view,1e6F)||!bounded(actual_projection,1e6F))
+            return reject("Trio camera produced invalid actual eye view/projection matrices.");
+    }
+    camera_=center;
     const auto valid_root=[&](const std::array<float,3>& root,float yaw){
         if(!bounded(root,128.F)||!std::isfinite(yaw)||std::abs(yaw)>32.F)return false;
         const auto d=std::hypot(root[0]-camera_.eye[0],root[1]-camera_.eye[1],root[2]-camera_.eye[2]);
@@ -479,14 +512,29 @@ std::optional<std::vector<SceneRenderer::TrioPixel>> SceneRenderer::CaptureTrioD
     }
     const bool layers=anime_enabled_&&!plain_character_presentation_&&character_face_layers_enabled_&&
         character_transparency_enabled_&&std::ranges::any_of(context.actors,[](const auto& a){return a.actor->HasFaceLayers();});
-    if(!trio_color_.Resize(width,height,true,1)||!trio_color_.HasStencil())
-        return reject("Trio independent color/stencil attachment unavailable.");
-    if(layers)for(std::size_t i=0;i<context.actors.size();++i)
+    const std::array<SceneViewportTarget*,2> colors{&trio_color_,&trio_right_color_};
+    const std::array<std::array<SceneViewportTarget,3>*,2> hard_targets{&trio_hard_depth_,&trio_right_hard_depth_};
+    // In exclusive stereo eye0 may reuse the idle mono storage, but no
+    // simultaneous view may share any framebuffer or sampled attachment.
+    std::array<bgfx::FrameBufferHandle,8> framebuffers{};
+    std::array<bgfx::TextureHandle,8> sampled{};
+    unsigned used=0;
+    const auto unique_target=[&](SceneViewportTarget& target,bgfx::TextureHandle texture){
+        const auto fb=target.Framebuffer();
+        if(!bgfx::isValid(fb)||!bgfx::isValid(texture))return false;
+        for(unsigned j=0;j<used;++j)if(framebuffers[j].idx==fb.idx||sampled[j].idx==texture.idx)return false;
+        framebuffers[used]=fb;sampled[used++]=texture;return true;
+    };
+    for(unsigned e=0;e<eye_count;++e)
     {
-        auto& target=trio_hard_depth_[i];
-        if(!target.Resize(width,height)||!bgfx::isValid(target.SampledDepth()))
-            return reject("Trio independent hard depth attachment unavailable.");
-        context.actors[i].hard_depth=target.SampledDepth();
+        auto& color=*colors[e];
+        if(!color.Resize(width,height,true,1)||!color.HasStencil()||!unique_target(color,color.Color()))
+            return reject("Trio independent color/stencil attachment unavailable or aliased.");
+        if(layers)for(auto& target:*hard_targets[e])
+        {
+            if(!target.Resize(width,height)||!unique_target(target,target.SampledDepth()))
+                return reject("Trio independent eye/owner hard depth attachment unavailable or aliased.");
+        }
     }
     // All owners planned before a single real backend allocation, and all
     // actor pass bindings use that exact geometry until frame completion.
@@ -495,13 +543,27 @@ std::optional<std::vector<SceneRenderer::TrioPixel>> SceneRenderer::CaptureTrioD
     for(std::size_t i=0;i<context.actors.size();++i)
     {
         auto& a=context.actors[i];a.geometry=&geometry[i];
-        if(!a.actor->CanOrderEyeOverlays(a.position,a.yaw,camera_.eye,forward,a.geometry))
-            return reject("Trio actor-local eye overlay preparation failed.");
+        for(unsigned e=0;e<eye_count;++e)
+        {
+            const auto& eye=eyes[e];
+            const std::array ray{eye.target[0]-eye.eye[0],eye.target[1]-eye.eye[1],eye.target[2]-eye.eye[2]};
+            if(!a.actor->CanOrderEyeOverlays(a.position,a.yaw,center.eye,ray,a.geometry))
+                return reject("Trio actor-local eye overlay preparation failed.");
+        }
     }
-    std::vector<TrioPixel> pixels(std::size_t(width)*height);
-    const auto readback=bgfx::createTexture2D(width,height,false,1,bgfx::TextureFormat::RGBA8,
-        BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
-    if(!bgfx::isValid(readback))return reject("Trio readback target unavailable.");
+    TrioStereoPixels pixels;
+    std::array<bgfx::TextureHandle,2> readbacks{BGFX_INVALID_HANDLE,BGFX_INVALID_HANDLE};
+    for(unsigned e=0;e<eye_count;++e)pixels[e].resize(std::size_t(width)*height);
+    for(unsigned e=0;e<eye_count;++e)
+    {
+        readbacks[e]=bgfx::createTexture2D(width,height,false,1,bgfx::TextureFormat::RGBA8,
+            BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+        if(!bgfx::isValid(readbacks[e]))
+        {
+            for(auto h:readbacks)if(bgfx::isValid(h))bgfx::destroy(h);
+            return reject("Trio readback target unavailable.");
+        }
+    }
     trio_capture_active_=true;
     ResetEyeOverlaySubmissionFailure();
     // Static shadow producer may reset the global order; install the complete
@@ -510,8 +572,13 @@ std::optional<std::vector<SceneRenderer::TrioPixel>> SceneRenderer::CaptureTrioD
     try{SubmitStaticSceneShadow();}
     catch(const std::exception& ex){error=ex.what();shadow_ok=false;}
     actor_shadow_active_=false;peer_shadow_active_=false;
-    const auto order=fate::npr::BuildTrioMonoPassOrder(caps->limits.maxViews);
-    bgfx::setViewOrder(0,order.count,order.ids.data());
+    const auto mono_order=fate::npr::BuildTrioMonoPassOrder(caps->limits.maxViews);
+    const auto stereo_order=fate::npr::BuildTrioStereoPassOrder(caps->limits.maxViews);
+    const auto view_count=stereo?stereo_order.count:mono_order.count;
+    bgfx::setViewOrder(0,view_count,stereo?stereo_order.ids.data():mono_order.ids.data());
+    const auto depth_view=[&](unsigned e,unsigned i){return stereo?fate::npr::trio_stereo_depth[e][i]:fate::npr::trio_mono_depth[i];};
+    const auto color_view=[&](unsigned e){return stereo?fate::npr::trio_stereo_color[e]:fate::npr::trio_mono_color;};
+    const auto read_view=[&](unsigned e){return stereo?fate::npr::trio_stereo_readback[e]:fate::npr::trio_mono_readback;};
     const auto setup=[&](bgfx::ViewId view,SceneViewportTarget& target,bool color){
         bgfx::setViewMode(view,bgfx::ViewMode::Sequential);
         bgfx::setViewFrameBuffer(view,target.Framebuffer());
@@ -523,43 +590,60 @@ std::optional<std::vector<SceneRenderer::TrioPixel>> SceneRenderer::CaptureTrioD
     bool ok=shadow_ok&&(!scene_shadow_style_||scene_shadow_active_);
     try
     {
-        if(layers&&ok)for(std::size_t i=0;i<context.actors.size();++i)
+        for(unsigned e=0;e<eye_count&&ok;++e)
         {
-            context.excluded_bangs_owner=context.actors[i].owner;
-            setup(fate::npr::trio_mono_depth[i],trio_hard_depth_[i],false);
-            if(!Draw(fate::npr::trio_mono_depth[i],width,height,false,true,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,&context))
-            {ok=false;break;}
-        }
-        if(ok)
-        {
-            context.excluded_bangs_owner=0;
-            setup(fate::npr::trio_mono_color,trio_color_,true);
-            ok=Draw(fate::npr::trio_mono_color,width,height,true,false,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,&context);
+            camera_=eyes[e];
+            // Independent hard maps per eye; only immutable center-geometry
+            // pointers survive across the two eye submissions.
+            for(std::size_t i=0;i<context.actors.size();++i)
+                context.actors[i].hard_depth=layers?(*hard_targets[e])[i].SampledDepth():bgfx::TextureHandle BGFX_INVALID_HANDLE;
+            if(layers)for(unsigned i=0;i<context.actors.size();++i)
+            {
+                context.excluded_bangs_owner=context.actors[i].owner;
+                setup(depth_view(e,i),(*hard_targets[e])[i],false);
+                if(!Draw(depth_view(e,i),width,height,false,true,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,&context))
+                {ok=false;break;}
+            }
+            if(ok)
+            {
+                context.excluded_bangs_owner=0;
+                setup(color_view(e),*colors[e],true);
+                ok=Draw(color_view(e),width,height,true,false,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,&context);
+            }
         }
     }
     catch(const std::exception& ex){error=ex.what();ok=false;}
-    // Even a failed partial submission must complete its actual queued frame
-    // before resetting views. Readback pixels from failure are not published.
-    bgfx::blit(fate::npr::trio_mono_readback,{.handle=readback},{.handle=trio_color_.Color()});
+    camera_=center;
+    // Both eye producers and copies are queued into ONE frame. Even a
+    // partial failure must drain queued submissions before resetting views;
+    // neither eye of a failed pair is published.
+    for(unsigned e=0;e<eye_count;++e)
+        bgfx::blit(read_view(e),{.handle=readbacks[e]},{.handle=colors[e]->Color()});
     bgfx::frame();
-    // Pinned bgfx Context::readTexture always queues ReadTexture and
-    // returns submitFrame+2; UINT32_MAX can be a valid wrapped frame number.
-    // Keep destination and attachments alive through actual completion,
-    // including that value. Device loss is reported via bgfx fatal callback,
-    // not a sentinel returned by read().
-    const auto ready=bgfx::read({.handle=readback},pixels.data());
-    while(!fate::npr::TrioReadbackFrameReached(bgfx::frame(),ready)){}
-    bgfx::destroy(readback);
-    for(const auto view:fate::npr::trio_mono_depth)bgfx::resetView(view);
-    bgfx::resetView(fate::npr::trio_mono_color);
-    bgfx::resetView(fate::npr::trio_mono_readback);
-    bgfx::setViewOrder(0,order.count,nullptr);
+    std::array<std::uint32_t,2> ready{};
+    for(unsigned e=0;e<eye_count;++e)ready[e]=bgfx::read({.handle=readbacks[e]},pixels[e].data());
+    // Pinned bgfx read queues copy and returns submitFrame+2, including
+    // UINT32_MAX at wrap. Keep both destinations and FBOs alive to completion.
+    bool complete=false;
+    while(!complete)
+    {
+        const auto frame=bgfx::frame();
+        complete=true;
+        for(unsigned e=0;e<eye_count;++e)complete&=fate::npr::TrioReadbackFrameReached(frame,ready[e]);
+    }
+    for(unsigned e=0;e<eye_count;++e)
+    {
+        bgfx::destroy(readbacks[e]);
+        for(unsigned i=0;i<3;++i)bgfx::resetView(depth_view(e,i));
+        bgfx::resetView(color_view(e));bgfx::resetView(read_view(e));
+    }
+    bgfx::setViewOrder(0,view_count,nullptr);
     trio_capture_active_=false;
     if(!ok||eye_overlay_submission_failed_)return reject("Trio draw failed; no partial raster published."+ (error.empty()?std::string{}:" "+error));
     // Clear alpha is opaque; a device-loss callback that leaves the
     // zero-initialized readback untouched must not look like a good raster.
-    if(std::ranges::none_of(pixels,[](const auto& px){return px[3]==255;}))
-        return reject("Trio readback did not contain the opaque target witness.");
+    for(unsigned e=0;e<eye_count;++e)if(std::ranges::none_of(pixels[e],[](const auto& px){return px[3]==255;}))
+        return reject("Trio readback did not contain both requested opaque target witnesses.");
     return pixels;
 }
 

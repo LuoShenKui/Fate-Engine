@@ -100,13 +100,39 @@ constexpr TrioMonoPassOrder BuildTrioMonoPassOrder(unsigned max_views)
     const auto legacy=BuildNativePassOrder(max_views,false);
     if(!legacy.valid||legacy.count!=native_view_limit)return out;
     for(unsigned i=0;i<legacy.count;++i)out.ids[out.count++]=legacy.ids[i];
-    // Reserve 36..43 for future stereo but do not submit any of these views.
+    // Reserve 36..43 for exclusive stereo; mono never submits them.
     // These entries keep the complete global ordering a permutation.
     for(NativeViewId v=native_view_limit;v<trio_mono_view_limit;++v)out.ids[out.count++]=v;
     out.valid=out.count==trio_mono_view_limit;
     return out;
 }
 static_assert(BuildTrioMonoPassOrder(256).valid&&!BuildTrioMonoPassOrder(44).valid);
+// Exclusive synchronized binocular trio. No mono/legacy producer shares
+// an active frame with this route. All six hard maps precede their own eye
+// color, both independent copies follow both colors.
+inline constexpr std::array<std::array<NativeViewId,3>,2> trio_stereo_depth{{{36,37,38},{40,41,42}}};
+inline constexpr std::array<NativeViewId,2> trio_stereo_color{39,43},trio_stereo_readback{45,46};
+inline constexpr unsigned trio_stereo_view_limit=47;
+struct TrioStereoPassOrder
+{
+    std::array<NativeViewId,trio_stereo_view_limit> ids{};
+    std::uint16_t count{};
+    bool valid{};
+};
+constexpr TrioStereoPassOrder BuildTrioStereoPassOrder(unsigned max_views)
+{
+    TrioStereoPassOrder out;
+    if(max_views<trio_stereo_view_limit)return out;
+    const auto mono=BuildTrioMonoPassOrder(max_views);
+    if(!mono.valid)return out;
+    for(unsigned i=0;i<mono.count;++i)out.ids[out.count++]=mono.ids[i];
+    for(const auto id:trio_stereo_readback)out.ids[out.count++]=id;
+    out.valid=out.count==trio_stereo_view_limit;
+    return out;
+}
+static_assert(BuildTrioStereoPassOrder(256).valid&&!BuildTrioStereoPassOrder(46).valid);
+static_assert(trio_stereo_depth[0][2]<trio_stereo_color[0]&&trio_stereo_depth[1][2]<trio_stereo_color[1]&&
+    trio_stereo_color[1]<trio_stereo_readback[0]);
 // Pinned bgfx read always queues and returns submitFrame+2 (uint32).
 // UINT32_MAX is a legitimate frame at wrap, not a read-failure sentinel.
 constexpr bool TrioReadbackFrameReached(std::uint32_t current,std::uint32_t ready)
