@@ -1,0 +1,126 @@
+{
+  "kind": "actual_cc0_orbital_graph_enclosed_socket_sketch_solve",
+  "source_sha256": "9256a765894e672abb512ed3bceba796b64af56c9def1989691e71a5730ec142",
+  "body_topology_sha256": "993306f67641f3a0ec6c78c43dba95aa6e0fa9857961c7d0ff03001253dae1fc",
+  "graph_sha256": "cd71082cd4a3c482d10e15a11cda6ba6f0c16669066bef961bc7fb290f293c7f",
+  "selection_sha256": "2c9122fad366c080b3aeda9b2ab5a79c7044f0a8a9df1f38ab44ff7e73406a63",
+  "private_displacement_sha256": "2360ac8bd66055bbeadaa629617d90704109995af3f121b96e6e6a3f8e4b48a1",
+  "parameters": {
+    "rim_width_scale": 1.18,
+    "upper_lid_raise_m": 0.0015,
+    "lower_lid_drop_m": 0.0006,
+    "outer_canthus_raise_m": 0.0009,
+    "eye_uniform_globe_scale": 1.18,
+    "geodesic_support_radius_m": 0.095,
+    "protected_neck_local_z_m": 1.418,
+    "outer_support_soft_weight": 0.14,
+    "contact_outer_soft_weight": 0.26,
+    "outer_support_nearest_rim_fraction": 0.7,
+    "solver": "inverse-edge-length random-walk graph L; minimize ||L*d||\u00b2 with exact inner/rim/enclosed socket/fixed neck+far anchors and soft outer support; 1e-6 Tikhonov displacement regularization",
+    "selection_method": "actual explicitly inspected vertex-link graph opposite-edge loops, manually selected canthi/arcs; no user pixel fit"
+  },
+  "explicit_ring_observations": {
+    "L": {
+      "rim_vertices": 24,
+      "inner_vertices": 20,
+      "outer_vertices": 24,
+      "broader_support_vertices": 30,
+      "upper_arc_vertices": 12,
+      "lower_arc_vertices": 14,
+      "actual_depth_ray_hits_including_shared_canthus": 13,
+      "explicit_outside_globe_canthus_ray_misses": 13,
+      "old_rim_depth_offsets_m": [
+        -0.00472179610700299,
+        -0.000706166517779161
+      ],
+      "deep_contact_anchors": 0,
+      "closed_back_socket_cut_vertices": 216,
+      "outer_body_cut_vertices": 10346,
+      "closed_back_socket_cut_vertex_ids_sha256": "16b873ab17ed8244ca2d103c78dd340693bbdc51c5dd8915238325fa466f5d6c",
+      "rim_width_height_m_before": [
+        0.02854839526116848,
+        0.010388374328613281
+      ],
+      "rim_width_height_m_target": [
+        0.033687106408178805,
+        0.01253250877856571
+      ],
+      "eye_center": [
+        0.032859280705451965,
+        -0.1216006726026535,
+        1.5344300270080566
+      ],
+      "eye_globe_source_diameter_m": 0.023998107761144638,
+      "broader_orbit_displacement_mm": [
+        2.123359022942542,
+        2.8163751193450146
+      ],
+      "outer_support_displacement_mm": [
+        2.3511319888738433,
+        3.0497537909627983
+      ]
+    },
+    "R": {
+      "rim_vertices": 24,
+      "inner_vertices": 20,
+      "outer_vertices": 24,
+      "broader_support_vertices": 30,
+      "upper_arc_vertices": 12,
+      "lower_arc_vertices": 14,
+      "actual_depth_ray_hits_including_shared_canthus": 13,
+      "explicit_outside_globe_canthus_ray_misses": 13,
+      "old_rim_depth_offsets_m": [
+        -0.004875872477208054,
+        -0.0008759998872914787
+      ],
+      "deep_contact_anchors": 0,
+      "closed_back_socket_cut_vertices": 216,
+      "outer_body_cut_vertices": 10346,
+      "closed_back_socket_cut_vertex_ids_sha256": "8feaa6f9be39d0ed646813d12a04422aed3bc8201b2d3d59ca94c60057a832c8",
+      "rim_width_height_m_before": [
+        0.028348205611109734,
+        0.010350584983825684
+      ],
+      "rim_width_height_m_target": [
+        0.033450882621109485,
+        0.012498125736791543
+      ],
+      "eye_center": [
+        -0.03288150578737259,
+        -0.121413454413414,
+        1.5344297885894775
+      ],
+      "eye_globe_source_diameter_m": 0.024004526436328888,
+      "broader_orbit_displacement_mm": [
+        2.1294020338208566,
+        2.8284046235611124
+      ],
+      "outer_support_displacement_mm": [
+        2.374596542232072,
+        3.064184639180173
+      ]
+    }
+  },
+  "domain_vertices": 1957,
+  "unknown_solved_vertices": 1437,
+  "fixed_protected_far_or_neck": 8625,
+  "hard_anchors_total": 9145,
+  "hard_anchor_categories": {
+    "actual_rim": 48,
+    "inner_socket": 40,
+    "topological_posterior_enclosure": 432,
+    "protected_far_or_neck": 8625
+  },
+  "soft_support_vertices": 80,
+  "max_displacement_mm": 3.084706459570983,
+  "actual_changed_vertices": 1957,
+  "protected_neck_far_max_delta": 0.0,
+  "raw_source_region_triangles": 4091,
+  "raw_region_min_area_ratio": 0.8887882840876373,
+  "raw_region_min_normal_dot": 0.9080247881411196,
+  "raw_region_low_area_triangles": 0,
+  "raw_region_reversed_triangles": 0,
+  "blender_evaluated_contact_pending": true,
+  "art_accepted": false,
+  "runtime_accepted": false
+}
