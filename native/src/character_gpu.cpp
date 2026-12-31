@@ -479,6 +479,107 @@ bool CharacterGpu::SetGarmentSimulation(std::size_t contact,std::span<const std:
     return true;
 }
 
+bool CharacterGpu::SupportsOwnedPhysicalGarment(const SkinnedCharacter& asset)
+{
+    if(asset.garment_contacts.size()!=1)return false;
+    const auto& g=asset.garment_contacts.front();
+    if(!g.jolt_cloth||g.jolt_follow_presented_pose||g.under_layer||g.stream>=asset.vertex_streams.size()||
+        g.body_slot>=asset.materials.size()||g.material_slot>=asset.materials.size()||g.body_slot==g.material_slot||
+        g.mask_image>=asset.images.size()||g.body_indices.empty()||g.garment_indices.empty()||
+        g.body_indices.size()%3||g.garment_indices.size()%3)return false;
+    const auto& source=asset.vertex_streams[g.stream];
+    if(source.empty()||source.size()>32768)return false; // also inside existing pair audit budget
+    // Loader's signed contact subset need not cover all masked body-slot
+    // triangles. The widened physical audit may not invent a UV at any
+    // referenced body or garment corner, including outside that subset.
+    const auto has_uv=[&](auto id){
+        return id<source.size()&&source[id].uv0&&std::ranges::all_of(*source[id].uv0,[](float q){return std::isfinite(q);});
+    };
+    std::vector<bool> body_vertices(source.size());
+    for(auto id:g.body_indices){if(!has_uv(id))return false;body_vertices[id]=true;}
+    for(auto id:g.garment_indices)if(!has_uv(id)||body_vertices[id])return false;
+    bool body=false,garment=false;
+    std::optional<std::uint32_t> skin;
+    std::vector<std::uint32_t> garment_indices;
+    std::vector<std::array<std::uint32_t,3>> body_triangles;
+    for(const auto& p:asset.primitives)
+    {
+        if(p.vertex_stream==g.stream&&!p.camera_morphs.empty())return false;
+        if(p.material!=g.body_slot&&p.material!=g.material_slot)continue;
+        if(p.vertex_stream!=g.stream||p.skin>=asset.skins.size()||(skin&&*skin!=p.skin)||p.indices.empty()||p.indices.size()%3||
+            !std::ranges::all_of(p.indices,has_uv))return false;
+        skin=p.skin;body|=p.material==g.body_slot;garment|=p.material==g.material_slot;
+        if(p.material==g.material_slot)garment_indices.insert(garment_indices.end(),p.indices.begin(),p.indices.end());
+        else for(std::size_t k=0;k<p.indices.size();k+=3)body_triangles.push_back({p.indices[k],p.indices[k+1],p.indices[k+2]});
+    }
+    if(!body||!garment||garment_indices!=g.garment_indices)return false;
+    std::ranges::sort(body_triangles);
+    for(std::size_t k=0;k<g.body_indices.size();k+=3)
+        if(!std::ranges::binary_search(body_triangles,std::array{g.body_indices[k],g.body_indices[k+1],g.body_indices[k+2]}))return false;
+    return true;
+}
+
+bool CharacterGpu::CanPublishOwnedPhysicalGarment(std::span<const std::array<float,3>> mapped,
+    std::span<const CharacterExpressionAmount> expression) const
+{
+    if(!asset_||!SupportsOwnedPhysicalGarment(*asset_)||garment_masks_.size()!=1)return false;
+    const auto stream=asset_->garment_contacts.front().stream;
+    if(mapped.size()!=asset_->vertex_streams[stream].size()||
+        !std::ranges::all_of(mapped,[](const auto& p){return std::ranges::all_of(p,[](float x){
+            return std::isfinite(x)&&std::abs(x)<100.F;});}))return false;
+    const auto mix=BuildExpressionMix(expression);
+    if(!mix)return false;
+    // An expression stream on a physical garment/body shared stream would
+    // bypass the corrected persistent surface in BindGeometry. Reject it,
+    // rather than dropping an artist-authored expression.
+    for(std::size_t i=0;i<asset_->primitives.size();++i)
+        if(asset_->primitives[i].vertex_stream==stream&&
+            std::ranges::any_of((*mix)[i],[](float w){return w!=0.F;}))return false;
+    return true;
+}
+
+std::optional<CharacterGpu::OwnedPhysicalGarmentWitness> CharacterGpu::MeasureOwnedPhysicalGarment(
+    std::span<const std::array<float,3>> expected_mapped) const
+{
+    if(!asset_||!ReadyForTrioMonoDiagnostic()||!SupportsOwnedPhysicalGarment(*asset_)||
+        garment_masks_.size()!=1||garment_results_.size()!=1)return std::nullopt;
+    const auto& g=asset_->garment_contacts.front();const auto& cache=garment_masks_.front();
+    const auto& source=asset_->vertex_streams[g.stream];const auto& solved=garment_results_.front();
+    if(expected_mapped.size()!=source.size()||cache.positions.size()!=source.size()||
+        cache.normals.size()!=source.size()||!std::ranges::equal(cache.simulated,expected_mapped)||
+        !cache.simulation_revision||cache.simulation_revision!=cache.applied_revision||
+        cache.hem_requested||solved.remaining_pairs||!std::isfinite(solved.max_displacement)||
+        solved.max_displacement<0.F||solved.max_displacement>g.settings.max_displacement)return std::nullopt;
+    const auto finite=[](const auto& v){return std::ranges::all_of(v,[](float x){return std::isfinite(x)&&std::abs(x)<100.F;});};
+    if(!std::ranges::all_of(cache.positions,finite)||!std::ranges::all_of(cache.normals,finite))return std::nullopt;
+    for(const auto& d:draws_)if(d.stream==g.stream&&d.expression_stream)return std::nullopt;
+    const auto first=std::ranges::find_if(asset_->primitives,[&](const auto& p){return p.vertex_stream==g.stream&&p.material==g.body_slot;});
+    if(first==asset_->primitives.end())return std::nullopt;
+    std::vector<std::uint32_t> body;
+    for(const auto& p:asset_->primitives)if(p.vertex_stream==g.stream&&p.material==g.body_slot&&p.skin==first->skin)
+        body.insert(body.end(),p.indices.begin(),p.indices.end());
+    if(body.empty())return std::nullopt;
+    // Allocate stream-indexed storage, but every measured corner gets
+    // its actual authored UV. Unreferenced slots are never sampled.
+    std::vector<fate::npr::ContactUv> uv(source.size());
+    const auto copy_uv=[&](auto id){
+        if(id>=source.size()||!source[id].uv0||
+            !std::ranges::all_of(*source[id].uv0,[](float q){return std::isfinite(q);}))return false;
+        uv[id]=*source[id].uv0;return true;
+    };
+    if(!std::ranges::all_of(body,copy_uv)||!std::ranges::all_of(g.garment_indices,copy_uv))return std::nullopt;
+    const fate::npr::GarmentContactMask mask{cache.alpha,cache.width,cache.height,g.mask_cutoff};
+    // Independent remeasurement, not trusting the resolver's remaining count.
+    // Also widen the audit to all triangles of the exact signed masked body
+    // slot. This is a surface intersection test, not containment/collision physics.
+    const auto signed_pairs=fate::npr::MeasureGarmentSurfaceContacts(cache.positions,uv,g.body_indices,g.garment_indices,mask);
+    const auto full_pairs=fate::npr::MeasureGarmentSurfaceContacts(cache.positions,uv,body,g.garment_indices,mask);
+    if(!signed_pairs||!full_pairs||*signed_pairs||*full_pairs)return std::nullopt;
+    return OwnedPhysicalGarmentWitness{g.stream,source.size(),g.garment_indices.size()/3,g.body_indices.size()/3,
+        body.size()/3,solved,*signed_pairs,*full_pairs,cache.simulation_revision,
+        std::make_shared<const std::vector<std::array<float,3>>>(cache.positions)};
+}
+
 std::optional<std::vector<CharacterGpu::HemPoint>> CharacterGpu::MeasureGarmentHem(std::size_t contact) const
 {
     if(!asset_||contact>=asset_->garment_contacts.size()||contact>=garment_masks_.size())return {};

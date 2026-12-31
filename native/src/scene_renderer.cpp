@@ -4,6 +4,7 @@
 #include "native_window.h"
 #include "player_dimensions.h"
 #include "stereo_inspection_camera.h"
+#include "native_actor_physical_presentation.h"
 
 #include <bx/math.h>
 
@@ -672,9 +673,190 @@ bool SceneRenderer::InitializeOwnedTrioViewport(const SceneGeometry& geometry,st
     owned_trio_last_frame_=completed_frame;current_frame_=completed_frame;
     return Initialize(geometry,false);
 }
+namespace
+{
+using Physical=NativeActorPhysicalPresentation;
+struct OrderedPhysicalRows
+{
+    std::array<const Physical::SealedOwner*,3> owner{};
+    std::array<const Physical::ActorPresentation*,3> actor{};
+};
+bool Digest64(std::string_view value)
+{
+    return value.size()==64&&std::ranges::all_of(value,[](unsigned char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');});
+}
+bool ValidPhysicalMeasurement(const NativeJoltGarment::StepResult& s,float mapped)
+{
+    // Existing actual CPU physical fixture gates, applied to both retained
+    // exposure and latest live step. No fabricated contact/cage metrics.
+    return std::isfinite(s.pin_error)&&s.pin_error>=0.F&&s.pin_error<.002F&&
+        std::isfinite(s.max_edge_strain)&&s.max_edge_strain>=0.F&&s.max_edge_strain<.5F&&
+        std::isfinite(mapped)&&mapped>=0.F&&mapped<.5F&&
+        std::isfinite(s.min_capsule_clearance)&&s.min_capsule_clearance>-.04F&&
+        std::isfinite(s.max_displacement)&&s.max_displacement>=0.F&&s.max_displacement<.5F;
+}
+std::optional<OrderedPhysicalRows> ValidatePhysicalRows(const Physical& snapshot)
+{
+    if(!snapshot.owners||snapshot.owners->actors.size()!=3||snapshot.actors.size()!=3||!snapshot.tick||
+        !Digest64(snapshot.owners->scene_runtime_sha256)||!Digest64(snapshot.owners->recipe_sha256)||
+        snapshot.tick>std::numeric_limits<std::uint64_t>::max()/2)return std::nullopt;
+    OrderedPhysicalRows ordered;
+    unsigned next=1;
+    std::string_view previous;
+    const auto finite=[](float x){return std::isfinite(x)&&std::abs(x)<=128.F;};
+    const auto id_ok=[](std::string_view id){
+        return !id.empty()&&id.size()<=64&&std::ranges::all_of(id,[](unsigned char c){
+            return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_';});};
+    for(const auto& owner:snapshot.owners->actors)
+    {
+        if(!id_ok(owner.id)||(!previous.empty()&&previous>=owner.id)||!owner.asset||!owner.locomotion||
+            !Digest64(owner.runtime_sha256)||!Digest64(owner.material_sha256)||
+            (!owner.identity_sha256.empty()&&!Digest64(owner.identity_sha256))||
+            !CharacterGpu::SupportsOwnedPhysicalGarment(*owner.asset))return std::nullopt;
+        previous=owner.id;
+        const unsigned slot=owner.id=="primary"?0U:next++;
+        if(slot>=3||ordered.owner[slot])return std::nullopt;
+        const auto& g=owner.asset->garment_contacts.front();
+        if(owner.garment_contact!=0||owner.garment_stream!=g.stream||
+            owner.garment_vertex_count!=owner.asset->vertex_streams[g.stream].size())return std::nullopt;
+        const auto* row=snapshot.Find(owner.id);
+        if(!row||!row->raw_cloth||!row->cloth_driver_pose||!row->face||
+            row->pose.size()!=owner.asset->bind_world.size()||row->cloth_driver_pose->size()!=row->pose.size()||
+            row->raw_cloth->size()!=owner.garment_vertex_count||!row->exposure_tick||row->exposure_tick>snapshot.tick||
+            row->cloth_steps_at_exposure!=row->exposure_tick*2||row->live_cloth_steps!=snapshot.tick*2||
+            row->receipt.published!=(row->exposure_tick==snapshot.tick)||
+            !std::ranges::all_of(row->receipt.origin,finite)||!std::isfinite(row->receipt.yaw)||std::abs(row->receipt.yaw)>32.F||
+            !std::isfinite(row->receipt.speed)||row->receipt.speed<0.F||
+            !std::ranges::all_of(row->pose,[&](const auto& m){return std::ranges::all_of(m,finite);})||
+            !std::ranges::all_of(*row->cloth_driver_pose,[&](const auto& m){return std::ranges::all_of(m,finite);})||
+            !std::ranges::all_of(*row->raw_cloth,[](const auto& p){return std::ranges::all_of(p,[](float x){return std::isfinite(x)&&std::abs(x)<100.F;});})||
+            !ValidPhysicalMeasurement(row->cloth_step_at_exposure,row->mapped_strain_at_exposure)||
+            !ValidPhysicalMeasurement(row->live_cloth_step,row->live_mapped_strain))return std::nullopt;
+        ordered.owner[slot]=&owner;ordered.actor[slot]=row;
+    }
+    for(unsigned i=0;i<3;++i)
+    {
+        if(!ordered.owner[i]||!ordered.actor[i])return std::nullopt;
+        for(unsigned j=0;j<i;++j)
+            if(ordered.actor[i]==ordered.actor[j]||ordered.actor[i]->raw_cloth.get()==ordered.actor[j]->raw_cloth.get()||
+                ordered.actor[i]->cloth_driver_pose.get()==ordered.actor[j]->cloth_driver_pose.get())return std::nullopt;
+    }
+    return ordered;
+}
+}
+
+bool SceneRenderer::InitializeOwnedTrioPhysicalViewport(const SceneGeometry& geometry,std::uint32_t completed_frame)
+{
+    if(!InitializeOwnedTrioViewport(geometry,completed_frame))return false;
+    owned_trio_physical_mode_=true;return true;
+}
+bool SceneRenderer::BindOwnedTrioPhysicalActors(std::shared_ptr<const NativeActorPhysicalPresentation> snapshot,std::string& error)
+{
+    error.clear();
+    const auto fail=[&](std::string why){error=std::move(why);owned_trio_physical_poisoned_=owned_trio_failed_=true;return false;};
+    if(!owned_trio_physical_mode_)return false;
+    if(!snapshot||owned_trio_physical_bound_||draw_character_||owned_trio_peers_[0]||owned_trio_peers_[1]||
+        owned_trio_attempted_||owned_trio_failed_||owned_trio_physical_poisoned_)
+        return fail("Physical trio requires fresh owned renderer and complete immutable cohort.");
+    try
+    {
+        const auto rows=ValidatePhysicalRows(*snapshot);
+        if(!rows)return fail("Physical trio signed cohort/cloth preflight failed.");
+        std::array<std::unique_ptr<CharacterGpu>,2> pending;
+        std::array<std::string,2> ids;
+        for(unsigned i=0;i<2;++i)
+        {
+            pending[i]=std::make_unique<CharacterGpu>();
+            if(!pending[i]->Initialize(*rows->owner[i+1]->asset))return fail("Physical peer GPU initialization failed.");
+            ids[i]=rows->owner[i+1]->id;
+        }
+        // Primary is an existing nonmovable GPU owner; on failure retire the
+        // whole fresh physical renderer. No prior committed front exists.
+        if(!character_.Initialize(*rows->owner[0]->asset))return fail("Physical primary GPU initialization failed.");
+        draw_character_=true;character_represents_player_=true;
+        owned_trio_peers_=std::move(pending);owned_trio_ids_=std::move(ids);
+        owned_trio_physical_bound_=std::move(snapshot);
+        return true;
+    }
+    catch(const std::exception& ex){return fail(ex.what());}
+}
+
+bool SceneRenderer::PublishOwnedTrioPhysicalPresentation(std::shared_ptr<const NativeActorPhysicalPresentation> snapshot,std::string& error)
+{
+    error.clear();
+    const auto fail=[&](std::string why){error=std::move(why);owned_trio_physical_poisoned_=owned_trio_failed_=true;
+        owned_trio_batch_ready_=false;owned_trio_physical_prepared_.reset();return false;};
+    if(!owned_trio_physical_mode_)return false;
+    if(!snapshot||!owned_trio_physical_bound_||owned_trio_physical_poisoned_||owned_trio_attempted_||
+        owned_trio_failed_||owned_trio_batch_ready_||!draw_character_||!owned_trio_peers_[0]||!owned_trio_peers_[1]||
+        snapshot->owners!=owned_trio_physical_bound_->owners||
+        snapshot->actor_snapshot_revision!=owned_trio_physical_bound_->actor_snapshot_revision)
+        return fail("Physical trio requires same sealed cohort and exactly one complete immutable batch; reinitialize on failure.");
+    try
+    {
+        const auto rows=ValidatePhysicalRows(*snapshot);
+        const auto& previous=owned_trio_physical_latest_?owned_trio_physical_latest_:owned_trio_physical_bound_;
+        if(!rows||snapshot->tick<previous->tick||(snapshot->tick==previous->tick&&snapshot!=previous))
+            return fail("Physical trio stale or inconsistent immutable CPU epoch.");
+        const std::array<CharacterGpu*,3> actors{&character_,owned_trio_peers_[0].get(),owned_trio_peers_[1].get()};
+        const std::array<std::string_view,3> ids{"primary",owned_trio_ids_[0],owned_trio_ids_[1]};
+        std::array<std::vector<CharacterExpressionAmount>,3> expressions;
+        // All role/source/held-epoch/mapped-stream/active-expression checks
+        // complete before mutating any resident geometry.
+        for(unsigned i=0;i<3;++i)
+        {
+            const auto& row=*rows->actor[i];const auto* old=previous->Find(ids[i]);
+            if(!old||rows->owner[i]->id!=ids[i]||actors[i]->asset_!=rows->owner[i]->asset.get()||
+                row.exposure_tick<old->exposure_tick||
+                (row.exposure_tick==old->exposure_tick&&
+                    (row.raw_cloth!=old->raw_cloth||row.cloth_driver_pose!=old->cloth_driver_pose||row.face!=old->face))||
+                (row.exposure_tick>old->exposure_tick&&
+                    (row.raw_cloth==old->raw_cloth||row.cloth_driver_pose==old->cloth_driver_pose)))
+                return fail("Physical trio wrong source or stale/foreign held exposure.");
+            expressions[i].reserve(row.face->size());
+            for(const auto& e:*row.face)expressions[i].push_back({e.id,e.weight});
+            if(!actors[i]->CanPublishOwnedPhysicalGarment(*row.raw_cloth,expressions[i]))
+                return fail("Physical trio invalid mapped stream or expression ownership.");
+        }
+        auto evidence=std::make_shared<OwnedTrioPhysicalEvidence>();evidence->source=snapshot;
+        std::array<ActorDrawContext,3> prepared{};
+        for(unsigned i=0;i<3;++i)
+        {
+            const auto& row=*rows->actor[i];auto* actor=actors[i];
+            // Existing real mapped cloth publication, followed by existing
+            // corrected persistent skin/garment upload. No Jolt step here.
+            if(!actor->SetGarmentSimulation(0,*row.raw_cloth)||
+                !actor->UpdatePoseExpression(row.pose,expressions[i],!row.receipt.published,false,false))
+                return fail("Physical trio actual corrected geometry upload failed.");
+            const auto pose=actor->SnapshotPublishedPose();
+            const auto measured=actor->MeasureOwnedPhysicalGarment(*row.raw_cloth);
+            if(!pose||!std::ranges::equal(*pose,row.pose)||!measured)
+                return fail("Physical trio actual own signed/full-body garment clearance or pose witness failed.");
+            evidence->ids[i]=ids[i];evidence->exposure_ticks[i]=row.exposure_tick;
+            evidence->garment[i]=*measured;
+            prepared[i]={actor,row.receipt.origin,row.receipt.yaw,i+1,true,nullptr,BGFX_INVALID_HANDLE};
+        }
+        unsigned n=0;
+        for(unsigned i=0;i<3;++i)for(unsigned j=0;j<3;++j)if(i!=j)
+        {
+            const auto pairs=actors[i]->MeasurePeerGarmentContacts(*actors[j],prepared[i].position,prepared[i].yaw,
+                prepared[j].position,prepared[j].yaw);
+            if(!pairs||pairs->size()!=1||pairs->front().garment||pairs->front().peer_body||
+                !pairs->front().body_triangles||pairs->front().pairs)
+                return fail("Physical trio actual directed peer garment/body clearance failed.");
+            evidence->peer_body[n++]=pairs->front();
+        }
+        character_position_=prepared[0].position;character_yaw_=prepared[0].yaw;
+        owned_trio_batch_=prepared;owned_trio_batch_ready_=true;
+        owned_trio_physical_latest_=std::move(snapshot);owned_trio_physical_prepared_=std::move(evidence);
+        return true;
+    }
+    catch(const std::exception& ex){return fail(ex.what());}
+}
+
 bool SceneRenderer::BindOwnedTrioPeers(std::span<const OwnedTrioPeerAsset> peers)
 {
-    if(!owned_trio_mode_||!draw_character_||owned_trio_attempted_||owned_trio_failed_||
+    if(!owned_trio_mode_||owned_trio_physical_mode_||!draw_character_||owned_trio_attempted_||owned_trio_failed_||
         owned_trio_batch_ready_||owned_trio_peers_[0]||owned_trio_peers_[1]||peers.size()!=2||
         !character_.asset_||!character_.asset_->garment_contacts.empty())return false;
     std::array<const OwnedTrioPeerAsset*,2> ordered{};
@@ -704,6 +886,7 @@ bool SceneRenderer::PublishOwnedTrioPresentation(std::span<const OwnedTrioPose> 
     error.clear();
     const auto reject=[&](std::string_view why){error=why;owned_trio_batch_ready_=false;owned_trio_failed_=true;return false;};
     if(!owned_trio_mode_)return false;
+    if(owned_trio_physical_mode_)return reject("Physical trio requires immutable physical snapshot, not dry pose API.");
     if(owned_trio_attempted_||owned_trio_failed_||owned_trio_batch_ready_||!draw_character_||
         !owned_trio_peers_[0]||!owned_trio_peers_[1]||poses.size()!=3)
         return reject("Owned trio requires exactly one complete presentation batch per caller frame.");
@@ -754,8 +937,13 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
     const auto reject=[&](std::string why)->std::optional<OwnedTrioViewportReceipt>{
         error=std::move(why);owned_trio_failed_=true;owned_trio_batch_ready_=false;return std::nullopt;};
     if(!owned_trio_mode_)return std::nullopt;
+    if(owned_trio_physical_mode_&&(owned_trio_physical_poisoned_||!owned_trio_physical_prepared_))
+        return reject("Physical trio geometry poisoned or no complete physical evidence.");
     if(owned_trio_attempted_||owned_trio_failed_)return reject("Owned trio frame already attempted or poisoned.");
     owned_trio_attempted_=true;
+    const auto geometry_failure=[&](std::string why){
+        if(owned_trio_physical_mode_)owned_trio_physical_poisoned_=true;
+        return reject(std::move(why));};
     try
     {
     const auto caps=bgfx::getCaps();
@@ -790,9 +978,9 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
         if(!a.actor||!a.actor->ReadyForTrioMonoDiagnostic()||
             (a.actor->HasAuthoredCameraMorph()&&!character_camera_morph_enabled_)||
             std::hypot(a.position[0]-camera_.eye[0],a.position[1]-camera_.eye[1],a.position[2]-camera_.eye[2])>120.F)
-            return reject("Owned trio invalid actor or disabled authored camera geometry.");
+            return geometry_failure("Owned trio invalid actor or disabled authored camera geometry.");
         plans[i]=a.actor->PlanCameraGeometry(a.position,a.yaw,camera_.eye,true);
-        if(plans[i].Status()==CharacterGpu::CameraPlanStatus::Error)return reject("Owned trio camera geometry CPU plan failed.");
+        if(plans[i].Status()==CharacterGpu::CameraPlanStatus::Error)return geometry_failure("Owned trio camera geometry CPU plan failed.");
     }
     const bool layers=anime_enabled_&&character_face_layers_enabled_&&character_transparency_enabled_&&
         std::ranges::any_of(context.actors,[](const auto& a){return a.actor->HasFaceLayers();});
@@ -824,7 +1012,7 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
     {
         auto& a=context.actors[i];a.geometry=&geometry[i];
         if(!a.actor->CanOrderEyeOverlays(a.position,a.yaw,camera_.eye,forward,a.geometry))
-            return reject("Owned trio actor-local eye rank preparation failed.");
+            return geometry_failure("Owned trio actor-local eye rank preparation failed.");
     }
     // Frame producer: no bgfx::frame/readTexture, no secondary scene route.
     // Even partial queue remains owned through explicit caller acknowledgement.
@@ -846,19 +1034,20 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
             context.excluded_bangs_owner=context.actors[i].owner;
             setup(id,owned_trio_depth_[i],false);
             if(!Draw(id,width,height,false,true,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,&context))
-                return reject("Owned trio hard depth submission failed; prior front retained.");
+                return geometry_failure("Owned trio hard depth submission failed; prior front retained.");
         }
         context.excluded_bangs_owner=0;
         setup(viewport_view,target,true);
         if(!Draw(viewport_view,width,height,true,false,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,&context)||eye_overlay_submission_failed_)
-            return reject("Owned trio color submission failed; prior front retained.");
+            return geometry_failure("Owned trio color submission failed; prior front retained.");
     }
-    catch(const std::exception& ex){return reject(std::string("Owned trio draw failed: ")+ex.what());}
+    catch(const std::exception& ex){return geometry_failure(std::string("Owned trio draw failed: ")+ex.what());}
     owned_trio_pending_index_=back;
-    owned_trio_pending_receipt_=OwnedTrioViewportReceipt{target.Color(),width,height,owned_trio_revision_+1,owned_trio_last_frame_+1U};
+    owned_trio_pending_receipt_=OwnedTrioViewportReceipt{target.Color(),width,height,owned_trio_revision_+1,owned_trio_last_frame_+1U,
+        owned_trio_physical_prepared_};
     return owned_trio_pending_receipt_;
     }
-    catch(const std::exception& ex){return reject(std::string("Owned trio preparation failed: ")+ex.what());}
+    catch(const std::exception& ex){return geometry_failure(std::string("Owned trio preparation failed: ")+ex.what());}
 }
 
 void SceneRenderer::ResetOwnedTrioViews()
@@ -871,13 +1060,13 @@ bool SceneRenderer::AcknowledgeOwnedTrioFrame(std::uint32_t frame,bool adopt)
 {
     if(!owned_trio_mode_||frame!=owned_trio_last_frame_+1U)return false;
     if(owned_trio_queued_)ResetOwnedTrioViews();
-    if(adopt&&!owned_trio_failed_&&owned_trio_pending_receipt_)
+    if(adopt&&!owned_trio_failed_&&!owned_trio_physical_poisoned_&&owned_trio_pending_receipt_)
     {
         owned_trio_front_=owned_trio_pending_index_;
         owned_trio_front_receipt_=owned_trio_pending_receipt_;
         owned_trio_revision_=owned_trio_front_receipt_->revision;
     }
-    owned_trio_pending_receipt_.reset();
+    owned_trio_pending_receipt_.reset();owned_trio_physical_prepared_.reset();
     owned_trio_attempted_=owned_trio_queued_=owned_trio_failed_=owned_trio_batch_ready_=false;
     eye_overlay_submission_failed_=false;
     owned_trio_last_frame_=current_frame_=frame;
@@ -909,7 +1098,7 @@ std::optional<SceneRenderer::OwnedTrioTargetWitness> SceneRenderer::InspectOwned
 
 bool SceneRenderer::SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player)
 {
-    if(owned_trio_mode_&&(draw_character_||owned_trio_attempted_||owned_trio_failed_||!asset.garment_contacts.empty()))
+    if(owned_trio_mode_&&(owned_trio_physical_mode_||draw_character_||owned_trio_attempted_||owned_trio_failed_||!asset.garment_contacts.empty()))
     {RejectOwnedTrioLegacy();return false;}
     motion_smear_.reset();
     character_position_ = position;

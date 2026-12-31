@@ -20,6 +20,7 @@
 #include "native_npr_pass_schedule.h"
 
 struct SceneGeometry;
+class NativeActorPhysicalPresentation;
 
 class SceneRenderer
 {
@@ -62,6 +63,12 @@ public:
     // and caller-owned frame advance; no Project/session admission yet.
     // completed_frame must be the caller's most recent actual bgfx::frame().
     bool InitializeOwnedTrioViewport(const SceneGeometry& geometry,std::uint32_t completed_frame);
+    // Separate physical capability. Requires the coordinator's immutable
+    // exact three-owner snapshot, not caller-authored raw cloth spans.
+    bool InitializeOwnedTrioPhysicalViewport(const SceneGeometry& geometry,std::uint32_t completed_frame);
+    bool BindOwnedTrioPhysicalActors(std::shared_ptr<const NativeActorPhysicalPresentation> snapshot,std::string& error);
+    bool PublishOwnedTrioPhysicalPresentation(std::shared_ptr<const NativeActorPhysicalPresentation> snapshot,std::string& error);
+    bool OwnedTrioPhysicalPoisoned() const {return owned_trio_physical_poisoned_;}
     struct OwnedTrioPeerAsset
     {
         std::string_view id;
@@ -81,6 +88,17 @@ public:
         bool reveal=true;
     };
     bool PublishOwnedTrioPresentation(std::span<const OwnedTrioPose> poses,std::string& error);
+    struct OwnedTrioPhysicalEvidence
+    {
+        std::shared_ptr<const NativeActorPhysicalPresentation> source;
+        // GPU slot order: primary, then lexically sorted additional IDs.
+        std::array<std::string,3> ids;
+        std::array<std::uint64_t,3> exposure_ticks{};
+        std::array<CharacterGpu::OwnedPhysicalGarmentWitness,3> garment;
+        // Six directed garment -> peer signed body surface measurements,
+        // in stable nested slot order (i!=j). Not a collision solver.
+        std::array<CharacterGpu::PeerGarmentContact,6> peer_body;
+    };
     // Borrowed candidate may be sampled by a later view of THIS frame.
     // Committed front remains valid until a newer committed frame; no caller
     // may keep an old borrowed handle across subsequent submissions.
@@ -90,6 +108,7 @@ public:
         std::uint16_t width{},height{};
         std::uint64_t revision{};
         std::uint32_t frame{}; // actual next caller frame acknowledgement
+        std::shared_ptr<const OwnedTrioPhysicalEvidence> physical; // null for existing dry route
     };
     std::optional<OwnedTrioViewportReceipt> SubmitOwnedTrioViewport(std::uint16_t width,std::uint16_t height,std::string& error);
     // Trusted caller must acknowledge EACH real bgfx::frame() exactly once,
@@ -507,6 +526,9 @@ private:
     float smear_width_{};
     bool smear_probe_depth_disabled_{};
     std::array<float,4> smear_color_{};
+    // The bound immutable cohort owns assets and outlives every GPU owner
+    // (reverse member destruction order), even if CPU scheduler is retired.
+    std::shared_ptr<const NativeActorPhysicalPresentation> owned_trio_physical_bound_;
     CharacterGpu character_;
     bool draw_character_ = false;
     bool CanRevealFaceLayers() const;
@@ -521,6 +543,9 @@ private:
     std::array<SceneViewportTarget,2> owned_trio_colors_;
     std::array<SceneViewportTarget,3> owned_trio_depth_;
     std::optional<OwnedTrioViewportReceipt> owned_trio_front_receipt_,owned_trio_pending_receipt_;
+    bool owned_trio_physical_mode_=false,owned_trio_physical_poisoned_=false;
+    std::shared_ptr<const NativeActorPhysicalPresentation> owned_trio_physical_latest_;
+    std::shared_ptr<const OwnedTrioPhysicalEvidence> owned_trio_physical_prepared_;
     std::array<SceneViewportTarget,3> trio_hard_depth_;
     SceneViewportTarget trio_color_;
     std::array<SceneViewportTarget,3> trio_right_hard_depth_;

@@ -4,6 +4,7 @@
 #include "actor_outline_style.h"
 #include <bgfx/bgfx.h>
 #include <functional>
+#include <memory>
 
 // Exact CPU/GPU raster layout shared by persistent and transient skin.
 struct CharacterRasterVertex
@@ -69,6 +70,24 @@ public:
     std::optional<std::vector<PeerGarmentContact>> MeasurePeerGarmentContacts(
         const CharacterGpu& peer,const std::array<float,3>& position,float yaw,
         const std::array<float,3>& peer_position,float peer_yaw) const;
+    // Only the signed one-contact Jolt physical profile used by the
+    // bounded CPU coordinator. Does not change legacy garment admission.
+    static bool SupportsOwnedPhysicalGarment(const SkinnedCharacter& asset);
+    bool CanPublishOwnedPhysicalGarment(std::span<const std::array<float,3>> mapped,
+        std::span<const CharacterExpressionAmount> expression) const;
+    struct OwnedPhysicalGarmentWitness
+    {
+        std::uint32_t stream{};
+        std::size_t vertices{},garment_triangles{},signed_body_triangles{},full_body_triangles{};
+        fate::npr::GarmentContactResult solver;
+        std::size_t measured_signed_pairs{},measured_full_body_pairs{};
+        std::uint64_t simulation_revision{};
+        // Exact final model-space stream from the existing GPU upload path.
+        // Shared immutable receipt, not a new skin/deformation computation.
+        std::shared_ptr<const std::vector<std::array<float,3>>> final_positions;
+    };
+    std::optional<OwnedPhysicalGarmentWitness> MeasureOwnedPhysicalGarment(
+        std::span<const std::array<float,3>> expected_mapped) const;
     // Read only the final published garment geometry, relative to its own waist.
     struct HemPoint {std::uint32_t vertex; std::array<float,3> waist_relative;};
     std::optional<std::vector<HemPoint>> MeasureGarmentHem(std::size_t contact) const;
