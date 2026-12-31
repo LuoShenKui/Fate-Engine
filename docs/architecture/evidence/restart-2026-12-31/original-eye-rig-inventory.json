@@ -1,0 +1,302 @@
+{
+  "compatibility_reference": {
+    "asset_sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5",
+    "eye_named_joint_nodes": [
+      "J_Adj_L_FaceEyeSet",
+      "J_Adj_L_FaceEye",
+      "J_Adj_R_FaceEyeSet",
+      "J_Adj_R_FaceEye"
+    ],
+    "eye_named_nonjoint_nodes": [],
+    "joint_union_count": 148,
+    "skin_palette_lengths": [
+      148,
+      148,
+      148
+    ]
+  },
+  "kind": "existing_original_eye_rig_inventory_not_gaze_admission",
+  "native_or_visual_gaze_accepted": false,
+  "original": {
+    "cooked": {
+      "asset_sha256": "dbabec4cea551e50a7d29c105ddcf6d2d99102c7b3b78356c97e2fb9b4129cf9",
+      "assumed_benchmark_eye_joint_names_present": {
+        "Fate_Eye_L": false,
+        "Fate_Eye_R": false
+      },
+      "eye_and_lid_roles": {
+        "Fate_Eye_Surface_L": {
+          "maximum_weight_sum_error": 0.0,
+          "morph_target_count": 0,
+          "morph_target_names": [],
+          "nonzero_weight_influence_counts": {
+            "Fate_Head": 79
+          },
+          "vertices": 79
+        },
+        "Fate_Eye_Surface_R": {
+          "maximum_weight_sum_error": 0.0,
+          "morph_target_count": 0,
+          "morph_target_names": [],
+          "nonzero_weight_influence_counts": {
+            "Fate_Head": 79
+          },
+          "vertices": 79
+        },
+        "Fate_EyelidSkin_Lower_L": {
+          "maximum_weight_sum_error": 0.0,
+          "morph_target_count": 1,
+          "morph_target_names": [
+            "FATE_EXP_Blink"
+          ],
+          "nonzero_weight_influence_counts": {
+            "Fate_Head": 174
+          },
+          "vertices": 174
+        },
+        "Fate_EyelidSkin_Lower_R": {
+          "maximum_weight_sum_error": 0.0,
+          "morph_target_count": 1,
+          "morph_target_names": [
+            "FATE_EXP_Blink"
+          ],
+          "nonzero_weight_influence_counts": {
+            "Fate_Head": 174
+          },
+          "vertices": 174
+        },
+        "Fate_EyelidSkin_Upper_L": {
+          "maximum_weight_sum_error": 0.0,
+          "morph_target_count": 1,
+          "morph_target_names": [
+            "FATE_EXP_Blink"
+          ],
+          "nonzero_weight_influence_counts": {
+            "Fate_Head": 174
+          },
+          "vertices": 174
+        },
+        "Fate_EyelidSkin_Upper_R": {
+          "maximum_weight_sum_error": 0.0,
+          "morph_target_count": 1,
+          "morph_target_names": [
+            "FATE_EXP_Blink"
+          ],
+          "nonzero_weight_influence_counts": {
+            "Fate_Head": 174
+          },
+          "vertices": 174
+        }
+      },
+      "eye_named_joint_nodes": [],
+      "eye_named_nonjoint_nodes": [
+        "Fate_Eye_Surface_L",
+        "Fate_Eye_Surface_R",
+        "Fate_EyelidSkin_Lower_L",
+        "Fate_EyelidSkin_Lower_R",
+        "Fate_EyelidSkin_Upper_L",
+        "Fate_EyelidSkin_Upper_R"
+      ],
+      "joint_names": [
+        "Fate_Head",
+        "Fate_Neck",
+        "Fate_Index2.L",
+        "Fate_Index1.L",
+        "Fate_Middle2.L",
+        "Fate_Middle1.L",
+        "Fate_Ring2.L",
+        "Fate_Ring1.L",
+        "Fate_Little2.L",
+        "Fate_Little1.L",
+        "Fate_Thumb2.L",
+        "Fate_Thumb1.L",
+        "Fate_Hand.L",
+        "Fate_ForeArm.L",
+        "Fate_UpperArm.L",
+        "Fate_Index2.R",
+        "Fate_Index1.R",
+        "Fate_Middle2.R",
+        "Fate_Middle1.R",
+        "Fate_Ring2.R",
+        "Fate_Ring1.R",
+        "Fate_Little2.R",
+        "Fate_Little1.R",
+        "Fate_Thumb2.R",
+        "Fate_Thumb1.R",
+        "Fate_Hand.R",
+        "Fate_ForeArm.R",
+        "Fate_UpperArm.R",
+        "Fate_Chest",
+        "Fate_Spine",
+        "Fate_Foot.L",
+        "Fate_Shin.L",
+        "Fate_Thigh.L",
+        "Fate_Foot.R",
+        "Fate_Shin.R",
+        "Fate_Thigh.R",
+        "Fate_Pelvis",
+        "Fate_Root"
+      ],
+      "joint_union_count": 38,
+      "skin_palette_lengths": [
+        38
+      ]
+    },
+    "studio": {
+      "asset_sha256": "efe816e132855ee80ce4a01ae999c9d661efa186e43d1c2da18021e6c293219f",
+      "assumed_benchmark_eye_joint_names_present": {
+        "Fate_Eye_L": false,
+        "Fate_Eye_R": false
+      },
+      "eye_and_lid_roles": {
+        "Fate_Eye_Surface_L": {
+          "maximum_weight_sum_error": 0.0,
+          "morph_target_count": 0,
+          "morph_target_names": [],
+          "nonzero_weight_influence_counts": {
+            "Fate_Head": 79
+          },
+          "vertices": 79
+        },
+        "Fate_Eye_Surface_R": {
+          "maximum_weight_sum_error": 0.0,
+          "morph_target_count": 0,
+          "morph_target_names": [],
+          "nonzero_weight_influence_counts": {
+            "Fate_Head": 79
+          },
+          "vertices": 79
+        }
+      },
+      "eye_named_joint_nodes": [],
+      "eye_named_nonjoint_nodes": [
+        "Fate_Eye_Surface_L",
+        "Fate_Eye_Surface_R",
+        "Fate_StudioMockEye"
+      ],
+      "joint_names": [
+        "Fate_Head",
+        "Fate_Neck",
+        "Fate_Index2.L",
+        "Fate_Index1.L",
+        "Fate_Middle2.L",
+        "Fate_Middle1.L",
+        "Fate_Ring2.L",
+        "Fate_Ring1.L",
+        "Fate_Little2.L",
+        "Fate_Little1.L",
+        "Fate_Thumb2.L",
+        "Fate_Thumb1.L",
+        "Fate_Hand.L",
+        "Fate_ForeArm.L",
+        "Fate_UpperArm.L",
+        "Fate_Index2.R",
+        "Fate_Index1.R",
+        "Fate_Middle2.R",
+        "Fate_Middle1.R",
+        "Fate_Ring2.R",
+        "Fate_Ring1.R",
+        "Fate_Little2.R",
+        "Fate_Little1.R",
+        "Fate_Thumb2.R",
+        "Fate_Thumb1.R",
+        "Fate_Hand.R",
+        "Fate_ForeArm.R",
+        "Fate_UpperArm.R",
+        "Fate_Chest",
+        "Fate_Spine",
+        "Fate_Foot.L",
+        "Fate_Shin.L",
+        "Fate_Thigh.L",
+        "Fate_Foot.R",
+        "Fate_Shin.R",
+        "Fate_Thigh.R",
+        "Fate_Pelvis",
+        "Fate_Root"
+      ],
+      "joint_union_count": 38,
+      "skin_palette_lengths": [
+        38
+      ]
+    },
+    "template": {
+      "asset_sha256": "0882f55b1737a81336904d19f6a6d32d1b7312a8f7c1280a5486566b40409f74",
+      "assumed_benchmark_eye_joint_names_present": {
+        "Fate_Eye_L": false,
+        "Fate_Eye_R": false
+      },
+      "eye_and_lid_roles": {
+        "Fate_Eye_Surface_L": {
+          "maximum_weight_sum_error": 0.0,
+          "morph_target_count": 0,
+          "morph_target_names": [],
+          "nonzero_weight_influence_counts": {
+            "Fate_Head": 79
+          },
+          "vertices": 79
+        },
+        "Fate_Eye_Surface_R": {
+          "maximum_weight_sum_error": 0.0,
+          "morph_target_count": 0,
+          "morph_target_names": [],
+          "nonzero_weight_influence_counts": {
+            "Fate_Head": 79
+          },
+          "vertices": 79
+        }
+      },
+      "eye_named_joint_nodes": [],
+      "eye_named_nonjoint_nodes": [
+        "Fate_Eye_Surface_L",
+        "Fate_Eye_Surface_R"
+      ],
+      "joint_names": [
+        "Fate_Head",
+        "Fate_Neck",
+        "Fate_Index2.L",
+        "Fate_Index1.L",
+        "Fate_Middle2.L",
+        "Fate_Middle1.L",
+        "Fate_Ring2.L",
+        "Fate_Ring1.L",
+        "Fate_Little2.L",
+        "Fate_Little1.L",
+        "Fate_Thumb2.L",
+        "Fate_Thumb1.L",
+        "Fate_Hand.L",
+        "Fate_ForeArm.L",
+        "Fate_UpperArm.L",
+        "Fate_Index2.R",
+        "Fate_Index1.R",
+        "Fate_Middle2.R",
+        "Fate_Middle1.R",
+        "Fate_Ring2.R",
+        "Fate_Ring1.R",
+        "Fate_Little2.R",
+        "Fate_Little1.R",
+        "Fate_Thumb2.R",
+        "Fate_Thumb1.R",
+        "Fate_Hand.R",
+        "Fate_ForeArm.R",
+        "Fate_UpperArm.R",
+        "Fate_Chest",
+        "Fate_Spine",
+        "Fate_Foot.L",
+        "Fate_Shin.L",
+        "Fate_Thigh.L",
+        "Fate_Foot.R",
+        "Fate_Shin.R",
+        "Fate_Thigh.R",
+        "Fate_Pelvis",
+        "Fate_Root"
+      ],
+      "joint_union_count": 38,
+      "skin_palette_lengths": [
+        38
+      ]
+    }
+  },
+  "original_named_eye_joint_gaze_available": false,
+  "source_mutated": false,
+  "version": 1
+}
