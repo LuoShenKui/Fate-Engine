@@ -42,6 +42,10 @@ bgfx::TextureHandle UploadSceneSrgb(std::span<const std::uint8_t>,std::size_t&,b
 
 namespace
 {
+// SceneRenderer is used on the single graphics submission thread. The
+// opt-in synchronous trio diagnostic owns the global bgfx view state.
+SceneRenderer* trio_exclusive_owner=nullptr;
+unsigned scene_renderer_registrations=0;
 constexpr bgfx::ViewId viewport_occluder_view=fate::npr::viewport_depth;
 constexpr bgfx::ViewId peer_shadow_view=fate::npr::peer_shadow,scene_shadow_view=fate::npr::scene_shadow,
     actor_shadow_view=fate::npr::actor_shadow;
@@ -180,10 +184,15 @@ SceneRenderer::~SceneRenderer()
     }
     if (bgfx::isValid(box_vertices_)) bgfx::destroy(box_vertices_);
     if (bgfx::isValid(vertices_)) bgfx::destroy(vertices_);
+    if(scene_registration_)--scene_renderer_registrations;
+    if(trio_exclusive_owner==this)trio_exclusive_owner=nullptr;
 }
 
 bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels, bool allow_empty)
 {
+    if(trio_exclusive_owner&&trio_exclusive_owner!=this)return false;
+    if(trio_diagnostic_&&verify_pixels)return false;
+    if(!scene_registration_){scene_registration_=true;++scene_renderer_registrations;}
 #ifndef FATE_NATIVE_GEOMETRY_SHADERS
     (void)geometry;
     (void)verify_pixels;
@@ -390,6 +399,152 @@ bool SceneRenderer::Initialize(const SceneGeometry& geometry, bool verify_pixels
 #endif
 }
 
+bool SceneRenderer::InitializeTrioDiagnostic(const SceneGeometry& geometry)
+{
+    if(scene_registration_||scene_renderer_registrations||trio_exclusive_owner)return false;
+    trio_exclusive_owner=this;
+    trio_diagnostic_=true;
+    return Initialize(geometry,false);
+}
+
+std::optional<std::vector<SceneRenderer::TrioPixel>> SceneRenderer::CaptureTrioDiagnostic(
+    std::span<const TrioActorSubmission> peers,std::uint16_t width,std::uint16_t height,
+    bool primary_reveal,std::string& error)
+{
+    error.clear();
+    const auto reject=[&](std::string message)->std::optional<std::vector<TrioPixel>>{error=std::move(message);return std::nullopt;};
+    const auto caps=bgfx::getCaps();
+    if(!trio_diagnostic_||trio_exclusive_owner!=this||trio_capture_active_)
+        return reject("Trio diagnostic requires its exclusive idle renderer.");
+    if(!caps||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||
+        !bgfx::isTextureValid(0,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK)||
+        !fate::npr::BuildTrioMonoPassOrder(caps->limits.maxViews).valid||
+        !width||!height||std::uint64_t(width)*height>1280ULL*800||viewport_samples_!=1U||
+        runtime_supersample_||!bgfx::isValid(program_))
+        return reject("Unsupported trio diagnostic backend, view/texture budget or sample count.");
+    if(additional_actor_||motion_smear_||ribbon_size_||(scene_shadow_style_&&scene_shadow_style_->actor_cast)||
+        camera_.stereo||!camera_.follow)
+        return reject("Trio mono diagnostic does not admit owned peers, stereo, actor casts or motion effects.");
+    if(peers.size()!=2||!draw_character_||!character_.ReadyForTrioMonoDiagnostic())
+        return reject("Trio requires exactly three independently published no-camera-morph actors.");
+    const auto bounded=[](const auto& v,float limit){return std::ranges::all_of(v,[&](float x){
+        return std::isfinite(x)&&std::abs(x)<=limit;});};
+    // Diagnostic slice contract: local world/camera within ±128 metres,
+    // nondegenerate look direction within the actual 120m far plane.
+    // Bound before subtracting or entering bx (FLT_MAX is finite but unsafe).
+    if(!bounded(camera_.eye,128.F)||!bounded(camera_.target,128.F))
+        return reject("Trio camera exceeds bounded diagnostic coordinates.");
+    const std::array forward{camera_.target[0]-camera_.eye[0],camera_.target[1]-camera_.eye[1],camera_.target[2]-camera_.eye[2]};
+    const auto distance=std::hypot(forward[0],forward[1],forward[2]);
+    if(!std::isfinite(distance)||distance<.3F||distance>120.F||std::hypot(forward[0],forward[2])<1e-4F)
+        return reject("Invalid trio camera.");
+    std::array<float,16> actual_view{},actual_projection{};
+    ViewMatrices(width,height,true,actual_view.data(),actual_projection.data());
+    if(!bounded(actual_view,1e6F)||!bounded(actual_projection,1e6F))
+        return reject("Trio camera produced invalid actual view/projection matrices.");
+    const auto valid_root=[&](const std::array<float,3>& root,float yaw){
+        if(!bounded(root,128.F)||!std::isfinite(yaw)||std::abs(yaw)>32.F)return false;
+        const auto d=std::hypot(root[0]-camera_.eye[0],root[1]-camera_.eye[1],root[2]-camera_.eye[2]);
+        if(!std::isfinite(d)||d>120.F)return false;
+        std::array<float,16> model{};
+        bx::mtxSRT(model.data(),1,1,1,0,yaw,0,root[0],root[1],root[2]);
+        return bounded(model,128.F);
+    };
+    if(!valid_root(character_position_,character_yaw_))
+        return reject("Invalid primary actor transform.");
+    TrioDrawContext context{};
+    context.actors[0]={&character_,character_position_,character_yaw_,1,primary_reveal,nullptr,BGFX_INVALID_HANDLE};
+    const auto id_ok=[](std::string_view id){return !id.empty()&&id.size()<=64&&id!="primary"&&
+        std::ranges::all_of(id,[](unsigned char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'||c=='_';});};
+    if(peers[0].id==peers[1].id||peers[0].actor==peers[1].actor)
+        return reject("Trio peers require distinct IDs and independent GPU instances.");
+    for(const auto& peer:peers)
+    {
+        if(!id_ok(peer.id)||peer.owner_slot<2||peer.owner_slot>3||
+            context.actors[peer.owner_slot-1].actor||!peer.actor||peer.actor==&character_||
+            !peer.actor->ReadyForTrioMonoDiagnostic()||!valid_root(peer.position,peer.yaw))
+            return reject("Invalid trio stable owner, independent pose, camera geometry or transform.");
+        context.actors[peer.owner_slot-1]={peer.actor,peer.position,peer.yaw,peer.owner_slot,peer.reveal,nullptr,BGFX_INVALID_HANDLE};
+    }
+    for(const auto& a:context.actors)
+        if(!a.actor->CanOrderEyeOverlays(a.position,a.yaw,camera_.eye,forward,nullptr))
+            return reject("Trio actor-local eye overlay preparation failed.");
+    const bool layers=anime_enabled_&&!plain_character_presentation_&&character_face_layers_enabled_&&
+        character_transparency_enabled_&&std::ranges::any_of(context.actors,[](const auto& a){return a.actor->HasFaceLayers();});
+    if(!trio_color_.Resize(width,height,true,1)||!trio_color_.HasStencil())
+        return reject("Trio independent color/stencil attachment unavailable.");
+    if(layers)for(std::size_t i=0;i<context.actors.size();++i)
+    {
+        auto& target=trio_hard_depth_[i];
+        if(!target.Resize(width,height)||!bgfx::isValid(target.SampledDepth()))
+            return reject("Trio independent hard depth attachment unavailable.");
+        context.actors[i].hard_depth=target.SampledDepth();
+    }
+    std::vector<TrioPixel> pixels(std::size_t(width)*height);
+    const auto readback=bgfx::createTexture2D(width,height,false,1,bgfx::TextureFormat::RGBA8,
+        BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+    if(!bgfx::isValid(readback))return reject("Trio readback target unavailable.");
+    trio_capture_active_=true;
+    ResetEyeOverlaySubmissionFailure();
+    // Static shadow producer may reset the global order; install the complete
+    // exclusive plan after it, before any actor depth/color submissions.
+    bool shadow_ok=true;
+    try{SubmitStaticSceneShadow();}
+    catch(const std::exception& ex){error=ex.what();shadow_ok=false;}
+    actor_shadow_active_=false;peer_shadow_active_=false;
+    const auto order=fate::npr::BuildTrioMonoPassOrder(caps->limits.maxViews);
+    bgfx::setViewOrder(0,order.count,order.ids.data());
+    const auto setup=[&](bgfx::ViewId view,SceneViewportTarget& target,bool color){
+        bgfx::setViewMode(view,bgfx::ViewMode::Sequential);
+        bgfx::setViewFrameBuffer(view,target.Framebuffer());
+        bgfx::setViewRect(view,0,0,width,height);
+        bgfx::setViewClear(view,color?(BGFX_CLEAR_COLOR|BGFX_CLEAR_DEPTH|BGFX_CLEAR_STENCIL):BGFX_CLEAR_DEPTH,
+            scene_clear_color,1.F,0);
+        bgfx::touch(view);
+    };
+    bool ok=shadow_ok&&(!scene_shadow_style_||scene_shadow_active_);
+    try
+    {
+        if(layers&&ok)for(std::size_t i=0;i<context.actors.size();++i)
+        {
+            context.excluded_bangs_owner=context.actors[i].owner;
+            setup(fate::npr::trio_mono_depth[i],trio_hard_depth_[i],false);
+            if(!Draw(fate::npr::trio_mono_depth[i],width,height,false,true,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,&context))
+            {ok=false;break;}
+        }
+        if(ok)
+        {
+            context.excluded_bangs_owner=0;
+            setup(fate::npr::trio_mono_color,trio_color_,true);
+            ok=Draw(fate::npr::trio_mono_color,width,height,true,false,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,&context);
+        }
+    }
+    catch(const std::exception& ex){error=ex.what();ok=false;}
+    // Even a failed partial submission must complete its actual queued frame
+    // before resetting views. Readback pixels from failure are not published.
+    bgfx::blit(fate::npr::trio_mono_readback,{.handle=readback},{.handle=trio_color_.Color()});
+    bgfx::frame();
+    // Pinned bgfx Context::readTexture always queues ReadTexture and
+    // returns submitFrame+2; UINT32_MAX can be a valid wrapped frame number.
+    // Keep destination and attachments alive through actual completion,
+    // including that value. Device loss is reported via bgfx fatal callback,
+    // not a sentinel returned by read().
+    const auto ready=bgfx::read({.handle=readback},pixels.data());
+    while(!fate::npr::TrioReadbackFrameReached(bgfx::frame(),ready)){}
+    bgfx::destroy(readback);
+    for(const auto view:fate::npr::trio_mono_depth)bgfx::resetView(view);
+    bgfx::resetView(fate::npr::trio_mono_color);
+    bgfx::resetView(fate::npr::trio_mono_readback);
+    bgfx::setViewOrder(0,order.count,nullptr);
+    trio_capture_active_=false;
+    if(!ok||eye_overlay_submission_failed_)return reject("Trio draw failed; no partial raster published."+ (error.empty()?std::string{}:" "+error));
+    // Clear alpha is opaque; a device-loss callback that leaves the
+    // zero-initialized readback untouched must not look like a good raster.
+    if(std::ranges::none_of(pixels,[](const auto& px){return px[3]==255;}))
+        return reject("Trio readback did not contain the opaque target witness.");
+    return pixels;
+}
+
 bool SceneRenderer::SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player)
 {
     motion_smear_.reset();
@@ -401,7 +556,7 @@ bool SceneRenderer::SetCharacter(const SkinnedCharacter& asset, std::array<float
 
 bool SceneRenderer::SetAdditionalActor(std::string_view actor_id,const SkinnedCharacter& asset,std::array<float,3> position,float yaw)
 {
-    if(!actor_slots_.CanBindPeer(actor_id,draw_character_)||additional_actor_||!std::isfinite(yaw)||
+    if(trio_diagnostic_||!actor_slots_.CanBindPeer(actor_id,draw_character_)||additional_actor_||!std::isfinite(yaw)||
         !std::ranges::all_of(position,[](float v){return std::isfinite(v);}))return false;
     auto actor=std::make_unique<CharacterGpu>();
     if(!actor->Initialize(asset)||!actor_slots_.BindPeer(actor_id,draw_character_))return false;
@@ -701,13 +856,13 @@ std::optional<SceneRenderer::ViewportPick> SceneRenderer::PickViewportObject(con
 }
 
 bool SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_stencil,bool hard_depth_only,bgfx::TextureHandle hard_depth,float outline_raster_scale,
-    const CharacterGpu::CameraGeometry* geometry,bool include_actor_bangs,const PairDrawContext* pair) const
+    const CharacterGpu::CameraGeometry* geometry,bool include_actor_bangs,const PairDrawContext* pair,const TrioDrawContext* trio) const
 {
     if(eye_overlay_submission_failed_)return false; // sticky until explicit frame boundary
     const auto state = (hard_depth_only ? 0 : color_writes) | BGFX_STATE_WRITE_Z |
         BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_MSAA;
     const bool display_scene = hard_depth_only || view == NativeWindowSceneView || view == viewport_view ||
-        view==fate::npr::window_raster_color||view==stereo_scene_views[0]||view==stereo_scene_views[1]||(pair&&view==actor_pair_scene_view);
+        view==fate::npr::window_raster_color||view==stereo_scene_views[0]||view==stereo_scene_views[1]||(pair&&view==actor_pair_scene_view)||trio;
     const bool perspective = camera_.follow && (display_scene || camera_probe_);
     float camera_view[16], projection[16];
     // Eye projection remains independent; artistic camera-dependent shape and
@@ -720,12 +875,24 @@ bool SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
         eye_overlay_submission_failed_=true;
         return false;
     };
-    // Preflight both actor-local orders before submitting any color draw.
-    // Ordinary, hard-depth, and no-transparency routes remain unchanged.
-    if(!hard_depth_only&&display_scene&&draw_character_&&character_transparency_enabled_&&
-        (!character_.CanOrderEyeOverlays(character_position_,character_yaw_,eye,forward,geometry)||
-         (pair&&!pair->second->actor->CanOrderEyeOverlays(pair->second->position,pair->second->yaw,
-             eye,forward,pair->geometry))))return reject_order();
+    // Adapt original single/pair routes to the same bounded actor stages.
+    // Trio supplies explicit slots and per-owner sampled depth.
+    std::array<ActorDrawContext,3> list{};
+    std::size_t actor_count=0;
+    if(trio){list=trio->actors;actor_count=list.size();}
+    else
+    {
+        if(draw_character_)list[actor_count++]={&character_,character_position_,character_yaw_,1,
+            !pair||pair->primary_reveal,geometry,hard_depth};
+        if(pair)list[actor_count++]={pair->second->actor,pair->second->position,pair->second->yaw,2,
+            pair->second->reveal,pair->geometry,pair->hard_depth};
+    }
+    const auto actors=std::span(list).first(actor_count);
+    const unsigned excluded_owner=trio?trio->excluded_bangs_owner:
+        (include_actor_bangs?(pair?2U:0U):1U);
+    if(!hard_depth_only&&display_scene&&draw_character_&&character_transparency_enabled_)
+        for(const auto& a:actors)if(!a.actor->CanOrderEyeOverlays(a.position,a.yaw,eye,forward,a.geometry))
+            return reject_order();
     ViewMatrices(width,height,perspective,camera_view,projection);
     bgfx::setViewTransform(view, camera_view, projection);
     const auto submit_static=[&](const StaticColorDrawRange& batch) {
@@ -772,71 +939,47 @@ bool SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
         }
         DrawBox(view, state, doors_[door], door_half_size, door_color, "Wood");
     }
-    auto actor_direction=plain_character_presentation_ ? light_direction_ :
-        actor_light_direction_.value_or(light_direction_);
-    if (display_scene && draw_character_ && !plain_character_presentation_ &&
-        actor_light_direction_ && actor_light_space_!=ActorKeySpace::World)
+    struct ActorLighting
     {
-        float model[16];
-        bx::mtxSRT(model,1,1,1,0,character_yaw_,0,0,0,0);
-        actor_direction=ResolveActorKeyDirection(actor_light_space_,actor_direction,camera_view,model);
-    }
-    std::optional<std::array<float,3>> face_direction;
-    if (display_scene && draw_character_ && !plain_character_presentation_ && face_key_)
-    {
-        float model[16];
-        bx::mtxSRT(model,1,1,1,0,character_yaw_,0,0,0,0);
-        face_direction=ResolveActorKeyDirection(face_key_->space,face_key_->direction,camera_view,model);
-    }
-    const auto submit_character = [&](bool transparent,CharacterGpu::Pass pass) {
-        const std::array settings{1.F/width,1.F/height,bgfx::getCaps()->originBottomLeft ? 1.F : 0.F,1.F};
-        const bool styled=!plain_character_presentation_;
-        return character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent,
-            styled && character_eye_detail_enabled_,styled && character_hair_detail_enabled_,
-            styled && character_face_detail_enabled_,perspective,
-            [this,&actor_direction,&face_direction](const float* color,const char* semantic,const char* region) {
-                const bool face=face_direction && std::string_view(semantic)=="Skin" && std::string_view(region)=="Face";
-                if (face && face_key_->tint_linear)
-                {
-                    const auto& tint=*face_key_->tint_linear;
-                    const float graded[]{color[0]*tint[0],color[1]*tint[1],color[2]*tint[2],color[3]};
-                    BindColor(graded,semantic,region,&*face_direction);
-                }
-                else BindColor(color,semantic,region,face ? &*face_direction : &actor_direction);
-            },pass,hard_depth,settings,geometry,styled,1,styled);
+        std::array<float,3> direction;
+        std::optional<std::array<float,3>> face;
     };
-    auto other_direction=plain_character_presentation_ ? light_direction_ : actor_light_direction_.value_or(light_direction_);
-    std::optional<std::array<float,3>> other_face;
-    if (pair && !plain_character_presentation_)
+    std::array<ActorLighting,3> lighting{};
+    for(std::size_t i=0;i<actor_count;++i)
     {
-        float model[16];
-        bx::mtxSRT(model,1,1,1,0,pair->second->yaw,0,0,0,0);
-        if(actor_light_direction_ && actor_light_space_!=ActorKeySpace::World)
-            other_direction=ResolveActorKeyDirection(actor_light_space_,other_direction,camera_view,model);
-        if(face_key_)other_face=ResolveActorKeyDirection(face_key_->space,face_key_->direction,camera_view,model);
+        auto& l=lighting[i];const auto& a=actors[i];
+        l.direction=plain_character_presentation_?light_direction_:actor_light_direction_.value_or(light_direction_);
+        if(display_scene&&!plain_character_presentation_)
+        {
+            float model[16];bx::mtxSRT(model,1,1,1,0,a.yaw,0,0,0,0);
+            if(actor_light_direction_&&actor_light_space_!=ActorKeySpace::World)
+                l.direction=ResolveActorKeyDirection(actor_light_space_,l.direction,camera_view,model);
+            if(face_key_)l.face=ResolveActorKeyDirection(face_key_->space,face_key_->direction,camera_view,model);
+        }
     }
-    const auto submit_second=[&](bool transparent,CharacterGpu::Pass pass) {
-        if(!pair)return true;
+    const auto submit_actor=[&](std::size_t i,bool transparent,CharacterGpu::Pass pass) {
+        const auto& a=actors[i];const auto& l=lighting[i];
         const std::array settings{1.F/width,1.F/height,bgfx::getCaps()->originBottomLeft ? 1.F : 0.F,1.F};
         const bool styled=!plain_character_presentation_;
-        return pair->second->actor->Submit(view,pair->second->position,pair->second->yaw,eye,forward,transparent,
+        return a.actor->Submit(view,a.position,a.yaw,eye,forward,transparent,
             styled&&character_eye_detail_enabled_,styled&&character_hair_detail_enabled_,
             styled&&character_face_detail_enabled_,perspective,
-            [this,&other_direction,&other_face](const float* color,const char* semantic,const char* region) {
-                const bool face=other_face && std::string_view(semantic)=="Skin" && std::string_view(region)=="Face";
+            [this,&l](const float* color,const char* semantic,const char* region) {
+                const bool face=l.face&&std::string_view(semantic)=="Skin"&&std::string_view(region)=="Face";
                 if(face&&face_key_->tint_linear)
                 {
                     const auto& t=*face_key_->tint_linear;
                     const float graded[]{color[0]*t[0],color[1]*t[1],color[2]*t[2],color[3]};
-                    BindColor(graded,semantic,region,&*other_face);
+                    BindColor(graded,semantic,region,&*l.face);
                 }
-                else BindColor(color,semantic,region,face ? &*other_face : &other_direction);
-            },pass,pair->hard_depth,settings,pair->geometry,styled,2,styled);
+                else BindColor(color,semantic,region,face?&*l.face:&l.direction);
+            },pass,a.hard_depth,settings,a.geometry,styled,a.owner,styled);
     };
-    if (display_scene && draw_character_&&
-        !submit_character(false,hard_depth_only ? (include_actor_bangs ? CharacterGpu::Pass::HardDepthAll : CharacterGpu::Pass::HardDepth) : CharacterGpu::Pass::Color))return reject_order();
-    if(display_scene&&pair&&
-        !submit_second(false,hard_depth_only ? (include_actor_bangs ? CharacterGpu::Pass::HardDepth : CharacterGpu::Pass::HardDepthAll) : CharacterGpu::Pass::Color))return reject_order();
+    if(display_scene)
+        for(std::size_t i=0;i<actor_count;++i)
+            if(!submit_actor(i,false,hard_depth_only?
+                (actors[i].owner==excluded_owner?CharacterGpu::Pass::HardDepth:CharacterGpu::Pass::HardDepthAll):
+                CharacterGpu::Pass::Color))return reject_order();
     if (player_ && ((display_scene && !character_represents_player_) || (!display_scene && camera_probe_)))
     {
         constexpr float player_color[]{0.85F, 0.32F, 0.88F, 1.0F};
@@ -847,18 +990,14 @@ bool SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
     {
         if (display_scene && draw_character_ && has_stencil && !plain_character_presentation_ && actor_outline_review_enabled_)
         {
-            if(pair)
-            {
-                for(const auto pass:{CharacterGpu::OutlinePass::Coverage,CharacterGpu::OutlinePass::Hull})
-                {
-                    character_.SubmitOutline(view,character_position_,character_yaw_,width,height,actor_direction,
-                        actor_outline_style_,eye,perspective,outline_raster_scale,geometry,pass);
-                    pair->second->actor->SubmitOutline(view,pair->second->position,pair->second->yaw,width,height,other_direction,
-                        actor_outline_style_,eye,perspective,outline_raster_scale,pair->geometry,pass);
-                }
-            }
-            else character_.SubmitOutline(view,character_position_,character_yaw_,width,height,actor_direction,
-                actor_outline_style_,eye,perspective,outline_raster_scale,geometry);
+            const auto outline=[&](std::size_t i,CharacterGpu::OutlinePass pass){
+                const auto& a=actors[i];
+                a.actor->SubmitOutline(view,a.position,a.yaw,width,height,lighting[i].direction,
+                    actor_outline_style_,eye,perspective,outline_raster_scale,a.geometry,pass);
+            };
+            if(actor_count==1)outline(0,CharacterGpu::OutlinePass::Both);
+            else for(const auto pass:{CharacterGpu::OutlinePass::Coverage,CharacterGpu::OutlinePass::Hull})
+                for(std::size_t i=0;i<actor_count;++i)outline(i,pass);
         }
         for (std::size_t door = 0; door < visible_doors; ++door)
             DrawOutline(view, width, height, doors_[door], door_half_size,outline_raster_scale);
@@ -869,25 +1008,18 @@ bool SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
     }
     if (display_scene && draw_character_ && character_transparency_enabled_)
     {
-        if(!pair)
-        {
-            if (bgfx::isValid(hard_depth)&&!submit_character(false,CharacterGpu::Pass::BangsStencil))return reject_order();
-            if(!submit_character(true,CharacterGpu::Pass::Color))return reject_order();
-            if (bgfx::isValid(hard_depth)&&!submit_character(true,CharacterGpu::Pass::Reveal))return reject_order();
-        }
-        else
-        {
-            // Both actors' opaque geometry already contributed to main depth.
-            // Owner marking is global before either transparent/reveal pass.
-            if(bgfx::isValid(hard_depth)&&!submit_character(false,CharacterGpu::Pass::BangsStencil))return reject_order();
-            if(bgfx::isValid(pair->hard_depth)&&!submit_second(false,CharacterGpu::Pass::BangsStencil))return reject_order();
-            const auto depth=[&](const auto& p){return p[0]*camera_view[2]+p[1]*camera_view[6]+p[2]*camera_view[10];};
-            if(depth(pair->second->position)>depth(character_position_))
-            {if(!submit_second(true,CharacterGpu::Pass::Color)||!submit_character(true,CharacterGpu::Pass::Color))return reject_order();}
-            else {if(!submit_character(true,CharacterGpu::Pass::Color)||!submit_second(true,CharacterGpu::Pass::Color))return reject_order();}
-            if(pair->primary_reveal&&bgfx::isValid(hard_depth)&&!submit_character(true,CharacterGpu::Pass::Reveal))return reject_order();
-            if(pair->second->reveal&&bgfx::isValid(pair->hard_depth)&&!submit_second(true,CharacterGpu::Pass::Reveal))return reject_order();
-        }
+        // All owner marking is global before any transparent/reveal pass.
+        for(std::size_t i=0;i<actor_count;++i)
+            if(bgfx::isValid(actors[i].hard_depth)&&!submit_actor(i,false,CharacterGpu::Pass::BangsStencil))return reject_order();
+        std::array<std::size_t,3> order{0,1,2};
+        const auto depth=[&](std::size_t i){const auto& p=actors[i].position;
+            return p[0]*camera_view[2]+p[1]*camera_view[6]+p[2]*camera_view[10];};
+        std::stable_sort(order.begin(),order.begin()+actor_count,[&](auto a,auto b){return depth(a)>depth(b);});
+        for(std::size_t j=0;j<actor_count;++j)
+            if(!submit_actor(order[j],true,CharacterGpu::Pass::Color))return reject_order();
+        for(std::size_t i=0;i<actor_count;++i)
+            if(actors[i].reveal&&bgfx::isValid(actors[i].hard_depth)&&
+                !submit_actor(i,true,CharacterGpu::Pass::Reveal))return reject_order();
     }
     if (bgfx::isValid(vertices_))
     {
@@ -944,6 +1076,7 @@ CharacterGpu::CameraGeometry SceneRenderer::BuildCharacterCameraGeometry(
 
 void SceneRenderer::Submit(int width, int height, bool draw_window)
 {
+    if(trio_diagnostic_){additional_submission_failed_=true;return;}
     if(eye_overlay_submission_failed_)return;
     additional_submission_failed_=false;
     SubmitSceneShadow(additional_actor_?&additional_binding_:nullptr);
@@ -999,7 +1132,7 @@ void SceneRenderer::Submit(int width, int height, bool draw_window)
 bgfx::TextureHandle SceneRenderer::SubmitCharacterOccluderDepth(bgfx::ViewId earlier_view,
     SceneViewportTarget& target,std::uint32_t width,std::uint32_t height,const CharacterGpu::CameraGeometry* geometry,bool include_actor_bangs)
 {
-    if (eye_overlay_submission_failed_||!bgfx::isValid(program_) || !draw_character_ || !target.Resize(width,height)) return BGFX_INVALID_HANDLE;
+    if (trio_diagnostic_||eye_overlay_submission_failed_||!bgfx::isValid(program_) || !draw_character_ || !target.Resize(width,height)) return BGFX_INVALID_HANDLE;
     const auto depth=target.SampledDepth();
     if (!bgfx::isValid(depth)) return BGFX_INVALID_HANDLE;
     bgfx::setViewName(earlier_view,"Fate hard occluder depth");
@@ -1040,6 +1173,7 @@ bgfx::TextureHandle SceneRenderer::SubmitViewportRoute(SceneViewportTarget& targ
     std::uint32_t height,bool supersample_preview,std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations,
     bool runtime_request,bool window_raster)
 {
+    if(trio_diagnostic_)return BGFX_INVALID_HANDLE;
     if (eye_overlay_submission_failed_||!bgfx::isValid(program_)) return BGFX_INVALID_HANDLE;
     const auto caps=bgfx::getCaps();
     if(!caps||(window_raster&&!fate::npr::SupportsWindowRasterSlots(caps->limits.maxViews)))return BGFX_INVALID_HANDLE;
@@ -1140,6 +1274,7 @@ bgfx::TextureHandle SceneRenderer::SubmitActorPairViewportViews(SceneViewportTar
     bgfx::ViewId primary_view,bgfx::ViewId secondary_view,bgfx::ViewId scene_view,float raster_scale,
     std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations)
 {
+    if(trio_diagnostic_)return BGFX_INVALID_HANDLE;
     // Bounded paired mono viewport; unsupported stereo or MSAA behavior is not silently omitted.
     const bool window_raster=scene_view==fate::npr::window_raster_color;
     const bool owned=scene_view==viewport_view||window_raster;
@@ -1199,6 +1334,7 @@ std::optional<std::array<bgfx::TextureHandle,2>> SceneRenderer::SubmitStereoInsp
     std::array<SceneViewportTarget,2>& targets,const CameraPlacement& observer,
     std::uint16_t width,std::uint16_t height,float ipd,float raster_scale)
 {
+    if(trio_diagnostic_)return std::nullopt;
     if(eye_overlay_submission_failed_)return std::nullopt;
     const bool owned=bool(additional_actor_);
     const auto eyes=BuildStereoInspectionEyes(observer,ipd);
@@ -1289,6 +1425,7 @@ std::optional<std::array<bgfx::TextureHandle,2>> SceneRenderer::SubmitStereoInsp
 
 bool SceneRenderer::SubmitStereoInspectionWindow(int width,int height,const CameraPlacement& observer)
 {
+    if(trio_diagnostic_)return false;
     if(eye_overlay_submission_failed_)return false;
     // This is an inspection preview: two matching 16:9 display panels,
     // bounded independently of desktop dimensions. Use the existing linear
@@ -1392,6 +1529,7 @@ bool SceneRenderer::ResolveScene(bgfx::TextureHandle source,bgfx::FrameBufferHan
 bgfx::TextureHandle SceneRenderer::SubmitResolvedViewport(SceneViewportTarget& raster,SceneViewportTarget& output,
     std::uint16_t width,std::uint16_t height,std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations)
 {
+    if(trio_diagnostic_)return BGFX_INVALID_HANDLE;
     // A resolve cannot read the same resource it reallocates/writes. Reject
     // aliasing before either target is touched or any pass is queued.
     if(&raster==&output||!width||!height||!output.Resize(width,height,false,1))return BGFX_INVALID_HANDLE;

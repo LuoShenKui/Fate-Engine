@@ -1281,6 +1281,36 @@ std::optional<std::vector<std::uint32_t>> CharacterGpu::BuildColorBlendOrder(con
     return fate::npr::OrderActorOverlayDraws(records);
 }
 
+bool CharacterGpu::ReadyForTrioMonoDiagnostic() const
+{
+    if(!asset_||!pose_publication_valid_||current_pose_.size()!=asset_->bind_world.size()||
+        has_camera_morph_||draws_.empty()||!bgfx::isValid(program_)||!bgfx::isValid(outline_program_))
+        return false;
+    // The isolated technical fixture is deliberately bounded in metres and
+    // transform magnitudes, even for actors without ranked eye materials.
+    // No huge-but-finite matrices or published draw centers enter bx math.
+    const auto bounded=[](const auto& values){return std::ranges::all_of(values,[](float v){
+        return std::isfinite(v)&&std::abs(v)<=128.F;});};
+    for(const auto& m:current_pose_)if(!bounded(m))return false;
+    for(const auto& m:asset_->bind_world)if(!bounded(m))return false;
+    for(const auto& skin:asset_->skins)for(const auto& joint:skin)if(!bounded(joint.inverse_bind))return false;
+    for(const auto& stream:asset_->vertex_streams)for(const auto& v:stream)
+        if(!bounded(v.position)||(v.normal&&!bounded(*v.normal)))return false;
+    for(const auto& stream:asset_->morph_delta_streams)for(const auto& delta:stream)
+        if(!bounded(delta))return false;
+    if(cast_bounds_&&!bounded(*cast_bounds_))return false;
+    for(const auto& d:draws_)
+    {
+        // Authored shader-space camera correction is also outside this first
+        // strict slice; never turn it off to get a successful raster.
+        if(d.camera_correction||!bounded(d.center)||d.stream>=streams_.size()||!bgfx::isValid(streams_[d.stream])||
+            !bgfx::isValid(d.index)||!bgfx::isValid(d.texture)||!d.count||
+            (d.expression_stream&&(*d.expression_stream>=expression_streams_.size()||
+                !bgfx::isValid(expression_streams_[*d.expression_stream]))))return false;
+    }
+    return true;
+}
+
 bool CharacterGpu::CanOrderEyeOverlays(const std::array<float,3>& position,float yaw,
     const std::array<float,3>& eye,const std::array<float,3>& forward,const CameraGeometry* geometry) const
 {

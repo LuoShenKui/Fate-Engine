@@ -21,6 +21,12 @@ inline constexpr NativeViewId window_depth=0,window_color=1,viewport_depth=2,vie
     peer_shadow=29,scene_shadow=30,actor_shadow=31;
 inline constexpr unsigned native_view_limit=actor_shadow+1;
 
+// Exclusive external three-actor mono diagnostic. The original planner's
+// exact 0..31 extent and ordering do not change.
+inline constexpr std::array<NativeViewId,3> trio_mono_depth{32,33,34};
+inline constexpr NativeViewId trio_mono_color=35,trio_mono_readback=44;
+inline constexpr unsigned trio_mono_view_limit=trio_mono_readback+1;
+
 constexpr bool SupportsWindowRasterSlots(unsigned max_views)
 {return max_views>window_raster_peer_depth;}
 
@@ -80,6 +86,34 @@ constexpr bool Before(const NativePassOrder& order,NativeViewId producer,NativeV
     }
     return a<b&&b<order.count;
 }
+
+struct TrioMonoPassOrder
+{
+    std::array<NativeViewId,trio_mono_view_limit> ids{};
+    std::uint16_t count{};
+    bool valid{};
+};
+constexpr TrioMonoPassOrder BuildTrioMonoPassOrder(unsigned max_views)
+{
+    TrioMonoPassOrder out;
+    if(max_views<trio_mono_view_limit)return out;
+    const auto legacy=BuildNativePassOrder(max_views,false);
+    if(!legacy.valid||legacy.count!=native_view_limit)return out;
+    for(unsigned i=0;i<legacy.count;++i)out.ids[out.count++]=legacy.ids[i];
+    // Reserve 36..43 for future stereo but do not submit any of these views.
+    // These entries keep the complete global ordering a permutation.
+    for(NativeViewId v=native_view_limit;v<trio_mono_view_limit;++v)out.ids[out.count++]=v;
+    out.valid=out.count==trio_mono_view_limit;
+    return out;
+}
+static_assert(BuildTrioMonoPassOrder(256).valid&&!BuildTrioMonoPassOrder(44).valid);
+// Pinned bgfx read always queues and returns submitFrame+2 (uint32).
+// UINT32_MAX is a legitimate frame at wrap, not a read-failure sentinel.
+constexpr bool TrioReadbackFrameReached(std::uint32_t current,std::uint32_t ready)
+{return std::uint32_t(current-ready)<0x80000000U;}
+static_assert(!TrioReadbackFrameReached(UINT32_MAX-1,UINT32_MAX)&&TrioReadbackFrameReached(UINT32_MAX,UINT32_MAX));
+static_assert(!TrioReadbackFrameReached(UINT32_MAX,0)&&TrioReadbackFrameReached(0,UINT32_MAX));
+
 
 inline constexpr auto complete_mono_order=BuildNativePassOrder(native_view_limit,false);
 inline constexpr auto complete_pair_order=BuildNativePassOrder(native_view_limit,true);

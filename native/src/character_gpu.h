@@ -91,6 +91,10 @@ public:
     const std::array<float,3>& Exposure() const { return exposure_linear_; }
     bool HasFaceLayers() const { return face_layers_; }
     bool HasEyeOverlayStacks() const {return eye_overlay_stacks_;}
+    // Exclusive first trio slice explicitly rejects authored view geometry;
+    // legacy camera-geometry fallback is not used.
+    bool ReadyForTrioMonoDiagnostic() const;
+
     // Preflight complete actor-local Color blend order without GPU submission.
     bool CanOrderEyeOverlays(const std::array<float,3>& position,float yaw,
         const std::array<float,3>& eye,const std::array<float,3>& forward,const CameraGeometry* geometry) const;

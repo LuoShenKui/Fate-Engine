@@ -33,6 +33,24 @@ public:
 
     bool Initialize(const SceneGeometry& geometry, bool verify_pixels, bool allow_empty = false);
     void Submit(int width, int height, bool draw_window);
+    // Exclusive, synchronous technical raster diagnostic; no Project binding.
+    // Must be initialized before any other SceneRenderer in the process.
+    bool InitializeTrioDiagnostic(const SceneGeometry& geometry);
+    struct TrioActorSubmission
+    {
+        std::string_view id;
+        unsigned owner_slot{};
+        CharacterGpu* actor{};
+        std::array<float,3> position{};
+        float yaw{};
+        bool reveal=true;
+    };
+    using TrioPixel=std::array<std::uint8_t,4>;
+    // Exactly two external independent poses (slot2 and slot3) plus primary.
+    // Internally owns all depth/color/readback targets and drains before return.
+    std::optional<std::vector<TrioPixel>> CaptureTrioDiagnostic(std::span<const TrioActorSubmission> peers,
+        std::uint16_t width,std::uint16_t height,bool primary_reveal,std::string& error);
+
     // Submit the same scene to a panel-owned render target. Sample the returned
     // borrowed color in a later view, once per frame; do not resize/destroy the
     // target between scene submission and the consumer's submission.
@@ -256,10 +274,25 @@ private:
         bgfx::TextureHandle hard_depth=BGFX_INVALID_HANDLE;
         bool primary_reveal=true;
     };
+    struct ActorDrawContext
+    {
+        const CharacterGpu* actor{};
+        std::array<float,3> position{};
+        float yaw{};
+        unsigned owner{};
+        bool reveal=true;
+        const CharacterGpu::CameraGeometry* geometry{};
+        bgfx::TextureHandle hard_depth=BGFX_INVALID_HANDLE;
+    };
+    struct TrioDrawContext
+    {
+        std::array<ActorDrawContext,3> actors;
+        unsigned excluded_bangs_owner{}; // explicit owner for hard depth; 0 for color
+    };
     bool Draw(bgfx::ViewId view, int width, int height, bool has_stencil = false,bool hard_depth_only = false,
         bgfx::TextureHandle hard_depth = BGFX_INVALID_HANDLE,float outline_raster_scale = 1.F,
         const CharacterGpu::CameraGeometry* geometry = nullptr, bool include_actor_bangs = false,
-        const PairDrawContext* pair = nullptr) const;
+        const PairDrawContext* pair = nullptr,const TrioDrawContext* trio=nullptr) const;
     void ViewMatrices(int width, int height, bool perspective, float* view, float* projection) const;
     bool EnsureBoxMesh();
     bool SupportsRuntimeSupersampling() const;
@@ -401,6 +434,9 @@ private:
     CharacterGpu character_;
     bool draw_character_ = false;
     bool CanRevealFaceLayers() const;
+    bool scene_registration_=false,trio_diagnostic_=false,trio_capture_active_=false;
+    std::array<SceneViewportTarget,3> trio_hard_depth_;
+    SceneViewportTarget trio_color_;
     SceneViewportTarget character_occlusion_,window_character_occlusion_;
     SceneViewportTarget pair_primary_depth_,pair_secondary_depth_;
     // Explicit owned viewport has separate immutable-for-frame depth attachments.
