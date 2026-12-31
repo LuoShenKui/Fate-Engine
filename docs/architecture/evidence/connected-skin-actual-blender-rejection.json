@@ -1,0 +1,48 @@
+{
+  "actual_blender_export_exit": 0,
+  "actual_blender_split_glb_sha256": "f4dd34db8e0490b122835c9eba98289286ff26bf8edce5ddb77d8c896b751a6c",
+  "actual_exported_seam_diagnostics": {
+    "head_neck": "split NORMAL differs",
+    "neck_body": "split NORMAL differs"
+  },
+  "blender_version": "4.3.2",
+  "cold_source_capture_exit": 0,
+  "diagnostic": "Actual exported NORMAL differs from source",
+  "export_seam_normal_component_tolerance": 1e-06,
+  "kind": "connected_skin_actual_blender_export_strict_rejection",
+  "measured_export_normal_mismatch_by_role": {
+    "body": {
+      "corner_rows": 108,
+      "corner_rows_over_tolerance": 4,
+      "export_indices_with_ambiguous_source_normals": 0,
+      "max_component_error": 0.000168128106452059
+    },
+    "head": {
+      "corner_rows": 171,
+      "corner_rows_over_tolerance": 15,
+      "export_indices_with_ambiguous_source_normals": 0,
+      "max_component_error": 0.00014109597759670578
+    },
+    "neck": {
+      "corner_rows": 72,
+      "corner_rows_over_tolerance": 9,
+      "export_indices_with_ambiguous_source_normals": 0,
+      "max_component_error": 0.00014109597759670578
+    }
+  },
+  "native_cook_verified": false,
+  "native_rest_bind_verified": false,
+  "notes": "A real Blender split export of independently created synthetic material-role meshes approximated custom normals differently than the connected source. Do not relax source or seam tolerances. Exact oriented source-corner relationships are available, and this fixture has no ambiguous exported normal owner. A separate explicit authored-normal stream preservation repair can be tested without altering source or weakening admission.",
+  "signed_runtime": false,
+  "source_blend_sha256": "489844613d3196ffb1024d43ee72ca1f02ddfe5bc38ab5c0956527799fc39b7a",
+  "source_generation_exit": 0,
+  "source_mapping_sha256": "aa1beaa59af4b8375865b8666ed98dfb829b7b8a26b84583f4fedac1038a2276",
+  "source_normal_component_tolerance": 0.0001,
+  "source_triangles": 117,
+  "source_vertices": 62,
+  "source_witness_sha256": "3a5785f2b197e508dba302db3e50b5061430bd43603d14b8d0f71ba4c51533ab",
+  "strict_source_split_verification_exit": 2,
+  "synthetic_only": true,
+  "version": 1,
+  "visual_accepted": false
+}

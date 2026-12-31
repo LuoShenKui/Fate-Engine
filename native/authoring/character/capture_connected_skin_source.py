@@ -4,6 +4,7 @@ Use Blender --background --disable-autoexec --python ... -- BLEND SHA MAPPING SH
 """
 import bpy,sys,json,math,struct
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 from verify_connected_skin_split import verify_source,expect,read,exact,document,sha,APERTURES
 from fate_face_retopology_workbench import ordered_cycle
 
