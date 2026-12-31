@@ -1995,8 +1995,9 @@ add_library(fate_native_jolt_garment STATIC src/native_jolt_garment.cpp src/nati
 target_link_libraries(fate_native_jolt_garment PUBLIC fate_native_project Jolt PRIVATE bimg_decode bimg bx)
 include(cmake/original_physical_cloth_project_test.cmake)
 add_library(fate_native_actor_cpu_coordinator STATIC src/native_actor_cpu_frame_coordinator.cpp)
+# Public registry headers use bx/math.h; propagate the dependency to CPU consumers.
 target_link_libraries(fate_native_actor_cpu_coordinator PUBLIC fate_native_jolt_garment fate_native_character_motion
-    fate_native_navigation Jolt PRIVATE bx)
+    fate_native_navigation Jolt bx)
 target_include_directories(fate_native_actor_cpu_coordinator PUBLIC src)
 # Explicit CPU bridge only; no default native room/player dependency.
 add_library(fate_native_actor_cpu_scheduler STATIC src/native_actor_cpu_scheduler.cpp)
