@@ -1,0 +1,238 @@
+{
+  "actual_cold_exit": 0,
+  "actual_cold_log_sha256": "dce37765e5f096b4ac451bd4570958bb4b6f44642c66a9117a6eb15335af874a",
+  "actual_cold_receipt_sha256": "7cd2a61bd9d8bbc3664829b49e0a1645b1d87520cd3073b0cf9b1f08f1cfc370",
+  "actual_create_exit": 0,
+  "actual_create_log_sha256": "85b26cbdac3e2046c79f694845a5ad0807bd4edd5562181bf7f094e3526026b3",
+  "actual_create_receipt_sha256": "32dbe0ee1fdeab6ab901d390831ecef10d1b97ba871a57bd1cec6131bb770dce",
+  "actual_module_sha256": "0cdc21c983bc113d41fe9d351abfab7504151c7eb655d7f6142c5028212c2f1d",
+  "actual_test_sha256": "7e8c0254306fddd8eca2937f3cfee920ae6ae5b923f975b48fd7e1fd6f220b8f",
+  "art_accepted": false,
+  "canonical_closed_volume_lock_source_sha256": "fdb7adba152a557c5417c90fd880548d0d618804c04d64331ab21613cd8dfcb8",
+  "canonical_hair_plate_source_sha256": "66f591ca64521a979fc2bfc8c5c57a9e7e867adc95abffaaffcbcf1fcaa0ece6",
+  "canonical_modules_unchanged": true,
+  "cold": {
+    "art_accepted": false,
+    "blend_sha256": "f061794902c5fd44a9c2cf63e8bf0c64a9e334f1a7f557a99b8c00136edef3dd",
+    "create_receipt_sha256": "32dbe0ee1fdeab6ab901d390831ecef10d1b97ba871a57bd1cec6131bb770dce",
+    "exact_review_replayed": true,
+    "kind": "actual_blender_selected_hair_root_witness_cold",
+    "native_signed": false,
+    "source_and_witness_unchanged": true
+  },
+  "create": {
+    "actual_capture_review_operators": true,
+    "art_accepted": false,
+    "blend_sha256": "f061794902c5fd44a9c2cf63e8bf0c64a9e334f1a7f557a99b8c00136edef3dd",
+    "canonical_nonroot_rejection_unchanged": true,
+    "created_geometry": false,
+    "kind": "actual_blender_selected_hair_root_witness_create",
+    "native_signed": false,
+    "negative_cases": [
+      {
+        "case": "existing JSON no overwrite",
+        "reason": "Actual explicit existing JSON output refused; prior receipt source bytes unchanged",
+        "refused": true
+      },
+      {
+        "case": "ambiguous selected faces",
+        "reason": "Select exactly one visible scalp face explicitly",
+        "refused": true
+      },
+      {
+        "case": "no selected face",
+        "reason": "Select exactly one visible scalp face explicitly",
+        "refused": true
+      },
+      {
+        "case": "different triangle outside explicit cursor",
+        "reason": "3D cursor must be strictly inside the explicitly selected scalp triangle, not on edge/outside",
+        "refused": true
+      },
+      {
+        "case": "cursor on triangle diagonal",
+        "reason": "3D cursor must be strictly inside the explicitly selected scalp triangle, not on edge/outside",
+        "refused": true
+      },
+      {
+        "case": "cursor away from triangle plane",
+        "reason": "3D cursor is not on the explicitly selected scalp triangle plane",
+        "refused": true
+      },
+      {
+        "case": "explicit far same triangle anchor",
+        "reason": "Explicit barycentric anchor lies outside the existing root-center tolerance",
+        "refused": true
+      },
+      {
+        "case": "wrong triangle not root competition",
+        "reason": "Selected scalp triangle is not an actual root-center nearest competitor; no automatic reassignment",
+        "refused": true
+      },
+      {
+        "case": "unavailable face id",
+        "reason": "Selected scalp face index invalid",
+        "refused": true
+      },
+      {
+        "case": "no guessed n-gon diagonal",
+        "reason": "Selected scalp face must already be a triangle",
+        "refused": true
+      },
+      {
+        "case": "stale scalp transform",
+        "reason": "Stale selected scalp geometry/transform/topology",
+        "refused": true
+      },
+      {
+        "case": "stale raw scalp topology",
+        "reason": "Stale selected scalp geometry/transform/topology",
+        "refused": true
+      },
+      {
+        "case": "stale guide source",
+        "reason": "Stale selected root guide",
+        "refused": true
+      },
+      {
+        "case": "stale tolerance",
+        "reason": "Stale selected root tolerance",
+        "refused": true
+      },
+      {
+        "case": "tampered normalized barycentric",
+        "reason": "Selected root witness fields or barycentric/world anchor are stale/tampered",
+        "refused": true
+      },
+      {
+        "case": "tampered world anchor",
+        "reason": "Selected root witness fields or barycentric/world anchor are stale/tampered",
+        "refused": true
+      },
+      {
+        "case": "canonical root gap still enforced",
+        "reason": "Declared root ring is not within the neutral scalp tolerance",
+        "refused": true
+      },
+      {
+        "case": "canonical nonroot scalp rejection remains",
+        "reason": "Non-root lock intersects neutral scalp",
+        "refused": true
+      }
+    ],
+    "proof": {
+      "actual_center_competitive_triangle_ids": [
+        0
+      ],
+      "art_accepted": false,
+      "barycentric_weights": [
+        0.42500003958120663,
+        0.12499996507540592,
+        0.44999999534338747
+      ],
+      "canonical_competitive_triangle_ids": [
+        0
+      ],
+      "canonical_root_max_gap_m": 0.0010000000474974513,
+      "closed_loft_reviewed": false,
+      "cursor_plane_signed_gap_m": 4.999999873689376e-05,
+      "explicit_cursor_world_m": [
+        0.014999999664723873,
+        -0.009999999776482582,
+        4.999999873689376e-05
+      ],
+      "guide": {
+        "exact_source_sha256": "851743449dc8fd3939ae8add026d159ba209f864d183b955fbf4f04eb381af4c",
+        "name": "SyntheticExplicitArtistWire",
+        "root_center_world_m": [
+          0.015000000596046448,
+          -0.009999999776482582,
+          0.0010000000474974513
+        ],
+        "root_ring_vertex_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "root_tangent_world": [
+          0.11664239317178726,
+          0.058321140706539154,
+          0.9914600849151611
+        ],
+        "root_world_rows_sha256": "8da1eadabdc70a4c4ea997ed10eeb69f4751e2a9e254a94c389b3bdec907ec8e"
+      },
+      "kind": "fate.artist.selected_hair_root_witness.v1",
+      "native_signed": false,
+      "nonroot_scalp_contact_reviewed": false,
+      "reconstructed_anchor_world_m": [
+        0.014999989420175552,
+        -0.010000001639127731,
+        0.0
+      ],
+      "rig_accepted": false,
+      "root_center_anchor_distance_m": 0.0010000000556452235,
+      "root_tolerance_m": 0.004000000189989805,
+      "scalp": {
+        "matrix": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "name": "SyntheticExplicitTriScalp",
+        "raw_topology_sha256": "dca57bb9d70717204945ff276522cf704695f9af7642b3e1a3c4cb3ab27c9ad2",
+        "world_geometry_sha256": "f752cb93e0845c77e86bd2ac0e7c75a46b2b7301f6a717f6c95fcd9d158cc80c"
+      },
+      "selected_root_witness_pass": true,
+      "selected_triangle": {
+        "actual_loop_triangle_index": 0,
+        "corner_world_rows_sha256": "2c886225cddb5ea1aa3bc406bf60a196ee8616c869af98015a9fbf07bed2142c",
+        "ordered_corner_vertex_ids": [
+          0,
+          1,
+          2
+        ],
+        "outward_normal_world": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "polygon_index": 0
+      },
+      "version": 1
+    },
+    "source_signature": "533e8a357f404a1b1720e684d6c1e096bb842ff4c5281a5aebc354c742fda6fd",
+    "source_unchanged": true,
+    "witness_sha256": "b6e4b287457ecd900983795903cc3d1040023270da41ec10f5266636ff4c4da0"
+  },
+  "kind": "actual_synthetic_selected_hair_root_witness",
+  "native_signed": false,
+  "nonroot_canonical_rejection_unchanged": true,
+  "source_metadata_only": true,
+  "v07_extension_default_unchanged": true
+}
