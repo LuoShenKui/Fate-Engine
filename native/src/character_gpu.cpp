@@ -27,7 +27,7 @@
 
 namespace
 {
-struct Vertex { std::array<float,3> position, normal; std::array<float,2> uv; float outline_vertex_alpha, shadow_bias; };
+using Vertex=CharacterRasterVertex;
 
 bgfx::VertexLayout CharacterVertexLayout()
 {
@@ -1039,11 +1039,19 @@ bool CharacterGpu::SubmitCastShadow(bgfx::ViewId view,const std::array<float,3>&
     return true;
 }
 
-CharacterGpu::CameraGeometry CharacterGpu::BuildCameraGeometry(const std::array<float,3>& position,
-    float yaw,const std::array<float,3>& eye,bool perspective,
+CharacterGpu::CameraGeometryPlan CharacterGpu::PrepareCameraGeometry(const std::array<float,3>& position,
+    float yaw,const std::array<float,3>& eye,bool perspective,bool strict,
     std::vector<CameraMorphEvaluation>* evaluations) const
 {
-    if (!perspective || !has_camera_morph_ || !asset_ || current_pose_.size()!=asset_->bind_world.size()) return {};
+    CameraGeometryPlan plan;
+    plan.owner_=this;plan.pose_revision_=pose_revision_;
+    if (strict && !ReadyForTrioMonoDiagnostic()) return {};
+    if (!asset_ || current_pose_.size()!=asset_->bind_world.size()) return {};
+    if (!perspective || !has_camera_morph_)
+    {
+        if(strict && !perspective && has_camera_morph_)return {};
+        plan.status_=CameraPlanStatus::NoActive;return plan;
+    }
     float model[16];
     bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
     const auto normalized=[](const float* axis)->std::optional<bx::Vec3> {
@@ -1053,7 +1061,7 @@ CharacterGpu::CameraGeometry CharacterGpu::BuildCameraGeometry(const std::array<
     };
     // GLB material splits often reference one mesh-wide vertex/delta stream.
     // Bound vertex work counts unique deformations, not material draws.
-    struct Pending { DeformedKey key; std::vector<Vertex> vertices; bgfx::TransientVertexBuffer gpu{}; };
+    struct Pending { DeformedKey key; std::vector<Vertex> vertices;  };
     struct Binding { std::size_t primitive, stream; std::array<float,3> center; };
     std::vector<std::vector<CharacterJointNormalBasis>> normal_palettes(asset_->skins.size());
     std::vector<bool> palette_ready(asset_->skins.size());
@@ -1065,21 +1073,35 @@ CharacterGpu::CameraGeometry CharacterGpu::BuildCameraGeometry(const std::array<
     {
         const auto& p=asset_->primitives[d.primitive];
         if (p.camera_morphs.empty()) continue;
+        if(strict && (p.vertex_stream>=asset_->vertex_streams.size()||p.skin>=asset_->skins.size()||
+            std::ranges::any_of(asset_->garment_contacts,[&](const auto& g){return g.stream==p.vertex_stream;})))return {};
         if (p.camera_morphs.size()>MaxCameraMorphsPerMaterial) return {};
         auto weights=expression_weights_[d.primitive];
         if (weights.empty()) weights.resize(p.morph_targets.size());
+        if(strict && (weights.size()!=p.morph_targets.size() ||
+            !std::ranges::all_of(weights,[](float w){return std::isfinite(w)&&w>=0.F&&w<=1.F;})))return {};
         bool corrected=false;
         // The loader sorts by target; BlendCharacterVertex accumulates in exactly this order.
         for (const auto& morph : p.camera_morphs)
         {
             if (morph.head>=current_pose_.size() || morph.target>=p.morph_targets.size()) return {};
+            if(strict && (!std::isfinite(morph.yaw_degrees)||!std::isfinite(morph.pitch_degrees)||
+                std::abs(morph.yaw_degrees)>180.F||std::abs(morph.pitch_degrees)>90.F||
+                !(morph.yaw_radius_degrees>=1.F&&morph.yaw_radius_degrees<=90.F)||
+                !(morph.pitch_radius_degrees>=1.F&&morph.pitch_radius_degrees<=90.F)||
+                !(morph.peak_weight>0.F&&morph.peak_weight<=1.F)||
+                !(morph.yaw_core_degrees>=0.F&&morph.yaw_core_degrees<=morph.yaw_radius_degrees-1.F)||
+                !(morph.pitch_core_degrees>=0.F&&morph.pitch_core_degrees<=morph.pitch_radius_degrees-1.F)))return {};
             float head[16];
             bx::mtxMul(head,current_pose_[morph.head].data(),model);
             const auto right=normalized(head), up=normalized(head+4), forward=normalized(head+8);
             if (!right || !up || !forward) return {};
+            if(strict && std::abs(bx::dot(bx::cross(*right,*up),*forward))<1e-6F)return {};
             const auto ray=bx::sub(bx::Vec3{eye[0],eye[1],eye[2]},{head[12],head[13],head[14]});
             const float sign=asset_->faces_negative_z ? -1.F : 1.F;
             const std::array<float,3> direction{bx::dot(*right,ray),bx::dot(*up,ray),sign*bx::dot(*forward,ray)};
+            if(strict && (!std::ranges::all_of(direction,[](float v){return std::isfinite(v);})||
+                std::hypot(direction[0],direction[1],direction[2])<1e-6F))return {};
             const auto weight=CameraMorphWeight(morph,direction);
             if (evaluations) evaluations->push_back({d.primitive,direction,weight,morph.target});
             if (weight==0.F) continue;
@@ -1103,10 +1125,16 @@ CharacterGpu::CameraGeometry CharacterGpu::BuildCameraGeometry(const std::array<
             }
             auto buffer=DeformedVertices(*asset_,p,weights,current_pose_,normal_palettes[p.skin]);
             if (!buffer) return {};
+            if(strict && !std::ranges::all_of(*buffer,[](const Vertex& v){
+                const auto valid=[](float q){return std::isfinite(q)&&std::abs(q)<=128.F;};
+                return std::ranges::all_of(v.position,valid)&&std::ranges::all_of(v.normal,valid)&&
+                    std::ranges::all_of(v.uv,valid)&&valid(v.outline_vertex_alpha)&&valid(v.shadow_bias);
+            }))return {};
             pending.push_back({std::move(key),std::move(*buffer)});
             found=pending.end()-1;
         }
         const auto& buffer=found->vertices;
+        if(strict&&(p.indices.empty()||std::ranges::any_of(p.indices,[&](auto i){return i>=buffer.size();})))return {};
         auto low=buffer[p.indices.front()].position, high=low;
         for (auto i : p.indices)
             for (std::size_t axis=0;axis<3;++axis)
@@ -1117,17 +1145,89 @@ CharacterGpu::CameraGeometry CharacterGpu::BuildCameraGeometry(const std::array<
         auto& binding=bindings.emplace_back(Binding{d.primitive,static_cast<std::size_t>(found-pending.begin()),{}});
         for (std::size_t axis=0;axis<3;++axis) binding.center[axis]=std::lerp(low[axis],high[axis],.5F);
     }
-    if (pending.empty()) return {};
-    const auto layout=CharacterVertexLayout();
-    if (bgfx::getAvailTransientVertexBuffer(count,layout)!=count) return {};
-    CameraGeometry geometry(asset_->primitives.size());
-    for (auto& work : pending)
+    plan.count_=count;
+    plan.status_=pending.empty()?CameraPlanStatus::NoActive:CameraPlanStatus::Ready;
+    for(auto& work:pending)plan.streams_.push_back(std::move(work.vertices));
+    for(const auto& binding:bindings)plan.bindings_.push_back({binding.primitive,binding.stream,binding.center});
+    return plan;
+}
+
+CharacterGpu::CameraGeometryPlan CharacterGpu::PlanCameraGeometry(const std::array<float,3>& position,
+    float yaw,const std::array<float,3>& eye,bool perspective) const
+{
+    const auto valid=[](float v){return std::isfinite(v)&&std::abs(v)<=128.F;};
+    if(!std::ranges::all_of(position,valid)||!std::ranges::all_of(eye,valid)||
+        !std::isfinite(yaw)||std::abs(yaw)>32.F)return {};
+    return PrepareCameraGeometry(position,yaw,eye,perspective,true,nullptr);
+}
+
+bool CharacterGpu::MaterializeCameraGeometry(std::span<const CameraGeometryPlan> plans,
+    std::span<CameraGeometry> result)
+{
+    if(plans.empty()||plans.size()>3||plans.size()!=result.size())return false;
+    std::uint32_t total=0;
+    for(std::size_t i=0;i<plans.size();++i)
     {
-        bgfx::allocTransientVertexBuffer(&work.gpu,static_cast<std::uint32_t>(work.vertices.size()),layout);
-        std::memcpy(work.gpu.data,work.vertices.data(),work.vertices.size()*sizeof(Vertex));
+        const auto& p=plans[i];
+        if(p.status_==CameraPlanStatus::Error||!p.owner_||!p.owner_->pose_publication_valid_||
+            p.owner_->pose_revision_!=p.pose_revision_||p.count_>max_deformed_vertices||
+            (p.status_==CameraPlanStatus::Ready)!=bool(p.count_))return false;
+        for(std::size_t j=0;j<i;++j)if(plans[j].owner_==p.owner_)return false;
+        total+=p.count_;
     }
-    for (const auto& binding : bindings)
-        geometry[binding.primitive].emplace(pending[binding.stream].gpu,binding.center);
+    const auto layout=CharacterVertexLayout();
+    if(layout.getStride()!=sizeof(Vertex))return false;
+    // Prepare result storage before acquiring the GPU reservation. A single
+    // allocation prevents a partial per-actor reservation if bgfx must grow
+    // its transient chunk using the last available handle.
+    std::vector<CameraGeometry> ready(plans.size());
+    for(std::size_t i=0;i<plans.size();++i)
+        if(plans[i].status_==CameraPlanStatus::Ready)ready[i].resize(plans[i].owner_->asset_->primitives.size());
+    bgfx::TransientVertexBuffer aggregate{};
+    if(total)
+    {
+        if(bgfx::getAvailTransientVertexBuffer(total,layout)!=total)return false;
+        bgfx::allocTransientVertexBuffer(&aggregate,total,layout);
+        if(!aggregate.data||!bgfx::isValid(aggregate.handle)||aggregate.size!=total*sizeof(Vertex))return false;
+    }
+    std::uint32_t offset=0;
+    for(std::size_t i=0;i<plans.size();++i)
+    {
+        const auto& plan=plans[i];
+        for(std::size_t j=0;j<plan.streams_.size();++j)
+        {
+            const auto& stream=plan.streams_[j];
+            auto gpu=aggregate;
+            gpu.data+=offset*sizeof(Vertex);gpu.startVertex+=offset;gpu.size=static_cast<std::uint32_t>(stream.size()*sizeof(Vertex));
+            std::memcpy(gpu.data,stream.data(),gpu.size);
+            for(const auto& binding:plan.bindings_)if(binding.stream==j)
+                ready[i][binding.primitive].emplace(gpu,binding.center);
+            offset+=static_cast<std::uint32_t>(stream.size());
+        }
+    }
+    for(std::size_t i=0;i<ready.size();++i)result[i]=std::move(ready[i]);
+    return true;
+}
+
+// Preserve legacy one/two actor fallback, including independent calls
+// and per-stream transient allocations. Strict trio never uses this API.
+CharacterGpu::CameraGeometry CharacterGpu::BuildCameraGeometry(const std::array<float,3>& position,
+    float yaw,const std::array<float,3>& eye,bool perspective,
+    std::vector<CameraMorphEvaluation>* evaluations) const
+{
+    auto plan=PrepareCameraGeometry(position,yaw,eye,perspective,false,evaluations);
+    if(plan.Status()!=CameraPlanStatus::Ready)return {};
+    const auto layout=CharacterVertexLayout();
+    if(bgfx::getAvailTransientVertexBuffer(plan.count_,layout)!=plan.count_)return {};
+    CameraGeometry geometry(asset_->primitives.size());
+    for(std::size_t j=0;j<plan.streams_.size();++j)
+    {
+        const auto& stream=plan.streams_[j];bgfx::TransientVertexBuffer gpu{};
+        bgfx::allocTransientVertexBuffer(&gpu,static_cast<std::uint32_t>(stream.size()),layout);
+        std::memcpy(gpu.data,stream.data(),stream.size()*sizeof(Vertex));
+        for(const auto& binding:plan.bindings_)if(binding.stream==j)
+            geometry[binding.primitive].emplace(gpu,binding.center);
+    }
     return geometry;
 }
 
@@ -1284,7 +1384,7 @@ std::optional<std::vector<std::uint32_t>> CharacterGpu::BuildColorBlendOrder(con
 bool CharacterGpu::ReadyForTrioMonoDiagnostic() const
 {
     if(!asset_||!pose_publication_valid_||current_pose_.size()!=asset_->bind_world.size()||
-        has_camera_morph_||draws_.empty()||!bgfx::isValid(program_)||!bgfx::isValid(outline_program_))
+        draws_.empty()||!bgfx::isValid(program_)||!bgfx::isValid(outline_program_))
         return false;
     // The isolated technical fixture is deliberately bounded in metres and
     // transform magnitudes, even for actors without ranked eye materials.

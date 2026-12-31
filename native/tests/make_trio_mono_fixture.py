@@ -63,7 +63,7 @@ def actor_glb(reveal_rgb):
 
 def main():
     repo,out=map(Path,sys.argv[1:])
-    subprocess.run([sys.executable,str(Path(__file__).with_name("make_eye_overlay_order_fixture.py")),str(repo),str(out)],check=True)
+    subprocess.run([sys.executable,"-B",str(Path(__file__).with_name("make_eye_overlay_order_fixture.py")),str(repo),str(out)],check=True)
     dst=out/"native/fixtures"
     template=json.loads((dst/"overlay-red-green.project.json").read_text())
     rank_profile=json.loads((dst/"overlay-red-green.material.json").read_text())

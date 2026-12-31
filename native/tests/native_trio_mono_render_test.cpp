@@ -31,7 +31,7 @@ SceneGeometry Floor(bool wall=false)
 }
 Image Capture(const Assets& assets,const Positions& positions,const AnimeRampProfile& ramp,
     std::array<bool,3> reveal={},bool anime=false,bool outline=false,bool wall=false,bool door=false,
-    bool negative=false,bool reverse_peers=false,int changed_pose=-1)
+    bool negative=false,bool reverse_peers=false,int changed_pose=-1,bool exhaust=false)
 {
     SceneRenderer renderer;
     CharacterGpu b,c;
@@ -85,7 +85,10 @@ Image Capture(const Assets& assets,const Positions& positions,const AnimeRampPro
         CharacterGpu authored;
         Need(authored.Initialize(morph_asset)&&authored.Update(morph_asset.bind_world),"real independently initialized authored camera morph control");
         bad=peers;bad[0].actor=&authored;
-        Need(!renderer.CaptureTrioDiagnostic(bad,W,H,false,error)&&!error.empty(),"authored camera morph refused rather than silently disabled");
+        renderer.SetCharacterCameraMorphEnabled(false);
+        Need(!renderer.CaptureTrioDiagnostic(bad,W,H,false,error)&&error.find("cannot be silently disabled")!=std::string::npos,
+            "explicit authored camera morph disable refused");
+        renderer.SetCharacterCameraMorphEnabled(true);
         bad=peers;bad[1].position[0]=std::numeric_limits<float>::quiet_NaN();
         Need(!renderer.CaptureTrioDiagnostic(bad,W,H,false,error)&&!error.empty(),"nonfinite root refused");
         bad=peers;bad[1].position[0]=std::numeric_limits<float>::max();
@@ -115,6 +118,60 @@ Image Capture(const Assets& assets,const Positions& positions,const AnimeRampPro
         Need(!renderer.CaptureTrioDiagnostic(peers,W,H,false,error)&&!error.empty(),"opposite finite maxima refused before subtraction");
         renderer.SetCamera({{0,1.49F,3.6F},{0,1.49F,0},true});
         Need(renderer.CaptureTrioDiagnostic(peers,W,H,reveal[0],error)==pixels,"negative controls restore exact actual raster");
+    }
+    if(exhaust)
+    {
+        auto extreme=assets[1]->bind_world;
+        for(auto& m:extreme)m[12]+=512.F;
+        Need(b.Update(extreme),"active authored actor huge published pose control");
+        Need(!renderer.CaptureTrioDiagnostic(peers,W,H,reveal[0],error)&&!error.empty(),
+            "active authored actor invalid pose fails before raster");
+        Need(b.Update(assets[1]->bind_world),"restore active authored pose");
+        Need(renderer.CaptureTrioDiagnostic(peers,W,H,reveal[0],error)==pixels,"active invalid pose recovery exact");
+        // Actual pinned bgfx grows transient chunks, so a fixed byte
+        // reservation alone is not exhaustion. Occupy the backend vertex
+        // handle pool and then consume any remaining current transient chunk.
+        bgfx::VertexLayout layout;
+        layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
+            .add(bgfx::Attrib::Normal,3,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float)
+            .add(bgfx::Attrib::TexCoord1,1,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord2,1,bgfx::AttribType::Float).end();
+        struct Handles {
+            std::vector<bgfx::VertexBufferHandle> all;
+            ~Handles(){for(auto h:all)bgfx::destroy(h);}
+        };
+        {
+            Handles occupied;
+            std::array<float,10> point{};
+            const auto cap=bgfx::getCaps()->limits.maxVertexBuffers;
+            Need(cap>0&&cap<=8192,"bounded real backend handle capacity");
+            occupied.all.reserve(cap);
+            for(std::uint32_t i=0;i<cap;++i)
+            {
+                const auto h=bgfx::createVertexBuffer(bgfx::copy(point.data(),sizeof(point)),layout);
+                if(!bgfx::isValid(h))break;
+                occupied.all.push_back(h);
+            }
+            Need(!occupied.all.empty(),"actual backend handle occupancy");
+            // With no free handle, availability is monotonic in vertex count
+            // and reports the remaining capacity of the existing frame chunk.
+            std::uint32_t low=0,high=(1U<<30)/layout.getStride();
+            while(low<high)
+            {
+                const auto mid=low+(high-low+1)/2;
+                if(bgfx::getAvailTransientVertexBuffer(mid,layout)==mid)low=mid;else high=mid-1;
+            }
+            // Diagnostic should not allocate a giant unexpected backend chunk.
+            Need(low<=262144,"bounded actual leftover transient chunk");
+            if(low){bgfx::TransientVertexBuffer drain{};bgfx::allocTransientVertexBuffer(&drain,low,layout);}
+            Need(bgfx::getAvailTransientVertexBuffer(1,layout)==0,"actual backend reports zero transient vertices");
+            Need(!renderer.CaptureTrioDiagnostic(peers,W,H,reveal[0],error)&&
+                error.find("transient budget")!=std::string::npos,"actual exhausted backend refuses trio before draw");
+            std::cout<<"Trio actual exhausted handles "<<occupied.all.size()<<" remaining vertices "<<low<<'\n';
+        }
+        // Drain queued resource creation/destruction and restore the actual
+        // backend frame pool, not a mocked capacity override.
+        for(unsigned i=0;i<4;++i)bgfx::frame();
+        Need(renderer.CaptureTrioDiagnostic(peers,W,H,reveal[0],error)==pixels,"actual transient exhaustion recovery raster exact");
     }
     return std::move(*pixels);
 }
@@ -152,6 +209,88 @@ std::size_t Changes(const Image& a,const Image& b)
 {
     Need(a.size()==W*H&&b.size()==a.size(),"actual full raster size");std::size_t n=0;
     for(std::size_t i=0;i<a.size();++i)n+=a[i]!=b[i];return n;
+}
+// Independent baked controls use only loaded original synthetic geometry,
+// same primitive roles, signed material order, source texture and pose. No
+// shader branch is used to manufacture the expected image.
+void VerifyActiveMorph(const Assets& originals,const Positions& positions,const AnimeRampProfile& ramp)
+{
+    std::array<SkinnedCharacter,3> active{*originals[0],*originals[1],*originals[2]}, baked=active;
+    Assets ap{},bp{};
+    for(unsigned i=0;i<3;++i)
+    {
+        auto& a=active[i];auto& b=baked[i];
+        // Independently different per-owner 3D offsets. Shift each primitive
+        // together to compare hard depth, mark, Reveal, outline and color.
+        const std::array<float,3> shift{.075F+.025F*i,.018F+.009F*i,0.F};
+        for(std::size_t j=0;j<a.primitives.size();++j)
+        {
+            auto& p=a.primitives[j];auto& q=b.primitives[j];
+            const auto target=static_cast<std::uint32_t>(p.morph_targets.size());
+            const auto delta=static_cast<std::uint32_t>(a.morph_delta_streams.size());
+            const auto& base=a.vertex_streams[p.vertex_stream];
+            a.morph_delta_streams.emplace_back(base.size(),shift);
+            p.morph_targets.push_back({"Trio independent camera test",0.F,delta,{},{}});
+            p.camera_morphs={{0,target,a.faces_negative_z?180.F:0.F,0.F,90.F,90.F,1.F,70.F,70.F}};
+            q.vertex_stream=static_cast<std::uint32_t>(b.vertex_streams.size());
+            auto& stream=b.vertex_streams.emplace_back(base);
+            for(auto& v:stream)for(unsigned k=0;k<3;++k)v.position[k]+=shift[k];
+        }
+        ap[i]=&a;bp[i]=&b;
+        CharacterGpu actor;
+        Need(actor.Initialize(a)&&actor.Update(a.bind_world),"actual authored active morph actor initialized");
+        const auto plan=actor.PlanCameraGeometry(positions[i],0.F,{0,1.49F,3.6F},true);
+        // Each fixture primitive owns a distinct raw vertex stream.
+        std::size_t count=0;for(const auto& p:a.primitives)count+=a.vertex_streams[p.vertex_stream].size();
+        Need(plan.Status()==CharacterGpu::CameraPlanStatus::Ready&&
+            plan.VertexCount()==count&&plan.UniqueStreamCount()==a.primitives.size(),"actual nonzero morph CPU unique owner plan");
+        const auto inactive=actor.PlanCameraGeometry(positions[i],0.F,{0,1.49F,-3.6F},true);
+        Need(inactive.Status()==CharacterGpu::CameraPlanStatus::NoActive&&inactive.VertexCount()==0,"authored but inactive camera ray distinctly classified");
+        const auto invalid=actor.PlanCameraGeometry(positions[i],0.F,{0,1.49F,3.6F},false);
+        Need(invalid.Status()==CharacterGpu::CameraPlanStatus::Error,"unsupported orthographic authored geometry distinctly errors");
+        auto changed=a.bind_world;for(auto& m:changed)m[12]+=.01F;
+        Need(actor.Update(changed),"actual newer CPU pose");
+        std::array<CharacterGpu::CameraGeometry,1> rejected;
+        Need(!CharacterGpu::MaterializeCameraGeometry(std::span(&plan,1),rejected)&&rejected[0].empty(),
+            "stale exact pose revision plan refused");
+        // Duplicate ordinary material draw with the exact same underlying
+        // source/delta/skin stream must NOT double-charge vertex budget.
+        auto duplicate=a;duplicate.primitives.push_back(duplicate.primitives.front());
+        CharacterGpu split;
+        Need(split.Initialize(duplicate)&&split.Update(duplicate.bind_world),"actual same-stream split fixture");
+        const auto shared=split.PlanCameraGeometry(positions[i],0.F,{0,1.49F,3.6F},true);
+        Need(shared.Status()==CharacterGpu::CameraPlanStatus::Ready&&shared.VertexCount()==plan.VertexCount()&&
+            shared.UniqueStreamCount()==plan.UniqueStreamCount(),"same owner duplicate material draw exact unique-stream charge");
+    }
+    const auto neutral=Capture(originals,positions,ramp,{true,true,true},true,true);
+    const auto actual=Capture(ap,positions,ramp,{true,true,true},true,true,false,false,false,false,-1,true);
+    const auto expected=Capture(bp,positions,ramp,{true,true,true},true,true);
+    Need(actual==expected&&Changes(neutral,actual)>=100,"active trio all-pass raster exact independent baked CPU geometry");
+    std::vector<bool> support(neutral.size());
+    for(unsigned i=0;i<3;++i)
+    {
+        auto one=originals;one[i]=ap[i];auto control=originals;control[i]=bp[i];
+        const auto changed=Capture(one,positions,ramp,{true,true,true},true,true);
+        Need(changed==Capture(control,positions,ramp,{true,true,true},true,true)&&Changes(neutral,changed)>=16,
+            "each independent camera morph observable, exact separate baked control");
+        unsigned observed=0;
+        for(std::size_t k=0;k<changed.size();++k)if(changed[k]!=neutral[k])
+        {
+            ++observed;
+            Need(!support[k],"independent active-camera owner supports disjoint");
+            support[k]=true;
+            Need(actual[k]==changed[k],"active actor changes isolated from other two owners");
+        }
+        std::cout<<"Trio active camera owner "<<i<<" changed "<<observed<<'\n';
+    }
+    unsigned union_count=0;
+    for(std::size_t k=0;k<support.size();++k)
+    {
+        Need(support[k]==(actual[k]!=neutral[k]),"combined active changes equal exact solo support union; all other pixels unchanged");
+        union_count+=support[k];
+    }
+    std::cout<<"Trio active camera exact disjoint union "<<union_count<<" outside changes 0\n";
+    Need(neutral==Capture(originals,positions,ramp,{true,true,true},true,true),"exact no-morph restoration");
 }
 bool Verify(const std::array<NativeProject,6>& p)
 {
@@ -292,6 +431,7 @@ bool Verify(const std::array<NativeProject,6>& p)
     std::array<bool,fate::npr::trio_mono_view_limit> seen{};
     for(unsigned i=0;i<schedule.count;++i){const auto id=schedule.ids[i];Need(id<seen.size()&&!seen[id],"unique complete view order");seen[id]=true;}
     Need(std::ranges::all_of(seen,[](bool v){return v;}),"complete view order permutation");
+    VerifyActiveMorph(ordered,separated,ramp);
     return true;
 }
 }

@@ -426,7 +426,7 @@ std::optional<std::vector<SceneRenderer::TrioPixel>> SceneRenderer::CaptureTrioD
         camera_.stereo||!camera_.follow)
         return reject("Trio mono diagnostic does not admit owned peers, stereo, actor casts or motion effects.");
     if(peers.size()!=2||!draw_character_||!character_.ReadyForTrioMonoDiagnostic())
-        return reject("Trio requires exactly three independently published no-camera-morph actors.");
+        return reject("Trio requires exactly three independently published actors.");
     const auto bounded=[](const auto& v,float limit){return std::ranges::all_of(v,[&](float x){
         return std::isfinite(x)&&std::abs(x)<=limit;});};
     // Diagnostic slice contract: local world/camera within ±128 metres,
@@ -466,9 +466,17 @@ std::optional<std::vector<SceneRenderer::TrioPixel>> SceneRenderer::CaptureTrioD
             return reject("Invalid trio stable owner, independent pose, camera geometry or transform.");
         context.actors[peer.owner_slot-1]={peer.actor,peer.position,peer.yaw,peer.owner_slot,peer.reveal,nullptr,BGFX_INVALID_HANDLE};
     }
-    for(const auto& a:context.actors)
-        if(!a.actor->CanOrderEyeOverlays(a.position,a.yaw,camera_.eye,forward,nullptr))
-            return reject("Trio actor-local eye overlay preparation failed.");
+    std::array<CharacterGpu::CameraGeometryPlan,3> plans;
+    std::array<CharacterGpu::CameraGeometry,3> geometry;
+    for(std::size_t i=0;i<context.actors.size();++i)
+    {
+        const auto& a=context.actors[i];
+        if(a.actor->HasAuthoredCameraMorph()&&(!character_camera_morph_enabled_||plain_character_presentation_))
+            return reject("Trio authored camera morph cannot be silently disabled.");
+        plans[i]=a.actor->PlanCameraGeometry(a.position,a.yaw,camera_.eye,true);
+        if(plans[i].Status()==CharacterGpu::CameraPlanStatus::Error)
+            return reject("Trio actor camera geometry CPU plan failed.");
+    }
     const bool layers=anime_enabled_&&!plain_character_presentation_&&character_face_layers_enabled_&&
         character_transparency_enabled_&&std::ranges::any_of(context.actors,[](const auto& a){return a.actor->HasFaceLayers();});
     if(!trio_color_.Resize(width,height,true,1)||!trio_color_.HasStencil())
@@ -479,6 +487,16 @@ std::optional<std::vector<SceneRenderer::TrioPixel>> SceneRenderer::CaptureTrioD
         if(!target.Resize(width,height)||!bgfx::isValid(target.SampledDepth()))
             return reject("Trio independent hard depth attachment unavailable.");
         context.actors[i].hard_depth=target.SampledDepth();
+    }
+    // All owners planned before a single real backend allocation, and all
+    // actor pass bindings use that exact geometry until frame completion.
+    if(!CharacterGpu::MaterializeCameraGeometry(plans,geometry))
+        return reject("Trio aggregate camera geometry transient budget unavailable.");
+    for(std::size_t i=0;i<context.actors.size();++i)
+    {
+        auto& a=context.actors[i];a.geometry=&geometry[i];
+        if(!a.actor->CanOrderEyeOverlays(a.position,a.yaw,camera_.eye,forward,a.geometry))
+            return reject("Trio actor-local eye overlay preparation failed.");
     }
     std::vector<TrioPixel> pixels(std::size_t(width)*height);
     const auto readback=bgfx::createTexture2D(width,height,false,1,bgfx::TextureFormat::RGBA8,

@@ -5,6 +5,14 @@
 #include <bgfx/bgfx.h>
 #include <functional>
 
+// Exact CPU/GPU raster layout shared by persistent and transient skin.
+struct CharacterRasterVertex
+{
+    std::array<float,3> position,normal;
+    std::array<float,2> uv;
+    float outline_vertex_alpha,shadow_bias;
+};
+
 class CharacterGpu
 {
     friend class NativeReviewedSoleTrace; // Editor-only actual rigid sole vertex diagnostic.
@@ -80,6 +88,34 @@ public:
     CameraGeometry BuildCameraGeometry(const std::array<float,3>& position,float yaw,
         const std::array<float,3>& eye,bool perspective,
         std::vector<CameraMorphEvaluation>* evaluations = nullptr) const;
+    enum class CameraPlanStatus { NoActive, Ready, Error };
+    // CPU-only exact unique-stream plan. No bgfx transient reservation or
+    // submission. Strict callers must distinguish NoActive from Error.
+    // Plans are for one synchronous submission while their immutable asset
+    // and live actor remain owned by the caller (never queue or persist).
+    class CameraGeometryPlan
+    {
+        friend class CharacterGpu;
+        using Stream=std::vector<CharacterRasterVertex>;
+        struct Binding {std::size_t primitive, stream;std::array<float,3> center;};
+        CameraPlanStatus status_=CameraPlanStatus::Error;
+        std::vector<Stream> streams_;
+        std::vector<Binding> bindings_;
+        const CharacterGpu* owner_{};
+        std::uint64_t pose_revision_{};
+        std::uint32_t count_{};
+    public:
+        CameraPlanStatus Status() const {return status_;}
+        std::uint32_t VertexCount() const {return count_;}
+        std::size_t UniqueStreamCount() const {return streams_.size();}
+    };
+    CameraGeometryPlan PlanCameraGeometry(const std::array<float,3>& position,float yaw,
+        const std::array<float,3>& eye,bool perspective) const;
+    // One contiguous allocation for all independent owner plans. No stream
+    // allocation until every CPU plan and aggregate backend budget is valid.
+    static bool MaterializeCameraGeometry(std::span<const CameraGeometryPlan> plans,
+        std::span<CameraGeometry> result);
+    bool HasAuthoredCameraMorph() const {return has_camera_morph_;}
     enum class OutlinePass { Both, Coverage, Hull };
     void SubmitOutline(bgfx::ViewId view,const std::array<float,3>& position,float yaw,
         int width,int height,const std::array<float,3>& light, const ActorOutlineStyle& style,
@@ -91,8 +127,8 @@ public:
     const std::array<float,3>& Exposure() const { return exposure_linear_; }
     bool HasFaceLayers() const { return face_layers_; }
     bool HasEyeOverlayStacks() const {return eye_overlay_stacks_;}
-    // Exclusive first trio slice explicitly rejects authored view geometry;
-    // legacy camera-geometry fallback is not used.
+    // Exclusive trio requires valid published geometry and rejects shader-space
+    // camera correction; authored camera morphs use the strict CPU plan.
     bool ReadyForTrioMonoDiagnostic() const;
 
     // Preflight complete actor-local Color blend order without GPU submission.
@@ -140,6 +176,9 @@ private:
     std::optional<std::vector<std::vector<float>>> BuildExpressionMix(std::span<const CharacterExpressionAmount> mix) const;
     bool UpdatePreparedExpression(std::span<const CharacterMatrix> world,std::vector<std::vector<float>> next,
         bool preserve_garment_exposure,bool ordinary_garment_hem,bool plain_geometry);
+    CameraGeometryPlan PrepareCameraGeometry(const std::array<float,3>& position,float yaw,
+        const std::array<float,3>& eye,bool perspective,bool strict,
+        std::vector<CameraMorphEvaluation>* evaluations) const;
     void BindGeometry(const Draw& draw,const CameraGeometry* geometry) const;
     void BindCameraCorrection(const Draw& draw,const float* model,const std::array<float,3>& eye,bool perspective) const;
     bgfx::UniformHandle camera_correction_ = BGFX_INVALID_HANDLE;
