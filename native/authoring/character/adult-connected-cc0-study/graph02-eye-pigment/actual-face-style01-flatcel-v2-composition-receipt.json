@@ -1,0 +1,80 @@
+{
+  "actual_log_sha256": "2eff227444840b27bf489372702b3273e3783d5c43d76efd2367ae9bb047578c",
+  "actual_source": {
+    "actual_rim_active_max_displacement_m": 0.0,
+    "all_sculpt_geometry_keys_neutral_pose_skin_transforms_original_uv_unchanged": true,
+    "both_input_sources_unchanged": true,
+    "candidate_sha256": "383173754c98522954c7320c96f5eb04a1f820b673562aa0a277918a30a59056",
+    "exact_copied_rim_corner_uv": true,
+    "existing_rim_faces": 22,
+    "eye_active_geometry_exact": true,
+    "eye_materials": {
+      "L": "Fate_Artist_EyeSurface_PaintedOpaque_L_Draft",
+      "R": "Fate_Artist_EyeSurface_PaintedOpaque_R_Draft"
+    },
+    "face_style_source_sha256": "d86f2e5d3843934ba47f4c3f42d0ba314b65bbd0dbb20232b24129dfc8af05f3",
+    "kind": "actual_face_style01_v2_eye_pigment_only_composition",
+    "native_signed": false,
+    "new_meshes_added": false,
+    "no_external_texture_dependencies_in_imported_materials": true,
+    "packed_texture_sha256": {
+      "Fate_Artist_ActualUpperLidRim_Pigment_Draft": "76f457ee77b2ea483e9cf2c7af43fd603eae7539c19e687384caac2686228afc",
+      "Fate_Artist_EyeStudy_NeutralSkin_Draft": "dcb1fb583912f7d76bb76a0405974b8abc918a66c2a17885a8e6924f8426c622",
+      "Fate_Artist_EyeSurface_PaintedOpaque_L_Draft": "b4a483d55496b917f715c9956aec272453d8aa368a7b9b800f8dd705ba7d0842",
+      "Fate_Artist_EyeSurface_PaintedOpaque_R_Draft": "6b141b14ee630045847146161015c5ac3dc239f78ea5968f554d53f2cc8a07aa"
+    },
+    "pigment_receipt_sha256": "14be54094309df9a050ad5673dfc448aabced7ee73ae129b72f8fd19a4fbc813",
+    "pigment_source_sha256": "a8991981ee2ea0723072c4c88ade633c581eb90958ea4bcc2b5cb4d301d63278",
+    "rim_face_ids_sha256": "7ddf66ac6f95ce6c57e87881eaf32ca5a01c3124c8dd0881d32259c1a00b5dc4",
+    "rim_material": "Fate_Artist_ActualUpperLidRim_Pigment_Draft",
+    "rim_uv_chart": "Fate_Artist_UpperLidRim_UV",
+    "rim_vertex_count": 48,
+    "sculpt_prior_skin_materials": [],
+    "sculpt_selection_groups_retained": {
+      "Fate_Artist_CC0_Adult_ConnectedBody_Draft": [
+        "ART_CC0_Style_base",
+        "ART_CC0_Style_bridge",
+        "ART_CC0_Style_chin_profile",
+        "ART_CC0_Style_lip_crest",
+        "ART_CC0_Style_lip_skin_support",
+        "ART_CC0_Style_lip_vermilion_outer",
+        "ART_CC0_Style_lower_crest",
+        "ART_CC0_Style_lower_rim",
+        "ART_CC0_Style_mandible.L",
+        "ART_CC0_Style_mandible.R",
+        "ART_CC0_Style_nasal_boundary",
+        "ART_CC0_Style_oral_rim",
+        "ART_CC0_Style_philtrum_top",
+        "ART_CC0_Style_supratip",
+        "ART_CC0_Style_tip",
+        "ART_CC0_Style_upper_crest",
+        "ART_CC0_Style_upper_rim"
+      ],
+      "Fate_Artist_CC0_Eye_L_Draft": [],
+      "Fate_Artist_CC0_Eye_R_Draft": []
+    },
+    "sculpt_skin_reused": false,
+    "skin_material": "Fate_Artist_EyeStudy_NeutralSkin_Draft",
+    "source_unrigged": true,
+    "visual_accepted": false
+  },
+  "actual_source_receipt_sha256": "4925d99548fc66bb5a349ab57c86c60a1ff69978c223aab77797260591e279a3",
+  "kind": "actual_face_style01_flatcel_v2_composition_review",
+  "native_signed": false,
+  "passing_exit": 0,
+  "strict_setup_failures": [
+    {
+      "exit": 2,
+      "log_sha256": "5d257888028094b68b55d08103cc8f04e1bcaac53e23c33b795a4499d501904c",
+      "published_candidate": false,
+      "stage": "unlinked donor transform not evaluated"
+    },
+    {
+      "exit": 2,
+      "log_sha256": "b5aa777323e78627d02f0a45116fdf2d77a639d12369792e24ca3be9325e3c8f",
+      "published_candidate": false,
+      "stage": "explicit independent sculpt selection groups initially treated as same groups"
+    }
+  ],
+  "visual_accepted": false
+}
