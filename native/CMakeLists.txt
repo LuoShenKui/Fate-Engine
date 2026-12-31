@@ -252,6 +252,9 @@ add_test(NAME fate_native_npr_stage_compare COMMAND fate_native_npr_stage_compar
 add_executable(fate_native_npr_pass_schedule_test tests/native_npr_pass_schedule_test.cpp)
 target_include_directories(fate_native_npr_pass_schedule_test PRIVATE src)
 add_test(NAME fate_native_npr_pass_schedule COMMAND fate_native_npr_pass_schedule_test)
+add_executable(fate_native_npr_overlay_order_test tests/native_npr_overlay_order_test.cpp)
+target_include_directories(fate_native_npr_overlay_order_test PRIVATE src)
+add_test(NAME fate_native_npr_overlay_order COMMAND fate_native_npr_overlay_order_test)
 if(Python3_Interpreter_FOUND)
     add_test(NAME fate_native_npr_stage_png_decode
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_npr_stage_png_decode_test.py")
