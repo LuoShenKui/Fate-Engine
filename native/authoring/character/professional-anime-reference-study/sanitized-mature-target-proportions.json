@@ -1,0 +1,51 @@
+{
+  "kind": "manual_approximate_projected_landmark_ratio_comparison",
+  "method": "Manually identified visible 2D landmark center/extents from 780px target guide and actual 720px rendered frontal/profile diagnostic. Normalize horizontal and vertical distances by iris-center separation for front, eye-to-menton height for side. No fit, no coordinate correspondence, no private pixel/coordinate publication; approximate due hair/line thickness, source poses and projection differences. Error approx \u00b10.04\u2013.08 ratio for eye/lip widths, \u00b1.05 lower face, \u00b1.05\u2013.10 visible contour/neck; profile ratio especially style/projection dependent.",
+  "ratio_data_approximate": {
+    "mature_user_front": {
+      "mean_apparent_eye_width_over_iris_spacing": 0.57,
+      "mean_apparent_eye_height_over_iris_spacing": 0.29,
+      "mean_apparent_eye_width_height_ratio": 1.98,
+      "eye_to_menton_over_iris_spacing": 1.36,
+      "eye_to_mouth_over_iris_spacing": 0.83,
+      "mouth_width_over_iris_spacing": 0.46,
+      "visible_cheek_width_over_iris_spacing": 1.69,
+      "visible_neck_width_over_iris_spacing": 0.93,
+      "visible_lower_jaw_over_iris_spacing": 1.09
+    },
+    "facestyle01_actual_clay_front": {
+      "mean_apparent_eye_width_over_iris_spacing": 0.44,
+      "mean_apparent_eye_height_over_iris_spacing": 0.23,
+      "mean_apparent_eye_width_height_ratio": 1.93,
+      "eye_to_menton_over_iris_spacing": 1.67,
+      "eye_to_mouth_over_iris_spacing": 1.0,
+      "mouth_width_over_iris_spacing": 0.73,
+      "visible_cheek_width_over_iris_spacing": 2.11,
+      "visible_neck_width_over_iris_spacing": 1.55,
+      "visible_lower_jaw_over_iris_spacing": 1.28
+    },
+    "shino_actual_clothed_front": {
+      "mean_apparent_eye_width_over_iris_spacing": 0.46,
+      "mean_apparent_eye_height_over_iris_spacing": 0.34,
+      "mean_apparent_eye_width_height_ratio": 1.34,
+      "eye_to_menton_over_iris_spacing": 1.1,
+      "eye_to_mouth_over_iris_spacing": 0.73,
+      "mouth_width_over_iris_spacing": 0.32,
+      "visible_cheek_width_over_iris_spacing": 1.67,
+      "visible_neck_width_over_iris_spacing": 0.83
+    },
+    "mature_user_profile": {
+      "apparent_nose_tip_lip_anterior_projection_over_eye_menton_height": 0.17
+    },
+    "facestyle01_actual_clay_profile": {
+      "apparent_nose_tip_lip_anterior_projection_over_eye_menton_height": 0.05
+    },
+    "shino_actual_clothed_profile": {
+      "apparent_nose_tip_lip_anterior_projection_over_eye_menton_height": 0.18
+    }
+  },
+  "target_guide_hair_masks_cranium": true,
+  "target_front_quarter_profile_not_calibrated_views": true,
+  "source_identity_copied": false,
+  "prototype_requires_art_review": true
+}
