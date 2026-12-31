@@ -16,7 +16,12 @@ using Pixel=SceneRenderer::TrioPixel;
 using Image=std::vector<Pixel>;
 using V=std::array<float,3>;
 constexpr unsigned W=768,H=432;
-const CameraPlacement camera{{-1.5F,6.F,13.F},{-1.5F,1.F,0.F},true};
+// Same full signed original environment and all 14 static placements.
+// Original observation eye was behind opaque north shop row; see the
+// exact source-only triangle calibration. Elevated road-corridor view
+// retains all original geometry/poses and both actual Door states.
+const CameraPlacement camera{{0.F,11.5F,-1.7F},{-1.5F,1.F,0.F},true};
+const CameraPlacement occluded_camera{{-1.5F,6.F,13.F},{-1.5F,1.F,0.F},true};
 void Need(bool b,const char* why){if(!b)throw std::runtime_error(why);}
 std::size_t Changes(const Image& a,const Image& b)
 {
@@ -140,7 +145,8 @@ struct CpuFixture
     }
 };
 
-Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::ActorPresentation* row=nullptr)
+Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::ActorPresentation* row=nullptr,
+    const CameraPlacement& observation=camera)
 {
     SceneViewportTarget out;SceneRenderer renderer;
     Need(renderer.Initialize(*scene->technical_owner->geometry,false),"independent actual original full source geometry");
@@ -151,7 +157,7 @@ Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::
             renderer.SetCharacterPoseExpression(row->pose,Face(*row),!row->receipt.published,false),"independent actual physical geometry");
         renderer.PlaceCharacter(row->receipt.origin,row->receipt.yaw);
     }
-    renderer.SetCamera(camera);renderer.SetAnimeProfile(&ramp);renderer.SetAnimeEnabled(true);renderer.SetOutlineEnabled(true);
+    renderer.SetCamera(observation);renderer.SetAnimeProfile(&ramp);renderer.SetAnimeEnabled(true);renderer.SetOutlineEnabled(true);
     const auto color=renderer.SubmitViewport(out,W,H);
     constexpr bgfx::ViewId copy=fate::npr::viewport_resolve;
     auto read=bgfx::createTexture2D(W,H,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
@@ -165,15 +171,38 @@ Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::
 Image Check(const Captured& c,const AnimeRampProfile& ramp)
 {
     const auto world=Legacy(c.scene,ramp);auto expected=world;std::vector<bool> support(world.size());
+    bool all_visible=true;std::size_t overlap=0;
     for(const auto& row:c.scene->actors->actors){
         const auto solo=Legacy(c.scene,ramp,&row);unsigned n=0;
         for(std::size_t i=0;i<world.size();++i)if(world[i]!=solo[i]){
-            Need(!support[i],"independent solo supports disjoint in actual camera");support[i]=true;expected[i]=solo[i];++n;
+            overlap+=support[i];support[i]=true;expected[i]=solo[i];++n;
         }
-        Need(n>=16,"positive actual actor pixels in complete original scene");
+        std::cout<<"SceneOracle tick="<<c.scene->tick<<" locked="<<c.scene->world->doors[1].locked
+            <<" open="<<c.scene->world->doors[1].open<<" owner="<<row.receipt.id<<" root="
+            <<row.receipt.origin[0]<<','<<row.receipt.origin[1]<<','<<row.receipt.origin[2]
+            <<" independent_visible_pixels="<<n<<'\n';
+        all_visible=all_visible&&n>=16;
     }
+    std::cout<<"SceneOracle tick="<<c.scene->tick<<" overlap="<<overlap
+        <<" independent_expected_mismatch="<<Changes(c.pixels,expected)<<'\n';
+    Need(overlap==0,"independent solo supports disjoint in actual camera");
+    Need(all_visible,"positive actual actor pixels in complete original scene");
     Need(c.pixels==expected,"complete actual world/Door/actor raster equals independent solo controls");
     return world;
+}
+void CheckOccludedCamera(const Snapshot& scene,const AnimeRampProfile& ramp)
+{
+    // Preserve original failed observation as an explicit visibility-negative
+    // in the existing independent legacy route, not a renderer failure.
+    const auto world=Legacy(scene,ramp,nullptr,occluded_camera);
+    unsigned below=0;
+    for(const auto& row:scene->actors->actors){
+        const auto solo=Legacy(scene,ramp,&row,occluded_camera);
+        const auto n=Changes(world,solo);below+=n<16;
+        std::cout<<"OccludedOriginalCamera tick="<<scene->tick<<" owner="<<row.receipt.id
+            <<" independent_visible_pixels="<<n<<'\n';
+    }
+    Need(below>0,"original behind-shop camera reproduces actual visibility-negative");
 }
 
 void CheckFrozenGeometry(const SceneGeometry& a,const SceneGeometry& b)
@@ -271,6 +300,7 @@ int main(int argc,char** argv)
         const auto open=Scenario(*source,*bricks,false),locked=Scenario(*source,*bricks,true);
         const auto& ramp=source->SelectedFidelity()->ramp;
         ForeignEpoch(open[0],locked[0],ramp);
+        CheckOccludedCamera(open[0].scene,ramp);
         const auto open_world=Check(open[0],ramp),closed_world=Check(open[1],ramp);
         const auto denied_world=Check(locked[0],ramp),held_world=Check(locked[1],ramp);
         Need(Changes(open_world,closed_world)>=16&&closed_world==denied_world&&held_world==denied_world,
