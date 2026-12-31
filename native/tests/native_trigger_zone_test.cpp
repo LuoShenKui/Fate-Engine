@@ -1,4 +1,5 @@
 #include "native_project.h"
+#include "audio_engine.h"
 #include "physics_world.h"
 #include "world_kernel.h"
 
@@ -162,6 +163,14 @@ void CheckBoundAction(const NativeProject& p,const std::filesystem::path& path)
         p.bricks[2].trigger_zone->enter_door=="side_door"&&p.bricks[2].trigger_zone->leave_door=="side_door",
         "bound fixture contract");
     const auto side=p.bricks[1].position;
+    std::unique_ptr<AudioEngine> reviewed_audio;
+    if(p.bricks[1].door_audio)
+    {
+        reviewed_audio=std::make_unique<AudioEngine>(true);
+        Require(reviewed_audio->Ready()&&reviewed_audio->InitializeDoorCues()&&
+            reviewed_audio->InitializeReviewedDoorCue(1,p.bricks[1].door_audio->pcm)&&
+            reviewed_audio->VerifyDoorOutput(false),"actual reviewed audio initial silence");
+    }
     const auto setup=[&](WorldKernel& world,PhysicsWorld& physics) {
         Require(world.Start(p)&&physics.AddPlayer(p.geometry,*p.player_spawn)&&
             physics.SetDoorPose(PoseFromDoorHinge(p.bricks[0].position,false),0)&&
@@ -180,7 +189,10 @@ void CheckBoundAction(const NativeProject& p,const std::filesystem::path& path)
             const bool open=action.at("state").at("open").get<bool>();
             Require(physics.SetDoorPose(PoseFromDoorHinge(side,open),1)&&
                 physics.DoorBlocksPassage(side,1)!=open,"actual action collider state");
+            if(reviewed_audio)Require(reviewed_audio->PlayDoorEvent(action.at("event").at("event").get<std::string>(),open,
+                PoseFromDoorHinge(side,false).center,1)&&reviewed_audio->VerifyDoorOutput(true),"actual Rust OnUsed reviewed cue PCM");
         }
+        if(reviewed_audio&&reply.at("actions").empty())Require(reviewed_audio->VerifyDoorOutput(false),"actual hold/no action silence");
         return reply.at("actions");
     };
     json held;PlayerCheckpoint checkpoint;
@@ -203,6 +215,13 @@ void CheckBoundAction(const NativeProject& p,const std::filesystem::path& path)
         held=Snapshot(world);
         Require(held.at("doors").at(0)==before&&held.at("doors").at(1).at("open")==true,"only targeted door mutated");
         checkpoint=physics.CapturePlayerCheckpoint(0.F);
+        if(reviewed_audio)
+        {
+            const auto denied=world.Request({{"op","interact"},{"door",1},{"actor","native-audio-test"},{"distance_m",100}});
+            Require(Ok(denied)&&denied.at("event").at("event")=="OnDenied"&&reviewed_audio->PlayDoorEvent(
+                denied.at("event").at("event").get<std::string>(),true,PoseFromDoorHinge(side,false).center,1)&&
+                reviewed_audio->VerifyDoorOutput(false)&&Snapshot(world)==held,"actual Rust denied Door audio silent; state unchanged");
+        }
         Require(world.Save(path,&checkpoint),"bound world save");
     }
     {
@@ -211,6 +230,7 @@ void CheckBoundAction(const NativeProject& p,const std::filesystem::path& path)
         Require(world.Load(path,&saved)&&Snapshot(world)==held&&saved.feet==checkpoint.feet,"cold exact bound state");
         physics.ApplyPlayerCheckpoint(saved);
         Require(physics.SetDoorPose(PoseFromDoorHinge(side,true),1)&&!physics.DoorBlocksPassage(side,1),"cold restore collider");
+        if(reviewed_audio)Require(reviewed_audio->StopReviewedDoorCues()&&reviewed_audio->VerifyDoorOutput(false),"cold restore no audio");
         Require(sample(world,physics).empty(),"held action not replayed on reload");
         physics.SetPlayerInput(0.F,1.F,false);
         unsigned count=0;
@@ -230,6 +250,7 @@ void CheckBoundAction(const NativeProject& p,const std::filesystem::path& path)
     PlayerCheckpoint unused;
     Require(!world.Load(path,&unused)&&Snapshot(world)==initial,"changed action layout must reject checkpoint");
     std::cout<<"Actual Jolt fixed ticks + Rust bound enter/leave, collider toggles, hold, cold checkpoint and altered link rejection PASS\n";
+    if(reviewed_audio)std::cout<<"Actual signed Door audio: Rust/Jolt OnUsed enter/leave PCM, actual denial, held edge and cold restore silence PASS\n";
 }
 }
 

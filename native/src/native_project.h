@@ -4,6 +4,7 @@
 #include "follow_camera_settings.h"
 #include "anime_ramp.h"
 #include "door_use_feedback.h"
+#include "native_door_audio.h"
 #include "native_skinned_character.h"
 #include "character_facial_presentation.h"
 #include "native_character_motion.h"
@@ -37,6 +38,7 @@ struct ProjectBrick
     std::array<float, 3> position{};
     std::optional<NativeTriggerZone> trigger_zone;
     std::string door_instance_id;
+    std::optional<NativeDoorAudioCue> door_audio;
 };
 
 struct NativeStaticInstance

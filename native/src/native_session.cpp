@@ -623,8 +623,14 @@ int RunNativeSession(
         for (const auto& brick : project->bricks)
             if (brick.locked.has_value()) doors.push_back(&brick);
 
-    const bool door_cues_ready = doors.empty() || audio.InitializeDoorCues();
-    if (!door_cues_ready) std::cerr << "Door audio fallback is unavailable.\n";
+    bool door_cues_ready=doors.empty()||audio.InitializeDoorCues();
+    for(std::size_t i=0;i<doors.size();++i)if(doors[i]->door_audio)
+    {
+        const bool ready=audio.InitializeReviewedDoorCue(i,doors[i]->door_audio->pcm);
+        if(!ready)std::cerr<<"Reviewed Door audio could not initialize for "<<doors[i]->door_instance_id<<".\n";
+        door_cues_ready=door_cues_ready&&ready;
+    }
+    if (!door_cues_ready) std::cerr << "Door audio is unavailable.\n";
     const auto apply_door_state = [&](const nlohmann::json& state, std::size_t index = 0,bool physics_already_applied=false)
     {
         if (index >= doors.size()) return false;
@@ -646,6 +652,11 @@ int RunNativeSession(
         const auto& states = reply.at("snapshot").at("doors");
         if (!states.is_array() || states.size() != doors.size()) return false;
         renderer->ClearDoorUseFeedback();
+        if(!audio.StopReviewedDoorCues())
+        {
+            std::cerr<<"Reviewed Door audio could not stop during snapshot synchronization.\n";
+            if(smoke_test)return false;
+        }
         for (std::size_t i = 0; i < doors.size(); ++i)
             if (!apply_door_state(states[i],i)) return false;
         return true;
@@ -665,11 +676,13 @@ int RunNativeSession(
             if (project && project->door_use_feedback &&
                 !renderer->StartDoorUseFeedback(index,open,*project->door_use_feedback)) return false;
             const auto origin = PoseFromDoorHinge(doors[index]->position,false).center;
-            if (door_cues_ready && !audio.PlayDoorCue(open,origin))
+            if (door_cues_ready && !audio.PlayDoorEvent(reply.at("event").at("event").get<std::string>(),open,origin,index))
             {
                 std::cerr << "Door audio playback could not start.\n";
                 return !smoke_test;
             }
+            if(smoke_test&&door_cues_ready&&audio.HasReviewedDoorCue(index))
+                std::cout<<"Reviewed Door audio OnUsed,"<<doors[index]->door_instance_id<<','<<(open?"open":"close")<<'\n';
         }
         return true;
     };

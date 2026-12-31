@@ -16,6 +16,52 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+class _Pairs(dict):
+    def __init__(self, pairs):
+        super().__init__(pairs)
+        self.pairs = pairs
+
+
+def _values(obj, key):
+    return [value for k, value in obj.pairs if k == key] if isinstance(obj, _Pairs) else []
+
+
+def _audio_recipe(raw):
+    recipe = json.loads(raw, object_pairs_hook=_Pairs)
+    steps_values = _values(recipe, "steps")
+    has_audio = False
+    for steps in steps_values:
+        if not isinstance(steps, list):
+            continue
+        for step in steps:
+            slots_values = _values(step, "slot_bindings")
+            has_step_audio = False
+            for slots in slots_values:
+                audio_values = _values(slots, "audio.open_close")
+                if not audio_values:
+                    continue
+                has_audio = has_step_audio = True
+                if len(audio_values) != 1:
+                    raise ValueError("Duplicate Door audio Recipe binding key")
+                binding = audio_values[0]
+                if isinstance(binding, _Pairs) and len(binding.pairs) != len(binding):
+                    raise ValueError("Duplicate Door audio Recipe binding key")
+            if has_step_audio and any(len(_values(step, k)) > 1 for k in ("brick", "instance_id", "slot_bindings")):
+                raise ValueError("Duplicate Door audio Recipe binding key")
+    if has_audio and len(steps_values) != 1:
+        raise ValueError("Duplicate Door audio Recipe binding key")
+    return recipe
+
+
+def _strict_audio_manifest(raw):
+    def unique(pairs):
+        out = dict(pairs)
+        if len(out) != len(pairs):
+            raise ValueError("Duplicate Door AudioAsset manifest key")
+        return out
+    return json.loads(raw, object_pairs_hook=unique)
+
+
 class Closure:
     def __init__(self, root, *, owner_internal_original=False):
         self.owner_internal_original = owner_internal_original
@@ -54,6 +100,51 @@ class Closure:
             raise ValueError(f"Project dependency checksum mismatch: {path.name}")
         return path
 
+    def door_audio(self, project, binding):
+        # Strict new slot: cap and capture bytes before any generic unbounded
+        # hash/read; keep exactly the same observed closure digests.
+        def local(parent, name, checksum, budget):
+            if not isinstance(name, str) or not name or ":" in name or "\\" in name or any(x in ("", ".", "..") for x in name.split("/")):
+                raise ValueError("Door audio requires a portable Project-local relative path")
+            file = Path(os.path.abspath(parent.parent / name))
+            if not file.is_relative_to(project.parent) or not file.is_relative_to(self.root) or file.resolve(strict=True) != file or not file.is_file():
+                raise ValueError("Door audio dependency must be a regular Project-local file without symlinks")
+            size = file.stat().st_size
+            if not 0 < size <= budget:
+                raise ValueError("Door audio dependency exceeds byte budget")
+            with file.open("rb") as stream:
+                raw = stream.read(budget + 1)
+            observed = hashlib.sha256(raw).hexdigest()
+            if len(raw) != size or file.stat().st_size != size or observed != checksum:
+                raise ValueError("Door audio dependency checksum mismatch")
+            relative = file.relative_to(self.root)
+            if relative in self.inputs and self.inputs[relative] != observed:
+                raise ValueError("Door audio dependency changed during collection")
+            self.inputs[relative] = observed
+            return file, raw
+
+        if not isinstance(binding, dict) or type(binding.get("version")) is not int or binding["version"] != 1 or set(binding) != {"version", "asset_manifest", "sha256"}:
+            raise ValueError("Door audio slot v1 requires asset_manifest and sha256")
+        manifest, raw = local(project, binding["asset_manifest"], binding["sha256"], 1024*1024)
+        data = _strict_audio_manifest(raw)
+        run = data["runtime"]
+        if (data["asset"]["type"] != "AudioAsset" or
+                not isinstance(data["asset"]["id"], str) or not data["asset"]["id"] or
+                not isinstance(data["license"]["id"], str) or not data["license"]["id"] or
+                data["license"].get("redistribution") is not True or
+                not isinstance(data["dependencies"], list) or data["dependencies"] or run["format"] != "wav" or
+                data["compatibility"]["engine"] != ">=0.1.0" or
+                data["compatibility"]["fate_asset_protocol"] != ">=0.1 <0.2"):
+            raise ValueError("Unsupported Door AudioAsset manifest")
+        _, wav = local(manifest, run["entry"], run["sha256"], 192044)
+        # Same small canonical v1 header slice: no extra chunks or compression.
+        import struct
+        if (len(wav) < 46 or wav[:4] != b"RIFF" or wav[8:16] != b"WAVEfmt " or
+                struct.unpack_from("<I", wav, 4)[0] != len(wav)-8 or
+                struct.unpack_from("<IHHIIHH", wav, 16) != (16, 1, 1, 48000, 96000, 2, 16) or
+                wav[36:40] != b"data" or struct.unpack_from("<I", wav, 40)[0] != len(wav)-44 or (len(wav)-44) % 2):
+            raise ValueError("Door audio v1 requires canonical mono PCM16 48 kHz WAV")
+
     def asset(self, path, *, character=False):
         data = self.read(path)
         if data["dependencies"] or data["runtime"]["format"] != "glb":
@@ -85,11 +176,16 @@ class Closure:
         project = self.add(source)
         data = self.read(project)
         self.project_recipe = self.ref(project,data["recipe"]).relative_to(self.root)
-        recipe = self.read(self.root / self.project_recipe)
+        recipe_file = self.root / self.project_recipe
+        recipe_raw = recipe_file.read_bytes()
+        if hashlib.sha256(recipe_raw).hexdigest() != self.inputs[self.project_recipe]:
+            raise ValueError("Recipe changed during collection")
+        recipe = _audio_recipe(recipe_raw)
         lock = self.ref(project,data["brick_lockfile"])
         packages = self.read(lock)["packages"]
         selected = {step["brick"] for step in recipe["steps"]}
         found = set()
+        brick_ids = {}
         for package in packages:
             kind = package["source"]
             uri = kind["uri"]
@@ -108,11 +204,21 @@ class Closure:
             if not marker.startswith("sha256:"):
                 raise ValueError("Invalid Brick checksum kind")
             manifest = self.read(self.checked(lock, str(Path(directory)/"manifest.json"),marker[7:]))
+            for alias in aliases:
+                brick_ids[alias] = manifest["id"]
             if manifest["dependencies"] or manifest.get("asset_dependencies"):
                 raise ValueError("Unresolved transitive Brick dependencies")
         if found != selected:
             raise ValueError("A selected Recipe Brick is missing")
         self.asset(self.ref(project,data["asset_manifest"]))
+        for step in recipe["steps"]:
+            bindings = step.get("slot_bindings")
+            if isinstance(bindings, dict) and "audio.open_close" in bindings:
+                if brick_ids[step["brick"]] != "fate.door.basic":
+                    raise ValueError("Door audio slot requires the locked Door Brick")
+                if not step.get("instance_id") or set(bindings) != {"audio.open_close"}:
+                    raise ValueError("Door audio requires stable instance_id and the explicit audio.open_close slot")
+                self.door_audio(project, bindings["audio.open_close"])
         for instance in recipe.get("static_instances", []):
             manifest = self.ref(project, instance["asset_manifest"])
             if not manifest.is_relative_to(project.parent):

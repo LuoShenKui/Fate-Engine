@@ -435,7 +435,108 @@ void RequireVersionOne(const json& document, const char* label)
     }
 }
 
-ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path& lockfile_path,NativeProjectFileAccess* gate)
+// Strict newly opted-in audio Recipe binding only. Legacy unrelated
+// duplicate fields retain the existing ParseSource semantics. Track raw
+// object/array scopes so overwritten audio/slot/steps keys cannot disappear.
+json ParseRecipeWithDoorAudioGuard(const std::string& bytes,const path& file)
+{
+    enum class Scope { Other,Root,Steps,Step,Slots,Audio };
+    struct Frame { Scope scope=Scope::Other;std::set<std::string> keys;std::string key;bool duplicate=false,audio=false; };
+    std::vector<Frame> stack;
+    try
+    {
+        return json::parse(bytes,[&](int,json::parse_event_t event,json& value){
+            using E=json::parse_event_t;
+            if(event==E::object_start||event==E::array_start)
+            {
+                Scope scope=Scope::Other;
+                if(stack.empty()&&event==E::object_start)scope=Scope::Root;
+                else if(!stack.empty())
+                {
+                    const auto& parent=stack.back();
+                    if(parent.scope==Scope::Root&&parent.key=="steps"&&event==E::array_start)scope=Scope::Steps;
+                    else if(parent.scope==Scope::Steps&&event==E::object_start)scope=Scope::Step;
+                    else if(parent.scope==Scope::Step&&parent.key=="slot_bindings"&&event==E::object_start)scope=Scope::Slots;
+                    else if(parent.scope==Scope::Slots&&parent.key=="audio.open_close"&&event==E::object_start)scope=Scope::Audio;
+                }
+                stack.push_back(Frame{scope});if(scope==Scope::Audio)stack.back().audio=true;
+            }
+            else if(event==E::key&&!stack.empty())
+            {
+                auto& frame=stack.back();frame.key=value.get<std::string>();
+                const bool relevant=frame.scope==Scope::Audio||
+                    (frame.scope==Scope::Root&&frame.key=="steps")||
+                    (frame.scope==Scope::Step&&(frame.key=="brick"||frame.key=="instance_id"||frame.key=="slot_bindings"))||
+                    (frame.scope==Scope::Slots&&frame.key=="audio.open_close");
+                if(relevant&&!frame.keys.insert(frame.key).second)frame.duplicate=true;
+                if(frame.scope==Scope::Slots&&frame.key=="audio.open_close")frame.audio=true;
+            }
+            else if((event==E::object_end||event==E::array_end)&&!stack.empty())
+            {
+                const auto frame=std::move(stack.back());stack.pop_back();
+                if(frame.audio&&frame.duplicate)throw std::runtime_error("Duplicate Door audio Recipe binding key.");
+                if(!stack.empty()&&frame.audio)stack.back().audio=true;
+            }
+            return true;
+        });
+    }
+    catch(const json::exception& ex){throw std::runtime_error(file.string()+": "+ex.what());}
+}
+json ParseDoorAudioManifest(const std::string& bytes,const path& file)
+{
+    std::vector<std::set<std::string>> keys;
+    try
+    {
+        return json::parse(bytes,[&](int,json::parse_event_t event,json& value){
+            using E=json::parse_event_t;
+            if(event==E::object_start)keys.emplace_back();
+            else if(event==E::object_end)keys.pop_back();
+            else if(event==E::key&&!keys.back().insert(value.get<std::string>()).second)
+                throw std::runtime_error("Duplicate Door AudioAsset manifest key.");
+            return true;
+        });
+    }
+    catch(const json::exception& ex){throw std::runtime_error(file.string()+": "+ex.what());}
+}
+// Strict new audio slot only. Do not broaden legacy local Brick/asset rules.
+path ResolveDoorAudioFile(const path& project_path,const path& document,const std::string& reference)
+{
+    const auto rel=std::filesystem::u8path(reference);
+    if(rel.empty()||rel.is_absolute()||rel.has_root_path()||reference.find('\\')!=std::string::npos||
+        reference.find(':')!=std::string::npos||reference.find("//")!=std::string::npos||!std::ranges::all_of(rel,[](const auto& component){
+            return component!="."&&component!=".."&&!component.empty();}))
+        throw std::runtime_error("Door audio requires a portable Project-local relative path.");
+    const auto root=std::filesystem::canonical(project_path.parent_path());
+    const auto candidate=std::filesystem::absolute(document.parent_path()/rel).lexically_normal();
+    const auto local=candidate.lexically_relative(root);
+    if(local.empty()||*local.begin()==".."||!std::filesystem::is_regular_file(std::filesystem::symlink_status(candidate))||
+        std::filesystem::canonical(candidate)!=candidate)
+        throw std::runtime_error("Door audio dependency must be a regular Project-local file without symlinks.");
+    return candidate;
+}
+NativeDoorAudioCue LoadDoorAudioSlot(const json& slot,const path& project_path,NativeProjectFileAccess* gate)
+{
+    if(!slot.is_object()||slot.size()!=3||!slot.at("version").is_number_integer()||slot.at("version")!=1||!slot.at("asset_manifest").is_string()||
+        !slot.at("sha256").is_string())
+        throw std::runtime_error("Door audio slot v1 requires asset_manifest and manifest sha256.");
+    const auto manifest_path=ResolveDoorAudioFile(project_path,project_path,slot.at("asset_manifest").get<std::string>());
+    const auto asset=ParseDoorAudioManifest(ReadVerified(manifest_path,slot.at("sha256"),1024U*1024U,"Door AudioAsset manifest",gate),manifest_path);
+    const auto& id=asset.at("asset");const auto& run=asset.at("runtime");const auto& compat=asset.at("compatibility");
+    if(id.at("type")!="AudioAsset"||!id.at("id").is_string()||id.at("id").get<std::string>().empty()||
+        !asset.at("license").at("id").is_string()||asset.at("license").at("id").get<std::string>().empty()||
+        asset.at("license").at("redistribution")!=true||
+        run.at("format")!="wav"||!run.at("entry").is_string()||!run.at("sha256").is_string()||
+        compat.at("engine")!=">=0.1.0"||compat.at("fate_asset_protocol")!=">=0.1 <0.2"||
+        !asset.at("dependencies").is_array()||!asset.at("dependencies").empty())
+        throw std::runtime_error("Unsupported Door AudioAsset manifest.");
+    const auto wav=ResolveDoorAudioFile(project_path,manifest_path,run.at("entry").get<std::string>());
+    auto cue=DecodeNativeDoorAudioWav(ReadVerified(wav,run.at("sha256"),NativeDoorAudioCue::max_bytes,"Door AudioAsset WAV",gate));
+    if(!cue)throw std::runtime_error("Door audio v1 requires canonical mono PCM16 48 kHz WAV at most 2 seconds.");
+    return std::move(*cue);
+}
+
+ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path& lockfile_path,
+    const path& project_path,NativeProjectFileAccess* gate)
 {
     const auto selector = step.at("brick").get<std::string>();
     const json* selected = nullptr;
@@ -492,6 +593,9 @@ ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path
 
     ProjectBrick brick{manifest.at("id").get<std::string>(), manifest.at("version").get<std::string>(), std::nullopt};
     const auto& params = step.at("params");
+    if(brick.id!="fate.door.basic"&&step.contains("slot_bindings")&&step.at("slot_bindings").is_object()&&
+        step.at("slot_bindings").contains("audio.open_close"))
+        throw std::runtime_error("Door audio slot requires the locked Door Brick.");
     if (!params.is_object())
     {
         throw std::runtime_error(selector + ": Recipe params must be an object");
@@ -512,6 +616,18 @@ ProjectBrick LoadBrick(const json& step, const json& locked_packages, const path
         }
         const auto& fallback = manifest.at("params").at("locked").at("default");
         brick.locked = params.value("locked", fallback.get<bool>());
+        if(step.contains("slot_bindings")&&step.at("slot_bindings").is_object()&&step.at("slot_bindings").contains("audio.open_close"))
+        {
+            const auto& bindings=step.at("slot_bindings");
+            if(brick.door_instance_id.empty()||!bindings.is_object()||bindings.size()!=1||!bindings.contains("audio.open_close"))
+                throw std::runtime_error("Door audio requires stable instance_id and only the audio.open_close slot.");
+            const auto& slots=manifest.at("slots");
+            if(!slots.is_array()||std::ranges::count_if(slots,[](const auto& x){
+                return x.value("slot_id",std::string{})=="audio.open_close"&&x.value("slot_type",std::string{})=="audio"&&
+                    x.value("fallback",std::string{})=="builtin:door.sfx.default";})!=1)
+                throw std::runtime_error("Locked Brick does not declare the supported Door audio slot.");
+            brick.door_audio=LoadDoorAudioSlot(bindings.at("audio.open_close"),project_path,gate);
+        }
         if (step.contains("position_meters"))
         {
             brick.position = ParsePosition(step.at("position_meters"));
@@ -2435,7 +2551,7 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         RequireVersionOne(project, "Fate Project");
         const auto recipe_path = Resolve(project_path, project.at("recipe").get<std::string>());
         const auto recipe_bytes = proposed_recipe ? *proposed_recipe : ReadSource(recipe_path,gate);
-        const auto recipe = ParseSource(recipe_bytes, recipe_path);
+        const auto recipe = ParseRecipeWithDoorAudioGuard(recipe_bytes, recipe_path);
         RequireVersionOne(recipe, "Recipe");
         const auto lockfile_path = Resolve(project_path, project.at("brick_lockfile").get<std::string>());
         const auto lockfile = ReadJson(lockfile_path,gate);
@@ -2736,7 +2852,9 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         std::set<std::string> trigger_ids, instance_ids;
         for (const auto& step : recipe.at("steps"))
         {
-            auto brick=LoadBrick(step,lockfile.at("packages"),lockfile_path,gate);
+            auto brick=LoadBrick(step,lockfile.at("packages"),lockfile_path,project_path,gate);
+            if(brick.door_audio&&std::ranges::count_if(result.bricks,[](const auto& b){return b.door_audio.has_value();})>=NativeDoorAudioCue::max_bound_doors)
+                throw std::runtime_error("Door audio exceeds the bounded number of custom cues.");
             if(brick.trigger_zone&&(!result.player_spawn||result.empty_scene||
                 !trigger_ids.insert(brick.trigger_zone->instance_id).second||trigger_ids.size()>64))
                 throw std::runtime_error("Trigger zones require a player spawn, at most 64 unique IDs, and a scene.");
