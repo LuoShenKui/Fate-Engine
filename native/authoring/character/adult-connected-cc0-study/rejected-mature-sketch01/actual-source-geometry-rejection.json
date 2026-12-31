@@ -1,0 +1,280 @@
+{
+  "kind": "fate.cc0.connected_adult_mature_anime_sketch.v1",
+  "input_licensed_reference_sha256": "9256a765894e672abb512ed3bceba796b64af56c9def1989691e71a5730ec142",
+  "upstream_receipt_sha256": "42f945ea455fc66d533bbd4d4548122d860aab18bada91ab828f097c76a938f3",
+  "procedure": {
+    "eye_scale_xyz": [
+      1.33,
+      1.08,
+      1.42
+    ],
+    "eye_center_lower_m": 0.0035,
+    "eye_center_outward_m": 0.001,
+    "eye_support_radii_m": [
+      0.024,
+      0.027,
+      0.024
+    ],
+    "eye_support_inner": 0.88,
+    "eye_support_outer": 1.33,
+    "nose_projection_reduction_m": 0.0075,
+    "nose_ala_width_reduction": 0.09,
+    "lip_projection_reduction_m": 0.003,
+    "lip_width_reduction": 0.07,
+    "lip_vertical_reduction": 0.12,
+    "jaw_width_reduction": 0.07,
+    "neck_protected_below_local_z_m": 1.418,
+    "method": "one continuous real-topology artist-directed morph; no user pixel fitting, no automatic anatomical inference"
+  },
+  "body_eye_edit": {
+    "Fate_Artist_CC0_Adult_ConnectedBody_Draft": {
+      "vertices": 10582,
+      "changed_vertices": 2586,
+      "max_delta_m": 0.011643489745120793,
+      "region_support_counts": {
+        "eye": 957,
+        "nose": 301,
+        "lip": 447,
+        "jaw": 1589
+      }
+    },
+    "Fate_Artist_CC0_Eye_L_Draft": {
+      "vertices": 546,
+      "changed_vertices": 546,
+      "max_delta_m": 0.010006385599748346,
+      "region_support_counts": {
+        "eye": 546
+      }
+    },
+    "Fate_Artist_CC0_Eye_R_Draft": {
+      "vertices": 546,
+      "changed_vertices": 546,
+      "max_delta_m": 0.010004953374518826,
+      "region_support_counts": {
+        "eye": 546
+      }
+    }
+  },
+  "triangulation": "deterministic face-first fan on same actual source/evaluated polygon topology for morph correspondence; separate native GLB triangulation still unreviewed",
+  "actual_raw_poses": [
+    {
+      "alpha": 0.0,
+      "body_region_triangles": 7190,
+      "body_orientation": {
+        "min_area_ratio": 1.0,
+        "min_rest_normal_dot": 0.9999997597187757,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0
+      },
+      "body_self_pairs": 108,
+      "body_new_nonadjacent_pairs": 0,
+      "eye_body_pairs": [
+        237,
+        212
+      ],
+      "eye_body_new_pairs": [
+        0,
+        0
+      ],
+      "eye_orientation": [
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9999997820705175,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        },
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9999997694976628,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        }
+      ],
+      "eye_eye_pairs": 0
+    },
+    {
+      "alpha": 0.5,
+      "body_region_triangles": 7190,
+      "body_orientation": {
+        "min_area_ratio": 0.16193245538635062,
+        "min_rest_normal_dot": 0.6433706618845463,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0
+      },
+      "body_self_pairs": 108,
+      "body_new_nonadjacent_pairs": 0,
+      "eye_body_pairs": [
+        237,
+        212
+      ],
+      "eye_body_new_pairs": [
+        0,
+        0
+      ],
+      "eye_orientation": [
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9971436059568077,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        },
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9971430478035472,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        }
+      ],
+      "eye_eye_pairs": 0
+    },
+    {
+      "alpha": 1.0,
+      "body_region_triangles": 7190,
+      "body_orientation": {
+        "min_area_ratio": 0.05458872762204245,
+        "min_rest_normal_dot": -0.9878595694899559,
+        "low_area_triangles": 2,
+        "reversed_triangles": 52
+      },
+      "body_self_pairs": 124,
+      "body_new_nonadjacent_pairs": 18,
+      "eye_body_pairs": [
+        237,
+        212
+      ],
+      "eye_body_new_pairs": [
+        0,
+        0
+      ],
+      "eye_orientation": [
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9907531808130443,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        },
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9907593819079921,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        }
+      ],
+      "eye_eye_pairs": 0
+    }
+  ],
+  "actual_subsurf_level1_poses": [
+    {
+      "alpha": 0.0,
+      "body_region_triangles": 28650,
+      "body_orientation": {
+        "min_area_ratio": 1.0,
+        "min_rest_normal_dot": 0.9999997615814209,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0
+      },
+      "body_self_pairs": 83,
+      "body_new_nonadjacent_pairs": 0,
+      "eye_body_pairs": [
+        282,
+        250
+      ],
+      "eye_body_new_pairs": [
+        0,
+        0
+      ],
+      "eye_orientation": [
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9999997820705175,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        },
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9999997694976628,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        }
+      ],
+      "eye_eye_pairs": 0
+    },
+    {
+      "alpha": 0.5,
+      "body_region_triangles": 28650,
+      "body_orientation": {
+        "min_area_ratio": 0.3932815846637438,
+        "min_rest_normal_dot": 0.9216131886059884,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0
+      },
+      "body_self_pairs": 83,
+      "body_new_nonadjacent_pairs": 0,
+      "eye_body_pairs": [
+        282,
+        250
+      ],
+      "eye_body_new_pairs": [
+        1,
+        0
+      ],
+      "eye_orientation": [
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9971436059568077,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        },
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9971430478035472,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        }
+      ],
+      "eye_eye_pairs": 0
+    },
+    {
+      "alpha": 1.0,
+      "body_region_triangles": 28650,
+      "body_orientation": {
+        "min_area_ratio": 0.028683686256760484,
+        "min_rest_normal_dot": -0.9766031550243497,
+        "low_area_triangles": 22,
+        "reversed_triangles": 91
+      },
+      "body_self_pairs": 107,
+      "body_new_nonadjacent_pairs": 24,
+      "eye_body_pairs": [
+        282,
+        250
+      ],
+      "eye_body_new_pairs": [
+        2,
+        0
+      ],
+      "eye_orientation": [
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9907531808130443,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        },
+        {
+          "min_area_ratio": 1.0,
+          "min_rest_normal_dot": 0.9907593819079921,
+          "low_area_triangles": 0,
+          "reversed_triangles": 0
+        }
+      ],
+      "eye_eye_pairs": 0
+    }
+  ],
+  "strict_absolute_source_geometry_pass": false,
+  "source_unchanged": true,
+  "candidate_source_sha256": "9c6730ebecf95dbf7e6f25f74cdc23a2cf7bc0fea4e05f189e906d5c0c2ac220",
+  "actual_visual_pending": true,
+  "artist_acceptance": false,
+  "native_binding": false,
+  "runtime_accepted": false
+}

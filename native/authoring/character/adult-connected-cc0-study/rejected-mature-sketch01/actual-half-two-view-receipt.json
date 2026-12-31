@@ -1,0 +1,88 @@
+{
+  "kind": "actual_connected_mature_anime_matched_neutral_diagnostic",
+  "source_sha256": "9c6730ebecf95dbf7e6f25f74cdc23a2cf7bc0fea4e05f189e906d5c0c2ac220",
+  "workbench": true,
+  "same_subdivision_level": 1,
+  "same_smooth_shading": true,
+  "cavity_disabled": true,
+  "same_camera_existing_named_source": true,
+  "actual_frames": [
+    {
+      "variant": "half-rejected-diagnostic",
+      "view": "front",
+      "weight": 0.5,
+      "image_sha256": "2d99385f837ffc12703a9cef3512d69a2394a0e05a46eb80deb12246e6e15126",
+      "camera_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.6292068494294654e-07,
+          -1.0,
+          -1.38606595993042
+        ],
+        [
+          0.0,
+          1.0,
+          -1.6292068494294654e-07,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3993610739707947,
+      "resolution": [
+        720,
+        720
+      ]
+    },
+    {
+      "variant": "half-rejected-diagnostic",
+      "view": "profile",
+      "weight": 0.5,
+      "image_sha256": "30970fa7dc2993603ffa5181882e99bc36ef6d6af4e85eb8985907f05a8cad6f",
+      "camera_matrix": [
+        [
+          -4.371138828673793e-08,
+          4.371138828673793e-08,
+          1.0,
+          1.2999999523162842
+        ],
+        [
+          1.0,
+          1.910685676922942e-15,
+          4.371138828673793e-08,
+          -0.08606599271297455
+        ],
+        [
+          0.0,
+          1.0,
+          -4.371138828673793e-08,
+          1.5313844680786133
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "ortho_scale": 0.3993610739707947,
+      "resolution": [
+        720,
+        720
+      ]
+    }
+  ],
+  "source_unchanged": true,
+  "artist_acceptance": false,
+  "runtime_accepted": false
+}
