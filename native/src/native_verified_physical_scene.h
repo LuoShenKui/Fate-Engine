@@ -1,0 +1,44 @@
+#pragma once
+#include <memory>
+#include <string>
+#include <string_view>
+
+struct NativeProject;
+struct SceneGeometry;
+struct NativeFidelityProfile;
+
+// Read-only exact reviewed byte-closure owner. Construction is confined to
+// the actual V2 physical decoder; no caller-provided geometry, project or
+// source digest can be promoted to an owner. Not a playable session, renderer
+// admission, publisher signature, or concurrent filesystem lock.
+class NativeVerifiedPhysicalScene final
+{
+public:
+    ~NativeVerifiedPhysicalScene();
+    NativeVerifiedPhysicalScene(const NativeVerifiedPhysicalScene&)=delete;
+    NativeVerifiedPhysicalScene& operator=(const NativeVerifiedPhysicalScene&)=delete;
+    const std::string& ReviewedProjectSha256() const noexcept{return reviewed_sha_;}
+    const std::string& AuditReceipt() const noexcept{return audit_receipt_;}
+    const SceneGeometry& Geometry() const noexcept;
+    const NativeFidelityProfile& SelectedFidelity() const noexcept;
+    // Current owned renderer refuses ordinary ApplyFidelity/Mood and every
+    // nonnull scene-shadow configuration; exact authored exposure to all
+    // actors, runtime supersampling and MSAA also need a supported binding.
+    // No claim that these are the only blockers or that 1x/no shadows is admitted.
+    bool RenderAdmissionAllowed() const noexcept{return false;}
+    std::string_view RenderAdmissionReason() const noexcept
+    {return "No exact selected Fidelity application API for verified physical scene";}
+    bool SelectedFidelityRequestsShadows() const;
+private:
+    friend std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedPhysicalSceneV2(
+        const char*,std::string_view,std::string&);
+    NativeVerifiedPhysicalScene(NativeProject&&,std::string,std::string);
+    const std::unique_ptr<const NativeProject> project_;
+    const std::string reviewed_sha_,audit_receipt_;
+};
+
+// Only linked when the existing default-OFF V2 audit option is enabled.
+// Source is reviewed externally by its exact SHA. Later changes cannot alter
+// the already retained scene; fresh open must reverify all bytes.
+std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedPhysicalSceneV2(
+    const char* path,std::string_view reviewed_project_sha256,std::string& error);

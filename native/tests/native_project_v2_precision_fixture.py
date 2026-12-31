@@ -111,6 +111,9 @@ def main(repo,exe):
                  "motion":{"path":"motion.json","sha256":sha(motion)},"presentation_pose_hz":12}}
         project=root/"project.json";dump(project,doc);reviewed=sha(project);baseline=inventory(root)
         receipt=call(exe,project,reviewed)
+        wrong_owner=subprocess.run([str(exe),"physical-owner",str(project),reviewed],capture_output=True,text=True,timeout=30)
+        assert wrong_owner.returncode==1 and "Verified physical scene owner requires humanoid-routed-physical profile" in wrong_owner.stderr
+        assert inventory(root)==baseline
         assert receipt["profile"]=="authored-precision-scene-clip" and receipt["sampler"]=="authored-precision"
         assert receipt["production_admitted"] is False and receipt["project_sha256"]==reviewed
         assert receipt["dependency_sha256"]==doc["dependency_sha256"] and receipt["manifest_sha256"]==sha(manifest)

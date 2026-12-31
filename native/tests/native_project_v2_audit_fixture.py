@@ -84,6 +84,7 @@ def main(exe, repo, shino):
              "dependency_sha256":{name:sha(root/name) for name in sorted(deps)}}
         project=root/"candidate.project.json";dump(project,doc);reviewed=sha(project)
         receipt=run(exe,"audit",project,reviewed)
+        run(exe,"physical-owner",project,reviewed,"Verified physical scene owner requires humanoid-routed-physical profile")
         assert receipt["production_admitted"] is False and receipt["project_sha256"]==reviewed
         assert receipt["profile"]=="humanoid-routed" and receipt["dependency_sha256"]==doc["dependency_sha256"]
         assert set(receipt["actors"])=={"primary","npc-a","npc-b"}

@@ -21,6 +21,7 @@
 #include "native_eye_overlay_profile.h"
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
 #include "native_project_v2_audit.h"
+#include "native_verified_physical_scene.h"
 #include "native_owned_physical_garment_contract.h"
 #include "navigation_mesh.h"
 #endif
@@ -3099,27 +3100,78 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
 }
 
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+namespace
+{
+struct ReviewedV2Decode
+{
+    NativeProject project;
+    json doc;
+    V2AuditProfile profile;
+    V2Map seen;
+};
+// A single exact decoder boundary for receipt-only audits and the new
+// read-only owner. The outer reviewed descriptor and every consumed byte
+// follow the same strict checks; no second parsing or mutable input escape.
+std::optional<ReviewedV2Decode> DecodeReviewedV2(const char* input,std::string_view reviewed_sha,
+    std::string& error,bool physical_only=false)
+{
+    V2Need(V2Digest(reviewed_sha),"V2 requires exact reviewed Project SHA256");
+    const auto file=std::filesystem::absolute(std::filesystem::u8path(input)).lexically_normal();
+    V2Need(std::filesystem::is_regular_file(std::filesystem::symlink_status(file))&&
+        std::filesystem::canonical(file)==file,"V2 Project must be regular and non-symlink");
+    const auto project_bytes=V2ReadBounded(file,1024U*1024U);
+    V2Need(V2Hash(project_bytes)==reviewed_sha,"V2 reviewed Project digest mismatch");
+    auto doc=V2Strict(project_bytes);const auto profile=V2Schema(doc);
+    if(physical_only)V2Need(profile==V2AuditProfile::HumanoidRoutedPhysical,
+        "Verified physical scene owner requires humanoid-routed-physical profile");
+    V2Closure gate(file.parent_path(),file,doc.at("dependency_sha256"));
+    auto project=LoadNativeProjectImpl(input,error,nullptr,&gate,false,&project_bytes,nullptr,true);
+    if(!project)return std::nullopt;
+    gate.Complete();
+    return ReviewedV2Decode{std::move(*project),std::move(doc),profile,std::move(gate.seen)};
+}
+json ReviewedPhysicalReceipt(const ReviewedV2Decode& decoded,std::string_view reviewed_sha)
+{
+    auto receipt=V2PhysicalReceipt(decoded.project,decoded.doc,reviewed_sha);
+    receipt["dependency_sha256"]=decoded.seen;
+    return receipt;
+}
+}
+NativeVerifiedPhysicalScene::NativeVerifiedPhysicalScene(NativeProject&& project,std::string reviewed_sha,
+    std::string receipt)
+    :project_(std::make_unique<const NativeProject>(std::move(project))),
+     reviewed_sha_(std::move(reviewed_sha)),audit_receipt_(std::move(receipt)){}
+NativeVerifiedPhysicalScene::~NativeVerifiedPhysicalScene()=default;
+const SceneGeometry& NativeVerifiedPhysicalScene::Geometry() const noexcept{return project_->geometry;}
+const NativeFidelityProfile& NativeVerifiedPhysicalScene::SelectedFidelity() const noexcept{return *project_->SelectedFidelity();}
+bool NativeVerifiedPhysicalScene::SelectedFidelityRequestsShadows() const
+{return SelectedFidelity().EffectiveSceneShadows().has_value();}
+std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedPhysicalSceneV2(const char* input,
+    std::string_view reviewed_sha,std::string& error)
+{
+    try{
+        auto decoded=DecodeReviewedV2(input,reviewed_sha,error,true);
+        if(!decoded)return {};
+        auto receipt=ReviewedPhysicalReceipt(*decoded,reviewed_sha).dump();
+        auto owner=std::shared_ptr<const NativeVerifiedPhysicalScene>(new NativeVerifiedPhysicalScene(
+            std::move(decoded->project),std::string(reviewed_sha),std::move(receipt)));
+        error.clear();return owner;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
 std::optional<std::string> AuditNativeProjectV2(const char* input,std::string_view reviewed_sha,std::string& error)
 {
     try {
-        V2Need(V2Digest(reviewed_sha),"V2 requires exact reviewed Project SHA256");
-        const auto file=std::filesystem::absolute(std::filesystem::u8path(input)).lexically_normal();
-        V2Need(std::filesystem::is_regular_file(std::filesystem::symlink_status(file))&&
-            std::filesystem::canonical(file)==file,"V2 Project must be regular and non-symlink");
-        const auto project_bytes=V2ReadBounded(file,1024U*1024U);
-        V2Need(V2Hash(project_bytes)==reviewed_sha,"V2 reviewed Project digest mismatch");
-        const auto doc=V2Strict(project_bytes);const auto profile=V2Schema(doc);
-        V2Closure gate(file.parent_path(),file,doc.at("dependency_sha256"));
-        auto result=LoadNativeProjectImpl(input,error,nullptr,&gate,false,&project_bytes,nullptr,true);
-        if(!result)return std::nullopt;
-        gate.Complete();
+        auto decoded=DecodeReviewedV2(input,reviewed_sha,error);
+        if(!decoded)return std::nullopt;
+        const auto* result=&decoded->project;
+        const auto& doc=decoded->doc;const auto profile=decoded->profile;
         if(profile==V2AuditProfile::HumanoidRoutedPhysical){
-            auto receipt=V2PhysicalReceipt(*result,doc,reviewed_sha);
-            receipt["dependency_sha256"]=gate.seen;error.clear();return receipt.dump();
+            auto receipt=ReviewedPhysicalReceipt(*decoded,reviewed_sha);
+            error.clear();return receipt.dump();
         }
         if(profile==V2AuditProfile::AuthoredPrecisionSceneClip){
             auto receipt=V2PrecisionReceipt(*result,doc,reviewed_sha);
-            receipt["dependency_sha256"]=gate.seen;error.clear();return receipt.dump();
+            receipt["dependency_sha256"]=decoded->seen;error.clear();return receipt.dump();
         }
         V2Need(result->character&&result->character_binds_player&&result->player_spawn&&
             result->additional_actors.size()==2,"V2 decoded actor inventory mismatch");
@@ -3148,7 +3200,7 @@ std::optional<std::string> AuditNativeProjectV2(const char* input,std::string_vi
         }
         error.clear();
         return json{{"kind","fate.project.v2.read_only_audit"},{"profile","humanoid-routed"},{"project_sha256",std::string(reviewed_sha)},
-                    {"actors",rows},{"dependency_sha256",gate.seen},{"production_admitted",false}}.dump();
+                    {"actors",rows},{"dependency_sha256",decoded->seen},{"production_admitted",false}}.dump();
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }
 #endif

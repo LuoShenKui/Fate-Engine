@@ -8,6 +8,8 @@ import json
 import math
 from pathlib import Path
 import shutil
+import queue
+import threading
 import subprocess
 import sys
 import tempfile
@@ -28,7 +30,40 @@ def run(exe,mode,project,expected,want=None):
         assert r.returncode==1 and want in r.stderr,(want,r.returncode,r.stdout,r.stderr)
         return
     assert r.returncode==0,(r.returncode,r.stdout,r.stderr)
-    return json.loads(r.stdout) if mode=="audit" else r.stdout.strip()
+    return json.loads(r.stdout) if mode in ("audit","physical-owner") else r.stdout.strip()
+
+def retained_owner(exe,project,reviewed,dependency):
+    # Reuse the existing bounded private clone. Rename the whole restored
+    # clone for a truly fresh relocated load in the same native process;
+    # do not copy the 27MB source again or touch the original assets.
+    root=project.parent;relocated=root.with_name(root.name+"-relocated")
+    assert not relocated.exists();baseline=inventory(root);raw=dependency.read_bytes()
+    proc=subprocess.Popen([str(exe),"physical-owner-retained",str(project),reviewed],
+        stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+    def line():
+        reply=queue.Queue(maxsize=1)
+        reader=threading.Thread(target=lambda:reply.put(proc.stdout.readline()),daemon=True)
+        reader.start()
+        try:text=reply.get(timeout=90)
+        except queue.Empty as exc:raise AssertionError("owner test handshake timed out") from exc
+        reader.join();assert text,"owner test unexpectedly ended"
+        return text.strip()
+    try:
+        first=json.loads(line());assert inventory(root)==baseline
+        dependency.write_bytes(raw+b" ")
+        proc.stdin.write("source-mutated\n");proc.stdin.flush()
+        assert line()=="retained-stale-source-refused"
+        dependency.write_bytes(raw);assert inventory(root)==baseline
+        root.rename(relocated)
+        out,err=proc.communicate(str(relocated/project.name)+"\n",timeout=90)
+        assert proc.returncode==0 and out.strip()=="relocated-distinct-owner-exact",(proc.returncode,out,err)
+        assert inventory(relocated)==baseline
+        return first
+    finally:
+        if proc.poll() is None:proc.kill();proc.communicate()
+        if relocated.exists():relocated.rename(root)
+        if dependency.read_bytes()!=raw:dependency.write_bytes(raw)
+        assert inventory(root)==baseline
 
 def main(repo,exe,source):
     assert sha(source)==PIN,"expected exact private original signed physical source"
@@ -91,6 +126,30 @@ def main(repo,exe,source):
             else:
                 assert row["recast_route"]["points"]>0 and row["support_sole_material"]=="Fate_BaseBody_Neutral"
         assert run(exe,"audit",project,reviewed)==receipt
+        owner=run(exe,"physical-owner",project,reviewed)
+        assert owner["receipt"]==receipt and owner["render_admission_allowed"] is False
+        assert "No exact selected Fidelity application API" in owner["render_admission_reason"]
+        assert owner["selected_fidelity_requests_shadows"] and owner["selected_fidelity_runtime_supersample"]
+        assert owner["selected_fidelity_viewport_samples"]==selected["viewport_samples"]==1
+        assert owner["selected_actor_moods"]==owner["selected_scene_moods"]==4
+        assert owner["render_vertices"]==receipt["geometry_counts"]["render_vertices"]
+        assert owner["collision_triangles"]==receipt["geometry_counts"]["collision_triangles"]
+        assert owner["static_partition_count"]==receipt["geometry_counts"]["collision_partition_boundaries"]
+        assert all(len(owner[k])==64 for k in ("render_geometry_sha256","collision_geometry_sha256"))
+        assert retained_owner(exe,project,reviewed,root/doc["recipe"])==owner
+        assert run(exe,"physical-owner",project,reviewed)==owner
+        owner_negatives=[]
+        for name,want in ((doc["recipe"],"V2 dependency digest mismatch"),
+                (original_recipe["static_instances"][0]["asset_manifest"],"V2 dependency digest mismatch"),
+                (original["fidelity"]["presets"][0]["path"],"Fidelity preset checksum mismatch")):
+            p=root/name;raw=p.read_bytes();p.write_bytes(raw+b" ")
+            try:run(exe,"physical-owner",project,reviewed,want)
+            finally:p.write_bytes(raw)
+            owner_negatives.append("changed consumed bytes "+name)
+        missing=copy.deepcopy(doc);missing["dependency_sha256"].pop(doc["recipe"]);dump(project,missing)
+        try:run(exe,"physical-owner",project,sha(project),"undeclared dependency")
+        finally:dump(project,doc)
+        owner_negatives.append("missing consumed dependency despite newly reviewed outer SHA")
         negatives=[]
         def invalid(label,mutate,want):
             x=copy.deepcopy(doc);mutate(x);dump(project,x)
@@ -167,11 +226,19 @@ def main(repo,exe,source):
         dump(project,variant)
         try:
             with_door=run(exe,"audit",project,sha(project))
+            owner_with_door=run(exe,"physical-owner",project,sha(project))
+            assert owner_with_door["receipt"]==with_door and owner_with_door["render_admission_allowed"] is False
+            assert owner_with_door["render_geometry_sha256"]==owner["render_geometry_sha256"]
+            run(exe,"physical-owner",project,reviewed,"reviewed Project digest mismatch")
+            owner_negatives.append("valid rehashed Door/Recipe/lock with stale reviewed outer SHA")
             assert len(with_door["bricks"])==1 and with_door["bricks"][0]["instance_id"]=="diagnostic-door"
             assert with_door["bricks"][0]["locked"] is True and with_door["render_capability_status"]=="blocked_unsupported"
             assert with_door["dependency_sha256"]==variant["dependency_sha256"] and with_door["jolt_executed"] is False
             doorraw=door.read_bytes();door.write_bytes(doorraw+b" ")
-            try:run(exe,"audit",project,sha(project),"Brick manifest checksum mismatch")
+            try:
+                run(exe,"audit",project,sha(project),"Brick manifest checksum mismatch")
+                run(exe,"physical-owner",project,sha(project),"Brick manifest checksum mismatch")
+                owner_negatives.append("changed selected Door manifest")
             finally:door.write_bytes(doorraw)
             negatives.append("actual selected Door manifest byte tamper")
         finally:recipe.write_bytes(raw_recipe);lock.write_bytes(raw_lock);door.unlink();(root/"door").rmdir();dump(project,doc)
@@ -182,6 +249,8 @@ def main(repo,exe,source):
         assert not (root/"forbidden-v2").exists()
         print(json.dumps({"test":"actual physical v2 signed closure audit (render blocked)","source_project_sha256":PIN,
             "copy_bytes":copied_bytes,"receipt":receipt,"real_selected_door_receipt":with_door,"negatives":negatives,
+            "verified_owner":owner,"verified_owner_real_door":owner_with_door,"verified_owner_negatives":owner_negatives,
+            "retained_owner_stale_source_refused":True,"relocated_distinct_owner_exact":True,
             "exact_cold":True,"source_unchanged":True,"jolt_executed":False,"render_executed":False},sort_keys=True))
     assert inventory(source.parent)==original_inventory
 if __name__=="__main__":
