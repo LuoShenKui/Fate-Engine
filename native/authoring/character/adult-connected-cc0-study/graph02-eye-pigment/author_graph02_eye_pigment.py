@@ -5,10 +5,11 @@ import bpy,sys,json,hashlib,math,struct,zlib
 from pathlib import Path
 from collections import defaultdict
 import numpy as np
-src,selpath,metapath,out=map(Path,sys.argv[sys.argv.index('--')+1:]);out.mkdir(exist_ok=False)
+args=sys.argv[sys.argv.index('--')+1:];assert len(args) in (4,5);src,selpath,metapath,out=map(Path,args[:4]);variant=args[4] if len(args)==5 else "smoke-violet-v1";assert variant in ("smoke-violet-v1","flat-cel-v2");out.mkdir(exist_ok=False)
 sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
 assert sha(src)=='1188a58ac79323729c700487d869dc0e3a63f142750a77a230f198878906d0ba' and sha(selpath)=='2c9122fad366c080b3aeda9b2ab5a79c7044f0a8a9df1f38ab44ff7e73406a63';before=sha(src);meta=json.loads(metapath.read_bytes());sel=json.loads(selpath.read_bytes());assert meta['source_sha256']==before and meta['selection_sha256']==sha(selpath)
 bpy.ops.wm.open_mainfile(filepath=str(src),use_scripts=False);s=bpy.context.scene;body=s.objects['Fate_Artist_CC0_Adult_ConnectedBody_Draft'];eyes=[s.objects['Fate_Artist_CC0_Eye_'+side+'_Draft']for side in ('L','R')];objs=[body]+eyes;key='FATE_ARTIST_OrbitalAlmond_EnclosedSocket02';N=2048;IRIS_RADIUS=.485;PUPIL_RHO=.37;IRIS_CENTER=(0.,.035);SKIN=(212,184,174);SCLERA=(237,230,226);INK=(56,40,49)
+if variant=="flat-cel-v2":PUPIL_RHO=.315;SCLERA=(251,245,234);INK=(52,33,53)
 
 def geometry(o):
  m=o.data;return hashlib.sha256(json.dumps({'vertices':[list(v.co)for v in m.vertices],'faces':[list(p.vertices)for p in m.polygons],'edges':[list(e.vertices)for e in m.edges],'shape_keys':{k.name:[list(v.co)for v in k.data]for k in m.shape_keys.key_blocks},'groups':[[[g.group,g.weight]for g in v.groups]for v in m.vertices],'modifiers':[(m.name,m.type)for m in o.modifiers],'matrix':[list(a)for a in o.matrix_world]},sort_keys=True,separators=(',',':')).encode()).hexdigest()
@@ -27,7 +28,7 @@ def png(path,a):
 def smooth(a,b,x):
  t=np.clip((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t)
 def mix(a,b,t):return a*(1.-t[...,None])+b*t[...,None]
-def paint(q):
+def paint_smoke(q):
  x=q[...,0]-IRIS_CENTER[0];z=q[...,2]-IRIS_CENTER[1];rho=np.hypot(x,z)/IRIS_RADIUS;theta=np.arctan2(z,x)
  # Restrained warm ivory sclera, muted smoke-violet iris and warm inner fibers.
  upper=np.clip(z/IRIS_RADIUS,-1.,1.);scl=np.broadcast_to(np.array(SCLERA,dtype=np.float32),q.shape).copy();scl-=np.clip((z+.04)*.05,0,.025)[...,None]*255
@@ -39,6 +40,29 @@ def paint(q):
  hl=np.sqrt(((x+.13)/.038)**2+((z-.17)/.050)**2);highlight=(1.-smooth(.55,1.1,hl))*.92;iris=mix(iris,np.array([232.,221.,225.]),highlight)
  inside=(1.-smooth(.975,1.025,rho))*smooth(.68,.76,q[...,1]);rgb=mix(scl,iris,inside)
  return np.clip(rgb,0,255).astype(np.uint8),inside,highlight
+
+def paint_flat_cel(q):
+ # Deliberate 2D pigment hierarchy on the same original eye chart. All
+ # contours are softened by only a narrow antialiasing transition.
+ x=q[...,0]-IRIS_CENTER[0];z=q[...,2]-IRIS_CENTER[1];rho=np.hypot(x,z)/IRIS_RADIUS
+ scl=np.broadcast_to(np.array(SCLERA,dtype=np.float32),q.shape).copy()
+ scl-=smooth(.22,.50,q[...,2])[...,None]*np.array([10.,14.,15.])
+ # Three distinct muted violet bands plus a short bright lavender lower arc.
+ top=smooth(.02,.12,z/IRIS_RADIUS)
+ iris=mix(np.broadcast_to(np.array([158.,132.,181.]),q.shape),np.array([91.,65.,113.]),top)
+ arc=(1.-smooth(-.20,-.08,z/IRIS_RADIUS))*smooth(.43,.51,rho)*(1.-smooth(.78,.86,rho))
+ iris=mix(iris,np.array([194.,162.,211.]),arc*.93)
+ rim=smooth(.86,.94,rho);iris=mix(iris,np.array([62.,40.,83.]),rim)
+ pupil=1.-smooth(PUPIL_RHO-.018,PUPIL_RHO+.025,rho);iris=mix(iris,np.array([42.,27.,55.]),pupil)
+ # One restrained primary reflected shape and a tiny offset secondary.
+ hl=np.hypot((x+.117)/.047,(z-.159)/.054);highlight=(1.-smooth(.81,1.05,hl))*.96
+ minor=np.hypot((x-.105)/.018,(z+.105)/.021);highlight=np.maximum(highlight,(1.-smooth(.72,1.1,minor))*.84)
+ iris=mix(iris,np.array([251.,244.,239.]),highlight)
+ inside=(1.-smooth(.978,1.022,rho))*smooth(.68,.76,q[...,1]);rgb=mix(scl,iris,inside)
+ return np.clip(rgb,0,255).astype(np.uint8),inside,highlight
+
+def paint(q):
+ return paint_flat_cel(q) if variant=="flat-cel-v2" else paint_smoke(q)
 
 def raster_eye(obj,side):
  m=obj.data;uv=m.uv_layers['UVMap'];m.calc_loop_triangles();ps=np.array([tuple(obj.matrix_world@v.co)for v in m.shape_keys.key_blocks[key].data],dtype=np.float64);center=np.array(meta['eyes'][side]['eye_center_world']);radii=np.array(meta['eyes'][side]['eye_radii_world']);q=(ps-center)/radii;q[:,1]*=-1
@@ -61,9 +85,9 @@ def raster_eye(obj,side):
   assign=inside&(~cov|interior);dst[assign]=val[assign];cov|=inside;prev|=interior
  rgb,iris,highlight=paint(qmap);painted=(iris>.005)&covered
  alias_iris=int(np.sum(alias&painted));assert alias_iris==0,'Existing author UV chart aliases different visible iris coordinates; no automatic shared paint';assert int(painted.sum())>1000,'Inadequate actual iris UV coverage'
- img=np.empty((N,N,4),dtype=np.uint8);img[:,:,:3]=SCLERA;img[:,:,3]=255;view=img[ymin:ymax,xmin:xmax,:3];view[covered]=rgb[covered];image_path=out/f'original-iris-smoke-violet-{side}.png';image_sha=png(image_path,img)
+ img=np.empty((N,N,4),dtype=np.uint8);img[:,:,:3]=SCLERA;img[:,:,3]=255;view=img[ymin:ymax,xmin:xmax,:3];view[covered]=rgb[covered];image_path=out/(f'original-iris-{variant}-{side}.png' if variant=='flat-cel-v2' else f'original-iris-smoke-violet-{side}.png');image_sha=png(image_path,img)
  mask=np.zeros((N,N,4),dtype=np.uint8);mask[:,:,3]=255;mask[ymin:ymax,xmin:xmax,0:3]=np.repeat(np.uint8(np.clip(iris*255,0,255))[...,None],3,axis=-1);mask_sha=png(out/f'iris-region-mask-{side}.png',mask)
- return image_path,{'image_sha256':image_sha,'iris_region_mask_sha256':mask_sha,'resolution':[N,N],'original_uv_chart':'UVMap','front_roi':[xmin,ymin,xmax,ymax],'uv_coverage_texels':int(covered.sum()),'iris_painted_texels':int(painted.sum()),'sampled_strict_uv_alias_texels':int(alias.sum()),'sampled_alias_on_iris_texels':alias_iris,'sampled_alias_max_normalized_xyz_delta':max_alias,'iris_radius_m_lateral':float(radii[0]*IRIS_RADIUS),'pupil_radius_m_lateral':float(radii[0]*IRIS_RADIUS*PUPIL_RHO),'highlight_half_width_m':float(radii[0]*.038)}
+ return image_path,{'image_sha256':image_sha,'iris_region_mask_sha256':mask_sha,'resolution':[N,N],'original_uv_chart':'UVMap','front_roi':[xmin,ymin,xmax,ymax],'uv_coverage_texels':int(covered.sum()),'iris_painted_texels':int(painted.sum()),'sampled_strict_uv_alias_texels':int(alias.sum()),'sampled_alias_on_iris_texels':alias_iris,'sampled_alias_max_normalized_xyz_delta':max_alias,'iris_radius_m_lateral':float(radii[0]*IRIS_RADIUS),'pupil_radius_m_lateral':float(radii[0]*IRIS_RADIUS*PUPIL_RHO),'highlight_half_width_m':float(radii[0]*(.047 if variant=='flat-cel-v2' else .038))}
 
 def srgb(v):return v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4
 def material(name,path,color):
@@ -81,7 +105,9 @@ for side,obj in zip(('L','R'),eyes):
  # One opaque material, explicit iris/sclera texture ownership only.
  for face in obj.data.polygons:face.material_index=0
 # Pigment-only actual upper external lid tissue. No fake lashes/ink overlay mesh.
-line_h,line_w=128,512;u,v=np.meshgrid((np.arange(line_w)+.5)/line_w,(np.arange(line_h)+.5)/line_h);taper=np.sin(math.pi*u)**.6;width=(.19+.08*u)*taper;strength=(1.-smooth(width-.035,width+.035,v))*smooth(0.,.09,u)*(1.-smooth(.91,1.,u))*.94;line=np.empty((line_h,line_w,4),dtype=np.uint8);line[:,:,:3]=np.clip(mix(np.array(SKIN,dtype=np.float32),np.array(INK,dtype=np.float32),strength),0,255).astype(np.uint8);line[:,:,3]=255;line_path=out/'upper-lid-rim-pigment.png';line_sha=png(line_path,line);line_mat=material('Fate_Artist_ActualUpperLidRim_Pigment_Draft',line_path,SKIN);body.data.materials.append(line_mat)
+line_h,line_w=128,512;u,v=np.meshgrid((np.arange(line_w)+.5)/line_w,(np.arange(line_h)+.5)/line_h);taper=np.sin(math.pi*u)**.6;width=(.19+.08*u)*taper;
+if variant=='flat-cel-v2':width=(.15+.18*u)*np.sin(math.pi*u)**.64
+strength=(1.-smooth(width-.035,width+.035,v))*smooth(0.,.09,u)*(1.-smooth(.91,1.,u))*.94;line=np.empty((line_h,line_w,4),dtype=np.uint8);line[:,:,:3]=np.clip(mix(np.array(SKIN,dtype=np.float32),np.array(INK,dtype=np.float32),strength),0,255).astype(np.uint8);line[:,:,3]=255;line_path=out/'upper-lid-rim-pigment.png';line_sha=png(line_path,line);line_mat=material('Fate_Artist_ActualUpperLidRim_Pigment_Draft',line_path,SKIN);body.data.materials.append(line_mat)
 mesh=body.data;line_uv=mesh.uv_layers.new(name='Fate_Artist_UpperLidRim_UV');line_uv.active_render=True;mesh.uv_layers.active=line_uv
 for q in line_uv.data:q.uv=(.5,.99)
 body_pos=np.array([tuple(body.matrix_world@v.co)for v in body.data.shape_keys.key_blocks[key].data]);line_proof={}
@@ -98,11 +124,12 @@ for side in ('L','R'):
   poly=mesh.polygons[fi];assert not(set(poly.vertices)&inner) and len(set(poly.vertices)&set(arc))>=2,'Only actual upper external rim faces';poly.material_index=1
   for vi,li in zip(poly.vertices,poly.loop_indices):
    dist,u=nearest(body_pos[vi]);distances.append(dist);line_uv.data[li].uv=(u,min(1.,dist/.004))
- line_proof[side]={'actual_external_upper_rim_faces':len(faces),'face_ids_sha256':hashlib.sha256(json.dumps(faces).encode()).hexdigest(),'rim_arc_length_m':float(total),'max_tissue_distance_m':max(distances),'paint_width_max_m':.004*.27,'no_inner_face_assignment':True}
+ line_proof[side]={'actual_external_upper_rim_faces':len(faces),'face_ids_sha256':hashlib.sha256(json.dumps(faces).encode()).hexdigest(),'rim_arc_length_m':float(total),'max_tissue_distance_m':max(distances),'paint_width_max_m':.004*(.33 if variant=='flat-cel-v2' else .27),'no_inner_face_assignment':True}
 # Explicit material UV choice for this draft; no original UV coordinates changed.
 for o in objs:
  assert protected[o.name]=={'geometry':geometry(o),'original_uv':uvhash(o)},'Source geometry, shape keys, skin, transform or original UV changed'
 assert sha(src)==before;assert sha(selpath)==meta['selection_sha256'];bpy.context.preferences.filepaths.save_version=0
-candidate=out/'Fate-Graph02-MatureEyePigment-DRAFT.blend';bpy.ops.wm.save_as_mainfile(filepath=str(candidate),compress=True)
+candidate=out/('Fate-Graph02-FlatCelEyePigment-DRAFT.blend' if variant=='flat-cel-v2' else 'Fate-Graph02-MatureEyePigment-DRAFT.blend');bpy.ops.wm.save_as_mainfile(filepath=str(candidate),compress=True)
 receipt={'kind':'actual_graph02_original_eye_pigment_source_draft','source_sha256':before,'selection_sha256':sha(selpath),'metadata_sha256':sha(metapath),'candidate_blend_sha256':sha(candidate),'source_asset_unchanged':True,'geometry_shape_key_skin_transform_original_uv_identical':True,'eye_pigment':eye_proof,'upper_lid_pigment':line_proof,'upper_lid_image_sha256':line_sha,'new_body_uv_chart':'Fate_Artist_UpperLidRim_UV','globe_topology':'original opaque globe; distinct iris/sclera UV region, no geometric iris/overlay or lash fabricated','native_signed':False,'visual_accepted':False,'declared_source_license':'CC0 adult derivative diagnostic; original new pigments only'}
+if variant=='flat-cel-v2':receipt['pigment_variant']=variant
 (out/'receipt.json').write_text(json.dumps(receipt,sort_keys=True,indent=2,allow_nan=False)+'\n');print('Eye pigment actual source',sha(candidate),json.dumps(eye_proof),json.dumps(line_proof))
