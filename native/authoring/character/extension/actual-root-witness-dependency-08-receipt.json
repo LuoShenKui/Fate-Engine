@@ -1,0 +1,178 @@
+{
+  "actual_all_runner_exit": 0,
+  "actual_build_exit": 0,
+  "actual_build_log_sha256": "8bbce869aaa00377279886dd5645321ae7bce629907defbe9a33a6988341bb2e",
+  "actual_cold_log_sha256": "4c8751692be85b096fd707bad09dcc0477b0b7b34e34126d83d96569432c5d28",
+  "actual_cold_receipt_sha256": "bb52a38be734b77ed3c147cd9f6eecd58b1dfc40a8953a45719886314c86cc66",
+  "actual_inconsistent_pref_cold_expected_refusal_exit": 0,
+  "actual_inconsistent_pref_save_exit": 0,
+  "actual_independent_cold_exit": 0,
+  "actual_install_log_sha256": "fb0c9b7257909bcad1b914d4a0fe9fa8de119a69fbe45cbf48eea6b8f0a54eb1",
+  "actual_install_receipt_sha256": "d86fb21c5b4f78edece95ac7cfd2d205425e49a32291ab3514027a8ac353fd6b",
+  "actual_installed_lifecycle_exit": 0,
+  "actual_invalid_cold_log_sha256": "daad0e686b7030b65478ac63e67b53177fc572476f96d5eb92cd89471005cbc6",
+  "actual_invalid_cold_receipt_sha256": "d87aadc99f79d69513c0a19e0588fdabfc97c8949333ccec60a709fda22fc23a",
+  "actual_invalid_save_log_sha256": "ef798fe088e345ed97cb55b424caee90e55a9444439df55db0740a2a44879e67",
+  "actual_lifecycle_log_sha256": "6c098774838302ee01695cf7b99e61333dce2866fe489681b0566645e6997ac8",
+  "actual_local_install_exit": 0,
+  "actual_malformed_pref_receipt_sha256": "6ae85629b912e748c2aa44f21f2aa1d60065486018379fa31ab6fb8142dd83cf",
+  "actual_root_capture_sha256": "b6e4b287457ecd900983795903cc3d1040023270da41ec10f5266636ff4c4da0",
+  "actual_test_source_sha256": "590f064ee3d91ecc9f6afad55e258feb14fe5c0ee1e8c4523ca46ac2b720cb4f",
+  "art_accepted": false,
+  "cold": {
+    "addon_lifecycle_scene_unchanged": true,
+    "addon_reenable_restored_keys": [],
+    "all_three_exact_reviews_replayed": true,
+    "art_accepted": false,
+    "explicit_saved_dependency_restored": true,
+    "install_receipt_sha256": "d86fb21c5b4f78edece95ac7cfd2d205425e49a32291ab3514027a8ac353fd6b",
+    "kind": "actual_v08_root_witness_dependency_cold",
+    "native_signed": false,
+    "reverse_unload_order": [
+      "ROOT_WITNESS",
+      "VOLUME_LOCK"
+    ]
+  },
+  "installed": {
+    "actual_partial_registration_rollback": true,
+    "actual_root_capture_bytes_equal": true,
+    "art_accepted": false,
+    "asset_binaries_packaged": false,
+    "canonical_helpers_exact": true,
+    "default_all_optional_off": true,
+    "dependency_explicit": true,
+    "eye": {
+      "actual_operator_review": true,
+      "canonical_review_digest": "2b07871d23fab915d0d0ecd9cb0fb8037ac3bd4b9ac6d8915290535d1a2bbd67",
+      "source_sha256": "49db98d0bddf7de3259cc360552ebcca94012d373fabea14e6a95dd837895bfe",
+      "unchanged": true
+    },
+    "full_partial_standalone_owners_preserved": true,
+    "hair": {
+      "actual_operator_review": true,
+      "canonical_review_digest": "eee17e46912bd41fbaf556aa7c27a62f69cdf4758118a175999121c005e4a6fc",
+      "source_sha256": "ce3484ca19af8f869e12a515dbfa4703acbaadeeacb3f7693873a56f2acc0851",
+      "unchanged": true
+    },
+    "kind": "actual_installed_v08_root_witness_dependency",
+    "native_signed": false,
+    "negatives": [
+      {
+        "case": "root requires packaged volume",
+        "reason": "Error: Enable packaged VOLUME_LOCK explicitly before ROOT_WITNESS\n",
+        "refused": true
+      },
+      {
+        "case": "standalone root conflict",
+        "reason": "Error: Disable standalone ROOT_WITNESS first; its existing registration was not changed\n",
+        "refused": true
+      },
+      {
+        "case": "foreign root retains packaged volume dependency",
+        "reason": "Error: Disable ROOT_WITNESS explicitly first; VOLUME_LOCK is its prerequisite\n",
+        "refused": true
+      },
+      {
+        "case": "partial standalone root RNA conflict",
+        "reason": "Error: Disable standalone ROOT_WITNESS first; its existing registration was not changed\n",
+        "refused": true
+      },
+      {
+        "case": "partial foreign root retains dependency",
+        "reason": "Error: Disable ROOT_WITNESS explicitly first; VOLUME_LOCK is its prerequisite\n",
+        "refused": true
+      },
+      {
+        "case": "actual partial own root registration rollback",
+        "reason": "Error: Synthetic interrupted own root registration\n",
+        "refused": true
+      },
+      {
+        "case": "owned root blocks parent disable",
+        "reason": "Error: Disable ROOT_WITNESS explicitly first; VOLUME_LOCK is its prerequisite\n",
+        "refused": true
+      },
+      {
+        "case": "root witness no overwrite",
+        "reason": "Actual existing root witness output refused; same original output digest retained",
+        "refused": true
+      },
+      {
+        "case": "root witness huge integer file",
+        "reason": "Error: Nonfinite or oversized numeric token in selected root witness\n",
+        "refused": true
+      },
+      {
+        "case": "root witness bounded input",
+        "reason": "Error: Selected root witness exceeds 65536 serialized bytes or is empty\n",
+        "refused": true
+      },
+      {
+        "case": "stale packaged root guide",
+        "reason": "Stale selected root guide",
+        "refused": true
+      }
+    ],
+    "old_eye_and_volume_review_preserved": true,
+    "root": {
+      "actual_operator_review": true,
+      "canonical_review_digest": "e64025e3eebeb9518ac15eda8e037522efd0e90001fc9eb9bd50f48684a6af22",
+      "source_sha256": "bfa6ff180e454a75fe4cd31617a05db37cf45e015eb22bb94ed24f78e6a59780",
+      "unchanged": true
+    },
+    "unrelated_scene_signature": "ce3896c9b9eed9461366c94e78dc7345232d8292113d7b0578fa13e55f1c8dc0",
+    "unrelated_scene_unchanged": true
+  },
+  "invalid_build_outputs_absent": true,
+  "kind": "actual_fate_authoring_08_root_witness_dependency_source_release",
+  "malformed_saved_pref": {
+    "prefs_sha256": "69270b58b12e8250a4fd64942de77090e8b5d5010d7154ae4544e9e3005e675f",
+    "root_saved_true": true,
+    "scene_signature": "ce3896c9b9eed9461366c94e78dc7345232d8292113d7b0578fa13e55f1c8dc0",
+    "volume_saved_false": true
+  },
+  "malformed_saved_pref_cold": {
+    "dependency_not_auto_enabled": true,
+    "kind": "actual_v08_inconsistent_saved_dependency_fail_closed",
+    "no_partial_registrations": true,
+    "prefs_sha256": "69270b58b12e8250a4fd64942de77090e8b5d5010d7154ae4544e9e3005e675f",
+    "saved_preferences_file_unchanged": true,
+    "unrelated_scene_unchanged": true
+  },
+  "native_signed": false,
+  "negative_missing_companion_exit": 1,
+  "negative_missing_companion_log_sha256": "a3e17a8dad66678bab0076c5fe34ae2ca456ed88f2e7d013fe94670529dbaa08",
+  "negative_wrong_companion_log_sha256": "568fdaaf2b55fee1b64515d916da45fbbaec73652b1f63a304601e2f92908f1a",
+  "negative_wrong_companion_source_exit": 1,
+  "no_user_machine_network_or_geometry_mutation": true,
+  "package": {
+    "added_files": [
+      "fate_hair_root_witness.py"
+    ],
+    "asset_files": 0,
+    "canonical_module_sha256": {
+      "fate_artist_eye_patch.py": "f0089ec1e80217ff6fbcfa75754eba4fe25d70db86e2961e6e382ba135f9f268",
+      "fate_artist_eyelid_review.py": "478576124065b2ed147a6c61c123fcfc930d7dd353033ebdcbd7d5121d7abb26",
+      "fate_artist_garment.py": "a386d59825c919874b30215344ec1932676cc9fd30adf85a453455e0ce40ba87",
+      "fate_artist_pigment.py": "9cf3290e176517678888bf388687270442ab386a0fbfd041260a254d84adf5e9",
+      "fate_face_retopology_workbench.py": "c51ea8ec2241bf54be0e9e863a811088f58db76a4967027645cf94b8aa95c9d6",
+      "fate_hair_plate.py": "66f591ca64521a979fc2bfc8c5c57a9e7e867adc95abffaaffcbcf1fcaa0ece6",
+      "fate_hair_root_witness.py": "5547fb19818844a564564af2188259163af48b23f8c76f79625744a8cce9ea37",
+      "fate_hair_volume_lock.py": "fdb7adba152a557c5417c90fd880548d0d618804c04d64331ab21613cd8dfcb8",
+      "fate_keypose_authoring.py": "d95c4061f56a45a677afe31779ce3ef8d8eeb18c40c61ecf2fe112e71fe72fad",
+      "fate_technical_art_studio.py": "6e19b1ebeb20a550497f3f1d69b4f00fe0873ffa0d6e714677ffadb1a525af72"
+    },
+    "changed_shared_files": [
+      "README.md",
+      "__init__.py",
+      "blender_manifest.toml",
+      "source-provenance.json"
+    ],
+    "kind": "v08_exact_source_only_package",
+    "old_zip_sha256": "308ec3e647bf142789737fec08a5c2f8092a60b1300d5a6e0b1cf6814bb15367",
+    "old_zip_unchanged": true,
+    "package_bytes": 108409,
+    "package_file_count": 17,
+    "zip_sha256": "17c604679dbe73844cb27a60b55c6a0b0e5dbbc8d17ddf2174fe736265d1c75e"
+  }
+}

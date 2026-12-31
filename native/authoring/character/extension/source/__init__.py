@@ -26,7 +26,8 @@ if eyelid.audit is not retopo.audit or eyelid.edge is not retopo.edge or eyelid.
     raise RuntimeError("Eyelid review failed exact packaged Retopo helper binding")
 from . import fate_hair_volume_lock as volume_lock
 from . import fate_artist_eye_patch as eye_patch
-if volume_lock.hp is not hair or any(getattr(eye_patch,k) is not getattr(retopo,k) for k in ("ordered_cycle","edge","canonical","need","component")):
+from . import fate_hair_root_witness as root_witness
+if volume_lock.hp is not hair or root_witness.vol is not volume_lock or root_witness.hp is not hair or any(getattr(eye_patch,k) is not getattr(retopo,k) for k in ("ordered_cycle","edge","canonical","need","component")):
     raise RuntimeError("Optional source tool failed exact packaged helper binding")
 import bpy
 from bpy.props import BoolProperty, EnumProperty
@@ -36,7 +37,11 @@ from bpy.props import BoolProperty, EnumProperty
 _optional = {
     "VOLUME_LOCK": (volume_lock, "enable_volume_lock", ()),
     "EYE_PATCH": (eye_patch, "enable_eye_patch", tuple("fate_eye_patch_"+n for n in ("sclera","iris","frame","min_depth","max_depth","row","role","alpha"))),
+    "ROOT_WITNESS": (root_witness, "enable_root_witness", ("fate_hair_root_guide",)),
 }
+# Explicit dependency order: a source witness is not a substitute for the
+# separately enabled canonical closed-lock tool. Never adopt a standalone.
+_optional_dependencies={"ROOT_WITNESS":("VOLUME_LOCK",)}
 _optional_registered=[]
 def _prefs():
     addon=bpy.context.preferences.addons.get(__package__)
@@ -53,6 +58,9 @@ def _optional_conflict(key):
     return any(hasattr(bpy.types.Scene,n) for n in props) or any(hasattr(bpy.types,_rna_name(c)) for c in _classes(m))
 def _register_optional(key):
     if key in _optional_registered:return
+    for prerequisite in _optional_dependencies.get(key,()):
+        if prerequisite not in _optional_registered:
+            raise RuntimeError("Enable packaged "+prerequisite+" explicitly before "+key)
     if _optional_conflict(key):
         raise RuntimeError("Disable standalone "+key+" first; its existing registration was not changed")
     m,_,props=_optional[key]
@@ -66,37 +74,52 @@ def _register_optional(key):
             if getattr(bpy.types,_rna_name(c),None) is c:bpy.utils.unregister_class(c)
         raise
     _optional_registered.append(key)
+def _check_dependents(key,include_external=False):
+    for dependent,prerequisites in _optional_dependencies.items():
+        if key in prerequisites and (dependent in _optional_registered or (include_external and _optional_conflict(dependent))):
+            raise RuntimeError("Disable "+dependent+" explicitly first; "+key+" is its prerequisite")
 def _unregister_optional(key):
     if key in _optional_registered:
+        _check_dependents(key)  # reverse add-on unload removes dependents first
         _optional[key][0].unregister()
         _optional_registered.remove(key)
 def _change_optional(key,enable):
     prefs=_prefs()
     if not prefs:raise RuntimeError("Enable the combined Fate extension before selecting optional tools")
     if enable:_register_optional(key)
-    else:_unregister_optional(key)
+    else:
+        _check_dependents(key,include_external=True)
+        _unregister_optional(key)
     setattr(prefs,_optional[key][1],enable)
 def _draw_optional(layout,key,label):
     enabled=key in _optional_registered
     layout.label(text=label+(" — enabled" if enabled else " — opt-in, off"))
-    op=layout.operator("fate_authoring.toggle_source_tool",text=("Disable " if enabled else "Enable ")+label)
+    prerequisites=_optional_dependencies.get(key,())
+    allowed=enabled or all(p in _optional_registered for p in prerequisites)
+    if not allowed:layout.label(text="Enable closed volume locks first.")
+    blocked=enabled and any(key in prereqs and d in _optional_registered for d,prereqs in _optional_dependencies.items())
+    if blocked:layout.label(text="Disable selected root witness first.")
+    row=layout.row();row.enabled=allowed and not blocked
+    op=row.operator("fate_authoring.toggle_source_tool",text=("Disable " if enabled else "Enable ")+label)
     op.tool=key;op.enable=not enabled
 
 class FATE_AuthoringPreferences(bpy.types.AddonPreferences):
     bl_idname=__package__
     enable_volume_lock: BoolProperty(default=False)
     enable_eye_patch: BoolProperty(default=False)
+    enable_root_witness: BoolProperty(default=False)
     def draw(self,context):
         l=self.layout
         l.label(text="Optional local artist source checks; no auto generation")
         _draw_optional(l,"VOLUME_LOCK","closed volume locks")
         _draw_optional(l,"EYE_PATCH","curved eye patches")
+        _draw_optional(l,"ROOT_WITNESS","selected scalp root witness")
 
 class FATE_OT_toggle_source_tool(bpy.types.Operator):
     bl_idname="fate_authoring.toggle_source_tool"
     bl_label="Toggle optional artist source tool"
     bl_options={"INTERNAL"}
-    tool: EnumProperty(items=(("VOLUME_LOCK","Closed volume locks","Artist wire ring source"),("EYE_PATCH","Curved eye patches","Actual authored sclera/iris disk pair")))
+    tool: EnumProperty(items=(("VOLUME_LOCK","Closed volume locks","Artist wire ring source"),("EYE_PATCH","Curved eye patches","Actual authored sclera/iris disk pair"),("ROOT_WITNESS","Selected scalp root witness","Explicit selected triangle/barycentric source metadata")))
     enable: BoolProperty(default=True)
     def execute(self,context):
         try:
@@ -129,6 +152,8 @@ class FATEHAIR_PT_mass_first(bpy.types.Panel):
         l.label(text="Draft source only; no visual acceptance.")
         _draw_optional(l,"VOLUME_LOCK","closed volume lock review")
         l.label(text="Actual artist section rings, not auto hair.")
+        _draw_optional(l,"ROOT_WITNESS","selected scalp root witness")
+        l.label(text="Root witness only; no snap or file auto-write.")
 _modules=(studio,pigment,readiness,handoff,motion,garment,retopo,hair,eyelid)
 _scene_props=('fate_art_studio','fate_pigment','fate_pigment_entries','fate_handoff','fate_keypose','fate_garment','fate_retopo_role','fate_retopo_landmark','fate_hair_scalp','fate_hair_root_tolerance','fate_eyelid_side','fate_eyelid_ordinal')
 _registered=[]
@@ -151,8 +176,15 @@ def register():
         # are false, so install/enable never registers geometry tools.
         prefs=_prefs()
         if prefs:
-            for key,(_,prop,_) in _optional.items():
-                if getattr(prefs,prop):_register_optional(key)
+            desired={key for key,(_,prop,_) in _optional.items() if getattr(prefs,prop)}
+            # Saved invalid/hand-edited dependency state must fail closed;
+            # no implicit preference rewrite or prerequisite activation.
+            for key in desired:
+                for prerequisite in _optional_dependencies.get(key,()):
+                    if prerequisite not in desired:
+                        raise RuntimeError("Saved optional preference for "+key+" requires explicit "+prerequisite)
+            for key in _optional:
+                if key in desired:_register_optional(key)
     except Exception:
         unregister()
         raise

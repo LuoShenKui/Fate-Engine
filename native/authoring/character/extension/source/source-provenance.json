@@ -14,11 +14,13 @@
     "Optional authored eyelid pair marking and cold explicit Blink sampled geometry review with separately selected closed proxies; no native or projection/artist approval",
     "Exact packaged Retopo helper binding for canonical standalone eyelid module; no standalone alias replacement",
     "Opt-in closed artist volume lock and independent curved artist eye-patch reviewers; exact tested canonical sources, no bundled art or automatic geometry; registration off by default",
-    "Local explicit optional-source-tool enable/disable and persisted preference; no scene edit on registration"
+    "Local explicit optional-source-tool enable/disable and persisted preference; no scene edit on registration",
+    "Optional exact selected scalp triangle/barycentric root witness source-only; explicit dependency on packaged closed volume lock registration, both default off; no auto capture, source change, loft, rig or signing",
+    "Dependency-safe reverse unload, standalone conflict refusal and explicit saved preference restoration; no implicit parent enable/disable"
   ],
   "private_assets_included": false,
   "runtime_signing": false,
-  "extension_version": "0.7.0",
+  "extension_version": "0.8.0",
   "motion_git_blob": "61ffaf0451f5c4b2b9c15542806b376c6b2c1a23",
   "garment_git_blob": "6dc08f10cb646078eb573d9f797a00311b5883fa",
   "retopo_git_blob": "6c4f852e25d95f07026a62b892824a9f6604d874",
@@ -39,5 +41,8 @@
   "hair_volume_canonical_source_sha256": "fdb7adba152a557c5417c90fd880548d0d618804c04d64331ab21613cd8dfcb8",
   "eye_patch_canonical_source_sha256": "f0089ec1e80217ff6fbcfa75754eba4fe25d70db86e2961e6e382ba135f9f268",
   "hair_volume_canonical_test_sha256": "3cf5fe84eae6b8638901e2dcf3a1b1dec0f9caadb5b7bd6393c188a4a6d03fed",
-  "eye_patch_canonical_test_sha256": "5bfeaaf869918b9f22ff270b3ada4acb60b6f103df4a0f1a14145d556bb023b3"
+  "eye_patch_canonical_test_sha256": "5bfeaaf869918b9f22ff270b3ada4acb60b6f103df4a0f1a14145d556bb023b3",
+  "hair_root_git_blob": "5852e03fe8fd0b661aed424189a508fc2156f047",
+  "hair_root_canonical_source_sha256": "5547fb19818844a564564af2188259163af48b23f8c76f79625744a8cce9ea37",
+  "hair_root_canonical_test_sha256": "0759b32ad3f7eed4577822c551d55d3d737af63e09141cfc78904fc21c3b3e3b"
 }
