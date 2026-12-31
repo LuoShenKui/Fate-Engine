@@ -1,0 +1,183 @@
+{
+  "kind": "actual_primary01_explicit_orbital_skin_retopology_constrained_annulus_source_design",
+  "source_sha256": "9256a765894e672abb512ed3bceba796b64af56c9def1989691e71a5730ec142",
+  "primary_delta_sha256": "4a8b9f98439695756ed38c39fdd8056715a58d3b13a86e12afa64e2083e4ea15",
+  "boundary_selection_sha256": "28cc2ce55c382e6778b3d57148fe2cfda5b69c28557689e6eafaa681ba0eec8a",
+  "parameters": {
+    "inner_canthus_xz_mm": [
+      -19.5,
+      -3.4
+    ],
+    "outer_canthus_xz_mm": [
+      19.5,
+      0.4
+    ],
+    "upper_lid_bezier_controls_xz_mm": [
+      [
+        -13.6,
+        14.0
+      ],
+      [
+        11.0,
+        14.8
+      ]
+    ],
+    "lower_lid_bezier_controls_xz_mm": [
+      [
+        -13.4,
+        -12.4
+      ],
+      [
+        11.0,
+        -10.4
+      ]
+    ],
+    "exterior_strip_fraction": [
+      0.2,
+      0.62,
+      0.86,
+      1.0
+    ],
+    "first_shared_boundary_normal_offset_mm": 1.05,
+    "outer_rim_support_offset_mm": 2.0,
+    "inner_rim_support_offset_mm": 0.8,
+    "rim_recess_into_smooth_boundary_plane_mm": 0.7,
+    "inner_margin_depth_mm": 2.0,
+    "cavity_wide_depth_mm": 7.5,
+    "cavity_taper_depth_mm": 15.0,
+    "cavity_posterior_depth_mm": 22.5,
+    "method": "explicit upper/lower cubic artist contour; 34 shared source vertices, new independently drawn lid/transition quad strips; source outer facial depth plane fitted only as broad support, explicit smooth Hermite-like seam residual, real posterior cavity rings and cap; no old socket vertex scaling/binding"
+  },
+  "patches": {
+    "L": {
+      "source_removed_faces": 374,
+      "shared_boundary_vertices": 34,
+      "upper_seam_path_vertices": 14,
+      "lower_seam_path_vertices": 22,
+      "new_vertices": 273,
+      "new_faces": 316,
+      "new_exterior_skin_quads": 126,
+      "new_exterior_transition_triangles": 20,
+      "new_rim_vertex_ids": [
+        10684,
+        10685,
+        10686,
+        10687,
+        10688,
+        10689,
+        10690,
+        10691,
+        10692,
+        10693,
+        10694,
+        10695,
+        10696,
+        10697,
+        10698,
+        10699,
+        10700,
+        10701,
+        10702,
+        10703,
+        10704,
+        10705,
+        10706,
+        10707,
+        10708,
+        10709,
+        10710,
+        10711,
+        10712,
+        10713,
+        10714,
+        10715,
+        10716,
+        10717
+      ],
+      "new_rim_width_height_mm": [
+        39.0,
+        19.548870320249087
+      ],
+      "shared_boundary_depth_fit_rms_mm": 1.0534011670571632,
+      "shared_boundary_depth_fit_max_abs_mm": 2.0900584256862906,
+      "new_exterior_raw_triangles": 272,
+      "new_exterior_min_area_m2": 3.5022043211989746e-07,
+      "new_exterior_non_front_facing_triangles": 0,
+      "new_exterior_min_front_normal_dot": 0.569546113124172,
+      "new_rim_position_digest": "01685347e73bbb3999024787dd34b1141628c042feeaac25f6a0a847019d201a"
+    },
+    "R": {
+      "source_removed_faces": 374,
+      "shared_boundary_vertices": 34,
+      "upper_seam_path_vertices": 14,
+      "lower_seam_path_vertices": 22,
+      "new_vertices": 273,
+      "new_faces": 313,
+      "new_exterior_skin_quads": 129,
+      "new_exterior_transition_triangles": 14,
+      "new_rim_vertex_ids": [
+        10957,
+        10958,
+        10959,
+        10960,
+        10961,
+        10962,
+        10963,
+        10964,
+        10965,
+        10966,
+        10967,
+        10968,
+        10969,
+        10970,
+        10971,
+        10972,
+        10973,
+        10974,
+        10975,
+        10976,
+        10977,
+        10978,
+        10979,
+        10980,
+        10981,
+        10982,
+        10983,
+        10984,
+        10985,
+        10986,
+        10987,
+        10988,
+        10989,
+        10990
+      ],
+      "new_rim_width_height_mm": [
+        39.0,
+        19.553030918529913
+      ],
+      "shared_boundary_depth_fit_rms_mm": 1.1725421938857763,
+      "shared_boundary_depth_fit_max_abs_mm": 2.326181193161659,
+      "new_exterior_raw_triangles": 272,
+      "new_exterior_min_area_m2": 3.7635535060776e-07,
+      "new_exterior_non_front_facing_triangles": 0,
+      "new_exterior_min_front_normal_dot": 0.524444700280226,
+      "new_rim_position_digest": "d9663ebae04b0f7cb58859dd18481b53904ea0bc6ecdf6892d324162fafa1042"
+    }
+  },
+  "retained_source_faces": 9842,
+  "removed_source_faces": 748,
+  "removed_interior_source_vertices": 716,
+  "new_patch_vertices": 546,
+  "new_patch_faces": 629,
+  "new_total_used_vertices": 10412,
+  "new_total_faces": 10471,
+  "new_total_bad_boundary_or_direction_edges": 0,
+  "new_patch_raw_triangles": 1156,
+  "new_patch_min_triangle_area_m2": 3.5022043211989746e-07,
+  "new_patch_zero_area_triangles": 0,
+  "all_new_exterior_front_facing": true,
+  "blender_actual_source_and_contact_pending": true,
+  "art_accepted": false,
+  "runtime_accepted": false,
+  "private_recipe_sha256": "b2f00fbd25d85840b1ba8664883677dba5e252377623d797df354f816b738959"
+}
