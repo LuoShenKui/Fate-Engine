@@ -1,0 +1,120 @@
+{
+  "kind": "actual_cc0_orbital_graph_constrained_sketch_solve",
+  "source_sha256": "9256a765894e672abb512ed3bceba796b64af56c9def1989691e71a5730ec142",
+  "body_topology_sha256": "993306f67641f3a0ec6c78c43dba95aa6e0fa9857961c7d0ff03001253dae1fc",
+  "graph_sha256": "cd71082cd4a3c482d10e15a11cda6ba6f0c16669066bef961bc7fb290f293c7f",
+  "selection_sha256": "2c9122fad366c080b3aeda9b2ab5a79c7044f0a8a9df1f38ab44ff7e73406a63",
+  "private_displacement_sha256": "0656d9166f629a79b87b9c060e4b5049989a044b44f21930e75f38fdf98c48d4",
+  "parameters": {
+    "rim_width_scale": 1.18,
+    "upper_lid_raise_m": 0.0028,
+    "lower_lid_drop_m": 0.0013,
+    "outer_canthus_raise_m": 0.0012,
+    "eye_uniform_globe_scale": 1.18,
+    "geodesic_support_radius_m": 0.095,
+    "protected_neck_local_z_m": 1.418,
+    "outer_support_soft_weight": 0.14,
+    "contact_outer_soft_weight": 0.26,
+    "outer_support_nearest_rim_fraction": 0.7,
+    "solver": "inverse-edge-length random-walk graph L; minimize ||L*d||\u00b2 with exact inner/rim/fixed neck+far anchors and soft outer support; 1e-6 Tikhonov displacement regularization",
+    "selection_method": "actual explicitly inspected vertex-link graph opposite-edge loops, manually selected canthi/arcs; no user pixel fit"
+  },
+  "explicit_ring_observations": {
+    "L": {
+      "rim_vertices": 24,
+      "inner_vertices": 20,
+      "outer_vertices": 24,
+      "broader_support_vertices": 30,
+      "upper_arc_vertices": 12,
+      "lower_arc_vertices": 14,
+      "actual_depth_ray_hits_including_shared_canthus": 13,
+      "explicit_outside_globe_canthus_ray_misses": 13,
+      "old_rim_depth_offsets_m": [
+        -0.00472179610700299,
+        -0.000706166517779161
+      ],
+      "deep_contact_anchors": 24,
+      "rim_width_height_m_before": [
+        0.02854839526116848,
+        0.010388374328613281
+      ],
+      "rim_width_height_m_target": [
+        0.033687106408178805,
+        0.014531375813238157
+      ],
+      "eye_center": [
+        0.032859280705451965,
+        -0.1216006726026535,
+        1.5344300270080566
+      ],
+      "eye_globe_source_diameter_m": 0.023998107761144638,
+      "broader_orbit_displacement_mm": [
+        2.2605630263255256,
+        3.2865482480773514
+      ],
+      "outer_support_displacement_mm": [
+        2.3299385787015585,
+        3.6551201574277754
+      ]
+    },
+    "R": {
+      "rim_vertices": 24,
+      "inner_vertices": 20,
+      "outer_vertices": 24,
+      "broader_support_vertices": 30,
+      "upper_arc_vertices": 12,
+      "lower_arc_vertices": 14,
+      "actual_depth_ray_hits_including_shared_canthus": 13,
+      "explicit_outside_globe_canthus_ray_misses": 13,
+      "old_rim_depth_offsets_m": [
+        -0.004875872477208054,
+        -0.0008759998872914787
+      ],
+      "deep_contact_anchors": 18,
+      "rim_width_height_m_before": [
+        0.028348205611109734,
+        0.010350584983825684
+      ],
+      "rim_width_height_m_target": [
+        0.033450882621109485,
+        0.014498351734545611
+      ],
+      "eye_center": [
+        -0.03288150578737259,
+        -0.121413454413414,
+        1.5344297885894775
+      ],
+      "eye_globe_source_diameter_m": 0.024004526436328888,
+      "broader_orbit_displacement_mm": [
+        2.268923124481837,
+        3.2877580303455156
+      ],
+      "outer_support_displacement_mm": [
+        2.328005890028356,
+        3.6535935690473327
+      ]
+    }
+  },
+  "domain_vertices": 1957,
+  "unknown_solved_vertices": 1827,
+  "fixed_protected_far_or_neck": 8625,
+  "hard_anchors_total": 8755,
+  "hard_anchor_categories": {
+    "actual_rim": 48,
+    "inner_socket": 40,
+    "deep_contact": 42,
+    "protected_far_or_neck": 8625
+  },
+  "soft_support_vertices": 80,
+  "max_displacement_mm": 3.6756028608502893,
+  "actual_changed_vertices": 1957,
+  "protected_neck_far_max_delta": 0.0,
+  "raw_source_region_triangles": 4091,
+  "raw_region_min_area_ratio": 0.3906834211847168,
+  "raw_region_min_normal_dot": -0.6824669180076551,
+  "raw_region_low_area_triangles": 0,
+  "raw_region_reversed_triangles": 6,
+  "blender_evaluated_contact_pending": true,
+  "art_accepted": false,
+  "runtime_accepted": false
+}
