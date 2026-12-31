@@ -40,6 +40,13 @@ public:
 
     PhysicsWorld();
     bool Advance(double frame_seconds);
+    std::uint64_t SimulationTick()const{return simulation_tick_;}
+    // Only a completed, successful Advance can authorize an actor input
+    // snapshot. Checkpoint/turn-state mutations invalidate it, as does a
+    // partially consumed failed catch-up. This is not a version of all
+    // static world colliders: external Door transforms do not update the
+    // returned actor feet/motion; their contact effect is the next tick.
+    std::optional<std::uint64_t> CompletedPresentationTick()const;
     // Optional measured player feet once per completed fixed step (maximum
     // four, including catch-up). Only gameplay trigger host requests samples.
     bool Advance(double frame_seconds,std::vector<std::array<float,3>>* player_tick_samples);
@@ -80,7 +87,7 @@ public:
     bool ConfigurePlayerTurnDrive(NativePlayerTurnDriveProfile profile,float initial_world_yaw);
     std::optional<NativePlayerTurnDriveSample> ReadPlayerTurnDrive() const
     { return player_turn_drive_ ? std::optional{player_turn_drive_->Sample()} : std::nullopt; }
-    void ResetPlayerTurnDrive(float world_yaw){if(player_turn_drive_)player_turn_drive_->Reset(world_yaw);}
+    void ResetPlayerTurnDrive(float world_yaw){if(player_turn_drive_){InvalidatePresentationSnapshot();player_turn_drive_->Reset(world_yaw);}}
     bool ConfigurePlayerSprint(const NativeSprintProfile& profile) { return player_ && player_sprint_.Configure(profile); }
     bool PlayerSprintApplied() const { return player_sprint_applied_; }
     void RequestPlayerSprint() { player_sprint_.Request(); }
@@ -191,6 +198,9 @@ private:
     std::optional<NativePracticeImpact> practice_impact_;
     NativePracticeContact practice_contact_;
     std::uint64_t simulation_tick_{};
+    bool last_advance_ok_=false;
+    std::uint64_t actor_snapshot_revision_{};
+    void InvalidatePresentationSnapshot(){last_advance_ok_=false;++actor_snapshot_revision_;}
     bool practice_requested_{};
     std::array<float,2> practice_heading_{0.F,1.F};
     void AdvancePracticeContact();

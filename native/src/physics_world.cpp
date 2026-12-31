@@ -67,6 +67,13 @@ bool PhysicsWorld::AdvanceWithPlayerTickAction(double frame_seconds,const Player
     return AdvanceImpl(frame_seconds,nullptr,&action);
 }
 
+std::optional<std::uint64_t> PhysicsWorld::CompletedPresentationTick()const
+{
+    if(advancing_||!last_advance_ok_||(navigator_capacity_>1&&shared_nav_mesh_&&
+        shared_nav_mesh_->BakeGeneration()!=shared_nav_generation_))return std::nullopt;
+    return simulation_tick_;
+}
+
 bool PhysicsWorld::AdvanceImpl(double frame_seconds,std::vector<std::array<float,3>>* player_tick_samples,
     const PlayerTickAction* action)
 {
@@ -75,7 +82,11 @@ bool PhysicsWorld::AdvanceImpl(double frame_seconds,std::vector<std::array<float
     const auto mesh_current=[&]{
         return navigator_capacity_==1||!shared_nav_mesh_||shared_nav_mesh_->BakeGeneration()==shared_nav_generation_;
     };
-    if(advancing_||!mesh_current())return false;
+    if(advancing_)return false;
+    const bool prior_ready=last_advance_ok_;
+    const auto actor_revision=actor_snapshot_revision_;
+    last_advance_ok_=false;
+    if(!mesh_current())return false;
     advancing_=true;
     advance_started_=true;
     struct ResetAdvance { bool& flag; ~ResetAdvance(){flag=false;} } reset{advancing_};
@@ -136,6 +147,9 @@ bool PhysicsWorld::AdvanceImpl(double frame_seconds,std::vector<std::array<float
         }
         ++sample;
     }
+    // An Advance which completes zero ticks cannot rehabilitate a physical
+    // tick previously rejected by a failed callback. Preserve its status.
+    last_advance_ok_=actor_snapshot_revision_==actor_revision&&(sample>0||prior_ready);
     return true;
 }
 
@@ -325,6 +339,7 @@ bool PhysicsWorld::AddPlayer(const SceneGeometry& geometry, const std::array<flo
         }
     }
     if (!LoadStaticRoom(geometry)) return false;
+    InvalidatePresentationSnapshot();
     player_spawn_ = JPH::RVec3(spawn[0],spawn[1]+player_half_height,spawn[2]);
     player_ = MakeCapsule(player_spawn_);
     BindCharacterPair();
@@ -505,6 +520,7 @@ bool PhysicsWorld::ConfigurePlayerTurnDrive(NativePlayerTurnDriveProfile profile
     if(!player_)return false;
     NativePlayerTurnDrive drive;
     if(!drive.Configure(profile,initial_world_yaw))return false;
+    InvalidatePresentationSnapshot();
     player_turn_drive_=drive;
     return true;
 }
@@ -648,6 +664,9 @@ void PhysicsWorld::ApplyPlayerCheckpoint(const PlayerCheckpoint& state)
 {
     // Only called with a validated record and a live capsule, after syncing the
     // restored doors. Ground/contact state belongs to the new physics world.
+    // This directly replaces the published physical actor input, rather
+    // than changing pending controller input for the next fixed tick.
+    InvalidatePresentationSnapshot();
     player_->SetPosition(JPH::RVec3(state.feet[0],state.feet[1]+player_half_height,state.feet[2]));
     player_->SetLinearVelocity(JPH::Vec3(state.velocity[0],state.velocity[1],state.velocity[2]));
     player_input_ = JPH::Vec3::sZero();

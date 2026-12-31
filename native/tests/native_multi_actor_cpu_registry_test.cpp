@@ -1,4 +1,5 @@
 #include "native_actor_frame_inputs.h"
+#include "native_actor_cpu_frame_coordinator.h"
 #include "native_actor_simulation_registry.h"
 #include "scene_geometry.h"
 #include "navigation_mesh.h"
@@ -166,6 +167,33 @@ void ExtraRoute()
     Need(physics.AddNavigator("unknown",room,mesh,{-3,.05F,0},{3,.05F,0})&&
         !NativeActorFrameInputs::CaptureForMultiActorCpu(m,physics),"unclaimed physics route refuses entire frame");
 }
+void PhysicsPublicationToken()
+{
+    const auto room=Floor();PhysicsWorld physics;
+    Need(physics.AddPlayer(room,{0,.05F,0})&&!physics.CompletedPresentationTick(),"initial physical token absent");
+    Need(!physics.AdvanceWithPlayerTickAction(PhysicsWorld::fixed_step,[](const auto&,unsigned){return false;})&&
+        physics.SimulationTick()==1&&!physics.CompletedPresentationTick(),"failed actual callback consumes physics tick but cannot publish");
+    Need(physics.Advance(0.)&&!physics.CompletedPresentationTick()&&physics.SimulationTick()==1,
+        "zero tick cannot rehabilitate rejected physical tick");
+    Need(physics.Advance(PhysicsWorld::fixed_step)&&physics.CompletedPresentationTick()==std::optional<std::uint64_t>{2},
+        "next completed successful physical tick has exact token");
+    auto restored=physics.CapturePlayerCheckpoint(0.F);
+    const auto old_feet=physics.PlayerFeet();restored.feet[0]+=1.F;
+    physics.ApplyPlayerCheckpoint(restored);
+    Need(physics.PlayerFeet()!=old_feet&&physics.SimulationTick()==2&&!physics.CompletedPresentationTick(),
+        "actual checkpoint changes actor input and invalidates unconsumed tick");
+    Need(physics.Advance(0.)&&!physics.CompletedPresentationTick()&&physics.SimulationTick()==2,
+        "zero-step cannot rehabilitate replaced physical input");
+    Need(physics.Advance(PhysicsWorld::fixed_step)&&physics.CompletedPresentationTick()==std::optional<std::uint64_t>{3},
+        "only a new real tick can publish (coordinator cannot skip invalidated tick 2)");
+    Need(physics.ConfigurePlayerTurnDrive({540.F,90.F,15.F},0.F)&&!physics.CompletedPresentationTick(),
+        "direct turn sample configuration invalidates current actor token");
+    Need(physics.Advance(PhysicsWorld::fixed_step)&&physics.CompletedPresentationTick()==std::optional<std::uint64_t>{4},
+        "new tick after turn setup");
+    physics.ResetPlayerTurnDrive(1.F);
+    Need(!physics.CompletedPresentationTick()&&physics.SimulationTick()==4,
+        "direct turn sample reset invalidates actor token");
+}
 void CameraOnlyPrimary()
 {
     auto p=Composition(false);p.character_binds_player=false;
@@ -278,7 +306,7 @@ void ComposedPhysicalFixture(const char* path)
     // no new signed Project, production session or renderer admission.
     std::string error;auto loaded=LoadNativeProject(path,error);
     Need(loaded&&loaded->character&&loaded->character_binds_player&&loaded->player_spawn&&
-        loaded->character_locomotion&&loaded->character_walk_support&&loaded->character_pose_hz==12&&
+        loaded->character_locomotion&&loaded->character_walk_support&&loaded->character_facial_presentation&&loaded->character_pose_hz==12&&
         !(*loaded->character_walk_support)[0].contact_pivot&&!(*loaded->character_walk_support)[1].contact_pivot&&
         !loaded->character_pose_hz_by_state&&!loaded->character_turn_drive&&!loaded->character_turn_rate_degrees_per_second&&
         !loaded->character_visual_swing_arc&&loaded->character_art_pose_scale.empty()&&loaded->character_spring_roots.empty()&&
@@ -313,31 +341,18 @@ void ComposedPhysicalFixture(const char* path)
     NativeActorMotionRegistry motion;NativeActorSimulationRegistry sim(physics);
     Need(motion.InitializeForMultiActorCpu(&p)&&sim.Initialize(&p,motion)&&sim.Size()==4&&physics.NavigatorCount()==3,
         "four actual physical actor owners");
+    NativeActorCpuFrameCoordinator coordinator(p,physics,motion,sim);
+    Need(coordinator.Initialize(error)&&!coordinator.Poisoned(),"reusable CPU coordinator initialized actual owners");
+    Need(!coordinator.Advance(error)&&!coordinator.Poisoned()&&coordinator.PublishedTick()==0,
+        "before physics tick preflight refuses without poisoning");
     std::map<std::string,std::unique_ptr<NativeRoutedSupportPresentation>> direct;
-    for(const auto& id:motion.ActorIds()){
-        auto* state=motion.Find(id);const auto* binding=motion.Binding(id);
-        Need(state->motion.InitializeLocomotion(*binding->character,*binding->character_locomotion)&&
-            sim.BindCloth(id,0,state->motion.WorldPose()),"actual actor Ozz and Jolt cloth initialization");
-        if(id=="primary")state->yaw=CharacterSpawnFacingYaw(binding->character->faces_negative_z,p.player_spawn_facing_degrees);
-        else{
-            const auto r=std::ranges::find_if(routes,[&](const auto& route){return id==route.id;});
-            Need(r!=routes.end(),"exact route identity");
-            state->yaw=CharacterFacingYaw(binding->character->faces_negative_z,r->goal[0]-r->start[0],r->goal[2]-r->start[2]);
-            auto baseline=std::make_unique<NativeRoutedSupportPresentation>();
-            Need(sim.BindRoutedSupport(id)&&baseline->Bind(*binding->character,*binding->character_walk_support,
-                motion.AdditionalBinding(id)->support_sole_material),"actual routed support owner");
-            direct.emplace(id,std::move(baseline));
-        }
+    for(const auto& id:motion.ActorIds())if(id!="primary"){
+        const auto* b=motion.Binding(id);
+        auto baseline=std::make_unique<NativeRoutedSupportPresentation>();
+        Need(baseline->Bind(*b->character,*b->character_walk_support,motion.AdditionalBinding(id)->support_sole_material),"actual independent direct support oracle");
+        direct.emplace(id,std::move(baseline));
     }
-    Need(!sim.RoutedSupport("primary"),"primary retains specialized fixed-support path");
-    std::array<NativeSupportSkin,2> primary_support;
-    for(unsigned i=0;i<2;++i)Need(primary_support[i].Bind(p.character->node_parents,(*p.character_walk_support)[i]),"primary actual support skin");
-    Need(NativeSupportSkin::Disjoint(primary_support[0],primary_support[1]),"primary distinct support chains");
-    std::vector<CharacterMatrix> primary_base;
-    std::optional<CharacterWalkPoseSample> primary_shown;
-    V previous_primary=physics.PlayerFeet();
-    for(unsigned axis=0;axis<3;++axis)previous_primary[axis]+=p.character_position[axis];
-    float previous_yaw=motion.Find("primary")->yaw,unexposed=0.F;
+    Need(!sim.RoutedSupport("primary"),"primary retains specialized fixed support");
     struct Totals {
         V initial{},last{};
         unsigned grounded{},moving{},idle{},arrived_idle{},published{},support_changed{};
@@ -355,109 +370,97 @@ void ComposedPhysicalFixture(const char* path)
     constexpr float dt=1.F/60.F;
     constexpr unsigned frames=96;
     auto last_frame=initial;
+    const auto same_face=[](const auto& a,const auto& b){return std::ranges::equal(a,b,[](const auto& x,const auto& y){return x.id==y.id&&x.weight==y.weight;});};
+    struct Held {
+        std::uint64_t steps;
+        double seconds;
+        std::vector<V> mesh,shown_cloth;
+        std::vector<CharacterMatrix> ordinary,shown,support;
+        std::vector<CharacterExpressionAmount> face;
+    };
+    const auto snapshot=[&](const std::string& id){
+        const auto* o=motion.Find(id);const auto* c=sim.Cloth(id);
+        Held h{c->Steps(),o->facial_seconds,c->DisplayMesh(),o->display_cloth,
+            std::vector<CharacterMatrix>(o->motion.WorldPose().begin(),o->motion.WorldPose().end()),o->display_pose,{},o->display_face};
+        if(const auto* support=sim.RoutedSupport(id))h.support.assign(support->Pose().begin(),support->Pose().end());
+        return h;
+    };
+    const auto same_display=[&](const Held& a,const Held& b){
+        return a.shown_cloth==b.shown_cloth&&a.shown==b.shown&&same_face(a.face,b.face);
+    };
+    const auto same_live=[](const Held& a,const Held& b){
+        return a.steps==b.steps&&a.seconds==b.seconds&&a.mesh==b.mesh&&a.ordinary==b.ordinary&&a.support==b.support;
+    };
     for(unsigned tick=0;tick<frames;++tick){
-        // Actual primary moves then stops while autonomous actors keep their
-        // own measured routes, and short routes independently arrive/idle.
         physics.SetPlayerInput(tick>=6&&tick<62?-1.F:0.F,0.F,false);
         Need(physics.Advance(PhysicsWorld::fixed_step),"one completed actual Jolt tick");
-        const auto frame=NativeActorFrameInputs::CaptureForMultiActorCpu(motion,physics);
-        Need(frame&&frame->Size()==4&&!frame->Find("absent"),"one immutable four-owner frame");
-        for(const auto& id:motion.ActorIds()){
-            const auto* f=frame->Find(id);Need(f,"actual keyed input");
+        std::map<std::string,Held> before,expected;
+        for(const auto& id:motion.ActorIds())before.emplace(id,snapshot(id));
+        expected=before;
+        unsigned observed=0;
+        // Read-only observation only: the coordinator owns every real step
+        // and schedule. Audit exact cross-owner isolation and unpublished
+        // display buffers at each actual intermediate preparation boundary.
+        const auto prepared=coordinator.Advance(error,[&](std::string_view id,const auto& actual_motion,const auto& actual_sim){
+            Need(&actual_motion==&motion&&&actual_sim==&sim&&id==motion.ActorIds().at(observed++),"actual stable coordinator order");
+            for(const auto& owner:motion.ActorIds()){
+                const auto current=snapshot(owner);
+                Need(same_display(current,before.at(owner)),"display not committed before all owners succeed");
+                if(owner!=id)Need(same_live(current,expected.at(owner)),"coordinator actor cannot mutate another live owner");
+                else expected[owner]=current;
+            }
+        });
+        if(!prepared)std::cerr<<error<<"\n";
+        Need(prepared&&prepared->tick==tick+1&&prepared->actors.size()==4&&observed==4&&!coordinator.Poisoned()&&
+            coordinator.PublishedTick()==tick+1,"one actual complete coordinator frame");
+        const auto& frame=prepared->inputs;
+        Need(frame.Size()==4&&!frame.Find("absent"),"one immutable four-owner frame");
+        for(const auto& receipt:prepared->actors){
+            const auto& id=receipt.id;const auto* f=frame.Find(id);Need(f,"actual keyed input");
+            auto& t=totals.at(id);auto* state=motion.Find(id);auto* cloth=sim.Cloth(id);
             if(id=="primary"){
                 const auto row=physics.ReadPlayerPresentation(id);
-                Need(row&&Same(*f,NativeActorFrameInput{row->feet,row->motion,false,0,row->sprint_applied,row->sprint_sequence,row->turn_drive}),
-                    "primary actual physical authority");
+                Need(row&&Same(*f,NativeActorFrameInput{row->feet,row->motion,false,0,row->sprint_applied,row->sprint_sequence,row->turn_drive}),"primary actual physical authority");
             }else{
                 const auto row=physics.ReadNavigator(id);
-                Need(row&&Same(*f,NativeActorFrameInput{row->feet,row->motion,row->arrived,row->detours,false,0,{}}),
-                    "routed actual physical authority");
+                Need(row&&Same(*f,NativeActorFrameInput{row->feet,row->motion,row->arrived,row->detours,false,0,{}}),"routed actual physical authority");
+                auto* baseline=direct.at(id).get();const auto* support=sim.RoutedSupport(id);
+                Need(support&&baseline->Advance(state->motion.WorldPose(),state->motion.WalkPoseSample(),receipt.origin,receipt.yaw,dt,f->motion.grounded,receipt.published)&&
+                    std::ranges::equal(support->Pose(),baseline->Pose())&&support->Changed()==baseline->Changed()&&
+                    receipt.support_changed==unsigned(support->Changed()),"actual same-ID routed support matches independent direct solve");
             }
-            Need(last_frame&&last_frame->Find(id)&&last_frame->Find(id)->feet==totals[id].last,
-                "previous physical frame stays immutable after world update");
-        }
-        for(std::size_t a=0;a<motion.ActorIds().size();++a)for(std::size_t b=0;b<a;++b){
-            const auto x=frame->Find(motion.ActorIds()[a])->feet,y=frame->Find(motion.ActorIds()[b])->feet;
-            Need(std::hypot(x[0]-y[0],x[2]-y[2])>=.54F,"actual actor capsules never overlap horizontally");
-        }
-        for(const auto& id:motion.ActorIds()){
-            const auto* f=frame->Find(id);auto& t=totals.at(id);
-            auto* state=motion.Find(id);auto* cloth=sim.Cloth(id);
-            struct Held {
-                std::uint64_t steps;
-                double seconds;
-                std::vector<V> mesh,shown_cloth;
-                std::vector<CharacterMatrix> ordinary,shown,support;
-            };
-            std::map<std::string,Held> held;
-            for(const auto& other:motion.ActorIds())if(other!=id){
-                const auto* o=motion.Find(other);const auto* c=sim.Cloth(other);
-                Held snapshot{c->Steps(),o->facial_seconds,c->DisplayMesh(),o->display_cloth,
-                    std::vector<CharacterMatrix>(o->motion.WorldPose().begin(),o->motion.WorldPose().end()),o->display_pose,{}};
-                if(const auto* support=sim.RoutedSupport(other))snapshot.support.assign(support->Pose().begin(),support->Pose().end());
-                held.emplace(other,std::move(snapshot));
-            }
-            const float speed=std::hypot(f->motion.world_x,f->motion.world_z);
-            V origin=f->feet;
-            if(id=="primary")for(unsigned axis=0;axis<3;++axis)origin[axis]+=p.character_position[axis];
-            if(speed>(id=="primary"?.08F:.05F))state->yaw=CharacterFacingYaw(motion.Binding(id)->character->faces_negative_z,f->motion.world_x,f->motion.world_z);
-            Need(state->motion.AdvanceLocomotion(dt,speed,f->motion.grounded,false),"actual measured Ozz locomotion");
-            state->facial_seconds+=dt;
-            const bool publish=state->exposure.PublishThisFrame(1./60.);
-            const auto previous_display=state->display_cloth;
-            Need(cloth->Advance(state->motion.WorldPose(),{origin,state->yaw},dt,p.scene_wind_acceleration.value_or(V{})),
-                "actual measured Jolt garment 120Hz");
-            if(publish){state->display_cloth=cloth->DisplayMesh();++t.published;}
-            else Need(state->display_cloth==previous_display,"held garment exposure immutable while simulation advances");
-            if(auto* support=sim.RoutedSupport(id)){
-                auto* baseline=direct.at(id).get();
-                Need(support->Advance(state->motion.WorldPose(),state->motion.WalkPoseSample(),origin,state->yaw,dt,f->motion.grounded,publish)&&
-                    baseline->Advance(state->motion.WorldPose(),state->motion.WalkPoseSample(),origin,state->yaw,dt,f->motion.grounded,publish)&&
-                    std::ranges::equal(support->Pose(),baseline->Pose())&&support->Changed()==baseline->Changed(),
-                    "actual same-ID routed support matches independent direct solve");
-                state->display_pose.assign(support->Pose().begin(),support->Pose().end());
-                t.support_changed+=support->Changed();
-            }else{
-                // Same specialized primary support policy as existing strict
-                // physical gate; raw cloth input is not replaced by IK.
-                if(publish){primary_base.assign(state->motion.WorldPose().begin(),state->motion.WorldPose().end());primary_shown=state->motion.WalkPoseSample();}
-                const bool cut=std::hypot(origin[0]-previous_primary[0],origin[1]-previous_primary[1],origin[2]-previous_primary[2])>.35F||
-                    std::abs(std::remainder(state->yaw-previous_yaw,2.F*std::numbers::pi_v<float>))>1.F;
-                const float travel=std::hypot(origin[0]-previous_primary[0],origin[2]-previous_primary[2]);
-                unexposed=publish||cut?0.F:std::min(.18F,unexposed+travel);
-                const auto sample=state->motion.WalkPoseSample().value_or(CharacterWalkPoseSample{}),
-                    shown=primary_shown.value_or(CharacterWalkPoseSample{});
-                const bool eligible=f->motion.grounded&&state->motion.State()==CharacterMotionState::Moving&&
-                    sample.state==CharacterMotionState::Moving&&sample.weight>=.95F&&shown.state==CharacterMotionState::Moving&&shown.weight>=.95F;
-                state->display_pose=primary_base;
-                for(auto& support:primary_support){
-                    const auto before=state->display_pose;
-                    const bool applied=support.Apply(state->display_pose,origin,state->yaw,sample.phase,eligible,cut,
-                        state->motion.WorldPose(),std::min(.18F,unexposed+.015F),HeldSupportTiming{dt,publish});
-                    Need(applied||state->display_pose==before,"primary rejected support cannot partially mutate");
-                    t.support_changed+=applied;
-                }
-                previous_primary=origin;previous_yaw=state->yaw;
-            }
+            V expected_origin=f->feet;if(id=="primary")for(unsigned a=0;a<3;++a)expected_origin[a]+=p.character_position[a];
+            Need(receipt.origin==expected_origin&&receipt.yaw==state->yaw&&receipt.speed==std::hypot(f->motion.world_x,f->motion.world_z),"coordinator consumes actual measured actor input");
+            Need(last_frame&&last_frame->Find(id)&&last_frame->Find(id)->feet==t.last,"previous physical frame stays immutable");
+            const auto current=snapshot(id);
+            Need(same_live(current,expected.at(id)),"display commit cannot alter prepared live simulation");
+            if(receipt.published){
+                ++t.published;Need(state->display_cloth==cloth->DisplayMesh(),"actual new cloth exposure");
+                const auto face=SampleFacialPresentation(*motion.Binding(id)->character_facial_presentation,before.at(id).seconds);
+                Need(same_face(face,state->display_face),"actual same-clock authored facial publication");
+            }else Need(state->display_cloth==before.at(id).shown_cloth&&same_face(state->display_face,before.at(id).face),"held cloth/face immutable while simulation advances");
             const auto step=cloth->LastStep();
             Need(cloth->Steps()==2*std::uint64_t(tick+1)&&step.pin_error<.002F&&step.max_edge_strain<.5F&&
                 cloth->MappedStrain()<.5F&&step.min_capsule_clearance>-.04F&&step.max_displacement<.5F&&
                 !state->display_pose.empty()&&!state->display_cloth.empty(),"existing physical cloth bounds, actual complete exposure");
+            t.support_changed+=receipt.support_changed;
             t.max_pin=std::max(t.max_pin,step.pin_error);t.max_cage=std::max(t.max_cage,step.max_edge_strain);
             t.max_map=std::max(t.max_map,cloth->MappedStrain());t.max_displacement=std::max(t.max_displacement,step.max_displacement);
             t.min_clearance=std::min(t.min_clearance,step.min_capsule_clearance);
-            t.grounded+=f->motion.grounded;t.moving+=speed>.16F;
+            t.grounded+=f->motion.grounded;t.moving+=receipt.speed>.16F;
             t.idle+=state->motion.State()==CharacterMotionState::Idle;t.arrived=f->arrived;
             t.arrived_idle+=f->arrived&&state->motion.State()==CharacterMotionState::Idle;
             t.distance+=std::hypot(f->feet[0]-t.last[0],f->feet[2]-t.last[2]);t.last=f->feet;
-            for(const auto& [other,snapshot]:held){
-                const auto* o=motion.Find(other);const auto* c=sim.Cloth(other);
-                Need(c->Steps()==snapshot.steps&&o->facial_seconds==snapshot.seconds&&
-                    c->DisplayMesh()==snapshot.mesh&&o->display_cloth==snapshot.shown_cloth&&
-                    std::ranges::equal(o->motion.WorldPose(),snapshot.ordinary)&&o->display_pose==snapshot.shown,
-                    "one measured actor cannot advance another actor's cloth/Ozz/exposure snapshot");
-                if(const auto* support=sim.RoutedSupport(other))Need(std::ranges::equal(support->Pose(),snapshot.support),"support owner isolation");
-            }
+        }
+        for(std::size_t a=0;a<motion.ActorIds().size();++a)for(std::size_t b=0;b<a;++b){
+            const auto x=frame.Find(motion.ActorIds()[a])->feet,y=frame.Find(motion.ActorIds()[b])->feet;
+            Need(std::hypot(x[0]-y[0],x[2]-y[2])>=.54F,"actual actor capsules never overlap horizontally");
+        }
+        if(tick==0){
+            std::map<std::string,Held> committed;
+            for(const auto& id:motion.ActorIds())committed.emplace(id,snapshot(id));
+            Need(!coordinator.Advance(error)&&!coordinator.Poisoned()&&coordinator.PublishedTick()==1,"same physics tick replay refused");
+            for(const auto& id:motion.ActorIds())Need(same_display(snapshot(id),committed.at(id))&&same_live(snapshot(id),committed.at(id)),"replay no owner mutation");
         }
         last_frame=frame;
     }
@@ -482,7 +485,21 @@ void ComposedPhysicalFixture(const char* path)
     }
     const bool arrived_idle=std::ranges::any_of(totals,[](const auto& row){return row.second.arrived&&row.second.arrived_idle>0;});
     Need(totals.at("primary").idle>10&&arrived>=2&&arrived_idle,"actual independent stop and route endpoint/idle arrivals");
-    std::cout<<"Four actual signed-scene Jolt owners advanced through one immutable per-ID frame into Ozz, routed/primary support and independent 120Hz raw cloth; final Resolve/Measure surface residual, rendered geometry and art not covered.\n";
+    // Explicit diagnostic exception after a real owner prepared, not a
+    // fabricated solver failure. Prior successful publication stays exact,
+    // and partially advanced live solvers cannot be retried.
+    std::map<std::string,Held> committed;
+    for(const auto& id:motion.ActorIds())committed.emplace(id,snapshot(id));
+    Need(physics.Advance(PhysicsWorld::fixed_step),"next actual physical tick for failure semantics");
+    unsigned failed_after=0;
+    Need(!coordinator.Advance(error,[&](std::string_view,const auto&,const auto&){++failed_after;throw std::runtime_error("intentional diagnostic observation failure");})&&
+        failed_after==1&&coordinator.Poisoned()&&coordinator.PublishedTick()==frames,"mid-prepare diagnostic exception permanently poisons");
+    for(const auto& id:motion.ActorIds())Need(same_display(snapshot(id),committed.at(id)),"prior complete publication retained after partial prepare");
+    const auto first=motion.ActorIds().front();
+    Need(sim.Cloth(first)->Steps()==committed.at(first).steps+2,"actual first owner advanced before diagnostic failure");
+    for(const auto& id:motion.ActorIds())if(id!=first)Need(same_live(snapshot(id),committed.at(id)),"later owners not advanced after failure");
+    Need(!coordinator.Advance(error)&&coordinator.Poisoned()&&coordinator.PublishedTick()==frames,"poisoned coordinator refuses retry");
+    std::cout<<"Reusable CPU coordinator: four actual signed-scene Jolt owners advanced through one immutable per-ID frame into Ozz, routed/primary support and independent 120Hz raw cloth; exact replay rejection and partial-prepare poison verified. Final Resolve/Measure surface residual, rendered geometry and art not covered.\n";
 }
 }
 int main(int argc,char** argv)
@@ -491,7 +508,7 @@ int main(int argc,char** argv)
         if(argc==2){PhysicalFixture(argv[1]);return 0;}
         if(argc==3&&std::string_view(argv[2])=="--composed"){ComposedPhysicalFixture(argv[1]);return 0;}
         Need(argc==1,"expected optional signed Project path");
-        InvalidOwnership();ActualFrames();ExtraRoute();CameraOnlyPrimary();
+        InvalidOwnership();ActualFrames();ExtraRoute();CameraOnlyPrimary();PhysicsPublicationToken();
     }
     catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
     std::cout<<"Four bounded CPU actors: sealed borrowed binding IDs, actual Ozz sampling/independent clocks, three actual Jolt/Recast routes and immutable physical snapshots PASS\n";

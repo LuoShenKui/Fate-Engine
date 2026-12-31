@@ -13,7 +13,7 @@ class PhysicsWorld;
 class NativeActorSimulationRegistry
 {
 public:
-    explicit NativeActorSimulationRegistry(PhysicsWorld&) {}
+    explicit NativeActorSimulationRegistry(PhysicsWorld& physics):physics_(&physics) {}
     NativeActorSimulationRegistry(const NativeActorSimulationRegistry&)=delete;
     NativeActorSimulationRegistry& operator=(const NativeActorSimulationRegistry&)=delete;
     ~NativeActorSimulationRegistry()
@@ -37,7 +37,7 @@ public:
         }
         if(next.size()!=motion.Size()||(project&&project->additional_actors.size()+
             std::size_t(bool(project->character))!=next.size()))return false;
-        states_.swap(next);multi_cpu_=motion.MultiActorCpu();initialized_=true;return true;
+        states_.swap(next);motion_owner_=&motion;multi_cpu_=motion.MultiActorCpu();initialized_=true;return true;
     }
 
     // Construct the existing solver only after finding its exact actor
@@ -72,6 +72,10 @@ public:
     }
     NativeRoutedSupportPresentation* RoutedSupport(std::string_view id)
     {auto* state=Find(id);return state&&state->support_bound?&state->support:nullptr;}
+    const NativeRoutedSupportPresentation* RoutedSupport(std::string_view id) const
+    {const auto* state=Find(id);return state&&state->support_bound?&state->support:nullptr;}
+    bool MatchesOwners(const NativeActorMotionRegistry& motion,const PhysicsWorld& physics)const
+    {return initialized_&&motion_owner_==&motion&&physics_==&physics;}
     std::size_t Size() const {return states_.size();}
 private:
     struct State
@@ -89,5 +93,7 @@ private:
     const State* Find(std::string_view id) const
     {const auto it=states_.find(id);return it==states_.end()?nullptr:&it->second;}
     States states_;
+    const PhysicsWorld* physics_;
+    const NativeActorMotionRegistry* motion_owner_{};
     bool initialized_=false,multi_cpu_=false;
 };
