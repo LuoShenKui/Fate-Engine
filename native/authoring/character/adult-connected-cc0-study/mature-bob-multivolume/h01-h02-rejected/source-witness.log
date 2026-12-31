@@ -1,0 +1,22 @@
+H01 CLOSED TOOL REJECTED Non-root lock intersects neutral scalp
+H02 CLOSED TOOL REJECTED Non-root lock intersects neutral scalp
+Info: Saved "Fate-H01-H02-Primary02-TwoVolumes-DRAFT.blend"
+{
+  "source_sha256": "19412a00e16089b66693aabe66a16edcccc43464d617102c262014600b9bf206",
+  "source_rejected_skin_support": true,
+  "source_skin_digest": "c9920d236b37481176fa6fcb606bbc914680f4bdf4c8d6bad9a862b9cbce6a71",
+  "canonical_tool_sha256": "fdb7adba152a557c5417c90fd880548d0d618804c04d64331ab21613cd8dfcb8",
+  "neutral_snapshot_sha256": "a110ef12159bef1313e85576df081094105566402e4cc2120fa73b36ae98c67b",
+  "source_scalp_triangle_count": 19116,
+  "source_scalp_vertex_count": 9672,
+  "art_accepted": false,
+  "runtime_accepted": false,
+  "strict_two_volume_source_pass": false,
+  "blend_sha256": "18a6d91954bca0c88ee5af83fb272bd4370f7d9da5673bbbeb7724699ad3f537",
+  "source_unchanged": true
+}
+{'H01': {'individual_strict_source_pass': False, 'failure': 'Non-root lock intersects neutral scalp'}, 'H02': {'individual_strict_source_pass': False, 'failure': 'Non-root lock intersects neutral scalp'}}
+Blender 4.3.2
+Read blend: "<authorized-skin-source>/Fate-CC0-MaturePrimary02-OrbitalRetopo-SKIN-ONLY-DRAFT.blend"
+
+Blender quit

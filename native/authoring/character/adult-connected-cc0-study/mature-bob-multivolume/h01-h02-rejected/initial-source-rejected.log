@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "<diagnostic-temp>/build_two_primary.py", line 40, in <module>
+    coords=[sv[k]for k in st[tri]];bc=bary(p,*coords);assert bc and min(bc)>=-1e-6
+                                                             ^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+
+Error: script failed, file: '<diagnostic-temp>/build_two_primary.py', exiting.
+H01 CLOSED TOOL REJECTED Non-root lock intersects neutral scalp
+Blender 4.3.2
+Read blend: "<authorized-skin-source>/Fate-CC0-MaturePrimary02-OrbitalRetopo-SKIN-ONLY-DRAFT.blend"
+
+Blender quit
