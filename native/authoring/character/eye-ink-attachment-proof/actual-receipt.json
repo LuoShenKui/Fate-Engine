@@ -1,0 +1,160 @@
+{
+  "kind": "actual-neutral-eye-ink-attachment-synthetic-fixture",
+  "source_sha256": "fdd29df500994bcd9373385c8ce72357e093bbdd271fc2194892f3c33ff541ad",
+  "saved_witness_sha256": "b2bf9872d3f8bcaae342e376a13aaca857e5d493cd31030269fcb7aeca222fb5",
+  "positive_neutral_proof": {
+    "kind": "actual_neutral_eye_ink_attachment_geometry_review",
+    "triangles": 2,
+    "min_area_m2": 5.340881220678702e-06,
+    "min_actual_support_orientation_dot": 1.0,
+    "skin_bvh_pairs": 0,
+    "nonadjacent_strip_self_bvh_pairs": 0,
+    "source_unchanged": true,
+    "neutral_geometry_pass": true,
+    "material_alpha_reviewed": false,
+    "whole_face_art_accepted": false,
+    "pose_or_rig_reviewed": false,
+    "native_signed": false
+  },
+  "negative_contact_actual_proof": {
+    "kind": "actual_neutral_eye_ink_attachment_geometry_review",
+    "triangles": 2,
+    "min_area_m2": 5.340881220678702e-06,
+    "min_actual_support_orientation_dot": 1.0,
+    "skin_bvh_pairs": 7,
+    "nonadjacent_strip_self_bvh_pairs": 0,
+    "source_unchanged": true,
+    "neutral_geometry_pass": false,
+    "material_alpha_reviewed": false,
+    "whole_face_art_accepted": false,
+    "pose_or_rig_reviewed": false,
+    "native_signed": false
+  },
+  "actual_negative_count": 30,
+  "actual_negatives": [
+    {
+      "case": "closed rim cannot pass open retopo eligibility",
+      "reason": "Missing explicit artist edge role: eye_aperture_L"
+    },
+    {
+      "case": "missing actual exterior face",
+      "reason": "Selected exterior band boundary must exactly equal rim plus support cycle"
+    },
+    {
+      "case": "posterior/unselected triangle",
+      "reason": "Triangle not within artist selected exterior support band"
+    },
+    {
+      "case": "barycentric edge vertex",
+      "reason": "Cursor must be strict selected triangle interior"
+    },
+    {
+      "case": "cursor outside selected support",
+      "reason": "Cursor off selected triangle plane"
+    },
+    {
+      "case": "reversed directed margin",
+      "reason": "Margin is not actual directed upper arc and explicitly selected exterior owner"
+    },
+    {
+      "case": "unmarked margin edge",
+      "reason": "Margin is not actual directed upper arc and explicitly selected exterior owner"
+    },
+    {
+      "case": "tampered corner ordering",
+      "reason": "Tampered source face/corner/barycentric or margin witness"
+    },
+    {
+      "case": "tampered barycentric value",
+      "reason": "Tampered source face/corner/barycentric or margin witness"
+    },
+    {
+      "case": "tampered overhang value",
+      "reason": "Tampered source face/corner/barycentric or margin witness"
+    },
+    {
+      "case": "unbound actual strip vertex",
+      "reason": "Every actual artist strip vertex needs one explicit attachment"
+    },
+    {
+      "case": "duplicate actual strip vertex",
+      "reason": "Duplicate or missing artist strip vertex anchor"
+    },
+    {
+      "case": "no silent rebind onto distinct identical strip",
+      "reason": "Tampered source face/corner/barycentric or margin witness"
+    },
+    {
+      "case": "tampered explicit band association",
+      "reason": "Tampered source face/corner/barycentric or margin witness"
+    },
+    {
+      "case": "stale actual skin UV",
+      "reason": "Stale/tampered exact skin support witness"
+    },
+    {
+      "case": "stale actual strip UV",
+      "reason": "Tampered source face/corner/barycentric or margin witness"
+    },
+    {
+      "case": "stale actual skin neutral",
+      "reason": "Stale/tampered exact skin support witness"
+    },
+    {
+      "case": "stale artist strip position",
+      "reason": "Tampered source face/corner/barycentric or margin witness"
+    },
+    {
+      "case": "stale actual skin matrix",
+      "reason": "Stale/tampered exact skin support witness"
+    },
+    {
+      "case": "stale actual source key rows",
+      "reason": "Stale/tampered exact skin support witness"
+    },
+    {
+      "case": "nonneutral actual shape key metadata",
+      "reason": "V1 neutral source requires relative shape keys, values zero, no animation"
+    },
+    {
+      "case": "stale actual shape-key slider metadata",
+      "reason": "Stale/tampered exact skin support witness"
+    },
+    {
+      "case": "unsupported modifier before attachment",
+      "reason": "V1 fixed neutral source rejects modifiers, animation, constraints and parent"
+    },
+    {
+      "case": "real line/skin intersection with valid anchor rows",
+      "reason": "Actual neutral strip contact/orientation gate failed: {\"kind\": \"actual_neutral_eye_ink_attachment_geometry_review\", \"material_alpha_reviewed\": false, \"min_actual_support_orientation_dot\": 1.0, \"min_area_m2\": 5.340881220678702e-06, \"native_signed\": false, \"neutral_geometry_pass\": false, \"nonadjacent_strip_self_bvh_pairs\": 0, \"pose_or_rig_reviewed\": false, \"skin_bvh_pairs\": 7, \"source_unchanged\": true, \"triangles\": 2, \"whole_face_art_accepted\": false}"
+    },
+    {
+      "case": "exclusive existing witness path",
+      "reason": "[Errno 17] File exists: '/tmp/fate-eye-ink-stage1-actual1/attachment.json'"
+    },
+    {
+      "case": "wrong exact saved witness SHA",
+      "reason": "Exact saved witness SHA differs"
+    },
+    {
+      "case": "duplicate witness keys",
+      "reason": "Duplicate witness JSON key"
+    },
+    {
+      "case": "nonfinite witness JSON",
+      "reason": "Nonfinite witness token"
+    },
+    {
+      "case": "oversized numeric witness token",
+      "reason": "Oversized witness numeric token"
+    },
+    {
+      "case": "bounded serialized witness",
+      "reason": "Attachment witness exceeds bounded serialized size"
+    }
+  ],
+  "actual_UI_capture_vertices": 4,
+  "actual_UI_preview_count": 1,
+  "source_unchanged": true,
+  "material_alpha_pose_art_native_acceptance": false
+}

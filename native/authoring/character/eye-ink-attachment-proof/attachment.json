@@ -1,0 +1,328 @@
+{
+  "art_accepted": false,
+  "attachments": [
+    {
+      "artist_vertex_world": [
+        0.010614083148539066,
+        0.015224664472043514,
+        0.0002500000118743628
+      ],
+      "barycentric": null,
+      "cursor_world": [
+        0.010748022235929966,
+        0.015548022463917732,
+        0.0
+      ],
+      "directed_tangent_world": [
+        -0.9238795042037964,
+        0.3826834261417389,
+        0.0
+      ],
+      "direction_to_aperture_world": [
+        -0.3826833665370941,
+        -0.9238795638084412,
+        -0.0
+      ],
+      "kind": "MARGIN",
+      "margin_edge": [
+        1,
+        2
+      ],
+      "margin_edge_t": 0.24000003803881495,
+      "margin_overhang_m": 0.0003500000966596417,
+      "normal_world": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "positive_normal_lift_m": 0.0002500000118743628,
+      "reconstructed_world": [
+        0.010614083148539066,
+        0.015224664472043514,
+        0.0002500000118743628
+      ],
+      "reconstruction_residual_m": 0.0,
+      "skin_band_sha256": "ae7328542c429b4324ccebf45b8dad52547f60fbe21b7f1bc4d1b7e53561a13d",
+      "strip_source_sha256": "d21fecd865ee00dfb37d41684bf0c372b21ed40b49821d46f6f501f0df3132f9",
+      "strip_vertex": 0,
+      "support_world": [
+        0.010748022235929966,
+        0.015548022463917732,
+        0.0
+      ],
+      "triangle": {
+        "face": 3,
+        "ordered_loop_corners": [
+          9,
+          10,
+          11
+        ],
+        "ordered_vertices": [
+          1,
+          10,
+          2
+        ]
+      }
+    },
+    {
+      "artist_vertex_world": [
+        0.009888180531561375,
+        0.01710417866706848,
+        0.0002500000118743628
+      ],
+      "barycentric": [
+        0.6991999725111395,
+        0.07999984322837217,
+        0.22080018426048834
+      ],
+      "cursor_plane_distance_m": 0.0,
+      "cursor_world": [
+        0.009888180531561375,
+        0.01710417866706848,
+        0.0
+      ],
+      "kind": "SKIN",
+      "margin_edge": null,
+      "normal_world": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "positive_normal_lift_m": 0.0002500000118743628,
+      "reconstructed_world": [
+        0.009888180531561375,
+        0.01710417866706848,
+        0.0002500000118743628
+      ],
+      "reconstruction_residual_m": 0.0,
+      "skin_band_sha256": "ae7328542c429b4324ccebf45b8dad52547f60fbe21b7f1bc4d1b7e53561a13d",
+      "strip_source_sha256": "d21fecd865ee00dfb37d41684bf0c372b21ed40b49821d46f6f501f0df3132f9",
+      "strip_vertex": 1,
+      "support_world": [
+        0.009888180531561375,
+        0.01710417866706848,
+        0.0
+      ],
+      "triangle": {
+        "face": 3,
+        "ordered_loop_corners": [
+          9,
+          10,
+          11
+        ],
+        "ordered_vertices": [
+          1,
+          10,
+          2
+        ]
+      }
+    },
+    {
+      "artist_vertex_world": [
+        0.0032601733691990376,
+        0.01827075518667698,
+        0.0002500000118743628
+      ],
+      "barycentric": null,
+      "cursor_world": [
+        0.003394112456589937,
+        0.018594112247228622,
+        0.0
+      ],
+      "directed_tangent_world": [
+        -0.9238795042037964,
+        0.3826834261417389,
+        0.0
+      ],
+      "direction_to_aperture_world": [
+        -0.3826833963394165,
+        -0.9238796234130859,
+        -0.0
+      ],
+      "kind": "MARGIN",
+      "margin_edge": [
+        1,
+        2
+      ],
+      "margin_edge_t": 0.7600000357099079,
+      "margin_overhang_m": 0.00034999907802557573,
+      "normal_world": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "positive_normal_lift_m": 0.0002500000118743628,
+      "reconstructed_world": [
+        0.003260173136368394,
+        0.01827075518667698,
+        0.0002500000118743628
+      ],
+      "reconstruction_residual_m": 2.3283064365386963e-10,
+      "skin_band_sha256": "ae7328542c429b4324ccebf45b8dad52547f60fbe21b7f1bc4d1b7e53561a13d",
+      "strip_source_sha256": "d21fecd865ee00dfb37d41684bf0c372b21ed40b49821d46f6f501f0df3132f9",
+      "strip_vertex": 2,
+      "support_world": [
+        0.00339411199092865,
+        0.018594112247228622,
+        0.0
+      ],
+      "triangle": {
+        "face": 3,
+        "ordered_loop_corners": [
+          9,
+          10,
+          11
+        ],
+        "ordered_vertices": [
+          1,
+          10,
+          2
+        ]
+      }
+    },
+    {
+      "artist_vertex_world": [
+        0.0031225834973156452,
+        0.019906584173440933,
+        0.0002500000118743628
+      ],
+      "barycentric": [
+        0.2207999590008074,
+        0.08000005694242125,
+        0.6991999840567713
+      ],
+      "cursor_plane_distance_m": 0.0,
+      "cursor_world": [
+        0.0031225834973156452,
+        0.019906584173440933,
+        0.0
+      ],
+      "kind": "SKIN",
+      "margin_edge": null,
+      "normal_world": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "positive_normal_lift_m": 0.0002500000118743628,
+      "reconstructed_world": [
+        0.0031225827988237143,
+        0.019906584173440933,
+        0.0002500000118743628
+      ],
+      "reconstruction_residual_m": 6.984919309616089e-10,
+      "skin_band_sha256": "ae7328542c429b4324ccebf45b8dad52547f60fbe21b7f1bc4d1b7e53561a13d",
+      "strip_source_sha256": "d21fecd865ee00dfb37d41684bf0c372b21ed40b49821d46f6f501f0df3132f9",
+      "strip_vertex": 3,
+      "support_world": [
+        0.0031225827988237143,
+        0.019906584173440933,
+        0.0
+      ],
+      "triangle": {
+        "face": 3,
+        "ordered_loop_corners": [
+          9,
+          10,
+          11
+        ],
+        "ordered_vertices": [
+          1,
+          10,
+          2
+        ]
+      }
+    }
+  ],
+  "band": {
+    "anatomical_side_verified_by_open_retopo": false,
+    "artist_face_acceptance": false,
+    "closed_rim_draft_only": true,
+    "directed_upper_arc": [
+      1,
+      2,
+      3
+    ],
+    "mode": "CLOSED_RIM_DRAFT",
+    "open_retopo_witness_sha256": null,
+    "outer_support": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "rim": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "runtime_accepted": false,
+    "schema": "fate.artist.eye-ink-exterior-band.v1",
+    "selected_triangle_faces": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "side": "L",
+    "skin_source": {
+      "active_uv": "SkinUV",
+      "faces": 64,
+      "material_slot_and_faces_sha256": "5e595942bc97401d028d15b3638f5b05a87bd5b617557ddd2c61d4ea2c77e74d",
+      "mesh": "ArtistSyntheticSkin",
+      "neutral_local_geometry_sha256": "2e190ee37749c6d9b93e4a40713075cb1bceb4abe6372ff66b2e6257b44641f6",
+      "object": "ArtistSyntheticSkin",
+      "pose_metadata_sha256": "584d8b8335eaa6c4fbf717b846d94051d276b48a79f884121131fae7b5206f91",
+      "source_role": "",
+      "topology_sha256": "7eb8a19212c58098d83e2ddacf7fa37e49851991c18f5014da37abec46c576da",
+      "uv_loop_sha256": "f44440b85ab737fd3b0b4ba3a977bf81ffedecf9024fbc5e01a2f5fa5bb0feab",
+      "vertices": 34,
+      "world_matrix_sha256": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae"
+    },
+    "upper_edge_exterior_face_owners": {
+      "1:2": 3,
+      "2:3": 5
+    }
+  },
+  "contact_exception": false,
+  "material_alpha_reviewed": false,
+  "native_signed": false,
+  "neutral_only": true,
+  "pose_or_rig_reviewed": false,
+  "schema": "fate.artist.eye-ink-attachment-neutral.v1",
+  "strip_source": {
+    "active_uv": "EyeInkUV0",
+    "faces": 1,
+    "material_slot_and_faces_sha256": "0edbff3614c8bfa55de996f7de2d0674df1ee4217cefbf8596ce5e60b572e299",
+    "mesh": "ArtistSyntheticEyeInk",
+    "neutral_local_geometry_sha256": "f404afc548bf82574fd5aa06d7ce9d243a584b8357d25e401ef16321c1371153",
+    "object": "ArtistSyntheticEyeInk",
+    "pose_metadata_sha256": "1752052ae424262948ce58ef00f4cdb55acf42fc9fc50ff705bbf2cdcbe12639",
+    "source_role": "EyeInk",
+    "topology_sha256": "69bbc56707bbbc51b3d9052888313493e224ddd23cb82382e4a78d379aa35214",
+    "uv_loop_sha256": "2d44b56944f15a8d0848bd569d4eaa400e0ae10abfbbd21355553aab1fe681b4",
+    "vertices": 4,
+    "world_matrix_sha256": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae"
+  }
+}
