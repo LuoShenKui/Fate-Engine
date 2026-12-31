@@ -2,6 +2,8 @@
 #include "native_motion_json.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <limits>
 #include <iostream>
 #include <stdexcept>
 namespace {
@@ -88,7 +90,33 @@ int main()
         auto scaled=before;scaled[2][0]*=2;
         Need(!PreviewExplicitEyeGaze(rig,scaled,spec,target,error),"Nonrigid basis refused");
         Need(!PreviewExplicitEyeGaze(rig,before,spec,V{0,0,-1},error),"Behind target refused");
-        std::cout<<"Actual named Ozz eye tracks, explicit bounded model-space preview and skin test PASS; exact parent/lid blink/disabled pose, unsafe ownership/axes/target rejected. No artist/runtime gaze admission.\n";
+        bad=rig;bad.vertex_streams[0][0].joints[1]=999U; // weight is zero, skin still consumes the slot
+        Need(!SkinPosition(bad.vertex_streams[0][0],bad.skins[0],before)&&
+            !PreviewExplicitEyeGaze(bad,before,spec,target,error),"Actual invalid zero-weight slot refused");
+        bad=rig;bad.skins[0].push_back({999U,T()});bad.vertex_streams[0][0].joints[1]=3U;
+        Need(!SkinPosition(bad.vertex_streams[0][0],bad.skins[0],before)&&
+            !PreviewExplicitEyeGaze(bad,before,spec,target,error),"Actual invalid zero-weight joint node refused");
+        bad=rig;auto broken_bind=T();broken_bind[12]=std::numeric_limits<float>::quiet_NaN();
+        bad.skins[0].push_back({0U,broken_bind});bad.vertex_streams[0][0].joints[1]=3U;
+        Need(!SkinPosition(bad.vertex_streams[0][0],bad.skins[0],before)&&
+            !PreviewExplicitEyeGaze(bad,before,spec,target,error),"Actual nonfinite zero-weight inverse bind refused");
+        auto malformed=before;malformed[4][0]=std::numeric_limits<float>::quiet_NaN();
+        Need(!PreviewExplicitEyeGaze(rig,malformed,spec,target,error),"Unweighted unrelated nonfinite pose refused");
+        const auto still_disabled=PreviewExplicitEyeGaze(rig,malformed,spec,std::nullopt,error);
+        Need(still_disabled&&std::memcmp(still_disabled->pose.data(),malformed.data(),malformed.size()*sizeof(CharacterMatrix))==0,
+            "Disabled preview remains bit-exact even with malformed unrelated matrix");
+        bad=rig;bad.skins[0].push_back({0U,T()});bad.vertex_streams[2][0].joints[0]=3U;
+        bad.vertex_streams[2][0].position[0]=2.F;
+        auto unrelated=before;unrelated[0][0]=2.F;
+        Need(SkinPosition(bad.vertex_streams[2][0],bad.skins[0],unrelated)&&
+            PreviewExplicitEyeGaze(bad,unrelated,spec,target,error),"Finite unrelated scaled skin remains accepted");
+        unrelated[0][0]=std::numeric_limits<float>::max();
+        Need(!SkinPosition(bad.vertex_streams[2][0],bad.skins[0],unrelated)&&
+            !PreviewExplicitEyeGaze(bad,unrelated,spec,target,error),"Actual finite-input skin overflow refused");
+        unrelated[0][0]=std::numeric_limits<float>::quiet_NaN();
+        Need(!SkinPosition(bad.vertex_streams[2][0],bad.skins[0],unrelated)&&
+            !PreviewExplicitEyeGaze(bad,unrelated,spec,target,error),"Weighted unrelated nonfinite pose refused");
+        std::cout<<"Actual named Ozz eye tracks, explicit bounded model-space preview and skin test PASS; exact parent/lid blink/disabled pose, unsafe ownership/axes/target/zero-weight skin and finite overflow rejected. No artist/runtime gaze admission.\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

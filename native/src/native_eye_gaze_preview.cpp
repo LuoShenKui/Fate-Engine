@@ -39,6 +39,33 @@ bool Descends(const SkinnedCharacter& a,std::uint32_t node,std::uint32_t head)
     }
     return false;
 }
+// Match actual CPU skin consumption for every indexed vertex, including zero
+// weight palette slots. Finite nonrigid unrelated nodes are permitted; only
+// explicit head/eyes need proper rigid pose bases.
+bool ValidateIndexedSkin(const SkinnedCharacter& a,std::span<const CharacterMatrix> pose)
+{
+    for(const auto& p:a.primitives)
+    {
+        if(p.skin>=a.skins.size()||p.vertex_stream>=a.vertex_streams.size()||p.indices.empty())return false;
+        const auto& palette=a.skins[p.skin];const auto& stream=a.vertex_streams[p.vertex_stream];
+        for(const auto i:p.indices)
+        {
+            if(i>=stream.size())return false;
+            const auto& v=stream[i];
+            for(unsigned k=0;k<4;++k)
+            {
+                if(v.joints[k]>=palette.size())return false;
+                const auto& joint=palette[v.joints[k]];
+                if(joint.node>=pose.size()||
+                    !std::ranges::all_of(joint.inverse_bind,[](float x){return std::isfinite(x);}))return false;
+            }
+            // Covers finite-input overflow and exact actual SkinPosition
+            // semantics (all four slots), both before and after eye rotation.
+            if(!SkinPosition(v,palette,pose))return false;
+        }
+    }
+    return true;
+}
 bool ValidateRoleOwnership(const SkinnedCharacter& a,std::uint32_t joint,std::uint32_t role)
 {
     unsigned roles=0;
@@ -56,8 +83,8 @@ bool ValidateRoleOwnership(const SkinnedCharacter& a,std::uint32_t joint,std::ui
             for(unsigned k=0;k<4;++k)
             {
                 const float w=v.weights[k];if(!std::isfinite(w)||w<0.F||w>1.F)return false;sum+=w;
-                if(w==0.F)continue;
                 if(v.joints[k]>=palette.size()||palette[v.joints[k]].node>=a.node_names.size())return false;
+                if(w==0.F)continue;
                 ++positive;if(palette[v.joints[k]].node==joint)++owned;
             }
             if(std::abs(sum-1.F)>1e-6F||!positive)return false;
@@ -77,6 +104,8 @@ std::optional<NativeEyeGazePreviewSample> PreviewExplicitEyeGaze(const SkinnedCh
     // Disabled/absent opt-in is exact, never mutates or re-evaluates parent/face.
     if(!target){error.clear();return out;}
     if(!Finite(*target))return fail("Target must be finite model space.");
+    if(!std::ranges::all_of(pose,[](const auto& m){return std::ranges::all_of(m,[](float x){return std::isfinite(x);});})||
+        !ValidateIndexedSkin(a,pose))return fail("Active preview requires finite pose and valid actual indexed skin.");
     const auto head=Node(a,authored.head);
     if(!head||!ProperRigid(pose[*head]))return fail("Missing unique rigid head.");
     std::array<std::uint32_t,2> joints{},roles{};
@@ -125,5 +154,6 @@ std::optional<NativeEyeGazePreviewSample> PreviewExplicitEyeGaze(const SkinnedCh
         }
         if(!ProperRigid(out.pose[j]))return fail("Preview rotation did not preserve rigid basis.");
     }
+    if(!ValidateIndexedSkin(a,out.pose))return fail("Preview produced invalid actual indexed skin.");
     error.clear();return out;
 }
