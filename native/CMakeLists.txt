@@ -904,6 +904,9 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME fate_native_signed_surface_ink
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_surface_ink_project_test.py"
             "$<TARGET_FILE:fate_native_room>" "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    add_test(NAME fate_native_connected_skin_split_preflight
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/authoring/character/test_connected_skin_split.py")
+    set_tests_properties(fate_native_connected_skin_split_preflight PROPERTIES TIMEOUT 30)
     add_test(NAME fate_native_first_hair_band_preflight
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/authoring/character/pigment/test_review_first_hair_band.py")
     set_tests_properties(fate_native_first_hair_band_preflight PROPERTIES TIMEOUT 30)
