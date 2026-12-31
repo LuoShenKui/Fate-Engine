@@ -1,0 +1,1013 @@
+{
+  "source_selective_sha256": "25f8760463ac7078e5a6b0000a1a01dbd1e1c6119eb3750cf63e7530b26cc1a2",
+  "upstream_bundle_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+  "sources": [
+    {
+      "object": "GEO-head_stylized",
+      "source_vertices": 4118,
+      "source_faces": 4134,
+      "face_counts": {
+        "4": 4098,
+        "3": 36
+      },
+      "attributes": [
+        [
+          ".sculpt_mask",
+          "POINT",
+          "FLOAT"
+        ],
+        [
+          "position",
+          "POINT",
+          "FLOAT_VECTOR"
+        ],
+        [
+          ".select_vert",
+          "POINT",
+          "BOOLEAN"
+        ],
+        [
+          "crease_edge",
+          "EDGE",
+          "FLOAT"
+        ],
+        [
+          ".edge_verts",
+          "EDGE",
+          "INT32_2D"
+        ],
+        [
+          ".select_edge",
+          "EDGE",
+          "BOOLEAN"
+        ],
+        [
+          ".uv_seam",
+          "EDGE",
+          "BOOLEAN"
+        ],
+        [
+          ".sculpt_face_set",
+          "FACE",
+          "INT"
+        ],
+        [
+          ".select_poly",
+          "FACE",
+          "BOOLEAN"
+        ],
+        [
+          "sharp_face",
+          "FACE",
+          "BOOLEAN"
+        ],
+        [
+          ".corner_vert",
+          "CORNER",
+          "INT"
+        ],
+        [
+          ".corner_edge",
+          "CORNER",
+          "INT"
+        ],
+        [
+          "UVMap",
+          "CORNER",
+          "FLOAT2"
+        ],
+        [
+          ".vs.UVMap",
+          "CORNER",
+          "BOOLEAN"
+        ]
+      ],
+      "sculpt_face_set_attribute": ".sculpt_face_set",
+      "eye_rows": [],
+      "actual_face_set_groups": {
+        "6": {
+          "faces": 506,
+          "quads": 506,
+          "components": [
+            506
+          ],
+          "face_center_extent_m": [
+            0.17254328727722168,
+            0.15362006425857544,
+            0.14293140172958374
+          ],
+          "boundary_edges_to_other_sets": 80
+        },
+        "27": {
+          "faces": 288,
+          "quads": 288,
+          "components": [
+            144,
+            144
+          ],
+          "face_center_extent_m": [
+            0.18064415454864502,
+            0.05220222473144531,
+            0.07840640842914581
+          ],
+          "boundary_edges_to_other_sets": 144
+        },
+        "28": {
+          "faces": 288,
+          "quads": 288,
+          "components": [
+            144,
+            144
+          ],
+          "face_center_extent_m": [
+            0.15632349252700806,
+            0.020416676998138428,
+            0.041925475001335144
+          ],
+          "boundary_edges_to_other_sets": 144
+        },
+        "29": {
+          "faces": 488,
+          "quads": 488,
+          "components": [
+            244,
+            244
+          ],
+          "face_center_extent_m": [
+            0.27670976519584656,
+            0.06192001327872276,
+            0.09470807015895844
+          ],
+          "boundary_edges_to_other_sets": 44
+        },
+        "37": {
+          "faces": 448,
+          "quads": 448,
+          "components": [
+            224,
+            224
+          ],
+          "face_center_extent_m": [
+            0.15849652886390686,
+            0.03365923464298248,
+            0.06188550591468811
+          ],
+          "boundary_edges_to_other_sets": 72
+        },
+        "44": {
+          "faces": 880,
+          "quads": 880,
+          "components": [
+            880
+          ],
+          "face_center_extent_m": [
+            0.20280373096466064,
+            0.2620898485183716,
+            0.24550403654575348
+          ],
+          "boundary_edges_to_other_sets": 216
+        },
+        "45": {
+          "faces": 262,
+          "quads": 262,
+          "components": [
+            262
+          ],
+          "face_center_extent_m": [
+            0.0603465735912323,
+            0.036934107542037964,
+            0.036846473813056946
+          ],
+          "boundary_edges_to_other_sets": 30
+        },
+        "46": {
+          "faces": 280,
+          "quads": 280,
+          "components": [
+            280
+          ],
+          "face_center_extent_m": [
+            0.179644376039505,
+            0.12951770424842834,
+            0.07571133971214294
+          ],
+          "boundary_edges_to_other_sets": 80
+        },
+        "47": {
+          "faces": 182,
+          "quads": 182,
+          "components": [
+            182
+          ],
+          "face_center_extent_m": [
+            0.09002172946929932,
+            0.09902621805667877,
+            0.04525265097618103
+          ],
+          "boundary_edges_to_other_sets": 54
+        },
+        "48": {
+          "faces": 168,
+          "quads": 168,
+          "components": [
+            168
+          ],
+          "face_center_extent_m": [
+            0.08878189325332642,
+            0.09339716285467148,
+            0.03231130540370941
+          ],
+          "boundary_edges_to_other_sets": 52
+        },
+        "49": {
+          "faces": 272,
+          "quads": 272,
+          "components": [
+            272
+          ],
+          "face_center_extent_m": [
+            0.04474448412656784,
+            0.04572739452123642,
+            0.09089410305023193
+          ],
+          "boundary_edges_to_other_sets": 28
+        },
+        "359": {
+          "faces": 72,
+          "quads": 36,
+          "components": [
+            72
+          ],
+          "face_center_extent_m": [
+            0.17860031127929688,
+            0.11706455051898956,
+            0.041198838502168655
+          ],
+          "boundary_edges_to_other_sets": 36
+        }
+      },
+      "scope": "standalone head base topology; eyes not present in prior selective file, no invented eye positions"
+    },
+    {
+      "object": "GEO-body_female_stylized",
+      "source_vertices": 12502,
+      "source_faces": 12500,
+      "face_counts": {
+        "4": 12500
+      },
+      "attributes": [
+        [
+          ".sculpt_mask",
+          "POINT",
+          "FLOAT"
+        ],
+        [
+          "position",
+          "POINT",
+          "FLOAT_VECTOR"
+        ],
+        [
+          ".select_vert",
+          "POINT",
+          "BOOLEAN"
+        ],
+        [
+          "crease_edge",
+          "EDGE",
+          "FLOAT"
+        ],
+        [
+          ".edge_verts",
+          "EDGE",
+          "INT32_2D"
+        ],
+        [
+          ".select_edge",
+          "EDGE",
+          "BOOLEAN"
+        ],
+        [
+          ".uv_seam",
+          "EDGE",
+          "BOOLEAN"
+        ],
+        [
+          ".sculpt_face_set",
+          "FACE",
+          "INT"
+        ],
+        [
+          ".select_poly",
+          "FACE",
+          "BOOLEAN"
+        ],
+        [
+          "sharp_face",
+          "FACE",
+          "BOOLEAN"
+        ],
+        [
+          ".corner_vert",
+          "CORNER",
+          "INT"
+        ],
+        [
+          ".corner_edge",
+          "CORNER",
+          "INT"
+        ],
+        [
+          "UVMap",
+          "CORNER",
+          "FLOAT2"
+        ]
+      ],
+      "sculpt_face_set_attribute": ".sculpt_face_set",
+      "eye_rows": [
+        {
+          "object": "GEO-body_female_stylized.eye.L",
+          "vertices": 802,
+          "faces": 832,
+          "diameter_in_head_local_m": [
+            0.0767415463924408,
+            0.07367144525051117,
+            0.07674098014831543
+          ],
+          "materials": 0,
+          "actual_surface_contact": {
+            "triangle_overlap_pairs": 444,
+            "contact_polygons": 113,
+            "contact_face_components": [
+              113
+            ],
+            "contact_face_sets": {
+              "37": 74,
+              "28": 39
+            },
+            "graph_distance_layers_from_actual_contacts": [
+              {
+                "faces": 113,
+                "quads": 113,
+                "face_sets": {
+                  "28": 39,
+                  "37": 74
+                }
+              },
+              {
+                "faces": 136,
+                "quads": 136,
+                "face_sets": {
+                  "28": 67,
+                  "37": 69
+                }
+              },
+              {
+                "faces": 70,
+                "quads": 70,
+                "face_sets": {
+                  "28": 36,
+                  "37": 34
+                }
+              },
+              {
+                "faces": 59,
+                "quads": 59,
+                "face_sets": {
+                  "37": 23,
+                  "27": 34,
+                  "28": 2
+                }
+              },
+              {
+                "faces": 51,
+                "quads": 51,
+                "face_sets": {
+                  "27": 36,
+                  "37": 15
+                }
+              }
+            ],
+            "scope": "localized base surface BVH; overlap topology diagnostic, not accepted contact clearance or semantic eyelid loop"
+          },
+          "front_orbit_face_set_counts": {
+            "46": 99,
+            "44": 328,
+            "45": 262,
+            "27": 212,
+            "28": 212,
+            "37": 348,
+            "48": 62,
+            "47": 144
+          },
+          "front_orbit_groups": {
+            "37": {
+              "near_faces": 348,
+              "quads": 348,
+              "front_components": [
+                224,
+                124
+              ]
+            },
+            "44": {
+              "near_faces": 328,
+              "quads": 328,
+              "front_components": [
+                328
+              ]
+            },
+            "45": {
+              "near_faces": 262,
+              "quads": 262,
+              "front_components": [
+                262
+              ]
+            },
+            "46": {
+              "near_faces": 99,
+              "quads": 99,
+              "front_components": [
+                99
+              ]
+            },
+            "47": {
+              "near_faces": 144,
+              "quads": 144,
+              "front_components": [
+                144
+              ]
+            },
+            "48": {
+              "near_faces": 62,
+              "quads": 62,
+              "front_components": [
+                62
+              ]
+            },
+            "27": {
+              "near_faces": 212,
+              "quads": 212,
+              "front_components": [
+                144,
+                68
+              ]
+            },
+            "28": {
+              "near_faces": 212,
+              "quads": 212,
+              "front_components": [
+                144,
+                68
+              ]
+            }
+          }
+        },
+        {
+          "object": "GEO-body_female_stylized.eye.R",
+          "vertices": 802,
+          "faces": 832,
+          "diameter_in_head_local_m": [
+            0.0767415463924408,
+            0.07367144525051117,
+            0.07674098014831543
+          ],
+          "materials": 0,
+          "actual_surface_contact": {
+            "triangle_overlap_pairs": 444,
+            "contact_polygons": 113,
+            "contact_face_components": [
+              113
+            ],
+            "contact_face_sets": {
+              "37": 74,
+              "28": 39
+            },
+            "graph_distance_layers_from_actual_contacts": [
+              {
+                "faces": 113,
+                "quads": 113,
+                "face_sets": {
+                  "37": 74,
+                  "28": 39
+                }
+              },
+              {
+                "faces": 136,
+                "quads": 136,
+                "face_sets": {
+                  "28": 67,
+                  "37": 69
+                }
+              },
+              {
+                "faces": 70,
+                "quads": 70,
+                "face_sets": {
+                  "28": 36,
+                  "37": 34
+                }
+              },
+              {
+                "faces": 59,
+                "quads": 59,
+                "face_sets": {
+                  "27": 34,
+                  "37": 23,
+                  "28": 2
+                }
+              },
+              {
+                "faces": 51,
+                "quads": 51,
+                "face_sets": {
+                  "27": 36,
+                  "37": 15
+                }
+              }
+            ],
+            "scope": "localized base surface BVH; overlap topology diagnostic, not accepted contact clearance or semantic eyelid loop"
+          },
+          "front_orbit_face_set_counts": {
+            "46": 99,
+            "44": 328,
+            "45": 262,
+            "27": 212,
+            "28": 212,
+            "37": 348,
+            "48": 62,
+            "47": 144
+          },
+          "front_orbit_groups": {
+            "37": {
+              "near_faces": 348,
+              "quads": 348,
+              "front_components": [
+                224,
+                124
+              ]
+            },
+            "44": {
+              "near_faces": 328,
+              "quads": 328,
+              "front_components": [
+                328
+              ]
+            },
+            "45": {
+              "near_faces": 262,
+              "quads": 262,
+              "front_components": [
+                262
+              ]
+            },
+            "46": {
+              "near_faces": 99,
+              "quads": 99,
+              "front_components": [
+                99
+              ]
+            },
+            "47": {
+              "near_faces": 144,
+              "quads": 144,
+              "front_components": [
+                144
+              ]
+            },
+            "48": {
+              "near_faces": 62,
+              "quads": 62,
+              "front_components": [
+                62
+              ]
+            },
+            "27": {
+              "near_faces": 212,
+              "quads": 212,
+              "front_components": [
+                144,
+                68
+              ]
+            },
+            "28": {
+              "near_faces": 212,
+              "quads": 212,
+              "front_components": [
+                144,
+                68
+              ]
+            }
+          }
+        }
+      ],
+      "eye_center_spacing_in_head_local_m": 0.0946613559258846,
+      "eye_horizontal_diameter_to_center_spacing": [
+        0.8106956174653344,
+        0.8106956174653344
+      ]
+    },
+    {
+      "object": "GEO-body_female_realistic",
+      "source_vertices": 10582,
+      "source_faces": 10590,
+      "face_counts": {
+        "4": 10570,
+        "3": 20
+      },
+      "attributes": [
+        [
+          ".sculpt_mask",
+          "POINT",
+          "FLOAT"
+        ],
+        [
+          "position",
+          "POINT",
+          "FLOAT_VECTOR"
+        ],
+        [
+          ".select_vert",
+          "POINT",
+          "BOOLEAN"
+        ],
+        [
+          ".edge_verts",
+          "EDGE",
+          "INT32_2D"
+        ],
+        [
+          ".select_edge",
+          "EDGE",
+          "BOOLEAN"
+        ],
+        [
+          ".sculpt_face_set",
+          "FACE",
+          "INT"
+        ],
+        [
+          ".select_poly",
+          "FACE",
+          "BOOLEAN"
+        ],
+        [
+          "sharp_face",
+          "FACE",
+          "BOOLEAN"
+        ],
+        [
+          ".corner_vert",
+          "CORNER",
+          "INT"
+        ],
+        [
+          ".corner_edge",
+          "CORNER",
+          "INT"
+        ],
+        [
+          "UVMap",
+          "CORNER",
+          "FLOAT2"
+        ],
+        [
+          ".vs.UVMap",
+          "CORNER",
+          "BOOLEAN"
+        ],
+        [
+          ".es.UVMap",
+          "CORNER",
+          "BOOLEAN"
+        ]
+      ],
+      "sculpt_face_set_attribute": ".sculpt_face_set",
+      "eye_rows": [
+        {
+          "object": "GEO-body_female_realistic.eye.L",
+          "vertices": 546,
+          "faces": 544,
+          "diameter_in_head_local_m": [
+            0.023998107761144638,
+            0.023895971477031708,
+            0.024022459983825684
+          ],
+          "materials": 0,
+          "actual_surface_contact": {
+            "triangle_overlap_pairs": 237,
+            "contact_polygons": 41,
+            "contact_face_components": [
+              21,
+              20
+            ],
+            "contact_face_sets": {
+              "17": 21,
+              "2": 20
+            },
+            "graph_distance_layers_from_actual_contacts": [
+              {
+                "faces": 41,
+                "quads": 41,
+                "face_sets": {
+                  "17": 21,
+                  "2": 20
+                }
+              },
+              {
+                "faces": 46,
+                "quads": 46,
+                "face_sets": {
+                  "2": 22,
+                  "17": 24
+                }
+              },
+              {
+                "faces": 42,
+                "quads": 42,
+                "face_sets": {
+                  "2": 20,
+                  "17": 22
+                }
+              },
+              {
+                "faces": 45,
+                "quads": 45,
+                "face_sets": {
+                  "2": 20,
+                  "17": 25
+                }
+              },
+              {
+                "faces": 46,
+                "quads": 46,
+                "face_sets": {
+                  "17": 26,
+                  "2": 20
+                }
+              }
+            ],
+            "scope": "localized base surface BVH; overlap topology diagnostic, not accepted contact clearance or semantic eyelid loop"
+          },
+          "front_orbit_face_set_counts": {
+            "2": 48,
+            "17": 266
+          },
+          "front_orbit_groups": {
+            "17": {
+              "near_faces": 266,
+              "quads": 266,
+              "front_components": [
+                266
+              ]
+            },
+            "2": {
+              "near_faces": 48,
+              "quads": 48,
+              "front_components": [
+                48
+              ]
+            }
+          }
+        },
+        {
+          "object": "GEO-body_female_realistic.eye.R",
+          "vertices": 546,
+          "faces": 544,
+          "diameter_in_head_local_m": [
+            0.024004526436328888,
+            0.02391737699508667,
+            0.024022459983825684
+          ],
+          "materials": 0,
+          "actual_surface_contact": {
+            "triangle_overlap_pairs": 212,
+            "contact_polygons": 31,
+            "contact_face_components": [
+              17,
+              14
+            ],
+            "contact_face_sets": {
+              "17": 16,
+              "3": 15
+            },
+            "graph_distance_layers_from_actual_contacts": [
+              {
+                "faces": 31,
+                "quads": 31,
+                "face_sets": {
+                  "17": 16,
+                  "3": 15
+                }
+              },
+              {
+                "faces": 35,
+                "quads": 35,
+                "face_sets": {
+                  "3": 16,
+                  "17": 19
+                }
+              },
+              {
+                "faces": 42,
+                "quads": 42,
+                "face_sets": {
+                  "3": 20,
+                  "17": 22
+                }
+              },
+              {
+                "faces": 43,
+                "quads": 43,
+                "face_sets": {
+                  "17": 23,
+                  "3": 20
+                }
+              },
+              {
+                "faces": 45,
+                "quads": 45,
+                "face_sets": {
+                  "17": 25,
+                  "3": 20
+                }
+              }
+            ],
+            "scope": "localized base surface BVH; overlap topology diagnostic, not accepted contact clearance or semantic eyelid loop"
+          },
+          "front_orbit_face_set_counts": {
+            "3": 50,
+            "17": 266
+          },
+          "front_orbit_groups": {
+            "17": {
+              "near_faces": 266,
+              "quads": 266,
+              "front_components": [
+                266
+              ]
+            },
+            "3": {
+              "near_faces": 50,
+              "quads": 50,
+              "front_components": [
+                50
+              ]
+            }
+          }
+        }
+      ],
+      "eye_center_spacing_in_head_local_m": 0.06574105176359923,
+      "eye_horizontal_diameter_to_center_spacing": [
+        0.3650399121608269,
+        0.36513754788480846
+      ]
+    }
+  ],
+  "load_method": "selective append from prior vetted 14MB study, only exact named meshes, modifiers disabled in memory for base topology, no save",
+  "rejected_candidate_sha256": "9c6730ebecf95dbf7e6f25f74cdc23a2cf7bc0fea4e05f189e906d5c0c2ac220",
+  "rejected_candidate_raw_orbit_edge_diagnosis": {
+    "key": "FATE_ARTIST_MatureAnime_Sketch01",
+    "scope": "raw same-topology endpoint; actual source half/end clay reviewed separately",
+    "front_local_predicate": "p.y < eye_center.y - .002m and r<1.60",
+    "radial_inner_outer": [
+      0.88,
+      1.33
+    ],
+    "radial_radii_m": [
+      0.024,
+      0.027,
+      0.024
+    ],
+    "zones": {
+      "core": {
+        "edge_length_ratio": {
+          "n": 710,
+          "min": 1.0838139441931596,
+          "p05": 1.1563919613923141,
+          "median": 1.3232539401286223,
+          "p95": 1.4057531185388077,
+          "max": 1.4189861041115772
+        },
+        "relative_displacement_gradient": {
+          "n": 710,
+          "min": 0.08955952769832726,
+          "p05": 0.19509762359419833,
+          "median": 0.32963714293709495,
+          "p95": 0.40900188485214256,
+          "max": 0.4191775198816758
+        },
+        "rest_dihedral_degrees": {
+          "n": 710,
+          "min": 0.6202354166993214,
+          "p05": 3.7645103355534415,
+          "median": 14.391990603850646,
+          "p95": 52.07358649481556,
+          "max": 67.26238718102417
+        },
+        "morph_dihedral_degrees": {
+          "n": 710,
+          "min": 0.4130090828558877,
+          "p05": 3.4074540192116047,
+          "median": 13.151457294966672,
+          "p95": 54.795415084320275,
+          "max": 76.8760336446976
+        },
+        "absolute_dihedral_change_degrees": {
+          "n": 710,
+          "min": 0.0013179289297742258,
+          "p05": 0.20722633384343364,
+          "median": 1.7068943463983093,
+          "p95": 7.949033338091162,
+          "max": 14.502670319997476
+        }
+      },
+      "outer": {
+        "edge_length_ratio": {
+          "n": 140,
+          "min": 0.6827516431790911,
+          "p05": 0.787473525400316,
+          "median": 0.9998622113501809,
+          "p95": 1.0175862144674903,
+          "max": 1.0347602437388226
+        },
+        "relative_displacement_gradient": {
+          "n": 140,
+          "min": 0.0,
+          "p05": 0.0,
+          "median": 0.018240409618151352,
+          "p95": 0.33562233503922556,
+          "max": 0.4307955574126198
+        },
+        "rest_dihedral_degrees": {
+          "n": 140,
+          "min": 0.4161359866124852,
+          "p05": 2.422842527445603,
+          "median": 8.139707387507872,
+          "p95": 21.998182819333348,
+          "max": 29.838992717323464
+        },
+        "morph_dihedral_degrees": {
+          "n": 140,
+          "min": 1.2272317558716608,
+          "p05": 2.915407694760353,
+          "median": 9.911098935199083,
+          "p95": 31.147307583949882,
+          "max": 74.22675525011948
+        },
+        "absolute_dihedral_change_degrees": {
+          "n": 140,
+          "min": 0.0,
+          "p05": 0.0,
+          "median": 0.8815273605613987,
+          "p95": 21.55255342285547,
+          "max": 67.3099225931329
+        }
+      },
+      "transition": {
+        "edge_length_ratio": {
+          "n": 213,
+          "min": 0.3776146225962469,
+          "p05": 0.608517076578638,
+          "median": 0.9731935770484358,
+          "p95": 1.3406087024066287,
+          "max": 1.4077162669242191
+        },
+        "relative_displacement_gradient": {
+          "n": 213,
+          "min": 1.6581645946944511e-06,
+          "p05": 0.08836438706854736,
+          "median": 0.36487726702693285,
+          "p95": 1.2119963478731959,
+          "max": 1.401587595432961
+        },
+        "rest_dihedral_degrees": {
+          "n": 213,
+          "min": 0.2545897913812418,
+          "p05": 2.1019159484995713,
+          "median": 8.21569510435853,
+          "p95": 21.65163185155493,
+          "max": 25.933949582846477
+        },
+        "morph_dihedral_degrees": {
+          "n": 213,
+          "min": 1.7565245566710408,
+          "p05": 4.337189961900818,
+          "median": 24.19493802321417,
+          "p95": 151.8604588393487,
+          "max": 173.11160464816976
+        },
+        "absolute_dihedral_change_degrees": {
+          "n": 213,
+          "min": 0.07644023341607031,
+          "p05": 0.3799712019471917,
+          "median": 11.938684376695448,
+          "p95": 148.8080158426844,
+          "max": 164.48481703459996
+        }
+      }
+    }
+  },
+  "source_files_unchanged": true,
+  "no_raster_no_edits": true,
+  "art_accepted": false,
+  "runtime_accepted": false
+}
