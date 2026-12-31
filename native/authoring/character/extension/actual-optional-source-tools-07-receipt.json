@@ -1,0 +1,145 @@
+{
+  "actual_build_exit": 0,
+  "actual_build_log_sha256": "17aec503f3b03e3a42abb7f1c7c546e0c30b33e5b8cdae440b7d11e71df36f02",
+  "actual_cold_log_sha256": "9230a3545e67d04944c41ec2ea491a234a434c79d1338fe05f0fab83346a61c0",
+  "actual_cold_receipt_sha256": "404f0dc59be25f8dcea14d274e75e0b1d003727e7dbcf79e5ec982dd9aa7983d",
+  "actual_cold_test_exit": 0,
+  "actual_install_log_sha256": "fb0c9b7257909bcad1b914d4a0fe9fa8de119a69fbe45cbf48eea6b8f0a54eb1",
+  "actual_install_receipt_sha256": "4c43f69b4b16171f535867c385c676f03c48aefba90416ed2a9112d8dd1cc682",
+  "actual_installed_log_sha256": "a49b0aeb294ddf6e0ca81a8c46537c13f8dfbe0d85fb70d361f0b2b70da30c9e",
+  "actual_installed_test_exit": 0,
+  "actual_local_install_exit": 0,
+  "art_accepted": false,
+  "both_invalid_builds_no_output": true,
+  "cold": {
+    "addon_disable_reenable_no_scene_mutation": true,
+    "addon_reenable_restored_keys": [],
+    "art_accepted": false,
+    "both_exact_reviews_replayed": true,
+    "both_source_files_unchanged": true,
+    "explicit_opt_in_restored_on_cold_start": true,
+    "install_receipt_sha256": "4c43f69b4b16171f535867c385c676f03c48aefba90416ed2a9112d8dd1cc682",
+    "kind": "actual_installed_v07_optional_cold",
+    "native_signed": false
+  },
+  "failed_initial_registration_test_exit": 2,
+  "failed_initial_registration_test_sha256": "8ddb9b5e63a141d96cbd0ba9cf2614f3c2450d973c61dd83df648da27e4dfd80",
+  "failed_second_test_exit": 2,
+  "failed_second_test_sha256": "a8a00a586303593c629b303ad51e2b76b1cc1a7955e0e5f64d1ab77dcd885969",
+  "installed": {
+    "art_accepted": false,
+    "asset_binaries_packaged": false,
+    "canonical_helpers_exact": true,
+    "default_optional_off": true,
+    "existing_base_tools_remain_registered": true,
+    "explicit_enable_disable_unchanged_unrelated_scene": true,
+    "explicit_invalid_eye_review_blender_null_pointer_slots": [
+      "fate_eye_patch_frame",
+      "fate_eye_patch_iris",
+      "fate_eye_patch_sclera"
+    ],
+    "eye": {
+      "actual_operator_review": true,
+      "canonical_review_digest": "2b07871d23fab915d0d0ecd9cb0fb8037ac3bd4b9ac6d8915290535d1a2bbd67",
+      "source_sha256": "49db98d0bddf7de3259cc360552ebcca94012d373fabea14e6a95dd837895bfe",
+      "unchanged": true
+    },
+    "hair": {
+      "actual_operator_review": true,
+      "canonical_review_digest": "eee17e46912bd41fbaf556aa7c27a62f69cdf4758118a175999121c005e4a6fc",
+      "source_sha256": "ce3484ca19af8f869e12a515dbfa4703acbaadeeacb3f7693873a56f2acc0851",
+      "unchanged": true
+    },
+    "kind": "actual_installed_v07_optional_source_tools",
+    "native_signed": false,
+    "negatives": [
+      {
+        "case": "standalone conflict VOLUME_LOCK",
+        "error": "Error: Disable standalone VOLUME_LOCK first; its existing registration was not changed\n",
+        "refused": true
+      },
+      {
+        "case": "partial standalone RNA conflict VOLUME_LOCK",
+        "error": "Error: Disable standalone VOLUME_LOCK first; its existing registration was not changed\n",
+        "refused": true
+      },
+      {
+        "case": "standalone conflict EYE_PATCH",
+        "error": "Error: Disable standalone EYE_PATCH first; its existing registration was not changed\n",
+        "refused": true
+      },
+      {
+        "case": "partial standalone RNA conflict EYE_PATCH",
+        "error": "Error: Disable standalone EYE_PATCH first; its existing registration was not changed\n",
+        "refused": true
+      },
+      {
+        "case": "unrelated scene not a wire guide",
+        "error": "Error: Source must be wire-only artist sections (3\u201324 rings, 4\u201324 vertices per ring)\n",
+        "refused": true
+      },
+      {
+        "case": "unrelated scene no explicit eye pair",
+        "error": "Error: Choose two distinct actual authored layer meshes and one frame\n",
+        "refused": true
+      },
+      {
+        "case": "installed closed-lock UV tamper",
+        "error": "Preview was edited; rebuild",
+        "refused": true
+      },
+      {
+        "case": "installed eye review overwrite",
+        "error": "Existing output file refused; exact prior receipt digest retained",
+        "refused": true
+      },
+      {
+        "case": "installed fake opaque iris claim",
+        "error": "Opaque layer must have constant alpha 1 and no blend graph",
+        "refused": true
+      }
+    ],
+    "standalone_conflicts_preserved": true,
+    "unrelated_scene_signature": "ce3896c9b9eed9461366c94e78dc7345232d8292113d7b0578fa13e55f1c8dc0"
+  },
+  "kind": "actual_fate_authoring_07_source_only_optional_tools_release",
+  "native_signed": false,
+  "negative_missing_companion_exit": 1,
+  "negative_missing_companion_log_sha256": "a3a1623b868ffda63efca380d8442db41b72b75c3854c4901f0207089b9af8db",
+  "negative_wrong_companion_log_sha256": "8891f82df70d2983e3b8bfb9da8bf46d4042773a62cbc1fe3696813231aaf3d8",
+  "negative_wrong_companion_source_exit": 1,
+  "no_user_machine_or_network": true,
+  "null_pointer_inspection_sha256": "56278dbef46fa91754cacdc6170e2c0e7b0a7cc425d9475f1dccc87c96d76ef6",
+  "operator_rna_inspection_sha256": "3a59dffcbfc4d691a3d9d26061e7980fd8709e0165bbde311489c4f98b6692a5",
+  "package": {
+    "added_files": [
+      "fate_artist_eye_patch.py",
+      "fate_hair_volume_lock.py"
+    ],
+    "asset_files": 0,
+    "canonical_module_sha256": {
+      "fate_artist_eye_patch.py": "f0089ec1e80217ff6fbcfa75754eba4fe25d70db86e2961e6e382ba135f9f268",
+      "fate_artist_eyelid_review.py": "478576124065b2ed147a6c61c123fcfc930d7dd353033ebdcbd7d5121d7abb26",
+      "fate_artist_garment.py": "a386d59825c919874b30215344ec1932676cc9fd30adf85a453455e0ce40ba87",
+      "fate_artist_pigment.py": "9cf3290e176517678888bf388687270442ab386a0fbfd041260a254d84adf5e9",
+      "fate_face_retopology_workbench.py": "c51ea8ec2241bf54be0e9e863a811088f58db76a4967027645cf94b8aa95c9d6",
+      "fate_hair_plate.py": "66f591ca64521a979fc2bfc8c5c57a9e7e867adc95abffaaffcbcf1fcaa0ece6",
+      "fate_hair_volume_lock.py": "fdb7adba152a557c5417c90fd880548d0d618804c04d64331ab21613cd8dfcb8",
+      "fate_keypose_authoring.py": "d95c4061f56a45a677afe31779ce3ef8d8eeb18c40c61ecf2fe112e71fe72fad",
+      "fate_technical_art_studio.py": "6e19b1ebeb20a550497f3f1d69b4f00fe0873ffa0d6e714677ffadb1a525af72"
+    },
+    "changed_shared_files": [
+      "README.md",
+      "__init__.py",
+      "blender_manifest.toml",
+      "source-provenance.json"
+    ],
+    "kind": "v07_exact_source_only_package",
+    "old_zip_sha256": "a61d28f78c87cf7af845cca57a267be1ac46eb51b516a6b1570ec791bb9d5c93",
+    "old_zip_unchanged": true,
+    "package_bytes": 101594,
+    "package_file_count": 16,
+    "zip_sha256": "308ec3e647bf142789737fec08a5c2f8092a60b1300d5a6e0b1cf6814bb15367"
+  },
+  "source_test_sha256": "ddd13f7ce4481c72cfee92538d2bd7efc1845efa5f514dc6dba0c878bc8ef85f"
+}

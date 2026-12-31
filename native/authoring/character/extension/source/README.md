@@ -1,8 +1,8 @@
-# Fate Technical Art Authoring 0.6.0
+# Fate Technical Art Authoring 0.7.0
 One **local Blender 4.3+ extension** wrapping the original Fate Studio and Artist Pigment add-ons. Source files are byte-identical to published Fate Engine branch checkpoint e8a5c2d; the extension adds a unified manual readiness dashboard and explicit local geometry-only handoff. Original MPL-2.0 license retained. No network service, no automatic installation, no private assets, no runtime sign/Cook and no production character. The optional Handoff button runs only the existing local geometry bind tool on explicit request.
 
 ## 安装与使用
-1. 下载 `fate_authoring-0.6.0.zip`，无需解压。Blender 4.3 或更高版本：Preferences → Get Extensions 的下拉菜单 → **Install from Disk**，选择 ZIP 后启用。若之前已安装独立的 Fate Technical Art Studio / Fate Artist Pigment / Fate Original Key Pose Authoring / Fate Artist Garment Studio / Fate Face Retopology Workbench / Fate Hair Plates / Fate Artist Eyelid Review 插件，先禁用它们；合并扩展会拒绝冲突的重复注册，不改动已有插件或美术数据。
+1. 下载 `fate_authoring-0.7.0.zip`，无需解压。Blender 4.3 或更高版本：Preferences → Get Extensions 的下拉菜单 → **Install from Disk**，选择 ZIP 后启用。若之前已安装独立的 Fate Technical Art Studio / Fate Artist Pigment / Fate Original Key Pose Authoring / Fate Artist Garment Studio / Fate Face Retopology Workbench / Fate Hair Plates / Fate Artist Eyelid Review 插件，先禁用它们；合并扩展会拒绝冲突的重复注册，不改动已有插件或美术数据。
 2. 在 3D View 按 N 打开侧栏，选择 **Fate Art**（几何工作台）或 **Fate Pigment**（贴图工作台）。两处顶部的 **Fate Authoring Readiness** 面板提供同一份手动刷新状态。点击 Refresh authoring readiness；不要将快照当实时验收。
 3. 建议先打开配套 `Fate-authoring-portable-sample.blend`。它是两个简单测试球及三个原始模拟贴图的**非角色美术样例**，有 3 个正交相机、21 个标志点、实际 B04 骨骼静止矩阵、明确角色、UVMap、一个显式 blink 测试绑定和已审核的模拟贴图。它不是可用于游戏的人物。无需外部贴图目录即可打开；仅明确批准的模拟贴图被打包，没有参考图或私密路径。
 4. 新项目使用自己保存的原始 Blender 美术母模（不使用示例球体作为角色），Fate Art 初始化正交相机、导入授权本地参考、调整标志点、雕刻和重拓扑。几何体和中性表情外形应先通过人工视觉审查，之后才标记稳定 Fate 节点、canonical role 及动态形变绑定。
@@ -124,3 +124,61 @@ Eyelid and Hair Plates source, with an explicit exact helper alias during
 package import only (any pre-existing standalone module is restored).
 No change to the prior Studio/Pigment/Motion/Garment/Retopo/Handoff/Readiness
 module bytes, and prior 0.5 ZIP remains unchanged.
+
+
+## Optional closed volume locks and curved eye patches (v0.7.0)
+
+The existing extension includes the exact already-tested standalone source
+modules `fate_hair_volume_lock.py` and `fate_artist_eye_patch.py`, with
+their exact packaged HairPlate/Retopo helpers. **Both tools are off by
+default.** In the Fate Hair sidebar's existing volume-first panel, click
+**Enable closed volume lock review**; in the Fate Retopo sidebar's new
+independent eye layers panel, click **Enable curved eye patch review**.
+The same explicit choices are available in the extension Preferences.
+Disabling a companion removes only this extension's registration, not
+artist data. Save Blender user preferences if you want the explicit
+choice persisted on another Blender start. A conflicting independently
+registered standalone tool is refused without changing its ownership.
+The existing base extension tools and old 0.6.0 ZIP remain unchanged.
+
+Closed volume locks use actual manually edited wire sections, named
+section groups `FateLockSection.000` (root) onward and precisely one
+`FateLockSeam` vertex per ring, one distinct material with actual HairBase
+or HairDetail role, plus an explicitly selected neutral scalp. The enabled
+panel lets the artist tag the actual guide, build a fresh closed draft
+and review its source/UV/root receipt. No automatic hairstyle or old mesh
+template is supplied. See the canonical `hair-plate/CLOSED_VOLUME_LOCKS.md`.
+
+Curved eye patches use actual manually authored two independently owned
+sclera/iris disk meshes, marked outer rim/interior rows, existing editable
+UV0, explicit material type (opaque sclera; opaque or actual packed RGBA
+Blend iris) and an artist-selected world eye frame. The enabled panel
+marks artist rows, tags explicit material roles, checks actual supported
+layer depth/UV/geometry and optionally exports a new receipt. No sphere,
+eye/face geometry generation, old index transfer or artistic approval.
+See `ARTIST_EYE_PATCH.md` in the canonical source. The operation requires
+explicit source mesh, frame, material and depth selection.
+
+For local command/API users only the registration is toggled by:
+
+```python
+bpy.ops.fate_authoring.toggle_source_tool(tool="VOLUME_LOCK", enable=True)
+bpy.ops.fate_authoring.toggle_source_tool(tool="EYE_PATCH", enable=True)
+# Select the actual appropriate source and set canonical panel inputs.
+# Explicitly call the existing operators when ready, e.g.:
+# bpy.ops.fate_hair_volume.tag_guide()
+# bpy.ops.fate_hair_volume.build_preview()
+# bpy.ops.fate_hair_volume.review()
+# bpy.ops.fate_eye_patch.mark_row()
+# bpy.ops.fate_eye_patch.tag_material()
+# bpy.ops.fate_eye_patch.review()
+# bpy.ops.fate_eye_patch.export_review(filepath="/new/local/receipt.json")
+```
+
+Enabling either module never runs any of these artist operations, creates
+any objects, changes a selected source mesh, imports textures or writes an
+asset. Package contains source and manifest only, no prior visual reject,
+private reference, synthetic fixture, actual character asset, automatic
+signature or runtime admission. Artist ownership, actual geometry/UV
+review, animation/contact, Native Project admission and product approval
+remain separate.

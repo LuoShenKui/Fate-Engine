@@ -12,11 +12,13 @@
     "optional local explicit face-retopology artist topology/landmark audit and source witness; no native binding or artist approval",
     "Optional original hair plate controls for secondary flow and paint accents only, approved continuous art volume first; source-only root, UV, seam and overlap witness",
     "Optional authored eyelid pair marking and cold explicit Blink sampled geometry review with separately selected closed proxies; no native or projection/artist approval",
-    "Exact packaged Retopo helper binding for canonical standalone eyelid module; no standalone alias replacement"
+    "Exact packaged Retopo helper binding for canonical standalone eyelid module; no standalone alias replacement",
+    "Opt-in closed artist volume lock and independent curved artist eye-patch reviewers; exact tested canonical sources, no bundled art or automatic geometry; registration off by default",
+    "Local explicit optional-source-tool enable/disable and persisted preference; no scene edit on registration"
   ],
   "private_assets_included": false,
   "runtime_signing": false,
-  "extension_version": "0.6.0",
+  "extension_version": "0.7.0",
   "motion_git_blob": "61ffaf0451f5c4b2b9c15542806b376c6b2c1a23",
   "garment_git_blob": "6dc08f10cb646078eb573d9f797a00311b5883fa",
   "retopo_git_blob": "6c4f852e25d95f07026a62b892824a9f6604d874",
@@ -31,5 +33,11 @@
   "eyelid_canonical_checkpoint": "remote233",
   "eyelid_canonical_local_checkpoint": "4639b13",
   "eyelid_canonical_test_sha256": "fbb2ab8f687c9a4ceeacb4db183501cea6552d7ca8647d159e137db56a67a92b",
-  "hair_canonical_test_sha256": "c9382bef98c484d4eca5c7ccb687cf16c00791afc21572f2d73b57ac8519648c"
+  "hair_canonical_test_sha256": "c9382bef98c484d4eca5c7ccb687cf16c00791afc21572f2d73b57ac8519648c",
+  "hair_volume_git_blob": "02a4c4fec2b1b4a506ff48cb642527deba2bd573",
+  "eye_patch_git_blob": "cdfa78c5dbc61b39ce7398947505345f6804abfb",
+  "hair_volume_canonical_source_sha256": "fdb7adba152a557c5417c90fd880548d0d618804c04d64331ab21613cd8dfcb8",
+  "eye_patch_canonical_source_sha256": "f0089ec1e80217ff6fbcfa75754eba4fe25d70db86e2961e6e382ba135f9f268",
+  "hair_volume_canonical_test_sha256": "3cf5fe84eae6b8638901e2dcf3a1b1dec0f9caadb5b7bd6393c188a4a6d03fed",
+  "eye_patch_canonical_test_sha256": "5bfeaaf869918b9f22ff270b3ada4acb60b6f103df4a0f1a14145d556bb023b3"
 }
