@@ -1,0 +1,197 @@
+{
+  "archive376_copy": {
+    "all33_stream_exact": true,
+    "archive_sha256": "966904a12060272c301f60377883eb112c18cd848cf27bb832fe7ddceaa3ab0a",
+    "archive_size_bytes": 154989937,
+    "live33_exact": true,
+    "manifest_sha256": "38fdf718c056c11f05a8a9c59f15c3fe814dc54bd1ea512215fa11f7b237544e",
+    "proof_sha256": "67271596b9337576b2a6e2efb66c9e708724c455db69da580538276c34ef4028",
+    "workspace_after": 2269757440,
+    "workspace_before": 2424766464
+  },
+  "durable_representation_sha256": "079b09df6241daacf48c52d33aaefb8e85088bfc96a9b8c7f101b6bee39a6eae",
+  "independent_qa": "actual mixed205/required62 and new postretirement restore all3; independent full stream of 376 all33 and embedded manifest verified",
+  "initial_disposable_restore_cleanup": {
+    "durable_segment_sha256": "39aba5fc22f2fe374b237174c7397fc6c482cd454e11d06015040dd437c554cf",
+    "observed_reclaimed": 130834432,
+    "only_disposable_pre_retirement_restore_removed": true,
+    "original_manifest_sha256": "0f9a33835ce412963240580e8f62daa92c7442d113ec38cba7608c36c10121ce",
+    "prior_actual_restore_cleanup_receipt_sha256": "9745650cf2651e4e70c0aa3bae897c4da2cf69a3fb9ea5fdfc415c7e449c1df0",
+    "restored_hashes": {
+      "fate_native_editor_workspace_test": {
+        "mode": 493,
+        "sha256": "339cd1fa1cc19ef77c8bf8061daff5010a1dda13bff8a02d529a88feebc00ceb",
+        "size_bytes": 43675624
+      },
+      "fate_native_motion_audition_ui_test": {
+        "mode": 493,
+        "sha256": "8e017262a58a9e39d756fbdea8803c3b442760b1fc65359551165ec4f3f3feea",
+        "size_bytes": 43590832
+      },
+      "fate_native_primary_character_revision_ui_test": {
+        "mode": 493,
+        "sha256": "2798b3454cfc2467d2edc1135845cd21c0b284c4fdbfa9c97dbe01d648eae869",
+        "size_bytes": 43564792
+      }
+    },
+    "tmp_free_after": 597901312,
+    "tmp_free_before": 467066880
+  },
+  "old_293_direct_count": 199,
+  "old_293_exact_member_count": 205,
+  "old_293_required_output_count": 62,
+  "old_293_segmented_count": 6,
+  "original_293_manifest_sha256": "0f9a33835ce412963240580e8f62daa92c7442d113ec38cba7608c36c10121ce",
+  "receipt_sha256": {
+    "pre-retirement-disposable-restore-cleanup.json": "d7a0a0f38a427608204ac5baf929128a465aa280e78b7867020f9567cef5579d",
+    "segment-02-postretirement-storage-receipt.json": "ae10794b9a47fd1855e3c6d87cb1059a149459be6767a42016ecb4439be22977",
+    "segment-02-retirement-receipt.json": "f9d7de6495b5c40aa86ed8394466aaa2ac9d9d54e014042dcb796854f0c13af4",
+    "workspace-archive-receipt.json": "1403ea351d7a4abda92a431661b8926fca813207aef253afde2bf430e93703dc",
+    "workspace-segment-02-copy-receipt.json": "cd771ada2abcd023f0729ff32774cecb499f9f1f122cd04440272707bf81b707",
+    "workspace-segment-02-fresh-restore-receipt.json": "5a7e5bf18c16f1f71f89605922a0900177b57dd2299b5c925fd751a2e70b5942"
+  },
+  "second_segment_copy": {
+    "mixed205_required62_verified": true,
+    "originals": {
+      "fate_native_asset_inspection_ui_test": {
+        "mode": 493,
+        "sha256": "851d8a32d7201e40b78cf98ae9582676b7a248e4a4659aab52b43fd71c86bef1",
+        "size_bytes": 43560456,
+        "storage": "segment-02"
+      },
+      "fate_native_static_revision_ui_test": {
+        "mode": 493,
+        "sha256": "b75e01b7d75ec2b88b1f1136c8876ecbd0052025b5b33b4248a4339b81275e37",
+        "size_bytes": 43564936,
+        "storage": "segment-02"
+      },
+      "fate_native_trigger_zone_editor_ui_test": {
+        "mode": 493,
+        "sha256": "88b2d18898931944820eb01e0e5e093b088cfc3b386ed7a90f25df8c8f6d599b",
+        "size_bytes": 43564384,
+        "storage": "segment-02"
+      }
+    },
+    "originals_retained": true,
+    "representation_sha256": "079b09df6241daacf48c52d33aaefb8e85088bfc96a9b8c7f101b6bee39a6eae",
+    "segment_sha256": "49dfba1c7870daab75a8002a0d5ca6609b25e505f3d69af66dd3b8c9e7e2cecc",
+    "segment_size_bytes": 47138043,
+    "temporary_proof_sha256": "c3b9182cb6ff8fda206108296f27d763db912071618ebd9dae422497f8fcab92",
+    "tmp_after": 217526272,
+    "workspace_after": 2294079488,
+    "workspace_before": 2341265408
+  },
+  "second_segment_durable_restore": {
+    "actual_reclaimed": 130691072,
+    "durable_copy_receipt_sha256": "cd771ada2abcd023f0729ff32774cecb499f9f1f122cd04440272707bf81b707",
+    "fresh_restore_exact_records": {
+      "fate_native_asset_inspection_ui_test": {
+        "mode": 493,
+        "sha256": "851d8a32d7201e40b78cf98ae9582676b7a248e4a4659aab52b43fd71c86bef1",
+        "size_bytes": 43560456,
+        "storage": "segment-02"
+      },
+      "fate_native_static_revision_ui_test": {
+        "mode": 493,
+        "sha256": "b75e01b7d75ec2b88b1f1136c8876ecbd0052025b5b33b4248a4339b81275e37",
+        "size_bytes": 43564936,
+        "storage": "segment-02"
+      },
+      "fate_native_trigger_zone_editor_ui_test": {
+        "mode": 493,
+        "sha256": "88b2d18898931944820eb01e0e5e093b088cfc3b386ed7a90f25df8c8f6d599b",
+        "size_bytes": 43564384,
+        "storage": "segment-02"
+      }
+    },
+    "fresh_restore_from_durable_exact": true,
+    "originals_retained": true,
+    "removed_only_verified_tmp_restore": true,
+    "representation_sha256": "079b09df6241daacf48c52d33aaefb8e85088bfc96a9b8c7f101b6bee39a6eae",
+    "segment_sha256": "49dfba1c7870daab75a8002a0d5ca6609b25e505f3d69af66dd3b8c9e7e2cecc",
+    "tmp_after_cleanup": 348213248,
+    "tmp_after_restore": 217489408,
+    "tmp_before": 217522176
+  },
+  "second_segment_postretirement": {
+    "actual_post_retirement_fresh_restore_exact": true,
+    "archive376_copy_receipt_sha256": "1403ea351d7a4abda92a431661b8926fca813207aef253afde2bf430e93703dc",
+    "compressed_reclaimed": 249618432,
+    "fresh_restore_records": {
+      "fate_native_asset_inspection_ui_test": {
+        "mode": 493,
+        "sha256": "851d8a32d7201e40b78cf98ae9582676b7a248e4a4659aab52b43fd71c86bef1",
+        "size_bytes": 43560456,
+        "storage": "segment-02"
+      },
+      "fate_native_static_revision_ui_test": {
+        "mode": 493,
+        "sha256": "b75e01b7d75ec2b88b1f1136c8876ecbd0052025b5b33b4248a4339b81275e37",
+        "size_bytes": 43564936,
+        "storage": "segment-02"
+      },
+      "fate_native_trigger_zone_editor_ui_test": {
+        "mode": 493,
+        "sha256": "88b2d18898931944820eb01e0e5e093b088cfc3b386ed7a90f25df8c8f6d599b",
+        "size_bytes": 43564384,
+        "storage": "segment-02"
+      }
+    },
+    "mixed205_required62_exact": true,
+    "only_verified_redundant_tmp_compressed_removed": [
+      {
+        "file": "exact376.tar.zst",
+        "sha256": "966904a12060272c301f60377883eb112c18cd848cf27bb832fe7ddceaa3ab0a",
+        "size_bytes": 154989937
+      },
+      {
+        "file": "293-segment-01.tar.zst",
+        "sha256": "39aba5fc22f2fe374b237174c7397fc6c482cd454e11d06015040dd437c554cf",
+        "size_bytes": 47484757
+      },
+      {
+        "file": "293-segment-02.tar.zst",
+        "sha256": "49dfba1c7870daab75a8002a0d5ca6609b25e505f3d69af66dd3b8c9e7e2cecc",
+        "size_bytes": 47138043
+      }
+    ],
+    "prior_disposable_restore_reclaimed": 130691072,
+    "retirement_receipt_sha256": "f9d7de6495b5c40aa86ed8394466aaa2ac9d9d54e014042dcb796854f0c13af4",
+    "tmp_after_compressed_cleanup": 467120128,
+    "tmp_after_new_restore": 336429056,
+    "tmp_after_old_disposable_restore_cleanup": 467120128,
+    "tmp_before": 217501696,
+    "workspace_after": 2269745152
+  },
+  "second_segment_retirement": {
+    "durable_fresh_restore_receipt_sha256": "5a7e5bf18c16f1f71f89605922a0900177b57dd2299b5c925fd751a2e70b5942",
+    "durable_segment_sha256": "49dfba1c7870daab75a8002a0d5ca6609b25e505f3d69af66dd3b8c9e7e2cecc",
+    "exact_records": {
+      "fate_native_asset_inspection_ui_test": {
+        "mode": 493,
+        "sha256": "851d8a32d7201e40b78cf98ae9582676b7a248e4a4659aab52b43fd71c86bef1",
+        "size_bytes": 43560456,
+        "storage": "segment-02"
+      },
+      "fate_native_static_revision_ui_test": {
+        "mode": 493,
+        "sha256": "b75e01b7d75ec2b88b1f1136c8876ecbd0052025b5b33b4248a4339b81275e37",
+        "size_bytes": 43564936,
+        "storage": "segment-02"
+      },
+      "fate_native_trigger_zone_editor_ui_test": {
+        "mode": 493,
+        "sha256": "88b2d18898931944820eb01e0e5e093b088cfc3b386ed7a90f25df8c8f6d599b",
+        "size_bytes": 43564384,
+        "storage": "segment-02"
+      }
+    },
+    "fresh_restore_still_exact": true,
+    "mixed205_required62_exact": true,
+    "observed_reclaimed": 130703360,
+    "only_named_old_archive_copies_retired": true,
+    "representation_sha256": "079b09df6241daacf48c52d33aaefb8e85088bfc96a9b8c7f101b6bee39a6eae",
+    "workspace_after": 2424770560,
+    "workspace_before": 2294067200
+  }
+}
