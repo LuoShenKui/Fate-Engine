@@ -19,6 +19,66 @@ int main(int argc,char** argv)
 {
     try
     {
+        if(argc==3&&std::string_view(argv[2])=="--audio")
+        {
+            std::string error;auto edit=NativeEditSession::Open(argv[1],error);
+            const fs::path project=argv[1],dir=project.parent_path(),recipe=dir/"navigation.recipe.json",lock=dir/"navigation.brick.lock.json";
+            const auto old_project=ReadNativeSourceFile(project),old_recipe=ReadNativeSourceFile(recipe),old_lock=ReadNativeSourceFile(lock);
+            const auto manifest=dir/"door-click.asset.json",wav=dir/"door-click.wav";
+            const auto manifest_bytes=ReadNativeSourceFile(manifest),wav_bytes=ReadNativeSourceFile(wav);
+            const auto intact=[&]{return ReadNativeSourceFile(project)==old_project&&ReadNativeSourceFile(lock)==old_lock&&
+                ReadNativeSourceFile(manifest)==manifest_bytes&&ReadNativeSourceFile(wav)==wav_bytes;};
+            Require(edit&&edit->Project().bricks.size()==1&&edit->SelectStep(0),"legacy anonymous door");
+            Require(!edit->SetSelectedDoorAudio("door-click.asset.json",error)&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==old_recipe&&intact(),"anonymous bind no write");
+            Require(edit->SetSelectedDoorInstanceId("primary_door",error)&&edit->Save(error),"save stable identity");
+            const auto baseline=ReadNativeSourceFile(recipe);
+            auto legacy=json::parse(baseline);legacy["steps"][0]["slot_bindings"]={{"legacy.other","uninterpreted"}};
+            Write(recipe,legacy.dump());
+            const auto legacy_bytes=ReadNativeSourceFile(recipe);
+            auto legacy_open=NativeEditSession::Open(argv[1],error);
+            Require(legacy_open&&legacy_open->SelectStep(0)&&!legacy_open->SetSelectedDoorAudio("door-click.asset.json",error)&&
+                !legacy_open->IsDirty()&&ReadNativeSourceFile(recipe)==legacy_bytes&&intact(),"other legacy slot preserved, bind rejected");
+            Write(recipe,baseline);
+            for(const auto& invalid:std::array<std::string,6>{"","../door-click.asset.json","./door-click.asset.json","missing.asset.json","door-click.wav","/door-click.asset.json"})
+                Require(!edit->SetSelectedDoorAudio(invalid,error)&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==baseline&&intact(),"invalid bind no-write");
+            Require(edit->SetSelectedDoorAudio("door-click.asset.json",error)&&edit->IsDirty()&&ReadNativeSourceFile(recipe)==baseline&&intact(),"audio draft only");
+            const auto bound=edit->SelectedDoorAudioBinding();
+            Require(bound&&bound->manifest=="door-click.asset.json"&&bound->sha256.size()==64&&
+                edit->Project().bricks[0].door_audio&&edit->CreatePlayProject().bricks[0].door_audio,"exact bound/Play snapshot");
+            Require(!edit->SetSelectedDoorAudio("door-click.asset.json",error)&&edit->SelectedDoorAudioBinding()==bound,"unchanged binding rejected");
+            Require(edit->Undo()&&!edit->IsDirty()&&!edit->SelectedDoorAudioBinding()&&!edit->Project().bricks[0].door_audio&&
+                edit->Redo()&&edit->SelectedDoorAudioBinding()==bound,"exact undo/redo");
+            Write(manifest,manifest_bytes+" ");
+            Require(!edit->Save(error)&&edit->IsDirty()&&ReadNativeSourceFile(recipe)==baseline,"drifted manifest no write");
+            Write(manifest,manifest_bytes);
+            Write(wav,wav_bytes+" ");
+            Require(!edit->Save(error)&&edit->IsDirty()&&ReadNativeSourceFile(recipe)==baseline,"drifted WAV no write");
+            Write(wav,wav_bytes);
+            for(const auto& item:std::array{manifest,wav})
+            {
+                const auto before=ReadNativeSourceFile(item);auto changed=before;changed.back()^=1;
+                bool injected=false;
+                Require(!edit->Save(error,[&]{injected=true;Write(item,changed);})&&injected&&edit->IsDirty()&&
+                    ReadNativeSourceFile(recipe)==baseline&&ReadNativeSourceFile(item)==changed,
+                    "same-size consumed audio drift before rename must refuse unchanged Recipe");
+                Write(item,before);
+            }
+            Require(edit->Save(error)&&!edit->IsDirty()&&intact(),"save admitted binding");
+            auto expected=json::parse(baseline);
+            expected["steps"][0]["slot_bindings"]["audio.open_close"]={{"version",1},{"asset_manifest",bound->manifest},{"sha256",bound->sha256}};
+            Require(json::parse(ReadNativeSourceFile(recipe))==expected,"only audio slot changed");
+            auto cold=NativeEditSession::Open(argv[1],error);
+            Require(cold&&cold->SelectStep(0)&&cold->SelectedDoorAudioBinding()==bound&&cold->Project().bricks[0].door_audio,"cold exact bound");
+            const auto saved=ReadNativeSourceFile(recipe);
+            Require(cold->SetSelectedDoorAudio(std::nullopt,error)&&cold->IsDirty()&&!cold->SelectedDoorAudioBinding()&&
+                !cold->Project().bricks[0].door_audio&&ReadNativeSourceFile(recipe)==saved,"clear draft");
+            Require(cold->Undo()&&!cold->IsDirty()&&cold->SelectedDoorAudioBinding()==bound&&cold->Redo()&&!cold->SelectedDoorAudioBinding(),"clear history");
+            Require(cold->Save(error)&&json::parse(ReadNativeSourceFile(recipe))==json::parse(baseline)&&intact(),"clear preserves legacy");
+            auto cleared=NativeEditSession::Open(argv[1],error);
+            Require(cleared&&cleared->SelectStep(0)&&!cleared->SelectedDoorAudioBinding()&&!cleared->Project().bricks[0].door_audio,"cold fallback");
+            std::cout<<"Door audio bind/clear exact signed validation, no-write negatives, undo/redo, stale manifest/WAV refusal, cold fallback PASS\n";
+            return 0;
+        }
         if(argc==3&&std::string_view(argv[2])=="--actions")
         {
             std::string error;auto edit=NativeEditSession::Open(argv[1],error);

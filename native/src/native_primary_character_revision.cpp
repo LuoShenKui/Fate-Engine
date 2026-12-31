@@ -267,6 +267,53 @@ std::optional<NativeProject> NativeEditSession::LoadOpenedProjectForRevision(con
     }catch(const std::exception&){seal.reset();} // ordinary legacy/nonlocal open remains available
     return project;
 }
+std::optional<NativeEditSession> NativeEditSession::PublishReviewedDependencyDescriptor(
+    const std::string& proposed,std::string& error,const DescriptorPreflight& prepare,
+    const std::vector<std::filesystem::path>& allowed_removed,
+    const std::vector<std::filesystem::path>& allowed_added) const
+{
+    try{
+        Need(source_&&opened_revision_seal_&&!IsDirty(),"Reopen a saved local Project to establish a complete consumed dependency seal.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        Closure prior(root),candidate(root);
+        const auto path=source_->project_path.u8string();
+        auto current=LoadNativeProjectWithFileAccess(reinterpret_cast<const char*>(path.c_str()),error,prior);
+        if(!current)return std::nullopt;
+        OpenedRevisionSeal observed,prepared;
+        for(const auto& [k,v]:prior.files)observed.emplace(k,std::pair{v.sha,v.bytes});
+        Need(observed==*opened_revision_seal_,"Actual opened dependency closure changed; reopen before editing.");
+        const auto project_name=Text(source_->project_path.lexically_relative(root));
+        return PublishVerifiedDescriptor(proposed,error,[&](const NativeProject& next,std::string& diagnostic){
+            try{
+                auto a=prior.files,b=candidate.files;
+                Need(a.erase(project_name)==1,"Original Project dependency not captured.");
+                // Shared paths, including an old profile still used by a
+                // peer, must always retain their exact bytes.
+                for(const auto& [name,stamp]:a)if(auto i=b.find(name);i!=b.end())
+                    Need(i->second==stamp,"Shared consumed dependency changed during validation.");
+                for(const auto& removed:allowed_removed){
+                    const auto k=prior.Name(removed);
+                    Need(a.contains(k),"Expected prior reviewed dependency was not actually consumed.");
+                    if(!b.contains(k))a.erase(k);
+                }
+                for(const auto& added:allowed_added){
+                    const auto k=candidate.Name(added);
+                    Need(b.contains(k),"Expected proposed dependency was not actually consumed.");
+                    if(!a.contains(k))b.erase(k);
+                }
+                Need(a==b,"Unexpected consumed dependency change in descriptor revision.");
+                if(prepare&&!prepare(next,diagnostic))return false;
+                for(const auto& [k,v]:candidate.files)prepared.emplace(k,std::pair{v.sha,v.bytes});
+                prepared.emplace(project_name,std::pair{Hash(proposed),static_cast<std::uintmax_t>(proposed.size())});
+                return true;
+            }catch(const std::exception& e){diagnostic=e.what();return false;}
+        },&candidate,[&](std::string& diagnostic){
+            try{prior.Check();candidate.Check();return true;}
+            catch(const std::exception& e){diagnostic=e.what();return false;}
+        },&prepared);
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
 std::optional<NativeEditSession::PrimaryCharacterRevision> NativeEditSession::ReviewPrimaryCharacterRevision(
     const fs::path& manifest,std::string& error)const
 {

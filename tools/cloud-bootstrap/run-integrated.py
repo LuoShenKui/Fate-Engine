@@ -63,6 +63,8 @@ GROUPS.update({
     # and generates an original short WAV in a disposable test directory.
     "door-audio": ("door_audio door_audio_asset vulkan_door_audio_asset",
                    "door_audio_test trigger_zone_test player", ""),
+    "door-audio-editor": ("door_audio_editor vulkan_door_audio_editor",
+                          "trigger_zone_editor_test trigger_zone_editor_ui_test player", ""),
     # Explicit legacy signed closure/restore compatibility on the repository
     # navigation fixture, with no new private asset or fixture-lock input.
     "door-audio-compat": (
@@ -103,6 +105,8 @@ GROUPS.update({
     "npr-overlay-order": ("npr_overlay_order", "npr_overlay_order_test", ""),
     "eye-overlay-v2": ("eye_overlay_profile vulkan_eye_overlay_order",
                        "eye_overlay_profile_test eye_overlay_order_render_test", ""),
+    "eye-overlay-editor": ("edit_eye_overlay_order vulkan_eye_overlay_order_ui",
+                           "edit_eye_overlay_order_test eye_overlay_order_ui_test", ""),
     "npr-stage-review": ("npr_stage_compare npr_stage_png_decode vulkan_npr_stage_review vulkan_scene_viewport", "room npr_stage_compare_test scene_viewport_test", "NPR_STAGE_PROJECT NPR_STAGE_NEGATIVE_PROJECT NPR_STAGE_CLASSIC_PROJECT"),
     "motion-audition": ("motion_audition", "motion_audition_test", ""),
     "static-revision": ("reviewed_static_revision vulkan_static_revision_ui",

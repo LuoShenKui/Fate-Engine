@@ -92,6 +92,15 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
                 "${CMAKE_CURRENT_SOURCE_DIR}/..")
         set_tests_properties(fate_native_vulkan_editor_scene_character_authoring PROPERTIES TIMEOUT 200 LABELS graphics)
     endif()
+    if(Python3_Interpreter_FOUND)
+        add_executable(fate_native_eye_overlay_order_ui_test tests/native_eye_overlay_order_ui_test.cpp)
+        target_include_directories(fate_native_eye_overlay_order_ui_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+        target_link_libraries(fate_native_eye_overlay_order_ui_test PRIVATE fate_native_editor_workspace fate_native_editor_input)
+        add_test(NAME fate_native_vulkan_eye_overlay_order_ui
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_eye_overlay_order_ui_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_eye_overlay_order_ui_test>")
+        set_tests_properties(fate_native_vulkan_eye_overlay_order_ui PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS graphics)
+    endif()
     # Explicit private original Project pair only. Never redistribute source art.
     set(FATE_NATIVE_TEST_PRIMARY_REVISION_UI_BASELINE "" CACHE FILEPATH "Saved original primary model Project for actual revision UI")
     set(FATE_NATIVE_TEST_PRIMARY_REVISION_UI_CANDIDATE "" CACHE FILEPATH "Independently cooked compatible model Project for actual revision UI")

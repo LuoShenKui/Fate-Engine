@@ -192,6 +192,26 @@ public:
     std::optional<NativeEditSession> ConfigureCharacterRampNormalGuide(std::string_view slot,
         std::optional<RampNormalGuideSetting> guide,std::string& error,const DescriptorPreflight& prepare) const;
 
+    // Explicit, complete actor-local alpha ordering draft. A nonempty
+    // selection opts into v2; an empty selection returns v2 to ordinary v1.
+    struct EyeOverlayRow
+    {
+        std::string slot,semantic,region,eligibility;
+        std::optional<std::uint32_t> owner;
+        std::optional<CharacterEyeOverlayStack> current;
+    };
+    struct EyeOverlayDraft
+    {
+        std::string asset_sha256,profile_sha256;
+        std::vector<std::pair<std::string,CharacterEyeOverlayStack>> ranked;
+        bool operator==(const EyeOverlayDraft&) const = default;
+    };
+    std::vector<EyeOverlayRow> CharacterEyeOverlayRows() const;
+    EyeOverlayDraft CurrentCharacterEyeOverlayDraft() const;
+    bool ValidateCharacterEyeOverlayDraft(const EyeOverlayDraft& draft,std::string& error) const;
+    std::optional<NativeEditSession> ConfigureCharacterEyeOverlayDraft(const EyeOverlayDraft& draft,
+        std::string& error,const DescriptorPreflight& prepare) const;
+
     // Author the independent painted shadow in the blue channel of an existing signed Face field.
     std::optional<NativeEditSession> ConfigureCharacterFacePaintedShadow(std::string_view slot,
         std::optional<CharacterFacePaintedShadow> paint,std::string& error,const DescriptorPreflight& prepare={}) const;
@@ -377,7 +397,10 @@ public:
     static bool AcceptsRawAssetFile(const std::filesystem::path& path,bool character);
 
     // A detached session may be edited in memory, but has no save target.
-    bool Save(std::string& error);
+    // Optional prepublication review callback runs only for a candidate
+    // containing audio, under the cooperating Recipe writer slot. The final
+    // dependency recheck follows it. Ordinary callers need no callback.
+    bool Save(std::string& error,const std::function<void()>& before_audio_publish={});
     bool IsDirty() const;
     bool HasSource() const { return source_.has_value(); }
     std::filesystem::path ProjectFile() const { return source_ ? source_->project_path : std::filesystem::path{}; }
@@ -477,6 +500,13 @@ public:
     bool MoveSelected(const std::array<float, 3>& position);
     bool AddDoor(const std::array<float, 3>& position);
     bool SetSelectedDoorInstanceId(std::string id,std::string& error);
+    struct DoorAudioBinding {
+        std::string manifest,sha256;
+        bool operator==(const DoorAudioBinding&) const = default;
+    };
+    std::optional<DoorAudioBinding> SelectedDoorAudioBinding() const;
+    // Explicit local asset bind or clear. No import, playback or disk write.
+    bool SetSelectedDoorAudio(std::optional<std::string> manifest,std::string& error);
     // Explicit signed package installation adopts an immutable lock revision;
     // instance edits below are ordinary unsaved Recipe history commands.
     std::optional<NativeEditSession> InstallTriggerZoneBrick(std::string& error,
@@ -499,7 +529,7 @@ private:
     std::optional<std::filesystem::path> CookOriginalCharacterMode(std::string& error,bool animated_eyelids) const;
     std::optional<NativeEditSession> ConfigureOriginalCatalogMember(std::string_view id,std::optional<std::string_view> family,
         std::string& error,const DescriptorPreflight& prepare,std::optional<std::string_view> height={}) const;
-    enum class MaterialRevisionKind { FaceRoles, OutlineWeights, CorrectivePitch, CameraMorph, BaseColor, HairStyle, GarmentSolver, FacePaintedShadow, ArtistRegion, RampNormalGuide, ReviewedFaceField };
+    enum class MaterialRevisionKind { FaceRoles, OutlineWeights, CorrectivePitch, CameraMorph, BaseColor, HairStyle, GarmentSolver, FacePaintedShadow, ArtistRegion, RampNormalGuide, ReviewedFaceField, EyeOverlayOrder };
     std::optional<NativeEditSession> WriteCharacterMaterialRevision(MaterialRevisionKind kind,
         const std::vector<std::string>& primary,const std::vector<std::string>& secondary,
         std::string& error,const DescriptorPreflight& prepare,
@@ -513,7 +543,8 @@ private:
         const std::optional<std::string>& authored_cage_json=std::nullopt,
         std::optional<JoltFabricMaterial> fabric=std::nullopt,
         std::optional<CharacterFacePaintedShadow> face_paint=std::nullopt,
-        std::optional<RampNormalGuideSetting> ramp_guide=std::nullopt) const;
+        std::optional<RampNormalGuideSetting> ramp_guide=std::nullopt,
+        const EyeOverlayDraft* eye_overlay=nullptr) const;
     std::optional<NativeEditSession> PublishVerifiedDescriptor(const std::string& proposed,
         std::string& error,const DescriptorPreflight& prepare={}) const;
     // Editor-only exact dependency closure from actual Open and the
@@ -524,6 +555,14 @@ private:
     std::optional<NativeEditSession> PublishVerifiedDescriptor(const std::string& proposed,
         std::string& error,const DescriptorPreflight& prepare,NativeProjectFileAccess* gate,
         const std::function<bool(std::string&)>& before_publish,OpenedRevisionSeal* prepared_seal=nullptr) const;
+
+    // Editor-only reviewed descriptor transaction: compare actual opened
+    // and proposed consumed dependencies, permit only explicit added/removed
+    // paths, then re-check both while the publication write slots are held.
+    std::optional<NativeEditSession> PublishReviewedDependencyDescriptor(const std::string& proposed,
+        std::string& error,const DescriptorPreflight& prepare,
+        const std::vector<std::filesystem::path>& allowed_removed,
+        const std::vector<std::filesystem::path>& allowed_added) const;
 
     struct Move
     {

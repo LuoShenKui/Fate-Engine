@@ -569,6 +569,15 @@ target_link_libraries(fate_native_character_bodyfit_test PRIVATE fate_native_pro
 add_test(NAME fate_native_character_bodyfit COMMAND fate_native_character_bodyfit_test)
 
 # Unsigned explicit artist gaze math, separate from runtime animation.
+add_executable(fate_native_edit_eye_overlay_order_test tests/edit_eye_overlay_order_test.cpp)
+target_include_directories(fate_native_edit_eye_overlay_order_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+target_link_libraries(fate_native_edit_eye_overlay_order_test PRIVATE fate_native_authoring)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME fate_native_edit_eye_overlay_order
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_edit_eye_overlay_order_fixture.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_edit_eye_overlay_order_test>")
+    set_tests_properties(fate_native_edit_eye_overlay_order PROPERTIES TIMEOUT 90)
+endif()
 add_executable(fate_native_eye_gaze_preview_test tests/native_eye_gaze_preview_test.cpp)
 target_include_directories(fate_native_eye_gaze_preview_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_eye_gaze_preview_test PRIVATE fate_native_authoring)

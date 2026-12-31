@@ -4,6 +4,7 @@
 #include "native_character_cloth.h"
 #include "native_character_identity.h"
 #include "editor_workspace.h"
+#include "native_npr_overlay_order.h"
 #include "artist_material_region.h"
 #include "editor_imgui_renderer.h"
 #include <imgui_internal.h>
@@ -400,7 +401,7 @@ void EditorWorkspace::AdoptPreparedProject(NativeEditSession next,std::unique_pt
     static_selection_.clear();
     additional_selection_.clear();
     trigger_draft_={};
-    door_id_draft_={};
+    door_id_draft_={};door_audio_draft_={};
     additional_character_draft_={};
     additional_remove_error_.clear();
     additional_support_actor_.clear();
@@ -3660,6 +3661,116 @@ void EditorWorkspace::DrawCharacterBaseColorEditor()
     ImGui::EndPopup();
 }
 
+void EditorWorkspace::DrawCharacterEyeOverlayEditor(bool show_button,bool requested)
+{
+    if(!edit_.HasSource()||!edit_.Project().character||edit_.Project().character_material_sha256.empty())return;
+    const bool blocked=edit_.IsDirty()||drag_.has_value()||export_.Running();
+    ImGui::BeginDisabled(blocked);
+    const bool open=show_button&&ImGui::Button("Edit eye overlay order");
+    ImGui::EndDisabled();
+    if((open||requested)&&!blocked)
+    {
+        eye_overlay_original_=edit_.CurrentCharacterEyeOverlayDraft();
+        eye_overlay_rows_.clear();eye_overlay_error_.clear();
+        for(auto& slot:edit_.CharacterEyeOverlayRows())
+        {
+            EyeOverlayEditorRow row;
+            row.source=std::move(slot);
+            if(row.source.current)
+            {
+                row.enabled=true;
+                const auto& group=row.source.current->group;
+                std::copy_n(group.begin(),std::min(group.size(),row.group.size()-1),row.group.begin());
+                row.rank=row.source.current->rank;
+            }
+            eye_overlay_rows_.push_back(std::move(row));
+        }
+        ImGui::OpenPopup("Eye overlay order");
+    }
+    if(!ImGui::BeginPopupModal("Eye overlay order",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return;
+    ImGui::TextWrapped("Primary character only. A ranked group draws back-to-front by rank (0 first). Give at least two eligible material slots the same group and distinct ranks. Ordinary alpha, depth and reveal/stencil are unchanged.");
+    ImGui::Text("Bound runtime asset: %.12s",eye_overlay_original_.asset_sha256.c_str());
+    ImGui::TextUnformatted(eye_overlay_original_.ranked.empty()?"Current: ordinary v1":"Current: explicit v2");
+    ImGui::BeginChild("Eye material rows",ImVec2(600.F,390.F),true);
+    for(std::size_t i=0;i<eye_overlay_rows_.size();++i)
+    {
+        auto& row=eye_overlay_rows_[i];
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::Text("%s (%s / %s)",row.source.slot.c_str(),row.source.semantic.c_str(),row.source.region.c_str());
+        if(!row.source.owner)ImGui::TextWrapped("%s",row.source.eligibility.c_str());
+        else
+        {
+            ImGui::TextDisabled("One primitive, indexed UV0, eligible textured alpha blend");
+            ImGui::Checkbox("Ranked",&row.enabled);ImGui::SameLine();
+            ImGui::BeginDisabled(!row.enabled);
+            ImGui::SetNextItemWidth(220.F);
+            ImGui::InputTextWithHint("Group","Explicit group (e.g. Eye.L)",row.group.data(),row.group.size());
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(80.F);ImGui::InputInt("Rank",&row.rank,0);
+            ImGui::EndDisabled();
+        }
+        ImGui::Separator();ImGui::PopID();
+    }
+    ImGui::EndChild();
+    if(ImGui::Button("Reset draft to saved order"))
+    {
+        for(auto& row:eye_overlay_rows_)
+        {
+            row.enabled=row.source.current.has_value();row.group.fill('\0');row.rank=0;
+            if(row.source.current)
+            {
+                const auto& group=row.source.current->group;
+                std::copy_n(group.begin(),std::min(group.size(),row.group.size()-1),row.group.begin());
+                row.rank=row.source.current->rank;
+            }
+        }
+        eye_overlay_error_.clear();
+    }
+    ImGui::SameLine();
+    if(ImGui::Button("Clear all ranking (draft v1)"))
+    {
+        for(auto& row:eye_overlay_rows_)row.enabled=false;
+        eye_overlay_error_.clear();
+    }
+    auto proposed=eye_overlay_original_;proposed.ranked.clear();
+    for(const auto& row:eye_overlay_rows_)if(row.enabled)
+        proposed.ranked.emplace_back(row.source.slot,CharacterEyeOverlayStack{row.group.data(),row.rank});
+    // Cheap UI shape validation; exact UV, owner and signed disk closure
+    // are independently checked by the API on Apply.
+    std::vector<fate::npr::OverlayDrawOrder> records;
+    bool valid=proposed.asset_sha256==edit_.Project().character_runtime_sha256&&
+        proposed.profile_sha256==edit_.Project().character_material_sha256;
+    for(const auto& [slot,stack]:proposed.ranked)
+    {
+        const auto row=std::ranges::find_if(eye_overlay_rows_,[&](const auto& item){return item.source.slot==slot;});
+        if(row==eye_overlay_rows_.end()||!row->source.owner){valid=false;break;}
+        records.push_back({*row->source.owner,0.F,stack.group,stack.rank});
+    }
+    valid=valid&&fate::npr::OrderActorOverlayDraws(records).has_value();
+    if(!valid)ImGui::TextWrapped("Use the exact open profile, valid group names, at least two owners per group and unique ranks 0–15.");
+    ImGui::TextWrapped("Apply creates an immutable, verified sibling profile and saves the Project link. Cancel/reset affects only this draft. A saved revision is not a scene Undo step; its previous profile remains immutable. To restore ordinary order, clear all ranking and apply a new revision.");
+    ImGui::BeginDisabled(!valid||blocked||proposed==eye_overlay_original_);
+    if(ImGui::Button(proposed.ranked.empty()?"Apply ordinary v1 revision":"Apply explicit v2 revision"))
+    {
+        auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+        auto next=edit_.ConfigureCharacterEyeOverlayDraft(proposed,eye_overlay_error_,
+            [&](const NativeProject& candidate,std::string& error){
+                if(PrepareScene(candidate,*renderer,doors))return true;
+                error="The viewport could not load the eye overlay revision; Project unchanged.";return false;
+            });
+        if(next)
+        {
+            AdoptPreparedProject(std::move(*next),std::move(renderer),std::move(doors));
+            status_="Saved explicit eye overlay material revision; previous profile and character asset unchanged.";
+            ImGui::CloseCurrentPopup();ImGui::EndDisabled();ImGui::EndPopup();return;
+        }
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();if(ImGui::Button("Cancel"))ImGui::CloseCurrentPopup();
+    if(!eye_overlay_error_.empty())ImGui::TextWrapped("%s",eye_overlay_error_.c_str());
+    ImGui::EndPopup();
+}
+
 void EditorWorkspace::DrawCharacterRampNormalGuideEditor()
 {
     if(!edit_.HasSource()||!edit_.Project().character||edit_.Project().character_material_sha256.empty())return;
@@ -5153,6 +5264,46 @@ void EditorWorkspace::DrawDoorIdentityInspector(std::size_t step)
     if(ImGui::Button("Revert Door ID"))reset();
 }
 
+void EditorWorkspace::DrawDoorAudioInspector(std::size_t step)
+{
+    const auto& id=edit_.Project().bricks[step].door_instance_id;
+    const auto committed=edit_.SelectedDoorAudioBinding();
+    auto& draft=door_audio_draft_;
+    const auto reset=[&]{
+        draft={};draft.step=step;draft.door_id=id;draft.committed=committed;
+        if(committed&&committed->manifest.size()<draft.value.size())
+            std::copy(committed->manifest.begin(),committed->manifest.end(),draft.value.begin());
+    };
+    if(draft.step!=step||draft.door_id!=id||draft.committed!=committed)reset();
+    ImGui::SeparatorText("Door audio");
+    if(committed){
+        ImGui::TextWrapped("Bound AudioAsset: %s",committed->manifest.c_str());
+        ImGui::TextWrapped("SHA-256: %s",committed->sha256.c_str());
+    }else ImGui::TextUnformatted("Built-in open/close cue");
+    ImGui::TextWrapped("Explicit Project-relative manifest. Apply validates the exact reviewed bytes; no sound is played.");
+    if(id.empty()){ImGui::TextDisabled("Assign a stable Door ID to bind an AudioAsset.");return;}
+    ImGui::InputText("Door audio manifest",draft.value.data(),draft.value.size());
+    if(ImGui::Button("Apply Door audio"))
+    {
+        std::string error;
+        if(edit_.SetSelectedDoorAudio(std::string(draft.value.data()),error)){
+            draft={};status_="Door audio applied. Use Undo or Save.";return;
+        }
+        status_=std::move(error);
+    }
+    ImGui::BeginDisabled(!committed);
+    if(ImGui::Button("Clear Door audio"))
+    {
+        std::string error;
+        if(edit_.SetSelectedDoorAudio(std::nullopt,error)){
+            draft={};status_="Door uses built-in cue. Use Undo or Save.";
+        }else status_=std::move(error);
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if(ImGui::Button("Revert Door audio draft"))reset();
+}
+
 void EditorWorkspace::DrawInspector()
 {
     if (!inspector_open_ || !edit_.HasSource()) return;
@@ -5482,6 +5633,7 @@ void EditorWorkspace::DrawInspector()
             if (const auto step=edit_.SelectedStep();step&&*step<project.bricks.size()&&project.bricks[*step].locked)
             {
                 DrawDoorIdentityInspector(*step);
+                DrawDoorAudioInspector(*step);
                 ImGui::TextDisabled("Door: use the scene's transform controls.");
                 if(!status_.empty())ImGui::TextWrapped("%s",status_.c_str());
             }
@@ -5764,7 +5916,7 @@ void EditorWorkspace::Draw()
 {
     export_.Poll(export_status_);
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},inspect_cooked_asset{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -5815,6 +5967,8 @@ void EditorWorkspace::Draw()
                 can_switch&&!project.empty_scene&&project.character&&project.additional_actors.empty());
             menu.replace_primary_model=ImGui::MenuItem("Replace Reviewed Primary Model...",nullptr,false,
                 can_switch&&!project.empty_scene&&project.character);
+            menu.edit_eye_overlay=ImGui::MenuItem("Edit Eye Overlay Order...",nullptr,false,
+                can_switch&&!project.empty_scene&&project.character&&!project.character_material_sha256.empty());
             ImGui::EndMenu();
         }
         ImGui::EndMainMenuBar();
@@ -5890,6 +6044,8 @@ void EditorWorkspace::Draw()
         {
             if(!use_menu)toolbar_next(170.F);
             DrawPrimaryCharacterRevision(!use_menu,menu.replace_primary_model);
+            if(!use_menu)toolbar_next(180.F);
+            DrawCharacterEyeOverlayEditor(!use_menu,menu.edit_eye_overlay);
         }
         const auto& project = edit_.Project();
         if (rendered_geometry_revision_!=edit_.GeometryRevision())

@@ -2,6 +2,7 @@
 #include <map>
 #include <set>
 #include "native_edit_session.h"
+#include "native_eye_overlay_profile.h"
 #include "native_character_identity.h"
 #include "native_original_character_cook.h"
 #include "artist_material_region.h"
@@ -319,6 +320,59 @@ std::string ReadBoundedPeerJson(const fs::path& file,std::uintmax_t limit)
         throw std::runtime_error("Scene character metadata changed while reading.");
     return bytes;
 }
+// Observe only actual consumed candidate AudioAsset bytes. Other Recipe
+// dependencies retain their existing save rules (some legacy files are
+// outside the descriptor's directory).
+struct DoorAudioRecipeSeal final:NativeProjectFileAccess
+{
+    fs::path root;
+    std::set<fs::path> manifests;
+    std::map<fs::path,std::uintmax_t> expected;
+    std::map<fs::path,std::pair<std::string,std::uintmax_t>> consumed;
+    DoorAudioRecipeSeal(const fs::path& project,const nlohmann::ordered_json& recipe)
+        :root(fs::canonical(project.parent_path()))
+    {
+        for(const auto& step:recipe.at("steps"))
+        {
+            if(!step.contains("slot_bindings")||!step.at("slot_bindings").is_object()||
+                !step.at("slot_bindings").contains("audio.open_close"))continue;
+            const auto path=RequirePortablePeerFile(root,root,PeerJsonPath(
+                step.at("slot_bindings").at("audio.open_close").at("asset_manifest").get<std::string>()),"Door audio manifest");
+            manifests.insert(path);expected.emplace(path,1024U*1024U);
+        }
+    }
+    void BeforeRead(const fs::path&) override {}
+    void AfterRead(const fs::path& file,std::string_view bytes) override
+    {
+        const auto path=fs::absolute(file).lexically_normal();
+        const auto found=expected.find(path);if(found==expected.end())return;
+        if(bytes.empty()||bytes.size()>found->second)throw std::runtime_error("Door audio dependency exceeds save review budget.");
+        const auto stamp=std::pair{picosha2::hash256_hex_string(bytes.begin(),bytes.end()),std::uintmax_t(bytes.size())};
+        const auto [it,added]=consumed.emplace(path,stamp);
+        if(!added&&it->second!=stamp)throw std::runtime_error("Door audio dependency changed during validation.");
+        if(manifests.contains(path))
+        {
+            // The ordinary signed loader still validates the entire manifest
+            // and WAV. This extraction only identifies the actual read to seal.
+            const auto manifest=nlohmann::ordered_json::parse(bytes);
+            const auto payload=RequirePortablePeerFile(root,path.parent_path(),PeerJsonPath(
+                manifest.at("runtime").at("entry").get<std::string>()),"Door audio WAV");
+            expected.emplace(payload,NativeDoorAudioCue::max_bytes);
+        }
+    }
+    void Check()const
+    {
+        if(consumed.size()!=expected.size())throw std::runtime_error("Door audio save did not consume the complete dependency closure.");
+        for(const auto& [path,stamp]:consumed)
+        {
+            const auto local=RequirePortablePeerFile(root,root,path.lexically_relative(root),"Door audio dependency");
+            const auto bytes=ReadBoundedPeerJson(local,stamp.second);
+            if(bytes.size()!=stamp.second||picosha2::hash256_hex_string(bytes.begin(),bytes.end())!=stamp.first)
+                throw std::runtime_error("Door audio dependency changed before Save; reopen and re-review.");
+        }
+    }
+};
+
 struct PeerFileSeal
 {
     fs::path path;
@@ -1074,6 +1128,69 @@ std::optional<NativeEditSession> NativeEditSession::BindCharacterMaterialProfile
     }
 }
 
+std::vector<NativeEditSession::EyeOverlayRow> NativeEditSession::CharacterEyeOverlayRows() const
+{
+    std::vector<EyeOverlayRow> rows;
+    if(!project_.character)return rows;
+    const auto& actor=*project_.character;
+    for(std::size_t i=0;i<actor.materials.size();++i)
+    {
+        const auto& m=actor.materials[i];
+        std::string why;
+        const auto owner=fate::npr::EyeOverlayPrimitiveOwner(actor,i,why);
+        rows.push_back({m.name,m.semantic,m.region,std::move(why),owner,m.eye_overlay_stack});
+    }
+    return rows;
+}
+
+NativeEditSession::EyeOverlayDraft NativeEditSession::CurrentCharacterEyeOverlayDraft() const
+{
+    EyeOverlayDraft draft{project_.character_runtime_sha256,project_.character_material_sha256,{}};
+    if(project_.character)for(const auto& m:project_.character->materials)
+        if(m.eye_overlay_stack)draft.ranked.emplace_back(m.name,*m.eye_overlay_stack);
+    return draft;
+}
+
+bool NativeEditSession::ValidateCharacterEyeOverlayDraft(const EyeOverlayDraft& draft,std::string& error) const
+{
+    error.clear();
+    const auto reject=[&](std::string why){error=std::move(why);return false;};
+    if(!source_||!opened_revision_seal_||!project_.character||IsDirty()||draft.asset_sha256.empty()||draft.profile_sha256.empty()||
+        draft.asset_sha256!=project_.character_runtime_sha256||draft.profile_sha256!=project_.character_material_sha256)
+        return reject("Reopen the exact saved local character and verified material profile to establish a complete dependency seal; reload stale drafts.");
+    const auto& actor=*project_.character;
+    if(draft.ranked.empty())return true;
+    if(actor.materials.size()>fate::npr::MaxOverlayDraws||actor.primitives.size()>fate::npr::MaxOverlayDraws||
+        draft.ranked.size()>actor.materials.size())
+        return reject("Eye overlay draft exceeds the material/draw budget.");
+    std::set<std::string_view> names,selected;
+    for(const auto& m:actor.materials)
+        if(m.name.empty()||!names.insert(m.name).second)return reject("Eye overlay requires unique named material slots.");
+    std::vector<fate::npr::OverlayDrawOrder> records;
+    for(const auto& [slot,stack]:draft.ranked)
+    {
+        const auto m=std::ranges::find(actor.materials,slot,&CharacterMaterial::name);
+        if(m==actor.materials.end()||!selected.insert(slot).second)return reject("Unknown or repeated eye overlay material slot: "+slot);
+        if(!fate::npr::ValidOverlayGroup(stack.group)||stack.rank<0||stack.rank>fate::npr::MaxOverlayRank)
+            return reject("Invalid eye overlay group or rank: "+slot);
+        const auto owner=fate::npr::EyeOverlayPrimitiveOwner(actor,static_cast<std::size_t>(m-actor.materials.begin()),error);
+        if(!owner)return false;
+        records.push_back({*owner,0.F,stack.group,stack.rank});
+    }
+    if(!fate::npr::OrderActorOverlayDraws(records))
+        return reject("Each eye overlay group requires at least two material owners and unique ranks.");
+    return true;
+}
+
+std::optional<NativeEditSession> NativeEditSession::ConfigureCharacterEyeOverlayDraft(
+    const EyeOverlayDraft& draft,std::string& error,const DescriptorPreflight& prepare) const
+{
+    if(!prepare){error="Eye overlay revision requires actual renderer preflight.";return std::nullopt;}
+    if(!ValidateCharacterEyeOverlayDraft(draft,error))return std::nullopt;
+    return WriteCharacterMaterialRevision(MaterialRevisionKind::EyeOverlayOrder,{},{},error,prepare,
+        {},{},{},{},{},{},{},{},{},{},{},&draft);
+}
+
 std::optional<NativeEditSession> NativeEditSession::ConfigureCharacterFaceLayers(
     const FaceLayerSelection& selection,std::string& error,const DescriptorPreflight& prepare) const
 {
@@ -1330,7 +1447,7 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
     std::optional<HairBandStyle> hair,std::optional<bool> physical_garment,std::optional<float> max_garment_excursion,
     const std::optional<std::vector<std::string>>& waist_nodes,const std::optional<std::string>& authored_cage_json,
     std::optional<JoltFabricMaterial> fabric,std::optional<CharacterFacePaintedShadow> face_paint,
-    std::optional<RampNormalGuideSetting> ramp_guide) const
+    std::optional<RampNormalGuideSetting> ramp_guide,const EyeOverlayDraft* eye_overlay) const
 {
     try
     {
@@ -1343,9 +1460,10 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
         const bool artist_region=kind==MaterialRevisionKind::ArtistRegion;
         const bool ramp_normal_guide=kind==MaterialRevisionKind::RampNormalGuide;
         const bool reviewed_face_field=kind==MaterialRevisionKind::ReviewedFaceField;
-        if(ramp_normal_guide&&(ReadNativeSourceFile(source_->project_path)!=source_->project_bytes||
+        const bool overlay_order=kind==MaterialRevisionKind::EyeOverlayOrder;
+        if((ramp_normal_guide||overlay_order)&&(ReadNativeSourceFile(source_->project_path)!=source_->project_bytes||
             ReadNativeSourceFile(source_->recipe_path)!=source_->recipe_bytes))
-            throw std::runtime_error("Project or Recipe changed on disk; reopen before editing the ramp normal guide.");
+            throw std::runtime_error("Project or Recipe changed on disk; reopen before editing the material profile.");
         const bool hair_style=kind==MaterialRevisionKind::HairStyle;
         const bool garment_solver=kind==MaterialRevisionKind::GarmentSolver;
         const bool painted_shadow=kind==MaterialRevisionKind::FacePaintedShadow;
@@ -1600,6 +1718,35 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
             }
             else field.erase("painted_shadow");
         }
+        else if (overlay_order)
+        {
+            if(!eye_overlay||!prepare||!ValidateCharacterEyeOverlayDraft(*eye_overlay,error))
+                throw std::runtime_error(error.empty()?"Eye overlay revision requires a validated complete draft.":error);
+            // A v1 no-op must not normalize or migrate an ordinary profile.
+            const auto old=fate::npr::ParseCharacterMaterialProfile(before,project_.character_runtime_sha256);
+            if(eye_overlay->ranked.empty()&&old.at("version")==1)
+                throw std::runtime_error("The character already uses ordinary alpha ordering.");
+            if(old.at("version")==1&&old.contains("asset_sha256"))
+                throw std::runtime_error("Legacy profile already contains asset_sha256; explicit migration requires a reviewed profile.");
+            for(auto& entry:slots)entry.erase("eye_overlay_stack");
+            if(eye_overlay->ranked.empty())
+            {
+                profile["version"]=1;
+                profile.erase("asset_sha256");
+            }
+            else
+            {
+                profile["version"]=2;
+                profile["asset_sha256"]=eye_overlay->asset_sha256;
+                for(const auto& [slot,stack]:eye_overlay->ranked)
+                {
+                    if(!slots.contains(slot))throw std::runtime_error("Eye overlay slot is absent from the signed profile: "+slot);
+                    slots.at(slot)["eye_overlay_stack"]={{"group",stack.group},{"rank",stack.rank}};
+                }
+            }
+            // Never silently discard legacy notes/unknown keys on migration.
+            (void)fate::npr::ParseCharacterMaterialProfile(profile.dump(),eye_overlay->asset_sha256);
+        }
         else if (ramp_normal_guide)
         {
             const auto& slot=primary.at(0);
@@ -1691,6 +1838,7 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
                     base_color ? "The character already uses this base color override." :
                     artist_region ? "The character already uses this artist region." :
                     ramp_normal_guide ? "The character already uses this ramp normal guide." :
+                    overlay_order ? "The character already uses this eye overlay order." :
                     reviewed_face_field ? "The character already uses this reviewed face field." :
                     painted_shadow ? "The character already uses this painted face shadow." :
                     hair_style ? "The character already uses this hair style." :
@@ -1701,7 +1849,7 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
         const auto next_hash=digest(next_bytes);
         // Keep authored relative image references anchored to the source's
         // directory, never move/overwrite the old profile or any image file.
-        const auto destination=profile_path.parent_path()/((roles ? "face-roles-" : outlines ? "outline-weights-" : camera_morph ? "camera-morph-" : base_color ? "base-color-" : artist_region ? "artist-region-" : ramp_normal_guide ? "ramp-normal-guide-" : reviewed_face_field ? "artist-face-field-" : painted_shadow ? "face-paint-" : hair_style ? "hair-style-" : garment_solver ? "garment-solver-" : "corrective-pitch-")+next_hash+".json");
+        const auto destination=profile_path.parent_path()/((roles ? "face-roles-" : outlines ? "outline-weights-" : camera_morph ? "camera-morph-" : base_color ? "base-color-" : artist_region ? "artist-region-" : ramp_normal_guide ? "ramp-normal-guide-" : overlay_order ? "eye-overlay-order-" : reviewed_face_field ? "artist-face-field-" : painted_shadow ? "face-paint-" : hair_style ? "hair-style-" : garment_solver ? "garment-solver-" : "corrective-pitch-")+next_hash+".json");
         const auto next_relative=destination.lexically_relative(root).generic_u8string();
         link["path"]=std::string(next_relative.begin(),next_relative.end());
         link["sha256"]=next_hash;
@@ -1709,9 +1857,20 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
         struct Rollback
         {
             fs::path path;
+            // An externally changed candidate is no longer our immutable
+            // revision. Keep it for diagnosis instead of deleting it.
+            std::optional<std::string> owned_bytes;
             bool rollback=false;
-            ~Rollback() { if (rollback) {std::error_code ignored;fs::remove(path,ignored);} }
-        } generated{destination};
+            ~Rollback()
+            {
+                if(!rollback)return;
+                if(owned_bytes)try {
+                    if(!fs::is_regular_file(fs::symlink_status(path))||
+                        fs::file_size(path)!=owned_bytes->size()||ReadNativeSourceFile(path)!=*owned_bytes)return;
+                }catch(...){return;}
+                std::error_code ignored;fs::remove(path,ignored);
+            }
+        } generated{destination,overlay_order?std::optional<std::string>{next_bytes}:std::nullopt};
         if (fs::symlink_status(destination).type()!=fs::file_type::not_found)
         {
             if (read_profile(destination)!=next_bytes)
@@ -1726,7 +1885,7 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
             fs::rename(profile_slot.Pending(),destination);
             generated.rollback=true;
         }
-        auto next=PublishVerifiedDescriptor(doc.dump(2)+'\n',error,
+        const DescriptorPreflight candidate_preflight=
             [&](const NativeProject& candidate,std::string& diagnostic) {
                 if (!candidate.character || candidate.character_runtime_sha256!=project_.character_runtime_sha256 ||
                     candidate.character_material_sha256!=next_hash ||
@@ -1736,7 +1895,11 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
                     return false;
                 }
                 return !prepare || prepare(candidate,diagnostic);
-            });
+            };
+        const auto proposed=doc.dump(2)+'\n';
+        auto next=overlay_order?
+            PublishReviewedDependencyDescriptor(proposed,error,candidate_preflight,{profile_path},{destination}):
+            PublishVerifiedDescriptor(proposed,error,candidate_preflight);
         if (next) generated.rollback=false;
         return next;
     }
@@ -4012,6 +4175,70 @@ bool NativeEditSession::SetSelectedDoorInstanceId(std::string id,std::string& er
     catch(const std::exception& ex){error=ex.what();return false;}
 }
 
+std::optional<NativeEditSession::DoorAudioBinding> NativeEditSession::SelectedDoorAudioBinding() const
+{
+    if(!selected_||*selected_>=project_.bricks.size()||*selected_>=step_templates_.size()||
+        !project_.bricks[*selected_].door_audio)return std::nullopt;
+    const auto entry=nlohmann::ordered_json::parse(step_templates_[*selected_].json);
+    const auto& slot=entry.at("slot_bindings").at("audio.open_close");
+    return DoorAudioBinding{slot.at("asset_manifest").get<std::string>(),slot.at("sha256").get<std::string>()};
+}
+
+bool NativeEditSession::SetSelectedDoorAudio(std::optional<std::string> manifest,std::string& error)
+{
+    if(!source_||!selected_||*selected_>=project_.bricks.size()||step_templates_.size()!=project_.bricks.size()||
+        !project_.bricks[*selected_].locked||project_.bricks[*selected_].id!="fate.door.basic"||
+        project_.bricks[*selected_].door_instance_id.empty())
+    {error="Select a Door Brick with an explicit stable ID first.";return false;}
+    const auto step=*selected_;const auto& original=project_.bricks[step];
+    auto next=step_templates_;
+    try
+    {
+        auto entry=nlohmann::ordered_json::parse(next[step].json);
+        if(manifest)
+        {
+            if(manifest->empty()||manifest->size()>1023||!manifest->ends_with(".asset.json")||
+                manifest->find("//")!=std::string::npos)
+                throw std::runtime_error("Choose a portable Project-relative AudioAsset .asset.json file.");
+            const auto reference=PeerJsonPath(*manifest);
+            for(const auto& part:reference)
+                if(part.empty()||part=="."||part=="..")throw std::runtime_error("Choose a portable Project-relative AudioAsset .asset.json file.");
+            const auto root=fs::canonical(source_->project_path.parent_path());
+            const auto file=RequirePortablePeerFile(root,root,reference,"Door audio manifest");
+            const auto bytes=ReadBoundedPeerJson(file,1024U*1024U);
+            const auto sha=picosha2::hash256_hex_string(bytes.begin(),bytes.end());
+            if(SelectedDoorAudioBinding()==DoorAudioBinding{*manifest,sha})
+                throw std::runtime_error("Door audio binding is unchanged.");
+            if(entry.contains("slot_bindings"))
+            {
+                const auto& slots=entry.at("slot_bindings");
+                if(!slots.is_object()||(!slots.empty()&&
+                    (slots.size()!=1||!slots.contains("audio.open_close"))))
+                    throw std::runtime_error("Door has unsupported legacy slot bindings; no automatic migration.");
+            }
+            entry["slot_bindings"]["audio.open_close"]={{"version",1},{"asset_manifest",*manifest},{"sha256",sha}};
+        }
+        else
+        {
+            if(!SelectedDoorAudioBinding())throw std::runtime_error("Door already uses the built-in cue.");
+            auto& slots=entry.at("slot_bindings");
+            slots.erase("audio.open_close");
+            if(slots.empty())entry.erase("slot_bindings");
+        }
+        next[step].json=entry.dump();
+        std::vector<std::array<float,3>> positions;
+        for(const auto& b:project_.bricks)positions.push_back(b.position);
+        auto candidate=ValidateBrickSteps(next,positions,error);
+        if(!candidate||candidate->bricks.size()!=next.size()||
+            candidate->bricks[step].door_instance_id!=original.door_instance_id||
+            candidate->bricks[step].door_audio.has_value()!=manifest.has_value())return false;
+        BrickEdit change{step,original,candidate->bricks[step],step_templates_[step],std::move(next[step])};
+        project_.bricks[step]=change.after;step_templates_[step]=change.after_template;
+        undo_.push_back(std::move(change));redo_.clear();return true;
+    }
+    catch(const std::exception& ex){error=ex.what();return false;}
+}
+
 bool NativeEditSession::AddTriggerZone(const NativeTriggerZone& zone,const std::array<float,3>& position,std::string& error)
 {
     if(step_templates_.size()!=project_.bricks.size()){error="Recipe history out of sync.";return false;}
@@ -4296,7 +4523,7 @@ bool NativeEditSession::RemoveStaticInstance(std::string_view id,std::string& er
     catch (const std::exception& ex) { error=ex.what(); return false; }
 }
 
-bool NativeEditSession::Save(std::string& error)
+bool NativeEditSession::Save(std::string& error,const std::function<void()>& before_audio_publish)
 {
     try
     {
@@ -4437,15 +4664,18 @@ bool NativeEditSession::Save(std::string& error)
             source_->recipe_path.filename();
         DescriptorWriteSlot slot(destination);
         std::optional<OpenedRevisionSeal> reviewed_static_seal;
+        const bool has_audio=std::ranges::any_of(project_.bricks,[](const auto& b){return b.door_audio.has_value();});
+        std::optional<DoorAudioRecipeSeal> audio_seal;
         if(HasReviewedStaticHistory()){
             VerifyReviewedStaticHistory();reviewed_static_seal.emplace();
             auto candidate=ValidateReviewedStaticRecipe(bytes,error,*reviewed_static_seal);
             if(!candidate)return false;
             if(candidate->static_instances!=saved_static_instances||candidate->scene_runtime_sha256!=project_.scene_runtime_sha256)throw std::runtime_error("Reviewed static candidate changed before saving.");
         }
-        if (!reviewed_static_seal && (step_templates_!=persisted_templates_ || changed_static || changed_spawn || changed_camera || changed_facing || changed_scene_lights || changed_scene_shadows || changed_scene_wind))
+        if (!reviewed_static_seal && (has_audio || step_templates_!=persisted_templates_ || changed_static || changed_spawn || changed_camera || changed_facing || changed_scene_lights || changed_scene_shadows || changed_scene_wind))
         {
-            auto candidate=ValidateNativeProjectRecipe(*source_,bytes,error);
+            if(has_audio)audio_seal.emplace(source_->project_path,recipe);
+            auto candidate=ValidateNativeProjectRecipe(*source_,bytes,error,audio_seal?&*audio_seal:nullptr);
             if (!candidate) return false;
             if (candidate->scene_runtime_sha256!=project_.scene_runtime_sha256)
                 throw std::runtime_error("Base environment changed on disk; reload before saving.");
@@ -4463,6 +4693,7 @@ bool NativeEditSession::Save(std::string& error)
             throw std::runtime_error("Could not write complete Recipe staging file");
         }
         fs::permissions(slot.Pending(), file_status.permissions());
+        if(has_audio&&before_audio_publish)before_audio_publish();
         if (ReadNativeSourceFile(source_->project_path) != source_->project_bytes ||
             ReadNativeSourceFile(destination) != source_->recipe_bytes)
         {
@@ -4471,6 +4702,9 @@ bool NativeEditSession::Save(std::string& error)
         // Never truncate the original. This is an atomic replacement on
         // supported local filesystems, not a power-loss durability guarantee.
         if(reviewed_static_seal){VerifyReviewedStaticHistory();VerifyPreparedStaticRecipeSeal(*reviewed_static_seal);}
+        // Final exact candidate audio recheck while the cooperative Recipe
+        // writer slot is held. Not an OS transaction over arbitrary writers.
+        if(audio_seal)audio_seal->Check();
         fs::rename(slot.Pending(), destination);
 
         source_->recipe_bytes.swap(bytes);

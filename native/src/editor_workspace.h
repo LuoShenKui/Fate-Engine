@@ -171,6 +171,15 @@ private:
     };
     DoorIdDraft door_id_draft_;
     void DrawDoorIdentityInspector(std::size_t step);
+    struct DoorAudioDraft
+    {
+        std::optional<std::size_t> step;
+        std::string door_id;
+        std::optional<NativeEditSession::DoorAudioBinding> committed;
+        std::array<char,1024> value{};
+    };
+    DoorAudioDraft door_audio_draft_;
+    void DrawDoorAudioInspector(std::size_t step);
 
     void DrawInspector();
     void ConfigureWorkspaceDock(unsigned int dock);
@@ -284,6 +293,17 @@ private:
     void DrawFaceLayerMaterialEditor();
     void DrawOutlineMaterialEditor();
     void DrawCharacterBaseColorEditor();
+    void DrawCharacterEyeOverlayEditor(bool show_button,bool requested);
+    struct EyeOverlayEditorRow
+    {
+        NativeEditSession::EyeOverlayRow source;
+        bool enabled{};
+        std::array<char,33> group{};
+        int rank{};
+    };
+    std::vector<EyeOverlayEditorRow> eye_overlay_rows_;
+    NativeEditSession::EyeOverlayDraft eye_overlay_original_;
+    std::string eye_overlay_error_;
     void DrawCharacterRampNormalGuideEditor();
     std::string ramp_guide_slot_,ramp_guide_error_;
     bool ramp_guide_enabled_{};

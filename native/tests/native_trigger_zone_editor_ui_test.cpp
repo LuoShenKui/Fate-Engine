@@ -11,7 +11,7 @@
 namespace
 {
 void Require(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
-bool CheckUi(const char* path,const char* root,const char* destination,bool bound)
+bool CheckUi(const char* path,const char* root,const char* destination,bool bound,bool audio)
 {
     std::string error;
     auto edit=NativeEditSession::Open(path,error);
@@ -72,6 +72,42 @@ bool CheckUi(const char* path,const char* root,const char* destination,bool boun
                 return QueueEditorInput(e,1)&&draw()&&draw();
             };
             Require(draw()&&draw()&&draw(),"initial dock");
+            if(audio)
+            {
+                Require(click_item("Scene Hierarchy","Door Brick · step 1")&&draw(),"actual select stable Door");
+                const auto stable=edit->Project().bricks[0].door_instance_id;
+                Require(stable=="primary_door"&&!edit->SelectedDoorAudioBinding(),"initial fallback");
+                const auto type_path=[&]{
+                    if(!click_item("Inspector","Door audio manifest",.25F))return false;
+                    auto* window=ImGui::FindWindowByName("Inspector");
+                    if(!window||ImGui::GetActiveID()!=window->GetID("Door audio manifest"))return false;
+                    SDL_Event text{};text.type=SDL_EVENT_TEXT_INPUT;text.text.windowID=1;text.text.text="door-click.asset.json";
+                    return QueueEditorInput(text,1)&&draw()&&ImGui::GetActiveID()==window->GetID("Door audio manifest");
+                };
+                Require(type_path()&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==old_recipe,"actual typed manifest draft only");
+                Require(click_item("Inspector","Revert Door audio draft")&&draw()&&!edit->IsDirty(),"actual revert draft");
+                Require(type_path()&&click_item("Inspector","Apply Door audio")&&draw()&&edit->IsDirty()&&
+                    edit->SelectedDoorAudioBinding()&&edit->SelectedDoorAudioBinding()->manifest=="door-click.asset.json"&&
+                    edit->Project().bricks[0].door_audio&&ReadNativeSourceFile(recipe)==old_recipe,"actual audio Apply");
+                const auto binding=edit->SelectedDoorAudioBinding();
+                Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&!edit->IsDirty()&&!edit->SelectedDoorAudioBinding(),"actual bind undo");
+                Require(key(SDLK_Y,SDL_SCANCODE_Y,SDL_KMOD_CTRL)&&edit->SelectedDoorAudioBinding()==binding,"actual bind redo");
+                Require(click_item("Inspector","Clear Door audio")&&draw()&&!edit->SelectedDoorAudioBinding()&&!edit->IsDirty(),"actual clear");
+                Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&edit->SelectedDoorAudioBinding()==binding,"actual clear undo");
+                Require(key(SDLK_Y,SDL_SCANCODE_Y,SDL_KMOD_CTRL)&&!edit->SelectedDoorAudioBinding(),"actual clear redo");
+                Require(key(SDLK_Z,SDL_SCANCODE_Z,SDL_KMOD_CTRL)&&edit->SelectedDoorAudioBinding()==binding,"actual undo to bound");
+                Require(key(SDLK_S,SDL_SCANCODE_S,SDL_KMOD_CTRL)&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)!=old_recipe&&
+                    ReadNativeSourceFile(lock)==old_lock&&ReadNativeSourceFile(path)==old_project,"actual audio Save only recipe");
+                auto cold=NativeEditSession::Open(path,error);
+                Require(cold&&cold->SelectStep(0)&&cold->SelectedDoorAudioBinding()==binding&&cold->Project().bricks[0].door_audio,"cold exact UI binding");
+                EditorExport job;std::string status;
+                Require(job.Start(*cold,std::filesystem::u8path(root),std::filesystem::u8path(destination),status),"actual audio player export start");
+                const auto deadline=SDL_GetTicks()+45000;
+                while(job.Running()&&SDL_GetTicks()<deadline){SDL_Delay(5);job.Poll(status);}
+                Require(!job.Running()&&status=="Verified standalone bundle exported.","actual audio EditorExport");
+                bgfx::resetView(4);
+            }
+            else {
             Require(click_item("Scene Hierarchy","Install TriggerZone Brick")&&draw(),"actual install click");
             Require(ReadNativeSourceFile(path)!=old_project&&ReadNativeSourceFile(lock)==old_lock&&
                 ReadNativeSourceFile(recipe)==old_recipe&&!edit->IsDirty(),"installed exact lock revision only");
@@ -154,9 +190,11 @@ bool CheckUi(const char* path,const char* root,const char* destination,bool boun
             if(job.Running()||status!="Verified standalone bundle exported.")std::cerr<<status<<'\n';
             Require(!job.Running()&&status=="Verified standalone bundle exported.","actual EditorExport");
             bgfx::resetView(4);
+            }
         }
         ImGui::DestroyContext();
-        std::cout<<"Actual SDL/ImGui install, add draft, typed ID/center/extents, wireframe, Apply, toggle, Undo/Redo, remove, Save, cold reopen and EditorExport PASS\n";
+        if(audio)std::cout<<"Actual SDL Door audio draft/Apply/Clear/Undo/Redo/Save, cold exact binding and EditorExport PASS\n";
+        else std::cout<<"Actual SDL/ImGui install, add draft, typed ID/center/extents, wireframe, Apply, toggle, Undo/Redo, remove, Save, cold reopen and EditorExport PASS\n";
         return true;
     }
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';ImGui::DestroyContext();return false;}
@@ -169,7 +207,7 @@ int main(int argc,char** argv)
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
     if(!bgfx::init(init))return 2;
     bool ok=false;
-    try{ok=CheckUi(argv[1],argv[2],argv[3],argc==5&&std::string_view(argv[4])=="--actions");}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
+    try{ok=CheckUi(argv[1],argv[2],argv[3],argc==5&&std::string_view(argv[4])=="--actions",argc==5&&std::string_view(argv[4])=="--audio");}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();
     return ok?0:3;
 }
