@@ -1,0 +1,668 @@
+{
+  "actual_build_jobs": 2,
+  "actual_ctest_jobs": 1,
+  "actual_fixture_keys": [
+    "ASSET_INSPECTION_CANDIDATE",
+    "ASSET_INSPECTION_PROJECT"
+  ],
+  "actual_membership_exact": true,
+  "archive_old_verified_final": true,
+  "archive_old_verified_postbuild": true,
+  "artifact_sha256": {
+    "_deps/bgfx_cmake-build/cmake/bgfx/shaderc": "bba91cee93e6ca3bc3bb33648d859d604f46bd66688416c90a1593419b0938cb",
+    "fate_native_actor_frame_inputs_test": "a38731acbf3de2b96c266644db24e5c86e0c30c63ff47687eef568422daf627f",
+    "fate_native_actor_motion_registry_test": "c0d26cad251dc5d34b93ce42c0584f6469b155d76470107a9250b7354c11d97f",
+    "fate_native_asset_inspection_test": "b5e530ae0301eda3ae95f006896496028c5b5f889b1540cebad48a2321744ee1",
+    "fate_native_asset_inspection_ui_test": "c2d8f177f6d9abd3678510a10dc7994db3a83f199f08620987ae212a4a845eca",
+    "fate_native_asset_readiness_test": "2b368c9b0f9750977854587eca2d99b985657e4b4ece2cf09595c48bbbb5533c",
+    "fate_native_character_pair_physics_test": "43d465d4c9d32b53be985bca8c2631e5bcbc6cce50352d55f988320af52ec161",
+    "fate_native_character_ramp_guide_test": "d4c140ea35709412c919462432da287ca0bc8b1462df53bd4b4ecc6c74c42101",
+    "fate_native_door_audio_test": "d5697f0c17cb5be829f2d589ba92b346f79b708789b83457c342b01e18740a04",
+    "fate_native_edit_eye_overlay_order_test": "db1fdfc1d2842079d46ab880634b1e1512308071880d0947a96554da2068094d",
+    "fate_native_editor_export_test": "a581fe79ac6cb3ba47cfcc905fb38929e66c3f74ce6d77f33bc6f0356cc08c52",
+    "fate_native_editor_save_test": "311e5dded28c6ef6711541c799650db8ec0471db99c4a168f77ac7799e5c85e8",
+    "fate_native_eye_gaze_preview_test": "64daa00575de565fe1b38235d82ace666b5f1dd42650865f59dd47cd1335dd53",
+    "fate_native_eye_overlay_order_render_test": "533b17e7ec18ca040f9e46fec226eb90d362fa89db9d028dbe475c6db4ba071d",
+    "fate_native_eye_overlay_order_ui_test": "f8557f03603d8cfc794007e6333e46c037030ca678b069b5c3e454a950836a06",
+    "fate_native_eye_overlay_profile_test": "cbe0227fb01afa09ec2515bc95913eb35033ab24e7cba7fc97f71ab1d1df90d3",
+    "fate_native_motion_audition_test": "87ca6f14c0de8eb6d89d307cd61eba51b31581204a5b3c44074f934ebabbc4ca",
+    "fate_native_navigator_owner_test": "a4fb3a81dde9c66166b5e5c3fcb513f3fdcacf85a1a7578f04df1ad7f80c5672",
+    "fate_native_npr_overlay_order_test": "45ed82207cb70ee7eb97ffe60db05ee3f9b8addc483b51de0e05aadeadc2d70e",
+    "fate_native_original_authored_expression_test": "930fa19660f718d3a2701adf362a17bfd72d41c02e2f8423d71dde2b8acfe9cc",
+    "fate_native_peer_expression_integration_test": "438a9078b09d944a3542d8cadbb38c05dd71fe1aa0e03ee70b5b9b5db82bb3c2",
+    "fate_native_player": "2c5dbcb32b2b5e22d24e17db4f46c7f915100dd617f8d7d600f7e5d30d9bd6ff",
+    "fate_native_project_readonly_test": "cc579be87197e1e9713c28afca7b1db536e4614c250abb1541b25553222f43de",
+    "fate_native_render_actor_slots_test": "862ad35c3274175c645950fbe9b94e9555c42a26e699179991ee4830d6f3239b",
+    "fate_native_reserved_expression_camera_test": "3727d4d0b9ded33e19824e67d4dfb8afd50119c063260af682ae549414e4dba8",
+    "fate_native_room": "8c8660e4ea4441d6679a0796e0b1943b88e40b567ddb219f46b5928cd61ff9a4",
+    "fate_native_scene_viewport_test": "4a15f66742d79f62ed847f1eb0c7c2e1264502a58faf4aa55ecbfa57ac16074d",
+    "fate_native_spring_yaw_wrap_test": "749fd8ba1905db5a42f2763aaf9bb57bea4ff903ae9e3a45c13dedd561b289f4",
+    "fate_native_trigger_zone_editor_test": "8093ce98437c3fc168308b01e79cd24805556504856a726cd10477bf4e73ec86",
+    "fate_native_trigger_zone_editor_ui_test": "5a151720ccff5f9281f95b02807da992ea1a0dada9897761166008ad9458e8a6",
+    "fate_native_trigger_zone_test": "ddd0ec204bdc5f7d83bef5e51c4fc6adbd7a57cebc9671fd88e1eef269bbe2ad",
+    "fate_world_kernel": "65a697113e3a93f0ec0ae075f7143161410672f6d08b0a46b2baff706e357320",
+    "stage_native_project.py": "5830282612bafea623d09e5956d42390251fc00dc5e73cba039236cd024c5dd0"
+  },
+  "build_disk_guard_stop": false,
+  "build_exit": 0,
+  "build_free_after": 2253914112,
+  "build_free_before": 2254069760,
+  "build_log_sha256": "6a0ee001126fed7dc58ed1f349f9583dbce8f4f0e96b295804ec15b9a32ea5fc",
+  "build_min_free": 2253893632,
+  "build_tmp_min_free": 261787648,
+  "commit": "5881cb2636023d47ec8470d66daeaffc36b61e95",
+  "configure_receipt_sha256": "887a990d6b2d882a0f771a978be6f650c065051fd61dae7063efea966fd8d944",
+  "ctest_counts": {
+    "failed": 1,
+    "passed": 53
+  },
+  "ctest_disk_guard_stop": false,
+  "ctest_exit": 8,
+  "ctest_free_after": 2253565952,
+  "ctest_free_before": 2253729792,
+  "ctest_junit_sha256": "c1ca9cca323f63f3dbd05cf57bf6c31b223472204345f092fb8408357c919ee0",
+  "ctest_log_sha256": "1d1ef7ca43bb4478a2774ad5b716e45093cbaf2ec2afee8465eeb8a557f0f14f",
+  "ctest_min_free": 2253565952,
+  "ctest_status": {
+    "fate_native_actor_frame_inputs": "passed",
+    "fate_native_actor_motion_registry": "passed",
+    "fate_native_asset_inspection": "passed",
+    "fate_native_asset_readiness": "passed",
+    "fate_native_asset_readiness_original": "passed",
+    "fate_native_character_pair_physics": "passed",
+    "fate_native_character_ramp_guide": "passed",
+    "fate_native_disk_snapshot": "passed",
+    "fate_native_door_audio": "passed",
+    "fate_native_door_audio_asset": "passed",
+    "fate_native_door_audio_editor": "passed",
+    "fate_native_doorless_bundle": "passed",
+    "fate_native_edit_eye_overlay_order": "passed",
+    "fate_native_editor_export": "passed",
+    "fate_native_editor_save": "passed",
+    "fate_native_eye_gaze_preview": "passed",
+    "fate_native_eye_overlay_profile": "passed",
+    "fate_native_glb_import": "passed",
+    "fate_native_motion_audition": "passed",
+    "fate_native_navigator_owner": "passed",
+    "fate_native_npr_overlay_order": "passed",
+    "fate_native_original_authored_expression": "passed",
+    "fate_native_package_closure": "passed",
+    "fate_native_peer_expression_integration": "passed",
+    "fate_native_player_boundary": "passed",
+    "fate_native_player_headless": "passed",
+    "fate_native_player_project": "passed",
+    "fate_native_player_world": "passed",
+    "fate_native_project_load": "passed",
+    "fate_native_project_readonly": "passed",
+    "fate_native_render_actor_slots": "passed",
+    "fate_native_reserved_expression_camera": "passed",
+    "fate_native_runtime_authoring_boundary": "passed",
+    "fate_native_scene_reimport": "passed",
+    "fate_native_spring_yaw_wrap": "passed",
+    "fate_native_static_placement_bundle": "passed",
+    "fate_native_trigger_zone_compose": "passed",
+    "fate_native_trigger_zone_editor": "passed",
+    "fate_native_vulkan_asset_inspection_ui": "passed",
+    "fate_native_vulkan_cooked_scene_bundle": "passed",
+    "fate_native_vulkan_door_audio_asset": "passed",
+    "fate_native_vulkan_door_audio_editor": "passed",
+    "fate_native_vulkan_door_feedback": "passed",
+    "fate_native_vulkan_doorless_bundle": "passed",
+    "fate_native_vulkan_eye_overlay_order": "passed",
+    "fate_native_vulkan_eye_overlay_order_ui": "failed",
+    "fate_native_vulkan_offscreen": "passed",
+    "fate_native_vulkan_scene_viewport": "passed",
+    "fate_native_vulkan_trigger_door_action_ui": "passed",
+    "fate_native_vulkan_trigger_door_actions": "passed",
+    "fate_native_vulkan_trigger_zone_compose": "passed",
+    "fate_native_vulkan_trigger_zone_editor": "passed",
+    "fate_native_vulkan_two_doors": "passed",
+    "fate_native_world_kernel": "passed"
+  },
+  "ctest_tmp_min_free": 301293568,
+  "ctest_total_real_seconds": 92.94,
+  "ctest_verbose_sha256": "cf06dd964e247161c774e4058f05953a2da18510dd9db90a51577af0c410e66e",
+  "explicit_optional_direct_deferred": [
+    "separate Rust tests and soak"
+  ],
+  "failure_summary": {
+    "fate_native_vulkan_eye_overlay_order_ui": "actual SDL draft-row values assertion; current active InputInt display differs from proposed state; exit3. Targeted and full each fail."
+  },
+  "fixture_count": 2,
+  "fixture_lock_sha256": {
+    "repo/native/dependencies.lock.json": "9d5346a9a13a6e00b2a2765039ee0b8fb07cf7d3fc6c1af247fac8d95fc6b8b1",
+    "repo/runtime/door_core/Cargo.lock": "aa1aae718f065b0ce9459ec1ca1e3c61649f30ab7fbb948523fd116bc5bf0643",
+    "repo/tools/cloud-bootstrap/debian-packages.sha256": "2eff413db2237e4c85b09c2093924a02cb7b1a951186a8c3b296a0627011e330",
+    "tools/activate.sh": "4c6cea7b21749ca42be864971df036e5e247c199d432de0f0f46b18bb4ee9b72"
+  },
+  "fixtures_unchanged_final": true,
+  "fixtures_unchanged_postbuild": true,
+  "floor_bytes": 2147483648,
+  "groups": [
+    "asset-inspection",
+    "asset-readiness",
+    "core-player",
+    "door-audio",
+    "door-audio-compat",
+    "door-audio-editor",
+    "eye-gaze-preview",
+    "eye-overlay-editor",
+    "eye-overlay-v2",
+    "motion-audition",
+    "npr-overlay-order",
+    "trigger-door-actions",
+    "trigger-editor",
+    "trigger-world"
+  ],
+  "missing_actual_tests": [],
+  "new_artifacts_verified_final": true,
+  "ninja_dryrun_sha256": "7b7539bb6d6c5ada3e9b1115939738e1ece4d56ad52841d0083e332f7bf5ebd3",
+  "old_receipt_sha256": "2634d35b63984f73750c10b002622e92e40b7d8ad7c5b91833b2e64ff350060b",
+  "outcome": "selected-ctest-failed-or-incomplete",
+  "output_scope": "Actual focused Linux software Vulkan build/test, not full CTest suite, art acceptance, physical device, or shipping hardware qualification.",
+  "phase_runner_executed_sha256": "332bbfa3f07924bf65a99d9e89d992c1767e1285cea66d9be4bed1763c75ae2e",
+  "player_symbol_boundary": "passed",
+  "prior_failed_376_receipt_sha256": "f97b90e19224afe92f83bdfec34bff9a98e8d4f3347ca46e389b198b3087589a",
+  "raw_receipt_sha256": "9c7f251425b74516495254d07043f9c65a50683360c9b1c7c81a8807b5bd7d22",
+  "registered_count": 167,
+  "runner_sha256": "0564dc13da564f854b667df0fc9eb6e083bc229aadf633f9c6de4cf6917ed1ff",
+  "selected_ctest_label_counts": {
+    "graphics": 16,
+    "original_creator": 1
+  },
+  "selected_ctests_not_omitted": true,
+  "selected_tests": [
+    "fate_native_actor_frame_inputs",
+    "fate_native_actor_motion_registry",
+    "fate_native_asset_inspection",
+    "fate_native_asset_readiness",
+    "fate_native_asset_readiness_original",
+    "fate_native_character_pair_physics",
+    "fate_native_character_ramp_guide",
+    "fate_native_disk_snapshot",
+    "fate_native_door_audio",
+    "fate_native_door_audio_asset",
+    "fate_native_door_audio_editor",
+    "fate_native_doorless_bundle",
+    "fate_native_edit_eye_overlay_order",
+    "fate_native_editor_export",
+    "fate_native_editor_save",
+    "fate_native_eye_gaze_preview",
+    "fate_native_eye_overlay_profile",
+    "fate_native_glb_import",
+    "fate_native_motion_audition",
+    "fate_native_navigator_owner",
+    "fate_native_npr_overlay_order",
+    "fate_native_original_authored_expression",
+    "fate_native_package_closure",
+    "fate_native_peer_expression_integration",
+    "fate_native_player_boundary",
+    "fate_native_player_headless",
+    "fate_native_player_project",
+    "fate_native_player_world",
+    "fate_native_project_load",
+    "fate_native_project_readonly",
+    "fate_native_render_actor_slots",
+    "fate_native_reserved_expression_camera",
+    "fate_native_runtime_authoring_boundary",
+    "fate_native_scene_reimport",
+    "fate_native_spring_yaw_wrap",
+    "fate_native_static_placement_bundle",
+    "fate_native_trigger_zone_compose",
+    "fate_native_trigger_zone_editor",
+    "fate_native_vulkan_asset_inspection_ui",
+    "fate_native_vulkan_cooked_scene_bundle",
+    "fate_native_vulkan_door_audio_asset",
+    "fate_native_vulkan_door_audio_editor",
+    "fate_native_vulkan_door_feedback",
+    "fate_native_vulkan_doorless_bundle",
+    "fate_native_vulkan_eye_overlay_order",
+    "fate_native_vulkan_eye_overlay_order_ui",
+    "fate_native_vulkan_offscreen",
+    "fate_native_vulkan_scene_viewport",
+    "fate_native_vulkan_trigger_door_action_ui",
+    "fate_native_vulkan_trigger_door_actions",
+    "fate_native_vulkan_trigger_zone_compose",
+    "fate_native_vulkan_trigger_zone_editor",
+    "fate_native_vulkan_two_doors",
+    "fate_native_world_kernel"
+  ],
+  "source_exact_final": true,
+  "source_exact_postbuild": true,
+  "targeted_disk_guard_stop": false,
+  "targeted_exit": 8,
+  "targeted_free_after": 2253746176,
+  "targeted_free_before": 2253783040,
+  "targeted_junit_sha256": "9c1a0ac4a3b50cbe0c8b12c6b9e907036e4fb80f5b2ca22ed190f462f78fde20",
+  "targeted_log_sha256": "d5f45ec8aa228ae77a5f1e8461829cbd1d586a0cf594d382a2fc5b76f2e3a135",
+  "targeted_membership_exact": true,
+  "targeted_min_free": 2253746176,
+  "targeted_status": {
+    "fate_native_edit_eye_overlay_order": "passed",
+    "fate_native_vulkan_door_audio_editor": "passed",
+    "fate_native_vulkan_eye_overlay_order_ui": "failed"
+  },
+  "targeted_tmp_min_free": 416370688,
+  "targeted_total_real_seconds": 10.66,
+  "targeted_verbose_sha256": "bdb2f6db306f6bfd96d49af8b60505be6fdca9297e5d9bc03b69bfca2a8a78c2",
+  "targets": [
+    "fate_native_actor_frame_inputs_test",
+    "fate_native_actor_motion_registry_test",
+    "fate_native_asset_inspection_test",
+    "fate_native_asset_inspection_ui_test",
+    "fate_native_asset_readiness_test",
+    "fate_native_character_pair_physics_test",
+    "fate_native_character_ramp_guide_test",
+    "fate_native_door_audio_test",
+    "fate_native_edit_eye_overlay_order_test",
+    "fate_native_editor_export_test",
+    "fate_native_editor_save_test",
+    "fate_native_eye_gaze_preview_test",
+    "fate_native_eye_overlay_order_render_test",
+    "fate_native_eye_overlay_order_ui_test",
+    "fate_native_eye_overlay_profile_test",
+    "fate_native_motion_audition_test",
+    "fate_native_navigator_owner_test",
+    "fate_native_npr_overlay_order_test",
+    "fate_native_original_authored_expression_test",
+    "fate_native_peer_expression_integration_test",
+    "fate_native_player",
+    "fate_native_project_readonly_test",
+    "fate_native_render_actor_slots_test",
+    "fate_native_reserved_expression_camera_test",
+    "fate_native_room",
+    "fate_native_scene_viewport_test",
+    "fate_native_spring_yaw_wrap_test",
+    "fate_native_trigger_zone_editor_test",
+    "fate_native_trigger_zone_editor_ui_test",
+    "fate_native_trigger_zone_test"
+  ],
+  "test_results": [
+    {
+      "name": "fate_native_runtime_authoring_boundary",
+      "seconds": 2.11215,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_package_closure",
+      "seconds": 0.182716,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_scene_reimport",
+      "seconds": 2.25359,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_static_placement_bundle",
+      "seconds": 2.06157,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_doorless_bundle",
+      "seconds": 2.1499,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_glb_import",
+      "seconds": 0.010834,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_npr_overlay_order",
+      "seconds": 0.00784451,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_eye_overlay_profile",
+      "seconds": 0.00345966,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_project_load",
+      "seconds": 0.00500394,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_world_kernel",
+      "seconds": 0.0213472,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_disk_snapshot",
+      "seconds": 0.120999,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_door_audio",
+      "seconds": 0.00577235,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_offscreen",
+      "seconds": 0.543085,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_scene_viewport",
+      "seconds": 0.579127,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_door_feedback",
+      "seconds": 1.06143,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_two_doors",
+      "seconds": 0.807095,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_cooked_scene_bundle",
+      "seconds": 2.60015,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_doorless_bundle",
+      "seconds": 4.54853,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_asset_readiness",
+      "seconds": 0.00540718,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_asset_readiness_original",
+      "seconds": 0.421639,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_asset_inspection",
+      "seconds": 8.08318,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_project_readonly",
+      "seconds": 0.00592869,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_edit_eye_overlay_order",
+      "seconds": 0.313861,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_eye_gaze_preview",
+      "seconds": 0.00494515,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_character_ramp_guide",
+      "seconds": 0.00304863,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_character_pair_physics",
+      "seconds": 0.137068,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_navigator_owner",
+      "seconds": 0.0633615,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_actor_frame_inputs",
+      "seconds": 0.0757148,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_spring_yaw_wrap",
+      "seconds": 0.0062704,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_original_authored_expression",
+      "seconds": 0.341348,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_peer_expression_integration",
+      "seconds": 0.121513,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_reserved_expression_camera",
+      "seconds": 0.0802242,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_editor_save",
+      "seconds": 0.0970883,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_actor_motion_registry",
+      "seconds": 0.00304187,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_render_actor_slots",
+      "seconds": 0.00403798,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_motion_audition",
+      "seconds": 0.00780653,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_eye_overlay_order_ui",
+      "seconds": 4.18895,
+      "status": "failed"
+    },
+    {
+      "name": "fate_native_vulkan_asset_inspection_ui",
+      "seconds": 19.55,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_editor_export",
+      "seconds": 4.77117,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_eye_overlay_order",
+      "seconds": 1.92854,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_player_project",
+      "seconds": 0.0146477,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_player_world",
+      "seconds": 0.019371,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_player_boundary",
+      "seconds": 1.49751,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_player_headless",
+      "seconds": 0.58042,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_trigger_zone_compose",
+      "seconds": 0.34892,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_door_audio_asset",
+      "seconds": 3.99666,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_trigger_zone_compose",
+      "seconds": 2.93635,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_door_audio_asset",
+      "seconds": 4.43339,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_trigger_zone_editor",
+      "seconds": 0.142274,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_door_audio_editor",
+      "seconds": 0.0648266,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_trigger_door_actions",
+      "seconds": 2.12771,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_trigger_zone_editor",
+      "seconds": 4.98419,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_trigger_door_action_ui",
+      "seconds": 8.40183,
+      "status": "passed"
+    },
+    {
+      "name": "fate_native_vulkan_door_audio_editor",
+      "seconds": 4.03984,
+      "status": "passed"
+    }
+  ],
+  "tree": "698d561b6b3752bd1bb55dc0bd432526d6a424f1",
+  "unselected_registered": [
+    "fate_native_actor_hitstop",
+    "fate_native_actor_key_space",
+    "fate_native_actor_prepare_policy",
+    "fate_native_art_pose_scale",
+    "fate_native_art_scale_guard",
+    "fate_native_artist_pigment_resource_assembly",
+    "fate_native_artist_pigment_synthetic_signed_loader",
+    "fate_native_artist_region",
+    "fate_native_character_appearance_identity",
+    "fate_native_character_bind_position_cache",
+    "fate_native_character_bodyfit",
+    "fate_native_character_identity",
+    "fate_native_character_normal_palette",
+    "fate_native_character_pose_exposure",
+    "fate_native_character_secondary_clock",
+    "fate_native_character_spring_pose",
+    "fate_native_composed_editor_author",
+    "fate_native_connected_skin_split_preflight",
+    "fate_native_editor_actor_light_save",
+    "fate_native_editor_append",
+    "fate_native_editor_commands",
+    "fate_native_editor_empty_project",
+    "fate_native_editor_input",
+    "fate_native_editor_layout_preferences",
+    "fate_native_first_hair_band_preflight",
+    "fate_native_flight_arc_authoring_tool",
+    "fate_native_frame_cost",
+    "fate_native_garment_authoring_reject_unknown",
+    "fate_native_garment_contacts",
+    "fate_native_heading_turn",
+    "fate_native_impact_frame",
+    "fate_native_jolt_garment_cpu",
+    "fate_native_motion_smear",
+    "fate_native_navigator_obstacle",
+    "fate_native_npr_pass_schedule",
+    "fate_native_npr_stage_compare",
+    "fate_native_npr_stage_png_decode",
+    "fate_native_original_dcc_preflight",
+    "fate_native_peer_camera_clearance",
+    "fate_native_peer_garment_audit",
+    "fate_native_peer_garment_audit_invalid_mode",
+    "fate_native_player_camera",
+    "fate_native_player_turn_drive",
+    "fate_native_player_turn_drive_physics",
+    "fate_native_practice_contact",
+    "fate_native_practice_physics",
+    "fate_native_presentation_overlay",
+    "fate_native_profile_cadence",
+    "fate_native_prop_collision",
+    "fate_native_reviewed_fullrun_orbit_verifier",
+    "fate_native_reviewed_rolling_sole_verifier",
+    "fate_native_reviewed_static_revision",
+    "fate_native_reviewed_support_pivot",
+    "fate_native_reviewed_visual_root_relative",
+    "fate_native_reviewed_visual_root_verifier",
+    "fate_native_ribbon_exposure",
+    "fate_native_ribbon_history",
+    "fate_native_same_rig_glb_motion",
+    "fate_native_scene_shadow_profile",
+    "fate_native_sewn_identity_review",
+    "fate_native_signed_camera_morph_binding",
+    "fate_native_signed_surface_ink",
+    "fate_native_skinned_character_import",
+    "fate_native_skinned_character_morph_import",
+    "fate_native_skinned_character_weights",
+    "fate_native_spring_tip",
+    "fate_native_sprint_burst",
+    "fate_native_sprint_physics",
+    "fate_native_sprint_pose",
+    "fate_native_sprint_ribbon",
+    "fate_native_static_actor_ground_cpu",
+    "fate_native_static_geometry_placement_test",
+    "fate_native_static_scene_texture",
+    "fate_native_static_texture_mip_cpu",
+    "fate_native_stereo_inspection_camera",
+    "fate_native_stop_swing_clearance",
+    "fate_native_support_foot",
+    "fate_native_support_skin",
+    "fate_native_swing_retime_authoring_tool",
+    "fate_native_transition_preview",
+    "fate_native_turn_layer",
+    "fate_native_turn_step",
+    "fate_native_under_garment_layer",
+    "fate_native_vertex_shadow_bias_import",
+    "fate_native_visual_swing_arc",
+    "fate_native_vrm_expression_import",
+    "fate_native_vrm_spring_import",
+    "fate_native_vulkan_actor_cast_shadow",
+    "fate_native_vulkan_composed_editor_game",
+    "fate_native_vulkan_editor_bind_character",
+    "fate_native_vulkan_editor_create_doors",
+    "fate_native_vulkan_editor_doorless_play",
+    "fate_native_vulkan_editor_image",
+    "fate_native_vulkan_editor_import_character",
+    "fate_native_vulkan_editor_play",
+    "fate_native_vulkan_editor_remove_door",
+    "fate_native_vulkan_editor_scene_character_authoring",
+    "fate_native_vulkan_editor_workspace",
+    "fate_native_vulkan_editor_workspace_save",
+    "fate_native_vulkan_empty_editor_viewport",
+    "fate_native_vulkan_far_actor_cast_shadow",
+    "fate_native_vulkan_npr_occluder_depth",
+    "fate_native_vulkan_npr_stencil_isolation",
+    "fate_native_vulkan_receiver_plane",
+    "fate_native_vulkan_scene_shadow",
+    "fate_native_vulkan_static_revision_ui",
+    "fate_native_vulkan_static_scene_blend",
+    "fate_native_vulkan_static_scene_texture",
+    "fate_native_vulkan_static_scene_texture_blend",
+    "fate_native_vulkan_static_texture_mips",
+    "fate_native_vulkan_viewport_coverage",
+    "fate_native_vulkan_viewport_target",
+    "fate_native_window_policy"
+  ]
+}
