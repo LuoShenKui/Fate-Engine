@@ -1,0 +1,221 @@
+{
+  "actual_character_changed": false,
+  "actual_module_sha256": "f0089ec1e80217ff6fbcfa75754eba4fe25d70db86e2961e6e382ba135f9f268",
+  "actual_test_sha256": "5bfeaaf869918b9f22ff270b3ada4acb60b6f103df4a0f1a14145d556bb023b3",
+  "cold": {
+    "art_accepted": false,
+    "blend_sha256": "49db98d0bddf7de3259cc360552ebcca94012d373fabea14e6a95dd837895bfe",
+    "create_receipt_sha256": "9c4baa8f468f8d8e41d4fe7b2d4cf50460c362dac41ae5919764f83749137aa7",
+    "exact_review_replayed": true,
+    "kind": "actual_blender_eye_patch_synthetic_cold_reopen",
+    "native_signed": false,
+    "source_unchanged": true
+  },
+  "cold_exit": 0,
+  "cold_log_sha256": "2de53b6f49f4a5efe3a8fe63646f4248caef481b9a0b6043e7c58417d00f2ac6",
+  "cold_receipt_sha256": "a9b4d003a1988268d5afab9b2ea20061e2e56618431ac4b0e12702d5aff850f6",
+  "create": {
+    "actual_mark_tag_review_export_operators": true,
+    "actual_pair_review_sha256": "8668f1f84462e6ac58bcc54a28ac1b7a816930dd314c7349d3c776bf19fa3fd9",
+    "blend_sha256": "49db98d0bddf7de3259cc360552ebcca94012d373fabea14e6a95dd837895bfe",
+    "kind": "actual_blender_eye_patch_synthetic_create",
+    "native_signed": false,
+    "negative_cases": [
+      {
+        "case": "duplicate actual row",
+        "reason": "Rows must have distinct 4\u201364 actual vertices",
+        "rejected": true
+      },
+      {
+        "case": "broken row cycle",
+        "reason": "Choose one simple closed edge cycle",
+        "rejected": true
+      },
+      {
+        "case": "degenerate projected triangle",
+        "reason": "Actual eye patch folded/degenerate against declared outward frame",
+        "rejected": true
+      },
+      {
+        "case": "iris crosses sclera",
+        "reason": "Actual iris/sclera depth margin violated (crossing or floating layer)",
+        "rejected": true
+      },
+      {
+        "case": "floating iris",
+        "reason": "Actual iris/sclera depth margin violated (crossing or floating layer)",
+        "rejected": true
+      },
+      {
+        "case": "unsupported iris footprint",
+        "reason": "Iris footprint is not fully supported by actual sclera projection",
+        "rejected": true
+      },
+      {
+        "case": "flipped UV0",
+        "reason": "UV0 triangle invalid, folded or outside unit chart",
+        "rejected": true
+      },
+      {
+        "case": "UV0 independent interior overlap",
+        "reason": "Actual UV0 triangles overlap in their interiors",
+        "rejected": true
+      },
+      {
+        "case": "fake blend missing alpha link",
+        "reason": "BLEND Iris needs actual textured transparent image material",
+        "rejected": true
+      },
+      {
+        "case": "opaque claim with alpha blend",
+        "reason": "Opaque layer must have constant alpha 1 and no blend graph",
+        "rejected": true
+      },
+      {
+        "case": "wrong actual texture UV chart",
+        "reason": "Texture must read exact declared active UV0",
+        "rejected": true
+      },
+      {
+        "case": "shared eye material",
+        "reason": "Layer material shared by another mesh; independent paint ownership required",
+        "rejected": true
+      },
+      {
+        "case": "reflected eye frame",
+        "reason": "Eye frame must be orthonormal metres, no reflection",
+        "rejected": true
+      }
+    ],
+    "opaque_iris_positive": {
+      "alpha_mode": "OPAQUE",
+      "base_color_constant": null,
+      "blender_render_method": "DITHERED",
+      "candidate_material_role": "EyeSurface",
+      "layer": "Iris",
+      "name": "SyntheticIris_Material",
+      "texture": {
+        "alpha_max": 1.0,
+        "alpha_min": 0.0,
+        "colorspace": "sRGB",
+        "extent": [
+          4,
+          4
+        ],
+        "name": "SyntheticOriginalRGBA",
+        "packed_sha256": "084b37d6e64ed02577f20a72e4601159cdec2b7ac3af76f5a1d567da8c489950"
+      }
+    },
+    "retopo_module_sha256": "c51ea8ec2241bf54be0e9e863a811088f58db76a4967027645cf94b8aa95c9d6",
+    "review": {
+      "art_accepted": false,
+      "eye_collision_proxy_reviewed": false,
+      "eye_lid_coverage_reviewed": false,
+      "frame_name": "SyntheticExplicitFrame",
+      "frame_world_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "iris": {
+        "material": {
+          "alpha_mode": "BLEND",
+          "base_color_constant": null,
+          "blender_render_method": "BLENDED",
+          "candidate_material_role": "EyeSurface",
+          "layer": "Iris",
+          "name": "SyntheticIris_Material",
+          "texture": {
+            "alpha_max": 1.0,
+            "alpha_min": 0.0,
+            "colorspace": "sRGB",
+            "extent": [
+              4,
+              4
+            ],
+            "name": "SyntheticOriginalRGBA",
+            "packed_sha256": "084b37d6e64ed02577f20a72e4601159cdec2b7ac3af76f5a1d567da8c489950"
+          }
+        },
+        "object": "SyntheticIris",
+        "outer_boundary_edges": 8,
+        "projected_nonadjacent_interior_overlap": 0,
+        "rim_vertices": 8,
+        "rows": 2,
+        "source_sha256": "c912d40014e50734ef3d9b2252b0532e3f0cd6abab2baa6f8dfbb35778c81aba",
+        "triangles": 24,
+        "uv0_interior_overlap": 0,
+        "uv0_sha256": "dd6d7e1cefbde6e517c1db37e57d4caf7a2d80441fb6d5597df1ada914ce0c5f",
+        "vertices": 17
+      },
+      "iris_supported_projected_area_m2": 8.260000321324917e-05,
+      "maximum_actual_layer_depth_m": 0.0018171427477787488,
+      "minimum_actual_layer_depth_m": 0.001209860982826646,
+      "native_signed": false,
+      "neutral_layer_geometry_verified": true,
+      "oblique_visual_reviewed": false,
+      "overlap_intersection_polygons_checked": 74,
+      "required_max_m": 0.004000000189989805,
+      "required_min_m": 0.0005000000237487257,
+      "rig_accepted": false,
+      "schema": "fate.artist.eye-patch-review.v1",
+      "sclera": {
+        "material": {
+          "alpha_mode": "OPAQUE",
+          "base_color_constant": [
+            0.800000011920929,
+            0.800000011920929,
+            0.800000011920929,
+            1.0
+          ],
+          "blender_render_method": "DITHERED",
+          "candidate_material_role": "EyeSurface",
+          "layer": "Sclera",
+          "name": "SyntheticSclera_Material",
+          "texture": null
+        },
+        "object": "SyntheticSclera",
+        "outer_boundary_edges": 8,
+        "projected_nonadjacent_interior_overlap": 0,
+        "rim_vertices": 8,
+        "rows": 2,
+        "source_sha256": "6d2412529f8472b7c1f6415e0c8a6a096f23545c82eb6c0750087f8a1385a4cd",
+        "triangles": 24,
+        "uv0_interior_overlap": 0,
+        "uv0_sha256": "d1fdbb13c53c50bc5ab7c126cf21c5470a7c1d4f674b96bdd136d88b38b945bd",
+        "vertices": 17
+      },
+      "uv0_and_material_ownership_verified": true
+    },
+    "source_art_accepted": false
+  },
+  "create_exit": 0,
+  "create_log_sha256": "81d393b453e892e46bc7169672bcd3dd91532788cd359df6f97fa0a976ea1671",
+  "create_receipt_sha256": "9c4baa8f468f8d8e41d4fe7b2d4cf50460c362dac41ae5919764f83749137aa7",
+  "existing_retopology_module_unchanged": true,
+  "extension_default_unchanged": true,
+  "kind": "actual_synthetic_artist_eye_patch_review",
+  "native_signed": false,
+  "visual_accepted": false
+}
