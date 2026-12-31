@@ -94,6 +94,7 @@ bool Verify(const char* project_path,const char* candidate_path,const char* stat
             if(!window||!window->Active)return false;
             const auto seed=nested?ImHashStr("Motion audition A/B (unsigned)",0,window->ID):window->ID;
             const auto id=ImHashStr(label,0,seed);
+            const auto old_mouse=io.MousePos;
             ImGui::DebugLocateItem(id);
             if(!draw()||ImGui::GetCurrentContext()->DebugLocateId!=0)
             {std::cerr<<"Could not locate actual audition UI item "<<label<<'\n';return false;}
@@ -101,11 +102,14 @@ bool Verify(const char* project_path,const char* candidate_path,const char* stat
             const auto p=window->Pos,q=ImVec2(p.x+window->Size.x,p.y+window->Size.y);
             for(const auto* list:ImGui::GetDrawData()->CmdLists)for(const auto& v:list->VtxBuffer)
             {
-                if((v.col&0x00ffffffU)!=0x0000ff00U||v.pos.x<p.x-4||v.pos.x>q.x+4||v.pos.y<p.y-4||v.pos.y>q.y+4)continue;
+                if((v.col&0x00ffffffU)!=0x0000ff00U||v.pos.x<p.x-4||v.pos.x>q.x+4||v.pos.y<p.y-4||v.pos.y>q.y+4||
+                    (std::abs(v.pos.x-old_mouse.x)<4&&std::abs(v.pos.y-old_mouse.y)<4))continue;
                 left=std::min(left,v.pos.x);right=std::max(right,v.pos.x);top=std::min(top,v.pos.y);bottom=std::max(bottom,v.pos.y);
             }
             if(!(right>left&&bottom>top))return false;
-            return click({left+(right-left)*xfactor,(top+bottom)*.5F});
+            const ImVec2 target{left+(right-left)*xfactor,(top+bottom)*.5F};
+            std::cerr<<"LOCATE "<<label<<" rect="<<left<<","<<top<<","<<right<<","<<bottom<<" click="<<target.x<<","<<target.y<<" clip="<<window->ClipRect.Min.x<<","<<window->ClipRect.Min.y<<","<<window->ClipRect.Max.x<<","<<window->ClipRect.Max.y<<"\n";
+            return click(target);
         };
         const auto locate=[&](const char* label,bool nested,float xfactor=.5F)
         {return locate_window("Fate Scene",label,nested,xfactor);};
@@ -149,8 +153,20 @@ bool Verify(const char* project_path,const char* candidate_path,const char* stat
         if(!held_mode)Need(locate("Character motion preview",false),"actual SDL opens character motion preview");
         Need(locate("Motion audition A/B (unsigned)",false)&&locate("Motion JSON",true,.35F),"actual SDL opens audition and focuses path");
         const auto candidate=selected.string();
+        const auto* scene_window=ImGui::FindWindowByName("Fate Scene");
+        const auto expected_input_id=ImHashStr("Motion JSON",0,ImHashStr("Motion audition A/B (unsigned)",0,scene_window->ID));
+        std::cerr<<"AUDITION INPUT active_id="<<ImGui::GetCurrentContext()->ActiveId<<" expected="<<expected_input_id<<"\n";
+        Need(ImGui::GetCurrentContext()->ActiveId==expected_input_id,"actual SDL focuses exact path input");
         SDL_Event text{};text.type=SDL_EVENT_TEXT_INPUT;text.text.windowID=1;text.text.text=candidate.c_str();
-        Need(QueueEditorInput(text,1)&&draw()&&draw()&&locate("Load unsigned audition",true),"actual SDL types explicit local Motion and loads");
+        Need(QueueEditorInput(text,1)&&draw()&&draw(),"actual SDL type");
+        std::cerr<<"AUDITION INPUT typed_equal="<<(workspace.MotionAuditionInputDiagnostic()==candidate)<<" bytes="<<workspace.MotionAuditionInputDiagnostic().size()<<" active_id="<<ImGui::GetCurrentContext()->ActiveId<<"\n";
+        Need(workspace.MotionAuditionInputDiagnostic()==candidate,"actual SDL enters exact explicit source path");
+        Need(locate("Load unsigned audition",true),"actual SDL clicks load");
+        std::cerr<<"AUDITION LOAD actual active="<<workspace.MotionAuditionActive()<<" candidate="<<workspace.MotionAuditionShowsCandidate()
+            <<" digest="<<(workspace.MotionAuditionDigest()==Hash(candidate_bytes))<<" can_play="<<workspace.CanPlay()
+            <<" time_same="<<(workspace.MotionPreviewTime()==signed_time)<<" path_equal="<<(workspace.MotionAuditionInputDiagnostic()==candidate)
+            <<" path_bytes="<<workspace.MotionAuditionInputDiagnostic().size()<<" expected_bytes="<<candidate.size()
+            <<" load_error="<<workspace.MotionAuditionErrorDiagnostic()<<"\n";
         Need(workspace.MotionAuditionActive()&&workspace.MotionAuditionShowsCandidate()&&
             workspace.MotionAuditionDigest()==Hash(candidate_bytes)&&!workspace.CanPlay()&&workspace.MotionPreviewTime()==signed_time,
             "read-only unsigned active, saved preview untouched");

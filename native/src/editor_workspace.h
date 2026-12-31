@@ -64,6 +64,8 @@ public:
     std::optional<float> MotionPreviewTime() const { return motion_ ? std::optional(preview_seconds_) : std::nullopt; }
     // Read-only observable audition state; no test-only UI mutation path.
     bool MotionAuditionActive() const { return motion_audition_.has_value(); }
+    std::string_view MotionAuditionInputDiagnostic() const {return motion_audition_path_.data();}
+    std::string_view MotionAuditionErrorDiagnostic() const {return motion_audition_error_;}
     bool MotionAuditionShowsCandidate() const { return motion_audition_ && motion_audition_candidate_; }
     std::optional<float> MotionAuditionPhase() const { return motion_audition_?std::optional(motion_audition_phase_):std::nullopt; }
     std::string_view MotionAuditionDigest() const { return motion_audition_?std::string_view(motion_audition_->sha256):std::string_view{}; }
