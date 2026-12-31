@@ -1,0 +1,102 @@
+{
+  "kind": "actual_smile01_raw_pair_localization",
+  "source_sha256": "5b5a07bcbb820dca450eb1fbaed8ecfaaf592fe7eecc7e969c5bc4c70e844882",
+  "source_receipt_sha256": "e8a98d702c53256728b37cdc2743a5947c3deb188482ba51db4ccfee45adddbb",
+  "style_selection_sha256": "b3ad6ec875e61d32e2038f52b86d4491ff18a1c0e0efa3d8ea6951e83df3e1db",
+  "source_unchanged": true,
+  "raw_neutral_pairs": 104,
+  "raw_full_smile_pairs": 106,
+  "new_pairs": [
+    [
+      {
+        "body_fan_triangle": 14061,
+        "source_polygon": 7035,
+        "source_vertices": [
+          6667,
+          7194,
+          7014
+        ],
+        "region": "OralInternal",
+        "neutral_local_centroid": [
+          0.018882201984524727,
+          -0.13663312792778015,
+          1.4658031463623047
+        ],
+        "smile_local_centroid": [
+          0.019731899723410606,
+          -0.13594084978103638,
+          1.4690173864364624
+        ],
+        "actual_vertex_max_delta_m": 0.0034341492342870217
+      },
+      {
+        "body_fan_triangle": 15287,
+        "source_polygon": 7652,
+        "source_vertices": [
+          7564,
+          7576,
+          7577
+        ],
+        "region": "RimCrestStrip",
+        "neutral_local_centroid": [
+          0.018995726481080055,
+          -0.13923993706703186,
+          1.4662394523620605
+        ],
+        "smile_local_centroid": [
+          0.019850535318255424,
+          -0.13854831457138062,
+          1.4694507122039795
+        ],
+        "actual_vertex_max_delta_m": 0.003445220471325991
+      }
+    ],
+    [
+      {
+        "body_fan_triangle": 14061,
+        "source_polygon": 7035,
+        "source_vertices": [
+          6667,
+          7194,
+          7014
+        ],
+        "region": "OralInternal",
+        "neutral_local_centroid": [
+          0.018882201984524727,
+          -0.13663312792778015,
+          1.4658031463623047
+        ],
+        "smile_local_centroid": [
+          0.019731899723410606,
+          -0.13594084978103638,
+          1.4690173864364624
+        ],
+        "actual_vertex_max_delta_m": 0.0034341492342870217
+      },
+      {
+        "body_fan_triangle": 15288,
+        "source_polygon": 7652,
+        "source_vertices": [
+          7564,
+          7577,
+          7565
+        ],
+        "region": "RimCrestStrip",
+        "neutral_local_centroid": [
+          0.019888432696461678,
+          -0.13893572986125946,
+          1.4663538932800293
+        ],
+        "smile_local_centroid": [
+          0.02078341133892536,
+          -0.1382380723953247,
+          1.4695930480957031
+        ],
+        "actual_vertex_max_delta_m": 0.0034532620000748897
+      }
+    ]
+  ],
+  "strict_contact_accepted": false,
+  "expression_accepted": false,
+  "runtime_accepted": false
+}

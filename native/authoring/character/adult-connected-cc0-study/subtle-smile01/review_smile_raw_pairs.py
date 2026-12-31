@@ -16,9 +16,10 @@ T=[];F=[]
 for p in m.polygons:
  q=tuple(p.vertices)
  for j in range(1,len(q)-1):T.append((q[0],q[j],q[j+1]));F.append(p.index)
-ids=[i for i,t in enumerate(T)if any(V0[j].z>=1.406 for j in t)]
+neck_world=(o.matrix_world@Vector((0,0,1.418))).z
+ids=[i for i,t in enumerate(T)if any((o.matrix_world@V0[j]).z>=neck_world-.012 for j in t)]
 def pairs(V):
- ts=[T[i]for i in ids];tree=BVHTree.FromPolygons(V,ts,all_triangles=True)
+ ts=[T[i]for i in ids];tree=BVHTree.FromPolygons([o.matrix_world@v for v in V],ts,all_triangles=True)
  return {(ids[a],ids[b])for a,b in tree.overlap(tree)if a<b and not set(ts[a])&set(ts[b])}
 P0,P1=pairs(V0),pairs(V1);new=sorted(P1-P0);need(len(new)==2,"Actual strict failure pair count changed")
 # Exact actual source oral-region cuts classify pair triangle ownership.
