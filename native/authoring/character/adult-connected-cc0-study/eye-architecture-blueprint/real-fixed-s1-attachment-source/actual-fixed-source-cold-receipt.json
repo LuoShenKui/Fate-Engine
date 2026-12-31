@@ -1,0 +1,22 @@
+{
+  "kind": "actual_primary02_fixed_neutral_eyeink_source_cold_review",
+  "fixed_source_sha256": "50e2dba827b27854ee26c596d7c21e7b17fcd7fe34f193a2c118b065ce332ce3",
+  "private_station_witness_sha256": "87e3b454ecc9d2d97553c3242c072337d09a3aa1630518cec7adb95dedd929e8",
+  "actual_source_unchanged": true,
+  "actual_parent_corner_attrs_exact": true,
+  "actual_UV_corner_rows_exact": true,
+  "actual_band_and_station_rows": {
+    "L": {
+      "band_review_exact": true,
+      "station_triangle_rows_exact": true,
+      "farther_triangle_selected": false
+    },
+    "R": {
+      "band_review_exact": true,
+      "station_triangle_rows_exact": true,
+      "farther_triangle_selected": false
+    }
+  },
+  "artist_line_mesh_authored": false,
+  "native_pose_or_art_accepted": false
+}

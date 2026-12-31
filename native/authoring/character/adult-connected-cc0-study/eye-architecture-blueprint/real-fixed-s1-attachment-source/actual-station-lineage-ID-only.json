@@ -1,0 +1,402 @@
+{
+  "kind": "actual_fixed_s1_station_triangle_IDs_only_no_private_world_coordinates",
+  "private_station_witness_sha256": "87e3b454ecc9d2d97553c3242c072337d09a3aa1630518cec7adb95dedd929e8",
+  "source_art_accepted": false,
+  "artist_line_authored": false,
+  "sides": {
+    "L": {
+      "band_schema": "fate.artist.eye-ink-exterior-band.v1",
+      "actual_station_IDs": [
+        {
+          "upper_arc_ordinal": 5,
+          "raw_directed_rim_edge": [
+            9985,
+            9984
+          ],
+          "actual_fixed_directed_margin_edge": [
+            9985,
+            30368
+          ],
+          "actual_exterior_center_triangle_ID": 79685,
+          "actual_adjacent_posterior_triangle_ID": 79954,
+          "farther_actual_triangle_candidate_IDs": [
+            79408,
+            79409,
+            79410,
+            79411,
+            79412,
+            79413,
+            79414,
+            79415
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 6,
+          "raw_directed_rim_edge": [
+            9984,
+            9983
+          ],
+          "actual_fixed_directed_margin_edge": [
+            9984,
+            30366
+          ],
+          "actual_exterior_center_triangle_ID": 79677,
+          "actual_adjacent_posterior_triangle_ID": 79946,
+          "farther_actual_triangle_candidate_IDs": [
+            79400,
+            79401,
+            79402,
+            79403,
+            79404,
+            79405,
+            79406,
+            79407
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 7,
+          "raw_directed_rim_edge": [
+            9983,
+            9982
+          ],
+          "actual_fixed_directed_margin_edge": [
+            9983,
+            30364
+          ],
+          "actual_exterior_center_triangle_ID": 79669,
+          "actual_adjacent_posterior_triangle_ID": 79938,
+          "farther_actual_triangle_candidate_IDs": [
+            79392,
+            79393,
+            79394,
+            79395,
+            79396,
+            79397,
+            79398,
+            79399
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 8,
+          "raw_directed_rim_edge": [
+            9982,
+            9981
+          ],
+          "actual_fixed_directed_margin_edge": [
+            9982,
+            30362
+          ],
+          "actual_exterior_center_triangle_ID": 79661,
+          "actual_adjacent_posterior_triangle_ID": 79930,
+          "farther_actual_triangle_candidate_IDs": [
+            79384,
+            79385,
+            79386,
+            79387,
+            79388,
+            79389,
+            79390,
+            79391
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 9,
+          "raw_directed_rim_edge": [
+            9981,
+            9980
+          ],
+          "actual_fixed_directed_margin_edge": [
+            9981,
+            30360
+          ],
+          "actual_exterior_center_triangle_ID": 79653,
+          "actual_adjacent_posterior_triangle_ID": 79922,
+          "farther_actual_triangle_candidate_IDs": [
+            79376,
+            79377,
+            79378,
+            79379,
+            79380,
+            79381,
+            79382,
+            79383
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 10,
+          "raw_directed_rim_edge": [
+            9980,
+            9979
+          ],
+          "actual_fixed_directed_margin_edge": [
+            9980,
+            30358
+          ],
+          "actual_exterior_center_triangle_ID": 79645,
+          "actual_adjacent_posterior_triangle_ID": 79914,
+          "farther_actual_triangle_candidate_IDs": [
+            79368,
+            79369,
+            79370,
+            79371,
+            79372,
+            79373,
+            79374,
+            79375
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 11,
+          "raw_directed_rim_edge": [
+            9979,
+            9978
+          ],
+          "actual_fixed_directed_margin_edge": [
+            9979,
+            30356
+          ],
+          "actual_exterior_center_triangle_ID": 79637,
+          "actual_adjacent_posterior_triangle_ID": 79906,
+          "farther_actual_triangle_candidate_IDs": [
+            79360,
+            79361,
+            79362,
+            79363,
+            79364,
+            79365,
+            79366,
+            79367
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 12,
+          "raw_directed_rim_edge": [
+            9978,
+            9977
+          ],
+          "actual_fixed_directed_margin_edge": [
+            30354,
+            9977
+          ],
+          "actual_exterior_center_triangle_ID": 79631,
+          "actual_adjacent_posterior_triangle_ID": 79896,
+          "farther_actual_triangle_candidate_IDs": [
+            79352,
+            79353,
+            79354,
+            79355,
+            79356,
+            79357,
+            79358,
+            79359
+          ],
+          "farther_owner_selected": false
+        }
+      ]
+    },
+    "R": {
+      "band_schema": "fate.artist.eye-ink-exterior-band.v1",
+      "actual_station_IDs": [
+        {
+          "upper_arc_ordinal": 5,
+          "raw_directed_rim_edge": [
+            10258,
+            10259
+          ],
+          "actual_fixed_directed_margin_edge": [
+            10258,
+            30955
+          ],
+          "actual_exterior_center_triangle_ID": 82103,
+          "actual_adjacent_posterior_triangle_ID": 82368,
+          "farther_actual_triangle_candidate_IDs": [
+            81824,
+            81825,
+            81826,
+            81827,
+            81828,
+            81829,
+            81830,
+            81831
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 6,
+          "raw_directed_rim_edge": [
+            10259,
+            10260
+          ],
+          "actual_fixed_directed_margin_edge": [
+            10259,
+            30957
+          ],
+          "actual_exterior_center_triangle_ID": 82111,
+          "actual_adjacent_posterior_triangle_ID": 82376,
+          "farther_actual_triangle_candidate_IDs": [
+            81832,
+            81833,
+            81834,
+            81835,
+            81836,
+            81837,
+            81838,
+            81839
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 7,
+          "raw_directed_rim_edge": [
+            10260,
+            10261
+          ],
+          "actual_fixed_directed_margin_edge": [
+            10260,
+            30959
+          ],
+          "actual_exterior_center_triangle_ID": 82119,
+          "actual_adjacent_posterior_triangle_ID": 82384,
+          "farther_actual_triangle_candidate_IDs": [
+            81840,
+            81841,
+            81842,
+            81843,
+            81844,
+            81845,
+            81846,
+            81847
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 8,
+          "raw_directed_rim_edge": [
+            10261,
+            10262
+          ],
+          "actual_fixed_directed_margin_edge": [
+            10261,
+            30961
+          ],
+          "actual_exterior_center_triangle_ID": 82127,
+          "actual_adjacent_posterior_triangle_ID": 82392,
+          "farther_actual_triangle_candidate_IDs": [
+            81848,
+            81849,
+            81850,
+            81851,
+            81852,
+            81853,
+            81854,
+            81855
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 9,
+          "raw_directed_rim_edge": [
+            10262,
+            10263
+          ],
+          "actual_fixed_directed_margin_edge": [
+            10262,
+            30963
+          ],
+          "actual_exterior_center_triangle_ID": 82135,
+          "actual_adjacent_posterior_triangle_ID": 82400,
+          "farther_actual_triangle_candidate_IDs": [
+            81856,
+            81857,
+            81858,
+            81859,
+            81860,
+            81861,
+            81862,
+            81863
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 10,
+          "raw_directed_rim_edge": [
+            10263,
+            10264
+          ],
+          "actual_fixed_directed_margin_edge": [
+            10263,
+            30965
+          ],
+          "actual_exterior_center_triangle_ID": 82143,
+          "actual_adjacent_posterior_triangle_ID": 82408,
+          "farther_actual_triangle_candidate_IDs": [
+            81864,
+            81865,
+            81866,
+            81867,
+            81868,
+            81869,
+            81870,
+            81871
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 11,
+          "raw_directed_rim_edge": [
+            10264,
+            10265
+          ],
+          "actual_fixed_directed_margin_edge": [
+            10264,
+            30967
+          ],
+          "actual_exterior_center_triangle_ID": 82151,
+          "actual_adjacent_posterior_triangle_ID": 82416,
+          "farther_actual_triangle_candidate_IDs": [
+            81872,
+            81873,
+            81874,
+            81875,
+            81876,
+            81877,
+            81878,
+            81879
+          ],
+          "farther_owner_selected": false
+        },
+        {
+          "upper_arc_ordinal": 12,
+          "raw_directed_rim_edge": [
+            10265,
+            10266
+          ],
+          "actual_fixed_directed_margin_edge": [
+            30969,
+            10266
+          ],
+          "actual_exterior_center_triangle_ID": 82157,
+          "actual_adjacent_posterior_triangle_ID": 82426,
+          "farther_actual_triangle_candidate_IDs": [
+            81880,
+            81881,
+            81882,
+            81883,
+            81884,
+            81885,
+            81886,
+            81887
+          ],
+          "farther_owner_selected": false
+        }
+      ]
+    }
+  }
+}

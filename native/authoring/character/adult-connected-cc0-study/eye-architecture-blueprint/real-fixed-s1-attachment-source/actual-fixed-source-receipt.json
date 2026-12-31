@@ -1,0 +1,83 @@
+{
+  "kind": "actual_primary02_neutral_S1_fixed_triangle_eyeink_source_revision",
+  "input_source_sha256": "19412a00e16089b66693aabe66a16edcccc43464d617102c262014600b9bf206",
+  "input_source_unchanged": true,
+  "input_source_in_memory_unchanged_before_removal": true,
+  "input_actual_source_receipt_sha256": "e64ebe2be10c1aabade158cb8969be5857951aa66a1281c0df243463608b23e5",
+  "raw_parent_metadata_plan_sha256": "d12a3c70e7cf2e31d815f8298464e4eb2f4b559b43985f0b21988a6eb3d86c4c",
+  "hardened_source_module_sha256": "a9bed648975a4e7926336d21328bf1983da7a1474c7e930cf794cf058256b84c",
+  "fixed_source_sha256": "50e2dba827b27854ee26c596d7c21e7b17fcd7fe34f193a2c118b065ce332ce3",
+  "private_actual_station_witness_sha256": "87e3b454ecc9d2d97553c3242c072337d09a3aa1630518cec7adb95dedd929e8",
+  "actual_raw_original_geometry_separate": {
+    "actual_vertices": 10412,
+    "actual_loop_triangles": 20820,
+    "actual_nonadjacent_bvh_pairs": 62,
+    "actual_min_triangle_area_m2": 1.1701601761420985e-07,
+    "actual_degenerate_triangles": 0,
+    "raw_geometry_contact_pass": false,
+    "actual_world_vertex_rows_sha256": "192dc6995e4b5450c1b66c8240cd7e50bc0fb5f639c9e2da2e1cdf5d5ceea93f",
+    "actual_loop_triangle_rows_sha256": "94e25eb919e090712379d8b2a3860551291ff56b7a88059f0b96823fd134c019"
+  },
+  "actual_original_subsurf1_geometry_separate": {
+    "actual_vertices": 41764,
+    "actual_loop_triangles": 83524,
+    "actual_nonadjacent_bvh_pairs": 0,
+    "actual_min_triangle_area_m2": 2.486978651401175e-08,
+    "actual_degenerate_triangles": 0,
+    "raw_geometry_contact_pass": true,
+    "actual_world_vertex_rows_sha256": "9255fadf31b660fdb20da413c39f181ab657d35ee59d53e777f6826426308e6a",
+    "actual_loop_triangle_rows_sha256": "33507532fcb93ad74316e5b09a9c664a7aa75e6177db58cf82ccfaebdaf98e37"
+  },
+  "actual_fixed_neutral_geometry": {
+    "actual_vertices": 41764,
+    "actual_loop_triangles": 83524,
+    "actual_nonadjacent_bvh_pairs": 0,
+    "actual_min_triangle_area_m2": 2.486978651401175e-08,
+    "actual_degenerate_triangles": 0,
+    "raw_geometry_contact_pass": true,
+    "actual_world_vertex_rows_sha256": "9255fadf31b660fdb20da413c39f181ab657d35ee59d53e777f6826426308e6a",
+    "actual_loop_triangle_rows_sha256": "d8d38efced15ed6683f0e82b033bd09388512d564d396ca903347d62354cb58c"
+  },
+  "prior_raw_absolute_body_gate_pass": false,
+  "fixed_source_world_vertices_exact": true,
+  "fixed_source_actual_triangles_exact": true,
+  "fixed_source_parent_face_lineage_exact": true,
+  "fixed_source_parent_corner_attrs_sha256": "01f0aae36db32749866c159f4c17bfa25e9d4e4fd8f54dac8433102560987919",
+  "fixed_source_uv_corner_copy_exact": {
+    "UVMap": {
+      "exact_source_loop_corner_count": 250572,
+      "fixed_loop_rows_sha256": "f657d309a8206f98a88393d26e0a03a0e92179bcce58099125e8fae274aab94b",
+      "render_active": true
+    }
+  },
+  "custom_normals_present_and_transferred": false,
+  "actual_closed_rim_source_band_witnesses": {
+    "L": {
+      "actual_fixed_rim_vertices": 68,
+      "actual_fixed_outer_vertices": 68,
+      "actual_fixed_upper_arc_vertices": 27,
+      "actual_fixed_selected_exterior_triangles": 1128,
+      "actual_parent_edge_chains_proven_each_cycle": 34,
+      "exact_band_witness_sha256": "707016c25f521e39eaa0d8493b82c2478b2ddabd7f3e676244c120ef4c862376",
+      "actual_source_station_count": 8,
+      "source_side_draft_only": true,
+      "actual_artist_strip_authored": false
+    },
+    "R": {
+      "actual_fixed_rim_vertices": 68,
+      "actual_fixed_outer_vertices": 68,
+      "actual_fixed_upper_arc_vertices": 27,
+      "actual_fixed_selected_exterior_triangles": 1116,
+      "actual_parent_edge_chains_proven_each_cycle": 34,
+      "exact_band_witness_sha256": "4cda2b756206580b8c994db8b8ec453f49ee0f08ac5736dc8f5875385c571572",
+      "actual_source_station_count": 8,
+      "source_side_draft_only": true,
+      "actual_artist_strip_authored": false
+    }
+  },
+  "original_skin_art_accepted": false,
+  "artist_line_mesh_authored": false,
+  "artist_farther_support_selected": false,
+  "actual_skin_only_source": true,
+  "native_or_pose_accepted": false
+}
