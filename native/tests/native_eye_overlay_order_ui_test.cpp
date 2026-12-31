@@ -131,6 +131,9 @@ bool TestUi(const char* project_file)
             Need(draft_pair("2")&&draw(true),"actual SDL duplicate rank draft");
             assert_pair("2",false);
             Need(item(modal(),"Apply explicit v2 revision")&&draw()&&unchanged(),"disabled duplicate-rank Apply does not write");
+            Need(type_row(green,"Rank","16")&&draw(true),"actual SDL out-of-range rank edit before losing focus");
+            assert_pair("16",false);
+            Need(item(modal(),"Apply explicit v2 revision")&&draw()&&unchanged(),"disabled out-of-range Apply does not write");
             Need(item(modal(),"Reset draft to saved order")&&draw(true)&&unchanged(),"draft reset does not write");
             Need(item(modal(),"Cancel")&&draw()&&unchanged(),"Cancel does not write");
             Need(open()&&draft_pair("5")&&draw(true)&&unchanged(),"actual valid draft still read-only");

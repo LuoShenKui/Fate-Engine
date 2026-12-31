@@ -3706,7 +3706,13 @@ void EditorWorkspace::DrawCharacterEyeOverlayEditor(bool show_button,bool reques
             ImGui::SetNextItemWidth(220.F);
             ImGui::InputTextWithHint("Group","Explicit group (e.g. Eye.L)",row.group.data(),row.group.size());
             ImGui::SameLine();
-            ImGui::SetNextItemWidth(80.F);ImGui::InputInt("Rank",&row.rank,0);
+            ImGui::SetNextItemWidth(80.F);
+            // Pinned ImGui defaults scalar keyboard edits to deferred
+            // commit. This draft must validate the visible rank in the same
+            // frame, including when the next click is Apply.
+            ImGui::PushItemFlag(ImGuiItemFlags_LiveEditOnInputScalar,true);
+            ImGui::InputInt("Rank",&row.rank,0);
+            ImGui::PopItemFlag();
             ImGui::EndDisabled();
         }
         ImGui::Separator();ImGui::PopID();
