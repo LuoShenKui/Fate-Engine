@@ -1,0 +1,123 @@
+{
+  "kind": "actual_cc0_mature_primary_neutral01_skin_source_geometry",
+  "source_sha256": "d86f2e5d3843934ba47f4c3f42d0ba314b65bbd0dbb20232b24129dfc8af05f3",
+  "source_receipt_sha256": "60676f9eb6f37d24443bbfac5c3c45b2329255d932f148d835446fcb6543ead2",
+  "primary_delta_sha256": "4a8b9f98439695756ed38c39fdd8056715a58d3b13a86e12afa64e2083e4ea15",
+  "solve_receipt_sha256": "dab82abbc83f30a3ba2f96ebc8a24d2d3e8e8e97f594d0dc456e03702da70cca",
+  "candidate_source_sha256": "45d599ccadf8e7bce2db2123f5e64bbd552667920980c184b3d3f966fb0a99a9",
+  "actual_original_source_unchanged": true,
+  "actual_existing_identity_keys_sha256": "9064c5f9e05ae12263a09133653a95c9502a00c0d18177bf2a650d829f0bae89",
+  "actual_existing_identity_keys_unchanged": true,
+  "actual_additive_body_vertices_changed": 3898,
+  "actual_exact_zero_delta_body_vertices": 6684,
+  "actual_max_delta_m": 0.01523885205272811,
+  "prototype_primary_default_weight": 1.0,
+  "actual_raw_whole_body": [
+    {
+      "alpha": 0.0,
+      "whole_body_triangle_count": 21160,
+      "body_orientation": {
+        "min_area_ratio": 1.0,
+        "min_rest_normal_dot": 0.99999975040555,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0,
+        "source_degenerate_triangles": 0
+      },
+      "whole_body_raw_nonadjacent_BVH_pairs": 130,
+      "new_body_raw_nonadjacent_BVH_pairs": 0,
+      "new_pair_source_triangle_ids": [],
+      "new_pair_list_truncated": false
+    },
+    {
+      "alpha": 0.5,
+      "whole_body_triangle_count": 21160,
+      "body_orientation": {
+        "min_area_ratio": 0.7468748547987698,
+        "min_rest_normal_dot": 0.9644407760351896,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0,
+        "source_degenerate_triangles": 0
+      },
+      "whole_body_raw_nonadjacent_BVH_pairs": 130,
+      "new_body_raw_nonadjacent_BVH_pairs": 0,
+      "new_pair_source_triangle_ids": [],
+      "new_pair_list_truncated": false
+    },
+    {
+      "alpha": 1.0,
+      "whole_body_triangle_count": 21160,
+      "body_orientation": {
+        "min_area_ratio": 0.5766990935186365,
+        "min_rest_normal_dot": 0.8295045921113342,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0,
+        "source_degenerate_triangles": 0
+      },
+      "whole_body_raw_nonadjacent_BVH_pairs": 130,
+      "new_body_raw_nonadjacent_BVH_pairs": 0,
+      "new_pair_source_triangle_ids": [],
+      "new_pair_list_truncated": false
+    }
+  ],
+  "actual_subsurf1_whole_body": [
+    {
+      "alpha": 0.0,
+      "whole_body_triangle_count": 84680,
+      "body_orientation": {
+        "min_area_ratio": 1.0,
+        "min_rest_normal_dot": 0.9999997462145984,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0,
+        "source_degenerate_triangles": 0
+      },
+      "whole_body_raw_nonadjacent_BVH_pairs": 83,
+      "new_body_raw_nonadjacent_BVH_pairs": 0,
+      "new_pair_source_triangle_ids": [],
+      "new_pair_list_truncated": false
+    },
+    {
+      "alpha": 0.5,
+      "whole_body_triangle_count": 84680,
+      "body_orientation": {
+        "min_area_ratio": 0.7713745563743316,
+        "min_rest_normal_dot": 0.9681203128639027,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0,
+        "source_degenerate_triangles": 0
+      },
+      "whole_body_raw_nonadjacent_BVH_pairs": 83,
+      "new_body_raw_nonadjacent_BVH_pairs": 0,
+      "new_pair_source_triangle_ids": [],
+      "new_pair_list_truncated": false
+    },
+    {
+      "alpha": 1.0,
+      "whole_body_triangle_count": 84680,
+      "body_orientation": {
+        "min_area_ratio": 0.6189644566794071,
+        "min_rest_normal_dot": 0.843566247378476,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0,
+        "source_degenerate_triangles": 0
+      },
+      "whole_body_raw_nonadjacent_BVH_pairs": 83,
+      "new_body_raw_nonadjacent_BVH_pairs": 1,
+      "new_pair_source_triangle_ids": [
+        [
+          10852,
+          10970
+        ]
+      ],
+      "new_pair_list_truncated": false
+    }
+  ],
+  "relative_skin_geometry_pass": false,
+  "strict_absolute_skin_geometry_pass": false,
+  "new_eyes_authored": false,
+  "clinical_meshes_excluded_from_private_candidate": true,
+  "eye_contact_test_pending": true,
+  "private_rim_witness_sha256": "27a79da3e6d579d07ca3482a3b5c639b652c3b2153992d2360b1cb0c1d989898",
+  "visual_pending": true,
+  "art_accepted": false,
+  "runtime_accepted": false
+}
