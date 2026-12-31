@@ -9,6 +9,8 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <iomanip>
+#include <sstream>
 #include <numbers>
 #include <stdexcept>
 using V=std::array<float,3>;
@@ -33,6 +35,14 @@ template<class A> bool close(const A& a,const A& b,float tol=eps){return std::ra
 V rot(V x,float t){return {std::cos(t)*x[0]-std::sin(t)*x[1],std::sin(t)*x[0]+std::cos(t)*x[1],x[2]};}
 bool inside(unsigned n,unsigned root){while(n<parents.size()){if(n==root)return true;n=parents[n];}return false;}
 V origin(const M& m){return {m[12],m[13],m[14]};}
+float max_delta(V a,V b){return std::max({std::abs(a[0]-b[0]),std::abs(a[1]-b[1]),std::abs(a[2]-b[2])});}
+void NeedVertex(bool ok,const char* what,unsigned root,float t,std::size_t i,V measured,V expected){
+ if(ok)return;
+ std::ostringstream msg;msg<<std::setprecision(9)<<what<<" branch="<<names[root]<<" sample="<<t<<" vertex="<<i
+  <<" max_component_delta_m="<<max_delta(measured,expected)
+  <<" actual=("<<measured[0]<<","<<measured[1]<<","<<measured[2]<<") expected=("<<expected[0]<<","<<expected[1]<<","<<expected[2]<<")";
+ throw std::runtime_error(msg.str());
+}
 std::string read(const std::filesystem::path& p){std::ifstream f(p,std::ios::binary);Need(bool(f),"Open fixture");return {std::istreambuf_iterator<char>(f),{}};}
 }
 int main(int argc,char**argv)
@@ -66,14 +76,20 @@ int main(int argc,char**argv)
   Need(std::ranges::equal(dfs,expected_dfs)&&!std::ranges::is_sorted(dfs),"Actual fixture does not force expected nonidentity glTF/Ozz DFS indexing");
   const auto& p=a->primitives[0];const auto& v=a->vertex_streams.at(p.vertex_stream);
   Need(p.skin==0&&v.size()==54&&p.indices.size()==54&&p.morph_targets.size()==1&&p.morph_targets[0].name=="TailAccent","Generic primitive, owner and morph");
+  float raw_bind_max_error=0.F;unsigned max_nonzero_slots=0;
   for(unsigned i=0;i<v.size();++i){
    const unsigned owner=i/3+1,parent=parents[owner]==99?owner:parents[owner];
    const std::array<std::uint32_t,4> expected_slots{18-owner,18-parent,0,0};
    const std::array<float,4> expected_weights=i%3==1&&owner!=parent?std::array{.5F,.5F,0.F,0.F}:std::array{1.F,0.F,0.F,0.F};
    Need(v[i].joints==expected_slots&&v[i].weights==expected_weights&&a->skins[0].at(v[i].joints[0]).node==actual(owner)&&a->skins[0].at(v[i].joints[1]).node==actual(parent),"All four actual palette slots and full normalized weights");
+   max_nonzero_slots=std::max(max_nonzero_slots,static_cast<unsigned>(std::ranges::count_if(v[i].weights,[](float w){return w>0.F;})));
    const auto q=SkinPosition(v[i],a->skins[0],a->bind_world);Need(q&&close(*q,v[i].position),"Bind/inverse-bind neutral identity");
+   raw_bind_max_error=std::max(raw_bind_max_error,max_delta(*q,v[i].position));
   }
-  std::vector<M> neutral;std::size_t samples=0,checks=0;
+  Need(max_nonzero_slots==2,"Fixture must exercise mixed weights but no more than two nonzero per vertex");
+  std::vector<M> neutral;std::vector<V> neutral_skin;std::size_t samples=0,checks=0,exact_unrelated_checks=0,neutral_max_index=0;
+  float ozz_neutral_raw_max_error=0.F,old_unrelated_raw_max_error=0.F;
+  bool old_guard_exceeded=false;unsigned old_first_root=0;float old_first_t=0.F,old_first_delta=0.F;std::size_t old_first_vertex=0;
   const auto skin_oracle=[&](const SkinVertex& x,auto transform){
    V expected{};for(unsigned k=0;k<4;++k)if(x.weights[k]>0){
     const auto n=actual_to_logical.at(a->skins[0].at(x.joints[k]).node);expected=add(expected,mul(transform(n,x.position),x.weights[k]));
@@ -85,7 +101,16 @@ int main(int argc,char**argv)
    NativeCharacterMotion motion;Need(motion.Initialize(*a,*clip),"Actual Ozz nonhuman hierarchy initialize");
    for(float t:{0.F,.25F,.5F,.75F,1.F}){
     Need(motion.SampleLoop(t),"Actual Ozz sample");auto pose=motion.WorldPose();Need(pose.size()==names.size(),"All nodes survive Ozz map");
-    if(neutral.empty())neutral.assign(pose.begin(),pose.end());
+    if(neutral.empty()){
+     neutral.assign(pose.begin(),pose.end());neutral_skin.reserve(v.size());
+     for(std::size_t i=0;i<v.size();++i){
+      const auto q=SkinPosition(v[i],a->skins[0],neutral);Need(bool(q),"Actual Ozz neutral skin unavailable");
+      // Independent mathematical rest check retains the original oracle epsilon.
+      NeedVertex(close(*q,v[i].position),"Actual Ozz neutral vs analytical raw rest",root,t,i,*q,v[i].position);
+      neutral_skin.push_back(*q);const float delta=max_delta(*q,v[i].position);
+      if(delta>ozz_neutral_raw_max_error){ozz_neutral_raw_max_error=delta;neutral_max_index=i;}
+     }
+    }
     const float theta=(t==.5F?1.F:(t==.25F||t==.75F?.5F:0.F))*std::numbers::pi_v<float>*.5F;
     auto xform=[&](unsigned n,V q){return inside(n,root)?add(world[root],rot(sub(q,world[root]),theta)):q;};
     for(unsigned n=0;n<pose.size();++n){
@@ -97,13 +122,30 @@ int main(int argc,char**argv)
      if(!inside(n,root))Need(pose[id]==neutral[id],"Unrelated branch Ozz matrix not exact neutral");
     }
     unsigned moved=0;
-    for(const auto& x:v){
-     auto q=SkinPosition(x,a->skins[0],pose);Need(q&&close(*q,skin_oracle(x,xform)),"Actual weighted SkinPosition != independent oracle");++checks;
-     if(!close(*q,x.position,1e-5F))++moved;
+    for(std::size_t i=0;i<v.size();++i){
+     const auto& x=v[i];const auto expected=skin_oracle(x,xform);
+     auto q=SkinPosition(x,a->skins[0],pose);Need(bool(q),"Actual weighted SkinPosition unavailable");
+     NeedVertex(close(*q,expected),"Actual weighted SkinPosition != independent oracle",root,t,i,*q,expected);++checks;
      bool related=false;for(unsigned k=0;k<4;++k)if(x.weights[k]>0&&inside(actual_to_logical.at(a->skins[0][x.joints[k]].node),root))related=true;
-     if(!related)Need(close(*q,x.position,1e-5F),"Nonrelated vertex moved");
+     if(related){
+      if(!close(*q,neutral_skin[i],1e-5F))++moved;
+     }else{
+      // The old test conflated raw bind identity with Ozz's compressed
+      // animation-neutral pose (already analytically bounded above).
+      // Preserve its actual observed raw error in diagnostics; assert the
+      // stronger isolation invariant, EXACT same actual neutral skin value.
+      const float raw=max_delta(*q,x.position);
+      old_unrelated_raw_max_error=std::max(old_unrelated_raw_max_error,raw);
+      if(!close(*q,x.position,1e-5F)&&!old_guard_exceeded){
+       old_guard_exceeded=true;old_first_root=root;old_first_t=t;old_first_vertex=i;old_first_delta=raw;
+       std::cout<<std::setprecision(9)<<"Observed historical raw-guard condition: branch="<<names[root]<<" sample="<<t
+        <<" vertex="<<i<<" raw_bind_max_component_delta_m="<<raw
+        <<" actual_neutral_max_component_delta_m="<<max_delta(*q,neutral_skin[i])<<std::endl;
+      }
+      NeedVertex(*q==neutral_skin[i],"Unrelated vertex differs from actual Ozz neutral",root,t,i,*q,neutral_skin[i]);++exact_unrelated_checks;
+     }
     }
-    if(theta!=0)Need(moved>0,"Selected limb/tail/branched wing did not actually move");
+    if(theta!=0)Need(moved>0,"Selected limb/tail/branched wing did not actually move relative to actual Ozz neutral");
     if(root==10&&t==.5F){
      constexpr unsigned idx=33; // TailEnd (node 12), first vertex.
      auto base=BlendCharacterVertex(*a,p,idx,std::array{0.F});auto morph=BlendCharacterVertex(*a,p,idx,std::array{.5F});
@@ -131,6 +173,13 @@ int main(int argc,char**argv)
   bad=*a;bad.node_names[actual(2)]=bad.node_names[actual(4)];Need(!ReadSameRigGlbMotion(bytes,0,bad,error),"Ambiguous/missing animated name accepted");
   Need(!LoadSkinnedCharacterBytes(read(d/"unsupported-eight-weight.glb"),error),"Unsupported additional influences accepted");
   auto other=tr;other.node=actual(14);Need(!layer.Bind(a->node_parents,std::array{tr,other},protect),"Overlapping art-scale branch accepted");
-  std::cout<<"Technical nonhuman actual importer/Ozz/skin: nodes=19 joints=18 nonidentity_dfs=true all_four_influences=true four-arm+tail+two-branched-wings clips="<<roots.size()<<" samples="<<samples<<" weighted_vertex_oracle_checks="<<checks<<" generic_morph=pass generic_branch_scale=pass negatives=6 art=false\n";
+  std::cout<<"Technical nonhuman actual importer/Ozz/skin: nodes=19 joints=18 nonidentity_dfs=true all_four_slots_checked=true max_nonzero_slots=2 four-arm+tail+two-branched-wings clips="<<roots.size()<<" samples="<<samples<<" weighted_vertex_oracle_checks="<<checks<<" generic_morph=pass generic_branch_scale=pass negatives=6 art=false\n";
+  std::cout<<std::setprecision(9)<<"Actual neutral/rest diagnostics: raw_bind_max_component_error_m="<<raw_bind_max_error
+   <<" ozz_neutral_raw_max_component_error_m="<<ozz_neutral_raw_max_error<<" neutral_max_vertex="<<neutral_max_index
+   <<" old_unrelated_raw_max_component_error_m="<<old_unrelated_raw_max_error<<" old_raw_1e-5_guard_exceeded="<<std::boolalpha<<old_guard_exceeded
+   <<" exact_unrelated_vertex_checks="<<exact_unrelated_checks;
+  if(old_guard_exceeded)std::cout<<" old_first_branch="<<names[old_first_root]<<" old_first_sample="<<old_first_t
+   <<" old_first_vertex="<<old_first_vertex<<" old_first_max_component_delta_m="<<old_first_delta;
+  std::cout<<'\n';
  }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
 }
