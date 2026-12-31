@@ -249,3 +249,61 @@ graphics cost still required, no hardware FPS claim.
 
 This design changes no code, profile, source asset, production cap,
 current test threshold or default.
+
+
+## First read-only physical closure implementation (actual gate pending)
+
+An opt-in third `humanoid-routed-physical` audit now uses separate strict
+descriptor/placement dispatch in the existing private decoder. It does
+not change normal v1 or existing dry/precision audit rules. Only temporary
+internal normalization maps player model-local offset and peer start/goal
+to the legacy binding fields; reviewed disk bytes stay unchanged. Initial
+scope is the reviewed fixed 12Hz legacy neutral body (no active identity
+profile), constant ankle offsets/stride/root-Y, signed blink/static smile
+and iris palette, actual existing static environment/Fidelity/Recipe,
+only basic Door steps (Trigger admission remains separate). Route yaw
+comes from source asset forward and actual route direction, with no
+authorable peer yaw. All current source-specific limits are profile
+capability limits, not universal skeleton/cloth policy.
+
+The signed material loader rederives contact/body/mask/skin ownership.
+The exact pure `CharacterGpu::SupportsOwnedPhysicalGarment` geometry
+predicate is mechanically extracted into a shared header, used by both
+existing physical renderer and new audit without linking renderer or
+Jolt. No renderer algorithm change. Physical audit additionally requires
+exactly one actual Jolt garment, no authored cage, underlayer or
+follow-presented-pose; original legacy and dry-v2 routed-support refusals
+remain intact (new physical-only decoder policy). The actual scene
+Recast bake and route query/endpoint walkable height are checked in
+this read-only audit using already linked navigation, not a Jolt
+capsule/contact/dynamics run. Receipt returns actual signed IDs, decoded
+position/heading, support and cloth stream/body/mask digests and settings,
+static/Brick/Fidelity inventory, complete exact consumed byte closure.
+`decoded_profile_valid` means this bounded decoder/capability audit
+only; `jolt_executed=false`, `render_executed=false`,
+`production_admitted=false` are explicit. Original Classic signed
+actor-cast and runtime-supersample produce `blocked_unsupported` render
+capability with reasons; no switches are discarded, no full scene/Fidelity
+rendering acceptance. Existing actual CPU and physical GPU inspection
+tests remain distinct from this full source closure.
+
+Actual optional CTest `fate_native_project_v2_physical_closure_audit`
+uses existing `FATE_NATIVE_BUILD_PROJECT_V2_AUDIT=ON` and
+`FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT` exact private source
+78dd7d43… (owner-internal, no redistribution). Reuse the small existing
+audit loader target, not full graphics/player. Actual fixture will
+enumerate source closure via existing v1 private owner collector and copy
+only exact consumed files once (48 original local files upper bound
+27,699,182 bytes; fixture cap 30MiB), preserve original bytes and test
+legacy v1 load before audit. Explicit separate physical descriptor
+uses all unchanged original static/Fidelity/actor assets and actual
+Recast routes. Second small variant adds the existing actual selected
+basic Door manifest and signed Recipe/lock bytes; no trigger/collider
+execution claimed. Tests assert exact three-owner closure, blocked
+selected renderer Fidelity, source unchanged/cold exact, offset/yaw
+and wrong route/digest/role/metadata/static/Fidelity/closure refusals.
+Separate actual v1 decoder witness must validate an independently
+rehash-consistent non-Jolt and zero-garment profile before new physical
+audit refuses each; if either does not actually cold-load, test fails
+rather than pretending it is a valid unsupported asset. Ordinary
+runtime/editor/Bundle/stager still reject v2. No product signing.

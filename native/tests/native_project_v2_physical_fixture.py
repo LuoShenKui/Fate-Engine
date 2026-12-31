@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Private original full scene -> explicit read-only physical closure audit.
+Actual signed inputs retained; no Jolt/render or staging of v2."""
+import copy
+import hashlib
+import importlib.util
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+PIN="78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6"
+GLB="b7dadcf02a7a91860bc2f12f80352b33201560869dbb77fa572037c4cc40b4a4"
+MATERIAL="6b393dac930d3b86cbc80b54ac0e4a3c2286cdc0ecea2f3c0425751ad30f760f"
+def sha(p):
+    with p.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
+def dump(p,x):p.write_text(json.dumps(x,sort_keys=True,indent=2)+"\n",encoding="utf-8")
+def read(p):return json.loads(p.read_text(encoding="utf-8"))
+def inventory(root):return {p.relative_to(root).as_posix():sha(p) for p in root.rglob("*") if p.is_file()}
+def run(exe,mode,project,expected,want=None):
+    before=inventory(project.parent)
+    r=subprocess.run([str(exe),mode,str(project),expected],capture_output=True,text=True,timeout=90)
+    assert inventory(project.parent)==before,"unexpected audit write"
+    if want:
+        assert r.returncode==1 and want in r.stderr,(want,r.returncode,r.stdout,r.stderr)
+        return
+    assert r.returncode==0,(r.returncode,r.stdout,r.stderr)
+    return json.loads(r.stdout) if mode=="audit" else r.stdout.strip()
+
+def main(repo,exe,source):
+    assert sha(source)==PIN,"expected exact private original signed physical source"
+    stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
+    stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
+    original_inventory=inventory(source.parent)
+    original=read(source);original_recipe=read(source.parent/original["recipe"])
+    c=original["character"]
+    assert sha(source.parent/c["material_profile"]["path"])==MATERIAL
+    assert read(source.parent/c["asset_manifest"])["runtime"]["sha256"]==GLB
+    # Existing v1 private-owner closure collector enumerates consumed source
+    # inputs. No new package, no public redistribution, no recursive copy.
+    collector=stage.Closure(source.parent,owner_internal_original=True)
+    entry=collector.collect(source)
+    with tempfile.TemporaryDirectory(prefix="fate-v2-physical-") as d:
+        root=Path(d).resolve();copied_bytes=0
+        for name,expected in collector.inputs.items():
+            src=source.parent/name;dst=root/name
+            copied_bytes+=src.stat().st_size;assert copied_bytes<=30*1024*1024,"private closure copy exceeds bounded fixture budget"
+            dst.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(src,dst);assert sha(dst)==expected
+        old=root/entry
+        run(exe,"legacy",old,"-")
+        def character(primary,start=None):
+            x=copy.deepcopy(c);x.pop("binding");offset=x.pop("position_meters")
+            x["asset_manifest_sha256"]=sha(root/x["asset_manifest"])
+            if primary:
+                x["placement"]={"kind":"player","world_spawn_meters":original_recipe["player_spawn_meters"],
+                    "model_offset_meters":offset,"heading":"recipe-spawn-facing"}
+            else:
+                x["locomotion"].pop("player_speed_mps",None)
+                x["placement"]={"kind":"routed","start_meters":start,"goal_meters":[start[0]-2.8,start[1],start[2]],"heading":"route-derived"}
+            return x
+        doc=copy.deepcopy(original);doc["version"]=2;doc["profile"]="humanoid-routed-physical"
+        doc["character"]=character(True)
+        doc["additional_actors"]=[{"id":i,"support_sole_material":"Fate_BaseBody_Neutral","character":character(False,start)}
+            for i,start in (("beta",[-8,-.1,-1.4]),("alpha",[-4,-.1,1.4]))]
+        doc["dependency_sha256"]={name.as_posix():digest for name,digest in collector.inputs.items() if name!=entry}
+        project=root/"physical-v2.audit.json";dump(project,doc);reviewed=sha(project);baseline=inventory(root)
+        receipt=run(exe,"audit",project,reviewed)
+        assert receipt["profile"]=="humanoid-routed-physical" and receipt["project_sha256"]==reviewed
+        assert receipt["closure_verified"] is True and receipt["decoded_profile_valid"] is True
+        assert receipt["recast_route_checked"] is True and receipt["jolt_executed"] is False and receipt["render_executed"] is False
+        assert receipt["production_admitted"] is False
+        assert receipt["dependency_sha256"]==doc["dependency_sha256"] and set(receipt["actors"])=={"primary","alpha","beta"}
+        assert receipt["render_capability_status"]=="blocked_unsupported" and receipt["selected_fidelity"]=="classic-cel"
+        assert any("runtime_supersample" in x for x in receipt["render_blockers"]) and any("actor_cast" in x for x in receipt["render_blockers"])
+        assert len(receipt["static_instances"])==14 and len(receipt["fidelity"])==3 and receipt["bricks"]==[]
+        selected=next(x for x in receipt["fidelity"] if x["id"]==receipt["selected_fidelity"])
+        assert selected["runtime_supersample"] and selected["actor_cast"]
+        for id,row in receipt["actors"].items():
+            assert row["glb_sha256"]==GLB and row["material_sha256"]==MATERIAL and row["identity_sha256"] is None
+            assert row["motion_sha256_by_role"]=={role:c["locomotion"][role]["sha256"] for role in ("idle","move","air")}
+            garment=row["garment"];assert garment["material"]=="Fate_Original_Pleated_Skirt" and garment["vertex_count"]==9222
+            assert garment["jolt_cloth"] and not garment["authored_cage"] and not garment["under_layer"] and not garment["follow_presented_pose"]
+            assert all(len(garment[k])==64 for k in ("body_indices_sha256","garment_indices_sha256","mask_sha256"))
+            assert math.isfinite(row["initial_heading_radians"])
+            if id=="primary":
+                assert row["placement"]["world_spawn_meters"]==original_recipe["player_spawn_meters"]
+                assert all(abs(a-b)<1e-7 for a,b in zip(row["decoded_character_position"],[0,-.02,0],strict=True))
+            else:
+                assert row["recast_route"]["points"]>0 and row["support_sole_material"]=="Fate_BaseBody_Neutral"
+        assert run(exe,"audit",project,reviewed)==receipt
+        negatives=[]
+        def invalid(label,mutate,want):
+            x=copy.deepcopy(doc);mutate(x);dump(project,x)
+            try:run(exe,"audit",project,sha(project),want)
+            finally:dump(project,doc)
+            negatives.append(label)
+        invalid("ambiguous old placement",lambda x:x["character"].update(position_meters=[0,0,0]),"unsupported member")
+        invalid("wrong world spawn",lambda x:x["character"]["placement"].update(world_spawn_meters=[0,0,0]),"separate world spawn mismatch")
+        invalid("world spawn substituted for offset",lambda x:x["character"]["placement"].update(model_offset_meters=[2.65,-.1,0]),"model-local offset")
+        invalid("arbitrary peer yaw",lambda x:x["additional_actors"][0].update(yaw_degrees=90),"unsupported member")
+        invalid("wrong heading",lambda x:x["additional_actors"][0]["character"]["placement"].update(heading="authored-yaw"),"peer placement policy mismatch")
+        invalid("duplicate ID",lambda x:x["additional_actors"][1].update(id="beta"),"duplicate actor ID")
+        invalid("degenerate route",lambda x:x["additional_actors"][0]["character"]["placement"].update(goal_meters=[-8,0,-1.4]),"route horizontal endpoints too close")
+        invalid("blocked route",lambda x:x["additional_actors"][0]["character"]["placement"].update(goal_meters=[500,0,500]),"signed scene Recast route refused")
+        invalid("peer player speed",lambda x:x["additional_actors"][0]["character"]["locomotion"].update(player_speed_mps=1),"cannot own player speed")
+        invalid("unsupported support",lambda x:x["character"]["locomotion"]["walk_support"]["left"].update(contact_pivot={}),"unsupported member")
+        invalid("wrong sole",lambda x:x["additional_actors"][1].update(support_sole_material="NotSignedSole"),"cannot identify distinct signed heel/toe")
+        invalid("wrong manifest digest",lambda x:x["character"].update(asset_manifest_sha256="0"*64),"V2 Character manifest checksum mismatch")
+        invalid("wrong motion digest",lambda x:x["additional_actors"][1]["character"]["locomotion"]["move"].update(sha256="0"*64),"Character motion checksum mismatch")
+        invalid("wrong material digest",lambda x:x["additional_actors"][0]["character"]["material_profile"].update(sha256="0"*64),"Character material profile checksum mismatch")
+        invalid("missing Recipe closure",lambda x:x["dependency_sha256"].pop(x["recipe"]),"undeclared dependency")
+        extra=root/"unused.json";dump(extra,{})
+        invalid("extra closure",lambda x:x["dependency_sha256"].update({"unused.json":sha(extra)}),"unconsumed dependencies");extra.unlink()
+        missing_static=original_recipe["static_instances"][0]["asset_manifest"]
+        invalid("missing static manifest closure",lambda x:x["dependency_sha256"].pop(missing_static),"undeclared dependency")
+        preset=original["fidelity"]["presets"][0]["path"]
+        invalid("missing Fidelity closure",lambda x:x["dependency_sha256"].pop(preset),"undeclared dependency")
+        # Actual original non-Jolt candidate must independently cold-load
+        # in existing ordinary v1 parser, with one real non-Jolt contact.
+        mat=root/c["material_profile"]["path"];mraw=mat.read_bytes();original_mat=read(mat)
+        oldraw=old.read_bytes()
+        for mode in ("non-jolt","none"):
+            altered=copy.deepcopy(original_mat)
+            slot=altered["materials"]["Fate_Original_Pleated_Skirt"]
+            if mode=="none":slot.pop("garment_contact")
+            else:
+                g=slot["garment_contact"]
+                for k in list(g):
+                    if k.startswith("jolt_"):g.pop(k)
+            dump(mat,altered);digest=sha(mat)
+            legacy=copy.deepcopy(original);legacy["character"]["material_profile"]["sha256"]=digest;dump(old,legacy)
+            modified=copy.deepcopy(doc);modified["dependency_sha256"][c["material_profile"]["path"]]=digest
+            for actor in (modified["character"],*(a["character"] for a in modified["additional_actors"])):
+                actor["material_profile"]["sha256"]=digest
+            dump(project,modified)
+            try:
+                assert "Actual legacy garment inventory verified" in run(exe,"legacy-garment-review",old,mode)
+                run(exe,"audit",project,sha(project),"requires exactly one supported signed Jolt garment stream")
+            finally:mat.write_bytes(mraw);old.write_bytes(oldraw);dump(project,doc)
+            negatives.append("legacy-valid "+mode+" garment refused")
+        # Actual signed malformed garment material: valid exact link bytes
+        # but wrong semantic collision source. The real original decoder,
+        # not a missing field or unverified SHA, must reject it.
+        altered=copy.deepcopy(original_mat)
+        altered["materials"]["Fate_Original_Pleated_Skirt"]["garment_contact"]["body_slot"]="Fate_Original_Pleated_Skirt"
+        dump(mat,altered);digest=sha(mat)
+        modified=copy.deepcopy(doc);modified["dependency_sha256"][c["material_profile"]["path"]]=digest
+        for actor in (modified["character"],*(a["character"] for a in modified["additional_actors"])):
+            actor["material_profile"]["sha256"]=digest
+        dump(project,modified)
+        try:run(exe,"audit",project,sha(project),"Garment contact needs a textured masked Skin collision source")
+        finally:mat.write_bytes(mraw);dump(project,doc)
+        negatives.append("rehashed signed malformed garment collision source")
+        # A separate actual selected basic Door manifest, exact reviewed
+        # Recipe/lock closure. This is not Jolt collider/trigger execution.
+        recipe=root/original["recipe"];lock=root/original["brick_lockfile"]
+        raw_recipe=recipe.read_bytes();raw_lock=lock.read_bytes()
+        (root/"door").mkdir();door=root/"door/manifest.json"
+        shutil.copyfile(repo/"systems/brick/packages/door/manifest.json",door)
+        new_recipe=copy.deepcopy(original_recipe);new_recipe["steps"]=[{"brick":"door","instance_id":"diagnostic-door","position_meters":[4.5,-.15,2.4],"params":{"locked":True}}]
+        new_lock=read(repo/"native/fixtures/navigation.brick.lock.json");new_lock["packages"][0]["source"]["uri"]="file://door"
+        dump(recipe,new_recipe);dump(lock,new_lock)
+        variant=copy.deepcopy(doc);variant["dependency_sha256"].update({original["recipe"]:sha(recipe),original["brick_lockfile"]:sha(lock),"door/manifest.json":sha(door)})
+        dump(project,variant)
+        try:
+            with_door=run(exe,"audit",project,sha(project))
+            assert len(with_door["bricks"])==1 and with_door["bricks"][0]["instance_id"]=="diagnostic-door"
+            assert with_door["bricks"][0]["locked"] is True and with_door["render_capability_status"]=="blocked_unsupported"
+            assert with_door["dependency_sha256"]==variant["dependency_sha256"] and with_door["jolt_executed"] is False
+            doorraw=door.read_bytes();door.write_bytes(doorraw+b" ")
+            try:run(exe,"audit",project,sha(project),"Brick manifest checksum mismatch")
+            finally:door.write_bytes(doorraw)
+            negatives.append("actual selected Door manifest byte tamper")
+        finally:recipe.write_bytes(raw_recipe);lock.write_bytes(raw_lock);door.unlink();(root/"door").rmdir();dump(project,doc)
+        assert inventory(root)==baseline and run(exe,"audit",project,reviewed)==receipt
+        try:stage.stage(root,project,exe,root/"absent-kernel",root/"forbidden-v2",verify=False)
+        except ValueError as err:assert "Project v2 is review-only" in str(err)
+        else:raise AssertionError("Physical v2 staging unexpectedly admitted")
+        assert not (root/"forbidden-v2").exists()
+        print(json.dumps({"test":"actual physical v2 signed closure audit (render blocked)","source_project_sha256":PIN,
+            "copy_bytes":copied_bytes,"receipt":receipt,"real_selected_door_receipt":with_door,"negatives":negatives,
+            "exact_cold":True,"source_unchanged":True,"jolt_executed":False,"render_executed":False},sort_keys=True))
+    assert inventory(source.parent)==original_inventory
+if __name__=="__main__":
+    main(*(Path(arg).resolve() for arg in sys.argv[1:]))

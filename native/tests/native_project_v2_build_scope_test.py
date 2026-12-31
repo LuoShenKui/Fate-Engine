@@ -13,6 +13,7 @@ project(FateV2Scope LANGUAGES CXX)
 enable_testing()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(FATE_NATIVE_TEST_SHINO_VRM "fixture-placeholder")
+set(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT "private-fixture-placeholder")
 set(Python3_Interpreter_FOUND TRUE)
 set(Python3_EXECUTABLE "python3")
 add_library(fate_native_project STATIC src/native_project.cpp src/other_project.cpp)
@@ -66,5 +67,5 @@ with tempfile.TemporaryDirectory(prefix="fate-v2-scope-") as d:
             assert prefix+"=1" in e.get("command"," ".join(e.get("arguments",[])))
         tests=json.loads(invoke([ctest,"--test-dir",str(build),"--show-only=json-v1"]))["tests"]
         names={t["name"] for t in tests}
-        assert names==({"fate_native_project_v2_audit","fate_native_project_v2_precision_clip_audit"} if on else set()),(tag,names)
+        assert names==({"fate_native_project_v2_audit","fate_native_project_v2_precision_clip_audit","fate_native_project_v2_physical_closure_audit"} if on else set()),(tag,names)
         print(f"{tag}: private compile switch only loader={on}; audit TU and test only opt-in={on}")

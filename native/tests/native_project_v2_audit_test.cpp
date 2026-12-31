@@ -17,6 +17,19 @@ int main(int argc,char** argv)
         if(!p){std::cerr<<error<<'\n';return 1;}
         std::cout<<"Legacy v1 decode passed\n";return 0;
     }
+    // Independent fixture witness for genuinely valid legacy garment
+    // variants before the stricter new physical capability rejects them.
+    if(std::string_view(argv[1])=="legacy-garment-review"){
+        const auto p=LoadNativeProject(argv[2],error);
+        if(!p||!p->character){std::cerr<<error<<'\n';return 1;}
+        const auto& contacts=p->character->garment_contacts;
+        const auto expected=std::string_view(argv[3]);
+        if((expected=="non-jolt"&&contacts.size()==1&&!contacts[0].jolt_cloth)||
+            (expected=="none"&&contacts.empty())){
+            std::cout<<"Actual legacy garment inventory verified\n";return 0;
+        }
+        std::cerr<<"Legacy garment inventory differs from explicit fixture expectation\n";return 1;
+    }
     if(std::string_view(argv[1])!="audit")return 2;
     const auto refused=[&]{return error.find("Fate Project: unsupported version")!=std::string::npos;};
     if(LoadNativeProject(argv[2],error)||!refused()||

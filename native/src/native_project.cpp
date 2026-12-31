@@ -21,6 +21,8 @@
 #include "native_eye_overlay_profile.h"
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
 #include "native_project_v2_audit.h"
+#include "native_owned_physical_garment_contract.h"
+#include "navigation_mesh.h"
 #endif
 
 #include <json.hpp>
@@ -2512,14 +2514,14 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
 
 // Shared exact routed-peer post-binding ownership gate for saved scene actors.
 // The inspector uses this too; no support-role validation is duplicated.
-static void VerifyNativeRoutedActorSupport(const NativeActorBinding& b,bool routed,const std::string& support_sole_material)
+static void VerifyNativeRoutedActorSupport(const NativeActorBinding& b,bool routed,const std::string& support_sole_material,bool reviewed_physical=false)
 {
     if(b.character_walk_support)
     {
         if(support_sole_material.empty()||!routed||!b.character_locomotion||!b.character_locomotion->walk_cycle_meters||
             !b.character_pose_hz||b.character_pose_hz_by_state||b.character_visual_swing_arc||
             !b.character_spring_roots.empty()||
-            std::ranges::any_of(b.character->garment_contacts,[](const auto& g){return g.jolt_cloth;})||
+            (!reviewed_physical&&std::ranges::any_of(b.character->garment_contacts,[](const auto& g){return g.jolt_cloth;}))||
             std::ranges::any_of(*b.character_walk_support,[](const auto& s){return s.reproject_springs_on_publication;}))
             throw std::runtime_error("Routed support requires a signed shoe, fixed exposure rate and stride; secondary physics and swing composition are not yet supported.");
         LocomotionSurfaceProbe probe;
@@ -2567,10 +2569,13 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         const auto project_path = std::filesystem::absolute(std::filesystem::u8path(input));
         const auto project_bytes = proposed_project ? *proposed_project : ReadSource(project_path,gate);
         const auto project = ParseSource(project_bytes, project_path);
-        bool precision_v2=false;
+        bool precision_v2=false,physical_v2=false;
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
-        if(audit_v2)precision_v2=V2Schema(project)==V2AuditProfile::AuthoredPrecisionSceneClip;
-        else
+        if(audit_v2){
+            const auto profile=V2Schema(project);
+            precision_v2=profile==V2AuditProfile::AuthoredPrecisionSceneClip;
+            physical_v2=profile==V2AuditProfile::HumanoidRoutedPhysical;
+        }else
 #endif
         RequireVersionOne(project, "Fate Project");
         const auto recipe_path = Resolve(project_path, project.at("recipe").get<std::string>());
@@ -2578,7 +2583,8 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         const auto recipe = ParseRecipeWithDoorAudioGuard(recipe_bytes, recipe_path);
         RequireVersionOne(recipe, "Recipe");
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
-        if(precision_v2){
+        if(physical_v2)V2PhysicalRecipe(recipe,project);
+        else if(precision_v2){
             V2Keys(recipe,{"version","id","steps"},{"name"});
             V2Need(recipe.at("steps").is_array()&&recipe.at("steps").empty(),"V2 precision requires an empty standalone scene Recipe");
         }else if(audit_v2){
@@ -2600,6 +2606,7 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         const auto lockfile = ReadJson(lockfile_path,gate);
         RequireVersionOne(lockfile, "Brick lockfile");
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+        if(physical_v2)V2Keys(lockfile,{"version","packages"});
         if(precision_v2){
             V2Keys(lockfile,{"version","packages"});
             V2Need(lockfile.at("packages").is_array()&&lockfile.at("packages").empty(),"V2 precision requires an empty Brick lock");
@@ -2631,6 +2638,9 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                 const auto preset = ParseSource(ReadVerified(file,ref.at("sha256"),1024U*1024U,
                     "Fidelity preset",gate),file);
                 RequireVersionOne(preset,"Fidelity preset");
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+                if(physical_v2)V2PhysicalFidelity(preset);
+#endif
                 const auto& flags = preset.at("features");
                 const auto ramp_file = Resolve(file,preset.at("ramp").get<std::string>());
                 auto ramp = ParseAnimeRampProfile(ReadVerified(ramp_file,preset.at("ramp_sha256"),
@@ -2940,6 +2950,14 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
             }
         }
 
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+        if(physical_v2){
+            const auto& signed_actor=project.at("character");
+            const auto normalized=V2PhysicalLegacyPlacement(signed_actor,true);
+            if(!LoadCharacterBinding(normalized,project_path,result,bool(result.player_spawn),error,gate,false,
+                &signed_actor.at("asset_manifest_sha256")))return std::nullopt;
+        }else
+#endif
         if (project.contains("character") &&
             !LoadCharacterBinding(project.at("character"),project_path,result,bool(result.player_spawn),error,gate,false,
                 audit_v2?&project.at("character").at("asset_manifest_sha256"):nullptr,precision_v2))
@@ -2951,6 +2969,19 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                 throw std::runtime_error(audit_v2?"V2 additional actors require two scene instances.":"Additional actors require a primary character and one supported scene instance.");
             for(const auto& entry:actors)
             {
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+                if(physical_v2){
+                    NativeActorInstance actor;actor.id=entry.at("id").get<std::string>();
+                    actor.support_sole_material=entry.at("support_sole_material").get<std::string>();
+                    const auto& signed_actor=entry.at("character");
+                    const auto normalized=V2PhysicalLegacyPlacement(signed_actor,false);
+                    if(!LoadCharacterBinding(normalized,project_path,actor.binding,false,error,gate,true,
+                        &signed_actor.at("asset_manifest_sha256")))return std::nullopt;
+                    VerifyNativeRoutedActorSupport(actor.binding,true,actor.support_sole_material,true);
+                    result.additional_actors.push_back(std::move(actor));
+                    continue;
+                }
+#endif
                 if(!entry.is_object()||entry.size()!=2U+std::size_t(entry.contains("yaw_degrees"))+std::size_t(entry.contains("support_sole_material"))||!entry.contains("id")||!entry.at("id").is_string()||
                     !entry.contains("character")||!entry.at("character").is_object())
                     throw std::runtime_error("Additional actor requires id and character binding.");
@@ -3082,6 +3113,10 @@ std::optional<std::string> AuditNativeProjectV2(const char* input,std::string_vi
         auto result=LoadNativeProjectImpl(input,error,nullptr,&gate,false,&project_bytes,nullptr,true);
         if(!result)return std::nullopt;
         gate.Complete();
+        if(profile==V2AuditProfile::HumanoidRoutedPhysical){
+            auto receipt=V2PhysicalReceipt(*result,doc,reviewed_sha);
+            receipt["dependency_sha256"]=gate.seen;error.clear();return receipt.dump();
+        }
         if(profile==V2AuditProfile::AuthoredPrecisionSceneClip){
             auto receipt=V2PrecisionReceipt(*result,doc,reviewed_sha);
             receipt["dependency_sha256"]=gate.seen;error.clear();return receipt.dump();
