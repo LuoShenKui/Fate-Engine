@@ -1,0 +1,110 @@
+{
+  "kind": "actual_style01_independent_subtle_smile_solve",
+  "source_sha256": "9256a765894e672abb512ed3bceba796b64af56c9def1989691e71a5730ec142",
+  "style_delta_sha256": "295e42612e3f3e826c93344b786e19a79e19b35985289a19870391669c318abb",
+  "style_selection_sha256": "b3ad6ec875e61d32e2038f52b86d4491ff18a1c0e0efa3d8ea6951e83df3e1db",
+  "smile_selection_sha256": "649dd9de9e8a04ab3b123f16954f4a80619544600043de4579581b5fcffced60",
+  "smile_delta_sha256": "c588b46e31345d73fa6e26b721457869fa6bde31a0a7576f085a9bb85492e6b5",
+  "parameters": {
+    "mouth_width_scale": 1.045,
+    "mouth_corner_lift_m": 0.00325,
+    "mouth_corner_posterior_shift_m": 0.0007,
+    "mouth_lift_width_m": 0.02,
+    "cheek_soft_weight": 0.16,
+    "neck_fixed_z_m": 1.418,
+    "rear_fixed_y_m": -0.035,
+    "domain_geodesic_radius_m": 0.075,
+    "method": "one C1 smooth monotonic transverse oral shear across exact enclosed cavity and visible lip loops; x scale positive; z/y shifts only depend x; explicit graph cheek line supports; preserve exact nose/eye/neck/rear"
+  },
+  "actual_oral_enclosure_vertices": 440,
+  "exact_protected_count": 9439,
+  "actual_changed_additive_vertices": 1143,
+  "max_delta_mm": 3.673815244799902,
+  "landmark_actual": {
+    "mouth_corner_L": {
+      "source": [
+        0.01992634234027809,
+        -0.1356909805289405,
+        1.465501812662938
+      ],
+      "smile": [
+        0.020823027745590604,
+        -0.13499100894262284,
+        1.46875168074227
+      ],
+      "delta_mm": [
+        0.896685405312514,
+        0.6999715863176548,
+        3.24986807933203
+      ]
+    },
+    "mouth_corner_R": {
+      "source": [
+        -0.019962046841320594,
+        -0.13547007941681863,
+        1.4654770291812969
+      ],
+      "smile": [
+        -0.02086033894918002,
+        -0.13477008696957332,
+        1.4687269941149357
+      ],
+      "delta_mm": [
+        -0.8982921078594247,
+        0.6999924472453067,
+        3.249964933638827
+      ]
+    },
+    "mouth_upper_middle": {
+      "source": [
+        -0.00014413859174425503,
+        -0.1519637117807105,
+        1.468009218514348
+      ],
+      "smile": [
+        -0.0001506248283727465,
+        -0.15196360323111635,
+        1.4680097224946065
+      ],
+      "delta_mm": [
+        -0.006486236628491479,
+        0.00010854959414663412,
+        0.0005039802584150266
+      ]
+    },
+    "mouth_lower_middle": {
+      "source": [
+        7.20698168152012e-05,
+        -0.15011461687088012,
+        1.4658291373825074
+      ],
+      "smile": [
+        7.531295857188525e-05,
+        -0.15011458966758162,
+        1.4658292636835362
+      ],
+      "delta_mm": [
+        0.003243141756684051,
+        2.7203298502698203e-05,
+        0.00012630102874666704
+      ]
+    }
+  },
+  "actual_raw_half": {
+    "region_triangles": 2422,
+    "min_area_ratio": 0.8818976067883781,
+    "min_normal_dot": 0.9927514396412838,
+    "low_area": 0,
+    "reversed": 0
+  },
+  "actual_raw_full": {
+    "region_triangles": 2422,
+    "min_area_ratio": 0.7652275271945655,
+    "min_normal_dot": 0.96964358735218,
+    "low_area": 0,
+    "reversed": 0
+  },
+  "blender_contact_pending": true,
+  "expression_accepted": false,
+  "runtime_accepted": false
+}

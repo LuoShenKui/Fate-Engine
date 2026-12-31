@@ -1,0 +1,17 @@
+{
+  "kind": "actual_connected_face_style01_subtle_smile_landmarks",
+  "source_topology_sha256": "993306f67641f3a0ec6c78c43dba95aa6e0fa9857961c7d0ff03001253dae1fc",
+  "mouth_corner_L": 6775,
+  "mouth_corner_R": 1642,
+  "mouth_upper_middle": 8005,
+  "mouth_lower_middle": 7985,
+  "corner_outward_reference_width_m": 0.020,
+  "cheek_path": {
+    "L": [6949,6860,7578,7579,6869,7180,7185],
+    "R": [1816,1727,2444,2445,1736,2047,2052],
+    "lift_mm": [0.4,0.9,1.5,1.9,1.8,1.2,0.7],
+    "outward_mm": [0,0.2,0.4,0.5,0.4,0.3,0.1],
+    "forward_mm": [0.1,0.2,0.4,0.6,0.6,0.3,0.1]
+  },
+  "method": "actual bilateral connected cheek paths and actual oral rim extrema; no reference pixels or automatically generated facial anatomy"
+}
