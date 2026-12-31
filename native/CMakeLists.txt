@@ -2002,6 +2002,9 @@ if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
     add_test(NAME fate_native_multi_actor_cpu_physical_ownership COMMAND fate_native_multi_actor_cpu_registry_test
         "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}")
     set_tests_properties(fate_native_multi_actor_cpu_physical_ownership PROPERTIES TIMEOUT 240 LABELS original_creator RUN_SERIAL TRUE)
+    add_test(NAME fate_native_multi_actor_cpu_composed COMMAND fate_native_multi_actor_cpu_registry_test
+        "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --composed)
+    set_tests_properties(fate_native_multi_actor_cpu_composed PROPERTIES TIMEOUT 360 LABELS original_creator RUN_SERIAL TRUE)
 endif()
 target_link_libraries(fate_native_room PRIVATE fate_native_jolt_garment)
 if(TARGET fate_native_editor_workspace)
