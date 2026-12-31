@@ -1,0 +1,14 @@
+fate_native_first_hair_band_preflight
+----------------------------------------------------------
+test_cli_exact_hashes_and_read_only (__main__.FirstHair.test_cli_exact_hashes_and_read_only) ... ok
+test_opaque_eye_refused (__main__.FirstHair.test_opaque_eye_refused) ... ok
+test_shared_overlap_explicit_common_mask (__main__.FirstHair.test_shared_overlap_explicit_common_mask) ... ok
+test_unique_owner_and_exact_negative_inputs (__main__.FirstHair.test_unique_owner_and_exact_negative_inputs) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 1.077s
+
+OK
+
+Test time =   1.23 sec
+Test Passed.

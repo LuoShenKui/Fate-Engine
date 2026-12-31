@@ -1,0 +1,6 @@
+fate_native_vulkan_npr_stage_review
+----------------------------------------------------------
+Actual native NPR stages completed; 15 active; 8 observed; exact replays and source closure unchanged. Linear observed: ['actor-outline', 'face-detail', 'independent-actor-key'] Encoded PNG observed: ['actor-outline', 'face-detail', 'independent-actor-key'] Inactive: ['authored-camera-morph', 'face-layer-reveal', 'independent-face-key']
+
+Test time =  16.50 sec
+Test Passed.

@@ -1,0 +1,99 @@
+fate_native_vulkan_composed_editor_game
+----------------------------------------------------------
+CompositionPropBounds,0,0,0,9,0,9,0.25,0.15,7.4,1.6,0.15,8.75
+CompositionSaved,static-1,composition_npc,zone_ui,side_door,static-npc
+CompositionPropBounds,0,0,0,9,0,9,0.25,0.15,7.4,1.6,0.15,8.75
+CompositionExport,public,Verified standalone bundle exported.
+{
+  "static_npc": true,
+  "asset_identity": {
+    "primary_sha256": "8128c4a6785976ad3ca53d385612a3e06799d201d5c8a075701d9f6cd9113160",
+    "npc_sha256": "4aac3f2b47680e1c0f140acd6cfbca11f58e19e904777c83e025d677a80a78a5",
+    "owner_only": false,
+    "project_sha256": "aaabad1b06d4276bb4e25085361df3992418088d23b64bf942d87120c894972a",
+    "recipe_sha256": "c37e2e062b0356c299a4bd9c6c642ad5f7e95962ba9f686916dd942ce1d8bdfe"
+  },
+  "loaded_placement": {
+    "player_start_m": [
+      5.25,
+      0.05,
+      0.45
+    ],
+    "npc_start_m": [
+      2.0,
+      0.0,
+      0.800000011920929
+    ],
+    "spawn_separation_m": 3.269174208931768,
+    "scope": "saved start placement only; not actual physics separation or collision acceptance",
+    "environment_bounds_xyzxyz_m": [
+      0.0,
+      0.0,
+      0.0,
+      9.0,
+      0.0,
+      9.0
+    ],
+    "transformed_prop_bounds_xyzxyz_m": [
+      0.25,
+      0.15,
+      7.4,
+      1.6,
+      0.15,
+      8.75
+    ],
+    "player_lane_x_clearance_from_prop_m": 3.65,
+    "prop_bounds_scope": "actual cold indexed mesh bounds, not runtime collider intersection acceptance"
+  },
+  "source_hidden": true,
+  "owner_only": false,
+  "source_changes": [
+    "native/fixtures/navigation.project.json",
+    "native/fixtures/navigation.recipe.json"
+  ],
+  "source_additions": [
+    "native/fixtures/brick-trigger-2ff20cc27ac4968642d2edf34721c3b3d63a9de06590cdf725425ecb5967e044.lock.json",
+    "native/fixtures/fate-trigger-zone-98b1f61674fb71920d2a17794d19511fb95945b4d0ad1aca9148300ec21d3ecf",
+    "native/fixtures/fate-trigger-zone-98b1f61674fb71920d2a17794d19511fb95945b4d0ad1aca9148300ec21d3ecf/manifest.json"
+  ],
+  "project_sha256": "aaabad1b06d4276bb4e25085361df3992418088d23b64bf942d87120c894972a",
+  "runtime_sha256": "565c005a256f02fb6c66e96909083f76ec625dad8bab1497a907c5887f11cf46",
+  "kernel_sha256": "65a697113e3a93f0ec0ae075f7143161410672f6d08b0a46b2baff706e357320",
+  "package_file_count": 16,
+  "world_layout_sha256": "84c55e93337b9820e84b9fd547bcf51a4867d0b7c15768422e86e13e47055718",
+  "actual_direct_relocated_actions": {
+    "zones": [
+      [
+        "zone_ui",
+        "enter"
+      ],
+      [
+        "zone_ui",
+        "leave"
+      ]
+    ],
+    "door_actions": [
+      [
+        "zone_ui",
+        "OnEnter",
+        "side_door",
+        "OnUsed"
+      ],
+      [
+        "zone_ui",
+        "OnLeave",
+        "side_door",
+        "OnUsed"
+      ]
+    ],
+    "actors": [
+      "composition_npc"
+    ]
+  },
+  "direct_log_sha256": "29566ec11bf3bf6badb56e7c4c4d5226a4903c888252cefb73eccca813116aee",
+  "relocated_log_sha256": "c7587b7b9d32385c31ea996e59328dbad525ffc6c07678b77577f664f59c7471",
+  "artist_approved": false
+}
+
+Test time =   4.17 sec
+Test Passed.

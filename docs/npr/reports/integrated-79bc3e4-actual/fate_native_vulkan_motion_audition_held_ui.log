@@ -1,0 +1,15 @@
+fate_native_vulkan_motion_audition_held_ui
+----------------------------------------------------------
+LOCATE Motion audition A/B (unsigned) rect=5,152,258,171 click=131.5,161.5 clip=0,19,1280,840
+LOCATE Motion JSON rect=26,186,363,211 click=143.95,198.5 clip=0,19,1280,840
+AUDITION INPUT active_id=3546431121 expected=3546431121
+AUDITION INPUT typed_equal=1 bytes=131 active_id=3546431121
+LOCATE Load unsigned audition rect=26,209,194,234 click=110,221.5 clip=0,19,1280,840
+AUDITION LOAD actual active=1 candidate=1 digest=1 can_play=0 time_same=1 path_equal=1 path_bytes=131 expected_bytes=131 load_error=
+LOCATE Normalized phase rect=26,366,737,391 click=274.85,378.5 clip=0,19,1280,840
+LOCATE Close audition rect=26,388.003,138.081,414 click=82.0403,401.002 clip=0,19,1280,840
+LOCATE Motion audition A/B (unsigned) rect=5,152,258,171 click=131.5,161.5 clip=0,19,1280,840
+Actual SDL 12Hz held published pose restored exactly while newer spring solver remained different; unchanged 16 source files
+
+Test time =   5.24 sec
+Test Passed.

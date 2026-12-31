@@ -1,0 +1,22 @@
+fate_native_vulkan_motion_audition_ui
+----------------------------------------------------------
+LOCATE Character motion preview rect=1,135,906,160 click=453.5,147.5 clip=0,19,1280,840
+LOCATE Motion audition A/B (unsigned) rect=5,157.002,258.056,177 click=131.528,167.001 clip=0,19,1280,840
+LOCATE Motion JSON rect=26,192,363,217 click=143.95,204.5 clip=0,19,1280,840
+AUDITION INPUT active_id=3546431121 expected=3546431121
+AUDITION INPUT typed_equal=1 bytes=123 active_id=3546431121
+LOCATE Load unsigned audition rect=26,215,194,240 click=110,227.5 clip=0,19,1280,840
+AUDITION LOAD actual active=1 candidate=1 digest=1 can_play=0 time_same=1 path_equal=1 path_bytes=123 expected_bytes=123 load_error=
+LOCATE Normalized phase rect=26,359,737,384 click=274.85,371.5 clip=0,19,1280,840
+LOCATE A: bound raw rect=26,336,139.074,361.997 click=82.5369,348.999 clip=0,19,1280,840
+LOCATE B: unsigned raw rect=141,336,275,361 click=208,348.5 clip=0,19,1280,840
+LOCATE Place Static Asset rect=5,43,145.976,68.2195 click=75.4878,55.6098 clip=0,19,1280,840
+LOCATE ##CookedAssetManifest rect=376.232,416.359,753,442 click=508.101,429.18 clip=0,0,1280,840
+LOCATE Add Placement rect=377,479.546,482.891,505 click=429.945,492.273 clip=0,0,1280,840
+LOCATE Close audition rect=26,382,138.28,407.96 click=82.1402,394.98 clip=0,19,1280,840
+LOCATE Motion audition A/B (unsigned) rect=5,158,258,177 click=131.5,167.5 clip=0,19,1280,840
+LOCATE Character motion preview rect=1,135,906,160 click=453.5,147.5 clip=0,19,1280,840
+Actual SDL raw Motion audition same normalized phase changed 1591 viewport pixels, repeated B and 3 static/Undo/Redo rebuilds exact; unchanged 49 source files
+
+Test time =  21.62 sec
+Test Passed.

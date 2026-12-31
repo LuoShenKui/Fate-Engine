@@ -1,0 +1,13 @@
+fate_native_vulkan_window_view_ownership
+----------------------------------------------------------
+Dedicated window raster exact to legacy isolated 2x renderer control.
+Independent window 2x and viewport 1x actual GPU targets exact; preview_first=0, roles=1, face-layer capability=0, shadow builds unchanged=1/1/0
+Independent window 2x and viewport 1x actual GPU targets exact; preview_first=1, roles=1, face-layer capability=0, shadow builds unchanged=1/1/0
+Aliased native resolve rejected before any attachment mutation; existing viewport pixels exact.
+Dedicated window raster exact to legacy isolated 2x renderer control.
+Independent window 2x and viewport 1x actual GPU targets exact; preview_first=0, roles=2, face-layer capability=0, shadow builds unchanged=1/1/0
+Independent window 2x and viewport 1x actual GPU targets exact; preview_first=1, roles=2, face-layer capability=0, shadow builds unchanged=1/1/0
+Aliased native resolve rejected before any attachment mutation; existing viewport pixels exact.
+
+Test time =   7.19 sec
+Test Passed.
