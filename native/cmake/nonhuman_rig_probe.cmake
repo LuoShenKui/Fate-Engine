@@ -64,3 +64,15 @@ if(Python3_Interpreter_FOUND AND FATE_NATIVE_TEST_NONHUMAN_BUNDLE_KERNEL)
       "${FATE_NATIVE_TEST_NONHUMAN_BUNDLE_KERNEL}" --legacy-compressed-diagnostic)
   set_tests_properties(fate_native_nonhuman_project_v1_legacy_diagnostic PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
 endif()
+
+# Actual committed Blender display-scale witness; component-only, no Project admission.
+if(Python3_Interpreter_FOUND)
+  add_executable(fate_native_generic_display_scale_test tests/native_generic_display_scale_test.cpp)
+  target_include_directories(fate_native_generic_display_scale_test SYSTEM PRIVATE
+    "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+  target_link_libraries(fate_native_generic_display_scale_test PRIVATE fate_native_project fate_native_character_motion picosha2)
+  add_test(NAME fate_native_generic_display_scale
+    COMMAND "$<TARGET_FILE:fate_native_generic_display_scale_test>"
+      "${CMAKE_CURRENT_SOURCE_DIR}/authoring/character")
+  set_tests_properties(fate_native_generic_display_scale PROPERTIES TIMEOUT 30)
+endif()
