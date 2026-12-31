@@ -12,6 +12,10 @@ if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_precision_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>)
         set_tests_properties(fate_native_project_v2_precision_clip_audit PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+        add_test(NAME fate_native_project_v2_dcc_precision_audit
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_dcc_precision_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>)
+        set_tests_properties(fate_native_project_v2_dcc_precision_audit PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
     endif()
     if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT AND Python3_Interpreter_FOUND)
         add_test(NAME fate_native_project_v2_physical_closure_audit
