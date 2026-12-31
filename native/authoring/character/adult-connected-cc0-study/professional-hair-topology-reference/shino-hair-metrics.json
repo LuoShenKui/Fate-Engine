@@ -1,0 +1,1781 @@
+{
+  "source_sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5",
+  "asset_title": "Sendagaya Shino",
+  "license": "CC0",
+  "exporter": "VRoidStudio-0.8.1",
+  "hair_only": true,
+  "primitive_count": 48,
+  "hair_triangle_count": 16416,
+  "exact_welded_component_counts": {
+    "1": 48
+  },
+  "triangles": {
+    "min": 100,
+    "median": 352.0,
+    "max": 700
+  },
+  "split_vertices_per_primitive": {
+    "min": 86,
+    "median": 275.0,
+    "max": 536
+  },
+  "boundary_edges": {
+    "min": 0,
+    "median": 0.0,
+    "max": 154
+  },
+  "joint_count": {
+    "min": 2,
+    "median": 5.0,
+    "max": 7
+  },
+  "hair_primitives": [
+    {
+      "primitive": 0,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 124,
+      "split_vertices": 104,
+      "exact_welded_vertices": 64,
+      "components": [
+        64
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 80,
+      "UV_span": [
+        0.555556,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        41.362,
+        137.018,
+        98.632
+      ],
+      "surface_area_mm2": 7801.21,
+      "positive_bone_count": 3,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-b6d75a88-8b98-4f07-9970-2e20ae497072",
+        "HairJoint-ea9b0d11-3499-419f-b9ed-4e7c4f789a18",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 1,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 124,
+      "split_vertices": 104,
+      "exact_welded_vertices": 64,
+      "components": [
+        64
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 80,
+      "UV_span": [
+        0.555556,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        36.575,
+        134.573,
+        100.962
+      ],
+      "surface_area_mm2": 9926.9,
+      "positive_bone_count": 3,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-b6d75a88-8b98-4f07-9970-2e20ae497072",
+        "HairJoint-ea9b0d11-3499-419f-b9ed-4e7c4f789a18",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 2,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 124,
+      "split_vertices": 104,
+      "exact_welded_vertices": 64,
+      "components": [
+        64
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 80,
+      "UV_span": [
+        0.555556,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        25.82,
+        134.955,
+        98.187
+      ],
+      "surface_area_mm2": 4155.37,
+      "positive_bone_count": 3,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1c4c06f4-799d-407a-a632-c5135e23387f",
+        "HairJoint-40bf39dd-d75d-44d7-a3f8-400ac041517f",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 3,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 124,
+      "split_vertices": 104,
+      "exact_welded_vertices": 64,
+      "components": [
+        64
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 80,
+      "UV_span": [
+        0.555556,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        42.545,
+        136.873,
+        88.498
+      ],
+      "surface_area_mm2": 6381.69,
+      "positive_bone_count": 3,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-15cbe406-4099-45b5-856c-8c5abbdadeef",
+        "HairJoint-aabbd2b4-0b1a-449e-a67c-282631e03201",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 4,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 124,
+      "split_vertices": 104,
+      "exact_welded_vertices": 64,
+      "components": [
+        64
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 80,
+      "UV_span": [
+        0.555556,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        67.16,
+        138.516,
+        91.728
+      ],
+      "surface_area_mm2": 11461.14,
+      "positive_bone_count": 3,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1b387e37-081e-4fbe-8dd9-7d85bb0ad3ed",
+        "HairJoint-60421b4c-bee2-4d6b-8ff9-a2cc1da1bea4",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 5,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 108,
+      "split_vertices": 92,
+      "exact_welded_vertices": 56,
+      "components": [
+        56
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 70,
+      "UV_span": [
+        0.555556,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        50.157,
+        124.091,
+        78.018
+      ],
+      "surface_area_mm2": 5163.24,
+      "positive_bone_count": 3,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-028f7d9a-b8a4-4d92-b7c6-bcf3a0f01695",
+        "HairJoint-84ada00a-a986-4cea-87cf-9c0f68b18a7b",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 6,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 124,
+      "split_vertices": 104,
+      "exact_welded_vertices": 64,
+      "components": [
+        64
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 80,
+      "UV_span": [
+        0.555556,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        67.455,
+        135.923,
+        84.351
+      ],
+      "surface_area_mm2": 8425.62,
+      "positive_bone_count": 3,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-028f7d9a-b8a4-4d92-b7c6-bcf3a0f01695",
+        "HairJoint-84ada00a-a986-4cea-87cf-9c0f68b18a7b",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 7,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 148,
+      "split_vertices": 122,
+      "exact_welded_vertices": 76,
+      "components": [
+        76
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 95,
+      "UV_span": [
+        0.555556,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        83.774,
+        169.271,
+        72.278
+      ],
+      "surface_area_mm2": 9993.04,
+      "positive_bone_count": 3,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-31d1f4de-c7b3-470d-80bc-d01bf2b2f3cc",
+        "HairJoint-ec053d53-1f0e-461d-92d1-b15ce5b0440b",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 8,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 164,
+      "split_vertices": 134,
+      "exact_welded_vertices": 84,
+      "components": [
+        84
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 105,
+      "UV_span": [
+        0.952381,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        95.844,
+        186.468,
+        61.704
+      ],
+      "surface_area_mm2": 10750.17,
+      "positive_bone_count": 2,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1906a1ce-1b58-4a73-8500-32a1e759a35c",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 9,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 124,
+      "split_vertices": 104,
+      "exact_welded_vertices": 64,
+      "components": [
+        64
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 80,
+      "UV_span": [
+        0.555556,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        64.894,
+        137.408,
+        92.307
+      ],
+      "surface_area_mm2": 10640.04,
+      "positive_bone_count": 3,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-0d9961ed-f925-45ac-b491-6815dbb9da79",
+        "HairJoint-4b19ab6e-33be-4ff7-9048-3e528cf52d76",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 10,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 156,
+      "split_vertices": 128,
+      "exact_welded_vertices": 80,
+      "components": [
+        80
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 100,
+      "UV_span": [
+        0.555556,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        97.195,
+        162.335,
+        56.209
+      ],
+      "surface_area_mm2": 10022.0,
+      "positive_bone_count": 2,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-0070fd8e-1d1d-4216-a5a2-df0d52726bc6",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 11,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 164,
+      "split_vertices": 134,
+      "exact_welded_vertices": 84,
+      "components": [
+        84
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 105,
+      "UV_span": [
+        0.555556,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        90.302,
+        191.308,
+        66.528
+      ],
+      "surface_area_mm2": 9012.25,
+      "positive_bone_count": 2,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-0070fd8e-1d1d-4216-a5a2-df0d52726bc6",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 12,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 700,
+      "split_vertices": 536,
+      "exact_welded_vertices": 352,
+      "components": [
+        352
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 440,
+      "UV_span": [
+        1.0,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        118.956,
+        366.738,
+        87.668
+      ],
+      "surface_area_mm2": 28261.64,
+      "positive_bone_count": 4,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-0070fd8e-1d1d-4216-a5a2-df0d52726bc6",
+        "HairJoint-7b6e01d4-c7ef-49fa-b525-4cc9c68f8a65",
+        "HairJoint-fecd8a29-178d-473e-9424-6adaa3d16907",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 13,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 540,
+      "split_vertices": 416,
+      "exact_welded_vertices": 272,
+      "components": [
+        272
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 340,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        93.674,
+        271.217,
+        71.661
+      ],
+      "surface_area_mm2": 7640.5,
+      "positive_bone_count": 4,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-0070fd8e-1d1d-4216-a5a2-df0d52726bc6",
+        "HairJoint-7b6e01d4-c7ef-49fa-b525-4cc9c68f8a65",
+        "HairJoint-fecd8a29-178d-473e-9424-6adaa3d16907",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 14,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 596,
+      "split_vertices": 458,
+      "exact_welded_vertices": 300,
+      "components": [
+        300
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 375,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        65.927,
+        326.378,
+        83.682
+      ],
+      "surface_area_mm2": 8300.02,
+      "positive_bone_count": 4,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-0070fd8e-1d1d-4216-a5a2-df0d52726bc6",
+        "HairJoint-7b6e01d4-c7ef-49fa-b525-4cc9c68f8a65",
+        "HairJoint-fecd8a29-178d-473e-9424-6adaa3d16907",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 15,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 636,
+      "split_vertices": 488,
+      "exact_welded_vertices": 320,
+      "components": [
+        320
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 400,
+      "UV_span": [
+        1.0,
+        0.98658
+      ],
+      "bbox_extent_mm": [
+        95.567,
+        347.445,
+        60.584
+      ],
+      "surface_area_mm2": 10444.55,
+      "positive_bone_count": 4,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-0070fd8e-1d1d-4216-a5a2-df0d52726bc6",
+        "HairJoint-7b6e01d4-c7ef-49fa-b525-4cc9c68f8a65",
+        "HairJoint-fecd8a29-178d-473e-9424-6adaa3d16907",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 16,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 676,
+      "split_vertices": 518,
+      "exact_welded_vertices": 340,
+      "components": [
+        340
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 425,
+      "UV_span": [
+        0.555556,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        104.194,
+        353.276,
+        93.985
+      ],
+      "surface_area_mm2": 24000.49,
+      "positive_bone_count": 4,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1906a1ce-1b58-4a73-8500-32a1e759a35c",
+        "HairJoint-b46fdffa-a53f-4076-83e4-7a50dcb8234f",
+        "HairJoint-f0b7c795-5106-4fab-beb9-c0f895e88a89",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 17,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 500,
+      "split_vertices": 386,
+      "exact_welded_vertices": 252,
+      "components": [
+        252
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 315,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        50.1,
+        288.792,
+        53.557
+      ],
+      "surface_area_mm2": 7465.15,
+      "positive_bone_count": 4,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1906a1ce-1b58-4a73-8500-32a1e759a35c",
+        "HairJoint-b46fdffa-a53f-4076-83e4-7a50dcb8234f",
+        "HairJoint-f0b7c795-5106-4fab-beb9-c0f895e88a89",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 18,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 612,
+      "split_vertices": 470,
+      "exact_welded_vertices": 308,
+      "components": [
+        308
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 385,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        103.405,
+        307.285,
+        74.775
+      ],
+      "surface_area_mm2": 10390.72,
+      "positive_bone_count": 4,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1906a1ce-1b58-4a73-8500-32a1e759a35c",
+        "HairJoint-b46fdffa-a53f-4076-83e4-7a50dcb8234f",
+        "HairJoint-f0b7c795-5106-4fab-beb9-c0f895e88a89",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 19,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 332,
+      "split_vertices": 260,
+      "exact_welded_vertices": 168,
+      "components": [
+        168
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 210,
+      "UV_span": [
+        0.66805,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        185.953,
+        430.195,
+        59.514
+      ],
+      "surface_area_mm2": 33168.17,
+      "positive_bone_count": 5,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-17dd99c0-b8b4-401e-8479-b7feae55acc4",
+        "HairJoint-277c83d4-a7e9-4da6-883b-c7ace71aacd5",
+        "HairJoint-8e6ca9df-89f3-41b0-a20d-9af041e86b9e",
+        "HairJoint-e619f702-8b6a-4d41-87d6-b17b67b95405",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 20,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 348,
+      "split_vertices": 272,
+      "exact_welded_vertices": 176,
+      "components": [
+        176
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 220,
+      "UV_span": [
+        0.66805,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        181.339,
+        459.818,
+        69.514
+      ],
+      "surface_area_mm2": 26940.36,
+      "positive_bone_count": 5,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-17dd99c0-b8b4-401e-8479-b7feae55acc4",
+        "HairJoint-277c83d4-a7e9-4da6-883b-c7ace71aacd5",
+        "HairJoint-8e6ca9df-89f3-41b0-a20d-9af041e86b9e",
+        "HairJoint-e619f702-8b6a-4d41-87d6-b17b67b95405",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 21,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 364,
+      "split_vertices": 284,
+      "exact_welded_vertices": 184,
+      "components": [
+        184
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 230,
+      "UV_span": [
+        0.66805,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        175.778,
+        484.819,
+        109.569
+      ],
+      "surface_area_mm2": 43609.43,
+      "positive_bone_count": 5,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-17dd99c0-b8b4-401e-8479-b7feae55acc4",
+        "HairJoint-277c83d4-a7e9-4da6-883b-c7ace71aacd5",
+        "HairJoint-8e6ca9df-89f3-41b0-a20d-9af041e86b9e",
+        "HairJoint-e619f702-8b6a-4d41-87d6-b17b67b95405",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 22,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 380,
+      "split_vertices": 296,
+      "exact_welded_vertices": 192,
+      "components": [
+        192
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 240,
+      "UV_span": [
+        0.477745,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        153.403,
+        505.389,
+        150.088
+      ],
+      "surface_area_mm2": 53480.24,
+      "positive_bone_count": 5,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-17dd99c0-b8b4-401e-8479-b7feae55acc4",
+        "HairJoint-277c83d4-a7e9-4da6-883b-c7ace71aacd5",
+        "HairJoint-8e6ca9df-89f3-41b0-a20d-9af041e86b9e",
+        "HairJoint-e619f702-8b6a-4d41-87d6-b17b67b95405",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 23,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 388,
+      "split_vertices": 302,
+      "exact_welded_vertices": 196,
+      "components": [
+        196
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 245,
+      "UV_span": [
+        0.817259,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        112.464,
+        525.449,
+        173.683
+      ],
+      "surface_area_mm2": 54311.78,
+      "positive_bone_count": 7,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-50f8bae7-fb88-4a40-ba0c-6b9ac256457f",
+        "HairJoint-adec11db-72d9-4ee5-9d13-21501122b31d",
+        "HairJoint-b47a78b7-5d12-4c93-b611-8522faa11860",
+        "HairJoint-ca96780f-32c3-421c-9f5e-5da67a97a66d",
+        "HairJoint-d08f744f-718c-4a2d-9d01-9d4703e10bb3",
+        "HairJoint-fb2f6c7c-94cf-4cf3-832b-257007f99c70",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 24,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 396,
+      "split_vertices": 308,
+      "exact_welded_vertices": 200,
+      "components": [
+        200
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 250,
+      "UV_span": [
+        0.521036,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        56.598,
+        530.812,
+        184.691
+      ],
+      "surface_area_mm2": 41765.76,
+      "positive_bone_count": 7,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-50f8bae7-fb88-4a40-ba0c-6b9ac256457f",
+        "HairJoint-adec11db-72d9-4ee5-9d13-21501122b31d",
+        "HairJoint-b47a78b7-5d12-4c93-b611-8522faa11860",
+        "HairJoint-ca96780f-32c3-421c-9f5e-5da67a97a66d",
+        "HairJoint-d08f744f-718c-4a2d-9d01-9d4703e10bb3",
+        "HairJoint-fb2f6c7c-94cf-4cf3-832b-257007f99c70",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 25,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 388,
+      "split_vertices": 302,
+      "exact_welded_vertices": 196,
+      "components": [
+        196
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 245,
+      "UV_span": [
+        0.800995,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        48.598,
+        525.879,
+        186.452
+      ],
+      "surface_area_mm2": 44050.45,
+      "positive_bone_count": 7,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-50f8bae7-fb88-4a40-ba0c-6b9ac256457f",
+        "HairJoint-adec11db-72d9-4ee5-9d13-21501122b31d",
+        "HairJoint-b47a78b7-5d12-4c93-b611-8522faa11860",
+        "HairJoint-ca96780f-32c3-421c-9f5e-5da67a97a66d",
+        "HairJoint-d08f744f-718c-4a2d-9d01-9d4703e10bb3",
+        "HairJoint-fb2f6c7c-94cf-4cf3-832b-257007f99c70",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 26,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 380,
+      "split_vertices": 296,
+      "exact_welded_vertices": 192,
+      "components": [
+        192
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 240,
+      "UV_span": [
+        0.66805,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        79.652,
+        511.71,
+        182.57
+      ],
+      "surface_area_mm2": 45126.76,
+      "positive_bone_count": 7,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-50f8bae7-fb88-4a40-ba0c-6b9ac256457f",
+        "HairJoint-adec11db-72d9-4ee5-9d13-21501122b31d",
+        "HairJoint-b47a78b7-5d12-4c93-b611-8522faa11860",
+        "HairJoint-ca96780f-32c3-421c-9f5e-5da67a97a66d",
+        "HairJoint-d08f744f-718c-4a2d-9d01-9d4703e10bb3",
+        "HairJoint-fb2f6c7c-94cf-4cf3-832b-257007f99c70",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 27,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 364,
+      "split_vertices": 284,
+      "exact_welded_vertices": 184,
+      "components": [
+        184
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 230,
+      "UV_span": [
+        0.66805,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        113.237,
+        490.704,
+        167.968
+      ],
+      "surface_area_mm2": 43429.01,
+      "positive_bone_count": 6,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1f501bdd-986c-41f2-9e3d-be318408450e",
+        "HairJoint-322d03dd-2ad4-45ef-bef1-2172c7b4af0d",
+        "HairJoint-bfc0a0dc-2de6-40f8-ad96-79615fa1817d",
+        "HairJoint-d7d24428-65d9-40d8-a3be-86d09e87d633",
+        "HairJoint-d89208f3-3830-47fb-bc1c-a064cec35a18",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 28,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 348,
+      "split_vertices": 272,
+      "exact_welded_vertices": 176,
+      "components": [
+        176
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 220,
+      "UV_span": [
+        0.66805,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        135.991,
+        464.438,
+        144.543
+      ],
+      "surface_area_mm2": 37041.51,
+      "positive_bone_count": 6,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1f501bdd-986c-41f2-9e3d-be318408450e",
+        "HairJoint-322d03dd-2ad4-45ef-bef1-2172c7b4af0d",
+        "HairJoint-bfc0a0dc-2de6-40f8-ad96-79615fa1817d",
+        "HairJoint-d7d24428-65d9-40d8-a3be-86d09e87d633",
+        "HairJoint-d89208f3-3830-47fb-bc1c-a064cec35a18",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 29,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 332,
+      "split_vertices": 260,
+      "exact_welded_vertices": 168,
+      "components": [
+        168
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 210,
+      "UV_span": [
+        0.555556,
+        0.987847
+      ],
+      "bbox_extent_mm": [
+        156.883,
+        434.723,
+        112.375
+      ],
+      "surface_area_mm2": 45733.72,
+      "positive_bone_count": 6,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1f501bdd-986c-41f2-9e3d-be318408450e",
+        "HairJoint-322d03dd-2ad4-45ef-bef1-2172c7b4af0d",
+        "HairJoint-bfc0a0dc-2de6-40f8-ad96-79615fa1817d",
+        "HairJoint-d7d24428-65d9-40d8-a3be-86d09e87d633",
+        "HairJoint-d89208f3-3830-47fb-bc1c-a064cec35a18",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 30,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 316,
+      "split_vertices": 248,
+      "exact_welded_vertices": 160,
+      "components": [
+        160
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 200,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        127.247,
+        426.783,
+        117.366
+      ],
+      "surface_area_mm2": 11733.84,
+      "positive_bone_count": 5,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-17dd99c0-b8b4-401e-8479-b7feae55acc4",
+        "HairJoint-277c83d4-a7e9-4da6-883b-c7ace71aacd5",
+        "HairJoint-8e6ca9df-89f3-41b0-a20d-9af041e86b9e",
+        "HairJoint-e619f702-8b6a-4d41-87d6-b17b67b95405",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 31,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 332,
+      "split_vertices": 260,
+      "exact_welded_vertices": 168,
+      "components": [
+        168
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 210,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        123.946,
+        454.375,
+        131.306
+      ],
+      "surface_area_mm2": 23431.83,
+      "positive_bone_count": 5,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-17dd99c0-b8b4-401e-8479-b7feae55acc4",
+        "HairJoint-277c83d4-a7e9-4da6-883b-c7ace71aacd5",
+        "HairJoint-8e6ca9df-89f3-41b0-a20d-9af041e86b9e",
+        "HairJoint-e619f702-8b6a-4d41-87d6-b17b67b95405",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 32,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 348,
+      "split_vertices": 272,
+      "exact_welded_vertices": 176,
+      "components": [
+        176
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 220,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        114.358,
+        476.113,
+        146.048
+      ],
+      "surface_area_mm2": 38754.35,
+      "positive_bone_count": 5,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-17dd99c0-b8b4-401e-8479-b7feae55acc4",
+        "HairJoint-277c83d4-a7e9-4da6-883b-c7ace71aacd5",
+        "HairJoint-8e6ca9df-89f3-41b0-a20d-9af041e86b9e",
+        "HairJoint-e619f702-8b6a-4d41-87d6-b17b67b95405",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 33,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 420,
+      "split_vertices": 326,
+      "exact_welded_vertices": 212,
+      "components": [
+        212
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 265,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        116.595,
+        503.927,
+        182.07
+      ],
+      "surface_area_mm2": 18868.34,
+      "positive_bone_count": 5,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-17dd99c0-b8b4-401e-8479-b7feae55acc4",
+        "HairJoint-277c83d4-a7e9-4da6-883b-c7ace71aacd5",
+        "HairJoint-8e6ca9df-89f3-41b0-a20d-9af041e86b9e",
+        "HairJoint-e619f702-8b6a-4d41-87d6-b17b67b95405",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 34,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 396,
+      "split_vertices": 308,
+      "exact_welded_vertices": 200,
+      "components": [
+        200
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 250,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        85.977,
+        538.552,
+        169.401
+      ],
+      "surface_area_mm2": 61935.7,
+      "positive_bone_count": 7,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-50f8bae7-fb88-4a40-ba0c-6b9ac256457f",
+        "HairJoint-adec11db-72d9-4ee5-9d13-21501122b31d",
+        "HairJoint-b47a78b7-5d12-4c93-b611-8522faa11860",
+        "HairJoint-ca96780f-32c3-421c-9f5e-5da67a97a66d",
+        "HairJoint-d08f744f-718c-4a2d-9d01-9d4703e10bb3",
+        "HairJoint-fb2f6c7c-94cf-4cf3-832b-257007f99c70",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 35,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 404,
+      "split_vertices": 314,
+      "exact_welded_vertices": 204,
+      "components": [
+        204
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 255,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        32.031,
+        551.931,
+        172.967
+      ],
+      "surface_area_mm2": 21297.24,
+      "positive_bone_count": 7,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-50f8bae7-fb88-4a40-ba0c-6b9ac256457f",
+        "HairJoint-adec11db-72d9-4ee5-9d13-21501122b31d",
+        "HairJoint-b47a78b7-5d12-4c93-b611-8522faa11860",
+        "HairJoint-ca96780f-32c3-421c-9f5e-5da67a97a66d",
+        "HairJoint-d08f744f-718c-4a2d-9d01-9d4703e10bb3",
+        "HairJoint-fb2f6c7c-94cf-4cf3-832b-257007f99c70",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 36,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 404,
+      "split_vertices": 314,
+      "exact_welded_vertices": 204,
+      "components": [
+        204
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 255,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        34.157,
+        556.596,
+        174.622
+      ],
+      "surface_area_mm2": 25691.4,
+      "positive_bone_count": 7,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-50f8bae7-fb88-4a40-ba0c-6b9ac256457f",
+        "HairJoint-adec11db-72d9-4ee5-9d13-21501122b31d",
+        "HairJoint-b47a78b7-5d12-4c93-b611-8522faa11860",
+        "HairJoint-ca96780f-32c3-421c-9f5e-5da67a97a66d",
+        "HairJoint-d08f744f-718c-4a2d-9d01-9d4703e10bb3",
+        "HairJoint-fb2f6c7c-94cf-4cf3-832b-257007f99c70",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 37,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 404,
+      "split_vertices": 314,
+      "exact_welded_vertices": 204,
+      "components": [
+        204
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 255,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        61.806,
+        552.196,
+        175.171
+      ],
+      "surface_area_mm2": 40449.45,
+      "positive_bone_count": 7,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-50f8bae7-fb88-4a40-ba0c-6b9ac256457f",
+        "HairJoint-adec11db-72d9-4ee5-9d13-21501122b31d",
+        "HairJoint-b47a78b7-5d12-4c93-b611-8522faa11860",
+        "HairJoint-ca96780f-32c3-421c-9f5e-5da67a97a66d",
+        "HairJoint-d08f744f-718c-4a2d-9d01-9d4703e10bb3",
+        "HairJoint-fb2f6c7c-94cf-4cf3-832b-257007f99c70",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 38,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 396,
+      "split_vertices": 308,
+      "exact_welded_vertices": 200,
+      "components": [
+        200
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 250,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        70.666,
+        539.359,
+        173.085
+      ],
+      "surface_area_mm2": 30352.3,
+      "positive_bone_count": 7,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-50f8bae7-fb88-4a40-ba0c-6b9ac256457f",
+        "HairJoint-adec11db-72d9-4ee5-9d13-21501122b31d",
+        "HairJoint-b47a78b7-5d12-4c93-b611-8522faa11860",
+        "HairJoint-ca96780f-32c3-421c-9f5e-5da67a97a66d",
+        "HairJoint-d08f744f-718c-4a2d-9d01-9d4703e10bb3",
+        "HairJoint-fb2f6c7c-94cf-4cf3-832b-257007f99c70",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 39,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 380,
+      "split_vertices": 296,
+      "exact_welded_vertices": 192,
+      "components": [
+        192
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 240,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        92.521,
+        519.264,
+        168.872
+      ],
+      "surface_area_mm2": 34627.08,
+      "positive_bone_count": 6,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1f501bdd-986c-41f2-9e3d-be318408450e",
+        "HairJoint-322d03dd-2ad4-45ef-bef1-2172c7b4af0d",
+        "HairJoint-bfc0a0dc-2de6-40f8-ad96-79615fa1817d",
+        "HairJoint-d7d24428-65d9-40d8-a3be-86d09e87d633",
+        "HairJoint-d89208f3-3830-47fb-bc1c-a064cec35a18",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 40,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 356,
+      "split_vertices": 278,
+      "exact_welded_vertices": 180,
+      "components": [
+        180
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 225,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        110.115,
+        494.205,
+        160.633
+      ],
+      "surface_area_mm2": 33205.4,
+      "positive_bone_count": 6,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1f501bdd-986c-41f2-9e3d-be318408450e",
+        "HairJoint-322d03dd-2ad4-45ef-bef1-2172c7b4af0d",
+        "HairJoint-bfc0a0dc-2de6-40f8-ad96-79615fa1817d",
+        "HairJoint-d7d24428-65d9-40d8-a3be-86d09e87d633",
+        "HairJoint-d89208f3-3830-47fb-bc1c-a064cec35a18",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 41,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 340,
+      "split_vertices": 266,
+      "exact_welded_vertices": 172,
+      "components": [
+        172
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 215,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        122.995,
+        465.568,
+        148.545
+      ],
+      "surface_area_mm2": 31173.08,
+      "positive_bone_count": 6,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1f501bdd-986c-41f2-9e3d-be318408450e",
+        "HairJoint-322d03dd-2ad4-45ef-bef1-2172c7b4af0d",
+        "HairJoint-bfc0a0dc-2de6-40f8-ad96-79615fa1817d",
+        "HairJoint-d7d24428-65d9-40d8-a3be-86d09e87d633",
+        "HairJoint-d89208f3-3830-47fb-bc1c-a064cec35a18",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 42,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 316,
+      "split_vertices": 248,
+      "exact_welded_vertices": 160,
+      "components": [
+        160
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 200,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        130.843,
+        436.86,
+        136.714
+      ],
+      "surface_area_mm2": 29058.93,
+      "positive_bone_count": 6,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-1f501bdd-986c-41f2-9e3d-be318408450e",
+        "HairJoint-322d03dd-2ad4-45ef-bef1-2172c7b4af0d",
+        "HairJoint-bfc0a0dc-2de6-40f8-ad96-79615fa1817d",
+        "HairJoint-d7d24428-65d9-40d8-a3be-86d09e87d633",
+        "HairJoint-d89208f3-3830-47fb-bc1c-a064cec35a18",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 43,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 612,
+      "split_vertices": 470,
+      "exact_welded_vertices": 308,
+      "components": [
+        308
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 385,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        161.502,
+        314.687,
+        71.381
+      ],
+      "surface_area_mm2": 12465.76,
+      "positive_bone_count": 6,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-32ea4f94-ae34-4479-ac13-9cf6d719ad68",
+        "HairJoint-51d33840-0f98-4d36-a192-5faae8750315",
+        "HairJoint-5e784232-233f-4061-8194-8f591be00b81",
+        "HairJoint-74713f61-9349-436f-a5f9-431329c8448c",
+        "HairJoint-fcefea6d-e9ac-4076-98b1-ac9bb9a3e3c7",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 44,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 604,
+      "split_vertices": 464,
+      "exact_welded_vertices": 304,
+      "components": [
+        304
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 380,
+      "UV_span": [
+        1.0,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        182.198,
+        268.741,
+        66.325
+      ],
+      "surface_area_mm2": 15771.07,
+      "positive_bone_count": 5,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-433887c8-cb8b-4b9d-a5a2-833927dcccd3",
+        "HairJoint-5a957a85-fc75-4a79-a6a6-dc8c1cafbf53",
+        "HairJoint-a348fae2-b1db-440b-abbe-a7a43acf651b",
+        "HairJoint-a37fc5ef-4292-4cd9-806e-bd3ea7c61ff8",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 45,
+      "material": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "triangles": 300,
+      "split_vertices": 228,
+      "exact_welded_vertices": 228,
+      "components": [
+        228
+      ],
+      "boundary_edges": 154,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 0,
+      "uv_distinct": 228,
+      "UV_span": [
+        0.666667,
+        0.99
+      ],
+      "bbox_extent_mm": [
+        157.106,
+        241.461,
+        118.408
+      ],
+      "surface_area_mm2": 6759.22,
+      "positive_bone_count": 5,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-18025069-f981-4979-9662-46df16d897e6",
+        "HairJoint-795840ac-cc55-4cb0-ab5f-81c16bf834df",
+        "HairJoint-7a327e31-72de-4128-9eb3-10a73f13016d",
+        "HairJoint-ada6194d-3d07-4810-950f-732756e3d330",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 46,
+      "material": "F00_000_Hair_00_HAIR_02",
+      "alpha": "MASK",
+      "triangles": 100,
+      "split_vertices": 86,
+      "exact_welded_vertices": 52,
+      "components": [
+        52
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 65,
+      "UV_span": [
+        1.0,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        30.189,
+        47.526,
+        43.825
+      ],
+      "surface_area_mm2": 1730.17,
+      "positive_bone_count": 2,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-0070fd8e-1d1d-4216-a5a2-df0d52726bc6",
+        "J_Bip_C_Head"
+      ]
+    },
+    {
+      "primitive": 47,
+      "material": "F00_000_Hair_00_HAIR_02",
+      "alpha": "MASK",
+      "triangles": 100,
+      "split_vertices": 86,
+      "exact_welded_vertices": 52,
+      "components": [
+        52
+      ],
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 4,
+      "uv_distinct": 65,
+      "UV_span": [
+        1.0,
+        0.991784
+      ],
+      "bbox_extent_mm": [
+        35.508,
+        23.031,
+        49.683
+      ],
+      "surface_area_mm2": 1612.23,
+      "positive_bone_count": 2,
+      "root_has_head": true,
+      "joint_names": [
+        "HairJoint-0070fd8e-1d1d-4216-a5a2-df0d52726bc6",
+        "J_Bip_C_Head"
+      ]
+    }
+  ],
+  "hairback": [
+    {
+      "primitive": 8,
+      "material": "F00_000_HairBack_00_HAIR",
+      "alpha": "BLEND",
+      "triangles": 394,
+      "split_vertices": 225,
+      "exact_welded_vertices": 225,
+      "components": [
+        225
+      ],
+      "boundary_edges": 54,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "uv_degenerate_triangles": 0,
+      "uv_distinct": 225,
+      "UV_span": [
+        0.99861,
+        0.864451
+      ],
+      "bbox_extent_mm": [
+        196.133,
+        244.037,
+        212.781
+      ],
+      "surface_area_mm2": 109871.75,
+      "positive_bone_count": 2,
+      "root_has_head": true,
+      "joint_names": [
+        "J_Bip_C_Head",
+        "J_Bip_C_Neck"
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "F00_000_HairBack_00_HAIR",
+      "alpha": "BLEND",
+      "doubleSided": false,
+      "shader": "VRM/MToon",
+      "cutoff": 0.5,
+      "textures": [
+        "_BumpMap",
+        "_EmissionMap",
+        "_MainTex",
+        "_ShadeTexture",
+        "_SphereAdd"
+      ],
+      "outline_width": 0.165
+    },
+    {
+      "name": "F00_000_Hair_00_HAIR_01",
+      "alpha": "MASK",
+      "doubleSided": true,
+      "shader": "VRM/MToon",
+      "cutoff": 0.5,
+      "textures": [
+        "_BumpMap",
+        "_EmissionMap",
+        "_MainTex",
+        "_ShadeTexture",
+        "_SphereAdd"
+      ],
+      "outline_width": 0
+    },
+    {
+      "name": "F00_000_Hair_00_HAIR_02",
+      "alpha": "MASK",
+      "doubleSided": true,
+      "shader": "VRM/MToon",
+      "cutoff": 0.5,
+      "textures": [
+        "_BumpMap",
+        "_EmissionMap",
+        "_MainTex",
+        "_ShadeTexture",
+        "_SphereAdd"
+      ],
+      "outline_width": 0
+    }
+  ]
+}
