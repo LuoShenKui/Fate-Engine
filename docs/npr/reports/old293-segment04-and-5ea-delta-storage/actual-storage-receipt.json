@@ -1,0 +1,1134 @@
+{
+  "approved_candidates": [
+    {
+      "bytes": 8934112,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669658245726709,
+      "name": "fate_native_character_render_test",
+      "nlink": 1,
+      "sha256": "ec59857df05248ee76648cb622e45f33172a211652d6373109d0a2549ba08b26"
+    },
+    {
+      "bytes": 8762608,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669548363867709,
+      "name": "fate_native_scene_viewport_test",
+      "nlink": 1,
+      "sha256": "a7af9db322204ececef16816fcc4f42b571de63ce5350d5ae371dc4131564b55"
+    },
+    {
+      "bytes": 7589200,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798712276677968124,
+      "name": "fate_native_composed_editor_game_test",
+      "nlink": 1,
+      "sha256": "20b745e265851e04816d9af4331b9ec4136682e3de54d0609398a8d78925cba9"
+    },
+    {
+      "bytes": 7538760,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798712276041989437,
+      "name": "fate_native_editor_export_test",
+      "nlink": 1,
+      "sha256": "7713c8edb903fa5d049846ccfb40552c438e88f9a2bfa0262e0a20fc032b3213"
+    },
+    {
+      "bytes": 6938192,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669658017738376,
+      "name": "fate_native_npr_occluder_depth_test",
+      "nlink": 1,
+      "sha256": "893dfddca2f61d5b7ac910a74da7e9dc8662fd489612bf3d2b12413927b1a0a8"
+    },
+    {
+      "bytes": 6866568,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798712276757965443,
+      "name": "fate_native_artist_detail_technical_test",
+      "nlink": 1,
+      "sha256": "f85dcde9604a4ee65fb2c0c3d4481e8f7d385d380da5e08c8a323b8b96ca5c92"
+    },
+    {
+      "bytes": 3615912,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669549063816919,
+      "name": "fate_native_primary_character_revision_test",
+      "nlink": 1,
+      "sha256": "c3b4b4631c483cf551c2547e8a3c1c28adeab56fb053fd146c0af40b4a37c33b"
+    },
+    {
+      "bytes": 3614832,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669705275696992,
+      "name": "fate_native_trigger_zone_editor_test",
+      "nlink": 1,
+      "sha256": "dbbdd959b81c3d58d47503a95e5f06e4d8d399aaaccdfd9e479898f47ba31cb2"
+    },
+    {
+      "bytes": 3591128,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669549432491421,
+      "name": "fate_native_real_scene_actor_reload_test",
+      "nlink": 1,
+      "sha256": "5a49f5811e70ddac134e45a51d3909dfea422b338a1799788aee2aa5df49ce6d"
+    },
+    {
+      "bytes": 3582152,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669658441716680,
+      "name": "fate_native_edit_ramp_normal_guide_test",
+      "nlink": 1,
+      "sha256": "632ea39c9a81143d238bd9b226cef0f738ba66d388dd5ad2cdb9dbb625b69c92"
+    },
+    {
+      "bytes": 3562128,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669574268018600,
+      "name": "fate_native_peer_expression_integration_test",
+      "nlink": 1,
+      "sha256": "bd7615f401b5a132b67822594a2fc00f15e6c0d4b5918b137cd3e5bb3d991282"
+    },
+    {
+      "bytes": 3560640,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669658109988115,
+      "name": "fate_native_editor_bind_character_test",
+      "nlink": 1,
+      "sha256": "0cfa0b07f46372edf1ff30f29b2be11c8cbae79a6a20f9aeeb24e4232cec8986"
+    },
+    {
+      "bytes": 2855944,
+      "existing_compressed_exact": [
+        "7a447ff",
+        "70fca47"
+      ],
+      "mode": 493,
+      "mtime_ns": 1798655256925753993,
+      "name": "fate_native_viewport_target_test",
+      "nlink": 1,
+      "sha256": "32c8b9b713b6dc4a7bae71559c47ca05f8767c5b9661e15b2ade1c6b7df2c094"
+    },
+    {
+      "bytes": 2091352,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669548547854349,
+      "name": "fate_native_studio_project_bundle_test",
+      "nlink": 1,
+      "sha256": "4b9085959143d07634ae1ebae2804eb5a32c8c5db75fb288f98967ac47318231"
+    },
+    {
+      "bytes": 2018456,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669573998233959,
+      "name": "fate_native_original_dcc_physical_cook_test",
+      "nlink": 1,
+      "sha256": "a7e253989216090e26b30c0c906efff4305b19363c6a991e9a88572544058d06"
+    },
+    {
+      "bytes": 2006704,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669573514266193,
+      "name": "fate_native_original_dcc_head_bridge_test",
+      "nlink": 1,
+      "sha256": "3ff33f398ff235f3ac2b2c26c02e632297fac24033b2950d81cb16e5ddc20813"
+    },
+    {
+      "bytes": 1998536,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669572962302977,
+      "name": "fate_native_original_authored_expression_test",
+      "nlink": 1,
+      "sha256": "13f2772cbb7482b71796d7f9a50c29e93d3d66e939194352d905646468a3f99e"
+    },
+    {
+      "bytes": 1998272,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669573828707638,
+      "name": "fate_native_original_dcc_base_color_test",
+      "nlink": 1,
+      "sha256": "540dfa7f1367f65a52552543eb1695b80d200a7278d071a01f0aabde43e82061"
+    },
+    {
+      "bytes": 1894536,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669549188453630,
+      "name": "fate_native_asset_inspection_test",
+      "nlink": 1,
+      "sha256": "9f02e50cfebe6a8a2527b26a5f013ed75d012accb23eccd039c0200c7480e8b1"
+    },
+    {
+      "bytes": 1785976,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669572338341484,
+      "name": "fate_native_reviewed_support_pivot_test",
+      "nlink": 1,
+      "sha256": "febe78ddaab7b592338bc96c6234c72b6528d4dc96121ad0a936f527b3538212"
+    },
+    {
+      "bytes": 1682616,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669658708686495,
+      "name": "fate_native_original_garment_draft_fixture",
+      "nlink": 1,
+      "sha256": "1abbbedc0994fbe82d878b4373b2a7e82b5d15bf6910310eb03e3e181464cf54"
+    },
+    {
+      "bytes": 1646368,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669182381999582,
+      "name": "fate_native_original_full_head_expression_test",
+      "nlink": 1,
+      "sha256": "7272ea8ee16abc1279d349b42f590ff3b634bede825748c8da7cf1a552b0f1a2"
+    },
+    {
+      "bytes": 1640824,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669549670542336,
+      "name": "fate_native_original_body_v03_contact_test",
+      "nlink": 1,
+      "sha256": "cbecece5b1573305cc713088565b70a01010d3e0dc0b3a1f54b7e8d105c6c279"
+    },
+    {
+      "bytes": 1632440,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669549563780651,
+      "name": "fate_native_original_body_v02_endpoint_test",
+      "nlink": 1,
+      "sha256": "a06ab26f061c4cddd65ccd57542d81352f2fb015953fb42515317d70a3127f13"
+    },
+    {
+      "bytes": 1627976,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669574406669347,
+      "name": "fate_native_reserved_expression_camera_test",
+      "nlink": 1,
+      "sha256": "3bbcd947b50d7978ee20a9f341f7560a5b0f72b76604ce428d95dedc1a92e9a1"
+    },
+    {
+      "bytes": 1627832,
+      "existing_compressed_exact": [],
+      "mode": 493,
+      "mtime_ns": 1798669550002174552,
+      "name": "fate_native_project_readonly_test",
+      "nlink": 1,
+      "sha256": "ff9ad69b0937b557f784717a03e2318232080bcc9f475a8bc6e685fa99d120bc"
+    },
+    {
+      "bytes": 281688,
+      "existing_compressed_exact": [
+        "7a447ff"
+      ],
+      "mode": 493,
+      "mtime_ns": 1798669574824036325,
+      "name": "fate_native_actor_motion_registry_test",
+      "nlink": 1,
+      "sha256": "a2d57212ba81bfbab953f35102ce3cb954e3684d2a2d37acf8ad3b0fa4aceb78"
+    },
+    {
+      "bytes": 52608,
+      "existing_compressed_exact": [
+        "7a447ff"
+      ],
+      "mode": 493,
+      "mtime_ns": 1798669571802970910,
+      "name": "fate_native_spring_yaw_wrap_test",
+      "nlink": 1,
+      "sha256": "6ed8c3f23f1b417ca9bbb04947332cb0d1a23b141d37a453d0f4e9886d4f7e03"
+    },
+    {
+      "bytes": 18176,
+      "existing_compressed_exact": [
+        "7a447ff",
+        "70fca47",
+        "8d22b98",
+        "3effb03"
+      ],
+      "mode": 493,
+      "mtime_ns": 1798656353353407518,
+      "name": "fate_native_render_actor_slots_test",
+      "nlink": 1,
+      "sha256": "862ad35c3274175c645950fbe9b94e9555c42a26e699179991ee4830d6f3239b"
+    },
+    {
+      "bytes": 16880,
+      "existing_compressed_exact": [
+        "7a447ff",
+        "70fca47",
+        "8d22b98",
+        "3effb03"
+      ],
+      "mode": 493,
+      "mtime_ns": 1798655967593830997,
+      "name": "fate_native_character_ramp_guide_test",
+      "nlink": 1,
+      "sha256": "d4c140ea35709412c919462432da287ca0bc8b1462df53bd4b4ecc6c74c42101"
+    }
+  ],
+  "approved_canonical_name_list_sha256": "e8f24edf188603a5ea71a4800907f637dabd9b4391a196cff5189ab4bc4bc350",
+  "exact_approved_candidate_slice_sha256": "af75075d0435ffedef963362ad51721833fb7da1eb64aea0b5461f6662a5665a",
+  "old_293_count": 205,
+  "old_293_direct_count": 162,
+  "old_293_required_outputs": 62,
+  "old_293_segmented_count": 43,
+  "original_293_manifest_sha256": "0f9a33835ce412963240580e8f62daa92c7442d113ec38cba7608c36c10121ce",
+  "receipt_sha256": {
+    "segment-04-retirement-and-fresh-restore-receipt.json": "f0329d6b5d2f3ef00a856a42d48ff984257c2f1af1c46965c514f4f5a709b948",
+    "workspace-delta-archive-receipt.json": "530255bbc25eb420e209975d08bbebb3d0ed51ec8525d1c917076735047398c5",
+    "workspace-segment-04-copy-and-fresh-restore-receipt.json": "825c4c22660d3c9489a7867bbb934ab4487de236a75c834b188ba5e733366f70"
+  },
+  "segment-04-retirement-and-fresh-restore-receipt": {
+    "durable_copy_receipt_sha256": "825c4c22660d3c9489a7867bbb934ab4487de236a75c834b188ba5e733366f70",
+    "exact_records": {
+      "fate_native_actor_motion_registry_test": {
+        "mode": 493,
+        "sha256": "a2d57212ba81bfbab953f35102ce3cb954e3684d2a2d37acf8ad3b0fa4aceb78",
+        "size_bytes": 281688,
+        "storage": "segment-04"
+      },
+      "fate_native_artist_detail_technical_test": {
+        "mode": 493,
+        "sha256": "f85dcde9604a4ee65fb2c0c3d4481e8f7d385d380da5e08c8a323b8b96ca5c92",
+        "size_bytes": 6866568,
+        "storage": "segment-04"
+      },
+      "fate_native_asset_inspection_test": {
+        "mode": 493,
+        "sha256": "9f02e50cfebe6a8a2527b26a5f013ed75d012accb23eccd039c0200c7480e8b1",
+        "size_bytes": 1894536,
+        "storage": "segment-04"
+      },
+      "fate_native_character_ramp_guide_test": {
+        "mode": 493,
+        "sha256": "d4c140ea35709412c919462432da287ca0bc8b1462df53bd4b4ecc6c74c42101",
+        "size_bytes": 16880,
+        "storage": "segment-04"
+      },
+      "fate_native_character_render_test": {
+        "mode": 493,
+        "sha256": "ec59857df05248ee76648cb622e45f33172a211652d6373109d0a2549ba08b26",
+        "size_bytes": 8934112,
+        "storage": "segment-04"
+      },
+      "fate_native_composed_editor_game_test": {
+        "mode": 493,
+        "sha256": "20b745e265851e04816d9af4331b9ec4136682e3de54d0609398a8d78925cba9",
+        "size_bytes": 7589200,
+        "storage": "segment-04"
+      },
+      "fate_native_edit_ramp_normal_guide_test": {
+        "mode": 493,
+        "sha256": "632ea39c9a81143d238bd9b226cef0f738ba66d388dd5ad2cdb9dbb625b69c92",
+        "size_bytes": 3582152,
+        "storage": "segment-04"
+      },
+      "fate_native_editor_bind_character_test": {
+        "mode": 493,
+        "sha256": "0cfa0b07f46372edf1ff30f29b2be11c8cbae79a6a20f9aeeb24e4232cec8986",
+        "size_bytes": 3560640,
+        "storage": "segment-04"
+      },
+      "fate_native_editor_export_test": {
+        "mode": 493,
+        "sha256": "7713c8edb903fa5d049846ccfb40552c438e88f9a2bfa0262e0a20fc032b3213",
+        "size_bytes": 7538760,
+        "storage": "segment-04"
+      },
+      "fate_native_npr_occluder_depth_test": {
+        "mode": 493,
+        "sha256": "893dfddca2f61d5b7ac910a74da7e9dc8662fd489612bf3d2b12413927b1a0a8",
+        "size_bytes": 6938192,
+        "storage": "segment-04"
+      },
+      "fate_native_original_authored_expression_test": {
+        "mode": 493,
+        "sha256": "13f2772cbb7482b71796d7f9a50c29e93d3d66e939194352d905646468a3f99e",
+        "size_bytes": 1998536,
+        "storage": "segment-04"
+      },
+      "fate_native_original_body_v02_endpoint_test": {
+        "mode": 493,
+        "sha256": "a06ab26f061c4cddd65ccd57542d81352f2fb015953fb42515317d70a3127f13",
+        "size_bytes": 1632440,
+        "storage": "segment-04"
+      },
+      "fate_native_original_body_v03_contact_test": {
+        "mode": 493,
+        "sha256": "cbecece5b1573305cc713088565b70a01010d3e0dc0b3a1f54b7e8d105c6c279",
+        "size_bytes": 1640824,
+        "storage": "segment-04"
+      },
+      "fate_native_original_dcc_base_color_test": {
+        "mode": 493,
+        "sha256": "540dfa7f1367f65a52552543eb1695b80d200a7278d071a01f0aabde43e82061",
+        "size_bytes": 1998272,
+        "storage": "segment-04"
+      },
+      "fate_native_original_dcc_head_bridge_test": {
+        "mode": 493,
+        "sha256": "3ff33f398ff235f3ac2b2c26c02e632297fac24033b2950d81cb16e5ddc20813",
+        "size_bytes": 2006704,
+        "storage": "segment-04"
+      },
+      "fate_native_original_dcc_physical_cook_test": {
+        "mode": 493,
+        "sha256": "a7e253989216090e26b30c0c906efff4305b19363c6a991e9a88572544058d06",
+        "size_bytes": 2018456,
+        "storage": "segment-04"
+      },
+      "fate_native_original_full_head_expression_test": {
+        "mode": 493,
+        "sha256": "7272ea8ee16abc1279d349b42f590ff3b634bede825748c8da7cf1a552b0f1a2",
+        "size_bytes": 1646368,
+        "storage": "segment-04"
+      },
+      "fate_native_original_garment_draft_fixture": {
+        "mode": 493,
+        "sha256": "1abbbedc0994fbe82d878b4373b2a7e82b5d15bf6910310eb03e3e181464cf54",
+        "size_bytes": 1682616,
+        "storage": "segment-04"
+      },
+      "fate_native_peer_expression_integration_test": {
+        "mode": 493,
+        "sha256": "bd7615f401b5a132b67822594a2fc00f15e6c0d4b5918b137cd3e5bb3d991282",
+        "size_bytes": 3562128,
+        "storage": "segment-04"
+      },
+      "fate_native_primary_character_revision_test": {
+        "mode": 493,
+        "sha256": "c3b4b4631c483cf551c2547e8a3c1c28adeab56fb053fd146c0af40b4a37c33b",
+        "size_bytes": 3615912,
+        "storage": "segment-04"
+      },
+      "fate_native_project_readonly_test": {
+        "mode": 493,
+        "sha256": "ff9ad69b0937b557f784717a03e2318232080bcc9f475a8bc6e685fa99d120bc",
+        "size_bytes": 1627832,
+        "storage": "segment-04"
+      },
+      "fate_native_real_scene_actor_reload_test": {
+        "mode": 493,
+        "sha256": "5a49f5811e70ddac134e45a51d3909dfea422b338a1799788aee2aa5df49ce6d",
+        "size_bytes": 3591128,
+        "storage": "segment-04"
+      },
+      "fate_native_render_actor_slots_test": {
+        "mode": 493,
+        "sha256": "862ad35c3274175c645950fbe9b94e9555c42a26e699179991ee4830d6f3239b",
+        "size_bytes": 18176,
+        "storage": "segment-04"
+      },
+      "fate_native_reserved_expression_camera_test": {
+        "mode": 493,
+        "sha256": "3bbcd947b50d7978ee20a9f341f7560a5b0f72b76604ce428d95dedc1a92e9a1",
+        "size_bytes": 1627976,
+        "storage": "segment-04"
+      },
+      "fate_native_reviewed_support_pivot_test": {
+        "mode": 493,
+        "sha256": "febe78ddaab7b592338bc96c6234c72b6528d4dc96121ad0a936f527b3538212",
+        "size_bytes": 1785976,
+        "storage": "segment-04"
+      },
+      "fate_native_scene_viewport_test": {
+        "mode": 493,
+        "sha256": "a7af9db322204ececef16816fcc4f42b571de63ce5350d5ae371dc4131564b55",
+        "size_bytes": 8762608,
+        "storage": "segment-04"
+      },
+      "fate_native_spring_yaw_wrap_test": {
+        "mode": 493,
+        "sha256": "6ed8c3f23f1b417ca9bbb04947332cb0d1a23b141d37a453d0f4e9886d4f7e03",
+        "size_bytes": 52608,
+        "storage": "segment-04"
+      },
+      "fate_native_studio_project_bundle_test": {
+        "mode": 493,
+        "sha256": "4b9085959143d07634ae1ebae2804eb5a32c8c5db75fb288f98967ac47318231",
+        "size_bytes": 2091352,
+        "storage": "segment-04"
+      },
+      "fate_native_trigger_zone_editor_test": {
+        "mode": 493,
+        "sha256": "dbbdd959b81c3d58d47503a95e5f06e4d8d399aaaccdfd9e479898f47ba31cb2",
+        "size_bytes": 3614832,
+        "storage": "segment-04"
+      },
+      "fate_native_viewport_target_test": {
+        "mode": 493,
+        "sha256": "32c8b9b713b6dc4a7bae71559c47ca05f8767c5b9661e15b2ade1c6b7df2c094",
+        "size_bytes": 2855944,
+        "storage": "segment-04"
+      }
+    },
+    "fresh_postretirement_restore_records": {
+      "fate_native_actor_motion_registry_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "a2d57212ba81bfbab953f35102ce3cb954e3684d2a2d37acf8ad3b0fa4aceb78",
+        "size_bytes": 281688
+      },
+      "fate_native_artist_detail_technical_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "f85dcde9604a4ee65fb2c0c3d4481e8f7d385d380da5e08c8a323b8b96ca5c92",
+        "size_bytes": 6866568
+      },
+      "fate_native_asset_inspection_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "9f02e50cfebe6a8a2527b26a5f013ed75d012accb23eccd039c0200c7480e8b1",
+        "size_bytes": 1894536
+      },
+      "fate_native_character_ramp_guide_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "d4c140ea35709412c919462432da287ca0bc8b1462df53bd4b4ecc6c74c42101",
+        "size_bytes": 16880
+      },
+      "fate_native_character_render_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "ec59857df05248ee76648cb622e45f33172a211652d6373109d0a2549ba08b26",
+        "size_bytes": 8934112
+      },
+      "fate_native_composed_editor_game_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "20b745e265851e04816d9af4331b9ec4136682e3de54d0609398a8d78925cba9",
+        "size_bytes": 7589200
+      },
+      "fate_native_edit_ramp_normal_guide_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "632ea39c9a81143d238bd9b226cef0f738ba66d388dd5ad2cdb9dbb625b69c92",
+        "size_bytes": 3582152
+      },
+      "fate_native_editor_bind_character_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "0cfa0b07f46372edf1ff30f29b2be11c8cbae79a6a20f9aeeb24e4232cec8986",
+        "size_bytes": 3560640
+      },
+      "fate_native_editor_export_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "7713c8edb903fa5d049846ccfb40552c438e88f9a2bfa0262e0a20fc032b3213",
+        "size_bytes": 7538760
+      },
+      "fate_native_npr_occluder_depth_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "893dfddca2f61d5b7ac910a74da7e9dc8662fd489612bf3d2b12413927b1a0a8",
+        "size_bytes": 6938192
+      },
+      "fate_native_original_authored_expression_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "13f2772cbb7482b71796d7f9a50c29e93d3d66e939194352d905646468a3f99e",
+        "size_bytes": 1998536
+      },
+      "fate_native_original_body_v02_endpoint_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "a06ab26f061c4cddd65ccd57542d81352f2fb015953fb42515317d70a3127f13",
+        "size_bytes": 1632440
+      },
+      "fate_native_original_body_v03_contact_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "cbecece5b1573305cc713088565b70a01010d3e0dc0b3a1f54b7e8d105c6c279",
+        "size_bytes": 1640824
+      },
+      "fate_native_original_dcc_base_color_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "540dfa7f1367f65a52552543eb1695b80d200a7278d071a01f0aabde43e82061",
+        "size_bytes": 1998272
+      },
+      "fate_native_original_dcc_head_bridge_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "3ff33f398ff235f3ac2b2c26c02e632297fac24033b2950d81cb16e5ddc20813",
+        "size_bytes": 2006704
+      },
+      "fate_native_original_dcc_physical_cook_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "a7e253989216090e26b30c0c906efff4305b19363c6a991e9a88572544058d06",
+        "size_bytes": 2018456
+      },
+      "fate_native_original_full_head_expression_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "7272ea8ee16abc1279d349b42f590ff3b634bede825748c8da7cf1a552b0f1a2",
+        "size_bytes": 1646368
+      },
+      "fate_native_original_garment_draft_fixture": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "1abbbedc0994fbe82d878b4373b2a7e82b5d15bf6910310eb03e3e181464cf54",
+        "size_bytes": 1682616
+      },
+      "fate_native_peer_expression_integration_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "bd7615f401b5a132b67822594a2fc00f15e6c0d4b5918b137cd3e5bb3d991282",
+        "size_bytes": 3562128
+      },
+      "fate_native_primary_character_revision_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "c3b4b4631c483cf551c2547e8a3c1c28adeab56fb053fd146c0af40b4a37c33b",
+        "size_bytes": 3615912
+      },
+      "fate_native_project_readonly_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "ff9ad69b0937b557f784717a03e2318232080bcc9f475a8bc6e685fa99d120bc",
+        "size_bytes": 1627832
+      },
+      "fate_native_real_scene_actor_reload_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "5a49f5811e70ddac134e45a51d3909dfea422b338a1799788aee2aa5df49ce6d",
+        "size_bytes": 3591128
+      },
+      "fate_native_render_actor_slots_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "862ad35c3274175c645950fbe9b94e9555c42a26e699179991ee4830d6f3239b",
+        "size_bytes": 18176
+      },
+      "fate_native_reserved_expression_camera_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "3bbcd947b50d7978ee20a9f341f7560a5b0f72b76604ce428d95dedc1a92e9a1",
+        "size_bytes": 1627976
+      },
+      "fate_native_reviewed_support_pivot_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "febe78ddaab7b592338bc96c6234c72b6528d4dc96121ad0a936f527b3538212",
+        "size_bytes": 1785976
+      },
+      "fate_native_scene_viewport_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "a7af9db322204ececef16816fcc4f42b571de63ce5350d5ae371dc4131564b55",
+        "size_bytes": 8762608
+      },
+      "fate_native_spring_yaw_wrap_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "6ed8c3f23f1b417ca9bbb04947332cb0d1a23b141d37a453d0f4e9886d4f7e03",
+        "size_bytes": 52608
+      },
+      "fate_native_studio_project_bundle_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "4b9085959143d07634ae1ebae2804eb5a32c8c5db75fb288f98967ac47318231",
+        "size_bytes": 2091352
+      },
+      "fate_native_trigger_zone_editor_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "dbbdd959b81c3d58d47503a95e5f06e4d8d399aaaccdfd9e479898f47ba31cb2",
+        "size_bytes": 3614832
+      },
+      "fate_native_viewport_target_test": {
+        "fresh_postretirement_restore_exact": true,
+        "mode": 493,
+        "sha256": "32c8b9b713b6dc4a7bae71559c47ca05f8767c5b9661e15b2ade1c6b7df2c094",
+        "size_bytes": 2855944
+      }
+    },
+    "mixed205_required62_exact": true,
+    "observed_reclaimed": 95084544,
+    "only_named_old_archive_copies_retired": true,
+    "representation_sha256": "c452bd26def745f9012f45a10f0f12022b99ef0e740f54f4127c805bff315be8",
+    "segment_sha256": "27ebeefde1fffff766b32a4556c8931d3a593aff23db1b0262033e7ab64f8ac9",
+    "tmp_after": 385585152,
+    "tmp_low_observed": 376647680,
+    "workspace_after": 2393071616,
+    "workspace_before": 2297987072
+  },
+  "workspace-delta-archive-receipt": {
+    "all33_durable_fresh_individual_restore_exact": true,
+    "all33_stream_verified": true,
+    "delta_archive_sha256": "49953f2558e6ceff32e5ae997a8302500669cdb21df036476da5744fc90402be",
+    "delta_archive_size_bytes": 66040681,
+    "delta_manifest_sha256": "9cf5b37cf2a4c7d64911009478bfe6ee0e6f0e1f111ae56816f38eb1143e5f9c",
+    "fresh_durable_restore_records": {
+      "_deps/bgfx_cmake-build/cmake/bgfx/shaderc": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "bba91cee93e6ca3bc3bb33648d859d604f46bd66688416c90a1593419b0938cb",
+        "size_bytes": 21350672
+      },
+      "fate_native_actor_frame_inputs_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "a38731acbf3de2b96c266644db24e5c86e0c30c63ff47687eef568422daf627f",
+        "size_bytes": 33288272
+      },
+      "fate_native_actor_motion_registry_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "c0d26cad251dc5d34b93ce42c0584f6469b155d76470107a9250b7354c11d97f",
+        "size_bytes": 281688
+      },
+      "fate_native_asset_inspection_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "b5e530ae0301eda3ae95f006896496028c5b5f889b1540cebad48a2321744ee1",
+        "size_bytes": 1989936
+      },
+      "fate_native_asset_inspection_ui_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "2f1416e7ff028171d392db66c6cf7c39e36d5d74700bd77f573f04ecf9993028",
+        "size_bytes": 43753368
+      },
+      "fate_native_asset_readiness_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "2b368c9b0f9750977854587eca2d99b985657e4b4ece2cf09595c48bbbb5533c",
+        "size_bytes": 1737248
+      },
+      "fate_native_character_pair_physics_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "43d465d4c9d32b53be985bca8c2631e5bcbc6cce50352d55f988320af52ec161",
+        "size_bytes": 33063840
+      },
+      "fate_native_character_ramp_guide_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "d4c140ea35709412c919462432da287ca0bc8b1462df53bd4b4ecc6c74c42101",
+        "size_bytes": 16880
+      },
+      "fate_native_door_audio_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "d5697f0c17cb5be829f2d589ba92b346f79b708789b83457c342b01e18740a04",
+        "size_bytes": 916192
+      },
+      "fate_native_edit_eye_overlay_order_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "db1fdfc1d2842079d46ab880634b1e1512308071880d0947a96554da2068094d",
+        "size_bytes": 3759760
+      },
+      "fate_native_editor_export_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "a581fe79ac6cb3ba47cfcc905fb38929e66c3f74ce6d77f33bc6f0356cc08c52",
+        "size_bytes": 7683152
+      },
+      "fate_native_editor_save_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "311e5dded28c6ef6711541c799650db8ec0471db99c4a168f77ac7799e5c85e8",
+        "size_bytes": 3796104
+      },
+      "fate_native_eye_gaze_preview_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "64daa00575de565fe1b38235d82ace666b5f1dd42650865f59dd47cd1335dd53",
+        "size_bytes": 711200
+      },
+      "fate_native_eye_overlay_order_render_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "533b17e7ec18ca040f9e46fec226eb90d362fa89db9d028dbe475c6db4ba071d",
+        "size_bytes": 6914752
+      },
+      "fate_native_eye_overlay_order_ui_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "fe6a146498febde6b50f1e27749949ea9d5107cf3ce8113ef4dc34542809474f",
+        "size_bytes": 43795144
+      },
+      "fate_native_eye_overlay_profile_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "cbe0227fb01afa09ec2515bc95913eb35033ab24e7cba7fc97f71ab1d1df90d3",
+        "size_bytes": 295552
+      },
+      "fate_native_motion_audition_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "87ca6f14c0de8eb6d89d307cd61eba51b31581204a5b3c44074f934ebabbc4ca",
+        "size_bytes": 425992
+      },
+      "fate_native_navigator_owner_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "a4fb3a81dde9c66166b5e5c3fcb513f3fdcacf85a1a7578f04df1ad7f80c5672",
+        "size_bytes": 33043216
+      },
+      "fate_native_npr_overlay_order_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "45ed82207cb70ee7eb97ffe60db05ee3f9b8addc483b51de0e05aadeadc2d70e",
+        "size_bytes": 95608
+      },
+      "fate_native_original_authored_expression_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "930fa19660f718d3a2701adf362a17bfd72d41c02e2f8423d71dde2b8acfe9cc",
+        "size_bytes": 2085192
+      },
+      "fate_native_peer_expression_integration_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "438a9078b09d944a3542d8cadbb38c05dd71fe1aa0e03ee70b5b9b5db82bb3c2",
+        "size_bytes": 3710584
+      },
+      "fate_native_player": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "2c5dbcb32b2b5e22d24e17db4f46c7f915100dd617f8d7d600f7e5d30d9bd6ff",
+        "size_bytes": 47544456
+      },
+      "fate_native_project_readonly_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "cc579be87197e1e9713c28afca7b1db536e4614c250abb1541b25553222f43de",
+        "size_bytes": 1710560
+      },
+      "fate_native_render_actor_slots_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "862ad35c3274175c645950fbe9b94e9555c42a26e699179991ee4830d6f3239b",
+        "size_bytes": 18176
+      },
+      "fate_native_reserved_expression_camera_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "3727d4d0b9ded33e19824e67d4dfb8afd50119c063260af682ae549414e4dba8",
+        "size_bytes": 1710648
+      },
+      "fate_native_room": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "b5e3ff1d156313633a79794399635131414ab542bec32d22d5de34e964158c04",
+        "size_bytes": 51648448
+      },
+      "fate_native_scene_viewport_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "4a15f66742d79f62ed847f1eb0c7c2e1264502a58faf4aa55ecbfa57ac16074d",
+        "size_bytes": 8915824
+      },
+      "fate_native_spring_yaw_wrap_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "749fd8ba1905db5a42f2763aaf9bb57bea4ff903ae9e3a45c13dedd561b289f4",
+        "size_bytes": 52608
+      },
+      "fate_native_trigger_zone_editor_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "8093ce98437c3fc168308b01e79cd24805556504856a726cd10477bf4e73ec86",
+        "size_bytes": 3782056
+      },
+      "fate_native_trigger_zone_editor_ui_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "62986e4e9772501865b065bedca84b75a875d20543a8c03ebf2ce31e8dcc5607",
+        "size_bytes": 43761552
+      },
+      "fate_native_trigger_zone_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "ddd0ec204bdc5f7d83bef5e51c4fc6adbd7a57cebc9671fd88e1eef269bbe2ad",
+        "size_bytes": 39940736
+      },
+      "fate_world_kernel": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "65a697113e3a93f0ec0ae075f7143161410672f6d08b0a46b2baff706e357320",
+        "size_bytes": 835200
+      },
+      "stage_native_project.py": {
+        "fresh_durable_restore_exact": true,
+        "mode": 420,
+        "sha256": "5830282612bafea623d09e5956d42390251fc00dc5e73cba039236cd024c5dd0",
+        "size_bytes": 21377
+      }
+    },
+    "live33_exact": true,
+    "only_exact_duplicate_delta_tar_removed": true,
+    "parent_archives": {
+      "376": {
+        "file": "exact376.tar.zst",
+        "manifest_sha256": "38fdf718c056c11f05a8a9c59f15c3fe814dc54bd1ea512215fa11f7b237544e",
+        "sha256": "966904a12060272c301f60377883eb112c18cd848cf27bb832fe7ddceaa3ab0a",
+        "size_bytes": 154989937
+      },
+      "588-delta": {
+        "file": "exact588-delta.tar.zst",
+        "manifest_sha256": "b8b3f05333233166a740f81ee2b42085849aa94a202ec4ba680f3f99886d5b67",
+        "sha256": "a06de9e602f551b5e0c5a3da7896bdd7509afbd586a4b1304ebef37d717fa226",
+        "size_bytes": 77588320
+      }
+    },
+    "reference_counts": {
+      "376": 23,
+      "588-delta": 6,
+      "5ea-delta": 4
+    },
+    "representation_sha256": "f92f44a2ceee34fc1e4ec0a20bea22be20d3f08f5022651e68bd974663d6fe65",
+    "source_receipt_sha256": "e7243789e66cc5f420395d388bd3c79e616b8501342002e0ca088d72c12d9af0",
+    "tmp_after_duplicate_cleanup": 451608576,
+    "tmp_before_duplicate_cleanup": 385564672,
+    "tmp_low_observed": 333914112,
+    "tmp_reclaimed": 66043904,
+    "workspace_after": 2326986752,
+    "workspace_before": 2393055232
+  },
+  "workspace-segment-04-copy-and-fresh-restore-receipt": {
+    "fresh_durable_restore_records": {
+      "fate_native_actor_motion_registry_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "a2d57212ba81bfbab953f35102ce3cb954e3684d2a2d37acf8ad3b0fa4aceb78",
+        "size_bytes": 281688
+      },
+      "fate_native_artist_detail_technical_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "f85dcde9604a4ee65fb2c0c3d4481e8f7d385d380da5e08c8a323b8b96ca5c92",
+        "size_bytes": 6866568
+      },
+      "fate_native_asset_inspection_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "9f02e50cfebe6a8a2527b26a5f013ed75d012accb23eccd039c0200c7480e8b1",
+        "size_bytes": 1894536
+      },
+      "fate_native_character_ramp_guide_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "d4c140ea35709412c919462432da287ca0bc8b1462df53bd4b4ecc6c74c42101",
+        "size_bytes": 16880
+      },
+      "fate_native_character_render_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "ec59857df05248ee76648cb622e45f33172a211652d6373109d0a2549ba08b26",
+        "size_bytes": 8934112
+      },
+      "fate_native_composed_editor_game_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "20b745e265851e04816d9af4331b9ec4136682e3de54d0609398a8d78925cba9",
+        "size_bytes": 7589200
+      },
+      "fate_native_edit_ramp_normal_guide_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "632ea39c9a81143d238bd9b226cef0f738ba66d388dd5ad2cdb9dbb625b69c92",
+        "size_bytes": 3582152
+      },
+      "fate_native_editor_bind_character_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "0cfa0b07f46372edf1ff30f29b2be11c8cbae79a6a20f9aeeb24e4232cec8986",
+        "size_bytes": 3560640
+      },
+      "fate_native_editor_export_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "7713c8edb903fa5d049846ccfb40552c438e88f9a2bfa0262e0a20fc032b3213",
+        "size_bytes": 7538760
+      },
+      "fate_native_npr_occluder_depth_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "893dfddca2f61d5b7ac910a74da7e9dc8662fd489612bf3d2b12413927b1a0a8",
+        "size_bytes": 6938192
+      },
+      "fate_native_original_authored_expression_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "13f2772cbb7482b71796d7f9a50c29e93d3d66e939194352d905646468a3f99e",
+        "size_bytes": 1998536
+      },
+      "fate_native_original_body_v02_endpoint_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "a06ab26f061c4cddd65ccd57542d81352f2fb015953fb42515317d70a3127f13",
+        "size_bytes": 1632440
+      },
+      "fate_native_original_body_v03_contact_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "cbecece5b1573305cc713088565b70a01010d3e0dc0b3a1f54b7e8d105c6c279",
+        "size_bytes": 1640824
+      },
+      "fate_native_original_dcc_base_color_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "540dfa7f1367f65a52552543eb1695b80d200a7278d071a01f0aabde43e82061",
+        "size_bytes": 1998272
+      },
+      "fate_native_original_dcc_head_bridge_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "3ff33f398ff235f3ac2b2c26c02e632297fac24033b2950d81cb16e5ddc20813",
+        "size_bytes": 2006704
+      },
+      "fate_native_original_dcc_physical_cook_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "a7e253989216090e26b30c0c906efff4305b19363c6a991e9a88572544058d06",
+        "size_bytes": 2018456
+      },
+      "fate_native_original_full_head_expression_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "7272ea8ee16abc1279d349b42f590ff3b634bede825748c8da7cf1a552b0f1a2",
+        "size_bytes": 1646368
+      },
+      "fate_native_original_garment_draft_fixture": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "1abbbedc0994fbe82d878b4373b2a7e82b5d15bf6910310eb03e3e181464cf54",
+        "size_bytes": 1682616
+      },
+      "fate_native_peer_expression_integration_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "bd7615f401b5a132b67822594a2fc00f15e6c0d4b5918b137cd3e5bb3d991282",
+        "size_bytes": 3562128
+      },
+      "fate_native_primary_character_revision_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "c3b4b4631c483cf551c2547e8a3c1c28adeab56fb053fd146c0af40b4a37c33b",
+        "size_bytes": 3615912
+      },
+      "fate_native_project_readonly_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "ff9ad69b0937b557f784717a03e2318232080bcc9f475a8bc6e685fa99d120bc",
+        "size_bytes": 1627832
+      },
+      "fate_native_real_scene_actor_reload_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "5a49f5811e70ddac134e45a51d3909dfea422b338a1799788aee2aa5df49ce6d",
+        "size_bytes": 3591128
+      },
+      "fate_native_render_actor_slots_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "862ad35c3274175c645950fbe9b94e9555c42a26e699179991ee4830d6f3239b",
+        "size_bytes": 18176
+      },
+      "fate_native_reserved_expression_camera_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "3bbcd947b50d7978ee20a9f341f7560a5b0f72b76604ce428d95dedc1a92e9a1",
+        "size_bytes": 1627976
+      },
+      "fate_native_reviewed_support_pivot_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "febe78ddaab7b592338bc96c6234c72b6528d4dc96121ad0a936f527b3538212",
+        "size_bytes": 1785976
+      },
+      "fate_native_scene_viewport_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "a7af9db322204ececef16816fcc4f42b571de63ce5350d5ae371dc4131564b55",
+        "size_bytes": 8762608
+      },
+      "fate_native_spring_yaw_wrap_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "6ed8c3f23f1b417ca9bbb04947332cb0d1a23b141d37a453d0f4e9886d4f7e03",
+        "size_bytes": 52608
+      },
+      "fate_native_studio_project_bundle_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "4b9085959143d07634ae1ebae2804eb5a32c8c5db75fb288f98967ac47318231",
+        "size_bytes": 2091352
+      },
+      "fate_native_trigger_zone_editor_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "dbbdd959b81c3d58d47503a95e5f06e4d8d399aaaccdfd9e479898f47ba31cb2",
+        "size_bytes": 3614832
+      },
+      "fate_native_viewport_target_test": {
+        "fresh_durable_restore_exact": true,
+        "mode": 493,
+        "sha256": "32c8b9b713b6dc4a7bae71559c47ca05f8767c5b9661e15b2ade1c6b7df2c094",
+        "size_bytes": 2855944
+      }
+    },
+    "mixed205_required62_verified": true,
+    "originals_retained": true,
+    "removed_exact_tmp_duplicates": [
+      {
+        "name": "293-segment-01.tar.zst",
+        "sha256": "39aba5fc22f2fe374b237174c7397fc6c482cd454e11d06015040dd437c554cf",
+        "size_bytes": 47484757
+      },
+      {
+        "name": "293-segment-02.tar.zst",
+        "sha256": "49dfba1c7870daab75a8002a0d5ca6609b25e505f3d69af66dd3b8c9e7e2cecc",
+        "size_bytes": 47138043
+      },
+      {
+        "name": "293-segment-03.tar.zst",
+        "sha256": "2414856afb056ef63f51197a9539c28c075f6929a96af972bb8fa7c30393420f",
+        "size_bytes": 87398853
+      },
+      {
+        "name": "293-segment-04.tar.zst",
+        "sha256": "27ebeefde1fffff766b32a4556c8931d3a593aff23db1b0262033e7ab64f8ac9",
+        "size_bytes": 26556805
+      }
+    ],
+    "representation_sha256": "c452bd26def745f9012f45a10f0f12022b99ef0e740f54f4127c805bff315be8",
+    "segment_sha256": "27ebeefde1fffff766b32a4556c8931d3a593aff23db1b0262033e7ab64f8ac9",
+    "segment_size_bytes": 26556805,
+    "temporary_proof_sha256": "dd66e0386a3b9b1072a62f5a7dc8cfce2a6233e07c1c43b034488fa58d0ebeb4",
+    "tmp_after": 385589248,
+    "tmp_after_duplicate_cleanup": 385589248,
+    "tmp_before_duplicate_cleanup": 177004544,
+    "tmp_low_observed": 376651776,
+    "tmp_reclaimed_exact_duplicates": 208584704,
+    "workspace_after": 2297999360,
+    "workspace_before": 2324602880
+  }
+}
