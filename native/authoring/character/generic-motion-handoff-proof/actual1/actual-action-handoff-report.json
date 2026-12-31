@@ -1,0 +1,141 @@
+{
+  "kind": "actual_original_nonhuman_DCC_action_unsigned_v1_handoff_proof",
+  "remote_test_source_commit": "0f36905327995674f2c15852fc02b2e036f0dbbb",
+  "validator_sha256": "e7320c8e4f874f178ddfd5d97292cb250c210923a979d88ffeb9acd09f015f16",
+  "test_sha256": "825e93ac681117732d5adc0c45071312e5fc8a503e23a81197454286d8aea1c7",
+  "exact_neutral_blend_sha256": "34af655b41f84067d0628b299d4d6550f7df24c35db0ce0a15a33d26f50ca997",
+  "exact_neutral_glb_sha256": "f503a599050f25f01a827ff226faf3c156471b4c5af94fd2ba3f171d931799f8",
+  "clips": [
+    {
+      "group": "grasp-a",
+      "actual_tracks": [
+        "GraspA",
+        "GraspA_End"
+      ],
+      "actual_samples": 9,
+      "action_blend_sha256": "43cb6b288e1d101c0c2271fc5828fdbb8d28305d064fd0bd65e8d4c22ac175e0",
+      "motion_plan_sha256": "623c6572a568c60b8fed5640ce7195e93b41ae16e6ca4d5f0101b826c4fe7d31",
+      "unsigned_motion_sha256": "7990c02219ce2c6a1e71e679d4ead40f42163a4893cb73dfb1da5a69820ba849",
+      "receipt_sha256": "c99109fb3cc66bc77588de4596ac6228f0472d9f2273de6e56d4de528408750a",
+      "cold_receipt_sha256": "5f709f499173b8e241aaaf9ffca935b27b3af2aa7c81292bb917828324d656c6",
+      "duration_seconds": 1.0,
+      "key_seconds": [
+        0.0,
+        0.25,
+        0.5,
+        0.75,
+        1.0
+      ],
+      "max_actual_source_basis_matrix_component_delta": 7.214585384662797e-08,
+      "max_actual_native_local_matrix_component_delta": 1.1920928955078125e-07,
+      "max_actual_independent_FK_matrix_component_delta": 1.684827823922319e-07
+    },
+    {
+      "group": "tail",
+      "actual_tracks": [
+        "TailPivot",
+        "TailLink",
+        "TailEnd"
+      ],
+      "actual_samples": 9,
+      "action_blend_sha256": "96b20bc190234f3660533eedb08469d11015c9325d439fa518756e51d52e30c0",
+      "motion_plan_sha256": "e8c4918e9423fcaa8f8f75f61033e2f8bbca170e06b012a184fb3a19a73c7660",
+      "unsigned_motion_sha256": "4135b6c4d40bcbf14e485c911cb55c0f7867ae1f28dd26d20c06bbc988b21e4d",
+      "receipt_sha256": "489404c75cc890542e854416d1c49fd63febc13ecef3418183244b1a008cea93",
+      "cold_receipt_sha256": "62125cd7fd7135671dd171fb0561eac1c4c5f0fa3866a4cf659088b0bdc42def",
+      "duration_seconds": 1.0,
+      "key_seconds": [
+        0.0,
+        0.25,
+        0.5,
+        0.75,
+        1.0
+      ],
+      "max_actual_source_basis_matrix_component_delta": 1.7255803119731183e-07,
+      "max_actual_native_local_matrix_component_delta": 2.682209014892578e-07,
+      "max_actual_independent_FK_matrix_component_delta": 2.7150810200105013e-07
+    },
+    {
+      "group": "wing-a",
+      "actual_tracks": [
+        "WingA",
+        "WingA_Ray1",
+        "WingA_Ray2"
+      ],
+      "actual_samples": 9,
+      "action_blend_sha256": "4a2729f9fcb0f7b3e50648b1a1a8092f42e647e74ad030a70b888262a47a8f64",
+      "motion_plan_sha256": "34f17563c8208d3aad56ba15fe97567dae6d32ed52981591331d4e0a3a46832c",
+      "unsigned_motion_sha256": "6e7bb7fe20a1bd6355fffa4573878cc69f81d29d7131ff1fbaa560ce2160dca0",
+      "receipt_sha256": "213de46f6dcf682b7e5fa47a2ec2fcbb2997cbfda57ffde85b569b971bced40f",
+      "cold_receipt_sha256": "89b1cea6c8f44c1abc0c23bb8e971cdfb54434ac447297623602d581605219d1",
+      "duration_seconds": 1.0,
+      "key_seconds": [
+        0.0,
+        0.25,
+        0.5,
+        0.75,
+        1.0
+      ],
+      "max_actual_source_basis_matrix_component_delta": 2.229952292820414e-07,
+      "max_actual_native_local_matrix_component_delta": 2.229952292820414e-07,
+      "max_actual_independent_FK_matrix_component_delta": 2.2596709225997103e-07
+    }
+  ],
+  "actual_total_samples": 27,
+  "actual_negative_count": 17,
+  "actual_negative_categories": [
+    "actual semantic group does not own track",
+    "duplicate explicit track",
+    "stale exact action source",
+    "actual even constant translation curve forbidden",
+    "actual Euler source curve forbidden",
+    "actual missing quaternion component",
+    "actual nonlinear quaternion curve",
+    "actual fractional/mismatched key clock",
+    "actual quaternion sign discontinuity",
+    "actual loop endpoint not first key",
+    "actual outside-group FCurve",
+    "actual unresolved pose constraint",
+    "actual unresolved pose driver",
+    "actual unresolved NLA owner",
+    "actual observable in-process unkeyed pose edit",
+    "actual altered neutral source morph",
+    "actual altered neutral source weight"
+  ],
+  "independent_cold_exact_all_three": true,
+  "source_files_unchanged": true,
+  "raw_process_logs": [
+    {
+      "stage": "create",
+      "raw_sha256": "dbe2a2e57c068df73cc964e6515a9eb69734e8d4a46d334cf9b9c22852e9c643",
+      "sanitized_sha256": "35a088b915d65ac4095da36015c25eddfefab683250226f0f7baa8b28535ef00",
+      "actual_exit": 0
+    },
+    {
+      "stage": "cold",
+      "raw_sha256": "c5b269d5f50aa1c1d85653962d2a10dcf69c594bddc1929f1d49b0c6cfa95469",
+      "sanitized_sha256": "1b9c45573403002c4ccd49872dc727637ffc02d958bd023abba7df8b12aeabe4",
+      "actual_exit": 0
+    }
+  ],
+  "receipt_and_unsigned_motion_sha256": {
+    "actual-cold-receipt.json": "c12576fd944960f8a250f913b96fa97711353de9877d99f16f40558c03fc207f",
+    "actual-motion-test-receipt.json": "eb0d7b6f07044242025d35b215bb36b14131ca11d6b45c2e94e74a04249b33e2",
+    "wing-a/cold-receipt.json": "89b1cea6c8f44c1abc0c23bb8e971cdfb54434ac447297623602d581605219d1",
+    "wing-a/motion-plan.json": "34f17563c8208d3aad56ba15fe97567dae6d32ed52981591331d4e0a3a46832c",
+    "tail/cold-receipt.json": "62125cd7fd7135671dd171fb0561eac1c4c5f0fa3866a4cf659088b0bdc42def",
+    "tail/motion-plan.json": "e8c4918e9423fcaa8f8f75f61033e2f8bbca170e06b012a184fb3a19a73c7660",
+    "grasp-a/cold-receipt.json": "5f709f499173b8e241aaaf9ffca935b27b3af2aa7c81292bb917828324d656c6",
+    "grasp-a/motion-plan.json": "623c6572a568c60b8fed5640ce7195e93b41ae16e6ca4d5f0101b826c4fe7d31",
+    "wing-a/unsigned/receipt.json": "213de46f6dcf682b7e5fa47a2ec2fcbb2997cbfda57ffde85b569b971bced40f",
+    "wing-a/unsigned/motion.json": "6e7bb7fe20a1bd6355fffa4573878cc69f81d29d7131ff1fbaa560ce2160dca0",
+    "tail/unsigned/receipt.json": "489404c75cc890542e854416d1c49fd63febc13ecef3418183244b1a008cea93",
+    "tail/unsigned/motion.json": "4135b6c4d40bcbf14e485c911cb55c0f7867ae1f28dd26d20c06bbc988b21e4d",
+    "grasp-a/unsigned/receipt.json": "c99109fb3cc66bc77588de4596ac6228f0472d9f2273de6e56d4de528408750a",
+    "grasp-a/unsigned/motion.json": "7990c02219ce2c6a1e71e679d4ead40f42163a4893cb73dfb1da5a69820ba849"
+  },
+  "native_signed": false,
+  "native_runtime_sampled": false,
+  "art_accepted": false,
+  "scope": "Actual editable Blender Actions on original technical generic neutral rig; only sampled source pose and unsigned native v1 absolute local rotation handoff. No native V2 stage, Cook, IK/physics/control bake, production motion or visual art."
+}
