@@ -1,0 +1,172 @@
+{
+  "kind": "actual_graph02_connected_face_style_source_geometry",
+  "source_sha256": "1188a58ac79323729c700487d869dc0e3a63f142750a77a230f198878906d0ba",
+  "prior_receipt_sha256": "cdc62c1fccb07903b42f1a81f9e1b72356c321ce79b497d009f9dc69fb98ec38",
+  "selection_sha256": "b3ad6ec875e61d32e2038f52b86d4491ff18a1c0e0efa3d8ea6951e83df3e1db",
+  "style_delta_sha256": "295e42612e3f3e826c93344b786e19a79e19b35985289a19870391669c318abb",
+  "solve_receipt_sha256": "f9a1757b5bbb77faab30f6ba4c343bf9b77ae1051bb40a707aad2253c7891743",
+  "candidate_source_sha256": "d86f2e5d3843934ba47f4c3f42d0ba314b65bbd0dbb20232b24129dfc8af05f3",
+  "actual_source_unchanged": true,
+  "actual_additive_body_vertices_changed": 2256,
+  "actual_additive_body_vertices_exactly_unchanged_when_delta_zero": 8324,
+  "actual_max_additive_delta_m": 0.00860470358405208,
+  "actual_raw_poses": [
+    {
+      "alpha": 0.0,
+      "region_triangles": 7190,
+      "body_orientation": {
+        "min_area_ratio": 1.0,
+        "min_rest_normal_dot": 0.9999997597187757,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0
+      },
+      "body_self_pairs": 104,
+      "new_body_nonadjacent_pairs": 0,
+      "eye_body_pairs": [
+        240,
+        213
+      ],
+      "eye_body_new_pairs": [
+        0,
+        0
+      ],
+      "eye_eye_pairs": 0,
+      "eye_max_vertex_delta_m": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "alpha": 0.5,
+      "region_triangles": 7190,
+      "body_orientation": {
+        "min_area_ratio": 0.7820733666096932,
+        "min_rest_normal_dot": 0.8825982641428709,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0
+      },
+      "body_self_pairs": 104,
+      "new_body_nonadjacent_pairs": 0,
+      "eye_body_pairs": [
+        240,
+        213
+      ],
+      "eye_body_new_pairs": [
+        0,
+        0
+      ],
+      "eye_eye_pairs": 0,
+      "eye_max_vertex_delta_m": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "alpha": 1.0,
+      "region_triangles": 7190,
+      "body_orientation": {
+        "min_area_ratio": 0.5881136130151015,
+        "min_rest_normal_dot": 0.7461068350821733,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0
+      },
+      "body_self_pairs": 104,
+      "new_body_nonadjacent_pairs": 0,
+      "eye_body_pairs": [
+        240,
+        213
+      ],
+      "eye_body_new_pairs": [
+        0,
+        0
+      ],
+      "eye_eye_pairs": 0,
+      "eye_max_vertex_delta_m": [
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "actual_subsurf1_poses": [
+    {
+      "alpha": 0.0,
+      "region_triangles": 28650,
+      "body_orientation": {
+        "min_area_ratio": 1.0,
+        "min_rest_normal_dot": 0.9999997611157596,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0
+      },
+      "body_self_pairs": 83,
+      "new_body_nonadjacent_pairs": 0,
+      "eye_body_pairs": [
+        283,
+        238
+      ],
+      "eye_body_new_pairs": [
+        0,
+        0
+      ],
+      "eye_eye_pairs": 0,
+      "eye_max_vertex_delta_m": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "alpha": 0.5,
+      "region_triangles": 28650,
+      "body_orientation": {
+        "min_area_ratio": 0.7843333376349427,
+        "min_rest_normal_dot": 0.9493026603013277,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0
+      },
+      "body_self_pairs": 83,
+      "new_body_nonadjacent_pairs": 0,
+      "eye_body_pairs": [
+        283,
+        238
+      ],
+      "eye_body_new_pairs": [
+        0,
+        0
+      ],
+      "eye_eye_pairs": 0,
+      "eye_max_vertex_delta_m": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "alpha": 1.0,
+      "region_triangles": 28650,
+      "body_orientation": {
+        "min_area_ratio": 0.5923824182911164,
+        "min_rest_normal_dot": 0.8396092606708407,
+        "low_area_triangles": 0,
+        "reversed_triangles": 0
+      },
+      "body_self_pairs": 83,
+      "new_body_nonadjacent_pairs": 0,
+      "eye_body_pairs": [
+        283,
+        238
+      ],
+      "eye_body_new_pairs": [
+        0,
+        0
+      ],
+      "eye_eye_pairs": 0,
+      "eye_max_vertex_delta_m": [
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "body_geometry_relative_to_graph02_structural_pass": true,
+  "strict_absolute_geometry_contact_pass": false,
+  "actual_visual_pending": true,
+  "artist_acceptance": false,
+  "runtime_accepted": false
+}
