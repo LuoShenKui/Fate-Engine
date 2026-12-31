@@ -1,5 +1,6 @@
 #pragma once
 #include "native_actor_physical_presentation.h"
+#include "scene_geometry.h"
 
 // Explicit bounded Door/Trigger world table from the actual Rust kernel.
 // Recipe index is the stable in-epoch identity for legacy anonymous Doors;
@@ -30,6 +31,20 @@ struct NativeDoorTriggerWorldTable
 };
 
 class NativeActorCpuScheduler;
+// Explicit technical-composition epoch, NOT a signed Project closure.
+// Only the scheduler can issue the token. Future production authority is separate.
+class NativeTechnicalSceneOwner
+{
+public:
+    ~NativeTechnicalSceneOwner()=default;
+    std::shared_ptr<const SceneGeometry> geometry;
+    std::shared_ptr<const NativeDoorTriggerWorldTable> initial_world;
+private:
+    friend class NativeActorCpuScheduler;
+    NativeTechnicalSceneOwner()=default;
+    NativeTechnicalSceneOwner(const NativeTechnicalSceneOwner&)=delete;
+    NativeTechnicalSceneOwner& operator=(const NativeTechnicalSceneOwner&)=delete;
+};
 // Only actual scheduler can issue a combined publication. This connects the
 // successful immutable actor epoch/tick to the full actual Door/Trigger table
 // without adding physics/registry/Rust dependencies to render-facing data.
@@ -40,6 +55,7 @@ public:
     std::uint64_t tick{};
     std::shared_ptr<const NativeActorPhysicalPresentation> actors;
     std::shared_ptr<const NativeDoorTriggerWorldTable> world;
+    std::shared_ptr<const NativeTechnicalSceneOwner> technical_owner; // null for existing CPU-only mode
 private:
     friend class NativeActorCpuScheduler;
     NativeCpuScenePresentation()=default;

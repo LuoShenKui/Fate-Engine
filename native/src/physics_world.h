@@ -67,6 +67,9 @@ public:
     // Exact actual Jolt transform comparison (not an occludable scene ray).
     // Read-only ownership witness for the explicit world publication bridge.
     bool DoorPoseMatches(const DoorPose& pose,std::size_t door)const;
+    // Exact actual multi-navigator static room construction witness. Legacy
+    // capacity-one mode never records a digest and is intentionally refused.
+    bool StaticGeometryMatches(const SceneGeometry& geometry)const;
     bool AddPlayer(const SceneGeometry& geometry, const std::array<float, 3>& spawn);
     // Default shipping admission remains one routed capsule. A caller may
     // explicitly opt in to a bounded multi-route physics session before any

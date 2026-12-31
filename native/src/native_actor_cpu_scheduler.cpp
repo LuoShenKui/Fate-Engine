@@ -71,6 +71,11 @@ bool NativeActorCpuScheduler::Initialize(std::string& error)
             return Fail(error,"Trigger action target is not a stable Door ID.");
         actions=true;
     }
+    // An opaque presentation token must not claim a different geometry from
+    // the actual Jolt static room constructed before scheduler initialization.
+    // Run before starting Rust or creating any Door.
+    if(capture_technical_scene_&&!physics_.StaticGeometryMatches(project_.geometry))
+        return Fail(error,"Technical scene geometry differs from actual static collision room.");
     // Starting Rust and creating real colliders cannot be transactionally
     // undone; a partially initialized bridge must be discarded.
     poisoned_=true;
@@ -83,6 +88,28 @@ bool NativeActorCpuScheduler::Initialize(std::string& error)
             if(!physics_.SetDoorPose({door.center,door.yaw},door.door_index)||!physics_.DoorPoseMatches({door.center,door.yaw},door.door_index))
                 return Fail(error,"Scheduler initial authoritative Door collider failed.");
         initial_world_=std::move(initial);
+        if(capture_technical_scene_)
+        {
+            // Exact flattened geometry, including static placements, with
+            // deep-owned shared texture/UV payloads and preserved alias groups.
+            auto geometry=std::make_shared<SceneGeometry>(project_.geometry);
+            std::map<const SceneGeometry::EmbeddedImage*,std::shared_ptr<const SceneGeometry::EmbeddedImage>> images;
+            std::map<const std::vector<std::array<float,2>>*,std::shared_ptr<const std::vector<std::array<float,2>>>> uv;
+            for(auto& range:geometry->texture_ranges)
+            {
+                if(!range.image||!range.corners)return Fail(error,"Technical scene has invalid texture owner.");
+                auto& image=images[range.image.get()];
+                if(!image)image=std::make_shared<const SceneGeometry::EmbeddedImage>(*range.image);
+                auto& corners=uv[range.corners.get()];
+                if(!corners)corners=std::make_shared<const std::vector<std::array<float,2>>>(*range.corners);
+                range.image=image;range.corners=corners;
+            }
+            if(!physics_.StaticGeometryMatches(*geometry))
+                return Fail(error,"Technical scene captured collision geometry no longer matches actual static room.");
+            auto owner=std::shared_ptr<NativeTechnicalSceneOwner>(new NativeTechnicalSceneOwner);
+            owner->geometry=std::move(geometry);owner->initial_world=initial_world_;
+            technical_owner_=std::move(owner);
+        }
         actor_revision_=physics_.ActorSnapshotRevision();
         initialized_=true;poisoned_=false;error.clear();return true;
     }catch(const std::exception& ex){error=ex.what();return false;}
@@ -215,7 +242,7 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
     if(!std::isfinite(seconds)||seconds<0.||hitstop){error="Invalid delta or unsupported hitstop.";return result;}
     const auto published=last_?last_->tick:0;
     if(!initial_world_||bool(scene_)!=bool(published)||(scene_&&(scene_->tick!=published||
-        scene_->actors!=last_->snapshot->physical))||
+        scene_->actors!=last_->snapshot->physical||scene_->technical_owner!=technical_owner_))||
         coordinator_.Poisoned()||coordinator_.PublishedTick()!=published||physics_.SimulationTick()!=published||
         !physics_.HasExclusiveFixedTickBoundary()||(published&&physics_.CompletedPresentationTick()!=published)||
         physics_.DoorCount()!=doors_.size()||physics_.ActorSnapshotRevision()!=actor_revision_){
@@ -247,7 +274,7 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
             auto table=ReadWorldTable(&events);
             if(!table){error="Scheduler actual Rust world snapshot inconsistent with completed tick.";return result;}
             auto candidate=std::shared_ptr<NativeCpuScenePresentation>(new NativeCpuScenePresentation);
-            candidate->tick=events.tick;candidate->world=std::move(table);
+            candidate->tick=events.tick;candidate->world=std::move(table);candidate->technical_owner=technical_owner_;
             auto frame=coordinator_.Advance(error);
             if(!frame)return result;
             if(!frame->snapshot||!frame->snapshot->physical||frame->snapshot->physical->tick!=events.tick||

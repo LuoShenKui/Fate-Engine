@@ -21,6 +21,7 @@
 
 struct SceneGeometry;
 class NativeActorPhysicalPresentation;
+class NativeCpuScenePresentation;
 
 class SceneRenderer
 {
@@ -68,6 +69,11 @@ public:
     bool InitializeOwnedTrioPhysicalViewport(const SceneGeometry& geometry,std::uint32_t completed_frame);
     bool BindOwnedTrioPhysicalActors(std::shared_ptr<const NativeActorPhysicalPresentation> snapshot,std::string& error);
     bool PublishOwnedTrioPhysicalPresentation(std::shared_ptr<const NativeActorPhysicalPresentation> snapshot,std::string& error);
+    // Explicit technical scene only; geometry from scheduler-owned immutable
+    // source, not arbitrary caller geometry or signed-closure assertion.
+    bool InitializeOwnedTrioTechnicalSceneViewport(std::shared_ptr<const NativeCpuScenePresentation> snapshot,
+        std::uint32_t completed_frame,std::string& error);
+    bool PublishOwnedTrioTechnicalScene(std::shared_ptr<const NativeCpuScenePresentation> snapshot,std::string& error);
     bool OwnedTrioPhysicalPoisoned() const {return owned_trio_physical_poisoned_;}
     struct OwnedTrioPeerAsset
     {
@@ -109,6 +115,7 @@ public:
         std::uint64_t revision{};
         std::uint32_t frame{}; // actual next caller frame acknowledgement
         std::shared_ptr<const OwnedTrioPhysicalEvidence> physical; // null for existing dry route
+        std::shared_ptr<const NativeCpuScenePresentation> technical_scene; // null for old modes
     };
     std::optional<OwnedTrioViewportReceipt> SubmitOwnedTrioViewport(std::uint16_t width,std::uint16_t height,std::string& error);
     // Trusted caller must acknowledge EACH real bgfx::frame() exactly once,
@@ -305,7 +312,7 @@ public:
     void TrimDoorPoses(std::size_t count);
     bool StartDoorUseFeedback(std::size_t door,bool open,const DoorUseFeedbackStyle& style);
     void AdvanceDoorUseFeedback(float seconds);
-    void ClearDoorUseFeedback() { if(!FreezeOwnedTrioMutation())door_use_feedback_.clear(); }
+    void ClearDoorUseFeedback() { if(owned_trio_technical_scene_mode_){RejectOwnedTrioLegacy();return;} if(!FreezeOwnedTrioMutation())door_use_feedback_.clear(); }
     std::size_t ActiveDoorUseFeedbackCount() const;
     bool SetPlayerFeet(const std::array<float, 3>& feet);
     void RestartProbe();
@@ -349,6 +356,8 @@ private:
     // scene render paths retain their existing behavior verbatim.
     bool RejectOwnedTrioLegacy();
     bool FreezeOwnedTrioMutation();
+    bool BindOwnedTrioPhysicalActorsImpl(std::shared_ptr<const NativeActorPhysicalPresentation>,std::string&);
+    bool PublishOwnedTrioPhysicalPresentationImpl(std::shared_ptr<const NativeActorPhysicalPresentation>,std::string&);
     void ResetOwnedTrioViews();
     bgfx::TextureHandle SubmitViewportRoute(SceneViewportTarget& target,std::uint32_t width,std::uint32_t height,
         bool supersample_preview,std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations,
@@ -544,6 +553,8 @@ private:
     std::array<SceneViewportTarget,3> owned_trio_depth_;
     std::optional<OwnedTrioViewportReceipt> owned_trio_front_receipt_,owned_trio_pending_receipt_;
     bool owned_trio_physical_mode_=false,owned_trio_physical_poisoned_=false;
+    bool owned_trio_technical_scene_mode_=false;
+    std::shared_ptr<const NativeCpuScenePresentation> owned_trio_technical_bound_,owned_trio_technical_latest_,owned_trio_technical_prepared_;
     std::shared_ptr<const NativeActorPhysicalPresentation> owned_trio_physical_latest_;
     std::shared_ptr<const OwnedTrioPhysicalEvidence> owned_trio_physical_prepared_;
     std::array<SceneViewportTarget,3> trio_hard_depth_;

@@ -24,8 +24,8 @@ public:
         std::vector<TickEvents> completed;
     };
     NativeActorCpuScheduler(const NativeProject& project,PhysicsWorld& physics,
-        NativeActorCpuFrameCoordinator& coordinator)
-        :project_(project),physics_(physics),coordinator_(coordinator){}
+        NativeActorCpuFrameCoordinator& coordinator,bool capture_technical_scene=false)
+        :project_(project),physics_(physics),coordinator_(coordinator),capture_technical_scene_(capture_technical_scene){}
     NativeActorCpuScheduler(const NativeActorCpuScheduler&)=delete;
     NativeActorCpuScheduler& operator=(const NativeActorCpuScheduler&)=delete;
     bool Initialize(std::string& error);
@@ -51,6 +51,8 @@ private:
     WorldKernel kernel_;
     std::vector<const ProjectBrick*> doors_;
     std::map<std::string,const NativeTriggerZone*> triggers_;
+    const bool capture_technical_scene_;
+    std::shared_ptr<const NativeTechnicalSceneOwner> technical_owner_;
     bool has_actions_{},initialized_{},poisoned_{};
     double debt_{};
     std::uint64_t actor_revision_{};

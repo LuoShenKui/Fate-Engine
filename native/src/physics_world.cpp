@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <iostream>
 #include <numbers>
 #include <utility>
@@ -245,6 +246,15 @@ bool PhysicsWorld::DoorBlocksPassage(const std::array<float, 3>& hinge, std::siz
         JPH::Vec3(0, 0, -2));
     JPH::RayCastResult hit;
     return door < doors_.size() && system_.GetNarrowPhaseQuery().CastRay(ray, hit) && hit.mBodyID == doors_[door];
+}
+
+bool PhysicsWorld::StaticGeometryMatches(const SceneGeometry& geometry)const
+{
+    if(!static_room_loaded_||navigator_capacity_<=1||static_geometry_digest_.empty())return false;
+    try{
+        return static_geometry_digest_==NavigationMesh::GeometryDigest(geometry.CollisionPositions(),geometry.CollisionTriangles())&&
+            std::ranges::equal(static_geometry_partitions_,geometry.CollisionPartitions());
+    }catch(const std::exception&){return false;}
 }
 
 bool PhysicsWorld::LoadStaticRoom(const SceneGeometry& geometry)

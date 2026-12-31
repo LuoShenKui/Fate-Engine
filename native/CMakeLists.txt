@@ -2035,6 +2035,20 @@ if(TARGET fate_native_scene_renderer)
         fate_native_scene_renderer fate_native_project fate_native_navigation fate_native_character_motion
         fate_native_garment_contacts Jolt bimg_decode bimg bx SDL3::SDL3 picosha2)
     add_dependencies(fate_native_owned_trio_physical_viewport_test fate_world_kernel_build)
+    add_executable(fate_native_owned_trio_physical_scene_viewport_test tests/native_owned_trio_physical_scene_viewport_test.cpp
+        src/physics_world.cpp src/world_kernel.cpp src/app_paths.cpp)
+    target_link_libraries(fate_native_owned_trio_physical_scene_viewport_test PRIVATE fate_native_actor_cpu_scheduler
+        fate_native_scene_renderer fate_native_project fate_native_navigation fate_native_character_motion
+        fate_native_garment_contacts Jolt bimg_decode bimg bx SDL3::SDL3 picosha2)
+    add_dependencies(fate_native_owned_trio_physical_scene_viewport_test fate_world_kernel_build)
+    if(Python3_Interpreter_FOUND AND FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
+        add_test(NAME fate_native_vulkan_owned_trio_physical_scene_viewport
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_trigger_zone_compose_test.py"
+            "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>" "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>"
+            "${CMAKE_CURRENT_SOURCE_DIR}/.." --scheduler "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}")
+        set_tests_properties(fate_native_vulkan_owned_trio_physical_scene_viewport PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
+    endif()
+
     if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
         add_test(NAME fate_native_vulkan_owned_trio_physical_viewport
             COMMAND fate_native_owned_trio_physical_viewport_test "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}")
