@@ -1,0 +1,142 @@
+{
+  "art_or_runtime_accepted": false,
+  "cross_section_stats": {
+    "bending": {
+      "max": 1.311179,
+      "median": 1.136064,
+      "min": 1.010589
+    },
+    "depth_at_maxwidth": {
+      "max": 16.048717,
+      "median": 12.750873,
+      "min": 7.278202
+    },
+    "length": {
+      "max": 681.937721,
+      "median": 506.079931,
+      "min": 55.628119
+    },
+    "maxwidth": {
+      "max": 67.227599,
+      "median": 29.796167,
+      "min": 10.045529
+    },
+    "root_depth_ratio": {
+      "max": 1.0,
+      "median": 0.246834,
+      "min": 0.226613
+    },
+    "root_weight": {
+      "max": 1.0,
+      "median": 1.0,
+      "min": 0.072239
+    },
+    "root_width_ratio": {
+      "max": 0.999984,
+      "median": 0.246834,
+      "min": 0.226611
+    },
+    "rows": {
+      "max": 88.0,
+      "median": 45.0,
+      "min": 13.0
+    },
+    "tip_depth_ratio": {
+      "max": 0.999999,
+      "median": 0.011773,
+      "min": 0.003922
+    },
+    "tip_weight": {
+      "max": 0.624579,
+      "median": 0.0,
+      "min": 0.0
+    },
+    "tip_width_ratio": {
+      "max": 1.0,
+      "median": 0.011772,
+      "min": 0.003922
+    },
+    "width_depth": {
+      "max": 5.271895,
+      "median": 2.616659,
+      "min": 1.085547
+    }
+  },
+  "excluded_nonuniform_uv_rows_count": 1,
+  "four_vertex_uv_row_lock_count": 47,
+  "hair_primitive_count": 48,
+  "kind": "fate.hair.assembly.private_reference.aggregate.v1",
+  "no_asset_coordinates_or_pixels": true,
+  "projection_aggregate": [
+    {
+      "coarse_union_cells": 30210,
+      "frontmost_lock_count": 26,
+      "frontmost_lock_silhouette_count": 25,
+      "frontmost_underlayer_silhouette_fraction": 0.0,
+      "hair_lock_union_cells": 30210,
+      "largest_single_lock_silhouette_fraction": 0.079184,
+      "lock_union_cell_coverage_median": 2.0,
+      "max_locks_covering_cell": 16,
+      "overlap_2plus_lock_fraction": 0.73234,
+      "overlap_4plus_lock_fraction": 0.241509,
+      "underlayer_geometry_overlap_with_locks_fraction": 1.0,
+      "underlayer_unique_total_union_fraction": 0.0,
+      "yaw_deg": 0
+    },
+    {
+      "coarse_union_cells": 26375,
+      "frontmost_lock_count": 30,
+      "frontmost_lock_silhouette_count": 27,
+      "frontmost_underlayer_silhouette_fraction": 0.0,
+      "hair_lock_union_cells": 26375,
+      "largest_single_lock_silhouette_fraction": 0.146061,
+      "lock_union_cell_coverage_median": 3.0,
+      "max_locks_covering_cell": 16,
+      "overlap_2plus_lock_fraction": 0.8149,
+      "overlap_4plus_lock_fraction": 0.339905,
+      "underlayer_geometry_overlap_with_locks_fraction": 1.0,
+      "underlayer_unique_total_union_fraction": 0.0,
+      "yaw_deg": 45
+    },
+    {
+      "coarse_union_cells": 21113,
+      "frontmost_lock_count": 47,
+      "frontmost_lock_silhouette_count": 43,
+      "frontmost_underlayer_silhouette_fraction": 0.00678,
+      "hair_lock_union_cells": 21087,
+      "largest_single_lock_silhouette_fraction": 0.175593,
+      "lock_union_cell_coverage_median": 3.0,
+      "max_locks_covering_cell": 18,
+      "overlap_2plus_lock_fraction": 0.842035,
+      "overlap_4plus_lock_fraction": 0.487267,
+      "underlayer_geometry_overlap_with_locks_fraction": 0.996673,
+      "underlayer_unique_total_union_fraction": 0.001231,
+      "yaw_deg": 90
+    },
+    {
+      "coarse_union_cells": 30210,
+      "frontmost_lock_count": 47,
+      "frontmost_lock_silhouette_count": 25,
+      "frontmost_underlayer_silhouette_fraction": 0.0,
+      "hair_lock_union_cells": 30210,
+      "largest_single_lock_silhouette_fraction": 0.085823,
+      "lock_union_cell_coverage_median": 2.0,
+      "max_locks_covering_cell": 16,
+      "overlap_2plus_lock_fraction": 0.73234,
+      "overlap_4plus_lock_fraction": 0.241509,
+      "underlayer_geometry_overlap_with_locks_fraction": 1.0,
+      "underlayer_unique_total_union_fraction": 0.0,
+      "yaw_deg": 180
+    }
+  ],
+  "projection_grid_cell_mm": 2,
+  "projection_scope": "raw glTF hair geometry only, ignores skin/other occlusion and alpha texture; overlaps are projected, not physical contacts",
+  "root_centroid_to_underlayer_triangle_distance_mm": {
+    "max": 27.126968,
+    "median": 8.967576,
+    "min": 1.637066
+  },
+  "root_centroid_within_5mm_of_underlayer_count": 14,
+  "root_weight_direction_outlier_count": 1,
+  "source_sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5"
+}
