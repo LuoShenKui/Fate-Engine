@@ -94,6 +94,9 @@ public:
         return std::array{std::move(*a),std::move(*b)};
     }
     bool AdditionalActorSubmissionFailed() const {return additional_submission_failed_;}
+    // Explicit frame-level failure, never silently fall back to legacy order.
+    bool EyeOverlaySubmissionFailed() const {return eye_overlay_submission_failed_;}
+    void ResetEyeOverlaySubmissionFailure() {eye_overlay_submission_failed_=false;}
     bool SetAdditionalActorExposure(std::string_view actor_id,std::array<float,3> rgb);
     bool HasAdditionalActor() const {return bool(additional_actor_);}
     bgfx::TextureHandle SubmitActorPairViewport(SceneViewportTarget& target,
@@ -253,7 +256,7 @@ private:
         bgfx::TextureHandle hard_depth=BGFX_INVALID_HANDLE;
         bool primary_reveal=true;
     };
-    void Draw(bgfx::ViewId view, int width, int height, bool has_stencil = false,bool hard_depth_only = false,
+    bool Draw(bgfx::ViewId view, int width, int height, bool has_stencil = false,bool hard_depth_only = false,
         bgfx::TextureHandle hard_depth = BGFX_INVALID_HANDLE,float outline_raster_scale = 1.F,
         const CharacterGpu::CameraGeometry* geometry = nullptr, bool include_actor_bangs = false,
         const PairDrawContext* pair = nullptr) const;
@@ -409,6 +412,7 @@ private:
     ActorPairSubmission additional_binding_;
     SceneViewportTarget owned_pair_window_secondary_depth_;
     bool owned_pair_view_submitted_=false,owned_pair_window_submitted_=false,additional_submission_failed_=false;
+    mutable bool eye_overlay_submission_failed_=false;
     bool pair_view_submitted_=false;
     std::array<SceneViewportTarget,2> stereo_character_occlusion_,stereo_peer_occlusion_;
     bool stereo_owned_pair_submitted_=false;

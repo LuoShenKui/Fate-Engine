@@ -95,6 +95,14 @@ struct CharacterIrisPalette
 // a general signed, actor-local color transform.
 using CharacterTexturePalette=CharacterIrisPalette;
 
+// Signed, actor-local alpha composite order; absent on legacy imports.
+struct CharacterEyeOverlayStack
+{
+    std::string group;
+    int rank{};
+    bool operator==(const CharacterEyeOverlayStack&) const = default;
+};
+
 struct CharacterMaterial
 {
     std::string name;
@@ -125,6 +133,7 @@ struct CharacterMaterial
     std::optional<CharacterSurfaceInk> surface_ink;
     std::optional<CharacterTexturePalette> texture_palette;
     std::optional<CharacterRampNormalGuide> ramp_normal_guide;
+    std::optional<CharacterEyeOverlayStack> eye_overlay_stack;
 };
 
 // The diffuse guide must not take ownership from the specialized face/eye

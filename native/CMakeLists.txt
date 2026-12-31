@@ -255,6 +255,10 @@ add_test(NAME fate_native_npr_pass_schedule COMMAND fate_native_npr_pass_schedul
 add_executable(fate_native_npr_overlay_order_test tests/native_npr_overlay_order_test.cpp)
 target_include_directories(fate_native_npr_overlay_order_test PRIVATE src)
 add_test(NAME fate_native_npr_overlay_order COMMAND fate_native_npr_overlay_order_test)
+add_executable(fate_native_eye_overlay_profile_test tests/native_eye_overlay_profile_test.cpp)
+target_include_directories(fate_native_eye_overlay_profile_test PRIVATE src)
+target_include_directories(fate_native_eye_overlay_profile_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+add_test(NAME fate_native_eye_overlay_profile COMMAND fate_native_eye_overlay_profile_test)
 if(Python3_Interpreter_FOUND)
     add_test(NAME fate_native_npr_stage_png_decode
         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_npr_stage_png_decode_test.py")
@@ -1247,6 +1251,14 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 COMMAND fate_native_artist_detail_technical_test "${FATE_NATIVE_NPR_STAGE_PROJECT}"
                     "${FATE_NATIVE_NPR_HAIR_DIAGNOSTIC_GUIDE}" "${FATE_NATIVE_NPR_WINDOW_TAGGED_PROJECT}")
             set_tests_properties(fate_native_vulkan_artist_detail_technical PROPERTIES TIMEOUT 120 LABELS graphics)
+        endif()
+        if(Python3_Interpreter_FOUND)
+            add_executable(fate_native_eye_overlay_order_render_test tests/native_eye_overlay_order_render_test.cpp)
+            target_link_libraries(fate_native_eye_overlay_order_render_test PRIVATE fate_native_scene_renderer fate_native_project bx)
+            add_test(NAME fate_native_vulkan_eye_overlay_order
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_eye_overlay_order_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_room>" "$<TARGET_FILE:fate_native_eye_overlay_order_render_test>")
+            set_tests_properties(fate_native_vulkan_eye_overlay_order PROPERTIES TIMEOUT 120 LABELS graphics)
         endif()
         fate_native_shader_header(depth_probe "fs_npr_depth_probe"
             "${FATE_NATIVE_SHADER_SOURCE_DIR}/fs_npr_depth_probe.sc" "${FATE_NATIVE_SHADER_VARYING}")

@@ -18,6 +18,7 @@
 #include "locomotion_surface_probe.h"
 #include "native_support_pivot_geometry.h"
 #include "native_motion_json.h"
+#include "native_eye_overlay_profile.h"
 
 #include <json.hpp>
 #include <picosha2.h>
@@ -618,10 +619,9 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
             {
                 const auto& link = placement.at("material_profile");
                 const auto profile_path = Resolve(project_path,link.at("path").get<std::string>());
-                const auto profile = ParseSource(ReadVerified(profile_path,link.at("sha256"),8U*1024U*1024U,
-                    "Character material profile",gate),profile_path);
+                const auto profile = fate::npr::ParseCharacterMaterialProfile(ReadVerified(profile_path,link.at("sha256"),8U*1024U*1024U,
+                    "Character material profile",gate),result.character_runtime_sha256);
                 result.character_material_sha256 = link.at("sha256").get<std::string>();
-                RequireVersionOne(profile,"Character material profile");
                 const auto& slots = profile.at("materials");
                 if (!slots.is_object() || slots.size() != character->materials.size())
                     throw std::runtime_error("Character material profile must explicitly cover the imported slots.");
@@ -736,6 +736,8 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
                         has_bangs_layer|=parsed==FaceLayerRole::BangsOccluder;
                         has_reveal_layer|=parsed==FaceLayerRole::RevealLine;
                     }
+                    if (authored.contains("eye_overlay_stack"))
+                        material.eye_overlay_stack=fate::npr::ParseEyeOverlayStack(authored.at("eye_overlay_stack"));
                     if (authored.contains("internal_ink_distance"))
                     {
                         const auto& input=authored.at("internal_ink_distance");
@@ -1676,6 +1678,9 @@ static bool LoadCharacterBinding(const json& placement,const path& project_path,
                 if(!ApplyCharacterIdentityShapes(*character,shapes,error))return false;
                 result.character_identity_sha256=link.at("sha256").get<std::string>();
             }
+            std::string stack_error;
+            if(!fate::npr::ValidateEyeOverlayStackBindings(*character,stack_error))
+                throw std::runtime_error(stack_error);
             result.character = std::make_shared<SkinnedCharacter>(std::move(*character));
             result.character_position = ParsePosition(placement.at("position_meters"));
             if (placement.contains("presentation_pose_hz"))

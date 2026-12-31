@@ -1132,13 +1132,29 @@ int RunNativeSession(
     bool morph_replay_exact=true;
     std::optional<SceneViewportTarget> probe_resolve_surface;
     probe_resolve_surface.emplace();
+    bool eye_overlay_render_ok=true,eye_overlay_failure_drained=false;
+    const auto reject_eye_overlay_submission=[&]() {
+        if(!renderer||!renderer->EyeOverlaySubmissionFailed())return false;
+        eye_overlay_render_ok=false;
+        if(!eye_overlay_failure_drained)
+        {
+            renderer->EndFrame(bgfx::frame());
+            eye_overlay_failure_drained=true;
+        }
+        return true;
+    };
     const auto take_pixels=[&](SceneViewportTarget& surface,std::uint16_t width,std::uint16_t height,
         std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations=nullptr,bool force_1x=false) -> std::vector<SprintPixel> {
+        if(renderer->EyeOverlaySubmissionFailed()){eye_overlay_render_ok=false;return {};}
         const bool resolved=renderer->RuntimeSupersampling()&&!force_1x;
         // The resolved target survives submission and readback.
         const auto texture=resolved ? renderer->SubmitResolvedViewport(surface,*probe_resolve_surface,width,height,evaluations) :
             renderer->SubmitViewport(surface,width,height,false,evaluations);
-        if (!bgfx::isValid(texture)) return {};
+        if (!bgfx::isValid(texture))
+        {
+            if(renderer->EyeOverlaySubmissionFailed())eye_overlay_render_ok=false;
+            return {};
+        }
         if (resolved) std::cout << "NativeProbe2xResolve," << width << ',' << height << '\n';
         const auto read=bgfx::createTexture2D(width,height,false,1,bgfx::TextureFormat::RGBA8,
             BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
@@ -1249,10 +1265,15 @@ int RunNativeSession(
         .kind(flecs::PostFrame)
         .run([&](flecs::iter& frame)
         {
-            if(has_trigger_actions&&!physics_ok)return; // Failed action tick must not publish a partial frame.
+            if(!eye_overlay_render_ok||(has_trigger_actions&&!physics_ok))return; // Failed tick must not publish a partial frame.
             const auto preparation_start=frame_cost.Start();
             if (renderer)
             {
+                // Reset before every diagnostic and production submission,
+                // not after the sprint/face/morph/stereo probe routes.
+                renderer->ResetEyeOverlaySubmissionFailure();
+                eye_overlay_failure_drained=false;
+                const auto& reject_overlay_frame=reject_eye_overlay_submission;
 #ifdef FATE_NATIVE_EDITOR
                 NativeReviewedSoleTrace::FrameInput reviewed_frame;
 #endif
@@ -2668,6 +2689,7 @@ int RunNativeSession(
                               << changed << ',' << exact << '\n';
                 }
                 finish_parallel_additional();
+                if(reject_overlay_frame())return;
                 if(peer_garment_audit_flag)
                 {
                     const auto contacts=renderer->MeasurePairGarmentContacts();
@@ -2749,8 +2771,10 @@ int RunNativeSession(
 #endif
                 frame_cost.Prepare(preparation_start);
                 const auto submit_start=frame_cost.Start();
+                if(reject_overlay_frame())return;
                 const bool stereo_drawn=stereo_inspection&&!headless_smoke&&
                     renderer->SubmitStereoInspectionWindow(width,height,renderer->CurrentCamera());
+                if(reject_overlay_frame())return;
                 if(!stereo_drawn)
                 {
                     if(stereo_inspection&&!stereo_unavailable_warned)
@@ -2759,6 +2783,7 @@ int RunNativeSession(
                         stereo_unavailable_warned=true;
                     }
                     renderer->Submit(width, height, !headless_smoke);
+                    if(reject_overlay_frame())return;
                     if(additional&&renderer->AdditionalActorSubmissionFailed())
                     {
                         std::cerr<<"Additional actor scene rendering failed rather than omitting the actor.\n";
@@ -2767,6 +2792,7 @@ int RunNativeSession(
 #ifdef FATE_NATIVE_EDITOR
                     draw_comparison();
 #endif
+                    if(reject_overlay_frame())return;
                 }
                 if (preview_surface)
                 {
@@ -2789,6 +2815,7 @@ int RunNativeSession(
                     if (bgfx::isValid(present)) ++actor_frames;
                     else physics_ok = false;
                 }
+                if(reject_overlay_frame())return;
                 frame_cost.Submit(submit_start);
                 const auto wait_start=frame_cost.Start();
                 renderer->EndFrame(bgfx::frame());
@@ -3152,7 +3179,12 @@ int RunNativeSession(
                 : renderer->GapPixelsVerified() && (!world_kernel || renderer->DoorPixelsVerified(true));
             renderer->StartPerspectiveProbe();
         }
-        running = door_ok && world.progress() && physics_ok && (!smoke_test || smoke_frames < smoke_frame_count) &&
+        const bool progressed=door_ok&&world.progress();
+        // A failed probe may have returned before the final submit section.
+        // Preserve the distinct sticky alpha-order failure through any frame
+        // retry or early exit, and drain queued GPU work once.
+        reject_eye_overlay_submission();
+        running = progressed && physics_ok && eye_overlay_render_ok && (!smoke_test || smoke_frames < smoke_frame_count) &&
             (!preview_probe || preview_frames < preview_frame_count);
         frame_cost.EndFrame();
     }
@@ -3164,14 +3196,14 @@ int RunNativeSession(
         frame_cost.Print(std::cout);
     }
 
-    if (evidence) evidence->frames=static_cast<unsigned>(preview_probe ? preview_frames : smoke_frames);
+    if (evidence&&eye_overlay_render_ok) evidence->frames=static_cast<unsigned>(preview_probe ? preview_frames : smoke_frames);
     const bool final_style_verified = !renderer || (has_player ? completed_style_check :
         (ramp ? renderer->AnimePixelsVerified() && (!world_kernel || renderer->OutlinePixelsVerified(true))
               : renderer->GapPixelsVerified()));
     const bool pixels_verified = final_style_verified &&
         (!ramp || (neutral_pixels_verified && first_anime_band_verified && second_anime_band_verified)) &&
         (!has_player || renderer->PerspectivePixelsVerified());
-    if (smoke_test && world_kernel)
+    if (eye_overlay_render_ok&&smoke_test && world_kernel)
     {
         door_ok = door_ok && (ramp ? neutral_pixels_verified : has_player ? completed_style_check : renderer->DoorPixelsVerified(true));
         if (has_player)
@@ -3184,7 +3216,7 @@ int RunNativeSession(
             }
         }
     }
-    if (smoke_test && door_ok && world_kernel)
+    if (eye_overlay_render_ok&&smoke_test && door_ok && world_kernel)
     {
         const auto previous = world_kernel->Request({{"op","snapshot"}});
         const auto used = world_kernel->Request({{"op","interact"},{"door",0},
@@ -3197,7 +3229,7 @@ int RunNativeSession(
         door_ok = door_ok && restored && sync_door() && audio.VerifyDoorOutput(false);
         if (door_ok) std::cout << "Door OnUsed open/close produced finite spatial PCM; denied or restored state did not play a cue.\n";
     }
-    if (smoke_test && door_ok && doors.size() > 1)
+    if (eye_overlay_render_ok&&smoke_test && door_ok && doors.size() > 1)
     {
         const auto original = world_kernel->Request({{"op","snapshot"}});
         if (!original.value("ok",false)) door_ok = false;
@@ -3220,7 +3252,7 @@ int RunNativeSession(
             if (door_ok) std::cout << "Door 1 interaction changed only its own kernel state and Jolt collider; restored independently.\n";
         }
     }
-    if (smoke_test && door_ok && world_kernel && project && project->door_use_feedback)
+    if (eye_overlay_render_ok&&smoke_test && door_ok && world_kernel && project && project->door_use_feedback)
     {
         const auto style=*project->door_use_feedback;
         const auto original=world_kernel->Request({{"op","snapshot"}});
@@ -3230,7 +3262,9 @@ int RunNativeSession(
         using Pixel=std::array<std::uint8_t,4>;
         using Shot=std::vector<Pixel>;
         const auto take=[&] {
+            if(reject_eye_overlay_submission())return Shot{};
             const auto texture=renderer->SubmitViewport(vfx_target,side,side);
+            if(reject_eye_overlay_submission())return Shot{};
             const auto read=bgfx::createTexture2D(side,side,false,1,bgfx::TextureFormat::RGBA8,
                 BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
             Shot shot;
@@ -3304,10 +3338,13 @@ int RunNativeSession(
             return true;
         };
         door_ok=verify();
+        // Door feedback is a post-loop renderer consumer: retain its explicit
+        // ordering rejection before preview evidence or renderer destruction.
+        reject_eye_overlay_submission();
         bgfx::resetView(SceneRenderer::viewport_view+1);
     }
     bool preview_pixels_ok = !preview_probe;
-    if (preview_probe && renderer && preview_frames==preview_frame_count && door_ok && physics_ok)
+    if (preview_probe && renderer && preview_frames==preview_frame_count && door_ok && physics_ok && eye_overlay_render_ok)
     {
         // Use the actual runtime renderer and linear viewport output, not the
         // editor view or the legacy door fixture's synthetic pixel probes.
@@ -3376,6 +3413,11 @@ int RunNativeSession(
     bgfx::shutdown();
     quit_sdl();
 
+    if(!eye_overlay_render_ok)
+    {
+        std::cerr<<"Native eye overlay order submission failed; no legacy blend fallback or partial presentation accepted.\n";
+        return EXIT_FAILURE;
+    }
     if (!door_ok)
     {
         std::cerr << "Door state, collision, or GPU pose synchronization failed.\n";

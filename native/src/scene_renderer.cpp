@@ -700,16 +700,33 @@ std::optional<SceneRenderer::ViewportPick> SceneRenderer::PickViewportObject(con
 
 }
 
-void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_stencil,bool hard_depth_only,bgfx::TextureHandle hard_depth,float outline_raster_scale,
+bool SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_stencil,bool hard_depth_only,bgfx::TextureHandle hard_depth,float outline_raster_scale,
     const CharacterGpu::CameraGeometry* geometry,bool include_actor_bangs,const PairDrawContext* pair) const
 {
+    if(eye_overlay_submission_failed_)return false; // sticky until explicit frame boundary
     const auto state = (hard_depth_only ? 0 : color_writes) | BGFX_STATE_WRITE_Z |
         BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_MSAA;
     const bool display_scene = hard_depth_only || view == NativeWindowSceneView || view == viewport_view ||
         view==fate::npr::window_raster_color||view==stereo_scene_views[0]||view==stereo_scene_views[1]||(pair&&view==actor_pair_scene_view);
     const bool perspective = camera_.follow && (display_scene || camera_probe_);
     float camera_view[16], projection[16];
-    ViewMatrices(width, height, perspective, camera_view, projection);
+    // Eye projection remains independent; artistic camera-dependent shape and
+    // material decisions use one observer origin to avoid binocular rivalry.
+    const auto eye = perspective ? (camera_.stereo?camera_.stereo->observer_eye:camera_.eye) : std::array{0.F,1.F,0.F};
+    const auto forward = perspective ? std::array{camera_.target[0]-camera_.eye[0],
+        camera_.target[1]-camera_.eye[1],camera_.target[2]-camera_.eye[2]} : std::array{0.F,-1.F,0.F};
+    const auto reject_order=[&]() {
+        if(!eye_overlay_submission_failed_)std::cerr<<"Native eye overlay order rejected; no legacy alpha fallback.\n";
+        eye_overlay_submission_failed_=true;
+        return false;
+    };
+    // Preflight both actor-local orders before submitting any color draw.
+    // Ordinary, hard-depth, and no-transparency routes remain unchanged.
+    if(!hard_depth_only&&display_scene&&draw_character_&&character_transparency_enabled_&&
+        (!character_.CanOrderEyeOverlays(character_position_,character_yaw_,eye,forward,geometry)||
+         (pair&&!pair->second->actor->CanOrderEyeOverlays(pair->second->position,pair->second->yaw,
+             eye,forward,pair->geometry))))return reject_order();
+    ViewMatrices(width,height,perspective,camera_view,projection);
     bgfx::setViewTransform(view, camera_view, projection);
     const auto submit_static=[&](const StaticColorDrawRange& batch) {
         bgfx::setVertexBuffer(0,vertices_,batch.first,batch.count);
@@ -755,11 +772,6 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
         }
         DrawBox(view, state, doors_[door], door_half_size, door_color, "Wood");
     }
-    // Eye projection remains independent; artistic camera-dependent shape and
-    // material decisions use one observer origin to avoid binocular rivalry.
-    const auto eye = perspective ? (camera_.stereo?camera_.stereo->observer_eye:camera_.eye) : std::array{0.F,1.F,0.F};
-    const auto forward = perspective ? std::array{camera_.target[0]-camera_.eye[0],
-        camera_.target[1]-camera_.eye[1],camera_.target[2]-camera_.eye[2]} : std::array{0.F,-1.F,0.F};
     auto actor_direction=plain_character_presentation_ ? light_direction_ :
         actor_light_direction_.value_or(light_direction_);
     if (display_scene && draw_character_ && !plain_character_presentation_ &&
@@ -779,7 +791,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
     const auto submit_character = [&](bool transparent,CharacterGpu::Pass pass) {
         const std::array settings{1.F/width,1.F/height,bgfx::getCaps()->originBottomLeft ? 1.F : 0.F,1.F};
         const bool styled=!plain_character_presentation_;
-        character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent,
+        return character_.Submit(view, character_position_, character_yaw_, eye, forward, transparent,
             styled && character_eye_detail_enabled_,styled && character_hair_detail_enabled_,
             styled && character_face_detail_enabled_,perspective,
             [this,&actor_direction,&face_direction](const float* color,const char* semantic,const char* region) {
@@ -804,10 +816,10 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
         if(face_key_)other_face=ResolveActorKeyDirection(face_key_->space,face_key_->direction,camera_view,model);
     }
     const auto submit_second=[&](bool transparent,CharacterGpu::Pass pass) {
-        if(!pair)return;
+        if(!pair)return true;
         const std::array settings{1.F/width,1.F/height,bgfx::getCaps()->originBottomLeft ? 1.F : 0.F,1.F};
         const bool styled=!plain_character_presentation_;
-        pair->second->actor->Submit(view,pair->second->position,pair->second->yaw,eye,forward,transparent,
+        return pair->second->actor->Submit(view,pair->second->position,pair->second->yaw,eye,forward,transparent,
             styled&&character_eye_detail_enabled_,styled&&character_hair_detail_enabled_,
             styled&&character_face_detail_enabled_,perspective,
             [this,&other_direction,&other_face](const float* color,const char* semantic,const char* region) {
@@ -821,16 +833,16 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
                 else BindColor(color,semantic,region,face ? &*other_face : &other_direction);
             },pass,pair->hard_depth,settings,pair->geometry,styled,2,styled);
     };
-    if (display_scene && draw_character_)
-        submit_character(false,hard_depth_only ? (include_actor_bangs ? CharacterGpu::Pass::HardDepthAll : CharacterGpu::Pass::HardDepth) : CharacterGpu::Pass::Color);
-    if(display_scene&&pair)
-        submit_second(false,hard_depth_only ? (include_actor_bangs ? CharacterGpu::Pass::HardDepth : CharacterGpu::Pass::HardDepthAll) : CharacterGpu::Pass::Color);
+    if (display_scene && draw_character_&&
+        !submit_character(false,hard_depth_only ? (include_actor_bangs ? CharacterGpu::Pass::HardDepthAll : CharacterGpu::Pass::HardDepth) : CharacterGpu::Pass::Color))return reject_order();
+    if(display_scene&&pair&&
+        !submit_second(false,hard_depth_only ? (include_actor_bangs ? CharacterGpu::Pass::HardDepth : CharacterGpu::Pass::HardDepthAll) : CharacterGpu::Pass::Color))return reject_order();
     if (player_ && ((display_scene && !character_represents_player_) || (!display_scene && camera_probe_)))
     {
         constexpr float player_color[]{0.85F, 0.32F, 0.88F, 1.0F};
         DrawBox(view, state, *player_, {player_radius, player_half_height, player_radius}, player_color, "Cloth");
     }
-    if (hard_depth_only) return;
+    if (hard_depth_only) return true;
     if (anime_enabled_ && outline_enabled_)
     {
         if (display_scene && draw_character_ && has_stencil && !plain_character_presentation_ && actor_outline_review_enabled_)
@@ -859,22 +871,22 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
     {
         if(!pair)
         {
-            if (bgfx::isValid(hard_depth)) submit_character(false,CharacterGpu::Pass::BangsStencil);
-            submit_character(true,CharacterGpu::Pass::Color);
-            if (bgfx::isValid(hard_depth)) submit_character(true,CharacterGpu::Pass::Reveal);
+            if (bgfx::isValid(hard_depth)&&!submit_character(false,CharacterGpu::Pass::BangsStencil))return reject_order();
+            if(!submit_character(true,CharacterGpu::Pass::Color))return reject_order();
+            if (bgfx::isValid(hard_depth)&&!submit_character(true,CharacterGpu::Pass::Reveal))return reject_order();
         }
         else
         {
             // Both actors' opaque geometry already contributed to main depth.
             // Owner marking is global before either transparent/reveal pass.
-            if(bgfx::isValid(hard_depth))submit_character(false,CharacterGpu::Pass::BangsStencil);
-            if(bgfx::isValid(pair->hard_depth))submit_second(false,CharacterGpu::Pass::BangsStencil);
+            if(bgfx::isValid(hard_depth)&&!submit_character(false,CharacterGpu::Pass::BangsStencil))return reject_order();
+            if(bgfx::isValid(pair->hard_depth)&&!submit_second(false,CharacterGpu::Pass::BangsStencil))return reject_order();
             const auto depth=[&](const auto& p){return p[0]*camera_view[2]+p[1]*camera_view[6]+p[2]*camera_view[10];};
             if(depth(pair->second->position)>depth(character_position_))
-            {submit_second(true,CharacterGpu::Pass::Color);submit_character(true,CharacterGpu::Pass::Color);}
-            else {submit_character(true,CharacterGpu::Pass::Color);submit_second(true,CharacterGpu::Pass::Color);}
-            if(pair->primary_reveal&&bgfx::isValid(hard_depth))submit_character(true,CharacterGpu::Pass::Reveal);
-            if(pair->second->reveal&&bgfx::isValid(pair->hard_depth))submit_second(true,CharacterGpu::Pass::Reveal);
+            {if(!submit_second(true,CharacterGpu::Pass::Color)||!submit_character(true,CharacterGpu::Pass::Color))return reject_order();}
+            else {if(!submit_character(true,CharacterGpu::Pass::Color)||!submit_second(true,CharacterGpu::Pass::Color))return reject_order();}
+            if(pair->primary_reveal&&bgfx::isValid(hard_depth)&&!submit_character(true,CharacterGpu::Pass::Reveal))return reject_order();
+            if(pair->second->reveal&&bgfx::isValid(pair->hard_depth)&&!submit_second(true,CharacterGpu::Pass::Reveal))return reject_order();
         }
     }
     if (bgfx::isValid(vertices_))
@@ -894,6 +906,7 @@ void SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
         SubmitMotionSmear(view,eye,perspective);
         SubmitSprintRibbon(view);
     }
+    return true;
 }
 
 void SceneRenderer::DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPose& pose,
@@ -931,6 +944,7 @@ CharacterGpu::CameraGeometry SceneRenderer::BuildCharacterCameraGeometry(
 
 void SceneRenderer::Submit(int width, int height, bool draw_window)
 {
+    if(eye_overlay_submission_failed_)return;
     additional_submission_failed_=false;
     SubmitSceneShadow(additional_actor_?&additional_binding_:nullptr);
     bool resolved_window=false;
@@ -938,6 +952,7 @@ void SceneRenderer::Submit(int width, int height, bool draw_window)
         width<=65535 && height<=65535 && SupportsRuntimeSupersampling())
     {
         const auto texture=SubmitWindowRasterViewport(window_supersample_target_,width,height);
+        if(eye_overlay_submission_failed_)return;
         resolved_window=window_supersample_target_.Width()==unsigned(width)*2 &&
             window_supersample_target_.Height()==unsigned(height)*2 &&
             ResolveScene(texture,BGFX_INVALID_HANDLE,static_cast<std::uint16_t>(width),static_cast<std::uint16_t>(height),
@@ -971,11 +986,11 @@ void SceneRenderer::Submit(int width, int height, bool draw_window)
             SubmitCharacterOccluderDepth(NativeWindowOccluderView,window_character_occlusion_,
                 static_cast<std::uint32_t>(width),static_cast<std::uint32_t>(height),&geometry) :
             bgfx::TextureHandle BGFX_INVALID_HANDLE;
-        Draw(NativeWindowSceneView,width,height,true,false,hard,1.F,&geometry);
+        if(!Draw(NativeWindowSceneView,width,height,true,false,hard,1.F,&geometry))return;
     }
     if (bgfx::isValid(probe_target_.Framebuffer()) && !probe_submitted_)
     {
-        Draw(probe_view, probe_size, probe_size);
+        if(!Draw(probe_view, probe_size, probe_size))return;
         bgfx::blit(copy_view, {.handle = readback_}, {.handle = probe_target_.Color()});
         probe_submitted_ = true;
     }
@@ -984,7 +999,7 @@ void SceneRenderer::Submit(int width, int height, bool draw_window)
 bgfx::TextureHandle SceneRenderer::SubmitCharacterOccluderDepth(bgfx::ViewId earlier_view,
     SceneViewportTarget& target,std::uint32_t width,std::uint32_t height,const CharacterGpu::CameraGeometry* geometry,bool include_actor_bangs)
 {
-    if (!bgfx::isValid(program_) || !draw_character_ || !target.Resize(width,height)) return BGFX_INVALID_HANDLE;
+    if (eye_overlay_submission_failed_||!bgfx::isValid(program_) || !draw_character_ || !target.Resize(width,height)) return BGFX_INVALID_HANDLE;
     const auto depth=target.SampledDepth();
     if (!bgfx::isValid(depth)) return BGFX_INVALID_HANDLE;
     bgfx::setViewName(earlier_view,"Fate hard occluder depth");
@@ -995,7 +1010,7 @@ bgfx::TextureHandle SceneRenderer::SubmitCharacterOccluderDepth(bgfx::ViewId ear
     bgfx::touch(earlier_view);
     const auto independent=geometry ? CharacterGpu::CameraGeometry{} :
         BuildCharacterCameraGeometry();
-    Draw(earlier_view,target.Width(),target.Height(),false,true,BGFX_INVALID_HANDLE,1.F,geometry ? geometry : &independent,include_actor_bangs);
+    if(!Draw(earlier_view,target.Width(),target.Height(),false,true,BGFX_INVALID_HANDLE,1.F,geometry ? geometry : &independent,include_actor_bangs))return BGFX_INVALID_HANDLE;
     return depth;
 }
 
@@ -1025,7 +1040,7 @@ bgfx::TextureHandle SceneRenderer::SubmitViewportRoute(SceneViewportTarget& targ
     std::uint32_t height,bool supersample_preview,std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations,
     bool runtime_request,bool window_raster)
 {
-    if (!bgfx::isValid(program_)) return BGFX_INVALID_HANDLE;
+    if (eye_overlay_submission_failed_||!bgfx::isValid(program_)) return BGFX_INVALID_HANDLE;
     const auto caps=bgfx::getCaps();
     if(!caps||(window_raster&&!fate::npr::SupportsWindowRasterSlots(caps->limits.maxViews)))return BGFX_INVALID_HANDLE;
     const auto cap=caps->limits.maxTextureSize;
@@ -1070,12 +1085,13 @@ bgfx::TextureHandle SceneRenderer::SubmitViewportRoute(SceneViewportTarget& targ
     const bool use_layers=CanRevealFaceLayers() && target.HasStencil() && viewport_samples_==1U;
     const auto hard_depth=use_layers ? SubmitCharacterOccluderDepth(depth_view,occlusion,
         target.Width(),target.Height(),&geometry) : bgfx::TextureHandle BGFX_INVALID_HANDLE;
-    Draw(color_view,target.Width(),target.Height(),target.HasStencil(),false,hard_depth,doubled ? 2.F : 1.F,&geometry);
+    if(!Draw(color_view,target.Width(),target.Height(),target.HasStencil(),false,hard_depth,doubled ? 2.F : 1.F,&geometry))return BGFX_INVALID_HANDLE;
     return target.Color();
 }
 
 bool SceneRenderer::SubmitOwnedActorWindow(int width,int height)
 {
+    if(eye_overlay_submission_failed_)return false;
     const auto caps=bgfx::getCaps();
     if(!caps||caps->limits.maxViews<=actor_shadow_view||!additional_actor_||width<=0||height<=0||
        width>65535||height>65535||viewport_samples_!=1U||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||
@@ -1103,15 +1119,14 @@ bool SceneRenderer::SubmitOwnedActorWindow(int width,int height)
     if(layers)
     {
         setup(NativeWindowOccluderView,window_character_occlusion_);
-        Draw(NativeWindowOccluderView,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,false,&pair);
+        if(!Draw(NativeWindowOccluderView,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,false,&pair))return false;
         setup(owned_pair_window_secondary_view,owned_pair_window_secondary_depth_);
-        Draw(owned_pair_window_secondary_view,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,true,&pair);
+        if(!Draw(owned_pair_window_secondary_view,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,true,&pair))return false;
         pair.hard_depth=owned_pair_window_secondary_depth_.SampledDepth();
     }
     owned_pair_window_submitted_=true;
-    Draw(NativeWindowSceneView,width,height,true,false,layers?window_character_occlusion_.SampledDepth():
+    return Draw(NativeWindowSceneView,width,height,true,false,layers?window_character_occlusion_.SampledDepth():
         bgfx::TextureHandle BGFX_INVALID_HANDLE,1.F,&a,false,&pair);
-    return true;
 }
 
 bgfx::TextureHandle SceneRenderer::SubmitActorPairViewport(SceneViewportTarget& target,
@@ -1130,6 +1145,7 @@ bgfx::TextureHandle SceneRenderer::SubmitActorPairViewportViews(SceneViewportTar
     const bool owned=scene_view==viewport_view||window_raster;
     auto& primary_depth=window_raster?window_raster_occlusion_:(owned?owned_pair_primary_depth_:pair_primary_depth_);
     auto& secondary_depth=window_raster?window_raster_peer_occlusion_:(owned?owned_pair_secondary_depth_:pair_secondary_depth_);
+    if(eye_overlay_submission_failed_)return BGFX_INVALID_HANDLE;
     const auto caps=bgfx::getCaps();
     if(!caps||caps->limits.maxViews<=actor_pair_scene_view||!draw_character_||
         !secondary.actor||secondary.actor==&character_||!std::isfinite(secondary.yaw)||
@@ -1165,17 +1181,17 @@ bgfx::TextureHandle SceneRenderer::SubmitActorPairViewportViews(SceneViewportTar
     if(layers)
     {
         setup(primary_view,primary_depth,false);
-        Draw(primary_view,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,false,&pair);
+        if(!Draw(primary_view,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,false,&pair))return BGFX_INVALID_HANDLE;
         setup(secondary_view,secondary_depth,false);
-        Draw(secondary_view,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,true,&pair);
+        if(!Draw(secondary_view,width,height,false,true,BGFX_INVALID_HANDLE,1.F,&a,true,&pair))return BGFX_INVALID_HANDLE;
         pair.hard_depth=secondary_depth.SampledDepth();
     }
     setup(scene_view,target,true);
     if(window_raster)window_raster_submitted_=true;
     else if(owned)owned_pair_view_submitted_=true;
     else pair_view_submitted_=true;
-    Draw(scene_view,width,height,true,false,layers?primary_depth.SampledDepth():
-        bgfx::TextureHandle BGFX_INVALID_HANDLE,raster_scale,&a,false,&pair);
+    if(!Draw(scene_view,width,height,true,false,layers?primary_depth.SampledDepth():
+        bgfx::TextureHandle BGFX_INVALID_HANDLE,raster_scale,&a,false,&pair))return BGFX_INVALID_HANDLE;
     return target.Color();
 }
 
@@ -1183,6 +1199,7 @@ std::optional<std::array<bgfx::TextureHandle,2>> SceneRenderer::SubmitStereoInsp
     std::array<SceneViewportTarget,2>& targets,const CameraPlacement& observer,
     std::uint16_t width,std::uint16_t height,float ipd,float raster_scale)
 {
+    if(eye_overlay_submission_failed_)return std::nullopt;
     const bool owned=bool(additional_actor_);
     const auto eyes=BuildStereoInspectionEyes(observer,ipd);
     const auto caps=bgfx::getCaps();
@@ -1222,6 +1239,8 @@ std::optional<std::array<bgfx::TextureHandle,2>> SceneRenderer::SubmitStereoInsp
         additional_actor_->BuildCameraGeometry(additional_binding_.position,additional_binding_.yaw,observer.eye,observer.follow):
         CharacterGpu::CameraGeometry{};
     std::array<bgfx::TextureHandle,2> colors{};
+    // View ownership must outlive even a failed latter-eye submission.
+    stereo_pair_submitted_=true;stereo_owned_pair_submitted_|=owned;
     for(unsigned i=0;i<2;++i)
     {
         camera_=(*eyes)[i];
@@ -1246,19 +1265,19 @@ std::optional<std::array<bgfx::TextureHandle,2>> SceneRenderer::SubmitStereoInsp
             if(layers)
             {
                 setup(stereo_occluder_views[i],stereo_character_occlusion_[i]);
-                Draw(stereo_occluder_views[i],width,height,false,true,BGFX_INVALID_HANDLE,1.F,&geometry,false,&context);
+                if(!Draw(stereo_occluder_views[i],width,height,false,true,BGFX_INVALID_HANDLE,1.F,&geometry,false,&context)){camera_=original;return std::nullopt;}
                 setup(stereo_peer_depth_views[i],stereo_peer_occlusion_[i]);
-                Draw(stereo_peer_depth_views[i],width,height,false,true,BGFX_INVALID_HANDLE,1.F,&geometry,true,&context);
+                if(!Draw(stereo_peer_depth_views[i],width,height,false,true,BGFX_INVALID_HANDLE,1.F,&geometry,true,&context)){camera_=original;return std::nullopt;}
                 context.hard_depth=stereo_peer_occlusion_[i].SampledDepth();
             }
-            Draw(view,width,height,target.HasStencil(),false,layers?stereo_character_occlusion_[i].SampledDepth():
-                bgfx::TextureHandle BGFX_INVALID_HANDLE,raster_scale,&geometry,false,&context);
+            if(!Draw(view,width,height,target.HasStencil(),false,layers?stereo_character_occlusion_[i].SampledDepth():
+                bgfx::TextureHandle BGFX_INVALID_HANDLE,raster_scale,&geometry,false,&context)){camera_=original;return std::nullopt;}
         }
         else
         {
             const auto hard_depth=layers?SubmitCharacterOccluderDepth(stereo_occluder_views[i],
                 stereo_character_occlusion_[i],width,height,&geometry):bgfx::TextureHandle BGFX_INVALID_HANDLE;
-            Draw(view,width,height,target.HasStencil(),false,hard_depth,raster_scale,&geometry);
+            if(!Draw(view,width,height,target.HasStencil(),false,hard_depth,raster_scale,&geometry)){camera_=original;return std::nullopt;}
         }
         colors[i]=target.Color();
     }
@@ -1270,6 +1289,7 @@ std::optional<std::array<bgfx::TextureHandle,2>> SceneRenderer::SubmitStereoInsp
 
 bool SceneRenderer::SubmitStereoInspectionWindow(int width,int height,const CameraPlacement& observer)
 {
+    if(eye_overlay_submission_failed_)return false;
     // This is an inspection preview: two matching 16:9 display panels,
     // bounded independently of desktop dimensions. Use the existing linear
     // 2x resolve shader; no separate material path, readback or CPU copy.

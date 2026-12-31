@@ -5,6 +5,7 @@
 #include "character_normal_palette.h"
 #include "native_art_pose_topology.h"
 #include "npr_stencil.h"
+#include "native_eye_overlay_stack.h"
 #include <bimg/decode.h>
 #include <bx/allocator.h>
 #include <bx/math.h>
@@ -232,6 +233,13 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     return false;
 #else
     if (asset_) return false;
+    std::string stack_error;
+    if(!fate::npr::ValidateEyeOverlayStackBindings(asset,stack_error))
+    {
+        std::fprintf(stderr,"%s\n",stack_error.c_str());
+        return false;
+    }
+    eye_overlay_stacks_=std::ranges::any_of(asset.materials,[](const auto& m){return m.eye_overlay_stack.has_value();});
     asset_ = &asset;
     const auto outline_vs = bgfx::createShader(bgfx::makeRef(vs_actor_outline,sizeof(vs_actor_outline)));
     const auto outline_fs = bgfx::createShader(bgfx::makeRef(fs_actor_outline,sizeof(fs_actor_outline)));
@@ -394,7 +402,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
             m && m->alpha == CharacterMaterial::Alpha::Mask ? m->alpha_cutoff : -1.F, sampler_flags, m && m->alpha == CharacterMaterial::Alpha::Blend, primitive,{},
             m ? m->semantic : "Generic",m ? m->region : "",m ? m->eye_catchlight : 0.F,hair_texture,m ? m->hair_band : std::array<float,4>{},face_texture,m ? m->face_field : std::nullopt, m ? m->outline_width_scale : 1.F, m && m->use_outline_vertex_alpha, m ? m->camera_correction : std::nullopt, m ? m->face_layer : FaceLayerRole::None,{},
             m ? std::array{m->hair_highlight_tint[0],m->hair_highlight_tint[1],
-                m->hair_highlight_tint[2],m->hair_view_response} : std::array{.21F,.33F,.53F,1.F},m && m->hair_mask_mips,m ? m->vertex_shadow_bias_strength : 0.F,ink_texture,m ? m->surface_ink : std::nullopt,m ? m->ramp_normal_guide : std::nullopt});
+                m->hair_highlight_tint[2],m->hair_view_response} : std::array{.21F,.33F,.53F,1.F},m && m->hair_mask_mips,m ? m->vertex_shadow_bias_strength : 0.F,ink_texture,m ? m->surface_ink : std::nullopt,m ? m->ramp_normal_guide : std::nullopt,m ? m->eye_overlay_stack : std::nullopt});
     }
     auto has_role=[&](FaceLayerRole role) {
         return std::ranges::any_of(draws_,[&](const Draw& draw){return draw.face_layer==role;});
@@ -1245,7 +1253,44 @@ float FaceRevealViewWeight(const SkinnedCharacter& asset,std::span<const Charact
 }
 }
 
-void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position, float yaw,
+std::optional<std::vector<std::uint32_t>> CharacterGpu::BuildColorBlendOrder(const float* model,
+    const std::array<float,3>& eye,const std::array<float,3>& forward,const CameraGeometry* geometry) const
+{
+    const auto finite=[](float v){return std::isfinite(v);};
+    if(!pose_publication_valid_||!std::ranges::all_of(eye,finite)||!std::ranges::all_of(forward,finite)||
+       !std::all_of(model,model+16,finite)||
+       std::ranges::none_of(forward,[](float v){return v!=0.F;}))
+        return {};
+    std::vector<fate::npr::OverlayDrawOrder> records;
+    records.reserve(draws_.size());
+    for(const auto& d:draws_)
+    {
+        if(!d.transparent)continue;
+        const auto& p=geometry&&d.primitive<geometry->size()&&(*geometry)[d.primitive]?
+            (*geometry)[d.primitive]->center:d.center;
+        const auto placed=bx::mul(bx::Vec3{p[0],p[1],p[2]},model);
+        const float depth=bx::dot(bx::sub(placed,{eye[0],eye[1],eye[2]}),{forward[0],forward[1],forward[2]});
+        fate::npr::OverlayDrawOrder record{static_cast<std::uint32_t>(d.primitive),depth,{},{}};
+        if(d.eye_overlay_stack)
+        {
+            record.group=d.eye_overlay_stack->group;
+            record.rank=d.eye_overlay_stack->rank;
+        }
+        records.push_back(record);
+    }
+    return fate::npr::OrderActorOverlayDraws(records);
+}
+
+bool CharacterGpu::CanOrderEyeOverlays(const std::array<float,3>& position,float yaw,
+    const std::array<float,3>& eye,const std::array<float,3>& forward,const CameraGeometry* geometry) const
+{
+    if(!eye_overlay_stacks_)return true;
+    if(!std::isfinite(yaw)||!std::ranges::all_of(position,[](float v){return std::isfinite(v);}))return false;
+    float model[16];bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
+    return BuildColorBlendOrder(model,eye,forward,geometry).has_value();
+}
+
+bool CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position, float yaw,
     const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,
     const std::function<void(const float*,const char*,const char*)>& bind_ramp,Pass pass,
     bgfx::TextureHandle hard_depth,const std::array<float,4>& depth_uv,const CameraGeometry* geometry,
@@ -1253,20 +1298,37 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
 {
     const bool hard=pass==Pass::HardDepth || pass==Pass::HardDepthAll, mark=pass==Pass::BangsStencil, reveal=pass==Pass::Reveal;
     const auto owner=NprStencil::BangsOwner(bangs_owner);
-    if ((mark || reveal) && !owner) return; // Invalid or unassigned owner must not reveal.
-    if ((hard || mark) && transparent) return;
-    if ((mark || reveal) && (!face_layers_ || (reveal && (!transparent || !bgfx::isValid(hard_depth))))) return;
+    if ((mark || reveal) && !owner) return true; // Invalid or unassigned owner must not reveal.
+    if ((hard || mark) && transparent) return true;
+    if ((mark || reveal) && (!face_layers_ || (reveal && (!transparent || !bgfx::isValid(hard_depth))))) return true;
     float model[16];
     bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
     const float reveal_weight=reveal && asset_ ? FaceRevealViewWeight(*asset_,current_pose_,model,eye,forward,perspective) : 0.F;
-    if (reveal && reveal_weight<=0.F) return;
+    if (reveal && reveal_weight<=0.F) return true;
     std::vector<const Draw*> ordered;
     for (const auto& draw : draws_)
         if (draw.transparent == transparent && (pass!=Pass::HardDepth || draw.face_layer!=FaceLayerRole::BangsOccluder) &&
             (!mark || draw.face_layer==FaceLayerRole::BangsOccluder) &&
             (!reveal || draw.face_layer==FaceLayerRole::RevealLine))
             ordered.push_back(&draw);
-    if (transparent)
+    if (transparent&&pass==Pass::Color&&eye_overlay_stacks_)
+    {
+        const auto rank_order=BuildColorBlendOrder(model,eye,forward,geometry);
+        if(!rank_order||rank_order->size()!=ordered.size())return false;
+        std::vector<const Draw*> lookup(draws_.size(),nullptr);
+        for(const auto* draw:ordered)
+        {
+            if(draw->primitive>=lookup.size()||lookup[draw->primitive])return false;
+            lookup[draw->primitive]=draw;
+        }
+        ordered.clear();
+        for(const auto id:*rank_order)
+        {
+            if(id>=lookup.size()||!lookup[id])return false;
+            ordered.push_back(lookup[id]);lookup[id]=nullptr;
+        }
+    }
+    else if (transparent)
     {
         const auto depth = [&](const Draw* draw) {
             const auto& p = geometry && draw->primitive<geometry->size() && (*geometry)[draw->primitive] ?
@@ -1350,6 +1412,7 @@ void CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
         bgfx::setState(color_writes|depth_test|BGFX_STATE_MSAA|(mark ? 0 : depth_state));
         bgfx::submit(view,program_);
     }
+    return true;
 }
 
 

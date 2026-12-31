@@ -90,7 +90,11 @@ public:
     void SetExposure(std::array<float,3> rgb) { exposure_linear_=rgb; }
     const std::array<float,3>& Exposure() const { return exposure_linear_; }
     bool HasFaceLayers() const { return face_layers_; }
-    void Submit(bgfx::ViewId view, const std::array<float, 3>& position, float yaw,
+    bool HasEyeOverlayStacks() const {return eye_overlay_stacks_;}
+    // Preflight complete actor-local Color blend order without GPU submission.
+    bool CanOrderEyeOverlays(const std::array<float,3>& position,float yaw,
+        const std::array<float,3>& eye,const std::array<float,3>& forward,const CameraGeometry* geometry) const;
+    bool Submit(bgfx::ViewId view, const std::array<float, 3>& position, float yaw,
         const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,
         const std::function<void(const float*,const char*,const char*)>& bind_ramp,
         Pass pass = Pass::Color,bgfx::TextureHandle hard_depth = BGFX_INVALID_HANDLE,
@@ -127,6 +131,7 @@ private:
         bgfx::TextureHandle ink_texture=BGFX_INVALID_HANDLE;
         std::optional<CharacterSurfaceInk> surface_ink;
         std::optional<CharacterRampNormalGuide> ramp_normal_guide;
+        std::optional<CharacterEyeOverlayStack> eye_overlay_stack;
     };
     std::optional<std::vector<std::vector<float>>> BuildExpressionMix(std::span<const CharacterExpressionAmount> mix) const;
     bool UpdatePreparedExpression(std::span<const CharacterMatrix> world,std::vector<std::vector<float>> next,
@@ -134,7 +139,9 @@ private:
     void BindGeometry(const Draw& draw,const CameraGeometry* geometry) const;
     void BindCameraCorrection(const Draw& draw,const float* model,const std::array<float,3>& eye,bool perspective) const;
     bgfx::UniformHandle camera_correction_ = BGFX_INVALID_HANDLE;
-    bool face_layers_{}, has_camera_morph_{};
+    std::optional<std::vector<std::uint32_t>> BuildColorBlendOrder(const float* model,
+        const std::array<float,3>& eye,const std::array<float,3>& forward,const CameraGeometry* geometry) const;
+    bool face_layers_{}, has_camera_morph_{},eye_overlay_stacks_{};
     const SkinnedCharacter* asset_{};
     std::vector<Draw> draws_;
     // Recorder alone can call this read-only base-stream evaluator. Keep it
