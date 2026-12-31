@@ -55,6 +55,12 @@ public:
     // callback stops catch-up; the completed substep is still consumed.
     using PlayerTickAction = std::function<bool(const std::array<float,3>& feet,unsigned sample)>;
     bool AdvanceWithPlayerTickAction(double frame_seconds,const PlayerTickAction& action);
+    // Opt-in bridge owns the entire game-time debt. Never consume leftover
+    // time from legacy Advance, even if it belongs to the same world.
+    std::uint64_t ActorSnapshotRevision()const{return actor_snapshot_revision_;}
+    bool HasExclusiveFixedTickBoundary()const{return !advancing_&&accumulator_==0.;}
+    bool AdvanceOneFixedPresentationTick(const PlayerTickAction& action={});
+    std::size_t DoorCount()const{return doors_.size();}
     void AddCollisionProbe();
     bool ProbeReachedFloor() const;
     bool SetDoorPose(const DoorPose& pose, std::size_t door = 0);

@@ -10,6 +10,7 @@ import tempfile
 
 test, runtime, source = (Path(x).resolve() for x in sys.argv[1:4])
 headless = len(sys.argv) == 5 and sys.argv[4] == "--headless"
+scheduler_fixture = Path(sys.argv[5]).resolve() if len(sys.argv) == 6 and sys.argv[4] == "--scheduler" else None
 
 def invoke(*args):
     result=subprocess.run(args, capture_output=True, text=True, timeout=90)
@@ -41,6 +42,20 @@ with tempfile.TemporaryDirectory(prefix="fate-trigger-compose-") as name:
     project=fixtures/"navigation.project.json"
     recipe=fixtures/"navigation.recipe.json"
     authored=json.loads(recipe.read_text())
+    if scheduler_fixture is not None:
+        # Exact previously validated two-tick physical Door setup and real
+        # signed event links. Extend only the leave boundary beyond the
+        # panel so the moving capsule can close it without intersecting.
+        authored["player_spawn_meters"]=[5.25,.05,.88]
+        authored["steps"][0]["position_meters"]=[1.,0,2.4]
+        authored["steps"] += [
+            {"brick":"door","instance_id":"side_door","position_meters":[4.5,0,1.35],"params":{"locked":False}},
+            {"brick":"trigger_zone","instance_id":"zone_ui","position_meters":[5.25,.5,1.25],"half_extents_meters":[.5,1,.55],"params":{"enabled":True}},
+        ]
+        authored["params"]={"event_links":[{"from":"zone_ui","to":"side_door","event":edge,"action":"Interact"} for edge in ("OnEnter","OnLeave")]}
+        recipe.write_text(json.dumps(authored))
+        invoke(test,scheduler_fixture,project)
+        sys.exit(0)
     authored["steps"] += [
         {"brick":"trigger_zone","instance_id":"zone_a","position_meters":[5.25,.5,.95],"half_extents_meters":[.4,1,.35],"params":{}},
         {"brick":"trigger_zone","instance_id":"zone_b","position_meters":[5.25,.5,1.05],"half_extents_meters":[.4,1,.45],"params":{"enabled":True}},

@@ -1,0 +1,50 @@
+#pragma once
+#include "native_actor_cpu_frame_coordinator.h"
+#include "world_kernel.h"
+
+// Explicit single-thread CPU bridge, not native session or signed multi-actor
+// admission. Project/physics/coordinator are exclusive borrowed owners and
+// outlive this object. This bridge owns its Rust child and game-time debt.
+// No external physics advance/checkpoint, world mutation or renderer callback.
+// CPU event receipts only: configured Door audio is unsupported and no GPU,
+// audio, editor, save or final garment-surface publication is executed.
+class NativeActorCpuScheduler
+{
+public:
+    struct TickEvents {
+        std::uint64_t tick{};
+        nlohmann::json edges,actions; // exact Rust replies for this committed tick
+    };
+    struct UpdateResult {
+        bool ok{};
+        // Events only from successful complete ticks; if a later tick fails,
+        // these earlier committed effects remain real. No replay on retry.
+        std::vector<TickEvents> completed;
+    };
+    NativeActorCpuScheduler(const NativeProject& project,PhysicsWorld& physics,
+        NativeActorCpuFrameCoordinator& coordinator)
+        :project_(project),physics_(physics),coordinator_(coordinator){}
+    NativeActorCpuScheduler(const NativeActorCpuScheduler&)=delete;
+    NativeActorCpuScheduler& operator=(const NativeActorCpuScheduler&)=delete;
+    bool Initialize(std::string& error);
+    // Pause freezes fractional debt. Incoming delta is clamped to four
+    // ticks, dropping excess, with at most four steps per call. Hitstop is
+    // deliberately unsupported (the old actor-specific policy stays intact).
+    // Invalid delta/hitstop requests reject without changing any owner.
+    UpdateResult Advance(double seconds,bool paused,bool hitstop,std::string& error);
+    bool Poisoned()const{return poisoned_;}
+    double FractionalTickDebt()const{return debt_;}
+    const std::optional<NativeActorCpuFrameCoordinator::FrameReceipt>& LastFrame()const{return last_;}
+private:
+    bool Sample(const std::array<float,3>& feet,unsigned sample,TickEvents& events);
+    const NativeProject& project_;
+    PhysicsWorld& physics_;
+    NativeActorCpuFrameCoordinator& coordinator_;
+    WorldKernel kernel_;
+    std::vector<const ProjectBrick*> doors_;
+    std::map<std::string,const NativeTriggerZone*> triggers_;
+    bool has_actions_{},initialized_{},poisoned_{};
+    double debt_{};
+    std::uint64_t actor_revision_{};
+    std::optional<NativeActorCpuFrameCoordinator::FrameReceipt> last_;
+};

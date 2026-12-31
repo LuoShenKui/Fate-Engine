@@ -67,6 +67,14 @@ bool PhysicsWorld::AdvanceWithPlayerTickAction(double frame_seconds,const Player
     return AdvanceImpl(frame_seconds,nullptr,&action);
 }
 
+bool PhysicsWorld::AdvanceOneFixedPresentationTick(const PlayerTickAction& action)
+{
+    if(!HasExclusiveFixedTickBoundary()||simulation_tick_==UINT64_MAX)return false;
+    const auto expected=simulation_tick_+1;
+    const bool ok=action?AdvanceWithPlayerTickAction(fixed_step,action):Advance(fixed_step);
+    return ok&&HasExclusiveFixedTickBoundary()&&CompletedPresentationTick()==expected;
+}
+
 std::optional<std::uint64_t> PhysicsWorld::CompletedPresentationTick()const
 {
     if(advancing_||!last_advance_ok_||(navigator_capacity_>1&&shared_nav_mesh_&&

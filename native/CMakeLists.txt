@@ -1998,6 +1998,23 @@ add_library(fate_native_actor_cpu_coordinator STATIC src/native_actor_cpu_frame_
 target_link_libraries(fate_native_actor_cpu_coordinator PUBLIC fate_native_jolt_garment fate_native_character_motion
     fate_native_navigation Jolt PRIVATE bx)
 target_include_directories(fate_native_actor_cpu_coordinator PUBLIC src)
+# Explicit CPU bridge only; no default native room/player dependency.
+add_library(fate_native_actor_cpu_scheduler STATIC src/native_actor_cpu_scheduler.cpp)
+target_link_libraries(fate_native_actor_cpu_scheduler PUBLIC fate_native_actor_cpu_coordinator)
+target_include_directories(fate_native_actor_cpu_scheduler PUBLIC src)
+target_include_directories(fate_native_actor_cpu_scheduler SYSTEM PUBLIC "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+add_executable(fate_native_actor_cpu_scheduler_test tests/native_actor_cpu_scheduler_test.cpp
+    src/physics_world.cpp src/world_kernel.cpp src/app_paths.cpp)
+target_link_libraries(fate_native_actor_cpu_scheduler_test PRIVATE fate_native_actor_cpu_scheduler
+    fate_native_project fate_native_navigation fate_native_character_motion fate_native_garment_contacts Jolt bimg_decode bimg bx SDL3::SDL3 picosha2)
+add_dependencies(fate_native_actor_cpu_scheduler_test fate_world_kernel_build)
+if(Python3_Interpreter_FOUND AND FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
+    add_test(NAME fate_native_actor_cpu_scheduler COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_trigger_zone_compose_test.py"
+        "$<TARGET_FILE:fate_native_actor_cpu_scheduler_test>" "$<TARGET_FILE:fate_native_actor_cpu_scheduler_test>"
+        "${CMAKE_CURRENT_SOURCE_DIR}/.." --scheduler "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}")
+    set_tests_properties(fate_native_actor_cpu_scheduler PROPERTIES TIMEOUT 360 LABELS original_creator RUN_SERIAL TRUE)
+endif()
 add_executable(fate_native_multi_actor_cpu_registry_test tests/native_multi_actor_cpu_registry_test.cpp src/physics_world.cpp)
 target_link_libraries(fate_native_multi_actor_cpu_registry_test PRIVATE fate_native_actor_cpu_coordinator fate_native_jolt_garment
     fate_native_project fate_native_navigation fate_native_character_motion fate_native_garment_contacts Jolt bimg_decode bimg bx)

@@ -36,6 +36,8 @@ public:
     using ObservePrepared=std::function<void(std::string_view,const NativeActorMotionRegistry&,
         const NativeActorSimulationRegistry&)>;
     std::optional<FrameReceipt> Advance(std::string& error,const ObservePrepared& observe={});
+    bool ReadyForScheduler(const NativeProject& project,const PhysicsWorld& physics)const
+    {return initialized_&&!poisoned_&&published_tick_==0&& &project==&project_&& &physics==&physics_;}
     bool Poisoned()const{return poisoned_;}
     std::uint64_t PublishedTick()const{return published_tick_;}
 private:
