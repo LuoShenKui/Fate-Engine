@@ -9,6 +9,9 @@ namespace {
 using V=std::array<float,3>;
 using nlohmann::json;
 void Need(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+bool StringEquals(const json& value,std::string_view expected)
+{return value.is_string()&&value.get_ref<const json::string_t&>()==expected;}
+
 struct Run {
     std::vector<V> feet;
     std::map<std::uint64_t,std::map<std::string,V>> owner_feet;
@@ -105,13 +108,13 @@ Run Scenario(const NativeProject& source,const NativeProject& signed_bricks,bool
             if(done.edges.empty())Need(world.triggers==prior.triggers,"held occupancy has no phantom event/state change");
             if(done.actions.empty())Need(world.doors==prior.doors,"no action has no Door state change");
             for(const auto& edge:done.edges){
-                Need(edge.at("id")==world.triggers[0].id&&edge.at("occupied")==world.triggers[0].occupied&&
+                Need(StringEquals(edge.at("id"),world.triggers[0].id)&&edge.at("occupied")==world.triggers[0].occupied&&
                     world.triggers[0].occupied!=prior.triggers[0].occupied,"actual edge matches complete authoritative trigger state");
                 trace.edges.push_back(edge);
             }
             for(const auto& a:done.actions){
                 const auto pose=PoseFromDoorHinge(world.doors[1].hinge,world.doors[1].open&&!world.doors[1].locked);
-                Need(a.at("door")==1&&a.at("target")==world.doors[1].id&&a.at("state").at("open")==world.doors[1].open&&
+                Need(a.at("door")==1&&StringEquals(a.at("target"),world.doors[1].id)&&a.at("state").at("open")==world.doors[1].open&&
                     a.at("state").at("locked")==world.doors[1].locked&&world.doors[1].center==pose.center&&world.doors[1].yaw==pose.yaw,
                     "actual action state and full collider presentation table correspond");
                 trace.actions.push_back(a);
