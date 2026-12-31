@@ -1,0 +1,113 @@
+{
+  "appended_normal_rows": {
+    "body": 108,
+    "head": 171,
+    "neck": 72
+  },
+  "candidate_glb_sha256": "3d566af27b50ebeb1f75c40d96d465e9f5b1ad6218ab75e5ee4db2d0cf1f17fd",
+  "kind": "synthetic_blender_connected_skin_normal_stream_preservation",
+  "old_glb_json_and_binary_prefix_exact": true,
+  "old_glb_sha256": "f4dd34db8e0490b122835c9eba98289286ff26bf8edce5ddb77d8c896b751a6c",
+  "schema": 1,
+  "signed_runtime": false,
+  "verified_preflight": {
+    "actual_glb_sha256": "3d566af27b50ebeb1f75c40d96d465e9f5b1ad6218ab75e5ee4db2d0cf1f17fd",
+    "aperture_boundary_edges": {
+      "eye_aperture_L": 3,
+      "eye_aperture_R": 3,
+      "mouth_aperture": 3
+    },
+    "export_partition": {
+      "head_neck": {
+        "exact_position": true,
+        "normal_and_semantic_weight_and_all_target_rows_match": true,
+        "role_a_split_rows": 36,
+        "role_b_split_rows": 36,
+        "welded_boundary_edges": 12,
+        "welded_ring_vertices": 12
+      },
+      "neck_body": {
+        "exact_position": true,
+        "normal_and_semantic_weight_and_all_target_rows_match": true,
+        "role_a_split_rows": 36,
+        "role_b_split_rows": 36,
+        "welded_boundary_edges": 12,
+        "welded_ring_vertices": 12
+      },
+      "orientation_and_manifold_connected": true,
+      "union_boundary_edges": 9
+    },
+    "kind": "unsigned_connected_skin_split_preflight",
+    "native_cook_verified": false,
+    "native_posed_contact_verified": false,
+    "native_rest_bind_verified": false,
+    "role_corner_verification": {
+      "body": {
+        "export_vertices": 108,
+        "material": "Fate_Test_body_Skin",
+        "max_morph_delta_component_error": 0.0,
+        "max_named_weight_component_error": 0.0,
+        "max_normal_component_error": 0.0,
+        "max_uv_component_error": 0.0,
+        "node": "Fate_Test_body",
+        "source_vertices": 25,
+        "triangles": 36,
+        "uv_split_extra_rows": 83
+      },
+      "head": {
+        "export_vertices": 171,
+        "material": "Fate_Test_head_Skin",
+        "max_morph_delta_component_error": 0.0,
+        "max_named_weight_component_error": 0.0,
+        "max_normal_component_error": 0.0,
+        "max_uv_component_error": 0.0,
+        "node": "Fate_Test_head",
+        "source_vertices": 37,
+        "triangles": 57,
+        "uv_split_extra_rows": 134
+      },
+      "neck": {
+        "export_vertices": 72,
+        "material": "Fate_Test_neck_Skin",
+        "max_morph_delta_component_error": 0.0,
+        "max_named_weight_component_error": 0.0,
+        "max_normal_component_error": 0.0,
+        "max_uv_component_error": 0.0,
+        "node": "Fate_Test_neck",
+        "source_vertices": 24,
+        "triangles": 24,
+        "uv_split_extra_rows": 48
+      }
+    },
+    "schema": 1,
+    "signed_runtime": false,
+    "source_mode": "actual_blender_connected_skin",
+    "source_partition": {
+      "head_neck": {
+        "exact_position": true,
+        "normal_and_semantic_weight_and_all_target_rows_match": true,
+        "role_a_split_rows": 36,
+        "role_b_split_rows": 36,
+        "welded_boundary_edges": 12,
+        "welded_ring_vertices": 12
+      },
+      "neck_body": {
+        "exact_position": true,
+        "normal_and_semantic_weight_and_all_target_rows_match": true,
+        "role_a_split_rows": 36,
+        "role_b_split_rows": 36,
+        "welded_boundary_edges": 12,
+        "welded_ring_vertices": 12
+      },
+      "orientation_and_manifold_connected": true,
+      "union_boundary_edges": 9
+    },
+    "source_skin_semantics_verified": true,
+    "source_to_export_exact_positions_and_oriented_triangles": true,
+    "source_triangles": 117,
+    "source_vertex_count": 62,
+    "visual_accepted": false
+  },
+  "visual_accepted": false,
+  "witness_sha256": "3a5785f2b197e508dba302db3e50b5061430bd43603d14b8d0f71ba4c51533ab"
+}
