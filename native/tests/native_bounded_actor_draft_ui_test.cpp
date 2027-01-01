@@ -123,7 +123,7 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
             // Actual widget rectangles and SDL events, following the existing
             // native static-revision and asset-inspector Vulkan UI harnesses.
             // No direct workspace action, injected modal state or helper call.
-            const auto item_id=[&](ImGuiWindow* w,ImGuiID id,const char* label,bool checkbox=false){
+            const auto item_id=[&](ImGuiWindow* w,ImGuiID id,const char* label,bool checkbox=false,bool strict_hover=false,bool expect_disabled=false){
                 if(!w||!w->Active){std::cerr<<"Missing active window for "<<label<<'\n';return false;}
                 const auto old=io.MousePos;
                 ImGui::DebugLocateItem(id);
@@ -131,6 +131,7 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
                 const auto top=w->Pos,bottom=ImVec2{top.x+w->Size.x,top.y+w->Size.y};
                 float x0=INFINITY,y0=INFINITY,x1=-INFINITY,y1=-INFINITY;
                 for(const auto* list:ImGui::GetDrawData()->CmdLists)for(const auto& v:list->VtxBuffer){
+                    if(strict_hover&&list!=ImGui::GetForegroundDrawList(w))continue;
                     if((v.col&0x00ffffffU)!=0x0000ff00U||v.pos.x<top.x-4||v.pos.x>bottom.x+4||
                        v.pos.y<top.y-4||v.pos.y>bottom.y+4||
                        (std::abs(v.pos.x-old.x)<4&&std::abs(v.pos.y-old.y)<4))continue;
@@ -139,13 +140,41 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
                 }
                 if(!(x1>x0&&y1>y0)){std::cerr<<"No visible rectangle for "<<label<<'\n';return false;}
                 const ImVec2 point{checkbox?x0+std::min(10.F,.5F*(x1-x0)):.5F*(x0+x1),.5F*(y0+y1)};
-                if(!w->ClipRect.Contains(point)&&!std::string_view(w->Name).starts_with("##MainMenuBar"))return false;
-                return click(point);
+                if(!strict_hover){
+                    if(!w->ClipRect.Contains(point)&&!std::string_view(w->Name).starts_with("##MainMenuBar"))return false;
+                    return click(point); // exact original Create navigation
+                }
+                // Test-only readback. DebugLocate draws a rectangle AND a
+                // line from the previous mouse; a visible bounding box alone
+                // does not establish that the actual control is hit. Probe
+                // only its visible intersection using real SDL pointer moves.
+                // Pinned ImGui ItemHoverable records HoveredId even for a
+                // disabled item. Never click another widget on a near miss.
+                const auto clip=w->InnerClipRect;
+                const float left=std::max(x0+3.F,clip.Min.x+1.F),right=std::min(x1-3.F,clip.Max.x-1.F);
+                const float upper=std::max(y0+3.F,clip.Min.y+1.F),lower=std::min(y1-3.F,clip.Max.y-1.F);
+                if(!(right>left&&lower>upper))return false;
+                const float target_x=checkbox?std::min(left+8.F,right):left+.20F*(right-left);
+                const ImVec2 points[]={{target_x,(upper+lower)*.5F},{(left+right)*.5F,(upper+lower)*.5F},
+                    {target_x,upper+.25F*(lower-upper)},{target_x,lower-.25F*(lower-upper)}};
+                for(const auto p:points){
+                    if(!mouse(SDL_EVENT_MOUSE_MOTION,p))return false;
+                    const auto& ctx=*ImGui::GetCurrentContext();
+                    if(ctx.HoveredWindow!=w||ctx.HoveredId!=id)continue;
+                    if(expect_disabled&&!ctx.HoveredIdIsDisabled){
+                        std::cerr<<"Expected actual disabled control is enabled: "<<label<<'\n';return false;
+                    }
+                    return mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,p)&&mouse(SDL_EVENT_MOUSE_BUTTON_UP,p)&&draw();
+                }
+                const auto& ctx=*ImGui::GetCurrentContext();
+                std::cerr<<"Actual pointer target mismatch "<<label<<": expected="<<id<<" hovered="<<ctx.HoveredId
+                         <<" active="<<ctx.ActiveId<<" scroll="<<w->Scroll.y<<" max="<<w->ScrollMax.y<<'\n';
+                return false;
             };
-            const auto item=[&](ImGuiWindow* w,const char* label,bool menu_bar=false,bool checkbox=false){
+            const auto item=[&](ImGuiWindow* w,const char* label,bool menu_bar=false,bool checkbox=false,bool strict_hover=false,bool expect_disabled=false){
                 if(!w)return false;
                 const auto id=menu_bar?ImHashStr(label,0,ImHashStr("##MenuBar",0,w->ID)):w->GetID(label);
-                return item_id(w,id,label,checkbox);
+                return item_id(w,id,label,checkbox,strict_hover,expect_disabled);
             };
             const auto modal=[&](){return ImGui::FindWindowByName(editing?"Edit Unreviewed Bounded Actor Draft":"Create Bounded Actor Project Draft");};
             const auto file_menu=[&](){return item(ImGui::FindWindowByName("##MainMenuBar"),"File",true)&&draw(true);};
@@ -155,7 +184,8 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
                 const auto& popups=ImGui::GetCurrentContext()->OpenPopupStack;
                 return !popups.empty()&&item(popups.back().Window,editing?"Edit Unreviewed Bounded Actor Draft...":"Create Bounded Actor Project Draft...")&&draw()&&modal()&&modal()->Active;
             };
-            const auto button=[&](const char* label,bool checkbox=false){return item(modal(),label,false,checkbox);};
+            const auto button=[&](const char* label,bool checkbox=false){return item(modal(),label,false,checkbox,editing);};
+            const auto disabled_edit_button=[&](const char* label){return item(modal(),label,false,false,true,true);};
             const auto key=[&](SDL_Scancode sc,SDL_Keycode code,SDL_Keymod mod=SDL_KMOD_NONE){
                 SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.windowID=1;e.key.scancode=sc;e.key.key=code;e.key.mod=mod;
                 if(!QueueEditorInput(e,1)||!draw())return false;
@@ -173,8 +203,11 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
             };
             const auto wheel=[&](float delta){
                 auto* w=child();if(!w)return false;
+                // Preserve the actual passing Create pointer location.
                 const auto inner=w->InnerRect;
-                if(!mouse(SDL_EVENT_MOUSE_MOTION,{inner.Max.x-12.F,inner.Min.y+20.F}))return false;
+                const ImVec2 pos=editing?ImVec2{inner.Max.x-12.F,inner.Min.y+20.F}:
+                    ImVec2{w->Pos.x+w->Size.x-25.F,w->Pos.y+35.F};
+                if(!mouse(SDL_EVENT_MOUSE_MOTION,pos))return false;
                 SDL_Event e{};e.type=SDL_EVENT_MOUSE_WHEEL;e.wheel.windowID=1;e.wheel.y=delta;
                 return QueueEditorInput(e,1)&&draw()&&draw();
             };
@@ -186,8 +219,17 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
                     auto* w=child();if(!w)return false;
                     auto id=ImHashStr(label,0,int_id(w->ID,row));
                     if(component>=0)id=ImHashStr("",0,int_id(id,component));
-                    return item_id(w,id,label,checkbox);
+                    return item_id(w,id,label,checkbox,editing);
                 };
+                if(!editing){
+                    // Exact previously accepted Create input traversal; the
+                    // new Edit form's deeper child must not regress it.
+                    for(unsigned attempt=0;attempt<12;++attempt){
+                        if(locate())return true;
+                        if(!wheel(attempt==0?8.F:-1.F))return false;
+                    }
+                    return false;
+                }
                 if(locate())return true;
                 // The Edit row is taller than the old Create row (template,
                 // provenance and extra confirmation). A fixed 12-attempt
@@ -226,29 +268,73 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
             const auto enter_row=[&](int row,const char* label,const char* value,int component=-1){
                 return row_item(row,label,false,component)&&replace_text(value);
             };
+            // Read the exact row's actual drawn text, not the retained form
+            // buffer. Logging may include an offscreen row, or require scroll
+            // when its heading and value were separated by the clip boundary.
+            const auto observe_row=[&](int row,std::string_view expected){
+                const auto match=[&](){
+                    const auto log=VisibleText(drawn),header="Routedpeer"+std::to_string(row+1);
+                    const auto pos=log.find(header);
+                    if(pos==std::string::npos)return false;
+                    const auto end=log.find("Routedpeer",pos+header.size());
+                    return log.substr(pos,end==std::string::npos?end:end-pos).find(VisibleText(expected))!=std::string::npos;
+                };
+                if(draw(true)&&match())return true;
+                auto* w=child();if(!w)return false;
+                const float unit=std::floor(std::min(5.F*w->FontRefSize,.67F*w->InnerRect.GetHeight()));
+                if(!(unit>=1.F&&std::isfinite(unit)&&std::isfinite(w->ScrollMax.y)))return false;
+                if(w->Scroll.y>1.F&&!wheel(std::ceil(w->ScrollMax.y/unit)+2.F))return false;
+                w=child();if(!w||w->Scroll.y>1.F)return false;
+                for(unsigned step=0;step<128;++step){
+                    if(!draw(true))return false;
+                    if(match())return true;
+                    w=child();if(!w||w->Scroll.y>=w->ScrollMax.y-.01F)break;
+                    const auto before=w->Scroll.y;
+                    if(!wheel(-.5F))return false;
+                    w=child();if(!w||w->Scroll.y<=before)break;
+                }
+                std::cerr<<"Actual row "<<row<<" rendered value not observed: "<<expected<<'\n';
+                return false;
+            };
             const auto choose_sole=[&](int row){
-                if(!row_item(row,"Inspected sole material")||!draw(true)||!says("Fate_BaseBody_Neutral"))return false;
+                if(!editing){
+                    if(!row_item(row,"Inspected sole material")||!draw(true)||!says("Fate_BaseBody_Neutral"))return false;
+                    const auto& stack=ImGui::GetCurrentContext()->OpenPopupStack;
+                    if(stack.size()<2||!stack.back().Window)return false;
+                    auto* popup=stack.back().Window;
+                    return item_id(popup,ImHashStr("Choose##SignedSole",0,int_id(popup->ID,0)),"actual inspected sole choice")&&draw(true);
+                }
+                if(!row_item(row,"Inspected sole material")){std::cerr<<"Edit sole control not hit, row "<<row<<'\n';return false;}
+                if(!draw(true))return false;
                 const auto& stack=ImGui::GetCurrentContext()->OpenPopupStack;
-                if(stack.size()<2||!stack.back().Window)return false;
+                if(stack.size()!=2||!stack.back().Window){
+                    std::cerr<<"Edit sole popup not open, row "<<row<<" stack="<<stack.size()<<'\n';return false;
+                }
+                if(!says("Fate_BaseBody_Neutral")){std::cerr<<"Edit sole option absent, row "<<row<<'\n';return false;}
                 auto* popup=stack.back().Window;
-                return item_id(popup,ImHashStr("Choose##SignedSole",0,int_id(popup->ID,0)),"actual inspected sole choice")&&draw(true);
+                if(!item_id(popup,ImHashStr("Choose##SignedSole",0,int_id(popup->ID,0)),"actual inspected sole choice",false,true)||!draw(true)){
+                    std::cerr<<"Edit sole popup option not hit, row "<<row<<'\n';return false;
+                }
+                if(ImGui::GetCurrentContext()->OpenPopupStack.size()!=1){
+                    std::cerr<<"Edit sole popup remained open, row "<<row<<'\n';return false;
+                }
+                return observe_row(row,"Exact sole material: Fate_BaseBody_Neutral");
             };
             const auto choose_template=[&](int row,const char* id){
-                if(!row_item(row,"Existing source template")||!draw(true)||!says(id))return false;
+                if(!row_item(row,"Existing source template")){std::cerr<<"Edit template control not hit, row "<<row<<'\n';return false;}
+                if(!draw(true))return false;
                 const auto& stack=ImGui::GetCurrentContext()->OpenPopupStack;
-                if(stack.size()<2||!stack.back().Window||!item(stack.back().Window,id)||!draw(true))return false;
-                // A submitted SDL click is not itself proof that the combo
-                // changed. Check the actual per-row rendered preview of the
-                // chosen source template before attempting the dependent sole.
-                const auto log=VisibleText(drawn),header="Routedpeer"+std::to_string(row+1);
-                const auto pos=log.find(header);const auto preview="{"+std::string(id)+"}Existingsourcetemplate";
-                if(pos!=std::string::npos){
-                    const auto end=log.find("Routedpeer",pos+header.size());
-                    if(log.substr(pos,end==std::string::npos?end:end-pos).find(preview)!=std::string::npos&&
-                       ImGui::GetCurrentContext()->OpenPopupStack.size()==1)return true;
+                if(stack.size()!=2||!stack.back().Window){
+                    std::cerr<<"Edit template popup not open, row "<<row<<" stack="<<stack.size()<<'\n';return false;
                 }
-                std::cerr<<"Actual source template preview or popup close not observed for row "<<row<<" id="<<id<<'\n';
-                return false;
+                if(!says(id)){std::cerr<<"Edit template option absent, row "<<row<<" id="<<id<<'\n';return false;}
+                if(!item(stack.back().Window,id,false,false,true)||!draw(true)){
+                    std::cerr<<"Edit template popup option not hit, row "<<row<<" id="<<id<<'\n';return false;
+                }
+                if(ImGui::GetCurrentContext()->OpenPopupStack.size()!=1){
+                    std::cerr<<"Edit template popup remained open, row "<<row<<" id="<<id<<'\n';return false;
+                }
+                return observe_row(row,"{"+std::string(id)+"}Existing source template");
             };
             const auto unchanged_session=[&](){
                 return edit->ProjectFile()==path&&workspace.Session().ProjectFile()==path&&
@@ -332,7 +418,7 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
                     }
                     Need(found,"Exact prefilled peer ID, template, world coordinates and sole not drawn.");
                 }
-                Need(button(save)&&draw(true)&&absent(destination)&&draft_unchanged(),"Unacknowledged Save As was not blocked.");
+                Need(disabled_edit_button(save)&&draw(true)&&absent(destination)&&draft_unchanged(),"Unacknowledged Save As was not blocked.");
                 if(mutation){
                     Need(fs::create_directory(destination)&&fs::create_directory(destination/"sentinel"),"Occupied edit fixture setup.");
                     Need(button(edit_ack,true)&&button(save)&&draw(true)&&says("Draft destination already exists")&&
@@ -356,10 +442,11 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
                     // technical GLBs. Retain alpha via route-beta, drop
                     // beta, retain gamma, add delta from primary.
                     Need(button(edit_ack,true)&&enter_row(0,"World goal XYZ (m)","-10.6",0)&&draw(true)&&
-                         says("Select and confirm an existing source template")&&button(save)&&absent(destination),
+                         says("Select and confirm an existing source template")&&disabled_edit_button(save)&&absent(destination),
                          "Actual coordinate edit revoked confirmations and final acknowledgement.");
-                    Need(enter_row(0,"Stable peer ID","route-beta")&&choose_template(0,"alpha")&&choose_sole(0),
-                         "Actual peer rename and independently selected source alpha template/sole.");
+                    Need(enter_row(0,"Stable peer ID","route-beta"),"Actual existing peer rename.");
+                    Need(choose_template(0,"alpha"),"Actual source alpha template selection and preview.");
+                    Need(choose_sole(0),"Actual source alpha inspected sole selection and preview.");
                     Need(row_item(0,"Exact source template provenance")&&draw(true)&&
                          says("Manifest SHA256: "+alpha_digests[0])&&says("GLB SHA256: "+alpha_digests[1])&&
                          says("Material SHA256: "+alpha_digests[2]),"Actual selected template's exact source hashes not drawn.");
@@ -377,7 +464,7 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
                     for(int k=0;k<3;++k)Need(enter_row(2,"World goal XYZ (m)",goal[k],k),"Actual new peer goal coordinate.");
                     Need(row_item(2,"Confirm start world position",true)&&row_item(2,"Confirm goal world position",true)&&
                          row_item(2,"Confirm source template and sole",true)&&draw(true)&&
-                         button(save)&&absent(destination)&&draft_unchanged(),"Edited complete rows still require fresh final acknowledgement.");
+                         disabled_edit_button(save)&&absent(destination)&&draft_unchanged(),"Edited complete rows still require fresh final acknowledgement.");
                     Need(button(edit_ack,true)&&button(save)&&draw(true),"Actual independent Save As.");
                     candidate(destination,4);
                     Need(draft_unchanged()&&button("Close draft")&&draw()&&draw()&&unchanged()&&workspace.CanPlay()==playable,

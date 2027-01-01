@@ -125,3 +125,33 @@ template: this correction removes those concrete blind spots, not a claim
 that the production UI caused the failure or that the next run passed.
 No product UI, source fixture, acceptance conditions or data/closure gate
 is weakened. Corrected actual test remains pending.
+
+### Second integrated operator result, separate navigation correction
+
+Exact 3480348 ON build succeeded; actual raw verbose log SHA256
+`765f0333d185e2186ac0fc25f7825833ee8d501492344a33bb5985c1f120c560`.
+Create regressed (23.09s) after a real one-actor candidate and before
+the four-actor result, at the combined goal confirmation/sole step.
+Edit (23.98s) again passed the earlier negative invocation and failed
+during distinct-source new peer template selection, before the candidate.
+Reviewed roster (10.90s) passed. The raw output contains missing visible
+control locate messages, but neither test reported the new scroll
+reset/progress/exhaustion failures; the Edit also did not report its
+postclick preview/close diagnostic. This does not establish a production
+UI or Save As error.
+
+Keep the exact previously actual-passing Create wheel, fixed-row navigation
+and sole-choice sequence; use the deeper Edit form's observed scroll range
+only for Edit. The prior locator considered SDL submission a successful
+click even without observing which item the real pointer hit, and combined
+popup/option/preview failures. For Edit row and popup controls, first
+move the real SDL pointer into the visible debug-rectangle intersection
+and require the actual hovered ImGui window and ID match, including
+disabled controls; only then send the click. A mismatch is reported with
+observed hover/active IDs and scroll. Observe popup opening, option
+presence, hover-verified option click, popup close, and exact selected
+per-row widget text independently; use real wheel observation if the row
+heading/value are separated by clipping. These are stronger gesture and
+value checks, not relaxed acceptance. No production UI, source fixture,
+native data gate, candidate oracle or independent reviewer changes.
+Corrected actual runs remain pending; both prior failures retained.
