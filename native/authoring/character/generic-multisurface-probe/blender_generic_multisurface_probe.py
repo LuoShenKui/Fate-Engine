@@ -74,8 +74,13 @@ def factory_empty_images():
          "Unexpected factory image inventory")
     for im in bpy.data.images:
         expected_type="RENDER_RESULT" if im.name=="Render Result" else "COMPOSITING"
-        need(im.type==expected_type and im.source=="VIEWER" and not im.filepath and not im.packed_file and
-             not im.packed_files and not im.has_data and tuple(im.size)==(0,0),"Unexpected factory image payload")
+        # Actual Blender4.3.2 factory Viewer has nominal 256x256 dimensions
+        # but has_data=false, no packed bytes or path. Only this exact builtin
+        # pristine slot is allowed here; captured source still permits only
+        # empty 0x0 Render Result, never Viewer.
+        expected_size=(0,0) if im.name=="Render Result" else (256,256)
+        need(im.type==expected_type and im.source=="VIEWER" and not im.filepath and not im.filepath_raw and not im.packed_file and
+             not im.packed_files and not im.has_data and tuple(im.size)==expected_size,"Unexpected factory image payload")
         own_props(im);need(im.library is None and not getattr(im,"animation_data",None),"Unexpected linked/animated factory image")
 def no_content_except(allowed):
     # Blender factory UI datablocks remain non-exporting shell data. All
