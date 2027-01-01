@@ -13,8 +13,14 @@ source. The current source changes only the invocation and filesystem gates;
 art/mapping verification is retained.
 
 Both CLI entry points now require actual bpy.app.background, explicit
---factory-startup and --disable-autoexec, no loaded file and no dirty
-unsaved scene, and the exact known original digest/bytes. These are
+--factory-startup and --disable-autoexec, no loaded file, actual automatic script execution disabled, the exact single
+documented CLI prefix (no conflicting/additional flags, file loads or prior
+scripts), and corroborated pristine factory object/collection inventory,
+plus the exact known original digest/bytes. Actual Blender 4.3.2 factory startup
+reports is_dirty=True even for the initial Cube/Camera/Light scene; that
+flag is tolerated only after all strict invocation and factory-identity checks.
+The first hardened actual create refused before save; this fix is source-only
+pending actual fresh create/cold and specific refusal checks. These are
 specialized local technical verification tools, not a general Blender
 UI importer. Only after these checks and input/output preflight do create
 and the stand-alone diagnostic reset to an explicitly empty factory scene.

@@ -18,15 +18,44 @@ def pinned_source(path,pin):
  need(sha(p)==ORIGINAL_SHA,'Original source bytes mismatch')
  return p
 def fresh_background():
- # Require actual Blender headless mode, explicit safe startup flags and
- # no loaded/unsaved edited scene before any operation that resets/opens.
+ # Factory startup in Blender 4.3.2 may set is_dirty even when no
+ # file/script has run. Accept only the single documented invocation and
+ # independently corroborated pristine factory objects, not a general
+ # dirty-scene exception. No arbitrary CLI action precedes this script.
  need(bpy.app.background,'This tool only runs in a fresh background Blender process')
- need('--' in sys.argv,'Explicit tool arguments required')
- flags=sys.argv[:sys.argv.index('--')]
- need('--factory-startup' in flags and '--disable-autoexec' in flags,
-      'Explicit --factory-startup and --disable-autoexec required')
- need(not bpy.data.filepath and not bpy.data.is_dirty,'Loaded or modified scene refused')
+ need(sys.argv.count('--')==1,'Explicit single tool argument delimiter required')
+ flags=sys.argv[1:sys.argv.index('--')]
+ fixed=['--factory-startup','-b','--disable-autoexec','-t','1','--python-exit-code','2','--python']
+ need(len(flags)==len(fixed)+1 and flags[:-1]==fixed,
+      'Only the documented factory/background/disable-autoexec single-script invocation is allowed')
+ own=Path(__file__).resolve(strict=True).parent
+ entry=Path(flags[-1]).resolve(strict=True)
+ need(entry in (own/'diagnose_corner_bijection.py',own/'prepare_original_art_workspace.py'),
+      'Only the exact workspace tool entry point is allowed')
+ need(not bpy.context.preferences.filepaths.use_scripts_auto_execute,
+      'Actual runtime automatic script execution must be disabled')
+ need(not bpy.data.filepath,'Loaded file refused')
  need(not bpy.data.use_autopack,'Auto Pack must be off')
+ s=bpy.context.scene
+ need(len(bpy.data.scenes)==1 and s.name=='Scene' and len(bpy.data.objects)==3 and
+      {o.name:o.type for o in bpy.data.objects}=={'Cube':'MESH','Camera':'CAMERA','Light':'LIGHT'} and
+      {o.name for o in s.objects}=={'Cube','Camera','Light'},
+      'Pristine factory scene/object inventory required')
+ cube=bpy.data.objects['Cube'];cam=bpy.data.objects['Camera'];light=bpy.data.objects['Light']
+ need(len(bpy.data.meshes)==len(bpy.data.cameras)==len(bpy.data.lights)==1 and
+      cube.data.name=='Cube' and cam.data.name=='Camera' and light.data.name=='Light' and
+      len(cube.data.vertices)==8 and len(cube.data.edges)==12 and len(cube.data.polygons)==6 and
+      tuple(cube.location)==(0.,0.,0.) and tuple(cube.rotation_euler)==(0.,0.,0.) and
+      tuple(cube.scale)==(1.,1.,1.) and s.camera==cam and
+      len(s.collection.children)==1 and s.collection.children[0].name=='Collection' and
+      {o.name for o in s.collection.children[0].objects}=={'Cube','Camera','Light'} and
+      len(s.collection.objects)==0 and len(s.collection.children[0].children)==0 and
+      len(bpy.data.libraries)==len(bpy.data.texts)==len(bpy.data.actions)==0 and
+      all(o.parent is None and len(o.modifiers)==len(o.constraints)==0 and
+          o.animation_data is None and len(o.keys())==0 for o in bpy.data.objects),
+      'Pristine factory geometry/collection/session identity required')
+ # Only now is the factory dirty bit tolerated: a loaded file, any prior CLI
+ # action, any other factory inventory or actual autoexec enabled is refused.
 def reset_fresh_background():
  fresh_background()
  # This is an explicit background factory reset, not a general importer
