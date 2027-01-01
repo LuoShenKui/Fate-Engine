@@ -926,6 +926,12 @@ if(Python3_Interpreter_FOUND)
                 "$<TARGET_FILE:fate_native_reviewed_face_field>" "$<TARGET_FILE:fate_native_reviewed_base_face_revision>"
                 "$<TARGET_FILE:fate_native_reviewed_original_move>" "$<TARGET_FILE:fate_native_original_full_head_expression_test>")
         set_tests_properties(fate_native_original_dcc_physical_cook PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE)
+        add_executable(fate_native_saved_hair_catalog_review_test tests/native_saved_hair_catalog_review_test.cpp)
+        target_link_libraries(fate_native_saved_hair_catalog_review_test PRIVATE fate_native_authoring)
+        add_test(NAME fate_native_saved_hair_catalog_review
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_saved_hair_catalog_review_test.py"
+                "$<TARGET_FILE:fate_native_saved_hair_catalog_review_test>" "${FATE_NATIVE_TEST_DCC_B25_ARCHIVE}" "${FATE_NATIVE_TEST_DCC_N130_ARCHIVE}")
+        set_tests_properties(fate_native_saved_hair_catalog_review PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE)
     elseif(FATE_NATIVE_TEST_DCC_B25_ARCHIVE OR FATE_NATIVE_TEST_DCC_N130_ARCHIVE)
         message(FATAL_ERROR "DCC physical Cook test needs both exact historical archives")
     endif()

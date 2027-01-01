@@ -56,17 +56,42 @@ Stamp FileStamp(const fs::path& f,std::uintmax_t limit){
 struct Closure final:NativeProjectFileAccess{
     fs::path root;
     std::map<std::string,Stamp> files;
-    explicit Closure(fs::path p):root(std::move(p)){}
+    // Opt-in resource admission for inactive catalog exploration. Existing
+    // ordinary revision/fork observers retain their prior behavior.
+    bool bounded=false;
+    std::map<std::string,std::uintmax_t> reserved;
+    std::uintmax_t reserved_total{};
+    explicit Closure(fs::path p,bool bound=false):root(std::move(p)),bounded(bound){}
     std::string Name(const fs::path& p)const{
         auto file=fs::absolute(p).lexically_normal();auto rel=file.lexically_relative(root);
         Need(Local(root,rel)==file,"Nonlocal project dependency.");return Text(rel);
     }
-    void BeforeRead(const fs::path& p)override{(void)Name(p);}
+    void BeforeRead(const fs::path& p)override{
+        const auto name=Name(p);
+        if(!bounded)return;
+        const auto size=fs::file_size(Local(root,fs::u8path(name)));
+        constexpr std::uintmax_t max_file=128U*1024U*1024U,max_total=512U*1024U*1024U;
+        Need(size>0&&size<=max_file,"Hair catalog dependency exceeds bounded pre-read file size.");
+        if(const auto it=reserved.find(name);it!=reserved.end()){
+            Need(it->second==size,"Hair catalog dependency changed before another read.");
+            return;
+        }
+        Need(reserved.size()<4096&&size<=max_total-reserved_total,
+             "Hair catalog dependency exceeds bounded pre-read closure budget.");
+        reserved.emplace(name,size);reserved_total+=size;
+    }
     void AfterRead(const fs::path& p,std::string_view b)override{
-        auto k=Name(p);Stamp s{Hash(b),b.size()};auto [it,added]=files.try_emplace(k,s);
+        auto k=Name(p);
+        if(bounded){
+            const auto it=reserved.find(k);
+            Need(it!=reserved.end()&&it->second==b.size()&&fs::file_size(Local(root,fs::u8path(k)))==it->second,
+                 "Hair catalog dependency changed while reading or was not pre-read admitted.");
+        }
+        Stamp s{Hash(b),b.size()};auto [it,added]=files.try_emplace(k,s);
         Need(added||it->second==s,"Project dependency changed during load.");
     }
     void Check()const{
+        if(bounded)Need(files.size()==reserved.size(),"Reviewed hair catalog contains unconsumed pre-read references.");
         for(const auto& [path,s]:files)Need(FileStamp(Local(root,fs::u8path(path)),s.bytes)==s,
             "Reviewed Project dependency changed; reopen and re-review.");
     }
@@ -385,6 +410,63 @@ std::optional<NativeEditSession> NativeEditSession::ForkSavedProjectRevision(
             error=std::string("Fork published but final cold validation failed; destination retained, do not treat as editable success: ")+e.what();
             return std::nullopt;
         }
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<NativeEditSession::SavedHairCatalogReview> NativeEditSession::ReviewSavedHairCatalogClosure(
+    std::string& error,std::string_view expected_review_sha256)const
+{
+    try {
+        Need(source_&&opened_revision_seal_&&!IsDirty()&&project_.active_fidelity==saved_fidelity_,
+             "Reopen a saved local Project before reviewing the hair catalog.");
+        Need(project_.character&&!project_.empty_scene&&!project_.character_binds_player&&project_.additional_actors.empty(),
+             "Hair catalog review requires one editable original scene actor.");
+        const auto doc=J::parse(source_->project_bytes);
+        Need(doc.is_object()&&doc.at("version")==1&&doc.contains("editor_hair_modules"),
+             "Choose a saved direct v1 hair catalog Project.");
+        for(auto it=doc.begin();it!=doc.end();++it)
+            Need(!it.key().starts_with("editor_")||it.key()=="editor_hair_modules",
+                 "Unsupported sibling editor catalog or template requires separate review.");
+        Need(expected_review_sha256.empty()||Digest(expected_review_sha256),"Invalid expected hair catalog review digest.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        Need(source_->project_path.parent_path()==root,"Open the Project through its canonical local directory.");
+        Closure full(root,true);
+        {
+            const auto path=source_->project_path.u8string();
+            NativeProjectSource fresh_source;
+            auto current=LoadNativeProjectForEdit(reinterpret_cast<const char*>(path.c_str()),error,fresh_source,&full);
+            if(!current)return std::nullopt;
+            OpenedRevisionSeal observed;
+            for(const auto& [name,stamp]:full.files)observed.emplace(name,std::pair{stamp.sha,stamp.bytes});
+            Need(observed==*opened_revision_seal_&&fresh_source.project_bytes==source_->project_bytes&&
+                 fresh_source.recipe_bytes==source_->recipe_bytes,
+                 "Actual opened dependency closure changed; reopen before catalog review.");
+        }
+        auto members=CaptureReviewedHairCatalogMembers(full,error);
+        if(!members)return std::nullopt;
+        constexpr std::uintmax_t max_total=512U*1024U*1024U;
+        Need(full.files.size()<=4096,"Hair catalog review dependency count budget exceeded.");
+        SavedHairCatalogReview result;
+        result.project_sha256=Hash(source_->project_bytes);
+        result.catalog_sha256=doc.at("editor_hair_modules").at("sha256").get<std::string>();
+        result.members=std::move(*members);
+        J token={{"schema",1},{"kind","fate.saved-direct-hair-catalog-review.v1"},
+                 {"project_sha256",result.project_sha256},{"catalog_sha256",result.catalog_sha256},
+                 {"members",J::array()},{"dependencies",J::array()}};
+        for(const auto& m:result.members)token["members"].push_back({{"id",m.id},{"asset_sha256",m.asset_sha256},
+            {"material_sha256",m.material_sha256},{"active",m.active}});
+        std::uintmax_t total=0;
+        for(const auto& [name,stamp]:full.files){
+            Need(stamp.bytes>0&&stamp.bytes<=128U*1024U*1024U&&stamp.bytes<=max_total-total,
+                 "Hair catalog review dependency byte budget exceeded.");
+            total+=stamp.bytes;
+            result.dependencies.push_back({name,stamp.sha,stamp.bytes});
+            token["dependencies"].push_back({{"relative_path",name},{"sha256",stamp.sha},{"bytes",stamp.bytes}});
+        }
+        full.Check();
+        result.review_sha256=Hash(token.dump());
+        Need(expected_review_sha256.empty()||expected_review_sha256==result.review_sha256,
+             "Hair catalog review closure changed; review the exact complete closure again.");
+        error.clear();return result;
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }
 std::optional<NativeEditSession> NativeEditSession::PublishReviewedDependencyDescriptor(

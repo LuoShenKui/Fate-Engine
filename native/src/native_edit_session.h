@@ -312,6 +312,26 @@ public:
     // Project-local signed editor catalog. Switch only a verified hair variant,
     // preserving the original non-hair rig, geometry and committed identity.
     std::optional<std::vector<CharacterHairModuleOption>> CharacterHairModules(std::string& error) const;
+    // Explicit read-only review of the actual saved, single hair catalog
+    // closure, including inactive decoded members. No selection or signing.
+    struct HairCatalogReviewedMember {
+        std::string id,asset_sha256,material_sha256;
+        bool active{};
+        bool operator==(const HairCatalogReviewedMember&) const = default;
+    };
+    struct HairCatalogReviewedDependency {
+        std::string relative_path,sha256;
+        std::uintmax_t bytes{};
+        bool operator==(const HairCatalogReviewedDependency&) const = default;
+    };
+    struct SavedHairCatalogReview {
+        std::string review_sha256,project_sha256,catalog_sha256;
+        std::vector<HairCatalogReviewedMember> members;
+        std::vector<HairCatalogReviewedDependency> dependencies;
+        bool operator==(const SavedHairCatalogReview&) const = default;
+    };
+    std::optional<SavedHairCatalogReview> ReviewSavedHairCatalogClosure(std::string& error,
+        std::string_view expected_review_sha256={}) const;
     std::optional<NativeEditSession> ConfigureCharacterHairModule(std::string_view id,std::string& error,
         const DescriptorPreflight& prepare={}) const;
     std::vector<std::string> CharacterCameraMorphTargets(std::string_view slot) const;
@@ -558,6 +578,8 @@ private:
     // Editor-only exact dependency closure from actual Open and the
     // replacement's proposed decoder. Never persisted or part of runtime schema.
     using OpenedRevisionSeal=std::map<std::string,std::pair<std::string,std::uintmax_t>>;
+    std::optional<std::vector<HairCatalogReviewedMember>> CaptureReviewedHairCatalogMembers(
+        NativeProjectFileAccess& gate,std::string& error) const;
     static std::optional<NativeProject> LoadOpenedProjectForRevision(const char* path,std::string& error,
         NativeProjectSource& source,std::optional<OpenedRevisionSeal>& seal);
     std::optional<NativeEditSession> PublishVerifiedDescriptor(const std::string& proposed,

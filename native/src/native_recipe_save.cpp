@@ -1914,10 +1914,20 @@ std::optional<NativeEditSession> NativeEditSession::WriteCharacterMaterialRevisi
 }
 
 namespace {
-std::string IdentityProfileBytes(const fs::path& root,const nlohmann::json& link)
+void ReviewCatalogRead(NativeProjectFileAccess* gate,const fs::path& root,const std::string& name)
+{
+    if(!gate)return;
+    const auto relative=fs::u8path(name);
+    if(relative.empty()||relative.has_root_path()||std::ranges::any_of(relative,[](const auto& x){return x=="."||x==".."||x.empty();})||
+       std::ranges::any_of(name,[](unsigned char c){return c<32||c==127||std::string_view("\\:\"<>|?*").find(c)!=std::string_view::npos;}))
+        throw std::runtime_error("Reviewed hair catalog requires portable Project-local paths.");
+    gate->BeforeRead(root/relative);
+}
+std::string IdentityProfileBytes(const fs::path& root,const nlohmann::json& link,NativeProjectFileAccess* gate=nullptr)
 {
     const auto relative=fs::u8path(link.at("path").get<std::string>());
     if(relative.empty()||relative.has_root_path())throw std::runtime_error("Identity profile must be Project-relative.");
+    ReviewCatalogRead(gate,root,link.at("path").get<std::string>());
     const auto absolute=fs::canonical(root/relative);
     const auto local=absolute.lexically_relative(root);
     if(local.empty()||*local.begin()==".."||!fs::is_regular_file(absolute)||fs::file_size(absolute)>64U*1024U)
@@ -1927,6 +1937,7 @@ std::string IdentityProfileBytes(const fs::path& root,const nlohmann::json& link
     if(!in.read(bytes.data(),static_cast<std::streamsize>(bytes.size()))||in.peek()!=std::char_traits<char>::eof()||
         picosha2::hash256_hex_string(bytes.begin(),bytes.end())!=link.at("sha256").get<std::string>())
         throw std::runtime_error("Identity profile changed on disk. Reopen the Project.");
+    if(gate)gate->AfterRead(root/relative,bytes);
     return bytes;
 }
 }
@@ -1938,12 +1949,12 @@ struct HairCatalogEntry {
     std::string id,label,asset_manifest,asset_sha;
     HairJson material;
 };
-std::vector<HairCatalogEntry> ReadHairCatalog(const fs::path& root,const HairJson& document)
+std::vector<HairCatalogEntry> ReadHairCatalog(const fs::path& root,const HairJson& document,NativeProjectFileAccess* gate=nullptr)
 {
     if(!document.contains("editor_hair_modules"))return {};
     const auto& link=document.at("editor_hair_modules");
     if(!link.is_object()||link.size()!=2)throw std::runtime_error("Invalid signed hair catalog link.");
-    const auto data=HairJson::parse(IdentityProfileBytes(root,link));
+    const auto data=HairJson::parse(IdentityProfileBytes(root,link,gate));
     if(!data.is_object()||data.size()!=2||data.at("version")!=1||!data.at("variants").is_array()||
         data.at("variants").size()<2||data.at("variants").size()>16)
         throw std::runtime_error("Hair catalog requires version 1 and 2-16 authored variants.");
@@ -1966,11 +1977,27 @@ std::vector<HairCatalogEntry> ReadHairCatalog(const fs::path& root,const HairJso
             throw std::runtime_error("Invalid or duplicate hair module member.");
         // Verify the exact material profile now, even for inactive catalog
         // entries. The normal asset loader verifies selected GLB bytes.
-        (void)IdentityProfileBytes(root,e.material);
-        const auto manifest_path=root/fs::u8path(e.asset_manifest);if(fs::file_size(manifest_path)>64U*1024U)throw std::runtime_error("Hair module manifest exceeds 64 KiB.");
-        const auto manifest=HairJson::parse(ReadNativeSourceFile(manifest_path));
+        const auto profile_bytes=IdentityProfileBytes(root,e.material,gate);
+        if(gate){
+            const auto profile=HairJson::parse(profile_bytes);
+            const auto parent=(root/fs::u8path(e.material.at("path").get<std::string>())).parent_path();
+            for(const auto& material:profile.at("materials"))for(const auto* key:{"face_field","internal_ink_distance"})
+                if(material.contains(key))ReviewCatalogRead(gate,parent,material.at(key).at("png").get<std::string>());
+        }
+        const auto rel=fs::u8path(e.asset_manifest);ReviewCatalogRead(gate,root,e.asset_manifest);
+        const auto manifest_path=root/rel;if(fs::file_size(manifest_path)>64U*1024U)throw std::runtime_error("Hair module manifest exceeds 64 KiB.");
+        const auto bytes=ReadNativeSourceFile(manifest_path);
+        if(gate)gate->AfterRead(manifest_path,bytes);
+        const auto manifest=HairJson::parse(bytes);
         if(manifest.at("runtime").at("sha256")!=e.asset_sha)
             throw std::runtime_error("Hair module asset manifest digest does not match the catalog.");
+        if(gate){
+            if(manifest.at("asset").at("type")!="CharacterAsset"||manifest.at("license").at("id")!="Fate-Internal-Original"||
+               manifest.at("license").at("redistribution")!=false||
+               !manifest.at("semantic").at("tags").is_array()||!std::ranges::any_of(manifest.at("semantic").at("tags"),[](const auto& t){return t=="fate-original";}))
+                throw std::runtime_error("Reviewed hair catalog requires private owner-original CharacterAssets.");
+            ReviewCatalogRead(gate,manifest_path.parent_path(),manifest.at("runtime").at("entry").get<std::string>());
+        }
         entries.push_back(std::move(e));
     }
     return entries;
@@ -2475,6 +2502,24 @@ bool SameHairFamily(const SkinnedCharacter& a,const SkinnedCharacter& b,
     }
     return true;
 }
+HairJson HairIdentityShapes(const SkinnedCharacter& target,
+    const std::vector<NativeEditSession::CharacterIdentityControl>& controls)
+{
+        // Target mesh ordinals may change with distinct authored lock counts.
+        // Resolve unique control names on the verified same non-hair geometry.
+        std::map<std::string,std::uint32_t> catalog;
+        for(const auto& p:target.primitives)for(const auto& t:p.morph_targets)
+            if(t.name.starts_with("FATE_ID_")&&t.position&&t.default_weight==0.F){
+                const auto [it,ok]=catalog.emplace(t.name,p.mesh);
+                if(!ok&&it->second!=p.mesh)throw std::runtime_error("Ambiguous identity on alternate hair module.");}
+        if(catalog.size()!=controls.size())throw std::runtime_error("Hair module changes identity control catalog.");
+        auto shapes=HairJson::array();
+        for(const auto& c:controls){
+            const auto it=catalog.find(c.target);if(it==catalog.end())throw std::runtime_error("Hair module removes an identity control.");
+            if(c.weight!=0.F)shapes.push_back({{"mesh",it->second},{"target",c.target},{"weight",c.weight}});
+        }
+    return shapes;
+}
 }
 std::optional<std::vector<NativeEditSession::CharacterHairModuleOption>>
 NativeEditSession::CharacterHairModules(std::string& error) const
@@ -2490,6 +2535,51 @@ NativeEditSession::CharacterHairModules(std::string& error) const
             throw std::runtime_error("Current actor is not one exact signed hair catalog member.");
         error.clear();return result;
     }catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+std::optional<std::vector<NativeEditSession::HairCatalogReviewedMember>>
+NativeEditSession::CaptureReviewedHairCatalogMembers(NativeProjectFileAccess& gate,std::string& error)const
+{
+    try {
+        if(!source_||!project_.character)throw std::runtime_error("Open a saved original hair catalog Project.");
+        const auto saved=HairJson::parse(source_->project_bytes);
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto entries=ReadHairCatalog(root,saved,&gate);
+        const auto& actor=saved.at("character");
+        const auto is_active=[&](const HairCatalogEntry& e){
+            return e.asset_sha==project_.character_runtime_sha256&&actor.at("asset_manifest")==e.asset_manifest&&actor.at("material_profile")==e.material;
+        };
+        if(entries.empty()||std::ranges::count_if(entries,is_active)!=1)
+            throw std::runtime_error("Current actor is not one exact signed hair catalog member.");
+        const auto controls=CharacterIdentityControls(error);if(!controls)return std::nullopt;
+        auto proposed=saved;proposed.at("character").erase("identity_profile");
+        const auto path=source_->project_path.u8string();
+        NativeProjectSource neutral_source;
+        auto neutral=ValidateNativeProjectDescriptor(reinterpret_cast<const char*>(path.c_str()),proposed.dump(2)+'\n',error,neutral_source,&gate);
+        if(!neutral||!neutral->character)return std::nullopt;
+        if(neutral->character_runtime_sha256!=project_.character_runtime_sha256||
+           neutral_source.recipe_bytes!=source_->recipe_bytes||neutral->scene_runtime_sha256!=project_.scene_runtime_sha256)
+            throw std::runtime_error("Hair catalog neutral source changed.");
+        const auto am=HairJson::parse(IdentityProfileBytes(root,actor.at("material_profile"),&gate));
+        std::vector<HairCatalogReviewedMember> result;
+        for(const auto& e:entries){
+            // The runtime loader validates the actual inactive GLB and all
+            // loaded material/scene dependencies, not just declared digests.
+            proposed.at("character")["asset_manifest"]=e.asset_manifest;
+            proposed.at("character")["material_profile"]=e.material;
+            NativeProjectSource target_source;
+            auto target=ValidateNativeProjectDescriptor(reinterpret_cast<const char*>(path.c_str()),proposed.dump(2)+'\n',error,target_source,&gate);
+            if(!target||!target->character)return std::nullopt;
+            if(target_source.recipe_bytes!=source_->recipe_bytes||target->character_runtime_sha256!=e.asset_sha||
+               target->character_material_sha256!=e.material.at("sha256").get<std::string>()||
+               target->scene_runtime_sha256!=neutral->scene_runtime_sha256)
+                throw std::runtime_error("Hair catalog member identity or scene changed.");
+            const auto bm=HairJson::parse(IdentityProfileBytes(root,e.material,&gate));
+            if(!SameHairFamily(*neutral->character,*target->character,am,bm,error))return std::nullopt;
+            (void)HairIdentityShapes(*target->character,*controls);
+            result.push_back({e.id,e.asset_sha,e.material.at("sha256").get<std::string>(),is_active(e)});
+        }
+        error.clear();return result;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }
 std::optional<std::vector<NativeEditSession::CharacterOriginalBaseFamilyOption>>
 NativeEditSession::CharacterOriginalBaseFamilies(std::string& error) const
@@ -2659,19 +2749,7 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureOriginalCatalogMemb
             if(active_physical.physical!=selected_height->physical&&!VerifyOriginalHeightPhysical(root,active_physical,*target,error))return std::nullopt;
         }
         else if(!SameHairFamily(*neutral->character,*target->character,am,bm,error,family.has_value(),body_direction,face_change,stature))return std::nullopt;
-        // Target mesh ordinals may change with distinct authored lock counts.
-        // Resolve unique control names on the verified same non-hair geometry.
-        std::map<std::string,std::uint32_t> catalog;
-        for(const auto& p:target->character->primitives)for(const auto& t:p.morph_targets)
-            if(t.name.starts_with("FATE_ID_")&&t.position&&t.default_weight==0.F){
-                const auto [it,ok]=catalog.emplace(t.name,p.mesh);
-                if(!ok&&it->second!=p.mesh)throw std::runtime_error("Ambiguous identity on alternate hair module.");}
-        if(catalog.size()!=controls->size())throw std::runtime_error("Hair module changes identity control catalog.");
-        auto shapes=HairJson::array();
-        for(const auto& c:*controls){
-            const auto it=catalog.find(c.target);if(it==catalog.end())throw std::runtime_error("Hair module removes an identity control.");
-            if(c.weight!=0.F)shapes.push_back({{"mesh",it->second},{"target",c.target},{"weight",c.weight}});
-        }
+        auto shapes=HairIdentityShapes(*target->character,*controls);
         std::string next_hash;fs::path destination;std::unique_ptr<DescriptorWriteSlot> revision;
         struct Rollback{fs::path p;bool remove=false;~Rollback(){if(remove){std::error_code ec;fs::remove(p,ec);}}} generated;
         if(!shapes.empty()){
