@@ -28,7 +28,10 @@ public:
         BoundedCpuGradeOnly1xWorldAndActorShadows,
         // Distinct Base-only tagged physical inspection: decoded authored
         // face layers/ranks retained, no camera correction/morph or shadows.
-        BoundedCpuTaggedGradeOnly1xNoShadows
+        BoundedCpuTaggedGradeOnly1xNoShadows,
+        // Explicit combined Base-only tagged physical + world/all actor cast,
+        // still unsigned 1x diagnostic, not full Fidelity or product.
+        BoundedCpuTaggedGradeOnly1xWorldAndActorShadows
     };
     struct Omission {
         std::string selected_id,preset_sha256,ramp_sha256;

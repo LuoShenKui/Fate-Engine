@@ -314,12 +314,28 @@ public:
         unsigned owner_slot{};
         bool reveal{};
     };
+    struct OwnedBoundedTaggedShadowWitness {
+        bool static_shadow_active{},static_shadow_rebuilt{},actor_cast_active{};
+        std::uint64_t static_shadow_build_count{};
+        std::uint16_t static_shadow_depth=bgfx::kInvalidHandle;
+        std::optional<OwnedBoundedShadowFit> static_fit;
+        std::optional<std::array<float,6>> static_shadow_bounds;
+        std::vector<bool> actor_cast_rebuilt;
+        std::vector<std::uint64_t> actor_cast_build_count;
+        std::vector<std::uint16_t> actor_cast_depth;
+        std::vector<OwnedBoundedShadowFit> actor_cast_fit;
+    };
     struct OwnedBoundedTaggedPhysicalViewportReceipt : OwnedBoundedTaggedViewportReceipt {
         std::shared_ptr<const OwnedBoundedPhysicalEvidence> physical;
         NativeReviewedInspectionBinding::Ptr reviewed_binding;
         NativeReviewedInspectionBinding::Prepared reviewed_inspection;
         std::vector<std::array<float,3>> reviewed_owner_exposure;
+        // Only the explicit combined Base policy supplies actual shadow
+        // evidence. Historical map IDs never grant a future sampling borrow.
+        std::optional<OwnedBoundedTaggedShadowWitness> shadows;
     };
+    bool InitializeOwnedBoundedTaggedPhysicalShadowViewport(std::shared_ptr<const NativeCpuScenePresentation>,
+        std::uint32_t completed_frame,std::string& error);
     bool InitializeOwnedBoundedTaggedPhysicalViewport(std::shared_ptr<const NativeCpuScenePresentation>,
         std::uint32_t completed_frame,std::string& error);
     bool PublishOwnedBoundedTaggedPhysicalScene(std::shared_ptr<const NativeCpuScenePresentation>,
@@ -583,7 +599,7 @@ private:
     void ResetOwnedTrioViews();
     bool AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt);
     std::optional<OwnedBoundedTaggedViewportReceipt> QueueOwnedBoundedTaggedViewport(
-        std::uint16_t width,std::uint16_t height,std::string& error);
+        std::uint16_t width,std::uint16_t height,std::string& error,OwnedBoundedTaggedShadowWitness* shadows=nullptr);
 
     std::optional<std::vector<OwnedTrioResourceWitness>> InspectOwnedBoundedResourcesImpl()const;
     bgfx::TextureHandle SubmitViewportRoute(SceneViewportTarget& target,std::uint32_t width,std::uint32_t height,

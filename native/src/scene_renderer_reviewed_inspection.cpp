@@ -9,7 +9,8 @@ bool SceneRenderer::InitializeOwnedTrioReviewedInspectionViewport(
 {
     if(policy==NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xNoShadows||
         policy==NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xWorldAndActorShadows||
-        policy==NativeReviewedInspectionBinding::Policy::BoundedCpuTaggedGradeOnly1xNoShadows){error="Bounded CPU owner requires distinct bounded viewport entry.";return false;}
+        policy==NativeReviewedInspectionBinding::Policy::BoundedCpuTaggedGradeOnly1xNoShadows||
+        policy==NativeReviewedInspectionBinding::Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows){error="Bounded CPU owner requires distinct bounded viewport entry.";return false;}
     if(scene_registration_||owned_trio_mode_){error="Reviewed inspection requires a fresh renderer.";return false;}
     try{
         auto binding=NativeReviewedInspectionBinding::Bind(snapshot,policy,error);
@@ -186,6 +187,32 @@ bool SceneRenderer::InitializeOwnedBoundedTaggedPhysicalViewport(
         return BindOwnedTrioPhysicalActorsImpl(snapshot->actors,error);
     }catch(const std::exception& e){owned_trio_physical_poisoned_=true;error=e.what();return false;}
 }
+bool SceneRenderer::InitializeOwnedBoundedTaggedPhysicalShadowViewport(
+    std::shared_ptr<const NativeCpuScenePresentation> snapshot,std::uint32_t completed_frame,std::string& error)
+{
+    if(scene_registration_||owned_trio_mode_){error="Combined physical tagged shadow route requires a fresh renderer.";return false;}
+    try{
+        using Policy=NativeReviewedInspectionBinding::Policy;
+        auto binding=NativeReviewedInspectionBinding::Bind(snapshot,Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows,error);
+        if(!binding)return false;
+        const auto count=binding->BoundedSlotIds().size();const auto* caps=bgfx::getCaps();
+        if(count<1||count>4||binding->UsesExactSignedProfile()||!snapshot->world->doors.empty()||!snapshot->world->triggers.empty()||
+            !caps||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||caps->limits.maxTextureSize<2048||
+            caps->limits.maxTextureSamplers<fate::npr::OwnedBoundedTaggedCastSamplerCount(count)||
+            !fate::npr::BuildOwnedBoundedTaggedCastPassOrder(caps->limits.maxViews,count).valid){
+            error="Combined actual physical tagged shadow scope/backend capacity unavailable.";return false;}
+        if(!InitializeOwnedTrioPhysicalViewport(snapshot->verified_owner->Geometry(),completed_frame)){
+            error="Combined actual verified geometry initialization failed.";return false;}
+        owned_bounded_count_=static_cast<unsigned>(count);owned_bounded_tagged_mode_=owned_bounded_tagged_physical_mode_=true;
+        owned_bounded_shadow_mode_=true;owned_trio_reviewed_binding_=std::move(binding);
+        if(!BindOwnedTrioPhysicalActorsImpl(snapshot->actors,error))return false;
+        if(!EnsureStaticSceneShadowResources()||!scene_shadow_bounds_||scene_shadow_target_.Width()!=2048||
+            scene_shadow_target_.Height()!=2048||!EnsureOwnedCasterResources(owned_bounded_count_)){
+            owned_trio_physical_poisoned_=true;error="Combined actual world/local caster resources unavailable.";return false;}
+        owned_trio_static_shadow_mode_=owned_trio_cast_mode_=true;
+        return true;
+    }catch(const std::exception& e){owned_trio_physical_poisoned_=true;error=e.what();return false;}
+}
 bool SceneRenderer::PublishOwnedBoundedTaggedPhysicalScene(std::shared_ptr<const NativeCpuScenePresentation> snapshot,
     NativeOwnedGradeSelection channel,std::string_view mood,std::span<const OwnedBoundedTaggedReveal> reveals,std::string& error)
 {
@@ -208,7 +235,11 @@ bool SceneRenderer::PublishOwnedBoundedTaggedPhysicalScene(std::shared_ptr<const
         const auto prior=owned_tagged_physical_front_?owned_tagged_physical_front_->reviewed_inspection:NativeReviewedInspectionBinding::Prepared{};
         auto candidate=owned_trio_reviewed_binding_->Prepare(std::move(snapshot),channel,mood,prior,error);
         if(!candidate)return reject(error);
-        if(!candidate->Doors().empty()||!candidate->Grade()->Source()->Technical1xNoShadowCompatible())
+        if(!candidate->Doors().empty()||
+            (owned_bounded_shadow_mode_?(!candidate->Grade()->Source()->Technical1xWorldAndActorShadowCompatible()||
+                !candidate->Grade()->SceneGrade().shadows||candidate->Grade()->SceneGrade().shadows->strength<=0.F||
+                !candidate->Grade()->SceneGrade().shadows->actor_cast):
+                !candidate->Grade()->Source()->Technical1xNoShadowCompatible()))
             return reject("Physical bounded tagged prepared world or grade unsupported.");
         // Exact full held physical pose/cloth/face and directed peer contact
         // evidence published by the same existing reviewed physical path.

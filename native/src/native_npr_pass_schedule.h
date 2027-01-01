@@ -192,6 +192,48 @@ constexpr OwnedBoundedTaggedPassOrder BuildOwnedBoundedTaggedPassOrder(unsigned 
 static_assert(!BuildOwnedBoundedTaggedPassOrder(32,4).valid&&
     Before(BuildOwnedBoundedTaggedPassOrder(33,4),32,viewport_color)&&
     Before(BuildOwnedBoundedTaggedPassOrder(33,4),viewport_color,viewport_resolve));
+// Exclusive combined bounded physical tagged+caster route. Fourth caster
+// retains view32, fourth camera hard-depth owns distinct view33. Existing
+// single-feature permutations remain unchanged, including their view32.
+inline constexpr std::array<NativeViewId,4> owned_bounded_tagged_cast_depth{viewport_depth,25,26,33};
+inline constexpr unsigned owned_bounded_tagged_cast_view_limit=34;
+struct OwnedBoundedTaggedCastPassOrder {
+    std::array<NativeViewId,owned_bounded_tagged_cast_view_limit> ids{};
+    std::uint16_t count{};
+    bool valid{};
+};
+constexpr OwnedBoundedTaggedCastPassOrder BuildOwnedBoundedTaggedCastPassOrder(unsigned max_views,unsigned owners)
+{
+    OwnedBoundedTaggedCastPassOrder out;
+    if(owners<1||owners>4||(owners==4&&max_views<owned_bounded_tagged_cast_view_limit))return out;
+    const auto prior=BuildOwnedBoundedCastPassOrder(max_views,owners);
+    if(!prior.valid)return out;
+    for(unsigned i=0;i<prior.count;++i){
+        const auto id=prior.ids[i];
+        if(id==viewport_color&&owners==4)out.ids[out.count++]=owned_bounded_tagged_cast_depth[3];
+        out.ids[out.count++]=id;
+    }
+    out.valid=out.count==(owners==4?owned_bounded_tagged_cast_view_limit:native_view_limit);return out;
+}
+constexpr bool Before(const OwnedBoundedTaggedCastPassOrder& order,NativeViewId producer,NativeViewId consumer)
+{
+    if(!order.valid)return false;
+    unsigned a=order.count,b=order.count;
+    for(unsigned i=0;i<order.count;++i){
+        if(order.ids[i]==producer)a=i;
+        if(order.ids[i]==consumer)b=i;
+    }
+    return a<b&&b<order.count;
+}
+constexpr unsigned OwnedBoundedTaggedCastSamplerCount(unsigned owners)
+{
+    const auto cast=OwnedBoundedCastSamplerCount(owners);
+    return cast?(cast>5U?cast:5U):0U;
+}
+static_assert(!BuildOwnedBoundedTaggedCastPassOrder(33,4).valid&&
+    Before(BuildOwnedBoundedTaggedCastPassOrder(34,4),32,33)&&
+    Before(BuildOwnedBoundedTaggedCastPassOrder(34,4),33,viewport_color)&&
+    Before(BuildOwnedBoundedTaggedCastPassOrder(34,4),viewport_color,viewport_resolve));
 // Strict owned 2x route. View28 was unused by the existing owned
 // viewport; move it before the existing caller copy/UI consumers.
 inline constexpr NativeViewId owned_trio_resolve=28;
