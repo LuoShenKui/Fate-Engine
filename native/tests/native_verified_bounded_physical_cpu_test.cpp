@@ -130,7 +130,8 @@ int main(int argc,char** argv){
    const auto trio=OpenReviewedPhysicalSceneV2(argv[1],argv[2],error);Need(trio&&!Session::OpenBoundedDoorless(trio,error)&&!JPH::Factory::sInstance,"old trio immutable owner cannot enter bounded session");
    auto legacy=Session::Open(trio,error);if(!legacy)throw std::runtime_error(error);
    const auto tick=legacy->Advance(PhysicsWorld::fixed_step,0,0,false,error);
-   Need(tick.ok&&tick.completed.size()==1&&!NativeReviewedInspectionBinding::Bind(tick.completed[0].scene,NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xNoShadows,error),"actual old signed trio cannot bind bounded policy");
+   Need(tick.ok&&tick.completed.size()==1&&!NativeReviewedInspectionBinding::Bind(tick.completed[0].scene,NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xNoShadows,error)&&
+        !NativeReviewedInspectionBinding::Bind(tick.completed[0].scene,NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xWorldAndActorShadows,error),"actual old signed trio cannot bind bounded policy");
    return 0;
   }
   if(mode=="--reject-old-cardinality"){

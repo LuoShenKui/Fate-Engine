@@ -2152,6 +2152,11 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_bounded_viewport_test>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --bounded-physical-viewport)
         set_tests_properties(fate_native_vulkan_reviewed_bounded_viewport PROPERTIES TIMEOUT 900 LABELS graphics RUN_SERIAL TRUE)
+        add_test(NAME fate_native_vulkan_reviewed_bounded_shadow_viewport
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_bounded_viewport_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --bounded-physical-shadow-viewport)
+        set_tests_properties(fate_native_vulkan_reviewed_bounded_shadow_viewport PROPERTIES TIMEOUT 1200 LABELS graphics RUN_SERIAL TRUE)
         add_test(NAME fate_native_vulkan_reviewed_inspection_viewport
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_inspection_viewport_test>"
