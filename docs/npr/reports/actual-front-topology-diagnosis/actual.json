@@ -1,0 +1,454 @@
+{
+  "art_accepted": false,
+  "kind": "fate.actual-frontal-comparison.topology-diagnostic.v1",
+  "roles": {
+    "fate_body": {
+      "boundary_components": [],
+      "connected_components": 1,
+      "index_degenerate_triangles": 0,
+      "max_positional_weld_delta_m": 0.0,
+      "nonmanifold_edges": 0,
+      "triangles": 4964,
+      "welded_positions": 2484
+    },
+    "fate_eye_L": {
+      "boundary_components": [
+        {
+          "bbox_extent_mm": [
+            59.0,
+            28.16045,
+            19.26535
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.537797,
+            1.565958
+          ],
+          "vertices": 26
+        }
+      ],
+      "connected_components": 1,
+      "index_degenerate_triangles": 0,
+      "max_positional_weld_delta_m": 0.0,
+      "nonmanifold_edges": 0,
+      "triangles": 130,
+      "welded_positions": 79
+    },
+    "fate_head": {
+      "boundary_components": [
+        {
+          "bbox_extent_mm": [
+            59.0,
+            28.16045,
+            19.26535
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.537797,
+            1.565958
+          ],
+          "vertices": 26
+        },
+        {
+          "bbox_extent_mm": [
+            59.0,
+            28.16045,
+            19.26535
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.537797,
+            1.565958
+          ],
+          "vertices": 26
+        }
+      ],
+      "connected_components": 1,
+      "index_degenerate_triangles": 0,
+      "max_positional_weld_delta_m": 0.0,
+      "nonmanifold_edges": 0,
+      "triangles": 4952,
+      "welded_positions": 2502
+    },
+    "fate_lower_lid_L": {
+      "boundary_components": [
+        {
+          "bbox_extent_mm": [
+            59.0,
+            15.77795,
+            19.26535
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.537797,
+            1.553575
+          ],
+          "vertices": 88
+        }
+      ],
+      "connected_components": 1,
+      "index_degenerate_triangles": 0,
+      "max_positional_weld_delta_m": 0.0,
+      "nonmanifold_edges": 0,
+      "triangles": 258,
+      "welded_positions": 174
+    },
+    "fate_mouth_line": {
+      "boundary_components": [
+        {
+          "bbox_extent_mm": [
+            38.2102,
+            4.161,
+            2.49153
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.484775,
+            1.488936
+          ],
+          "vertices": 50
+        }
+      ],
+      "connected_components": 1,
+      "index_degenerate_triangles": 0,
+      "max_positional_weld_delta_m": 0.0,
+      "nonmanifold_edges": 0,
+      "triangles": 48,
+      "welded_positions": 50
+    },
+    "fate_neck": {
+      "boundary_components": [
+        {
+          "bbox_extent_mm": [
+            66.0,
+            0.0,
+            60.0
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.352,
+            1.352
+          ],
+          "vertices": 32
+        },
+        {
+          "bbox_extent_mm": [
+            78.0,
+            0.0,
+            70.0
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.452,
+            1.452
+          ],
+          "vertices": 32
+        }
+      ],
+      "connected_components": 1,
+      "index_degenerate_triangles": 0,
+      "max_positional_weld_delta_m": 0.0,
+      "nonmanifold_edges": 0,
+      "triangles": 192,
+      "welded_positions": 128
+    },
+    "fate_nose_line": {
+      "boundary_components": [
+        {
+          "bbox_extent_mm": [
+            13.17856,
+            2.68126,
+            3.22058
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.513144,
+            1.515825
+          ],
+          "vertices": 26
+        }
+      ],
+      "connected_components": 1,
+      "index_degenerate_triangles": 0,
+      "max_positional_weld_delta_m": 0.0,
+      "nonmanifold_edges": 0,
+      "triangles": 24,
+      "welded_positions": 26
+    },
+    "fate_upper_lid_L": {
+      "boundary_components": [
+        {
+          "bbox_extent_mm": [
+            59.0,
+            17.78257,
+            19.26535
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.548175,
+            1.565958
+          ],
+          "vertices": 88
+        }
+      ],
+      "connected_components": 1,
+      "index_degenerate_triangles": 0,
+      "max_positional_weld_delta_m": 0.0,
+      "nonmanifold_edges": 0,
+      "triangles": 258,
+      "welded_positions": 174
+    },
+    "shino_body_skin": {
+      "boundary_components": [
+        {
+          "bbox_extent_mm": [
+            1.21546,
+            4.15123,
+            18.30774
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.300932,
+            1.305083
+          ],
+          "vertices": 4
+        },
+        {
+          "bbox_extent_mm": [
+            68.54913,
+            2.66576,
+            15.26292
+          ],
+          "degrees": [
+            2,
+            4
+          ],
+          "vertical_range_m": [
+            1.423428,
+            1.426094
+          ],
+          "vertices": 7
+        },
+        {
+          "bbox_extent_mm": [
+            185.51116,
+            225.62981,
+            64.93009
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.390768,
+            1.616398
+          ],
+          "vertices": 38
+        }
+      ],
+      "connected_components": 11,
+      "index_degenerate_triangles": 0,
+      "max_positional_weld_delta_m": 4.76837158203125e-07,
+      "nonmanifold_edges": 0,
+      "triangles": 7732,
+      "welded_positions": 3909
+    },
+    "shino_face_skin": {
+      "boundary_components": [
+        {
+          "bbox_extent_mm": [
+            36.8262,
+            26.88885,
+            15.60902
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.461783,
+            1.488672
+          ],
+          "vertices": 24
+        },
+        {
+          "bbox_extent_mm": [
+            36.82622,
+            26.88932,
+            15.609
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.461783,
+            1.488672
+          ],
+          "vertices": 24
+        },
+        {
+          "bbox_extent_mm": [
+            21.38731,
+            0.73731,
+            1.09526
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.41546,
+            1.416198
+          ],
+          "vertices": 32
+        },
+        {
+          "bbox_extent_mm": [
+            185.51116,
+            225.62981,
+            64.93009
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.390769,
+            1.616399
+          ],
+          "vertices": 38
+        }
+      ],
+      "connected_components": 1,
+      "index_degenerate_triangles": 0,
+      "max_positional_weld_delta_m": 0.0,
+      "nonmanifold_edges": 0,
+      "triangles": 1342,
+      "welded_positions": 728
+    },
+    "shino_mouth_inside": {
+      "boundary_components": [
+        {
+          "bbox_extent_mm": [
+            44.12744,
+            9.93311,
+            26.45981
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.406057,
+            1.415991
+          ],
+          "vertices": 20
+        },
+        {
+          "bbox_extent_mm": [
+            28.27883,
+            6.35922,
+            1.43119
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.418735,
+            1.425094
+          ],
+          "vertices": 20
+        },
+        {
+          "bbox_extent_mm": [
+            44.12744,
+            8.70216,
+            26.92158
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.424385,
+            1.433087
+          ],
+          "vertices": 20
+        },
+        {
+          "bbox_extent_mm": [
+            21.38731,
+            0.73731,
+            1.09526
+          ],
+          "degrees": [
+            2
+          ],
+          "vertical_range_m": [
+            1.41546,
+            1.416198
+          ],
+          "vertices": 32
+        }
+      ],
+      "connected_components": 4,
+      "index_degenerate_triangles": 0,
+      "max_positional_weld_delta_m": 0.0,
+      "nonmanifold_edges": 0,
+      "triangles": 496,
+      "welded_positions": 298
+    }
+  },
+  "scope": "actual pinned runtime POSITION+indices, diagnostic 1um grid weld, mutual-nearest 1um seam; no skinning or authored quad-loop inference",
+  "seams": {
+    "fate_head_eye_L": {
+      "matching_distinct_boundary_vertices": 26,
+      "matching_opposite_edges": 0,
+      "max_matched_gap_m": 0.0
+    },
+    "fate_head_neck": {
+      "matching_distinct_boundary_vertices": 0,
+      "matching_opposite_edges": 0,
+      "max_matched_gap_m": null
+    },
+    "fate_head_upper_lid_L": {
+      "matching_distinct_boundary_vertices": 0,
+      "matching_opposite_edges": 0,
+      "max_matched_gap_m": null
+    },
+    "fate_neck_body": {
+      "matching_distinct_boundary_vertices": 0,
+      "matching_opposite_edges": 0,
+      "max_matched_gap_m": null
+    },
+    "shino_face_body": {
+      "matching_distinct_boundary_vertices": 38,
+      "matching_opposite_edges": 38,
+      "max_matched_gap_m": 5.960580891724044e-07
+    },
+    "shino_face_mouth_inside": {
+      "matching_distinct_boundary_vertices": 32,
+      "matching_opposite_edges": 32,
+      "max_matched_gap_m": 0.0
+    }
+  },
+  "source_bytes_unchanged": true,
+  "source_sha256": {
+    "fate": "f00f14308bc02bf7640dcd1cba3369457b0bbb964d5d88312bd5d15d785422f1",
+    "shino": "4a7c5f7749188d7f20dcdab8c671cb531f776a68ba00e0e9e464658530dea2c2"
+  }
+}
