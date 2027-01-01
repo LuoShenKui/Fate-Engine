@@ -438,6 +438,28 @@ public:
     std::uint64_t StaticShadowBuildCount() const {return static_shadow_builds_;}
     std::uint64_t ActorShadowBuildCount() const {return actor_shadow_builds_;}
     std::uint64_t PeerShadowBuildCount() const {return peer_shadow_builds_;}
+    // Read-only actual legacy single-caster fit witness. Does not expose
+    // sampled texture handles or confer any rendering/source authority.
+    struct LegacyShadowMapFit {
+        std::array<float,16> transform{};
+        float bias{};
+        std::uint16_t width{},height{};
+        bgfx::TextureFormat::Enum depth_format{};
+        std::uint64_t build_count{};
+        bool operator==(const LegacyShadowMapFit&)const=default;
+    };
+    struct LegacyShadowFitWitness {
+        LegacyShadowMapFit static_map;
+        std::array<float,6> static_bounds{};
+        std::array<float,3> light{};
+        std::optional<LegacyShadowMapFit> actor_map;
+        std::optional<std::array<float,6>> actor_bounds;
+        std::optional<std::array<float,3>> actor_root;
+        std::optional<float> actor_yaw;
+        std::optional<std::uint64_t> actor_pose_revision;
+        bool operator==(const LegacyShadowFitWitness&)const=default;
+    };
+    std::optional<LegacyShadowFitWitness> InspectLegacyShadowFit()const;
     bool AnimePixelsVerified() const;
     void SetOutlineEnabled(bool enabled);
     bool OutlinePixelsVerified(bool visible) const;

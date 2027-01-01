@@ -3210,6 +3210,23 @@ NativeVerifiedPhysicalScene::NativeVerifiedPhysicalScene(NativeProject&& project
      reviewed_sha_(std::move(reviewed_sha)),audit_receipt_(std::move(receipt)){}
 NativeVerifiedPhysicalScene::~NativeVerifiedPhysicalScene()=default;
 const SceneGeometry& NativeVerifiedPhysicalScene::Geometry() const noexcept{return project_->geometry;}
+std::optional<NativeVerifiedPhysicalScene::StaticCasterRangeWitness>
+NativeVerifiedPhysicalScene::StaticCasterRange(std::string_view id)const noexcept
+{
+    const auto& p=*project_;
+    if(id.empty()||p.static_instances.size()!=p.static_triangle_starts.size())return {};
+    std::optional<std::size_t> match;
+    for(std::size_t i=0;i<p.static_instances.size();++i){
+        if(p.static_instances[i].id!=id)continue;
+        if(match||!p.static_instances[i].casts_scene_shadow)return {};
+        match=i;
+    }
+    if(!match)return {};
+    const auto first=p.static_triangle_starts[*match];
+    const auto end=*match+1<p.static_triangle_starts.size()?p.static_triangle_starts[*match+1]:p.geometry.triangles.size();
+    if(first>=end||end>p.geometry.triangles.size()||first%3||end%3)return {};
+    return StaticCasterRangeWitness{first,end};
+}
 const NativeFidelityProfile& NativeVerifiedPhysicalScene::SelectedFidelity() const noexcept{return *project_->SelectedFidelity();}
 bool NativeVerifiedPhysicalScene::SelectedFidelityRequestsShadows() const
 {return SelectedFidelity().EffectiveSceneShadows().has_value();}

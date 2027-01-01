@@ -2906,6 +2906,37 @@ void SceneRenderer::QueueStaticSceneShadow(const StaticSceneShadowPlan& plan)
     }
     ++static_shadow_builds_;
 }
+std::optional<SceneRenderer::LegacyShadowFitWitness> SceneRenderer::InspectLegacyShadowFit()const
+{
+    if(owned_trio_mode_||trio_diagnostic_||additional_actor_||peer_shadow_active_||
+        !scene_shadow_active_||!scene_shadow_style_||!scene_shadow_bounds_||
+        scene_shadow_cached_direction_!=light_direction_||!static_shadow_builds_)return {};
+    const auto finite=[](const auto& values){
+        return std::ranges::all_of(values,[](float value){return std::isfinite(value);});
+    };
+    const auto map=[&](const SceneViewportTarget& target,const std::array<float,16>& transform,
+        float bias,std::uint64_t builds)->std::optional<LegacyShadowMapFit>{
+        if(!target.Width()||!target.Height()||target.Samples()!=1||
+            !bgfx::isValid(target.SampledDepth())||!finite(transform)||!std::isfinite(bias)||!builds)return {};
+        return LegacyShadowMapFit{transform,bias,target.Width(),target.Height(),target.DepthFormat(),builds};
+    };
+    const auto stat=map(scene_shadow_target_,scene_shadow_transform_,scene_shadow_bias_,static_shadow_builds_);
+    if(!stat||!finite(*scene_shadow_bounds_)||!finite(light_direction_))return {};
+    LegacyShadowFitWitness witness;
+    witness.static_map=*stat;witness.static_bounds=*scene_shadow_bounds_;witness.light=light_direction_;
+    if(actor_shadow_active_){
+        if(!scene_shadow_style_->actor_cast||!draw_character_||!actor_shadow_cached_||
+            actor_shadow_cached_->peer||actor_shadow_cached_->light!=light_direction_||
+            actor_shadow_cached_->root!=character_position_||actor_shadow_cached_->yaw!=character_yaw_||
+            actor_shadow_cached_->pose!=character_.PoseRevision()||!character_.CastBounds())return {};
+        const auto fit=map(actor_shadow_target_,actor_shadow_transform_,actor_shadow_bias_,actor_shadow_builds_);
+        if(!fit||!finite(*character_.CastBounds())||!finite(character_position_)||!std::isfinite(character_yaw_))return {};
+        witness.actor_map=*fit;witness.actor_bounds=*character_.CastBounds();witness.actor_root=character_position_;
+        witness.actor_yaw=character_yaw_;witness.actor_pose_revision=character_.PoseRevision();
+    }else if(scene_shadow_style_->actor_cast&&draw_character_)return {};
+    return witness;
+}
+
 void SceneRenderer::SubmitStaticSceneShadow()
 {
     scene_shadow_active_=false;

@@ -85,7 +85,7 @@ def stage_basic_door(repo,root,original,original_recipe,doc,project,interactive=
     dump(project,variant)
     return recipe,lock,raw_recipe,raw_lock,door,variant
 
-def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False):
+def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -128,7 +128,7 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
             player_env=os.environ.copy()
             for key in ("DISPLAY","WAYLAND_DISPLAY","SDL_VIDEODRIVER"):player_env.pop(key,None)
         def player_args(project,expected,mode):
-            args=[str(exe),"--smoke-reviewed-play-headless-exact-classic" if player_exact else "--smoke-reviewed-play-headless-2x-world-actor-shadows" if player_cast else "--smoke-reviewed-play-headless-2x-static-world-shadow" if player_static else "--smoke-reviewed-play-headless-2x" if player_2x else "--smoke-reviewed-play-headless" if player_headless else "--smoke-reviewed-play",str(project),expected,mode]
+            args=[str(exe),"--smoke-reviewed-play-headless-exact-classic-mask-diagnostic" if player_mask else "--smoke-reviewed-play-headless-exact-classic" if player_exact else "--smoke-reviewed-play-headless-2x-world-actor-shadows" if player_cast else "--smoke-reviewed-play-headless-2x-static-world-shadow" if player_static else "--smoke-reviewed-play-headless-2x" if player_2x else "--smoke-reviewed-play-headless" if player_headless else "--smoke-reviewed-play",str(project),expected,mode]
             if mode=="interactive-basic-door":args.append("interactive-door")
             return args
         def player_negative(args,text):
@@ -180,7 +180,13 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
             assert inventory(root)==baseline and inventory(source.parent)==original_inventory,"session unexpectedly wrote source"
             print(actual.stdout,end="");print(actual.stderr,end="",file=sys.stderr)
             assert actual.returncode==0,(actual.returncode,actual.stderr)
-            if player_host:
+            if player_mask:
+                assert actual.stdout.count("ReviewedPlayer2xResolve tick=")==2
+                assert actual.stdout.count("ReviewedPlayerCastUnion tick=")==2
+                assert actual.stdout.count("ReviewedPlayerMask restored ")==4
+                assert actual.stdout.count("ReviewedPlayerMask original replay exact ")==2
+                assert "ReviewedPlayerMask diagnostic only; strict signed direct failure remains" in actual.stdout
+            elif player_host:
                 if player_headless:
                     assert "ReviewedPlayer actual offscreen Vulkan committed frames=" in actual.stdout
                     assert actual.stdout.count("ReviewedPlayerOffscreen tick=")==(27 if player_exact else 6 if player_cast else 8 if player_static else 4 if player_2x else 3) and "ReviewedPlayerOffscreen moved_rgb_pixels=" in actual.stdout
@@ -203,7 +209,7 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
 
             print(json.dumps({"profile":"humanoid-routed-physical","project_sha256":selected_sha,
                 "source_project_sha256":PIN,"copy_bytes":copied_bytes,"source_unchanged":True,
-                "basic_door_initial_state_only":basic_door,"interactive_basic_door":interactive,"actual_cpu_session":True,"render_admitted":False,**({"interactive_diagnostic_viewport":True} if interactive_viewport else {}),**({"reviewed_player_window":True} if player_window else {}),**({"reviewed_player_headless":True} if player_headless else {}),**({"reviewed_player_2x_no_shadow":True} if player_2x and not player_static else {}),**({"reviewed_player_2x_static_world_shadow":True} if player_static and not player_cast else {}),**({"reviewed_player_2x_world_actor_shadows":True} if player_cast and not player_exact else {}),**({"reviewed_player_exact_selected_classic":True} if player_exact else {})},sort_keys=True))
+                "basic_door_initial_state_only":basic_door,"interactive_basic_door":interactive,"actual_cpu_session":True,"render_admitted":False,**({"interactive_diagnostic_viewport":True} if interactive_viewport else {}),**({"reviewed_player_window":True} if player_window else {}),**({"reviewed_player_headless":True} if player_headless else {}),**({"reviewed_player_2x_no_shadow":True} if player_2x and not player_static else {}),**({"reviewed_player_2x_static_world_shadow":True} if player_static and not player_cast else {}),**({"reviewed_player_2x_world_actor_shadows":True} if player_cast and not player_exact else {}),**({"reviewed_player_exact_selected_classic":True} if player_exact and not player_mask else {}),**({"reviewed_player_mask_diagnostic_only":True} if player_mask else {})},sort_keys=True))
             return
         receipt=run(exe,"audit",project,reviewed)
         assert receipt["profile"]=="humanoid-routed-physical" and receipt["project_sha256"]==reviewed
@@ -351,14 +357,15 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
 if __name__=="__main__":
     argv=sys.argv[1:]
     basic_door=argv[-1:]==["--basic-door-session"]
-    player_exact=argv[-1:]==["--interactive-player-exact-classic"]
+    player_mask=argv[-1:]==["--interactive-player-exact-classic-mask-diagnostic"]
+    player_exact=player_mask or argv[-1:]==["--interactive-player-exact-classic"]
     player_cast=player_exact or argv[-1:]==["--interactive-player-headless-2x-cast"]
     player_static=player_cast or argv[-1:]==["--interactive-player-headless-2x-static"]
     player_2x=player_static or argv[-1:]==["--interactive-player-headless-2x"]
     player_headless=player_2x or argv[-1:] in (["--player-headless"],["--interactive-player-headless"])
     player_window=argv[-1:] in (["--player-window"],["--interactive-player-window"])
     interactive_viewport=argv[-1:]==["--interactive-door-viewport"]
-    interactive=interactive_viewport or argv[-1:] in (["--interactive-door-session"],["--interactive-player-window"],["--interactive-player-headless"],["--interactive-player-headless-2x"],["--interactive-player-headless-2x-static"],["--interactive-player-headless-2x-cast"],["--interactive-player-exact-classic"])
+    interactive=player_mask or interactive_viewport or argv[-1:] in (["--interactive-door-session"],["--interactive-player-window"],["--interactive-player-headless"],["--interactive-player-headless-2x"],["--interactive-player-headless-2x-static"],["--interactive-player-headless-2x-cast"],["--interactive-player-exact-classic"])
     session_only=interactive or basic_door or player_window or player_headless or argv[-1:]==["--session-only"]
     if session_only:argv=argv[:-1]
-    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact)
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask)

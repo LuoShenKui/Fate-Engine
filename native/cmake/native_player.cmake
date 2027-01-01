@@ -81,6 +81,12 @@ if(FATE_NATIVE_BUILD_REVIEWED_PLAYER)
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_player>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-player-exact-classic)
+        add_test(NAME fate_native_vulkan_reviewed_interactive_player_exact_classic_mask_diagnostic
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_player>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-player-exact-classic-mask-diagnostic)
+        set_tests_properties(fate_native_vulkan_reviewed_interactive_player_exact_classic_mask_diagnostic
+            PROPERTIES TIMEOUT 900 LABELS graphics RUN_SERIAL TRUE)
         set_tests_properties(fate_native_vulkan_reviewed_interactive_player_exact_classic
             PROPERTIES TIMEOUT 900 LABELS graphics RUN_SERIAL TRUE)
         set_tests_properties(fate_native_vulkan_reviewed_interactive_player_headless_2x_cast

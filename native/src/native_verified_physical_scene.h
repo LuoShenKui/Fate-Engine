@@ -1,5 +1,7 @@
 #pragma once
 #include <memory>
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -20,6 +22,15 @@ public:
     const std::string& ReviewedProjectSha256() const noexcept{return reviewed_sha_;}
     const std::string& AuditReceipt() const noexcept{return audit_receipt_;}
     const SceneGeometry& Geometry() const noexcept;
+    // Immutable decoded instance ownership, index offsets (not triangle
+    // counts). Authored cast=true only; individual blended/background
+    // triangles still obey the actual renderer's eligibility. No mutator or
+    // raw Project access, no authority for an alternate geometry.
+    struct StaticCasterRangeWitness {
+        std::size_t first_index{},end_index{};
+        bool operator==(const StaticCasterRangeWitness&)const=default;
+    };
+    std::optional<StaticCasterRangeWitness> StaticCasterRange(std::string_view id)const noexcept;
     const NativeFidelityProfile& SelectedFidelity() const noexcept;
     // Current owned renderer refuses ordinary ApplyFidelity/Mood and every
     // nonnull scene-shadow configuration; exact authored exposure to all

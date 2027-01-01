@@ -300,11 +300,12 @@ std::array<CausalFrame,2> StaticComparison(const std::array<Scene,2>& scenes,boo
 // Independent legacy WORLD ONLY (no actors, actual canonical signed Doors)
 // raw 2x raster and CPU 4-tap logical resolve. No owned render instance may
 // coexist with this oracle; never alter the source Project or world state.
-Image LegacyRaw(const B::Candidate& candidate,bool static_world,const NativeActorPhysicalPresentation::ActorPresentation* row=nullptr,bool cast=false)
+Image LegacyRaw(const B::Candidate& candidate,bool static_world,const NativeActorPhysicalPresentation::ActorPresentation* row=nullptr,bool cast=false,
+ const SceneGeometry* diagnostic_geometry=nullptr,SceneRenderer::LegacyShadowFitWitness* fit=nullptr)
 {
  const auto& scene=candidate.Scene();const auto& grade=candidate.Grade()->Source()->Profile();
  SceneViewportTarget target;SceneRenderer renderer;
- Need(renderer.Initialize(scene->verified_owner->Geometry(),false),"independent actual signed world geometry");
+ Need(renderer.Initialize(diagnostic_geometry?*diagnostic_geometry:scene->verified_owner->Geometry(),false),"independent actual signed world geometry");
  for(const auto& door:scene->world->doors)Need(renderer.SetDoorPose({door.center,door.yaw},door.door_index),"independent actual canonical Door pose");
  if(row){
   const auto& owners=scene->actors->owners->actors;
@@ -332,6 +333,7 @@ Image LegacyRaw(const B::Candidate& candidate,bool static_world,const NativeActo
  Image raw(std::size_t(rw)*rh);
  const auto ready=bgfx::read({.handle=read},raw.data());Need(ready!=UINT32_MAX,"independent actual world-only readback");
  do{frame=bgfx::frame();}while(!fate::npr::TrioReadbackFrameReached(frame,ready));
+ if(fit){const auto measured=renderer.InspectLegacyShadowFit();Need(measured&&bool(measured->actor_map)==cast,"actual completed legacy map fit witness");*fit=*measured;}
  return raw;
 }
 Image WorldOnly(const B::Candidate& candidate,bool static_world)
@@ -385,22 +387,24 @@ void VerifyStaticCausality(const std::array<Scene,2>& scenes,std::string_view ta
  Need(door_pixels>=16,"actual visible moved Door in constant-camera world-only no-shadow images");
  std::cout<<"ReviewedPlayerStatic world-only moved Door pixels="<<door_pixels<<" | dynamic Door neither static caster nor receiver\n";
 }
+using Fit=SceneRenderer::LegacyShadowFitWitness;
+struct MaskControls {Image world;std::array<Image,3> solo,casts;std::array<Fit,7> fit;};
 struct CastOracleResult {
  Image world,owned;std::array<std::vector<bool>,3> support;std::vector<bool> used;bool direct{};
 };
-CastOracleResult CheckCastRaw(const CausalFrame& actual,const B::Candidate& static_control)
+CastOracleResult CheckCastRaw(const CausalFrame& actual,const B::Candidate& static_control,MaskControls* evidence=nullptr)
 {
  const auto& all=*actual.candidate;const auto& scene=all.Scene();
  constexpr unsigned rw=2*causal_w,rh=2*causal_h;
-  CastOracleResult result;auto& world=result.world;world=LegacyRaw(static_control,true);
+  CastOracleResult result;auto& world=result.world;world=LegacyRaw(static_control,true,nullptr,false,nullptr,evidence?&evidence->fit[0]:nullptr);
   const auto& owned=actual.raw;
   Need(owned.size()==std::size_t(rw)*rh&&world.size()==owned.size(),"actual raw 2x owned and independent world dimensions");
   std::array<Image,3> solo,casts;auto& support=result.support;
   auto& used=result.used;used.resize(world.size());unsigned i=0;
   for(const auto& row:scene->actors->actors){
    Need(i<3,"actual three actor roles only");
-   solo[i]=LegacyRaw(static_control,true,&row,false);
-   casts[i]=LegacyRaw(all,true,&row,true);
+   solo[i]=LegacyRaw(static_control,true,&row,false,nullptr,evidence?&evidence->fit[1+2*i]:nullptr);
+   casts[i]=LegacyRaw(all,true,&row,true,nullptr,evidence?&evidence->fit[2+2*i]:nullptr);
    Need(solo[i].size()==world.size()&&casts[i].size()==world.size(),"actual independent raw roles equal dimensions");
    support[i].resize(world.size());unsigned visible=0;
    for(std::size_t k=0;k<world.size();++k)if(solo[i][k]!=world[k]){
@@ -445,6 +449,7 @@ CastOracleResult CheckCastRaw(const CausalFrame& actual,const B::Candidate& stat
    Need(core[role]>=16&&same[role]*100U>=core[role]*99U,"actual actor opaque core >=16 and >=99 percent");
    result.direct&=positive[role]>=16&&marginal[role]>=16;
   }
+  if(evidence){evidence->world=world;evidence->solo=std::move(solo);evidence->casts=std::move(casts);}
   return result;
 }
 CastOracleResult VerifyActorCastCausality(const std::array<Scene,2>& scenes,std::string_view target,bool exact_classic=false)
@@ -488,7 +493,7 @@ struct ExactMoodFrames {
  std::string id;CausalFrame actor,paired,scene;
 };
 struct ExactMoodRun {CausalFrame base;std::vector<ExactMoodFrames> moods;};
-ExactMoodRun CaptureExactMoods(const Scene& scene)
+ExactMoodRun CaptureExactMoods(const Scene& scene,bool masking_only=false)
 {
  using C=NativeOwnedGradeSelection;
  ExactMoodRun result;std::string error;SceneRenderer renderer;auto frame=bgfx::frame();
@@ -517,11 +522,15 @@ ExactMoodRun CaptureExactMoods(const Scene& scene)
   key=actual_key;CausalFrame out;out.candidate=r->reviewed_inspection;out.pixels=pair.Finish(renderer,frame,scene,&out.raw);
   return out;
  };
- result.base=capture(C::Base,{},{},{});
+ if(!masking_only)result.base=capture(C::Base,{},{},{});
  const auto& source=scene->verified_owner->SelectedFidelity();
  Need(source.actor_moods.size()==4&&source.scene_moods.size()==4,"exact authored paired mood inventory");
  for(const auto& m:source.actor_moods){
   Need(std::ranges::find(source.scene_moods,m.id,&NativeSceneMood::id)!=source.scene_moods.end(),"same exact authored paired mood ID");
+  if(masking_only){
+   if(m.id=="sunset-backlight"||m.id=="extreme-dramatic"){ExactMoodFrames row;row.id=m.id;row.paired=capture(C::Paired,m.id,m.id,m.id);result.moods.push_back(std::move(row));}
+   continue;
+  }
   ExactMoodFrames row;row.id=m.id;
   row.actor=capture(C::ActorOnly,m.id,m.id,{});
   row.paired=capture(C::Paired,m.id,m.id,m.id);
@@ -530,10 +539,155 @@ ExactMoodRun CaptureExactMoods(const Scene& scene)
   Need(capture(C::Base,{},{},{}).raw==result.base.raw,"actual exact base image reset from scene-only mood");
   result.moods.push_back(std::move(row));
  }
+ if(masking_only){Need(result.moods.size()==2,"two exact signed masking moods");return result;}
  Need(caster.hits>0&&caster.writes>=3,"actual mood cache reuse and rebuild");
  std::cout<<"ReviewedExactClassic mood transition static builds="<<builds<<",caster hits="<<caster.hits<<",writes="<<caster.writes<<'\n';
  return result;
 }
+// Only this explicit legacy counterfactual edits a local mesh copy. No
+// verified owner, grade, physical snapshot, or owned renderer is changed.
+SceneGeometry MaskBlockers(const Scene& scene,bool dramatic,std::array<float,6>& eligible)
+{
+ const auto& source=scene->verified_owner->Geometry();auto copy=source;
+ const auto add=[&](std::string_view id,std::size_t first,std::size_t end){
+  const auto r=scene->verified_owner->StaticCasterRange(id);
+  Need(r&&r->first_index==first&&r->end_index==end,"exact reviewed named caster range");
+  copy.no_scene_shadow.push_back({first,end});
+  std::cout<<"ReviewedPlayerMask suppress legacy caster only "<<id<<' '<<first<<','<<end<<'\n';
+ };
+ if(dramatic)add("original-street-north",660,14436);
+ else add("original-street-south",14436,26424);
+ add("original-street-shop-identity",81522,86112);
+ std::ranges::sort(copy.no_scene_shadow,{},&SceneGeometry::NoSceneShadowRange::first_index);
+ std::vector<SceneGeometry::NoSceneShadowRange> merged;
+ for(const auto& r:copy.no_scene_shadow){
+  if(!merged.empty()&&r.first_index<=merged.back().end_index)merged.back().end_index=std::max(merged.back().end_index,r.end_index);
+  else merged.push_back(r);
+ }
+ copy.no_scene_shadow=std::move(merged);
+ const auto bounds=[](const SceneGeometry& mesh){
+  std::optional<std::array<float,6>> b;
+  for(std::size_t i=0;i<mesh.triangles.size();i+=3){
+   if(mesh.background&&mesh.background->ContainsTriangle(i))continue;
+   if(std::ranges::any_of(mesh.no_scene_shadow,[&](const auto& r){return r.first_index<=i&&i<r.end_index;}))continue;
+   const SceneGeometry::ColorRange* paint=nullptr;
+   const auto textured=std::ranges::find_if(mesh.texture_ranges,[&](const auto& r){return r.paint.first_index<=i&&i<r.paint.end_index;});
+   if(textured!=mesh.texture_ranges.end())paint=&textured->paint;
+   else{
+    const auto colored=std::ranges::find_if(mesh.color_ranges,[&](const auto& r){return r.first_index<=i&&i<r.end_index;});
+    if(colored!=mesh.color_ranges.end())paint=&*colored;
+   }
+   if(paint&&paint->blended)continue;
+   for(unsigned c=0;c<3;++c){
+    const auto offset=std::size_t(mesh.triangles[i+c])*3;
+    Need(offset+2<mesh.positions.size(),"exact eligible caster index");
+    const auto* v=mesh.positions.data()+offset;
+    if(!b)b=std::array<float,6>{v[0],v[1],v[2],v[0],v[1],v[2]};
+    for(unsigned a=0;a<3;++a){(*b)[a]=std::min((*b)[a],v[a]);(*b)[a+3]=std::max((*b)[a+3],v[a]);}
+   }
+  }
+  return b;
+ };
+ const auto a=bounds(source),b=bounds(copy);
+ Need(a&&b&&*a==*b&&copy.positions==source.positions&&copy.triangles==source.triangles,"independent exact same eligible caster bounds and geometry");
+ eligible=*a;
+ std::cout<<"ReviewedPlayerMask independently equal eligible bounds";for(float v:*a)std::cout<<' '<<v;std::cout<<'\n';
+ return copy;
+}
+MaskControls CaptureMaskControls(const B::Candidate& all,const B::Candidate& no_cast,const SceneGeometry* geometry)
+{
+ MaskControls c;c.world=LegacyRaw(no_cast,true,nullptr,false,geometry,&c.fit[0]);
+ unsigned i=0;
+ for(const auto& row:all.Scene()->actors->actors){
+  Need(i<3,"actual three retained roles");
+  c.solo[i]=LegacyRaw(no_cast,true,&row,false,geometry,&c.fit[1+2*i]);
+  c.casts[i]=LegacyRaw(all,true,&row,true,geometry,&c.fit[2+2*i]);++i;
+ }
+ Need(i==3,"all three retained roles");
+ return c;
+}
+void VerifyExactClassicMask(const Scene& scene,std::string_view target)
+{
+ Need(scene&&scene->tick==1&&scene->verified_owner&&!scene->verified_owner->RenderAdmissionAllowed()&&scene->actors&&scene->world,
+      "same verified closed B4 tick1 only, no full admission");
+ const auto door=std::ranges::find_if(scene->world->doors,[&](const auto& d){return d.id==target;});
+ Need(door!=scene->world->doors.end()&&!door->open&&door->locked,"exact original closed locked target");
+ const auto frames=CaptureExactMoods(scene,true);
+ std::string error;
+ const auto binding=B::Bind(scene,B::Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows,error);
+ if(!binding)throw std::runtime_error(error);
+ bool all_restored=true;
+ for(const auto& mood:frames.moods){
+  const auto& all=*mood.paired.candidate;
+  const bool dramatic=mood.id=="extreme-dramatic";
+  const auto control=binding->Prepare(scene,NativeOwnedGradeSelection::Paired,mood.id,{},error);
+  if(!control)throw std::runtime_error(error);
+  auto no_cast=all.Grade()->SceneGrade();
+  Need(no_cast.shadows&&no_cast.shadows->actor_cast,"actual exact signed source cast request");no_cast.shadows->actor_cast=false;
+  Need(all.Scene()==scene&&control->Scene()==scene&&all.Grade()->ActorGrade()==control->Grade()->ActorGrade()&&no_cast==control->Grade()->SceneGrade(),"exact same paired source, only independent legacy control cast disabled");
+  MaskControls original;
+  const auto checked=CheckCastRaw(mood.paired,*control,&original);
+  Need(!checked.direct,"original strict signed direct failure reproduced");
+  std::array<float,6> eligible{};auto geometry=MaskBlockers(scene,dramatic,eligible);
+  const auto alternate=CaptureMaskControls(all,*control,&geometry);
+  Need(std::ranges::all_of(original.fit,[&](const auto& fit){return fit.static_bounds==eligible;})&&
+       std::ranges::all_of(alternate.fit,[&](const auto& fit){return fit.static_bounds==eligible;}),"independent eligible bounds equal every actual completed static fit");
+  Need(original.fit==alternate.fit,"actual identical static AND each role actor map matrix, bias, size, depth, key, fit and pose");
+  const auto n=original.world.size();Need(alternate.world.size()==n,"exact alternate raster dimensions");
+  std::array<unsigned,3> positive{},marginal{},restored{},restored_marginal{},shade_bad{},alternate_positive{},alternate_marginal{};
+  for(unsigned i=0;i<3;++i)Need(original.solo[i].size()==n&&original.casts[i].size()==n&&alternate.solo[i].size()==n&&alternate.casts[i].size()==n,"all actual role raster dimensions");
+  for(std::size_t k=0;k<n;++k){
+   if(!checked.used[k]){
+    auto combined=original.world[k];
+    for(unsigned i=0;i<3;++i){
+     positive[i]+=original.casts[i][k]!=original.world[k];
+     for(unsigned ch=0;ch<3;++ch)combined[ch]=std::min(combined[ch],original.casts[i][k][ch]);
+    }
+    for(unsigned i=0;i<3;++i){
+     auto without=original.world[k];for(unsigned j=0;j<3;++j)if(i!=j)for(unsigned ch=0;ch<3;++ch)without[ch]=std::min(without[ch],original.casts[j][k][ch]);
+     marginal[i]+=without!=combined;
+    }
+   }
+   if(checked.used[k]||std::ranges::any_of(alternate.solo,[&](const auto& image){return image[k]!=alternate.world[k];}))continue;
+   auto combined=alternate.world[k];
+   for(unsigned i=0;i<3;++i){
+    Need(alternate.casts[i][k][3]==alternate.world[k][3],"counterfactual independent receiver alpha exact");
+    for(unsigned ch=0;ch<3;++ch)combined[ch]=std::min(combined[ch],alternate.casts[i][k][ch]);
+   }
+   for(unsigned i=0;i<3;++i){
+    const auto& id=scene->actors->actors[i].receipt.id;
+    bool darker=false,already=true;for(unsigned ch=0;ch<3;++ch){darker|=alternate.casts[i][k][ch]<alternate.world[k][ch];already&=original.world[k][ch]<=alternate.casts[i][k][ch];}
+    const bool missing=id=="primary"||id==(dramatic?"alpha":"beta");
+    if(alternate.casts[i][k]==alternate.world[k])continue;
+    if(!darker){if(missing)++shade_bad[i];continue;}
+    ++alternate_positive[i];
+    auto without=alternate.world[k];for(unsigned j=0;j<3;++j)if(j!=i)for(unsigned ch=0;ch<3;++ch)without[ch]=std::min(without[ch],alternate.casts[j][k][ch]);
+    alternate_marginal[i]+=without!=combined;
+    if(!missing)continue;
+    ++restored[i];shade_bad[i]+=!already||original.casts[i][k]!=original.world[k]||original.world[k][3]!=alternate.world[k][3];
+    restored_marginal[i]+=without!=combined;
+   }
+  }
+  for(unsigned i=0;i<3;++i){
+   const auto& id=scene->actors->actors[i].receipt.id;
+   const bool missing=id=="primary"||id==(dramatic?"alpha":"beta");
+   Need(missing?(positive[i]==0&&marginal[i]==0):(positive[i]==(dramatic?5073U:834U)&&marginal[i]==positive[i]),"exact original zero masks and positive role control");
+   if(missing){
+    std::cout<<"ReviewedPlayerMask restored "<<mood.id<<' '<<id<<" direct="<<restored[i]<<" marginal="<<restored_marginal[i]<<" not_already_shaded="<<shade_bad[i]<<'\n';
+    all_restored&=restored[i]>=16&&restored_marginal[i]>=16&&shade_bad[i]==0;
+   }else{
+    std::cout<<"ReviewedPlayerMask positive control "<<mood.id<<' '<<id<<" original="<<positive[i]<<" marginal="<<marginal[i]<<" alternate="<<alternate_positive[i]<<" alternate_marginal="<<alternate_marginal[i]<<'\n';
+    all_restored&=alternate_positive[i]>=16&&alternate_marginal[i]>=16;
+   }
+  }
+  const auto replay=CaptureMaskControls(all,*control,nullptr);
+  Need(replay.fit==original.fit&&replay.world==original.world&&replay.solo==original.solo&&replay.casts==original.casts,"original exact source images and fit replay after intervention");
+  std::cout<<"ReviewedPlayerMask original replay exact "<<mood.id<<'\n';
+ }
+ Need(all_restored,"named static-only same-fit intervention failed to explain every missing direct and marginal cast");
+ std::cout<<"ReviewedPlayerMask diagnostic only; strict signed direct failure remains\n";
+}
+
 void VerifyExactClassicMoods(const std::array<Scene,2>& scenes,std::string_view target)
 {
  // Strict Base proof on both real signed closed/open snapshots; it must
@@ -713,10 +867,10 @@ struct Smoke {
  }
 };
 }
-int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interactive,std::string_view target,bool smoke,bool headless,bool supersample,bool static_world,bool actor_cast,bool exact_classic)
+int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interactive,std::string_view target,bool smoke,bool headless,bool supersample,bool static_world,bool actor_cast,bool exact_classic,bool mask_diagnostic)
 {
  try{
-  Need(GetRequestedRenderer()==bgfx::RendererType::Vulkan&&(!headless||smoke)&&(!supersample||(headless&&smoke&&interactive))&&(!static_world||supersample)&&(!actor_cast||static_world)&&(!exact_classic||actor_cast),"Reviewed Player requires Vulkan; offscreen is explicit acceptance only.");
+  Need(GetRequestedRenderer()==bgfx::RendererType::Vulkan&&(!headless||smoke)&&(!supersample||(headless&&smoke&&interactive))&&(!static_world||supersample)&&(!actor_cast||static_world)&&(!exact_classic||actor_cast)&&(!mask_diagnostic||exact_classic),"Reviewed Player requires Vulkan; offscreen is explicit acceptance only.");
   std::string error;auto owner=OpenReviewedPhysicalSceneV2(path,sha,error);
   if(!owner)throw std::runtime_error(error);
   Need(!owner->RenderAdmissionAllowed(),"Full signed render admission is not this diagnostic.");
@@ -748,6 +902,7 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
    init.swapChain.width=init.swapChain.height=0;init.reset=BGFX_RESET_NONE;
   }
   host.graphics=bgfx::init(init);Need(host.graphics&&bgfx::getRendererType()==init.type,"Reviewed Player Vulkan init failed");
+  if(mask_diagnostic){VerifyExactClassicMask(session->LastCompleteScene(),target);return EXIT_SUCCESS;}
   std::array<Scene,2> causal_scenes;
   {
   SceneRenderer renderer;auto frame=bgfx::frame();
