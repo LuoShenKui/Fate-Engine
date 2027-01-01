@@ -66,11 +66,13 @@ struct Captured
     Snapshot scene;
     std::shared_ptr<const SceneRenderer::OwnedTrioPhysicalEvidence> evidence;
 };
+// Explicit independent technical layout only; historical defaults unchanged.
+struct CastVisibilityLayout {float beta_x=-8.F,alpha_z=1.4F;std::optional<V> primary;};
 struct CpuFixture
 {
     NativeProject project;NavigationMesh mesh;PhysicsWorld physics;NativeActorMotionRegistry motion;
     NativeActorSimulationRegistry sim;NativeActorCpuFrameCoordinator coordinator;NativeActorCpuScheduler scheduler;
-    CpuFixture(const NativeProject& source,const NativeProject& bricks,bool locked,float beta_z=-1.4F):
+    CpuFixture(const NativeProject& source,const NativeProject& bricks,bool locked,float beta_z=-1.4F,const CastVisibilityLayout* layout=nullptr):
         project(source),sim(physics),coordinator(project,physics,motion,sim),scheduler(project,physics,coordinator,true)
     {
         Need(project.character&&project.bricks.empty()&&project.additional_actors.empty()&&bricks.bricks.size()==3&&
@@ -78,10 +80,12 @@ struct CpuFixture
             "real signed original actor/environment and independent signed Brick configuration");
         // Same explicit technical composition as actual CPU scheduler test.
         // Preserve all source scene geometry and static placements; no signed V2 claim.
-        project.bricks=bricks.bricks;project.player_spawn=bricks.player_spawn;(*project.player_spawn)[1]=-.10F;
+        project.bricks=bricks.bricks;project.player_spawn=bricks.player_spawn;
+        if(layout&&layout->primary)project.player_spawn=*layout->primary;
+        (*project.player_spawn)[1]=-.10F;
         for(auto& b:project.bricks)b.position[1]-=.15F;
         project.bricks[1].locked=locked;
-        const std::array<std::pair<const char*,V>,2> routes{{{"beta",{-8.F,-.10F,beta_z}},{"alpha",{-4.F,-.10F,1.4F}}}};
+        const std::array<std::pair<const char*,V>,2> routes{{{"beta",{layout?layout->beta_x:-8.F,-.10F,beta_z}},{"alpha",{-4.F,-.10F,layout?layout->alpha_z:1.4F}}}};
         for(const auto& [id,start]:routes){
             NativeActorInstance a;a.id=id;a.binding=static_cast<const NativeActorBinding&>(source);
             a.binding.character_binds_player=false;a.binding.character_position=start;
@@ -471,7 +475,7 @@ void VerifyGrade(const NativeProject& source,const NativeProject& bricks,const s
  // material, transform, actor, Door and receiver. Suppress ONLY independently
  // identified static blocker ranges using the existing per-instance cast flag.
  // Never use this modified geometry in the actual owned scene composition.
-SceneGeometry SuppressSunsetBlockers(const NativeProject& source,const Snapshot& snapshot)
+SceneGeometry SuppressSunsetBlockers(const NativeProject& source,const Snapshot& snapshot,bool dramatic=false)
 {
     auto g=*snapshot->technical_owner->geometry;
     Need(g.positions==source.geometry.positions&&g.triangles==source.geometry.triangles&&
@@ -480,7 +484,7 @@ SceneGeometry SuppressSunsetBlockers(const NativeProject& source,const Snapshot&
     unsigned found=0;
     for(std::size_t i=0;i<source.static_instances.size();++i){
         const auto& id=source.static_instances[i].id;
-        if(id!="original-street-south"&&id!="original-street-shop-identity")continue;
+        if(id!=(dramatic?"original-street-north":"original-street-south")&&id!="original-street-shop-identity")continue;
         const auto first=source.static_triangle_starts[i];
         const auto end=i+1<source.static_triangle_starts.size()?source.static_triangle_starts[i+1]:g.triangles.size();
         Need(source.static_instances[i].casts_scene_shadow&&first<end&&end<=g.triangles.size()&&
@@ -488,7 +492,7 @@ SceneGeometry SuppressSunsetBlockers(const NativeProject& source,const Snapshot&
         g.no_scene_shadow.push_back({first,end});++found;
         std::cout<<"CastVisibility suppressed static caster ONLY "<<id<<" indices "<<first<<','<<end<<'\n';
     }
-    Need(found==2,"two exact named sunset static blocker ranges");
+    Need(found==2,"two exact named mood static blocker ranges");
     std::ranges::sort(g.no_scene_shadow,{},&SceneGeometry::NoSceneShadowRange::first_index);
     std::vector<SceneGeometry::NoSceneShadowRange> merged;
     for(const auto& r:g.no_scene_shadow){
@@ -539,22 +543,24 @@ SceneGeometry SuppressSunsetBlockers(const NativeProject& source,const Snapshot&
         "exact unchanged eligible static caster bounds; no counterfactual projection or bias refit");
     return g;
 }
-void CheckCastFrame(const Snapshot& snapshot,const NativeFidelityProfile& p,const GradeFrame& actual,
-    const NativeProject* sunset_visibility_source=nullptr)
+std::array<unsigned,3> CheckCastFrame(const Snapshot& snapshot,const NativeFidelityProfile& p,const GradeFrame& actual,
+    const NativeProject* sunset_visibility_source=nullptr,bool full_mood_original=false,
+    const CameraPlacement& observation=camera,bool direct_layout=false)
 {
     auto static_only=p;if(static_only.scene_shadows)static_only.scene_shadows->actor_cast=false;
     if(static_only.scene_shadow_override)static_only.scene_shadow_override->actor_cast=false;
     for(auto& m:static_only.scene_moods)m.shadows.actor_cast=false;
-    auto world=Legacy(snapshot,p.ramp,nullptr,camera,&static_only,actual.actor,actual.scene);
+    auto world=Legacy(snapshot,p.ramp,nullptr,observation,&static_only,actual.actor,actual.scene);
     std::array<Image,3> solos,casts;
     std::array<std::vector<bool>,3> support;std::vector<bool> used(world.size());
     unsigned slot=0;
     for(const auto& row:snapshot->actors->actors){
-        solos[slot]=Legacy(snapshot,p.ramp,&row,camera,&static_only,actual.actor,actual.scene);
-        casts[slot]=Legacy(snapshot,p.ramp,&row,camera,&p,actual.actor,actual.scene);
+        solos[slot]=Legacy(snapshot,p.ramp,&row,observation,&static_only,actual.actor,actual.scene);
+        casts[slot]=Legacy(snapshot,p.ramp,&row,observation,&p,actual.actor,actual.scene);
         auto& m=support[slot];m.resize(world.size());unsigned n=0;
         for(std::size_t i=0;i<world.size();++i)if(solos[slot][i]!=world[i]){
             Need(!used[i],"independent actual actor supports disjoint");used[i]=m[i]=true;++n;}
+        if(full_mood_original||direct_layout)std::cout<<"CastMoodActor tick="<<snapshot->tick<<" mood="<<actual.scene<<" owner="<<row.receipt.id<<" pixels="<<n<<'\n';
         Need(n>=16,"independent actual visible actor");++slot;
     }
     // Independent legacy single-caster local maps use the same fit/PCF.
@@ -573,7 +579,42 @@ void CheckCastFrame(const Snapshot& snapshot,const NativeFidelityProfile& p,cons
     }
     std::cout<<"CastUnion "<<actual.scene<<" outside="<<outside<<" mismatch="<<mismatch<<" positive="<<
         positive[0]<<','<<positive[1]<<','<<positive[2]<<'\n';
-    if(!sunset_visibility_source){
+    if(full_mood_original){
+        Need(sunset_visibility_source&&outside>100&&mismatch==0,"original actual exact independent all-owner union");
+        const bool sunset=actual.scene=="sunset-backlight",dramatic=actual.scene=="extreme-dramatic";
+        if(sunset&&snapshot->tick==1){
+            Need(snapshot->actors->actors[1].receipt.id=="beta"&&positive[1]==0,
+                "original historical sunset exact observed beta zero remains");
+        }
+        for(unsigned i=0;i<3;++i){
+            if(positive[i]>=16)continue;
+            // Never waive a small nonzero effect or invent an occlusion in
+            // another mood. Only exact observed zero in these two specific
+            // directions may qualify, after actual same-fit raster intervention.
+            Need(positive[i]==0&&(sunset||dramatic),"zero only after specific actual static occlusion proof");
+            const auto& row=snapshot->actors->actors[i];
+            auto counterfactual=SuppressSunsetBlockers(*sunset_visibility_source,snapshot,dramatic);
+            const auto unblocked_world=Legacy(snapshot,p.ramp,nullptr,observation,&static_only,actual.actor,actual.scene,&counterfactual);
+            const auto unblocked_solo=Legacy(snapshot,p.ramp,&row,observation,&static_only,actual.actor,actual.scene,&counterfactual);
+            const auto unblocked_cast=Legacy(snapshot,p.ramp,&row,observation,&p,actual.actor,actual.scene,&counterfactual);
+            unsigned candidate=0,already_shaded=0;
+            for(std::size_t k=0;k<world.size();++k){
+                if(used[k]||unblocked_solo[k]!=unblocked_world[k]||unblocked_cast[k]==unblocked_world[k])continue;
+                Need(unblocked_cast[k][3]==unblocked_world[k][3]&&casts[i][k]==world[k],"actual same owner original masked pixel and exact alpha");
+                bool darkened=false,original_darker=true;
+                for(unsigned c=0;c<3;++c){
+                    darkened|=unblocked_cast[k][c]<unblocked_world[k][c];
+                    original_darker&=world[k][c]<=unblocked_cast[k][c];
+                }
+                if(!darkened)continue;
+                ++candidate;already_shaded+=original_darker;
+            }
+            std::cout<<"CastMoodMask tick="<<snapshot->tick<<" mood="<<actual.scene<<" owner="<<row.receipt.id<<
+                " positive="<<candidate<<" original already at least as dark="<<already_shaded<<'\n';
+            Need(candidate>=16&&already_shaded==candidate,
+                "actual every independently restored cast pixel was already statically masked");
+        }
+    }else if(!sunset_visibility_source){
         Need(outside>100&&mismatch==0&&std::ranges::all_of(positive,[](unsigned n){return n>=16;}),
             "exact independent three cast world union and positive actual each owner");
     }else{
@@ -586,9 +627,9 @@ void CheckCastFrame(const Snapshot& snapshot,const NativeFidelityProfile& p,cons
             "original exact sunset union and observed beta zero with other two positive");
         auto counterfactual=SuppressSunsetBlockers(*sunset_visibility_source,snapshot);
         const auto& beta=snapshot->actors->actors[1];
-        const auto unblocked_world=Legacy(snapshot,p.ramp,nullptr,camera,&static_only,actual.actor,actual.scene,&counterfactual);
-        const auto unblocked_solo=Legacy(snapshot,p.ramp,&beta,camera,&static_only,actual.actor,actual.scene,&counterfactual);
-        const auto unblocked_cast=Legacy(snapshot,p.ramp,&beta,camera,&p,actual.actor,actual.scene,&counterfactual);
+        const auto unblocked_world=Legacy(snapshot,p.ramp,nullptr,observation,&static_only,actual.actor,actual.scene,&counterfactual);
+        const auto unblocked_solo=Legacy(snapshot,p.ramp,&beta,observation,&static_only,actual.actor,actual.scene,&counterfactual);
+        const auto unblocked_cast=Legacy(snapshot,p.ramp,&beta,observation,&p,actual.actor,actual.scene,&counterfactual);
         unsigned candidate=0,already_shaded=0;
         for(std::size_t k=0;k<world.size();++k){
             if(used[k]||unblocked_solo[k]!=unblocked_world[k]||unblocked_cast[k]==unblocked_world[k])continue;
@@ -616,8 +657,9 @@ void CheckCastFrame(const Snapshot& snapshot,const NativeFidelityProfile& p,cons
         }
         Need(core>=16&&same>=core*99/100,"actual actor opaque core does not receive cast; edge blending separate");
     }
+    return positive;
 }
-void VerifyCast(const NativeProject& source,const NativeProject& bricks)
+void VerifyCast(const NativeProject& source,const NativeProject& bricks,bool full_mood_original=false)
 {
     using C=NativeOwnedGradeSelection;
     auto profile=*source.SelectedFidelity();
@@ -697,9 +739,17 @@ void VerifyCast(const NativeProject& source,const NativeProject& bricks)
             "actual only primary caster rebuilt, independent two held peer map caches exact");
         Need(hits>=3&&writes>=3&&aborts>=3,"actual held, new direction, abort and recovery caster cache");
     }
-    CheckCastFrame(first,profile,base);for(const auto& f:frames)CheckCastFrame(first,profile,f);
-    CheckCastFrame(moving_scene,profile,moving);
-    CheckCastFrame(isolated_scene,profile,isolated);
+    const auto check=[&](const Snapshot& snap,const GradeFrame& f){
+        return CheckCastFrame(snap,profile,f,full_mood_original?&source:nullptr,full_mood_original);
+    };
+    const auto base_positive=check(first,base);
+    for(const auto& f:frames){
+        const auto positive=check(first,f);
+        if(full_mood_original&&(f.scene=="sunny-afternoon"||f.scene=="oppressive-overcast"))
+            Need(std::ranges::all_of(positive,[](unsigned n){return n>=16;}),"original actual direct-positive mood per all three owners");
+    }
+    if(full_mood_original)Need(std::ranges::all_of(base_positive,[](unsigned n){return n>=16;}),"original actual direct-positive base per all three owners");
+    check(moving_scene,moving);check(isolated_scene,isolated);
     std::cout<<"Unsigned technical 1x three independent actor casts; signed full Fidelity not admitted\n";
 }
 
@@ -741,6 +791,61 @@ void VerifyCastVisibilityDiagnostic(const NativeProject& source,const NativeProj
     one(-1.4F,true);
     one(2.3F,false);
     std::cout<<"Independent sunset visibility diagnosis only; original strict actor-cast failure retained; no signed V2 or Fidelity admission\n";
+}
+void VerifyMoodDirectLayout(const NativeProject& source,const NativeProject& bricks,bool dramatic)
+{
+    using C=NativeOwnedGradeSelection;
+    auto profile=*source.SelectedFidelity();
+    Need(profile.runtime_supersample&&profile.EffectiveSceneShadows()&&profile.EffectiveSceneShadows()->actor_cast,
+        "same actual original selected full Classic");
+    profile.id="technical-three-caster";profile.label="Unsigned three caster";
+    profile.signed_preset_sha256.clear();profile.signed_ramp_sha256.clear();profile.runtime_supersample=false;
+    const auto one=[&](const CastVisibilityLayout& layout,float beta_z,const CameraPlacement& observation,const std::string& mood){
+        CpuFixture cpu(source,bricks,false,beta_z,&layout);const auto scene=cpu.Step(1);
+        Need(scene->technical_owner->geometry->positions==source.geometry.positions&&
+            scene->technical_owner->geometry->triangles==source.geometry.triangles&&
+            scene->technical_owner->geometry->no_scene_shadow==source.geometry.no_scene_shadow,
+            "actual direct positive layout unmodified original complete static geometry and casting");
+        for(const auto& row:scene->actors->actors){
+            const auto& r=row.receipt.origin;
+            std::cout<<"CastMoodDirect mood="<<mood<<" owner="<<row.receipt.id<<" actual root="<<r[0]<<','<<r[1]<<','<<r[2]<<'\n';
+        }
+        GradeFrame frame;
+        {
+            const auto token=bgfx::frame();SceneRenderer renderer;Harness h{renderer,token};std::string error;
+            Need(renderer.InitializeOwnedTrioTechnicalActorCastViewport(scene,profile,token,error),"actual full mood direct C renderer");
+            renderer.SetCamera(observation);
+            for(const auto& row:scene->actors->actors){
+                auto center=row.receipt.origin;center[1]+=.8F;
+                auto projected=renderer.ProjectViewport(W,H,center);
+                Need(projected&&(*projected)[0]>=0.F&&(*projected)[0]<=1.F&&(*projected)[1]>=0.F&&(*projected)[1]<=1.F,
+                    "actual direct owner mid-body projects inside exact native camera frustum");
+                std::cout<<"CastMoodDirect projection owner="<<row.receipt.id<<" "<<(*projected)[0]<<','<<(*projected)[1]<<'\n';
+            }
+            Need(renderer.PublishOwnedTrioTechnicalGradedScene(scene,C::Paired,mood,error),"actual same original signed-source numeric mood");
+            auto r=renderer.SubmitOwnedTrioViewport(W,H,error);
+            if(!r)std::cerr<<error<<'\n';
+            Need(r&&r->technical_scene==scene&&r->technical_grade&&r->technical_static_shadow_active&&r->technical_actor_cast_active,
+                "actual direct all three caster maps active");
+            for(unsigned i=0;i<3;++i){
+                Need(r->technical_actor_cast_depth[i]!=bgfx::kInvalidHandle&&r->technical_actor_cast_rebuilt[i]&&
+                    r->technical_actor_cast_build_count[i]==1,"actual independent caster map submitted");
+                for(unsigned j=0;j<i;++j)Need(r->technical_actor_cast_depth[i]!=r->technical_actor_cast_depth[j],"actual distinct caster depths");
+            }
+            const auto plan=r->technical_grade;
+            frame={h.Copy(r->color,true),plan,plan->ActorGrade().mood,plan->SceneGrade().mood};
+        }
+        auto positive=CheckCastFrame(scene,profile,frame,nullptr,false,observation,true);
+        Need(std::ranges::all_of(positive,[](unsigned n){return n>=16;}),"actual same mood all three unmodified direct world cast positives");
+    };
+    // Original x=-8, z=+2.3 attempt remains a separate failed diagnostic.
+    // Here beta x=+2 and z=+1.4 project into the actual original camera;
+    // alpha and primary retain original routes. Dramatic uses opposite-side
+    // real technical starts and an independently calibrated wider observation.
+    const CameraPlacement dramatic_camera{{-3.F,14.F,-1.7F},{-2.5F,1.F,0.F},true};
+    if(dramatic)one(CastVisibilityLayout{-8.F,-1.4F,V{1.F,-.1F,-2.2F}},-1.4F,dramatic_camera,"extreme-dramatic");
+    else one(CastVisibilityLayout{2.F,1.4F,{}},1.4F,camera,"sunset-backlight");
+    std::cout<<"Same original numeric mood, direct all-owner witness; unsigned technical only\n";
 }
 void VerifyCastMorphReject(const NativeProject& source,const NativeProject& bricks)
 {
@@ -804,6 +909,10 @@ int main(int argc,char** argv)
         else if(argc==4&&std::string_view(argv[3])=="--static-shadow"){VerifyGrade(*source,*bricks,nullptr,true);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--actor-cast"){VerifyCast(*source,*bricks);VerifyCastMorphReject(*source,*bricks);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--actor-cast-visibility"){VerifyCastVisibilityDiagnostic(*source,*bricks);ok=true;}
+        else if(argc==4&&std::string_view(argv[3])=="--actor-cast-full-moods"){
+            VerifyCast(*source,*bricks,true);VerifyCastMorphReject(*source,*bricks);ok=true;}
+        else if(argc==4&&std::string_view(argv[3])=="--actor-cast-direct-sunset"){VerifyMoodDirectLayout(*source,*bricks,false);ok=true;}
+        else if(argc==4&&std::string_view(argv[3])=="--actor-cast-direct-dramatic"){VerifyMoodDirectLayout(*source,*bricks,true);ok=true;}
         else{
         const auto open=Scenario(*source,*bricks,false),locked=Scenario(*source,*bricks,true);
         const auto& ramp=source->SelectedFidelity()->ramp;

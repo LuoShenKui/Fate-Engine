@@ -2136,6 +2136,18 @@ if(TARGET fate_native_scene_renderer)
             "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>" "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>"
             "${CMAKE_CURRENT_SOURCE_DIR}/.." --scheduler "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --actor-cast-visibility)
         set_tests_properties(fate_native_vulkan_owned_trio_technical_actor_cast_visibility PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
+        add_test(NAME fate_native_vulkan_owned_trio_technical_actor_cast_full_moods
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_trigger_zone_compose_test.py"
+            "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>" "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>"
+            "${CMAKE_CURRENT_SOURCE_DIR}/.." --scheduler "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --actor-cast-full-moods)
+        set_tests_properties(fate_native_vulkan_owned_trio_technical_actor_cast_full_moods PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
+        foreach(mood IN ITEMS sunset dramatic)
+            add_test(NAME fate_native_vulkan_owned_trio_technical_actor_cast_direct_${mood}
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_trigger_zone_compose_test.py"
+                "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>" "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." --scheduler "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --actor-cast-direct-${mood})
+            set_tests_properties(fate_native_vulkan_owned_trio_technical_actor_cast_direct_${mood} PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
+        endforeach()
     endif()
 
     if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
