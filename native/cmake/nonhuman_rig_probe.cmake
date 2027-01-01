@@ -90,3 +90,15 @@ add_test(NAME fate_native_generic_rig_semantics
     COMMAND "$<TARGET_FILE:fate_native_generic_rig_semantics_test>"
       "${CMAKE_CURRENT_SOURCE_DIR}/authoring/character/generic-rig-handoff-import-proof/actual3")
 set_tests_properties(fate_native_generic_rig_semantics PROPERTIES TIMEOUT 30)
+
+# Original abstract multi-surface skinning prerequisite; no generic V2
+# admission, renderer, physics session, DCC or human data.
+if(Python3_Interpreter_FOUND)
+  set(GENERIC_MULTISURFACE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/authoring/character/generic-multisurface-probe")
+  add_executable(fate_native_generic_multisurface_probe "${GENERIC_MULTISURFACE_DIR}/native_generic_multisurface_probe.cpp")
+  target_link_libraries(fate_native_generic_multisurface_probe PRIVATE fate_native_project)
+  add_test(NAME fate_native_generic_multisurface
+    COMMAND "${Python3_EXECUTABLE}" -B "${GENERIC_MULTISURFACE_DIR}/run_generic_multisurface_probe.py"
+      "$<TARGET_FILE:fate_native_generic_multisurface_probe>" "${CMAKE_CURRENT_BINARY_DIR}")
+  set_tests_properties(fate_native_generic_multisurface PROPERTIES TIMEOUT 30)
+endif()
