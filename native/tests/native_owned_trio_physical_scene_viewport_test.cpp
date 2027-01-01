@@ -1187,7 +1187,12 @@ constexpr StaticCollisionBox receiver_anchor{{-11.F,1.8F,-8.F},{.2F,1.95F,.2F}};
 static_assert(receiver_anchor.center[1]+receiver_anchor.half_extents[1]>
     receiver_blocker.center[1]+receiver_blocker.half_extents[1]+.25F);
 constexpr V receiver_light{.5F,.75F,.5F};
-const CameraPlacement receiver_camera{{10.F,2.5F,12.F},{-1.F,.8F,0.F},true};
+// Prior actual (10,2.5,12) had positive Door receiving but only eight
+// visible eroded world-cast pixels. Analytic ray estimates suggest camera
+// alignment hid much of the floor shadow. New observation tests this without
+// changing world, light, pose, actor data or any pixel acceptance threshold.
+const CameraPlacement receiver_camera{{12.F,4.F,5.F},{-1.F,.8F,0.F},true};
+const CameraPlacement receiver_prior_camera{{10.F,2.5F,12.F},{-1.F,.8F,0.F},true};
 std::size_t AppendReceiverBox(SceneGeometry& g,const StaticCollisionBox& box,V color)
 {
     const auto b=BuildStaticCollisionBoxGeometry(box,{0,0,0},0.F,1.F);
@@ -1211,6 +1216,39 @@ bool ReceiverRayBox(V from,V direction,const StaticCollisionBox& box,float max_t
 V ReceiverDifference(V a,V b){for(unsigned i=0;i<3;++i)a[i]-=b[i];return a;}
 float ReceiverDot(V a,V b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 V ReceiverUnit(V a){const float n=std::sqrt(ReceiverDot(a,a));Need(n>0,"nonzero analytic direction");for(float& x:a)x/=n;return a;}
+// Independent axis-aligned ray oracle for the actual canonical closed
+// (0 deg) / open (90 deg) Door boxes and unchanged controlled floor. This
+// estimates visible uniquely projected floor-cast pixels before actors,
+// actual sampling/PCF and eroded edge masks; actual raster is authoritative.
+std::size_t ReceiverFloorProjection(const Snapshot& scene,const CameraPlacement& camera)
+{
+    std::vector<StaticCollisionBox> doors;
+    for(const auto& d:scene->world->doors){
+        const auto canonical=PoseFromDoorHinge(d.hinge,d.open);
+        Need(canonical.center==d.center&&canonical.yaw==d.yaw,"actual canonical ray boxes");
+        const V h=d.open?V{door_half_size[2],door_half_size[1],door_half_size[0]}:door_half_size;
+        doors.push_back({d.center,h});
+    }
+    const auto forward=ReceiverUnit(ReceiverDifference(camera.target,camera.eye));
+    const auto right=ReceiverUnit({forward[2],0,-forward[0]});
+    const V up{forward[1]*right[2],forward[2]*right[0]-forward[0]*right[2],-forward[1]*right[0]};
+    const float focal=float(H)/(2.F*std::tan(55.F*3.14159265358979323846F/360.F));
+    std::vector<bool> pixels(std::size_t(W)*H);
+    for(unsigned ix=0;ix<229;++ix)for(unsigned iz=0;iz<172;++iz){
+        const V p{-1.F+.035F*ix,receiver_floor.center[1]+receiver_floor.half_extents[1]+.002F,-2.F+.035F*iz};
+        const auto to_eye=ReceiverDifference(camera.eye,p);
+        const auto to_sample=ReceiverDifference(p,camera.eye);
+        const float depth=ReceiverDot(to_sample,forward);if(depth<=0)continue;
+        const float x=W*.5F+focal*ReceiverDot(to_sample,right)/depth,y=H*.5F+focal*ReceiverDot(to_sample,up)/depth;
+        if(x<4.F||x>=W-4.F||y<4.F||y>=H-4.F)continue;
+        if(ReceiverRayBox(p,to_eye,receiver_blocker,1.F)||ReceiverRayBox(p,to_eye,receiver_anchor,1.F)||
+           ReceiverRayBox(p,receiver_light,receiver_blocker,100.F)||ReceiverRayBox(p,receiver_light,receiver_anchor,100.F))continue;
+        const bool visible=std::ranges::none_of(doors,[&](const auto& d){return ReceiverRayBox(p,to_eye,d,1.F);});
+        const bool casts=std::ranges::any_of(doors,[&](const auto& d){return ReceiverRayBox(p,receiver_light,d,100.F);});
+        if(visible&&casts)pixels[std::size_t(y)*W+std::size_t(x)]=true;
+    }
+    return std::ranges::count(pixels,true);
+}
 void ReceiverPreflight(const Snapshot& scene)
 {
     // Sample only the lit broad side, away from edges, of the real current
@@ -1238,6 +1276,9 @@ void ReceiverPreflight(const Snapshot& scene)
     std::cout<<"ControlledReceiver analytic tick="<<scene->tick<<" open="<<d.open<<" visible="<<clear
         <<" blocker="<<blocked<<" unblocked="<<lit<<'\n';
     Need(clear>=16&&blocked>=4&&lit>=1,"analytic visible broad Door with both blocked and directly lit samples");
+    const auto prior_floor=ReceiverFloorProjection(scene,receiver_prior_camera),floor=ReceiverFloorProjection(scene,receiver_camera);
+    std::cout<<"ControlledReceiver analytic floor tick="<<scene->tick<<" prior="<<prior_floor<<" revised="<<floor<<'\n';
+    Need(floor>=100&&floor>prior_floor*4,"analytic ray visibility improves unique projected floor cast support");
 }
 void VerifyControlledDoorReceiver(const NativeProject& source,const NativeProject& bricks)
 {
@@ -1324,6 +1365,7 @@ void VerifyControlledDoorReceiver(const NativeProject& source,const NativeProjec
         for(const auto& pixel:im)for(auto c:pixel){h^=c;h*=1099511628211ULL;}
         return h;
     };
+    bool receiver_ok=true,world_ok=true;
     for(unsigned i=0;i<2;++i){
         const auto& scene=scenes[i];auto baked=geometry;
         for(const auto& d:scene->world->doors){
@@ -1408,11 +1450,14 @@ void VerifyControlledDoorReceiver(const NativeProject& source,const NativeProjec
         std::cout<<"ControlledReceiver actual raw rgba8 FNV64 tick="<<scene->tick<<" old="<<digest(old[i].pixels)
             <<" actual="<<digest(actual[i].pixels)<<" baked="<<digest(baked_cast)<<" baked_bare="<<digest(baked_bare)
             <<" blocker_cast_off="<<digest(without_blocker)<<'\n';
-        Need(core>=16&&baseline==0&&expected>=16&&match*100>=expected*99&&blocker_positive>=16&&
-            blocker_match*100>=blocker_positive*99&&!unexpected&&!bright,"actual independently enumerated opaque blocker Door receiving >=16/99%");
-        Need(outside>100&&world_changed>=16&&!world_bad&&actor_core>=16&&!actor_bad&&!alpha_bad,
-            "actual world caster and unchanged actor/alpha independent gates");
+        // Keep both respective gates conjunctive, but enumerate actual
+        // metrics/digests on both authoritative poses even if one fails.
+        receiver_ok &= core>=16&&baseline==0&&expected>=16&&match*100>=expected*99&&blocker_positive>=16&&
+            blocker_match*100>=blocker_positive*99&&!unexpected&&!bright;
+        world_ok &= outside>100&&world_changed>=16&&!world_bad&&actor_core>=16&&!actor_bad&&!alpha_bad;
     }
+    Need(receiver_ok,"actual independently enumerated opaque blocker Door receiving >=16/99% on both states");
+    Need(world_ok,"actual world caster and unchanged actor/alpha independent gates on both states");
     std::cout<<"Controlled unsigned 1x physical Door shadow receiving experiment only; original signed street failures retained\n";
 }
 // Optional evidence only, after every original acceptance gate passed.
