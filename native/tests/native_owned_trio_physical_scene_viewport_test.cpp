@@ -70,7 +70,7 @@ struct CpuFixture
 {
     NativeProject project;NavigationMesh mesh;PhysicsWorld physics;NativeActorMotionRegistry motion;
     NativeActorSimulationRegistry sim;NativeActorCpuFrameCoordinator coordinator;NativeActorCpuScheduler scheduler;
-    CpuFixture(const NativeProject& source,const NativeProject& bricks,bool locked):
+    CpuFixture(const NativeProject& source,const NativeProject& bricks,bool locked,float beta_z=-1.4F):
         project(source),sim(physics),coordinator(project,physics,motion,sim),scheduler(project,physics,coordinator,true)
     {
         Need(project.character&&project.bricks.empty()&&project.additional_actors.empty()&&bricks.bricks.size()==3&&
@@ -81,7 +81,7 @@ struct CpuFixture
         project.bricks=bricks.bricks;project.player_spawn=bricks.player_spawn;(*project.player_spawn)[1]=-.10F;
         for(auto& b:project.bricks)b.position[1]-=.15F;
         project.bricks[1].locked=locked;
-        const std::array<std::pair<const char*,V>,2> routes{{{"beta",{-8.F,-.10F,-1.4F}},{"alpha",{-4.F,-.10F,1.4F}}}};
+        const std::array<std::pair<const char*,V>,2> routes{{{"beta",{-8.F,-.10F,beta_z}},{"alpha",{-4.F,-.10F,1.4F}}}};
         for(const auto& [id,start]:routes){
             NativeActorInstance a;a.id=id;a.binding=static_cast<const NativeActorBinding&>(source);
             a.binding.character_binds_player=false;a.binding.character_position=start;
@@ -149,10 +149,11 @@ struct CpuFixture
 
 Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::ActorPresentation* row=nullptr,
     const CameraPlacement& observation=camera,const NativeFidelityProfile* grade=nullptr,
-    std::string_view am={},std::string_view sm={})
+    std::string_view am={},std::string_view sm={},const SceneGeometry* diagnostic_geometry=nullptr)
 {
     SceneViewportTarget out;SceneRenderer renderer;
-    Need(renderer.Initialize(*scene->technical_owner->geometry,false),"independent actual original full source geometry");
+    Need(renderer.Initialize(diagnostic_geometry?*diagnostic_geometry:*scene->technical_owner->geometry,false),
+        "independent actual full source geometry");
     for(const auto& d:scene->world->doors)Need(renderer.SetDoorPose({d.center,d.yaw},d.door_index),"independent canonical Door control");
     if(row){
         const auto& owner=Owner(*scene->actors,row->receipt.id);
@@ -466,7 +467,80 @@ void VerifyGrade(const NativeProject& source,const NativeProject& bricks,const s
     std::cout<<"Unsigned technical grade only; full signed Classic not admitted\n";
     if(capture){Need(!static_only,"grade capture is the previous no-shadow mode only");CaptureAcceptedGrades(*capture,snapshot,ids,f);}
 }
-void CheckCastFrame(const Snapshot& snapshot,const NativeFidelityProfile& p,const GradeFrame& actual)
+// Test-only counterfactual: retain every original render/collision triangle,
+ // material, transform, actor, Door and receiver. Suppress ONLY independently
+ // identified static blocker ranges using the existing per-instance cast flag.
+ // Never use this modified geometry in the actual owned scene composition.
+SceneGeometry SuppressSunsetBlockers(const NativeProject& source,const Snapshot& snapshot)
+{
+    auto g=*snapshot->technical_owner->geometry;
+    Need(g.positions==source.geometry.positions&&g.triangles==source.geometry.triangles&&
+        g.no_scene_shadow==source.geometry.no_scene_shadow&&
+        source.static_instances.size()==source.static_triangle_starts.size(),"exact original static range ownership");
+    unsigned found=0;
+    for(std::size_t i=0;i<source.static_instances.size();++i){
+        const auto& id=source.static_instances[i].id;
+        if(id!="original-street-south"&&id!="original-street-shop-identity")continue;
+        const auto first=source.static_triangle_starts[i];
+        const auto end=i+1<source.static_triangle_starts.size()?source.static_triangle_starts[i+1]:g.triangles.size();
+        Need(source.static_instances[i].casts_scene_shadow&&first<end&&end<=g.triangles.size()&&
+            first%3==0&&end%3==0,"exact nonempty original static blocker triangle range");
+        g.no_scene_shadow.push_back({first,end});++found;
+        std::cout<<"CastVisibility suppressed static caster ONLY "<<id<<" indices "<<first<<','<<end<<'\n';
+    }
+    Need(found==2,"two exact named sunset static blocker ranges");
+    std::ranges::sort(g.no_scene_shadow,{},&SceneGeometry::NoSceneShadowRange::first_index);
+    std::vector<SceneGeometry::NoSceneShadowRange> merged;
+    for(const auto& r:g.no_scene_shadow){
+        if(!merged.empty()&&r.first_index<=merged.back().end_index)merged.back().end_index=std::max(merged.back().end_index,r.end_index);
+        else merged.push_back(r);
+    }
+    g.no_scene_shadow=std::move(merged);
+    // Independent calculation on the actual flattened native geometry; same
+    // eligibility contract as the renderer (texture paint wins over color,
+    // background/blend/noncaster excluded). Exact float bounds, not a broad
+    // source AABB. With the same light, static map size and these six extrema,
+    // the actual PrepareStaticSceneShadow projection/fit/bias cannot change.
+    const auto eligible_bounds=[](const SceneGeometry& mesh){
+        std::optional<std::array<float,6>> b;
+        for(std::size_t i=0;i<mesh.triangles.size();i+=3){
+            if(mesh.background&&mesh.background->ContainsTriangle(i))continue;
+            if(std::ranges::any_of(mesh.no_scene_shadow,[&](const auto& r){return r.first_index<=i&&i<r.end_index;}))continue;
+            const SceneGeometry::ColorRange* paint=nullptr;
+            const auto textured=std::ranges::find_if(mesh.texture_ranges,[&](const auto& r){return r.paint.first_index<=i&&i<r.paint.end_index;});
+            if(textured!=mesh.texture_ranges.end())paint=&textured->paint;
+            else{
+                const auto colored=std::ranges::find_if(mesh.color_ranges,[&](const auto& r){return r.first_index<=i&&i<r.end_index;});
+                if(colored!=mesh.color_ranges.end())paint=&*colored;
+            }
+            if(paint&&paint->blended)continue;
+            for(unsigned c=0;c<3;++c){
+                const auto offset=static_cast<std::size_t>(mesh.triangles[i+c])*3;
+                Need(offset+2<mesh.positions.size(),"actual eligible caster triangle index");
+                const auto* v=mesh.positions.data()+offset;
+                if(!b)b=std::array<float,6>{v[0],v[1],v[2],v[0],v[1],v[2]};
+                for(unsigned a=0;a<3;++a){
+                    (*b)[a]=std::min((*b)[a],v[a]);(*b)[a+3]=std::max((*b)[a+3],v[a]);
+                }
+            }
+        }
+        return b;
+    };
+    const auto original_bounds=eligible_bounds(*snapshot->technical_owner->geometry);
+    const auto counterfactual_bounds=eligible_bounds(g);
+    if(original_bounds&&counterfactual_bounds){
+        std::cout<<"CastVisibility actual eligible static fit original";
+        for(float v:*original_bounds)std::cout<<' '<<v;
+        std::cout<<" counterfactual";
+        for(float v:*counterfactual_bounds)std::cout<<' '<<v;
+        std::cout<<'\n';
+    }
+    Need(original_bounds&&counterfactual_bounds&&*original_bounds==*counterfactual_bounds,
+        "exact unchanged eligible static caster bounds; no counterfactual projection or bias refit");
+    return g;
+}
+void CheckCastFrame(const Snapshot& snapshot,const NativeFidelityProfile& p,const GradeFrame& actual,
+    const NativeProject* sunset_visibility_source=nullptr)
 {
     auto static_only=p;if(static_only.scene_shadows)static_only.scene_shadows->actor_cast=false;
     if(static_only.scene_shadow_override)static_only.scene_shadow_override->actor_cast=false;
@@ -499,8 +573,40 @@ void CheckCastFrame(const Snapshot& snapshot,const NativeFidelityProfile& p,cons
     }
     std::cout<<"CastUnion "<<actual.scene<<" outside="<<outside<<" mismatch="<<mismatch<<" positive="<<
         positive[0]<<','<<positive[1]<<','<<positive[2]<<'\n';
-    Need(outside>100&&mismatch==0&&std::ranges::all_of(positive,[](unsigned n){return n>=16;}),
-        "exact independent three cast world union and positive actual each owner");
+    if(!sunset_visibility_source){
+        Need(outside>100&&mismatch==0&&std::ranges::all_of(positive,[](unsigned n){return n>=16;}),
+            "exact independent three cast world union and positive actual each owner");
+    }else{
+        // This is an independently selected diagnostic, NOT a replacement or
+        // weakened pass of the original strict positive test.
+        Need(actual.scene=="sunset-backlight"&&snapshot->tick==1&&
+            snapshot->actors->actors[0].receipt.id=="alpha"&&snapshot->actors->actors[1].receipt.id=="beta"&&
+            snapshot->actors->actors[2].receipt.id=="primary"&&
+            outside>100&&mismatch==0&&positive[0]>=16&&positive[1]==0&&positive[2]>=16,
+            "original exact sunset union and observed beta zero with other two positive");
+        auto counterfactual=SuppressSunsetBlockers(*sunset_visibility_source,snapshot);
+        const auto& beta=snapshot->actors->actors[1];
+        const auto unblocked_world=Legacy(snapshot,p.ramp,nullptr,camera,&static_only,actual.actor,actual.scene,&counterfactual);
+        const auto unblocked_solo=Legacy(snapshot,p.ramp,&beta,camera,&static_only,actual.actor,actual.scene,&counterfactual);
+        const auto unblocked_cast=Legacy(snapshot,p.ramp,&beta,camera,&p,actual.actor,actual.scene,&counterfactual);
+        unsigned candidate=0,already_shaded=0;
+        for(std::size_t k=0;k<world.size();++k){
+            if(used[k]||unblocked_solo[k]!=unblocked_world[k]||unblocked_cast[k]==unblocked_world[k])continue;
+            Need(unblocked_cast[k][3]==unblocked_world[k][3]&&casts[1][k]==world[k],
+                "same actual beta no-alpha caster and original blocked pixel");
+            bool darkened=false,original_darker=true;
+            for(unsigned c=0;c<3;++c){
+                darkened|=unblocked_cast[k][c]<unblocked_world[k][c];
+                original_darker&=world[k][c]<=unblocked_cast[k][c];
+            }
+            if(!darkened)continue;
+            ++candidate;already_shaded+=original_darker;
+        }
+        std::cout<<"CastVisibility original beta 0, counterfactual positive="<<candidate<<
+            " same pixels original static at least as dark="<<already_shaded<<'\n';
+        Need(candidate>=16&&already_shaded>=16,
+            "actual same pose/camera/receiver beta positive after suppression; original static shade blocks incremental cast");
+    }
     for(unsigned i=0;i<3;++i){
         unsigned core=0,same=0;
         for(unsigned y=1;y<H-1;++y)for(unsigned x=1;x<W-1;++x){
@@ -597,6 +703,45 @@ void VerifyCast(const NativeProject& source,const NativeProject& bricks)
     std::cout<<"Unsigned technical 1x three independent actor casts; signed full Fidelity not admitted\n";
 }
 
+void VerifyCastVisibilityDiagnostic(const NativeProject& source,const NativeProject& bricks)
+{
+    using C=NativeOwnedGradeSelection;
+    auto profile=*source.SelectedFidelity();
+    Need(profile.runtime_supersample&&profile.EffectiveSceneShadows()&&profile.EffectiveSceneShadows()->actor_cast,
+        "same actual original selected full Classic");
+    profile.id="technical-three-caster";profile.label="Unsigned three caster";
+    profile.signed_preset_sha256.clear();profile.signed_ramp_sha256.clear();profile.runtime_supersample=false;
+    const auto one=[&](float z,bool original){
+        CpuFixture cpu(source,bricks,false,z);auto scene=cpu.Step(1);
+        const auto& beta=*scene->actors->Find("beta");
+        std::cout<<"CastVisibility actual beta root "<<beta.receipt.origin[0]<<','<<beta.receipt.origin[1]<<','<<beta.receipt.origin[2]<<'\n';
+        GradeFrame frame;
+        {
+            const auto token=bgfx::frame();SceneRenderer renderer;Harness h{renderer,token};std::string error;
+            Need(renderer.InitializeOwnedTrioTechnicalActorCastViewport(scene,profile,token,error),"actual diagnostic C renderer");
+            renderer.SetCamera(camera);
+            Need(renderer.PublishOwnedTrioTechnicalGradedScene(scene,C::Paired,"sunset-backlight",error),"actual same sunset plan");
+            auto r=renderer.SubmitOwnedTrioViewport(W,H,error);
+            if(!r)std::cerr<<error<<'\n';
+            Need(r&&r->technical_scene==scene&&r->technical_grade&&r->technical_static_shadow_active&&r->technical_actor_cast_active,
+                "actual all three caster maps active");
+            for(unsigned i=0;i<3;++i){
+                Need(r->technical_actor_cast_depth[i]!=bgfx::kInvalidHandle&&r->technical_actor_cast_rebuilt[i]&&
+                    r->technical_actor_cast_build_count[i]==1,"actual independent caster map submitted");
+                for(unsigned j=0;j<i;++j)Need(r->technical_actor_cast_depth[i]!=r->technical_actor_cast_depth[j],"actual distinct caster depths");
+            }
+            auto plan=r->technical_grade;
+            frame={h.Copy(r->color,true),plan,plan->ActorGrade().mood,plan->SceneGrade().mood};
+        }
+        CheckCastFrame(scene,profile,frame,original?&source:nullptr);
+    };
+    // Two fresh real scheduler/Jolt/Recast epochs on identical signed source
+    // assets; only the second epoch's explicit technical beta route differs.
+    // Original strict actor-cast gate is still registered unchanged.
+    one(-1.4F,true);
+    one(2.3F,false);
+    std::cout<<"Independent sunset visibility diagnosis only; original strict actor-cast failure retained; no signed V2 or Fidelity admission\n";
+}
 void VerifyCastMorphReject(const NativeProject& source,const NativeProject& bricks)
 {
     // Explicit technical negative; clone actual source actor and author one
@@ -658,6 +803,7 @@ int main(int argc,char** argv)
         else if(argc==4&&std::string_view(argv[3])=="--grade"){VerifyGrade(*source,*bricks);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--static-shadow"){VerifyGrade(*source,*bricks,nullptr,true);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--actor-cast"){VerifyCast(*source,*bricks);VerifyCastMorphReject(*source,*bricks);ok=true;}
+        else if(argc==4&&std::string_view(argv[3])=="--actor-cast-visibility"){VerifyCastVisibilityDiagnostic(*source,*bricks);ok=true;}
         else{
         const auto open=Scenario(*source,*bricks,false),locked=Scenario(*source,*bricks,true);
         const auto& ramp=source->SelectedFidelity()->ramp;
