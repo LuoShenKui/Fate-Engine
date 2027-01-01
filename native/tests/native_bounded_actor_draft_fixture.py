@@ -228,6 +228,23 @@ def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, prev
                 path=edited/"bounded.draft.project.json";fingerprint=sha(path)
                 before_preview=inventory(edited)
                 times={q.relative_to(edited):q.stat().st_mtime_ns for q in edited.rglob("*") if q.is_file()}
+                if n==1:
+                    # Genuine same-executable normal-window admission
+                    # negatives, NOT a substitute for OS window acceptance.
+                    live="--local-draft-preview-window"
+                    blocked_env={**os.environ,"SDL_VIDEO_DRIVER":"fate_no_such_video_backend"}
+                    def window_negative(argv,expected,pipe=True):
+                        kw={"input":""} if pipe else {"stdin":subprocess.DEVNULL}
+                        denied=subprocess.run([str(host_preview_exe),*map(str,argv)],text=True,
+                            stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=blocked_env,timeout=30,**kw)
+                        assert denied.returncode!=0 and expected in denied.stderr,(denied.returncode,denied.stdout,denied.stderr)
+                        assert ("LocalDraftWindowReady " not in denied.stdout and "LocalDraftWindowClosed " not in denied.stdout and
+                                "LocalDraftWindowErrorCleanup " not in denied.stderr)
+                    window_negative((live,path,fingerprint),"requires inherited private control pipe",False)
+                    window_negative((live,opened,sha(opened)),"requires exact canonical saved bounded.draft.project.json")
+                    window_negative((live,path,"0"*64),"Explicit current local draft fingerprint required for preview.")
+                    window_negative((live,path,fingerprint),"SDL video unavailable; no offscreen fallback")
+                    print("LocalDraftWindowAdmission negative=no_pipe,wrong_path,wrong_sha,forced_no_video_backend; no READY/CPU/GPU/window claim")
                 result=invoke(mode,path,fingerprint)
                 print(result.stdout+result.stderr,end="")
                 assert result.returncode==0 and len(result.kernels)==1,result.returncode

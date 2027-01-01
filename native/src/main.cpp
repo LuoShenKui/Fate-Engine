@@ -95,6 +95,13 @@ int Run(int argc, char** argv, Receipt* receipt)
         std::cerr<<"Same-editor local draft operator mode is a disabled-by-default disposable test fixture only.\n";
         return EXIT_FAILURE;
     }
+    if(mode=="--local-draft-preview-window"){
+#if defined(FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST) && defined(__linux__)
+        if(!receipt&&argc==4)return RunLocalDraftPreviewWindow(argv[2],argv[3]);
+#endif
+        std::cerr<<"Editor local draft window requires enabled Linux Vulkan companion, exact saved candidate and LOCAL_SHA.\n";
+        return EXIT_FAILURE;
+    }
     if(mode=="--smoke-local-draft-preview-headless"){
 #ifdef FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST
         if(!receipt&&argc==4)return RunLocalDraftPreviewHeadless(argv[2],argv[3]);
