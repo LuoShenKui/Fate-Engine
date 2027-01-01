@@ -1,0 +1,13 @@
+# Actual corrected bounded draft UI gesture and closure proof
+
+Exact source `435941cf83389f65c28c4cb170ef19d0fdadf280`, tree `30dbeac7591aff63d5ebd22b72996d2e9946bee8`; 3,523 tracked Git blobs/modes and original signed fixture 48/48 independently rehashed before archive. Descriptor `78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6`. Genuine V2 audit, verified physical CPU session, reviewed Player, roster ON. No fresh production runtime/Room/Player build or OFF repeat. Previous 68a5a98 and 3480348 actual UI failures preserved, not overwritten; prior same production source CPU4 and earlier genuine OFF are separate historical results.
+
+Incremental dry scope one corrected test TU and its link, roster cached source-matched, no production TU change. Actual build exit 0 / 26.39 s, serial SDL/Vulkan offscreen CTest **3/3 passed** of 286 registered in 76.78 s, no guard stop.
+
+- Create 31.33 s, actual one-role `1b8bc907befcaf5ed4490f135909132793ca68c9277cf260ac0dd820cdba4a37` and four-role `665f8349e1eb21465a72ff71ad8045eb96cd651bbe4f7cbbc954a15f11b99119` candidate hashes, 45 dependency rows each; independent external decoder and original retained.
+- Edit 36.19 s, actual File/menu negative and distinct Save As route, new four-role candidate `8ac79464c06f7c04153f352e93dbb80b18bbe99e6c8ff56f2f03051df0ad4a0a`, source draft `34300ecd2e560e082ede846c3958cd326896e008e512ff027bccbe018581d9c9`, 48 exact consumed dependency rows. Full source field checks and renamed/removed/new peer route order, independent selected alpha manifest/runtime/material, beta-only dependency pruning and exact independent reviewed decoder passed. Original editor/source draft and files/timestamps retained; no launch, no production admission. Locator search diagnostics still appear in raw output, but real gesture, menu, confirmation, output and independent verifier gates all completed.
+- Roster 9.25 s, actual 1–4 external reviewed owner rows, wrong/stale refusal and unchanged original input closure.
+
+No live OS window, art/performance, full signed runtime or product admission claim.
+
+Private preservation 25 logical records, full archive stream and retained fresh mode/size/SHA exact. Archive `ddd2b49c1f8c17e6864a14d2484a8d181524e262bb22d51f16cc54139bdf2453`; manifest `716f3b5e17cca2a9e3776ae1ab340b97c0e4df8f2cc8f9d1c83a34e21de13dec`; phase `b5dcdc1a51b78b1cdb4a413f5f2e314a98662a2bbb91cfc7a70734973aabcc2d`; receipt `67379c6db267e947be1f198c487673a843f6b308c27f91154602db259b9aaecc`; raw verbose `3ffe0c73bacb4a979d40ca3564cb8436f97d0632ed86c2f4a135cfa52ee6fc85`. UI executable `254ed870663d1a59380be79d966901ff029998be7060116d27f48cb3132716a7`, workspace library `98169a9ed557a8fc1c8e3b74c6762e54f142afba76aba18e47917e82447a1401`. Independent QA requested.
