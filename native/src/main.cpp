@@ -39,17 +39,18 @@ int Run(int argc, char** argv, Receipt* receipt)
         if(!receipt&&argc==4)return CheckReviewedPackage(argv[2],argv[3]);
         std::cerr<<"Reviewed package requires external MANIFEST_SHA PROJECT_SHA.\n";return EXIT_FAILURE;
     }
-    if(mode=="--reviewed-play"||mode=="--smoke-reviewed-play"||mode=="--smoke-reviewed-play-headless"||mode=="--smoke-reviewed-play-headless-2x"||mode=="--smoke-reviewed-play-headless-2x-static-world-shadow"||mode=="--smoke-reviewed-play-headless-2x-world-actor-shadows"||mode=="--smoke-reviewed-play-headless-exact-classic"||mode=="--smoke-reviewed-play-headless-exact-classic-mask-diagnostic")
+    if(mode=="--reviewed-play"||mode=="--smoke-reviewed-play"||mode=="--smoke-reviewed-play-headless"||mode=="--smoke-reviewed-play-headless-2x"||mode=="--smoke-reviewed-play-headless-2x-static-world-shadow"||mode=="--smoke-reviewed-play-headless-2x-world-actor-shadows"||mode=="--smoke-reviewed-play-headless-exact-classic"||mode=="--smoke-reviewed-play-headless-exact-classic-mask-diagnostic"||mode=="--smoke-reviewed-play-headless-exact-classic-causal")
     {
         const bool mask_diagnostic=mode=="--smoke-reviewed-play-headless-exact-classic-mask-diagnostic";
-        const bool exact_classic=mode=="--smoke-reviewed-play-headless-exact-classic"||mask_diagnostic;
+        const bool causal_correctness=mode=="--smoke-reviewed-play-headless-exact-classic-causal";
+        const bool exact_classic=mode=="--smoke-reviewed-play-headless-exact-classic"||mask_diagnostic||causal_correctness;
         const bool actor_cast=mode=="--smoke-reviewed-play-headless-2x-world-actor-shadows"||exact_classic;
         const bool static_world=mode=="--smoke-reviewed-play-headless-2x-static-world-shadow"||actor_cast;
         const bool doubled=mode=="--smoke-reviewed-play-headless-2x"||static_world;
         if(!receipt&&((!doubled&&argc==5&&std::string_view(argv[4])=="doorless")||
                       (argc==6&&std::string_view(argv[4])=="interactive-basic-door")))
             return RunReviewedNativePlayer(argv[2],argv[3],argc==6,argc==6?argv[5]:"",
-                mode!="--reviewed-play",mode=="--smoke-reviewed-play-headless"||doubled,doubled,static_world,actor_cast,exact_classic,mask_diagnostic);
+                mode!="--reviewed-play",mode=="--smoke-reviewed-play-headless"||doubled,doubled,static_world,actor_cast,exact_classic,mask_diagnostic,causal_correctness);
         std::cerr<<"Reviewed Player requires PROJECT REVIEWED_SHA doorless | interactive-basic-door DOOR_ID.\n";
         return EXIT_FAILURE;
     }
