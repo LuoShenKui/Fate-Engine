@@ -1,0 +1,18 @@
+{
+  "kind": "actual_standard_base_v0_whole_ocular_control_source_selection_refusal",
+  "original_base_sha256_rechecked_unchanged": "ed8691a698ff36013a35dcd01ef8a6174b587f7129de3f5cc92d5c99207b97c7",
+  "executed_source_sha256": "bde3235375fbe7f72afb2b6cc0a1e93e38511d9ce52491e2e66b659912a76957",
+  "actual_exit_code": 2,
+  "actual_log_sha256": "264587fd8a759049b8f6b98ef3e97710a590aaf6af1767e3b25edaa2eb4963c1",
+  "predeclared_artist_intent": "Separate coordinated whole ocular contour, upper raise up to 0.38 mm and lower drop up to 0.14 mm, connected real orbital support allowed to move, no horizontal scale or independent eye scale/movement. Unrelated nasal/oral/neck source anatomy protected. Distinct from the previously rejected upper-only motion.",
+  "actual_failure": "Actual nested orbital region changed",
+  "actual_failure_scope": "Source selection, before any authored shape key or deformation. The compound true region guard requires exact 312-vertex closed outer cut, actual rim and inner cycles contained in that outer cut and in the broad cut, and actual inner cut contained in outer. The guard refused. Prior actual evidence establishes outer cut and edge cycles, but does not independently establish all compound broad nesting predicates; the exact failing subpredicate was not separately measured. No claim of anatomical endpoint failure or clearance/contact result.",
+  "no_retry_or_threshold_change": true,
+  "shape_key_created": false,
+  "endpoint_geometry_evaluated": false,
+  "candidate_saved": false,
+  "rendered": false,
+  "artist_accepted": false,
+  "native_accepted": false,
+  "stageable": false
+}
