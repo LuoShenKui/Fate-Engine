@@ -443,6 +443,89 @@ std::optional<NativeEditSession> NativeEditSession::ForkSavedProjectRevisionImpl
         }
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }
+std::optional<NativeBoundedActorDraft> NativeEditSession::CreateBoundedActorProjectDraft(
+    const fs::path& destination,const std::vector<NativeBoundedActorDraftPeer>& peers,std::string& error)const
+{
+#ifndef FATE_NATIVE_PROJECT_V2_AUDIT
+    (void)destination;(void)peers;error="Bounded actor draft authoring requires the optional V2 audit capability.";return {};
+#else
+    try{
+        Need(source_&&opened_revision_seal_&&!IsDirty()&&project_.active_fidelity==saved_fidelity_&&
+            !ActorOutlinePreview()&&PresentationMoodPreview().empty()&&!SceneKeyLightPreview()&&!SceneWindPreview()&&
+            !SceneShadowPreview()&&!ActorKeyLightPreview()&&!ActorKeySpacePreview()&&!FaceKeyPreview(),
+            "Save and reopen a local Project, with no presentation previews, before creating a draft.");
+        Need(project_.character&&project_.character_binds_player&&project_.player_spawn&&
+            !project_.empty_scene&&project_.bricks.empty()&&project_.additional_actors.empty(),
+            "Draft requires one compatible player actor, no extra actors or Bricks.");
+        Need(peers.size()<=3,"Draft permits at most three routed peers.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        Need(source_->project_path.parent_path()==root,"Open the canonical local source Project before drafting.");
+        Need(destination.is_absolute()&&destination==destination.lexically_normal()&&
+            !destination.filename().empty()&&destination.filename()!="."&&destination.filename()!=".."&&
+            destination.parent_path()==root.parent_path()&&fs::canonical(destination.parent_path())==destination.parent_path(),
+            "Choose a fresh absolute sibling directory outside the source Project.");
+        Need(!fs::exists(fs::symlink_status(destination)),"Draft destination already exists.");
+        const auto project_name=Text(source_->project_path.lexically_relative(root));
+        const auto recipe_name=Text(source_->recipe_path.lexically_relative(root));
+        constexpr std::string_view draft_name="bounded.draft.project.json";
+        const auto& seal=*opened_revision_seal_;
+        Need(seal.size()>1&&seal.size()<=513&&seal.at(project_name).first==Hash(source_->project_bytes)&&
+            seal.at(recipe_name).first==Hash(source_->recipe_bytes),"Opened Project/Recipe closure or count differs.");
+        constexpr std::uintmax_t max_file=128U*1024U*1024U,max_total=512U*1024U*1024U;
+        std::uintmax_t total=0;
+        std::map<std::string,std::string> deps;
+        for(const auto& [name,stamp]:seal){
+            Need(stamp.second>0&&stamp.second<=max_file&&Digest(stamp.first),"Draft dependency exceeds byte budget.");
+            if(name==project_name)continue;
+            Need(name!=draft_name&&stamp.second<=max_total-total,"Draft dependency collides with descriptor or exceeds closure budget.");
+            total+=stamp.second;deps.emplace(name,stamp.first);
+        }
+        Need(source_->project_bytes.size()<=1024U*1024U&&source_->recipe_bytes.size()<=max_file,
+            "Saved source exceeds draft byte budget.");
+        // Trusted quiescent local filesystem, as with saved revision forks;
+        // verify exact consumed bytes, not arbitrary neighboring files.
+        const auto check=[&](const fs::path& folder,bool staged){
+            for(const auto& [name,stamp]:seal){
+                if(staged&&name==project_name)continue;
+                const auto file=Local(folder,fs::u8path(name));
+                const auto now=FileStamp(file,stamp.second);
+                Need(now.sha==stamp.first&&now.bytes==stamp.second,"Opened dependency changed; reopen before drafting.");
+            }
+        };
+        check(root,false);
+        auto bytes=fate::bounded_actor_draft_detail::Descriptor(source_->project_bytes,source_->recipe_bytes,deps,peers,error);
+        if(!bytes)return {};
+        const auto candidate_sha=Hash(*bytes);
+        OwnedForkStaging pending{fs::path(destination).concat(".fate-bounded-draft-pending")};
+        Need(fs::create_directory(pending.path),"Draft staging directory occupied.");pending.owned=true;
+        for(const auto& [name,stamp]:seal){
+            if(name==project_name)continue;
+            const auto rel=fs::u8path(name);const auto output=pending.path/rel;
+            fs::create_directories(output.parent_path());
+            Need(fs::copy_file(Local(root,rel),output,fs::copy_options::none),"Cannot copy exact draft dependency.");
+        }
+        const auto desc=pending.path/fs::u8path(draft_name);
+        {std::ofstream out(desc,std::ios::binary);out.write(bytes->data(),static_cast<std::streamsize>(bytes->size()));
+            out.close();Need(bool(out),"Cannot write staged draft descriptor.");}
+        const auto validate=[&](const fs::path& folder){
+            const auto file=Local(folder,fs::u8path(draft_name));
+            const auto path=file.u8string();
+            if(!fate::bounded_actor_draft_detail::Validate(reinterpret_cast<const char*>(path.c_str()),candidate_sha,error))throw std::runtime_error(error);
+            Need(FileStamp(file,bytes->size()).sha==candidate_sha,"Draft descriptor changed during validation.");
+            check(folder,true);
+        };
+        validate(pending.path);check(root,false);
+        PublishForkNoReplace(pending.path,destination);pending.owned=false;
+        // Do not remove a visible published folder on an external drift.
+        try{validate(destination);}catch(const std::exception& e){
+            error=std::string("Draft published but final cold validation failed; destination retained, not a successful candidate: ")+e.what();return {};
+        }
+        NativeBoundedActorDraft result{destination/fs::u8path(draft_name),candidate_sha,Hash(source_->project_bytes),{"primary"},deps.size()};
+        for(const auto& peer:peers)result.actor_ids.push_back(peer.id);
+        error.clear();return result;
+    }catch(const std::exception& e){error=e.what();return {};}
+#endif
+}
 std::optional<NativeEditSession::SavedHairCatalogReview> NativeEditSession::ReviewSavedHairCatalogClosure(
     std::string& error,std::string_view expected_review_sha256)const
 {

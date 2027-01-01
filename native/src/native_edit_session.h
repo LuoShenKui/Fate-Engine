@@ -1,6 +1,7 @@
 #pragma once
 
 #include "native_project.h"
+#include "native_bounded_actor_draft.h"
 
 #include <cstddef>
 #include <functional>
@@ -451,6 +452,13 @@ public:
     std::optional<NativeEditSession> ForkSavedProjectRevisionWithReviewedHairCatalog(
         const std::filesystem::path& new_directory,const SavedHairCatalogReview& reviewed,
         std::string& error) const;
+
+    // Explicit saved V1 -> unreviewed bounded V2 candidate. Does not Open,
+    // activate, sign, auto-assign a reviewed digest, or alter this edit session.
+    // Optional V2 build only; default builds return a specific refusal.
+    std::optional<NativeBoundedActorDraft> CreateBoundedActorProjectDraft(
+        const std::filesystem::path& new_directory,
+        const std::vector<NativeBoundedActorDraftPeer>& peers,std::string& error) const;
 
     const NativeProject& Project() const { return project_; }
     std::optional<std::size_t> SelectedStep() const { return selected_; }

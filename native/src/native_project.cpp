@@ -21,6 +21,7 @@
 #include "native_eye_overlay_profile.h"
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
 #include "native_project_v2_audit.h"
+#include "native_bounded_actor_draft.h"
 #include "native_generic_rig_semantics.h"
 #include "native_verified_generic_creator.h"
 #include "native_verified_physical_scene.h"
@@ -3206,6 +3207,56 @@ json ReviewedPhysicalReceipt(const ReviewedV2Decode& decoded,std::string_view re
     receipt["dependency_sha256"]=decoded.seen;
     return receipt;
 }
+}
+std::optional<std::string> fate::bounded_actor_draft_detail::Descriptor(
+    std::string_view v1,std::string_view recipe,const std::map<std::string,std::string>& dependencies,
+    const std::vector<NativeBoundedActorDraftPeer>& peers,std::string& error)
+{
+    try{
+        auto doc=V2Strict(v1);const auto r=V2Strict(recipe);
+        V2Keys(doc,{"version","recipe","brick_lockfile","asset_manifest","fidelity","character"},{"additional_actors"});
+        V2Need(doc.at("version").is_number_integer()&&doc.at("version")==1&&
+            (!doc.contains("additional_actors")||(doc.at("additional_actors").is_array()&&doc.at("additional_actors").empty())),
+            "Draft requires a V1 source with zero additional actors");
+        V2Need(peers.size()<=3,"Draft permits at most three routed peers");
+        auto primary=doc.at("character");
+        V2Need(primary.is_object()&&primary.at("binding")=="player"&&
+            !primary.contains("placement")&&!primary.contains("asset_manifest_sha256"),
+            "Draft requires an ordinary V1 player binding, not preselected V2 identity/placement");
+        auto offset=primary.at("position_meters");
+        primary.erase("binding");primary.erase("position_meters");
+        primary["asset_manifest_sha256"]=dependencies.at(primary.at("asset_manifest").get<std::string>());
+        primary["placement"]={{"kind","player"},{"world_spawn_meters",r.at("player_spawn_meters")},
+            {"model_offset_meters",offset},{"heading","recipe-spawn-facing"}};
+        doc["version"]=2;doc["profile"]="humanoid-routed-physical-cpu-bounded";
+        doc["character"]=primary;doc["additional_actors"]=json::array();
+        doc["dependency_sha256"]=dependencies;
+        for(const auto& peer:peers){
+            auto actor=primary;
+            actor["locomotion"].erase("player_speed_mps"); // only the actual player owns its speed override
+            actor["placement"]={{"kind","routed"},{"start_meters",peer.start},{"goal_meters",peer.goal},{"heading","route-derived"}};
+            doc["additional_actors"].push_back({{"id",peer.id},{"character",std::move(actor)},
+                {"support_sole_material",peer.support_sole_material}});
+        }
+        // Same exact schema as the real reviewed decoder; unknown source
+        // fields remain present and consequently refuse, never silently drop.
+        V2PhysicalSchema(doc,true);V2PhysicalRecipe(r,doc);
+        V2Need(r.at("steps").empty(),"Draft requires a doorless saved Recipe");
+        auto bytes=doc.dump(2)+"\n";
+        V2Need(bytes.size()<=1024U*1024U,"Draft descriptor exceeds V2 budget");
+        error.clear();return bytes;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+bool fate::bounded_actor_draft_detail::Validate(const char* input,std::string_view candidate_sha,std::string& error)
+{
+    try{
+        // Computed digest is only a consistency check for this staged draft.
+        // Do not construct a verified owner or emit a reviewed audit receipt.
+        auto decoded=DecodeReviewedV2(input,candidate_sha,error,V2AuditProfile::HumanoidRoutedPhysicalCpuBounded);
+        if(!decoded)return false;
+        (void)ReviewedPhysicalReceipt(*decoded,candidate_sha);
+        error.clear();return true;
+    }catch(const std::exception& e){error=e.what();return false;}
 }
 NativeVerifiedPhysicalScene::NativeVerifiedPhysicalScene(NativeProject&& project,std::string reviewed_sha,
     std::string receipt,OwnerProfile profile)
