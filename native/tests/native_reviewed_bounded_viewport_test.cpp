@@ -4,6 +4,7 @@
 #include "scene_renderer.h"
 #include <algorithm>
 #include <cmath>
+#include <bx/math.h>
 #include <iostream>
 #include <stdexcept>
 #include <map>
@@ -458,6 +459,13 @@ struct TaggedHarness {
 };
 struct TaggedCapture {Image pixels;TaggedReceipt receipt;CameraPlacement observation;};
 V3 WorldPoint(V3 p,const NativeActorPhysicalPresentation::ActorReceipt& r){
+ // Exact same pinned bx model transform as CharacterGpu::Submit; its yaw
+ // maps +Z to (-sin(yaw),0,cos(yaw)), not the mirrored old test formula.
+ float model[16];bx::mtxSRT(model,1,1,1,0,r.yaw,0,r.origin[0],r.origin[1],r.origin[2]);
+ const auto q=bx::mul(bx::Vec3{p[0],p[1],p[2]},model);return {q.x,q.y,q.z};
+}
+V3 PriorMirroredWorldPoint(V3 p,const NativeActorPhysicalPresentation::ActorReceipt& r){
+ // Diagnostic only: reconstruct the failed e8e69b1 camera, never submit it.
  const float c=std::cos(r.yaw),s=std::sin(r.yaw);
  return {r.origin[0]+c*p[0]+s*p[2],r.origin[1]+p[1],r.origin[2]-s*p[0]+c*p[2]};
 }
@@ -465,29 +473,50 @@ const SkinnedCharacter& ExactAsset(const Scene& scene,std::string_view id){
  const auto& owners=scene->actors->owners->actors;const auto i=std::ranges::find(owners,id,&NativeActorPhysicalPresentation::SealedOwner::id);
  Need(i!=owners.end()&&i->asset,"actual exact sealed marker owner");return *i->asset;
 }
-std::vector<V3> MarkerPoints(const Scene& scene,std::string_view id,std::string_view material){
+std::vector<V3> MarkerPoints(const Scene& scene,std::string_view id,std::string_view material,bool prior_mirrored=false){
  const auto* row=scene->actors->Find(id);Need(row,"actual marker role");const auto& asset=ExactAsset(scene,id);
  std::vector<V3> points;
  for(const auto& p:asset.primitives){if(!p.material||asset.materials[*p.material].name!=material)continue;
   const auto& stream=asset.vertex_streams[p.vertex_stream];std::vector<bool> consumed(stream.size());
   for(auto i:p.indices){Need(i<stream.size(),"actual marker index");if(consumed[i])continue;consumed[i]=true;
-   const auto pt=SkinPosition(stream[i],asset.skins[p.skin],row->pose);Need(pt.has_value(),"actual posed indexed marker");points.push_back(WorldPoint(*pt,row->receipt));}
+   const auto pt=SkinPosition(stream[i],asset.skins[p.skin],row->pose);Need(pt.has_value(),"actual posed indexed marker");points.push_back(prior_mirrored?PriorMirroredWorldPoint(*pt,row->receipt):WorldPoint(*pt,row->receipt));}
  }
  Need(points.size()>=4,"actual positive marker primitive");return points;
 }
 V3 Center(const std::vector<V3>& points){V3 c{};for(const auto& x:points)for(unsigned j=0;j<3;++j)c[j]+=x[j]/float(points.size());return c;}
-CameraPlacement MarkerCamera(const Scene& scene,std::string_view id){
- const auto line=MarkerPoints(scene,id,"Trio.Reveal");const auto c=Center(line);
+CameraPlacement MarkerCamera(const Scene& scene,std::string_view id,bool prior_mirrored=false){
+ const auto line=MarkerPoints(scene,id,"Trio.Reveal",prior_mirrored);const auto c=Center(line);
  const auto sub=[](const V3& a,const V3& b){return V3{a[0]-b[0],a[1]-b[1],a[2]-b[2]};};
  const auto a=sub(line[1],line[0]),b=sub(line[2],line[0]);
  V3 normal{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
  const float len=std::hypot(normal[0],normal[1],normal[2]);Need(len>1e-5F,"actual geometric marker front");
- const auto front=sub(Center(MarkerPoints(scene,id,"Trio.Bangs")),c);
+ const auto front=sub(Center(MarkerPoints(scene,id,"Trio.Bangs",prior_mirrored)),c);
  const float side=normal[0]*front[0]+normal[1]*front[1]+normal[2]*front[2];Need(std::abs(side)>1e-8F,"actual nearer bangs plane");
  for(auto& x:normal)x*=side>0?1.F/len:-1.F/len;
  // Inspection camera only, derived from actual posed marker, no actor/world
  // relocation. Real sightline occlusion is preserved.
  return {{c[0]+.55F*normal[0],c[1]+.55F*normal[1],c[2]+.55F*normal[2]},c,true};
+}
+// Log the actual signed posed face-field front gate used by the renderer.
+// This is a diagnostic of the prior vs corrected camera, not a replacement
+// for the actual independent pixel/shading/occlusion test below.
+float RevealFacingCosine(const Scene& scene,std::string_view id,const CameraPlacement& observation){
+ const auto* row=scene->actors->Find(id);Need(row,"actual signed role for view diagnostic");
+ const auto& asset=ExactAsset(scene,id);std::optional<std::uint32_t> head;
+ for(const auto& m:asset.materials)if(m.face_field){
+  Need(!head||*head==m.face_field->head,"actual unique signed face field anchor");head=m.face_field->head;
+ }
+ Need(head&&*head<row->pose.size()&&*head<asset.bind_world.size(),"actual signed posed head anchor");
+ float model[16],inverse[16],delta[16],posed_model[16];
+ const auto& r=row->receipt;bx::mtxSRT(model,1,1,1,0,r.yaw,0,r.origin[0],r.origin[1],r.origin[2]);
+ bx::mtxInverse(inverse,asset.bind_world[*head].data());bx::mtxMul(delta,inverse,row->pose[*head].data());
+ bx::mtxMul(posed_model,delta,model);const float facing=asset.faces_negative_z?-1.F:1.F;
+ const bx::Vec3 normal{posed_model[8]*facing,posed_model[9]*facing,posed_model[10]*facing};
+ const auto& h=row->pose[*head];const auto pivot=bx::mul(bx::Vec3{h[12],h[13],h[14]},model);
+ const auto toward=bx::sub(bx::Vec3{observation.eye[0],observation.eye[1],observation.eye[2]},pivot);
+ const float denom=std::sqrt(bx::dot(normal,normal)*bx::dot(toward,toward));
+ Need(std::isfinite(denom)&&denom>1e-6F,"actual finite posed head facing cosine");
+ const auto cosine=bx::dot(normal,toward)/denom;Need(std::isfinite(cosine),"actual finite facing cosine");return cosine;
 }
 struct TaggedLegacyImage {Image pixels;std::optional<std::array<float,2>> stripe;};
 TaggedLegacyImage TaggedLegacy(const TaggedCapture& reference,std::string_view id={},bool reveal=false,bool swap_rank=false)
@@ -538,9 +567,9 @@ void TaggedProof(const TaggedCapture& zero,const TaggedCapture& reveal,std::stri
  const auto w=zero.receipt.width,h=zero.receipt.height;
  const int x=int((*off.stripe)[0]*w),y=int((bgfx::getCaps()->originBottomLeft?1.F-(*off.stripe)[1]:(*off.stripe)[1])*h);
  Need(x>2&&x<int(w)-2&&y>2&&y<int(h)-2,"actual stripe in camera frame");
- std::size_t visible=0,left=0,right=0,rank=0,alpha=0,mismatch=0,rank_mismatch=0,stripe_mismatch=0;
+ std::size_t visible=0,legacy_visible=0,left=0,right=0,rank=0,alpha=0,mismatch=0,rank_mismatch=0,stripe_mismatch=0;
  for(std::size_t k=0;k<off.pixels.size();++k){
-  const bool own=off.pixels[k]!=on.pixels[k];const bool actual=zero.pixels[k]!=reveal.pixels[k];
+  const bool own=off.pixels[k]!=on.pixels[k];const bool actual=zero.pixels[k]!=reveal.pixels[k];legacy_visible+=own;
   alpha+=zero.pixels[k][3]!=reveal.pixels[k][3]||off.pixels[k][3]!=on.pixels[k][3]||off.pixels[k][3]!=swapped.pixels[k][3];
   mismatch+=actual!=own||(own&&(zero.pixels[k]!=off.pixels[k]||reveal.pixels[k]!=on.pixels[k]));
   if(actual){++visible;left+=int(k%w)<x-1;right+=int(k%w)>x+1;}
@@ -549,7 +578,7 @@ void TaggedProof(const TaggedCapture& zero,const TaggedCapture& reveal,std::stri
  for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){const auto k=std::size_t(y+dy)*w+x+dx;
   stripe_mismatch+=off.pixels[k]!=on.pixels[k]||zero.pixels[k]!=reveal.pixels[k]||zero.pixels[k]!=off.pixels[k];
  }
- std::cout<<"PhysicalTaggedRole tick="<<zero.receipt.reviewed_inspection->Scene()->tick<<",id="<<id<<",visible="<<visible<<",left="<<left<<",right="<<right<<",rank="<<rank<<",mismatch="<<mismatch<<",rank_mismatch="<<rank_mismatch<<",stripe_mismatch="<<stripe_mismatch<<",alpha="<<alpha<<'\n';
+ std::cout<<"PhysicalTaggedRole tick="<<zero.receipt.reviewed_inspection->Scene()->tick<<",id="<<id<<",visible="<<visible<<",legacy_visible="<<legacy_visible<<",left="<<left<<",right="<<right<<",rank="<<rank<<",mismatch="<<mismatch<<",rank_mismatch="<<rank_mismatch<<",stripe_mismatch="<<stripe_mismatch<<",alpha="<<alpha<<'\n';
  Need(visible>=16&&left>=8&&right>=8&&rank>=16&&mismatch==0&&rank_mismatch==0&&stripe_mismatch==0&&alpha==0,"actual signed same-role reveal/rank/stripe and exact independent alpha pixels; no hidden occlusion substitute");
 }
 void TaggedWide(const TaggedCapture& capture)
@@ -649,6 +678,15 @@ void TestPhysicalTags(const char* path,const char* sha,unsigned count,const char
   const auto held_frame=render(held,camera,W,H,true);
   for(unsigned i=0;i<count;++i){
    const auto observation=MarkerCamera(held,mask[i].id);
+   const auto failed_camera=MarkerCamera(held,mask[i].id,true);
+   const auto old_cosine=RevealFacingCosine(held,mask[i].id,failed_camera);
+   const auto actual_cosine=RevealFacingCosine(held,mask[i].id,observation);
+   const auto* row=held->actors->Find(mask[i].id);
+   std::cout<<"PhysicalTaggedObservation tick="<<held->tick<<",id="<<mask[i].id<<",yaw="<<row->receipt.yaw
+       <<",prior_mirrored_cosine="<<old_cosine<<",corrected_cosine="<<actual_cosine
+       <<",eye="<<observation.eye[0]<<'/'<<observation.eye[1]<<'/'<<observation.eye[2]
+       <<",target="<<observation.target[0]<<'/'<<observation.target[1]<<'/'<<observation.target[2]<<'\n';
+   Need(actual_cosine>=.2F,"actual corrected posed head camera is within full reveal-facing domain");
    auto off=render(held,observation,W,H,true);
    mask[i].reveal=true;auto on=render(held,observation,W,H,true);mask[i].reveal=false;
    Need(off.receipt.hard_depth==on.receipt.hard_depth&&off.receipt.hard_framebuffer==on.receipt.hard_framebuffer&&
