@@ -580,6 +580,81 @@ float RevealFacingCosine(const Scene& scene,std::string_view id,const CameraPlac
  Need(std::isfinite(denom)&&denom>1e-6F,"actual finite posed head facing cosine");
  const auto cosine=bx::dot(normal,toward)/denom;Need(std::isfinite(cosine),"actual finite facing cosine");return cosine;
 }
+// Independent exact signed posed OwnBlock primitive projection. Use actual
+// indexed triangle topology, not a rectangular pixel guess. A shared
+// diagonal is internal, while the four exterior edges all need a positive
+// pixel-center margin. No raster/image output enters this preflight.
+struct StripeCoverage {
+ int x{},y{};
+ std::array<bool,9> inside{};
+ std::array<double,9> margin{};
+ unsigned covered{};
+};
+StripeCoverage ProjectStripeCoverage(const SceneRenderer& renderer,const Scene& scene,std::string_view id,unsigned w,unsigned h)
+{
+ const auto* row=scene->actors->Find(id);Need(row,"actual signed stripe role");
+ const auto& asset=ExactAsset(scene,id);
+ using Point=std::array<double,2>;
+ struct Edge{Point a,b;double orientation;unsigned uses;};
+ std::map<std::pair<unsigned,unsigned>,Edge> edges;
+ std::map<unsigned,Point> projected;
+ std::array<std::array<Point,3>,2> triangles{};
+ const auto orient=[](const Point& a,const Point& b,const Point& p){
+  return (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);};
+ unsigned primitives=0;
+ for(const auto& p:asset.primitives){
+  if(!p.material||asset.materials[*p.material].name!="Trio.OwnBlock")continue;
+  Need(++primitives==1&&p.indices.size()==6,"actual one signed two-triangle own opaque stripe");
+  const auto& stream=asset.vertex_streams[p.vertex_stream];
+  for(auto index:p.indices){
+   Need(index<stream.size(),"actual stripe index in stream");
+   if(projected.contains(index))continue;
+   const auto pt=SkinPosition(stream[index],asset.skins[p.skin],row->pose);Need(pt.has_value(),"actual posed stripe point");
+   const auto q=renderer.ProjectViewport(w,h,WorldPoint(*pt,row->receipt));Need(q.has_value(),"actual stripe point in projective depth domain");
+   const auto px=double((*q)[0])*w,py=double(bgfx::getCaps()->originBottomLeft?1.F-(*q)[1]:(*q)[1])*h;
+   Need(std::isfinite(px)&&std::isfinite(py),"actual finite stripe projection");
+   projected.emplace(index,Point{px,py});
+  }
+  for(unsigned t=0;t<2;++t){
+   auto& tri=triangles[t];for(unsigned j=0;j<3;++j)tri[j]=projected.at(p.indices[3*t+j]);
+   const auto area=orient(tri[0],tri[1],tri[2]);Need(std::abs(area)>1e-6,"actual nondegenerate projected stripe triangle");
+   for(unsigned j=0;j<3;++j){
+    const auto a=p.indices[3*t+j],b=p.indices[3*t+(j+1)%3];
+    const std::pair<unsigned,unsigned> key{std::min(a,b),std::max(a,b)};
+    const auto [it,created]=edges.emplace(key,Edge{tri[j],tri[(j+1)%3],area>0?1.:-1.,1});
+    if(!created){Need(it->second.uses==1&&it->second.a==tri[(j+1)%3]&&it->second.b==tri[j],
+       "actual opposite shared stripe diagonal");++it->second.uses;}
+   }
+  }
+ }
+ Need(primitives==1&&projected.size()==4&&edges.size()==5,"actual four posed stripe vertices and five indexed edges");
+ unsigned exterior=0;for(const auto& [key,edge]:edges)exterior+=edge.uses==1;
+ Need(exterior==4,"actual four exterior stripe edges");
+ const auto center=renderer.ProjectViewport(w,h,Center(MarkerPoints(scene,id,"Trio.OwnBlock")));
+ Need(center.has_value(),"actual projected stripe center");
+ StripeCoverage out;
+ out.x=int((*center)[0]*w);out.y=int((bgfx::getCaps()->originBottomLeft?1.F-(*center)[1]:(*center)[1])*h);
+ Need(out.x>2&&out.x<int(w)-2&&out.y>2&&out.y<int(h)-2,"actual stripe sample grid in image");
+ unsigned k=0;
+ for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx,++k){
+  const Point sample{out.x+dx+.5,out.y+dy+.5};
+  bool triangle_hit=false;
+  for(const auto& tri:triangles){
+   const auto sign=orient(tri[0],tri[1],tri[2])>0?1.:-1.;
+   bool hit=true;for(unsigned j=0;j<3;++j)hit&=sign*orient(tri[j],tri[(j+1)%3],sample)>=-1e-7;
+   triangle_hit|=hit;
+  }
+  double margin=1e9;
+  for(const auto& [key,edge]:edges)if(edge.uses==1){
+   const auto length=std::hypot(edge.b[0]-edge.a[0],edge.b[1]-edge.a[1]);Need(length>1e-6,"actual nondegenerate stripe exterior");
+   margin=std::min(margin,edge.orientation*orient(edge.a,edge.b,sample)/length);
+  }
+  out.inside[k]=triangle_hit;out.margin[k]=margin;
+  out.covered+=triangle_hit&&margin>.01;
+ }
+ std::cout<<"CombinedStripeProjection id="<<id<<",size="<<w<<'x'<<h<<",center="<<out.x<<'/'<<out.y<<",covered_margin="<<out.covered<<'\n';
+ return out;
+}
 struct TaggedLegacyImage {Image pixels;std::optional<std::array<float,2>> stripe;std::optional<SceneRenderer::LegacyShadowFitWitness> fit;};
 TaggedLegacyImage TaggedLegacy(const TaggedCapture& reference,std::string_view id={},bool reveal=false,bool swap_rank=false,
  bool static_world=false,bool actor_cast=false)
@@ -625,7 +700,8 @@ TaggedLegacyImage TaggedLegacy(const TaggedCapture& reference,std::string_view i
  auto fit=renderer.InspectLegacyShadowFit();Need(!static_world||(fit&&bool(fit->actor_map)==actor_cast),"actual completed independent tagged shadow map fit");
  return {std::move(pixels),stripe,fit};
 }
-std::size_t TaggedProof(const TaggedCapture& zero,const TaggedCapture& reveal,std::string_view id,bool shadows=false)
+std::size_t TaggedProof(const TaggedCapture& zero,const TaggedCapture& reveal,std::string_view id,bool shadows=false,
+                        const StripeCoverage* coverage=nullptr,bool historical_coverage_failure=false)
 {
  Need(zero.receipt.reviewed_inspection->Scene()==reveal.receipt.reviewed_inspection->Scene()&&zero.receipt.width==reveal.receipt.width&&
       zero.receipt.height==reveal.receipt.height&&zero.observation.eye==reveal.observation.eye&&zero.observation.target==reveal.observation.target,
@@ -654,11 +730,36 @@ std::size_t TaggedProof(const TaggedCapture& zero,const TaggedCapture& reveal,st
   if(actual){++visible;left+=int(k%w)<x-1;right+=int(k%w)>x+1;}
   if(off.pixels[k]!=swapped.pixels[k]){++rank;rank_mismatch+=zero.pixels[k]!=off.pixels[k];}
  }
- for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){const auto k=std::size_t(y+dy)*w+x+dx;
-  stripe_mismatch+=off.pixels[k]!=on.pixels[k]||zero.pixels[k]!=reveal.pixels[k]||zero.pixels[k]!=off.pixels[k];
+ unsigned outside_mismatch=0,inside_mismatch=0,sample_disagreement=0;
+ if(coverage)Need(coverage->x==x&&coverage->y==y,"actual independent legacy center equals projected witness");
+ unsigned sample=0;
+ for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx,++sample){const auto k=std::size_t(y+dy)*w+x+dx;
+  const bool legacy_changed=off.pixels[k]!=on.pixels[k],actual_changed=zero.pixels[k]!=reveal.pixels[k];
+  const bool disagree=zero.pixels[k]!=off.pixels[k]||reveal.pixels[k]!=on.pixels[k];
+  const bool bad=legacy_changed||actual_changed||zero.pixels[k]!=off.pixels[k];
+  stripe_mismatch+=bad;
+  if(coverage){
+   inside_mismatch+=bad&&coverage->inside[sample];outside_mismatch+=bad&&!coverage->inside[sample];
+   sample_disagreement+=disagree;
+   const auto rgb=[](const Pixel& p){std::cout<<unsigned(p[0])<<'/'<<unsigned(p[1])<<'/'<<unsigned(p[2])<<'/'<<unsigned(p[3]);};
+   std::cout<<"CombinedStripeSample size="<<w<<'x'<<h<<",pixel="<<x+dx<<'/'<<y+dy
+       <<",inside="<<coverage->inside[sample]<<",margin="<<coverage->margin[sample]
+       <<",legacy_changed="<<legacy_changed<<",owned_changed="<<actual_changed<<",disagreement="<<disagree<<",legacy_off=";
+   rgb(off.pixels[k]);std::cout<<",legacy_on=";rgb(on.pixels[k]);std::cout<<",owned_off=";rgb(zero.pixels[k]);
+   std::cout<<",owned_on=";rgb(reveal.pixels[k]);std::cout<<'\n';
+  }
  }
  std::cout<<"PhysicalTaggedRole tick="<<zero.receipt.reviewed_inspection->Scene()->tick<<",id="<<id<<",visible="<<visible<<",legacy_visible="<<legacy_visible<<",left="<<left<<",right="<<right<<",rank="<<rank<<",mismatch="<<mismatch<<",rank_mismatch="<<rank_mismatch<<",stripe_mismatch="<<stripe_mismatch<<",alpha="<<alpha<<'\n';
- Need(visible>=16&&left>=8&&right>=8&&rank>=16&&mismatch==0&&rank_mismatch==0&&stripe_mismatch==0&&alpha==0,"actual signed same-role reveal/rank/stripe and exact independent alpha pixels; no hidden occlusion substitute");
+ const bool other_gates=visible>=16&&left>=8&&right>=8&&rank>=16&&mismatch==0&&rank_mismatch==0&&alpha==0;
+ if(historical_coverage_failure){
+  Need(coverage&&w==W&&h==H&&coverage->covered==6&&other_gates&&stripe_mismatch==3&&
+       outside_mismatch==3&&inside_mismatch==0&&sample_disagreement==0,
+       "historical strict stripe failure must reproduce exactly outside real signed projected triangles");
+  std::cout<<"CombinedStripeHistoricalFailure strict_pass=false,uncovered_mismatch=3,inside_mismatch=0,legacy_owned_disagreement=0\n";
+ }else{
+  Need(other_gates&&stripe_mismatch==0&&(!coverage||(coverage->covered==9&&sample_disagreement==0)),
+       "actual signed same-role reveal/rank/stripe and exact independent alpha pixels; no hidden occlusion substitute");
+ }
  return visible;
 }
 void TaggedWide(const TaggedCapture& capture)
@@ -935,23 +1036,26 @@ void TestCombinedPhysicalTags(const char* path,const char* sha,unsigned count,co
       !r.InitializeOwnedTrioReviewedInspectionViewport(first,B::Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows,frame,error),
       "actual untagged and old trio route refuse combined tagged shadow");
  }
- TaggedCapture wide,later,combined_off,combined_on;std::vector<std::pair<TaggedCapture,TaggedCapture>> close;
+ constexpr unsigned CW=1280,CH=720; // same 16:9 camera, actual larger logical 1x, not 2x
+ TaggedCapture wide,later,combined_off,combined_on,historical_off,historical_on;
+ StripeCoverage historical_coverage,combined_coverage;
+ std::vector<std::pair<TaggedCapture,TaggedCapture>> close;
  {
   SceneRenderer r;const auto frame=bgfx::frame();
   if(!r.InitializeOwnedBoundedTaggedPhysicalShadowViewport(first,frame,error))throw std::runtime_error(error);
   TaggedHarness h{r,frame};const auto resources=r.InspectOwnedBoundedTaggedPhysicalResources();
   Need(resources&&resources->size()==count&&!r.InspectOwnedBoundedTaggedResources()&&!r.InspectOwnedBoundedResources(),"actual distinct combined physical active count");
   std::vector<TaggedReveal> mask;for(unsigned i=0;i<count;++i)mask.push_back({(*resources)[i].id,i+1,false});
-  const auto render=[&](const Scene& scene,const CameraPlacement& observation,bool adopt){
+  const auto render=[&](const Scene& scene,const CameraPlacement& observation,bool adopt,unsigned w=W,unsigned height=H){
    r.SetCamera(observation);
    if(!r.PublishOwnedBoundedTaggedPhysicalScene(scene,C::Base,{},mask,error))throw std::runtime_error(error);
-   auto receipt=r.SubmitOwnedBoundedTaggedPhysicalViewport(W,H,error);if(!receipt)throw std::runtime_error(error);
+   auto receipt=r.SubmitOwnedBoundedTaggedPhysicalViewport(w,height,error);if(!receipt)throw std::runtime_error(error);
    CheckTaggedPhysical(*receipt,scene,count,mask,true);
    const auto before=r.CommittedOwnedBoundedTaggedPhysicalViewport();
    Need(!r.AcknowledgeOwnedBoundedTaggedPhysicalFrame(h.frame+2,true)&&!r.AcknowledgeOwnedBoundedTaggedFrame(h.frame+1,true)&&
        !r.AcknowledgeOwnedBoundedFrame(h.frame+1,true)&&!r.AcknowledgeOwnedTrioFrame(h.frame+1,true)&&
        SameTagged(before,r.CommittedOwnedBoundedTaggedPhysicalViewport()),"actual wrong and partial route acknowledgements refuse");
-   const auto pixels=h.Copy(receipt->color,W,H,adopt);
+   const auto pixels=h.Copy(receipt->color,w,height,adopt);
    if(adopt){const auto current=r.CommittedOwnedBoundedTaggedPhysicalViewport();Need(current&&current->revision==receipt->revision&&
       current->physical==receipt->physical&&current->shadows.has_value(),"actual accepted combined frame");}
    else Need(SameTagged(before,r.CommittedOwnedBoundedTaggedPhysicalViewport()),"actual combined abort retains prior front");
@@ -977,10 +1081,20 @@ void TestCombinedPhysicalTags(const char* path,const char* sha,unsigned count,co
    close.emplace_back(std::move(off),std::move(on));
   }
   const auto both=CombinedObservation(held,mask[0].id);
-  combined_off=render(held,both,true);mask[0].reveal=true;combined_on=render(held,both,true);mask[0].reveal=false;
+  r.SetCamera(both);
+  if(count==1){
+   historical_coverage=ProjectStripeCoverage(r,held,mask[0].id,W,H);
+   Need(historical_coverage.covered==6,"historical 960x540 exact geometry coverage negative");
+   historical_off=render(held,both,true);mask[0].reveal=true;
+   historical_on=render(held,both,true);mask[0].reveal=false;
+  }
+  combined_coverage=ProjectStripeCoverage(r,held,mask[0].id,CW,CH);
+  Need(combined_coverage.covered==9,"actual all nine exact projected stripe pixel centers have positive exterior margin before larger 1x raster");
+  combined_off=render(held,both,true,CW,CH);mask[0].reveal=true;
+  combined_on=render(held,both,true,CW,CH);mask[0].reveal=false;
   const auto prior=r.CommittedOwnedBoundedTaggedPhysicalViewport();
   const auto aborted=render(moved,camera,false);Need(aborted.receipt.shadows->actor_cast_rebuilt[0]&&
-      SameTagged(prior,r.CommittedOwnedBoundedTaggedPhysicalViewport())&&h.Copy(prior->color,W,H,false)==combined_on.pixels,
+      SameTagged(prior,r.CommittedOwnedBoundedTaggedPhysicalViewport())&&h.Copy(prior->color,CW,CH,false)==combined_on.pixels,
       "actual changed pose overwrites candidate caster only; abort preserves old full color");
   later=render(moved,camera,true);
   Need(later.pixels==aborted.pixels&&later.receipt.shadows->static_shadow_build_count==1&&
@@ -1003,7 +1117,8 @@ void TestCombinedPhysicalTags(const char* path,const char* sha,unsigned count,co
  // Same actual accepted frame, exact same tick/camera/geometry. The
  // independently proven selected reveal support and cast receiver world
  // region are disjoint (world oracle excludes every actor support).
- const auto marker=TaggedProof(combined_off,combined_on,combined_on.receipt.ids[0],true);
+ if(count==1)TaggedProof(historical_off,historical_on,historical_on.receipt.ids[0],true,&historical_coverage,true);
+ const auto marker=TaggedProof(combined_off,combined_on,combined_on.receipt.ids[0],true,&combined_coverage);
  const auto cast=CombinedWorldProof(combined_on,false,&combined_off);
  Need(marker>=16&&cast>=16,"actual simultaneous same-frame reveal and world cast positive");
  std::cout<<"CombinedTaggedSimultaneous count="<<count<<",tick="<<held->tick<<",reveal="<<marker<<",world_cast="<<cast<<" | unsigned Base 1x only\n";
