@@ -150,3 +150,25 @@ blender -b --disable-autoexec -t 1 --python-exit-code 2 \
 
 This source-only fixture/test is separate from extension 0.5 and does
 not alter any existing canonical module, native loader or binding.
+
+## Final connected skin neutral-LBS opt-in (source-only)
+
+The original modifier-free head-patch workflow above remains unchanged. A final artist-authored one-piece Head/Neck/Body skin instead has an **interior** shared Head↔Neck material boundary and an ordinary neutral Armature modifier. Its actual final topology cannot be reviewed using a stale detached head (or by pretending its neck is still open). This narrow opt-in connects the existing final connected-source capture to the existing Retopo and Eyelid Review, with no new UI, geometry, rig transfer or native/artist approval.
+
+First create a saved actual connected source witness with the existing `capture_connected_skin_source.py`, using exact source .blend and mapping digests. In the same final skin source, mark the actual artist neck_join ring; it must exactly equal the real interior Head↔Neck material seam, and other intentional boundaries must remain explicit eye/oral apertures. Mark every existing orbital/support/landmark and actual Blink pair as before. Use a separate fresh factory background CLI, explicit no-autoexec, no Auto Pack and canonical trusted local inputs:
+
+```sh
+blender --factory-startup -b --disable-autoexec -t 1 --python-exit-code 2 --python fate_face_retopology_workbench.py -- audit_connected SOURCE.blend SOURCE_SHA SOURCE_OBJECT MAPPING.json MAPPING_SHA CONNECTED_WITNESS.json CONNECTED_WITNESS_SHA NEW_RETOPO_RECEIPT.json
+
+blender --factory-startup -b --disable-autoexec -t 1 --python-exit-code 2 --python fate_artist_eyelid_review.py -- connected SOURCE.blend SOURCE_SHA EXACT_RETOPO_RECEIPT.json RETOPO_SHA BLINK_KEY EYE_PROXY_L EYE_PROXY_R MAPPING.json MAPPING_SHA CONNECTED_WITNESS.json CONNECTED_WITNESS_SHA NEW_BLINK_RECEIPT.json
+```
+
+The exact actual connected witness is independently recaptured from the same immutable source through the existing exporter source-only witness validation/ordinary-LBS checks. This refuses DQ, envelopes, masked/multi LBS, B-bones, nonneutral actual rig, hidden constraints/animation/ref or unsupported source ownership. The actual named Head-Neck material perimeter must equal the explicitly marked interior neck_join cycle. Existing topology, eye/lip/landmark, paired closure, all-source triangle area/orientation, proxy BVH and clearance thresholds are unchanged. The actual neutral Armature depsgraph is independently checked against the raw authored source at neutral and each of the nine existing relative Blink shape samples: exact oriented evaluated triangle topology (unstable tessellation needs a separately reviewed fixed topology), all vertices within 1 micrometre of the independent raw shape row, no source save, actual Blink value restored even on refusal. Connected opt-in collision proxies are explicitly independent unparented static local meshes with no constraints, animation/drivers, shape keys or modifiers. Both actual evaluated proxy world transforms/oriented triangle geometry must equal raw collision inputs and remain exact at every sampled Blink and after restoration, preventing stale BVH clearance. This is neutral-rig shape sampling, not actual moving-rig/native runtime, render coverage, production skin or beauty approval. Old head-patch CLI cannot silently admit a connected rig; connected witness requires explicit opt-in same source/mapping/witness.
+
+Planned actual regression, not yet executed:
+
+```sh
+python3 native/tests/test_connected_neutral_eyelid_review.py --blender /usr/bin/blender --output NEW_SYNTHETIC_OUTPUT
+```
+
+The fixture reuses the existing actual independent synthetic paired-lid head test (including its existing positive/negative checks), adds simple explicit connected neck/body role closure only for the technical fixture, actual ordinary neutral deform rig, and the existing closed eye proxies. It tests the final connected-source witness and independent actual nine sampled Blender LBS evaluations, mismatch of the selected neck seam, DQ, posed rig, actual constrained collision proxy, stale actual connected witness, stale retopo witness, and the old profile's refusal. No actual character or private reference input.

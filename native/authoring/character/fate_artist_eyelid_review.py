@@ -17,7 +17,7 @@ from bpy.types import Operator, Panel
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fate_face_retopology_workbench import audit, canonical, edge, need
+from fate_face_retopology_workbench import audit, canonical, edge, need, connected_cli_context, connected_eval, rehash_connected
 
 PAIR = "FATE_BLINK_PAIR_"
 SAMPLES = tuple(i / 8 for i in range(9))
@@ -143,8 +143,24 @@ def closed_proxy(obj):
              "world_geometry_sha256":canonical({"positions":[tuple(v) for v in points],"triangles":tris})})
 
 
-def review(obj, witness, blink_name, eye_l, eye_r):
-    need(audit(obj) == witness, "Current source retopology witness mismatch")
+def connected_static_proxy(obj):
+    # New opt-in only: actual collision proxy cannot depend on shape/rig
+    # evaluation, constraints, animation/drivers or parent transforms.
+    need(obj and obj.type=='MESH' and obj.mode=='OBJECT' and not obj.library and not obj.data.library and obj.parent is None and not obj.constraints and not obj.animation_data and not obj.data.animation_data and not obj.modifiers and not obj.data.shape_keys,'Connected Blink requires independent static eye collision proxy (no parent, constraints, drivers, animation, modifiers or shape keys)')
+    bpy.context.view_layer.update();dep=bpy.context.evaluated_depsgraph_get();ev=obj.evaluated_get(dep);m=ev.to_mesh(preserve_all_data_layers=True,depsgraph=dep)
+    try:
+        raw=obj.data;raw.calc_loop_triangles();m.calc_loop_triangles()
+        raw_pts=[tuple(obj.matrix_world@v.co)for v in raw.vertices];eval_pts=[tuple(ev.matrix_world@v.co)for v in m.vertices]
+        raw_tri=[tuple(t.vertices)for t in raw.loop_triangles];eval_tri=[tuple(t.vertices)for t in m.loop_triangles]
+        raw_matrix=[tuple(r)for r in obj.matrix_world];eval_matrix=[tuple(r)for r in ev.matrix_world]
+        need(raw_pts and all(math.isfinite(float(x))for row in eval_pts for x in row) and raw_pts==eval_pts and raw_tri==eval_tri and raw_matrix==eval_matrix,'Actual connected static eye proxy evaluated geometry/transform differs from raw proxy')
+        return {'object':obj.name,'matrix_world_sha256':canonical(eval_matrix),'world_geometry_sha256':canonical({'positions':eval_pts,'triangles':eval_tri})}
+    finally:ev.to_mesh_clear()
+
+
+def review(obj, witness, blink_name, eye_l, eye_r, connected=None):
+    need((connected is None)==('connected_skin_neutral' not in witness),'Explicit connected neutral review context required for connected witness')
+    need(audit(obj,connected) == witness, "Current source retopology witness mismatch")
     mesh=obj.data;keys=mesh.shape_keys
     need(keys and keys.use_relative and keys.animation_data is None,
          "Explicit relative Blink key on undriven source required")
@@ -177,7 +193,10 @@ def review(obj, witness, blink_name, eye_l, eye_r):
         need(width>1e-5,"Invalid neutral eye canthus width")
         needs=[(rest[a]-rest[b]).length/width for a,b in pairs]
         need(min(needs)>=MIN_NEUTRAL_OPEN, "Neutral aperture pair is already nearly closed")
+        proxy_state=connected_static_proxy(eyeball) if connected is not None else None
         tree,proxy_center,proxy=closed_proxy(eyeball)
+        if proxy_state is not None:
+            need(proxy_state['world_geometry_sha256']==proxy['world_geometry_sha256'],'Actual connected static proxy differs from collision BVH owner')
         aperture_center=(rest[canthi[0]]+rest[canthi[1]])*.5
         other_side="R" if side=="L" else "L"
         other_path=witness["eyelid_arcs"][other_side]["upper"]
@@ -191,6 +210,7 @@ def review(obj, witness, blink_name, eye_l, eye_r):
         data[side]={"pairs":pairs,"tri":tri,"vertices":sorted(set(v for t in tri for v in t)),
                     "width":width,"previous":needs,"neutral":needs,"proxy":proxy,"tree":tree,
                     "frames":[]}
+        if proxy_state is not None:data[side]['connected_proxy_object']=eyeball;data[side]['connected_proxy_state']=proxy_state
     need(not regions["L"] & regions["R"],"Orbital support regions overlap")
     # Blink-only target must not modify unrelated outside orbital patch.
     allowed=set(data["L"]["vertices"]+data["R"]["vertices"])
@@ -213,7 +233,18 @@ def review(obj, witness, blink_name, eye_l, eye_r):
             min_area=min(min_area,ratio);min_dot=min(min_dot,orient)
         need(min_area>=MIN_AREA_RATIO and min_dot>MIN_ORIENTATION_DOT,
              f"Blink source triangle compression/reversal at {val}")
-        shape_samples.append({"blink":val,"minimum_area_ratio":min_area,"minimum_orientation_dot":min_dot})
+        sample={"blink":val,"minimum_area_ratio":min_area,"minimum_orientation_dot":min_dot}
+        if connected is not None:
+            # Actual connected Shape Key + neutral Armature depsgraph sample,
+            # not a guessed detached head or hidden modifier. Restore even on refusal.
+            try:
+                blink.value=val
+                sample['actual_neutral_lbs_max_position_error_m']=connected_eval(obj,pts)
+                for side,eye in data.items():
+                    need(connected_static_proxy(eye['connected_proxy_object'])==eye['connected_proxy_state'],f'Actual connected eye proxy world transform/geometry changed at sample {val}, side {side}')
+            finally:
+                blink.value=0.;bpy.context.view_layer.update()
+        shape_samples.append(sample)
         for side,s in data.items():
             width=s["width"];gaps=[(pts[a]-pts[b]).length/width for a,b in s["pairs"]]
             need(all(g<=p+MONOTONIC_EPS for g,p in zip(gaps,s["previous"])),
@@ -239,7 +270,7 @@ def review(obj, witness, blink_name, eye_l, eye_r):
     for side,s in data.items():
         sides[side]={"explicit_upper_lower_pairs":s["pairs"],"actual_orbital_triangle_count":len(s["tri"]),
                      "neutral_canthus_width_m":s["width"],"eye_collision_proxy":s["proxy"],"samples":s["frames"]}
-    return {"schema":"fate.original.artist-eyelid-source-review.v1",
+    result={"schema":"fate.original.artist-eyelid-source-review.v1",
             "retopology_witness_sha256":canonical(witness),"source_mesh":obj.name,
             "authored_blink_shape_key":blink_name,"source_blink_shape_rows_sha256":
               witness["shape_key_rows_sha256"][blink_name],
@@ -253,6 +284,11 @@ def review(obj, witness, blink_name, eye_l, eye_r):
             "source_sampled_geometry_pass":True,"projected_iris_lid_coverage_verified":False,
             "continuous_animation_clearance_verified":False,"artist_acceptance":False,
             "rig_binding_verified":False,"native_export_created":False,"signed_project_created":False}
+    if connected is not None:
+        need(blink.value==0. and audit(obj,connected)==witness,'Connected neutral source state changed after sample review')
+        for side,eye in data.items():need(connected_static_proxy(eye['connected_proxy_object'])==eye['connected_proxy_state'],'Actual connected eye proxy changed after sample review')
+        result['connected_skin_neutral']={**witness['connected_skin_neutral'],'actual_evaluated_sample_count':len(shape_samples),'actual_evaluated_max_position_error_m':max(x['actual_neutral_lbs_max_position_error_m']for x in shape_samples),'actual_static_proxy_world_witness':{side:eye['connected_proxy_state']for side,eye in data.items()},'actual_static_proxy_sample_count':len(shape_samples),'native_pose_motion_verified':False}
+    return result
 
 
 class FATE_OT_eyelid_pair(Operator):
@@ -307,6 +343,19 @@ def unregister():
 def main():
     args=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     if not args:register();return
+    if args[0]=='connected':
+        need(len(args)==13,'Use -- connected SOURCE SHA RETOPO_WITNESS SHA BLINK EYE_L EYE_R MAPPING SHA CONNECTED_SOURCE_WITNESS SHA NEW_RECEIPT')
+        _,source,source_sha,retopo,retopo_sha,blink,left,right,mapping,mapping_sha,source_witness,source_witness_sha,output=args
+        ctx=connected_cli_context(__file__,source,source_sha,mapping,mapping_sha,source_witness,source_witness_sha)
+        from export_connected_skin_handoff import path
+        from verify_connected_skin_split import read,exact,document
+        retopo=path(retopo,True);raw=read(retopo,128*1024*1024);exact(raw,retopo_sha);witness=document(raw)
+        need(witness.pop('source_blend_sha256')==source_sha and witness.get('mesh_object')==ctx['obj'].name and 'connected_skin_neutral' in witness,'Exact connected retopo witness required')
+        result=review(ctx['obj'],witness,blink,bpy.data.objects.get(left),bpy.data.objects.get(right),ctx)
+        rehash_connected(ctx);exact(read(retopo,128*1024*1024),retopo_sha);result['source_blend_sha256']=source_sha;result['exact_witness_file_sha256']=retopo_sha
+        out=path(output,False)
+        with out.open('x',encoding='utf-8')as f:json.dump(result,f,indent=2,allow_nan=False);f.write('\n')
+        return
     need(len(args)==6,"Use -- WITNESS_JSON EXACT_SHA BLINK_KEY EYE_L EYE_R NEW_RECEIPT")
     wit_path=Path(args[0]).resolve()
     need(file_sha(wit_path)==args[1],"Expected explicit exact witness digest")

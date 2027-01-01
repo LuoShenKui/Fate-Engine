@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import sys
+import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 from bpy.props import EnumProperty
@@ -78,12 +79,60 @@ def component(seed, graph):
     return seen
 
 
-def audit(obj):
+def connected_cli_context(entry,source,source_sha,mapping,mapping_sha,witness,witness_sha):
+    # Opt-in only: exactly reviewed final connected source, no loaded UI/file,
+    # rederive existing source witness and strict ordinary neutral LBS from
+    # actual saved bytes through the existing handoff exporter.
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from export_connected_skin_handoff import autoexec_off, path, recapture, source_mesh
+    from verify_connected_skin_split import read, exact, document, verify_source
+    autoexec_off()
+    need(not bpy.data.filepath and sys.argv.count('--')==1, 'Fresh connected neutral CLI required')
+    flags=sys.argv[1:sys.argv.index('--')];fixed=['--factory-startup','-b','--disable-autoexec','-t','1','--python-exit-code','2','--python']
+    own=Path(entry).resolve(strict=True);directory=Path(__file__).resolve().parent
+    need(len(flags)==len(fixed)+1 and flags[:-1]==fixed and Path(flags[-1]).resolve(strict=True)==own and own in (directory/'fate_face_retopology_workbench.py',directory/'fate_artist_eyelid_review.py'), 'Exact connected neutral background CLI required')
+    source=path(source,True);mapping=path(mapping,True);witness=path(witness,True)
+    need(len({source,mapping,witness})==3,'Distinct exact source, mapping and connected witness required')
+    exact(read(source,512*1024*1024),source_sha);exact(read(mapping,1024*1024),mapping_sha);raw=read(witness,128*1024*1024);exact(raw,witness_sha)
+    doc=document(raw);verify_source(doc)
+    need(doc['source_mode']=='actual_blender_connected_skin' and doc['source_blend_sha256']==source_sha and doc['mapping_sha256']==mapping_sha,'Actual exact connected saved source witness required')
+    with tempfile.TemporaryDirectory(prefix='fate-connected-neutral-review-') as tmp:
+        current=recapture(source,source_sha,mapping,mapping_sha,witness,witness_sha,Path(tmp))
+    obj,rig,mesh,rig_rows=source_mesh(current)
+    return {'doc':current,'obj':obj,'rig':rig,'rig_rows':rig_rows,'source':source,'source_sha':source_sha,'mapping':mapping,'mapping_sha':mapping_sha,'witness':witness,'witness_sha':witness_sha}
+
+def rehash_connected(ctx):
+    from export_connected_skin_handoff import rehash
+    rehash(ctx['source'],ctx['source_sha'],ctx['mapping'],ctx['mapping_sha'],ctx['witness'],ctx['witness_sha'])
+
+def connected_eval(obj,points):
+    # Actual Blender depsgraph under the reviewed neutral ordinary LBS rig.
+    # Compare every row, same oriented topology, actual world positions.
+    bpy.context.view_layer.update();dep=bpy.context.evaluated_depsgraph_get();ev=obj.evaluated_get(dep);m=ev.to_mesh(preserve_all_data_layers=True,depsgraph=dep)
+    try:
+        need(len(m.vertices)==len(points) and len(m.polygons)==len(obj.data.polygons) and all(tuple(a.vertices)==tuple(b.vertices) for a,b in zip(m.polygons,obj.data.polygons)), 'Actual ordinary-LBS evaluated topology changed')
+        m.calc_loop_triangles();obj.data.calc_loop_triangles()
+        need([tuple(t.vertices)for t in m.loop_triangles]==[tuple(t.vertices)for t in obj.data.loop_triangles], 'Actual ordinary-LBS evaluated triangulation changed')
+        need(all(math.isfinite(float(x))for v in m.vertices for x in v.co),'Nonfinite actual neutral LBS evaluated positions')
+        err=max(((ev.matrix_world@v.co)-p).length for v,p in zip(m.vertices,points))
+        need(err<=1e-6,'Actual neutral LBS evaluated source row differs from raw authored shape')
+        return float(err)
+    finally:ev.to_mesh_clear()
+
+def audit(obj,connected=None):
     """Read raw authored mesh, not modifier evaluated or old GLB indices."""
     need(obj and obj.type == "MESH" and obj.mode == "OBJECT", "Select one mesh in Object Mode")
     mesh = obj.data
     need(not obj.library and not mesh.library, "Artist source must be local editable mesh")
-    need(not obj.modifiers, "Apply/review modifiers in a separate new source revision before review")
+    connected_info=None
+    if connected is None:
+        need(not obj.modifiers, "Apply/review modifiers in a separate new source revision before review")
+    else:
+        from export_connected_skin_handoff import source_mesh
+        actual,rig,mesh,state=source_mesh(connected['doc'])
+        need(actual==obj and actual==connected['obj'] and rig==connected['rig'] and state==connected['rig_rows'],'Exact actual connected neutral source/rig owner changed')
+        points=[obj.matrix_world@v.co for v in mesh.vertices]
+        connected_info={'profile':'connected_skin_neutral','source_connected_witness_sha256':connected['witness_sha'],'source_connected_mapping_sha256':connected['mapping_sha'],'actual_neutral_lbs_max_position_error_m':connected_eval(obj,points),'actual_rig_object':rig.name,'native_rest_bind_verified':False}
     verts = [tuple(float(x) for x in v.co) for v in mesh.vertices]
     matrix = [[float(x) for x in row] for row in obj.matrix_world]
     need(verts and all(math.isfinite(x) for v in verts for x in v) and
@@ -127,6 +176,16 @@ def audit(obj):
              all(q in (1, 2) for q in degrees) and
              degrees.count(1) == (2 if v in boundary_vertices else 0),
              "Non-manifold/disconnected vertex fan")
+    seam=set()
+    if connected is not None:
+        matmap=connected['doc']['role_map'];head=matmap['head']['material'];neck=matmap['neck']['material'];known={v['material']for v in matmap.values()}
+        material_edge_owners=defaultdict(list)
+        for p,f in zip(mesh.polygons,faces):
+            mat=obj.material_slots[p.material_index].material.name;need(mat in known,'Unexpected connected source material role')
+            for a,b in zip(f,f[1:]+f[:1]):material_edge_owners[edge(a,b)].append(mat)
+        seam={e for e,owners in material_edge_owners.items() if len(owners)==2 and set(owners)=={head,neck}}
+        need(bool(seam),'Actual Head-Neck common semantic material boundary missing')
+        ordered_cycle(seam)
     witness = {}
     labeled = set()
     labeled_vertices = set()
@@ -147,7 +206,9 @@ def audit(obj):
              "Semantic cycles overlap at an edge or vertex")
         labeled.update(assigned)
         labeled_vertices.update(path)
-        if role in BOUNDARY:
+        if role=='neck_join' and connected is not None:
+            need(assigned==seam and not assigned&boundary and not set(path)&boundary_vertices,'Connected neck_join must exactly match actual interior Head-Neck material seam')
+        elif role in BOUNDARY:
             need(assigned <= boundary, "Not an actual open boundary: " + role)
             labeled_boundary.update(assigned)
         else:
@@ -191,7 +252,7 @@ def audit(obj):
         rows = [tuple(float(x) for x in q.uv) for q in layer.data]
         need(all(math.isfinite(x) for row in rows for x in row), "Invalid UV")
         uv[layer.name] = canonical(rows)
-    return {"schema": "fate.original.artist-face-retopology-source.v1",
+    result={"schema": "fate.original.artist-face-retopology-source.v1",
             "mesh_object": obj.name, "vertex_count": len(verts), "face_count": len(faces),
             "triangle_count": face_count[3], "quad_count": face_count[4],
             "geometry_sha256": geometry_sha, "explicit_cycles": witness,
@@ -206,6 +267,9 @@ def audit(obj):
             "geometry_review_only": True, "artist_acceptance": False,
             "posed_expression_clearance_verified": False, "rig_binding_verified": False,
             "native_export_created": False, "signed_project_created": False}
+    if connected_info is not None:
+        connected_info['actual_head_neck_seam_edges']=len(seam);result['connected_skin_neutral']=connected_info
+    return result
 
 
 class FATE_OT_retopo_mark(Operator):
@@ -346,6 +410,16 @@ def main():
     args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     if not args:
         register()  # Blender Text Editor -> Run Script
+        return
+    if args[0]=='audit_connected':
+        need(len(args)==9,'Use -- audit_connected SOURCE SHA OBJECT MAPPING SHA CONNECTED_WITNESS SHA NEW_RECEIPT')
+        _,source,source_sha,name,mapping,mapping_sha,witness,witness_sha,output=args
+        ctx=connected_cli_context(__file__,source,source_sha,mapping,mapping_sha,witness,witness_sha)
+        need(ctx['obj'].name==name,'Explicit connected artist source object differs')
+        receipt=audit(ctx['obj'],ctx);rehash_connected(ctx);receipt['source_blend_sha256']=source_sha
+        from export_connected_skin_handoff import path as canonical_path
+        path=canonical_path(output,False)
+        with path.open('x',encoding='utf-8')as f:json.dump(receipt,f,indent=2,allow_nan=False);f.write('\n')
         return
     need(len(args) == 3 and args[0] == "audit", "Use -- audit OBJECT NEW_RECEIPT")
     source = Path(bpy.data.filepath)
