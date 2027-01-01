@@ -107,6 +107,28 @@ void Verify(const NativeFidelityProfile& p){
         const auto invalid=S::Copy(bad,error);
         if(i==3)Need(!invalid,"static world 2x/MSAA4 invalid catalog");
         else Need(invalid&&!invalid->Technical2xStaticWorldShadowCompatible(),"static world 2x rejects signed/cast/no base/1x catalog");}
+    Need(d2source->Technical2xWorldAndActorShadowCompatible()&&!source->Technical2xWorldAndActorShadowCompatible()&&
+        !static2_source->Technical2xWorldAndActorShadowCompatible()&&!reviewed_source->Technical2xWorldAndActorShadowCompatible(),
+        "reviewed world/actor 2x requires actual positive base cast and distinct unsigned catalog");
+    const auto check_full=[&](C channel,std::string_view id,const NativeSceneShadowStyle& expected){
+        const auto plan=P::Resolve(d2source,channel,id,{},error);
+        Need(plan&&plan->SceneGrade().shadows==expected,"retained entire authored cast shadow style");
+    };
+    check_full(C::Base,{},*p.EffectiveSceneShadows());
+    for(const auto& m:p.scene_moods)check_full(C::Paired,m.id,m.shadows);
+    for(unsigned i=0;i<7;++i){auto bad=d2;switch(i){
+        case 0:bad.signed_preset_sha256=p.signed_preset_sha256;break;
+        case 1:bad.signed_ramp_sha256=p.signed_ramp_sha256;break;
+        case 2:bad.runtime_supersample=false;break;
+        case 3:bad.viewport_samples=4;break;
+        case 4:bad.scene_shadow_override=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},false};break;
+        case 5:bad.scene_shadow_override=NativeSceneShadowStyle{0.F,1.25F,{.52F,.66F,.85F},true};break;
+        case 6:bad.scene_shadows.reset();bad.scene_shadow_override.reset();break;}
+        const auto invalid=S::Copy(bad,error);
+        if(i==3)Need(!invalid,"reviewed world/actor 2x/MSAA4 invalid catalog");
+        else Need(invalid&&!invalid->Technical2xWorldAndActorShadowCompatible(),
+            "reviewed world/actor 2x rejects signed/no positive base/1x even with dormant cast moods");}
+
     auto static_only=d;static_only.scene_shadows=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},false};
     auto ss=S::Copy(static_only,error);
     Need(ss&&ss->Technical1xStaticShadowCompatible()&&!ss->Technical1xNoShadowCompatible()&&

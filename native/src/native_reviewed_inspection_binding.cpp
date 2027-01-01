@@ -13,7 +13,8 @@ std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(c
     const auto fail=[&](std::string why)->std::optional<std::vector<DoorPose>>{error=std::move(why);return {};};
     const bool dynamic=policy==Policy::InteractiveBasicDoorGradeOnly1xNoShadows||
         policy==Policy::InteractiveBasicDoorGradeOnly2xNoShadows||
-        policy==Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows;
+        policy==Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows||
+        policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
     if((!dynamic&&policy!=Policy::GradeOnly1xNoShadows)||scene.interactive_basic_door!=dynamic||
         (!dynamic&&scene.player_door)||!scene.tick||!scene.verified_owner||scene.technical_owner||!scene.actors||!scene.world||
         scene.actors->tick!=scene.tick||!scene.actors->owners)return fail("Requires complete verified scene, not a technical or actor-only source.");
@@ -98,7 +99,8 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
     std::shared_ptr<const NativeCpuScenePresentation> scene,Policy policy,std::string& error)
 {
     try{
-        const bool static_world=policy==Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows;
+        const bool actor_cast=policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
+        const bool static_world=actor_cast||policy==Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows;
         const bool supersample=static_world||policy==Policy::InteractiveBasicDoorGradeOnly2xNoShadows;
         if((policy!=Policy::GradeOnly1xNoShadows&&policy!=Policy::InteractiveBasicDoorGradeOnly1xNoShadows&&!supersample)||!scene){
             error="Explicit reviewed inspection policy and scene required.";return {};}
@@ -114,11 +116,14 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
         if(static_world&&(!effective||effective->strength<=0.F)){
             error="Reviewed interactive static-world 2x requires positive signed base shadow request.";return {};
         }
+        if(actor_cast&&(!effective||!effective->actor_cast)){
+            error="Reviewed interactive world/actor shadow 2x requires positive signed base actor cast.";return {};
+        }
         Omission omitted;omitted.selected_id=original.id;omitted.preset_sha256=original.signed_preset_sha256;omitted.ramp_sha256=original.signed_ramp_sha256;
         omitted.runtime_supersample=original.runtime_supersample&&!supersample;omitted.msaa=original.viewport_samples!=1;
         const auto record=[&](std::string id,const NativeSceneShadowStyle& s){
             if(!static_world&&s.strength>0.F){omitted.static_shadows=true;omitted.shadow_channels.push_back(id);}
-            if(s.actor_cast){omitted.actor_cast=true;omitted.actor_cast_channels.push_back(std::move(id));}
+            if(!actor_cast&&s.actor_cast){omitted.actor_cast=true;omitted.actor_cast_channels.push_back(std::move(id));}
         };
         if(const auto s=original.EffectiveSceneShadows())record("base",*s);
         for(const auto& m:original.scene_moods)record(m.id,m.shadows);
@@ -126,12 +131,16 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
         // Preserve effective actor key BEFORE removing scene shadow state;
         // otherwise the old fallback from IndependentActorKeyLight changes.
         diagnostic.actor_key_light=original.IndependentActorKeyLight();
-        diagnostic.id=static_world?"reviewed-inspection-static-world-2x":
+        diagnostic.id=actor_cast?"reviewed-inspection-world-actor-shadows-2x":
+            static_world?"reviewed-inspection-static-world-2x":
             supersample?"reviewed-inspection-grade-only-2x":"reviewed-inspection-grade-only";
         diagnostic.label="Unsigned reviewed-source inspection";
         diagnostic.signed_preset_sha256.clear();diagnostic.signed_ramp_sha256.clear();
         diagnostic.viewport_samples=1;diagnostic.runtime_supersample=supersample;
-        if(static_world){
+        if(actor_cast){
+            // Retain every authored base, override and mood shadow field,
+            // including casting. This is still an unsigned diagnostic plan.
+        }else if(static_world){
             // Preserve exact signed numeric world-shadow styles and override
             // precedence, only omit actor casting. Door semantics stay legacy.
             if(diagnostic.scene_shadows)diagnostic.scene_shadows->actor_cast=false;
@@ -142,7 +151,8 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
             for(auto& mood:diagnostic.scene_moods){mood.shadows.strength=0.F;mood.shadows.actor_cast=false;}
         }
         auto grade=NativeOwnedFidelityGradeSource::Copy(diagnostic,error);
-        if(!grade||(static_world?!grade->Technical2xStaticWorldShadowCompatible():
+        if(!grade||(actor_cast?!grade->Technical2xWorldAndActorShadowCompatible():
+            static_world?!grade->Technical2xStaticWorldShadowCompatible():
             supersample?!grade->Technical2xNoShadowCompatible():!grade->Technical1xNoShadowCompatible())){error="Unsupported unsigned inspection grade.";return {};}
         error.clear();return Ptr(new NativeReviewedInspectionBinding(std::move(scene),std::move(grade),std::move(omitted),policy));
     }catch(const std::exception& e){error=e.what();return {};}

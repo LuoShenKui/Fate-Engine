@@ -1,6 +1,7 @@
 // Optional reviewed inspection entry only; no Jolt/WorldKernel dependency.
 #include "scene_renderer.h"
 #include "native_verified_physical_scene.h"
+#include <algorithm>
 
 bool SceneRenderer::InitializeOwnedTrioReviewedInspectionViewport(
     std::shared_ptr<const NativeCpuScenePresentation> snapshot,NativeReviewedInspectionBinding::Policy policy,
@@ -10,12 +11,20 @@ bool SceneRenderer::InitializeOwnedTrioReviewedInspectionViewport(
     try{
         auto binding=NativeReviewedInspectionBinding::Bind(snapshot,policy,error);
         if(!binding)return false;
+        const bool actor_cast=policy==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
+        if(actor_cast&&std::ranges::any_of(snapshot->actors->owners->actors,[](const auto& owner){
+            return !owner.asset||std::ranges::any_of(owner.asset->primitives,[](const auto& primitive){
+                return !primitive.camera_morphs.empty();
+            });
+        })){
+            error="Reviewed actor cast rejects authored camera-dependent caster geometry.";return false;
+        }
         // Exact decoded immutable geometry; not a caller copy or technical
         // owner promotion. Strong binding survives the entire renderer.
         if(!InitializeOwnedTrioPhysicalViewport(snapshot->verified_owner->Geometry(),completed_frame)){
             error="Reviewed inspection actual geometry initialization failed.";return false;
         }
-        const bool static_world=policy==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows;
+        const bool static_world=actor_cast||policy==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows;
         const bool supersample=static_world||policy==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xNoShadows;
         if(supersample&&(!bgfx::isValid(scene_resolve_program_)||!bgfx::isValid(scene_resolve_sampler_)||
             !bgfx::isValid(scene_resolve_size_))){
@@ -34,7 +43,27 @@ bool SceneRenderer::InitializeOwnedTrioReviewedInspectionViewport(
         if(!snapshot->world->doors.empty()&&!EnsureBoxMesh()){
             owned_trio_physical_poisoned_=true;error="Reviewed inspection actual Door mesh unavailable.";return false;
         }
-        return BindOwnedTrioPhysicalActorsImpl(snapshot->actors,error);
+        if(!BindOwnedTrioPhysicalActorsImpl(snapshot->actors,error))return false;
+        // Actual caster resources depend on the independently resident GPU
+        // owners. Refuse unsupported assets or target alias at initialization;
+        // the shared strict 2x submission also audits every attachment.
+        if(actor_cast){
+            if(!EnsureOwnedCasterResources()){
+                owned_trio_physical_poisoned_=true;error="Reviewed independent actor caster resources unavailable.";return false;
+            }
+            for(unsigned i=0;i<3;++i){
+                const auto& t=owned_caster_targets_[i];
+                if(t.Width()!=512||t.Height()!=512||!bgfx::isValid(t.SampledDepth())||
+                    t.SampledDepth().idx==scene_shadow_target_.SampledDepth().idx){
+                    owned_trio_physical_poisoned_=true;error="Reviewed independent actor caster target invalid or aliased.";return false;
+                }
+                for(unsigned j=0;j<i;++j)if(t.SampledDepth().idx==owned_caster_targets_[j].SampledDepth().idx){
+                    owned_trio_physical_poisoned_=true;error="Reviewed actor caster targets aliased.";return false;
+                }
+            }
+            owned_trio_cast_mode_=true;
+        }
+        return true;
     }catch(const std::exception& e){owned_trio_physical_poisoned_=true;error=e.what();return false;}
 }
 bool SceneRenderer::PublishOwnedTrioReviewedInspectionScene(std::shared_ptr<const NativeCpuScenePresentation> snapshot,

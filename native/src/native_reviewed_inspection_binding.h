@@ -13,7 +13,10 @@ public:
         InteractiveBasicDoorGradeOnly2xNoShadows,
         // Legacy static opaque world casts/receives; dynamic Door neither.
         // Explicit partial source-bound inspection, not full signed Fidelity.
-        InteractiveBasicDoorGradeOnly2xStaticWorldShadows
+        InteractiveBasicDoorGradeOnly2xStaticWorldShadows,
+        // Exact signed-source numeric grade, unsigned internal plan only.
+        // Legacy world receivers + every actor caster; no dynamic Door shadows.
+        InteractiveBasicDoorGradeOnly2xWorldAndActorShadows
     };
     struct Omission {
         std::string selected_id,preset_sha256,ramp_sha256;

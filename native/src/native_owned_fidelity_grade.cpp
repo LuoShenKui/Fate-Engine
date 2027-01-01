@@ -86,6 +86,12 @@ bool NativeOwnedFidelityGradeSource::Technical2xStaticWorldShadowCompatible()con
         (!profile_.scene_shadow_override||!profile_.scene_shadow_override->actor_cast)&&
         std::ranges::all_of(profile_.scene_moods,[](const auto& m){return !m.shadows.actor_cast;});
 }
+bool NativeOwnedFidelityGradeSource::Technical2xWorldAndActorShadowCompatible()const{
+    // Unlike the older technical caster route, reviewed interactive Base
+    // cannot acquire its positive cast request only from a dormant mood.
+    const auto effective=profile_.EffectiveSceneShadows();
+    return Technical2xActorCastCompatible()&&effective&&effective->strength>0.F&&effective->actor_cast;
+}
 bool NativeOwnedFidelityGradeSource::Technical1xStaticShadowCompatible()const{
     const auto style=profile_.EffectiveSceneShadows();
     return profile_.signed_preset_sha256.empty()&&profile_.signed_ramp_sha256.empty()&&profile_.viewport_samples==1&&

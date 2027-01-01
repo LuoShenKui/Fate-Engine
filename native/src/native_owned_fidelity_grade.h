@@ -13,6 +13,7 @@ public:
     bool Technical1xNoShadowCompatible()const;
     bool Technical2xNoShadowCompatible()const;
     bool Technical2xStaticWorldShadowCompatible()const;
+    bool Technical2xWorldAndActorShadowCompatible()const;
     bool Technical1xStaticShadowCompatible()const;
     bool Technical1xActorCastCompatible()const;
     bool Technical2xActorCastCompatible()const;
