@@ -1,0 +1,89 @@
+{
+  "anatomical_skeleton_mesh_count": 135,
+  "armature_data_names": [],
+  "armature_modifier_count": 0,
+  "body_geometry_sha256": "993306f67641f3a0ec6c78c43dba95aa6e0fa9857961c7d0ff03001253dae1fc",
+  "body_uv_sha256": {
+    "UVMap": "dc30037c7833fa4976ce245f457f5a78ed933251b5034086c457f11aaec9b6f9"
+  },
+  "eyes": [
+    {
+      "faces": 544,
+      "modifiers": [],
+      "name": "GEO-body_female_realistic.eye.R",
+      "parent": "GEO-body_female_realistic",
+      "type": "MESH",
+      "vertex_groups": 0,
+      "vertices": 546,
+      "weighted_vertices": 0
+    },
+    {
+      "faces": 544,
+      "modifiers": [],
+      "name": "GEO-body_female_realistic.eye.L",
+      "parent": "GEO-body_female_realistic",
+      "type": "MESH",
+      "vertex_groups": 0,
+      "vertices": 546,
+      "weighted_vertices": 0
+    }
+  ],
+  "loaded_objects": 407,
+  "mesh_nonempty_group_count": 0,
+  "mesh_positive_weight_count": 0,
+  "object_names": 407,
+  "object_type_counts": {
+    "CAMERA": 25,
+    "MESH": 382
+  },
+  "raw_log_sha256": "3fde6778aa0d2d80dd50487ccd392dd2ce58464a8b95a36cbb2039548dc0c939",
+  "rendered": false,
+  "same_vertex_count": [
+    {
+      "faces": 10590,
+      "geometry_exact": false,
+      "geometry_sha256": "cbd2dc4cf36ce5080cc76b2cddbc213e18b3aa035efc72b5a6760efe8e2745f8",
+      "modifiers": [
+        {
+          "armature": null,
+          "type": "MULTIRES"
+        }
+      ],
+      "name": "GEO-body_male_realistic",
+      "parent": null,
+      "type": "MESH",
+      "uv_exact": false,
+      "uv_sha256": {
+        "UVMap": "52ee0352d48084c79d03d70419bed730c2ebe581788f283872622bbf97e7a99f"
+      },
+      "vertex_groups": 0,
+      "vertices": 10582,
+      "weighted_vertices": 0
+    },
+    {
+      "faces": 10590,
+      "geometry_exact": true,
+      "geometry_sha256": "993306f67641f3a0ec6c78c43dba95aa6e0fa9857961c7d0ff03001253dae1fc",
+      "modifiers": [
+        {
+          "armature": null,
+          "type": "MULTIRES"
+        }
+      ],
+      "name": "GEO-body_female_realistic",
+      "parent": null,
+      "type": "MESH",
+      "uv_exact": true,
+      "uv_sha256": {
+        "UVMap": "dc30037c7833fa4976ce245f457f5a78ed933251b5034086c457f11aaec9b6f9"
+      },
+      "vertex_groups": 0,
+      "vertices": 10582,
+      "weighted_vertices": 0
+    }
+  ],
+  "saved": false,
+  "source_script_sha256": "97a942875f0cbdd8f8015af7853d9c7534c2423de5d284b7cd337c8d7eba5bc5",
+  "source_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+  "source_unchanged": true
+}
