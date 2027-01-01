@@ -1333,6 +1333,12 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_trio_mono_fixture.py"
                     "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_room>" "$<TARGET_FILE:fate_native_owned_trio_supersample_tagged_test>")
             set_tests_properties(fate_native_vulkan_owned_trio_supersample_tagged PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE LABELS graphics)
+            add_executable(fate_native_owned_bounded_tagged_test tests/native_owned_bounded_tagged_test.cpp)
+            target_link_libraries(fate_native_owned_bounded_tagged_test PRIVATE fate_native_scene_renderer fate_native_project bx)
+            add_test(NAME fate_native_vulkan_owned_bounded_tagged
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_trio_mono_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_room>" "$<TARGET_FILE:fate_native_owned_bounded_tagged_test>" --bounded-tagged)
+            set_tests_properties(fate_native_vulkan_owned_bounded_tagged PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE LABELS graphics)
         endif()
         fate_native_shader_header(depth_probe "fs_npr_depth_probe"
             "${FATE_NATIVE_SHADER_SOURCE_DIR}/fs_npr_depth_probe.sc" "${FATE_NATIVE_SHADER_VARYING}")

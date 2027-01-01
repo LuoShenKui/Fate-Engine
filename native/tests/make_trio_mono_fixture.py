@@ -62,13 +62,17 @@ def actor_glb(reveal_rgb):
     return struct.pack("<4sII",b"glTF",2,12+8+len(text)+8+len(data))+struct.pack("<I4s",len(text),b"JSON")+text+struct.pack("<I4s",len(data),b"BIN\0")+data
 
 def main():
-    repo,out=map(Path,sys.argv[1:])
+    bounded=sys.argv[3:]==["--bounded-tagged"]
+    if len(sys.argv)!=3 and not bounded:raise ValueError("expected repo out [--bounded-tagged]")
+    repo,out=map(Path,sys.argv[1:3])
     subprocess.run([sys.executable,"-B",str(Path(__file__).with_name("make_eye_overlay_order_fixture.py")),str(repo),str(out)],check=True)
     dst=out/"native/fixtures"
     template=json.loads((dst/"overlay-red-green.project.json").read_text())
     rank_profile=json.loads((dst/"overlay-red-green.material.json").read_text())
     projects=[]
-    for actor,marker in [("a",(255,0,255)),("b",(0,255,255)),("c",(255,255,0))]:
+    markers=[("a",(255,0,255)),("b",(0,255,255)),("c",(255,255,0))]
+    if bounded:markers.append(("d",(255,0,0)))
+    for actor,marker in markers:
         raw=actor_glb(marker);sha=hashlib.sha256(raw).hexdigest()
         (dst/f"trio-{actor}.glb").write_bytes(raw)
         write_json(dst/f"trio-{actor}.asset.json",{"asset":{"id":f"fate.asset.trio-{actor}"},"runtime":{"format":"glb","entry":f"trio-{actor}.glb","sha256":sha},"license":{"id":"Fate-Internal-Original"},"compatibility":{"engine":">=0.1.0","fate_asset_protocol":">=0.1 <0.2"},"dependencies":[]})
