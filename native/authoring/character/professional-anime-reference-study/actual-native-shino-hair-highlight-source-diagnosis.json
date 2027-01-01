@@ -1,0 +1,127 @@
+{
+  "schema": "fate.shino-reference-hair-highlight-source-diagnosis.v1",
+  "scope": "Read-only source diagnosis on exact existing historical signed VRoid-derived CC0 Shino technical reference. No authored replacement, shader change, renderer execution, original Fate character or art acceptance.",
+  "character_sha256": "4a7c5f7749188d7f20dcdab8c671cb531f776a68ba00e0e9e464658530dea2c2",
+  "material_profile_sha256": "097fc4bee162cc9c9f33c5f50d788a2dad68d06198cbf0a0129204e4401666e7",
+  "prior_actual_native_head360_receipt_sha256": "3b6265542b23a7fc3f6ea17febc423149b408aed8c6811d48777c1110d7724a6",
+  "shader_source_commit": "3d67f02fc81fb2d0560079e4c12876bac30bff7b",
+  "verified_shader_source_sha256": {
+    "native/shaders/character/fs_character.sc": "c4118fc3a8cd2c13c6ce5d6c3cd16782e240d3d0c634fd3cc6c4a23408248595",
+    "style/rendering/anime/FateCharacterDetail.hlsl": "e788e97ec3fd30d7a46b76b8609e5c73f38770da14c63427c08dc5cb689e1c3a",
+    "native/src/character_gpu.cpp": "dc8538edcc5248295dfa10e404c1addce3da701f2e153ef5a97376990d736c10",
+    "style/rendering/anime/FateRamp.hlsl": "db431d838e460544b04030623498463b64bdf7e5d7ac07c803954c25cbb44d04",
+    "native/src/actor_key_space.h": "e55d351ff6ec7517e9f8227e964cce373af993b99f2d173fd4e5c8fe501f7a7b"
+  },
+  "actual_material_slots": {
+    "hair_band_count": 47,
+    "individual_embedded_headspace_mask_slots": 46,
+    "shared_older_band_slots": 1,
+    "all_hair_band_view_response": 0.0,
+    "individual_mask_dimensions": [
+      128,
+      256
+    ],
+    "individual_mask_mips": true,
+    "individual_band_strength": 0.42,
+    "individual_highlight_tint_linear": [
+      0.16,
+      0.25,
+      0.4
+    ],
+    "base_uv_sampler": "linear REPEAT"
+  },
+  "source_mask_uv_diagnosis": {
+    "method": "Decode actual embedded grayscale PNGs. Rasterize actual indexed triangle UVs at 128x256 texel centers; compare horizontally/vertically adjacent occupied interior texel centers at mip0, not GPU mip or exact continuous UV coverage. Coincident split-UV pair detection groups positions rounded to 1um and verifies Euclidean distance <=1um; finite sampled pair subset, no cross-owner assumptions. Seam paint sampled with actual sampler REPEAT bilinear, not clamp.",
+    "actual_lock_triangles": 16216,
+    "referenced_accessor_rows_across_locks": 12660,
+    "occupied_uv_centers": 1175047,
+    "mask_peak_le_20_count": 7,
+    "mask_peak_ge_200_count": 27,
+    "occupied_neighbor_pairs": 2333803,
+    "occupied_neighbor_mask_jumps_gt_64": 6704,
+    "maps_with_occupied_neighbor_jump_gt_64": 29,
+    "max_occupied_neighbor_jump_0_255": 226,
+    "coincident_split_uv_pairs": 2102,
+    "coincident_split_uv_normal_angle_gt20deg": 2102,
+    "max_coincident_split_uv_normal_angle_deg": 158.9672257013783,
+    "coincident_split_uv_mask_jumps_gt64_repeat_bilinear": 0,
+    "max_split_uv_mask_jump_repeat_bilinear_0_255": 14.0,
+    "actual_unique_triangle_edge_normal_angle_percentiles_deg": {
+      "p50": 14.672564378395116,
+      "p95": 39.59701317097887,
+      "p99": 51.51904761399929,
+      "max": 97.80368002878396
+    },
+    "interpretation": "Internal source mask discontinuities and very different peaks across locks are real. Existing within-lock UV wrap paint is generally continuous at sampled split rows. Coincident normal discontinuities may represent physically sharp side faces; this metric alone does not prove their geometric cause. Do not unconditionally weld them."
+  },
+  "approximate_projected_owner_diagnosis": {
+    "script_sha256": "c7dac39863659c680052be1f2892b1b95955a5b24bcd4187a820c381d64c47a4",
+    "raw_numeric_receipt_sha256": "daccf55c38014aff72e18cdd404557f5dd9eef425112fa2068d7e3b407971344",
+    "method": "Source-only bind skin from actual GLB inverse binds and hierarchical world matrices. Exact saved head360 camera positions/target and 640x480 perspective FOV; nearest Hair001 triangle with perspective-correct UV/normal interpolation. Pixel adjacency where two different individual lock owners are geometrically nearest and at least one mask >=20/255. Source geometry visibility approximation: not native GPU material-fragment/owner ID, no texture mip/cull/outline/face occlusion/camera morph parity. Do not attribute exact rendered pixels or treat depth-separated side faces as seams requiring equal paint.",
+    "actual_palette_max_identity_abs": 8.567436837747522e-08,
+    "actual_bind_position_delta_max_m": 5.051538474766617e-08,
+    "views": [
+      {
+        "azimuth": 0,
+        "positive_projected_mask_owner_pixels": 1693,
+        "screen_adjacent_different_painted_lock_pair_count": 339,
+        "mask_jump_gt64_units": 95,
+        "normal_jump_gt20deg": 120,
+        "source_mask_jump_p95_units": 124.16674768214239,
+        "source_normal_angle_p95_deg": 49.34918735516744,
+        "depth_gap_p95_mm": 21.985971585776138,
+        "paint_weight_jump_p95": 0.19625280991007904
+      },
+      {
+        "azimuth": 45,
+        "positive_projected_mask_owner_pixels": 2120,
+        "screen_adjacent_different_painted_lock_pair_count": 295,
+        "mask_jump_gt64_units": 112,
+        "normal_jump_gt20deg": 60,
+        "source_mask_jump_p95_units": 107.47797256894093,
+        "source_normal_angle_p95_deg": 29.116201824633407,
+        "depth_gap_p95_mm": 14.938939269923035,
+        "paint_weight_jump_p95": 0.17031034280930335
+      },
+      {
+        "azimuth": 90,
+        "positive_projected_mask_owner_pixels": 2405,
+        "screen_adjacent_different_painted_lock_pair_count": 244,
+        "mask_jump_gt64_units": 113,
+        "normal_jump_gt20deg": 44,
+        "source_mask_jump_p95_units": 141.37534666796537,
+        "source_normal_angle_p95_deg": 27.511212355259538,
+        "depth_gap_p95_mm": 18.47720109180312,
+        "paint_weight_jump_p95": 0.23326186802011203
+      },
+      {
+        "azimuth": 180,
+        "positive_projected_mask_owner_pixels": 2195,
+        "screen_adjacent_different_painted_lock_pair_count": 165,
+        "mask_jump_gt64_units": 57,
+        "normal_jump_gt20deg": 0,
+        "source_mask_jump_p95_units": 127.9001270843486,
+        "source_normal_angle_p95_deg": 13.299712821627965,
+        "depth_gap_p95_mm": 14.266486748205397,
+        "paint_weight_jump_p95": 0.21053341578370346
+      }
+    ],
+    "interpretation": "Projected adjacent lock pairs include abrupt source mask changes on all four views. Rear p95 mask jump ~128/255 even with no >20 degree normal jumps demonstrates source paint discontinuity not merely a normal phenomenon. Source depth gaps mean some adjacent projected pairs are physical overlapping silhouettes, not true welded seams."
+  },
+  "shader_behavior": [
+    "Exact fixture view_response=0 selects the existing painted branch of fs_character.sc: weight=mask*strength*(.55+.45*saturate(dot(n,light)*.5+.5)), then adds highlight_tint*weight. Directional bisector threshold/midpoint/width/softness do not determine this fixture painted weight. Therefore globally retuning directional hair threshold would not solve the observed segmented band.",
+    "Existing asset manifest explicitly identifies a previous head-space tapered art-directed highlight bake per lock. Another generic headspace smoothing rebake is not a new solution. Normal differences can additionally vary the mild painted strength and separate ordinary diffuse cel ramp.",
+    "Actual Classic signed preset has eye/hair/face features false. The Skin/Face override is two-tone authored normal ramp, threshold .64, softness .012 with antialias; high contrast lower cheek is consistent with that authored behavior, not face-SDF malfunction. The exact source has separate face field, but Classic disables it. Keep global Classic design stable; for an intended softer face select/review separately authored face SDF or face-specific ramp rather than global threshold widening.",
+    "Native comparison all actual source profiles at 1x. Edge aliasing not proof of a defective hair mask or 2x failure; any separate supersampling comparison must be independently captured and approved."
+  ],
+  "artist_authoring_rules": [
+    "Draw one deliberate broad sheen flow over the projected visible surface, respecting separate rooted closed hair volumes and their actual overlapping silhouettes. Review continuity and intentional breaks from front/quarter/profile/rear; do not stamp each lock at equal peak brightness or illuminate hidden/back/side edges.",
+    "Keep UV pigment/normal semantics independent. Separate physical sharp side normals may be intentional; never weld all coincident split normals or blur all image masks. Author smooth flow where physically broad exposed lock faces meet, verify UV wrap continuity and deliberately bounded intralock contrast. Preserve an intentional crisp graphic band rather than forcing a globally soft gradient.",
+    "Colour/shape review is primary. Use existing artist per-lock masks, material controls, independent UV ownership, hair volumes and source provenance; inspect actual view comparisons on exact signed materials before any optional change. Existing prior headspace approach already produced poor segmented result; stop repeated numerical rebakes."
+  ],
+  "actual_new_render": false,
+  "asset_modified": false,
+  "shader_modified": false,
+  "native_original_replaced": false,
+  "artist_acceptance": false
+}
