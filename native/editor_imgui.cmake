@@ -58,6 +58,11 @@ add_library(fate_native_editor_workspace STATIC src/editor_workspace.cpp src/edi
 target_include_directories(fate_native_editor_workspace SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_editor_renderer
     fate_native_authoring fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion fate_native_motion_audition SDL3::SDL3)
+# Same explicit default-OFF V2 audit capability as the actual draft API.
+# No separate switch can expose a draft action without its implementation.
+if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
+    target_compile_definitions(fate_native_editor_workspace PRIVATE FATE_NATIVE_EDITOR_BOUNDED_ACTOR_DRAFT=1)
+endif()
 option(FATE_NATIVE_BUILD_EDITOR_REVIEWED_ACTOR_ROSTER "Build optional read-only reviewed physical actor roster" OFF)
 if(FATE_NATIVE_BUILD_EDITOR_REVIEWED_ACTOR_ROSTER)
     if(NOT FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)

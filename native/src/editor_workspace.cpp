@@ -5,6 +5,9 @@
 #include "native_character_identity.h"
 #include "editor_workspace.h"
 #include "editor_saved_project_fork.h"
+#ifdef FATE_NATIVE_EDITOR_BOUNDED_ACTOR_DRAFT
+#include "editor_bounded_actor_draft.h"
+#endif
 #ifdef FATE_NATIVE_EDITOR_REVIEWED_ACTOR_ROSTER
 #include "editor_reviewed_actor_roster.h"
 #endif
@@ -2186,6 +2189,137 @@ bool EditorWorkspace::DrawSavedProjectFork(bool show_button,bool requested)
     if(!fork_project_error_.empty())ImGui::TextWrapped("%s",fork_project_error_.c_str());
     ImGui::EndPopup();return true;
 }
+
+#ifdef FATE_NATIVE_EDITOR_BOUNDED_ACTOR_DRAFT
+bool EditorWorkspace::DrawBoundedActorDraft(bool show_button,bool requested)
+{
+    const auto blocked=BoundedActorDraftBlockReason(edit_,SavedProjectForkBusy());
+    const bool available=blocked.empty();
+    ImGui::BeginDisabled(!available);
+    const bool pressed=show_button&&ImGui::Button("Create Bounded Actor Project Draft...");
+    ImGui::EndDisabled();
+    if(show_button&&!available&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s",blocked.c_str());
+    if(available&&(pressed||requested)){
+        bounded_draft_directory_.fill(0);bounded_draft_peers_.clear();bounded_draft_sole_choices_.clear();
+        bounded_draft_error_.clear();bounded_draft_sole_error_.clear();bounded_draft_acknowledged_=false;
+        bounded_draft_created_.reset();
+        auto name=edit_.ProjectFolder().filename();name+=".bounded-draft";
+        const auto destination=(edit_.ProjectFolder().parent_path()/name).u8string();
+        if(destination.size()<bounded_draft_directory_.size())
+            std::ranges::copy(destination,bounded_draft_directory_.begin());
+        else bounded_draft_error_="Suggested sibling path is too long. Enter a fresh absolute sibling path.";
+        ImGui::OpenPopup("Create Bounded Actor Project Draft");
+    }
+    if(!ImGui::BeginPopupModal("Create Bounded Actor Project Draft",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return false;
+    ImGui::TextWrapped("Create a separate UNREVIEWED Project v2 candidate from this saved bound V1 player and up to three routed copies of its existing cooked asset. This does not assign different assets, change the open Project, sign, review, or launch it.");
+    if(bounded_draft_created_){
+        const auto& d=*bounded_draft_created_;
+        const auto bytes=d.project.u8string();const std::string path(bytes.begin(),bytes.end());
+        ImGui::Separator();
+        ImGui::TextWrapped("UNREVIEWED draft created and validated as a candidate. Separate external review is still required; no Play or production admission.");
+        ImGui::TextWrapped("Candidate descriptor: %s",path.c_str());
+        ImGui::TextWrapped("UNREVIEWED candidate content SHA256: %s",d.candidate_sha256.c_str());
+        ImGui::TextWrapped("Saved source V1 SHA256: %s",d.source_v1_sha256.c_str());
+        ImGui::Text("Actors: %zu; exact bound dependency files: %zu",d.actor_ids.size(),d.dependency_count);
+        if(ImGui::Button("Copy candidate path"))ImGui::SetClipboardText(path.c_str());
+        ImGui::SameLine();
+        if(ImGui::Button("Copy unreviewed fingerprint"))ImGui::SetClipboardText(d.candidate_sha256.c_str());
+        if(ImGui::Button("Close draft")){bounded_draft_created_.reset();ImGui::CloseCurrentPopup();}
+        ImGui::EndPopup();return true;
+    }
+    const auto& p=edit_.Project();
+    if(p.player_spawn){
+        ImGui::Text("Saved player world spawn (m): %.3f, %.3f, %.3f",(*p.player_spawn)[0],(*p.player_spawn)[1],(*p.player_spawn)[2]);
+        ImGui::Text("Saved player local model offset (m): %.3f, %.3f, %.3f",p.character_position[0],p.character_position[1],p.character_position[2]);
+        ImGui::TextWrapped("Shared cooked GLB SHA256: %s",p.character_runtime_sha256.c_str());
+        ImGui::TextWrapped("Shared signed material SHA256: %s",p.character_material_sha256.c_str());
+    }
+    ImGui::SetNextItemWidth(540.F);
+    if(ImGui::InputText("New absolute sibling folder",bounded_draft_directory_.data(),bounded_draft_directory_.size()))
+        bounded_draft_acknowledged_=false;
+    ImGui::TextWrapped("Only a fresh sibling of the source Project folder is allowed. Bound dependencies only; unrelated assets and local editor drafts are not copied. Peer positions are world metres, with heading derived from the route.");
+    ImGui::Text("Actor count: %zu (one player + %zu routed peers)",bounded_draft_peers_.size()+1,bounded_draft_peers_.size());
+    ImGui::BeginDisabled(!available||bounded_draft_peers_.size()>=3);
+    if(ImGui::Button("Add routed peer")){bounded_draft_peers_.emplace_back();bounded_draft_acknowledged_=false;}
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!available||bounded_draft_peers_.empty());
+    if(ImGui::Button("Inspect saved sole materials")){
+        bounded_draft_sole_choices_=InspectBoundedDraftSoleChoices(p,bounded_draft_sole_error_);
+        for(auto& row:bounded_draft_peers_)
+            if(std::ranges::find(bounded_draft_sole_choices_,row.sole)==bounded_draft_sole_choices_.end())row.sole.clear();
+        bounded_draft_acknowledged_=false;
+    }
+    ImGui::EndDisabled();
+    if(!bounded_draft_sole_error_.empty())ImGui::TextWrapped("%s",bounded_draft_sole_error_.c_str());
+    else if(!bounded_draft_sole_choices_.empty())ImGui::Text("Inspected signed sole materials: %zu",bounded_draft_sole_choices_.size());
+    if(!bounded_draft_peers_.empty()){
+        std::optional<std::size_t> remove;
+        if(ImGui::BeginChild("Routed peer drafts",{640.F,360.F},ImGuiChildFlags_Borders)){
+            for(std::size_t i=0;i<bounded_draft_peers_.size();++i){
+                auto& row=bounded_draft_peers_[i];
+                ImGui::PushID(static_cast<int>(i));
+                ImGui::Separator();ImGui::Text("Routed peer %zu",i+1);
+                ImGui::SameLine();if(ImGui::Button("Remove peer"))remove=i;
+                ImGui::SetNextItemWidth(300.F);
+                if(ImGui::InputTextWithHint("Stable peer ID","lowercase a-z, 0-9, -, _",row.id.data(),row.id.size()))
+                    bounded_draft_acknowledged_=false;
+                ImGui::SetNextItemWidth(300.F);
+                if(ImGui::InputFloat3("World start XYZ (m)",row.start.data(),"%.3f")){
+                    row.start_confirmed=false;bounded_draft_acknowledged_=false;
+                }
+                if(ImGui::Checkbox("Confirm start world position",&row.start_confirmed))bounded_draft_acknowledged_=false;
+                ImGui::SetNextItemWidth(300.F);
+                if(ImGui::InputFloat3("World goal XYZ (m)",row.goal.data(),"%.3f")){
+                    row.goal_confirmed=false;bounded_draft_acknowledged_=false;
+                }
+                if(ImGui::Checkbox("Confirm goal world position",&row.goal_confirmed))bounded_draft_acknowledged_=false;
+                ImGui::SetNextItemWidth(380.F);
+                if(ImGui::BeginCombo("Inspected sole material",row.sole.empty()?"Choose an inspected material":"Material selected (see exact name below)")){
+                    for(std::size_t slot=0;slot<bounded_draft_sole_choices_.size();++slot){
+                        const auto& choice=bounded_draft_sole_choices_[slot];ImGui::PushID(static_cast<int>(slot));
+                        if(ImGui::Selectable("Choose##SignedSole",row.sole==choice,0,{70.F,0.F})){row.sole=choice;bounded_draft_acknowledged_=false;}
+                        ImGui::SameLine();ImGui::TextUnformatted(choice.c_str());
+                        ImGui::PopID();
+                    }
+                    ImGui::EndCombo();
+                }
+                if(!row.sole.empty())ImGui::TextWrapped("Exact sole material: %s",row.sole.c_str());
+                ImGui::PopID();
+            }
+        }
+        ImGui::EndChild();
+        if(remove){bounded_draft_peers_.erase(bounded_draft_peers_.begin()+static_cast<std::ptrdiff_t>(*remove));bounded_draft_acknowledged_=false;}
+    }
+    std::vector<NativeBoundedActorDraftPeer> peers;
+    bool confirmed=true;
+    for(const auto& row:bounded_draft_peers_){
+        confirmed=confirmed&&row.start_confirmed&&row.goal_confirmed;
+        peers.push_back({row.id.data(),row.start,row.goal,row.sole});
+    }
+    std::string readiness;
+    const bool rows_ready=BoundedDraftRowsReady(peers,confirmed,bounded_draft_sole_choices_,readiness);
+    if(!rows_ready)ImGui::TextWrapped("%s",readiness.c_str());
+    if(!blocked.empty())ImGui::TextWrapped("%s",blocked.c_str());
+    ImGui::Checkbox("I understand this is an UNREVIEWED draft of saved bound assets; the current editor stays open.",&bounded_draft_acknowledged_);
+    ImGui::BeginDisabled(!available||!rows_ready||!bounded_draft_acknowledged_||!bounded_draft_directory_[0]);
+    if(ImGui::Button("Create unreviewed draft")){
+        try{
+            // Exact native saved closure/strict candidate decoder remains the
+            // authority. No adoption, reviewer digest, subprocess or runtime.
+            const auto dest=std::filesystem::u8path(bounded_draft_directory_.data());
+            auto result=edit_.CreateBoundedActorProjectDraft(dest,peers,bounded_draft_error_);
+            if(result&&result->RequiresExternalReview())bounded_draft_created_=std::move(*result);
+        }catch(const std::exception& e){bounded_draft_error_=e.what();}
+        bounded_draft_acknowledged_=false;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();if(ImGui::Button("Cancel draft"))ImGui::CloseCurrentPopup();
+    if(!bounded_draft_error_.empty())ImGui::TextWrapped("%s",bounded_draft_error_.c_str());
+    ImGui::EndPopup();return true;
+}
+#endif
 
 #ifdef FATE_NATIVE_EDITOR_REVIEWED_ACTOR_ROSTER
 bool EditorWorkspace::DrawReviewedActorRoster(bool show_button,bool requested)
@@ -6120,7 +6254,7 @@ void EditorWorkspace::Draw()
     }
 #endif
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},review_actor_roster{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},review_actor_roster{},create_bounded_actor_draft{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -6140,6 +6274,12 @@ void EditorWorkspace::Draw()
             menu.fork_project=ImGui::MenuItem("Fork Saved Project Revision...",nullptr,false,fork_block.empty());
             if(!fork_block.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                 ImGui::SetTooltip("%s",fork_block.c_str());
+#ifdef FATE_NATIVE_EDITOR_BOUNDED_ACTOR_DRAFT
+            const auto draft_block=BoundedActorDraftBlockReason(edit_,SavedProjectForkBusy());
+            menu.create_bounded_actor_draft=ImGui::MenuItem("Create Bounded Actor Project Draft...",nullptr,false,draft_block.empty());
+            if(!draft_block.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("%s",draft_block.c_str());
+#endif
             menu.reload=ImGui::MenuItem("Reload from Disk","F8",false,can_switch && edit_.CanReload());
             ImGui::Separator();
             menu.save=ImGui::MenuItem("Save Recipe",save_hint,false,can_edit);
@@ -6205,6 +6345,14 @@ void EditorWorkspace::Draw()
         if(edit_.HasSource()&&DrawSavedProjectFork(!use_menu,menu.fork_project)){
             ImGui::End();return; // Modal owns input, not underlying editor shortcuts.
         }
+#ifdef FATE_NATIVE_EDITOR_BOUNDED_ACTOR_DRAFT
+        if(edit_.HasSource()){
+            if(!use_menu)toolbar_next(260.F);
+            if(DrawBoundedActorDraft(!use_menu,menu.create_bounded_actor_draft)){
+                ImGui::End();return; // modal owns input
+            }
+        }
+#endif
 #ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
         if(!generic_creator_)generic_creator_=std::make_shared<EditorGenericCreatorInspection>();
         if(!use_menu)toolbar_next(200.F);

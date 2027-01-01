@@ -94,6 +94,19 @@ private:
     void DrawOpenProject(bool show_button,bool requested);
     bool SavedProjectForkBusy() const;
     bool DrawSavedProjectFork(bool show_button,bool requested);
+    bool DrawBoundedActorDraft(bool show_button,bool requested);
+    struct BoundedDraftPeerForm {
+        std::array<char,129> id{};
+        std::array<float,3> start{},goal{};
+        std::string sole;
+        bool start_confirmed{},goal_confirmed{};
+    };
+    std::array<char,4096> bounded_draft_directory_{};
+    std::vector<BoundedDraftPeerForm> bounded_draft_peers_;
+    std::vector<std::string> bounded_draft_sole_choices_;
+    std::string bounded_draft_error_,bounded_draft_sole_error_;
+    bool bounded_draft_acknowledged_{};
+    std::optional<NativeBoundedActorDraft> bounded_draft_created_;
     bool DrawReviewedActorRoster(bool show_button,bool requested);
     std::array<char,1024> reviewed_roster_path_{};
     std::array<char,129> reviewed_roster_sha_{};
