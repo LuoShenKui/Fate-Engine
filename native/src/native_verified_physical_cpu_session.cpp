@@ -158,6 +158,13 @@ std::optional<CameraPlacement> NativeVerifiedPhysicalCpuSession::PlaceReviewedCa
     if(!placement.follow||placement.stereo||!finite(placement.eye)||!finite(placement.target))return {};
     return placement;
 }
+std::int64_t NativeVerifiedPhysicalCpuSession::LocalPreviewKernelPid() const
+{
+    const auto scene=impl_->scheduler.LastCompleteScene();
+    return impl_->local&&scene&&scene->local_draft_owner==impl_->local
+        ?impl_->scheduler.kernel_.LocalPreviewProcessId():0;
+}
+
 bool NativeVerifiedPhysicalCpuSession::Poisoned() const{return impl_->scheduler.Poisoned();}
 double NativeVerifiedPhysicalCpuSession::FractionalTickDebt() const{return impl_->scheduler.FractionalTickDebt();}
 std::shared_ptr<const NativeDoorTriggerWorldTable> NativeVerifiedPhysicalCpuSession::InitialWorldTable() const

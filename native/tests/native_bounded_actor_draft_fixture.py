@@ -102,95 +102,117 @@ def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, prev
             print("Actual editor Edit unreviewed draft, exact source fields/Save As and pruned distinct template closure; independent reviewer, no launch")
             return
         if host_preview_exe:
-            import json,os,threading,time,signal
+            import json,os,selectors,time,signal,select
             # Same installed Editor executable, actual child process, no
             # reviewed opener, generic runtime or arbitrary binary lookup.
             run("create",opened,dest,4)
             candidate=dest/"bounded.draft.project.json"
             generated=inventory(dest);edited=parent/"edited"
             mode="--smoke-local-draft-preview-headless"
-            def identity(pid):
+            def process_row(pid):
                 try:
                     stat=(Path("/proc")/str(pid)/"stat").read_text()
                     fields=stat[stat.rfind(")")+2:].split()
-                    return fields[19] # exact Linux process starttime, not PID reuse
-                except (FileNotFoundError,ProcessLookupError):
-                    return None
-            def invoke(*args):
-                # Actual same-editor child + direct world-kernel process
-                # observation, Linux only. Require normal exit and no live
-                # same-identity kernel even on the actual postboot refusal.
-                proc=subprocess.Popen([str(host_preview_exe),*map(str,args)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,
-                                      text=True,start_new_session=True)
+                    return (fields[0],int(fields[1]),int(fields[2]),fields[19])
+                except (FileNotFoundError,ProcessLookupError):return None
+            def identity(pid):
+                row=process_row(pid)
+                return row[3] if row else None
+            def invoke(*args,observer_ack=b"observed\n"):
+                # Explicit smoke-only handshake: independent PID/start/parent/
+                # group/executable validation before the actual child continues.
+                # No reliance on optional /proc/task/children (absent on cloud).
+                argv=[str(host_preview_exe),*map(str,args)]
+                if len(args)==3:argv.append("--observe-kernel-lifecycle")
+                proc=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                                      start_new_session=True)
                 parent_start=identity(proc.pid)
-                output=[];issues=[];children=set()
-                def finish():
-                    try:output.append(proc.communicate(timeout=300))
-                    except BaseException as error:issues.append(error)
-                def kill_exact(pid,start):
-                    # Test-timeout cleanup only. The new group is owned by
-                    # this Popen. PID+starttime+group verified before signaling
-                    # via pidfd, including if the original host already exited.
+                children={};output=[bytearray(),bytearray()];pending=bytearray();seen=0
+                def kill_exact(pid,start,fd=None):
                     if start is None or identity(pid)!=start:return
-                    fd=None
+                    opened=None
                     try:
                         if os.getpgid(pid)!=proc.pid:return
-                        fd=os.pidfd_open(pid)
+                        if fd is None:opened=os.pidfd_open(pid);fd=opened
                         if identity(pid)==start and os.getpgid(pid)==proc.pid:
                             signal.pidfd_send_signal(fd,signal.SIGKILL)
                     except (FileNotFoundError,ProcessLookupError):pass
                     finally:
-                        if fd is not None:os.close(fd)
+                        if opened is not None:os.close(opened)
                 def cleanup_owned():
-                    for pid,start in children:kill_exact(pid,start)
+                    for (pid,start),fd in children.items():kill_exact(pid,start,fd)
                     kill_exact(proc.pid,parent_start)
-                thread=threading.Thread(target=finish,daemon=True);thread.start()
-                deadline=time.monotonic()+305
-                while thread.is_alive() and time.monotonic()<deadline:
-                    ids=[]
-                    if parent_start is not None and identity(proc.pid)==parent_start:
-                        try:
-                            ids=(Path("/proc")/str(proc.pid)/"task"/str(proc.pid)/"children").read_text().split()
-                        except (FileNotFoundError,ProcessLookupError):pass
-                        if identity(proc.pid)!=parent_start:ids=[]
-                    for raw_pid in ids:
-                        pid=int(raw_pid);start=identity(pid)
-                        try:
-                            name=Path(os.readlink(f"/proc/{pid}/exe")).name
-                            same_group=os.getpgid(pid)==proc.pid
-                        except (FileNotFoundError,ProcessLookupError):continue
-                        if start is not None and identity(pid)==start and same_group and name=="fate_world_kernel":
-                            children.add((pid,start))
-                    time.sleep(.002)
-                if thread.is_alive() or issues:
+                def exited(fd):
+                    poller=select.poll();poller.register(fd,select.POLLIN)
+                    return any(events&select.POLLIN for _,events in poller.poll(0))
+                def observe(line):
+                    nonlocal seen
+                    if not line.startswith(b"LocalDraftHostKernelStart "):return
+                    seen+=1
+                    prefix=b"LocalDraftHostKernelStart pid="
+                    assert seen==1 and line.startswith(prefix) and line[len(prefix):].isdigit(),line
+                    pid=int(line[len(prefix):]);row=process_row(pid)
+                    assert row and parent_start is not None and identity(proc.pid)==parent_start
+                    assert pid!=proc.pid and row[0]!="Z" and row[1]==proc.pid and row[2]==proc.pid,row
+                    expected=Path(host_preview_exe).resolve().parent/"fate_world_kernel"
+                    assert Path(os.readlink(f"/proc/{pid}/exe"))==expected.resolve(strict=True)
+                    fd=os.pidfd_open(pid)
+                    try:
+                        again=process_row(pid)
+                        assert again and again[1:]==row[1:] and identity(proc.pid)==parent_start
+                        assert not exited(fd),"actual SDL child already exited before acknowledgement"
+                    except BaseException:
+                        os.close(fd);raise
+                    children[(pid,row[3])]=fd
+                    print(f"LocalDraftHostKernelObserved pid={pid} parent={row[1]} group={row[2]} start={row[3]} exe=fate_world_kernel")
+                    proc.stdin.write(observer_ack);proc.stdin.flush();proc.stdin.close()
+                try:
+                    with selectors.DefaultSelector() as selector:
+                        for idx,pipe in enumerate((proc.stdout,proc.stderr)):
+                            selector.register(pipe,selectors.EVENT_READ,idx)
+                        deadline=time.monotonic()+300
+                        while selector.get_map():
+                            remaining=deadline-time.monotonic()
+                            assert remaining>0,"actual editor child output timeout"
+                            for key,_ in selector.select(timeout=min(remaining,1)):
+                                data=os.read(key.fileobj.fileno(),65536)
+                                if not data:selector.unregister(key.fileobj);continue
+                                output[key.data].extend(data)
+                                assert len(output[0])+len(output[1])<=8*1024*1024,"bounded editor output"
+                                if key.data==0:
+                                    pending.extend(data)
+                                    while b"\n" in pending:
+                                        line,_,rest=pending.partition(b"\n");pending[:]=rest;observe(line)
+                        if pending:observe(pending)
+                        proc.wait(timeout=max(.001,deadline-time.monotonic()))
+                    # Exact pidfd exit AND disappearance of original PID/start
+                    # distinguish a reaped child from a surviving/zombie child.
+                    survivors=[(pid,start) for (pid,start),fd in children.items()
+                               if identity(pid)==start or not exited(fd)]
+                    assert not survivors,("actual local host left its exact WorldKernel child",survivors)
+                    result=subprocess.CompletedProcess(proc.args,proc.returncode,
+                        output[0].decode("utf-8",errors="replace"),output[1].decode("utf-8",errors="replace"))
+                    result.kernels=set(children)
+                    print(f"LocalDraftHostKernelReap observed={len(children)},retained=0")
+                    return result
+                except BaseException:
+                    # On observer refusal, give host bounded opportunity for
+                    # normal RAII via EOF. Only exact known identities may be
+                    # signaled if it fails to retire; never kill a guessed group.
+                    if not proc.stdin.closed:proc.stdin.close()
+                    try:proc.wait(timeout=12)
+                    except subprocess.TimeoutExpired:pass
                     cleanup_owned()
-                    thread.join(timeout=5)
-                    if not thread.is_alive():
-                        try:proc.communicate(timeout=5)
-                        except subprocess.TimeoutExpired:
-                            # An unobserved descendant may still own a pipe.
-                            # Do not wait forever or signal an unknown group.
-                            for pipe in (proc.stdout,proc.stderr):
-                                if pipe is not None:pipe.close()
-                            try:proc.wait(timeout=5)
-                            except subprocess.TimeoutExpired:pass
-                    raise AssertionError("actual editor child timed out; bounded cleanup of verified owned processes attempted")
-                thread.join(timeout=1)
-                assert not thread.is_alive() and len(output)==1,"actual editor child communication did not finish"
-                survivors=[(pid,start) for pid,start in children if identity(pid)==start]
-                if survivors:
-                    # A child can survive even when all inherited pipes have
-                    # closed. Clean verified owned identities only, then
-                    # still fail the normal orderly-reap acceptance.
-                    for pid,start in survivors:kill_exact(pid,start)
+                    try:proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:pass
                     deadline=time.monotonic()+5
-                    while time.monotonic()<deadline and any(identity(pid)==start for pid,start in survivors):
+                    while time.monotonic()<deadline and any(identity(pid)==start for pid,start in children):
                         time.sleep(.01)
-                    raise AssertionError("actual local host left its exact world-kernel child alive; bounded verified cleanup attempted")
-                result=subprocess.CompletedProcess(proc.args,proc.returncode,*output[0])
-                result.kernels=children
-                print(f"LocalDraftHostKernelReap observed={len(children)},retained=0")
-                return result
+                    raise
+                finally:
+                    for pipe in (proc.stdin,proc.stdout,proc.stderr):
+                        if not pipe.closed:pipe.close()
+                    for fd in children.values():os.close(fd)
             def refused(*args,postboot=False):
                 result=invoke(*args)
                 assert result.returncode!=0 and "LocalDraftHostReceipt " not in result.stdout,(result.returncode,result.stdout,result.stderr)
@@ -220,6 +242,12 @@ def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, prev
                 assert all(receipt[key] is True for key in ("paused","resized","quit","shutdown_complete","requires_external_review"))
                 assert all(receipt[key] is False for key in ("reviewed","production","window"))
                 if n==4:
+                    for invalid_ack in (b"invalid\n",b"observed\nextra"):
+                        invalid_observer=invoke(mode,path,fingerprint,observer_ack=invalid_ack)
+                        assert invalid_observer.returncode!=0 and len(invalid_observer.kernels)==1
+                        assert "LocalDraftHostReceipt " not in invalid_observer.stdout
+                        assert "local kernel observer acknowledgement invalid" in invalid_observer.stderr
+                        assert "LocalDraftHostErrorCleanup jolt_released=1" in invalid_observer.stderr
                     refused(mode,path,"0"*64)
                     # Mutate only a guarded disposable local Recipe. Restore
                     # its exact bytes/time, never follow links or overwrite a

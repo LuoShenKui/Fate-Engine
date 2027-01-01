@@ -10,6 +10,11 @@
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
+#include <chrono>
+#ifdef __linux__
+#include <poll.h>
+#include <unistd.h>
+#endif
 namespace {
 using Preview=NativeLocalDraftCpuPreview;
 using Receipt=SceneRenderer::LocalDraftViewportReceipt;
@@ -106,7 +111,38 @@ class NativeLocalDraftPreviewHost {
   return std::move(*receipt);
  }
 public:
- static int Run(const char* input,std::string_view expected)
+ static void ObserveKernel(Preview& preview)
+ {
+#ifdef __linux__
+  const auto pid=preview.KernelPidForHost();
+  Need(pid>0,"actual local WorldKernel SDL process identity");
+  // Test only: block before graphics until the external observer has
+  // independently opened this actual child. No PID input or process control.
+  std::cout<<"LocalDraftHostKernelStart pid="<<pid<<std::endl;
+  constexpr std::string_view ack="observed\n";
+  const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+  for(char expected:ack){
+   const auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-std::chrono::steady_clock::now()).count();
+   Need(remaining>0,"local kernel observer timed out");
+   pollfd input{STDIN_FILENO,POLLIN,0};
+   Need(::poll(&input,1,static_cast<int>(remaining))==1&&(input.revents&POLLIN),"local kernel observer missing");
+   char actual{};
+   Need(::read(STDIN_FILENO,&actual,1)==1&&actual==expected,"local kernel observer acknowledgement invalid");
+  }
+  // Exact token and EOF, under the same total deadline. A valid prefix
+  // followed by arbitrary bytes is not an accepted observer handshake.
+  const auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-std::chrono::steady_clock::now()).count();
+  Need(remaining>0,"local kernel observer timed out");
+  pollfd end{STDIN_FILENO,POLLIN,0};
+  Need(::poll(&end,1,static_cast<int>(remaining))==1&&(end.revents&(POLLIN|POLLHUP)),"local kernel observer missing EOF");
+  char extra{};
+  Need(::read(STDIN_FILENO,&extra,1)==0,"local kernel observer acknowledgement invalid");
+#else
+  (void)preview;
+  throw std::runtime_error("local kernel observer requires Linux");
+#endif
+ }
+ static int Run(const char* input,std::string_view expected,bool observe_kernel)
  {
   bool booted=false;
   try{
@@ -129,6 +165,7 @@ public:
    if(!tick.ok)throw std::runtime_error(error);
    Need(tick.completed.size()==1,"actual local one boot tick");
    Need(preview->LastCompleteFrame()&&preview->LastCompleteFrame()->tick==1,"actual local boot tick");
+   if(observe_kernel)ObserveKernel(*preview);
    auto camera=preview->session_->CreateReviewedCamera();
    Receipt resized;unsigned changes=0,nonuniform=0;
    {
@@ -192,5 +229,5 @@ public:
   }
  }
 };
-int RunLocalDraftPreviewHeadless(const char* path,std::string_view expected_local_sha)
-{return NativeLocalDraftPreviewHost::Run(path,expected_local_sha);}
+int RunLocalDraftPreviewHeadless(const char* path,std::string_view expected_local_sha,bool observe_kernel)
+{return NativeLocalDraftPreviewHost::Run(path,expected_local_sha,observe_kernel);}

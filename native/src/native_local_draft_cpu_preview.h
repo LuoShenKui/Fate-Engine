@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "native_local_draft_preview_source.h"
 #include <array>
 #include <optional>
@@ -44,6 +45,7 @@ public:
 private:
     friend class SceneRenderer;
     friend class NativeLocalDraftPreviewHost;
+    std::int64_t KernelPidForHost() const;
     // Private renderer bridge to the actual immutable scheduler scene;
     // never derived from editable value diagnostics.
     std::shared_ptr<const NativeCpuScenePresentation> RetainedSceneForViewport()const;

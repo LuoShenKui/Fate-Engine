@@ -4,6 +4,7 @@
 #include "player_checkpoint.h"
 
 #include <filesystem>
+#include <cstdint>
 #include <array>
 #include <span>
 #include <string>
@@ -29,6 +30,9 @@ public:
     bool Load(const std::filesystem::path& path, PlayerCheckpoint* player = nullptr);
 
 private:
+    friend class NativeVerifiedPhysicalCpuSession;
+    // Private diagnostic only: no process handle or lifecycle control.
+    std::int64_t LocalPreviewProcessId() const;
     SDL_Process* process_ = nullptr;
     bool channel_ok_ = false;
     std::string layout_identity_;

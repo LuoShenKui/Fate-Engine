@@ -88,6 +88,11 @@ int Run(int argc, char** argv, Receipt* receipt)
     if(mode=="--smoke-local-draft-preview-headless"){
 #ifdef FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST
         if(!receipt&&argc==4)return RunLocalDraftPreviewHeadless(argv[2],argv[3]);
+#ifdef __linux__
+        // Explicit restricted smoke-test observer, not ordinary preview or Player.
+        if(!receipt&&argc==5&&std::string_view(argv[4])=="--observe-kernel-lifecycle")
+            return RunLocalDraftPreviewHeadless(argv[2],argv[3],true);
+#endif
 #endif
         std::cerr<<"Editor local draft offscreen preview requires its enabled host, canonical saved candidate and LOCAL_SHA.\n";
         return EXIT_FAILURE;

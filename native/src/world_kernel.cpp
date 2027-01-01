@@ -98,6 +98,12 @@ bool InitialTriggerSnapshot(const json& snapshot,const NativeProject& project)
 }
 }
 
+std::int64_t WorldKernel::LocalPreviewProcessId() const
+{
+    if(!process_||!channel_ok_)return 0;
+    return SDL_GetNumberProperty(SDL_GetProcessProperties(process_),SDL_PROP_PROCESS_PID_NUMBER,0);
+}
+
 WorldKernel::~WorldKernel()
 {
     if (process_ == nullptr)
