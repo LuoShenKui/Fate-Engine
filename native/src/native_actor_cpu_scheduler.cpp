@@ -1,4 +1,5 @@
 #include "native_actor_cpu_scheduler.h"
+#include "native_verified_physical_scene.h"
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -74,6 +75,9 @@ bool NativeActorCpuScheduler::Initialize(std::string& error)
     // An opaque presentation token must not claim a different geometry from
     // the actual Jolt static room constructed before scheduler initialization.
     // Run before starting Rust or creating any Door.
+    if(verified_owner_&&(capture_technical_scene_||verified_owner_->project_.get()!=&project_||
+        !project_.bricks.empty()||!physics_.StaticGeometryMatches(project_.geometry)))
+        return Fail(error,"Verified scene owner differs from exact doorless CPU scene binding.");
     if(capture_technical_scene_&&!physics_.StaticGeometryMatches(project_.geometry))
         return Fail(error,"Technical scene geometry differs from actual static collision room.");
     // Starting Rust and creating real colliders cannot be transactionally
@@ -242,7 +246,7 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
     if(!std::isfinite(seconds)||seconds<0.||hitstop){error="Invalid delta or unsupported hitstop.";return result;}
     const auto published=last_?last_->tick:0;
     if(!initial_world_||bool(scene_)!=bool(published)||(scene_&&(scene_->tick!=published||
-        scene_->actors!=last_->snapshot->physical||scene_->technical_owner!=technical_owner_))||
+        scene_->actors!=last_->snapshot->physical||scene_->technical_owner!=technical_owner_||scene_->verified_owner!=verified_owner_))||
         coordinator_.Poisoned()||coordinator_.PublishedTick()!=published||physics_.SimulationTick()!=published||
         !physics_.HasExclusiveFixedTickBoundary()||(published&&physics_.CompletedPresentationTick()!=published)||
         physics_.DoorCount()!=doors_.size()||physics_.ActorSnapshotRevision()!=actor_revision_){
@@ -274,7 +278,7 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
             auto table=ReadWorldTable(&events);
             if(!table){error="Scheduler actual Rust world snapshot inconsistent with completed tick.";return result;}
             auto candidate=std::shared_ptr<NativeCpuScenePresentation>(new NativeCpuScenePresentation);
-            candidate->tick=events.tick;candidate->world=std::move(table);candidate->technical_owner=technical_owner_;
+            candidate->tick=events.tick;candidate->world=std::move(table);candidate->technical_owner=technical_owner_;candidate->verified_owner=verified_owner_;
             auto frame=coordinator_.Advance(error);
             if(!frame)return result;
             if(!frame->snapshot||!frame->snapshot->physical||frame->snapshot->physical->tick!=events.tick||

@@ -65,7 +65,7 @@ def retained_owner(exe,project,reviewed,dependency):
         if dependency.read_bytes()!=raw:dependency.write_bytes(raw)
         assert inventory(root)==baseline
 
-def main(repo,exe,source):
+def main(repo,exe,source,session_only=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -85,7 +85,7 @@ def main(repo,exe,source):
             copied_bytes+=src.stat().st_size;assert copied_bytes<=30*1024*1024,"private closure copy exceeds bounded fixture budget"
             dst.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(src,dst);assert sha(dst)==expected
         old=root/entry
-        run(exe,"legacy",old,"-")
+        if not session_only:run(exe,"legacy",old,"-")
         def character(primary,start=None):
             x=copy.deepcopy(c);x.pop("binding");offset=x.pop("position_meters")
             x["asset_manifest_sha256"]=sha(root/x["asset_manifest"])
@@ -102,6 +102,15 @@ def main(repo,exe,source):
             for i,start in (("beta",[-8,-.1,-1.4]),("alpha",[-4,-.1,1.4]))]
         doc["dependency_sha256"]={name.as_posix():digest for name,digest in collector.inputs.items() if name!=entry}
         project=root/"physical-v2.audit.json";dump(project,doc);reviewed=sha(project);baseline=inventory(root)
+        if session_only:
+            actual=subprocess.run([str(exe),str(project),reviewed],capture_output=True,text=True,timeout=180)
+            assert inventory(root)==baseline and inventory(source.parent)==original_inventory,"session unexpectedly wrote source"
+            print(actual.stdout,end="");print(actual.stderr,end="",file=sys.stderr)
+            assert actual.returncode==0,(actual.returncode,actual.stderr)
+            print(json.dumps({"profile":"humanoid-routed-physical","project_sha256":reviewed,
+                "source_project_sha256":PIN,"copy_bytes":copied_bytes,"source_unchanged":True,
+                "actual_cpu_session":True,"render_admitted":False},sort_keys=True))
+            return
         receipt=run(exe,"audit",project,reviewed)
         assert receipt["profile"]=="humanoid-routed-physical" and receipt["project_sha256"]==reviewed
         assert receipt["closure_verified"] is True and receipt["decoded_profile_valid"] is True
@@ -254,4 +263,7 @@ def main(repo,exe,source):
             "exact_cold":True,"source_unchanged":True,"jolt_executed":False,"render_executed":False},sort_keys=True))
     assert inventory(source.parent)==original_inventory
 if __name__=="__main__":
-    main(*(Path(arg).resolve() for arg in sys.argv[1:]))
+    argv=sys.argv[1:]
+    session_only=argv[-1:]==["--session-only"]
+    if session_only:argv=argv[:-1]
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only)

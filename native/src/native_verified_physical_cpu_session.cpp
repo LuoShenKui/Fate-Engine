@@ -1,0 +1,78 @@
+#include "native_verified_physical_cpu_session.h"
+#include "navigation_mesh.h"
+#include <Jolt/Core/Factory.h>
+#include <cmath>
+#include <stdexcept>
+
+struct NativeVerifiedPhysicalCpuSession::Impl
+{
+    // Destroy reverse: Rust child/cloth before Jolt, Jolt before borrowed
+    // route mesh, all owners before reviewed Project.
+    const std::shared_ptr<const NativeVerifiedPhysicalScene> owner;
+    NavigationMesh mesh;
+    PhysicsWorld physics;
+    NativeActorMotionRegistry motion;
+    NativeActorSimulationRegistry simulations;
+    NativeActorCpuFrameCoordinator coordinator;
+    NativeActorCpuScheduler scheduler;
+    Impl(std::shared_ptr<const NativeVerifiedPhysicalScene> source,const NativeProject& project)
+        :owner(std::move(source)),simulations(physics),coordinator(project,physics,motion,simulations),
+         scheduler(project,physics,coordinator){}
+};
+NativeVerifiedPhysicalCpuSession::NativeVerifiedPhysicalCpuSession(std::unique_ptr<Impl> impl):impl_(std::move(impl)){}
+NativeVerifiedPhysicalCpuSession::~NativeVerifiedPhysicalCpuSession()=default;
+std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::Open(
+    std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error)
+{
+    if(!owner){error="Verified CPU session requires an actual reviewed physical scene owner.";return {};}
+    const auto& project=*owner->project_;
+    if(!project.bricks.empty()||!project.character_binds_player||!project.player_spawn||project.additional_actors.size()!=2){
+        error="Verified CPU session requires the reviewed doorless player-plus-two-routes profile.";return {};
+    }
+    // Existing PhysicsWorld installs/deletes process-global Jolt factory.
+    // Refuse before constructing any new world; no concurrency guarantee.
+    if(JPH::Factory::sInstance){error="Another process-global Jolt owner is live.";return {};}
+    try{
+        auto q=std::make_unique<Impl>(std::move(owner),project);
+        if(!q->mesh.Bake(project.geometry.CollisionPositions(),project.geometry.CollisionTriangles())||
+            !q->physics.ConfigureNavigatorCapacity(project.additional_actors.size())||
+            !q->physics.AddPlayer(project.geometry,*project.player_spawn)||
+            !q->physics.ConfigurePlayerMoveSpeed(project.player_move_speed_mps)){
+            error="Verified CPU session actual signed scene/player initialization failed.";return {};
+        }
+        for(const auto& actor:project.additional_actors){
+            const auto& b=actor.binding;
+            if(!b.character_route_goal||!q->physics.AddNavigator(actor.id,project.geometry,q->mesh,b.character_position,*b.character_route_goal)){
+                error="Verified CPU session actual signed route initialization failed.";return {};
+            }
+        }
+        if(!q->physics.StaticGeometryMatches(project.geometry)||
+            !q->motion.InitializeForMultiActorCpu(&project)||!q->simulations.Initialize(&project,q->motion)){
+            error="Verified CPU session actual static geometry/actor ownership mismatch.";return {};
+        }
+        if(!q->coordinator.Initialize(error))return {};
+        q->scheduler.verified_owner_=q->owner;
+        if(!q->scheduler.Initialize(error))return {};
+        error.clear();
+        return std::unique_ptr<NativeVerifiedPhysicalCpuSession>(new NativeVerifiedPhysicalCpuSession(std::move(q)));
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+NativeActorCpuScheduler::UpdateResult NativeVerifiedPhysicalCpuSession::Advance(
+    double seconds,float x,float z,bool paused,std::string& error)
+{
+    if(Poisoned()){error="Verified CPU session poisoned; reopen a fresh session.";return {};}
+    if(!std::isfinite(seconds)||seconds<0.||!std::isfinite(x)||!std::isfinite(z)||
+        std::abs(x)>1.F||std::abs(z)>1.F||std::hypot(x,z)>1.F){
+        error="Invalid verified CPU session delta or horizontal input.";return {};
+    }
+    if(!paused&&seconds>0.)impl_->physics.SetPlayerInput(x,z,false);
+    return impl_->scheduler.Advance(seconds,paused,false,error);
+}
+bool NativeVerifiedPhysicalCpuSession::Poisoned() const{return impl_->scheduler.Poisoned();}
+double NativeVerifiedPhysicalCpuSession::FractionalTickDebt() const{return impl_->scheduler.FractionalTickDebt();}
+std::shared_ptr<const NativeDoorTriggerWorldTable> NativeVerifiedPhysicalCpuSession::InitialWorldTable() const
+{return impl_->scheduler.InitialWorldTable();}
+std::shared_ptr<const NativeCpuScenePresentation> NativeVerifiedPhysicalCpuSession::LastCompleteScene() const
+{return impl_->scheduler.LastCompleteScene();}
+std::shared_ptr<const NativeActorCpuFrameCoordinator::PresentationSnapshot> NativeVerifiedPhysicalCpuSession::LastCompleteSnapshot() const
+{return impl_->scheduler.LastCompleteSnapshot();}

@@ -43,6 +43,7 @@ public:
     std::shared_ptr<const NativeDoorTriggerWorldTable> InitialWorldTable()const{return initial_world_;}
     std::shared_ptr<const NativeCpuScenePresentation> LastCompleteScene()const{return scene_;}
 private:
+    friend class NativeVerifiedPhysicalCpuSession;
     bool Sample(const std::array<float,3>& feet,unsigned sample,TickEvents& events);
     std::shared_ptr<const NativeDoorTriggerWorldTable> ReadWorldTable(const TickEvents* events);
     const NativeProject& project_;
@@ -53,6 +54,7 @@ private:
     std::map<std::string,const NativeTriggerZone*> triggers_;
     const bool capture_technical_scene_;
     std::shared_ptr<const NativeTechnicalSceneOwner> technical_owner_;
+    std::shared_ptr<const NativeVerifiedPhysicalScene> verified_owner_;
     bool has_actions_{},initialized_{},poisoned_{};
     double debt_{};
     std::uint64_t actor_revision_{};

@@ -31,6 +31,7 @@ struct NativeDoorTriggerWorldTable
 };
 
 class NativeActorCpuScheduler;
+class NativeVerifiedPhysicalScene;
 // Explicit technical-composition epoch, NOT a signed Project closure.
 // Only the scheduler can issue the token. Future production authority is separate.
 class NativeTechnicalSceneOwner
@@ -56,6 +57,9 @@ public:
     std::shared_ptr<const NativeActorPhysicalPresentation> actors;
     std::shared_ptr<const NativeDoorTriggerWorldTable> world;
     std::shared_ptr<const NativeTechnicalSceneOwner> technical_owner; // null for existing CPU-only mode
+    // Verified source identity is distinct from the per-session actors->owners
+    // epoch. Future rendering must bind both, never promote the technical token.
+    std::shared_ptr<const NativeVerifiedPhysicalScene> verified_owner;
 private:
     friend class NativeActorCpuScheduler;
     NativeCpuScenePresentation()=default;

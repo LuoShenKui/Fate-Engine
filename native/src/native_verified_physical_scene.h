@@ -30,6 +30,8 @@ public:
     {return "No exact selected Fidelity application API for verified physical scene";}
     bool SelectedFidelityRequestsShadows() const;
 private:
+    friend class NativeVerifiedPhysicalCpuSession;
+    friend class NativeActorCpuScheduler;
     friend std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedPhysicalSceneV2(
         const char*,std::string_view,std::string&);
     NativeVerifiedPhysicalScene(NativeProject&&,std::string,std::string);
