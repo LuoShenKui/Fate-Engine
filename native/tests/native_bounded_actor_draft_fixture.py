@@ -9,7 +9,7 @@ import sys
 import tempfile
 from native_project_v2_physical_fixture import PIN, sha, read, dump, inventory
 
-def main(repo, exe, source, ui_exe=None, edit_only=False):
+def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None):
     assert sha(source) == PIN
     original_inventory = inventory(source.parent)
     stage_spec = importlib.util.spec_from_file_location("native_stage", repo/"native/stage_native_project.py")
@@ -37,6 +37,70 @@ def main(repo, exe, source, ui_exe=None, edit_only=False):
             assert r.returncode == 0,(r.returncode,r.stdout,r.stderr)
             return r.stdout.strip()
         dest = parent/"candidate"
+        if edit_ui_exe:
+            import json
+            from bounded_tagged_fixture import stage_variants
+            # Exact real create transaction first. Existing typed edit
+            # control fixture already proves this generated candidate pin.
+            run("create",opened,dest,4)
+            generated=dest/"bounded.draft.project.json"
+            assert sha(generated)=="665f8349e1eb21465a72ff71ad8045eb96cd651bbe4f7cbbc954a15f11b99119"
+            generated_doc=read(generated)
+            (dest/"draft-edit-disposable.txt").write_text("Fate bounded draft edit disposable clone")
+            revision=parent/"candidate.revision"
+            def stamps(path):
+                return {p.relative_to(path):p.stat().st_mtime_ns for p in path.rglob("*") if p.is_file()}
+            def ui(mode,*more):
+                prior,prior_times=inventory(dest),stamps(dest);ordinary_times=stamps(root)
+                result=subprocess.run([str(edit_ui_exe),str(opened),str(root/original["recipe"]),mode,
+                                       str(generated),sha(generated),*more],capture_output=True,text=True,timeout=420)
+                print(result.stdout+result.stderr,end="")
+                assert result.returncode==0,result.returncode
+                assert inventory(dest)==prior and stamps(dest)==prior_times and inventory(root)==before and stamps(root)==ordinary_times
+                return result.stdout
+            ui("--edit-negative")
+            assert not revision.exists() and not (parent/"candidate.revision.fate-bounded-draft-pending").exists()
+            # Same exact technical variant generation as actual typed edit
+            # proof: alpha and beta own genuinely different marker GLBs.
+            distinct=copy.deepcopy(generated_doc)
+            _,variants=stage_variants(dest,distinct["character"],("alpha","beta"),sha,dump)
+            for row in distinct["additional_actors"]:
+                if row["id"] in variants:
+                    binding,files=variants[row["id"]];row["character"].update(binding);distinct["dependency_sha256"].update(files)
+            dump(generated,distinct)
+            (dest/"unconsumed-neighbor.txt").write_text("never copy this")
+            alpha=next(r["character"] for r in distinct["additional_actors"] if r["id"]=="alpha")
+            alpha_manifest=read(dest/alpha["asset_manifest"])
+            output=ui("--edit-distinct",alpha["asset_manifest_sha256"],alpha_manifest["runtime"]["sha256"],alpha["material_profile"]["sha256"])
+            receipts=[line.split() for line in output.splitlines() if line.startswith("DRAFT_EDIT_UI_CANDIDATE ")]
+            assert len(receipts)==1
+            _,n,candidate,source_sha,count=receipts[0];assert n=="4"
+            path=revision/"bounded.draft.project.json";doc=read(path)
+            expected={**deps,**variants["alpha"][1]}
+            assert candidate==sha(path) and source_sha==sha(generated) and int(count)==len(expected)
+            assert doc["dependency_sha256"]==expected and inventory(revision)=={**expected,path.name:candidate}
+            assert not any(name in expected for name in variants["beta"][1])
+            assert {k:v for k,v in doc.items() if k not in ("additional_actors","dependency_sha256")}=={k:v for k,v in distinct.items() if k not in ("additional_actors","dependency_sha256")}
+            assert [r["id"] for r in doc["additional_actors"]]==["route-beta","gamma","delta"]
+            wanted={"route-beta":("alpha",[-8,-.1,-1.4],[-10.6,-.1,-1.4]),
+                    "gamma":("gamma",[7,-.1,-1.4],[7,-.1,1.2]),"delta":("primary",[-4,-.1,1.4],[-6.6,-.1,1.4])}
+            for row in doc["additional_actors"]:
+                template,start,goal=wanted[row["id"]]
+                source_actor=distinct["character"] if template=="primary" else next(r["character"] for r in distinct["additional_actors"] if r["id"]==template)
+                full=copy.deepcopy(source_actor);full["locomotion"].pop("player_speed_mps",None)
+                placement=row["character"]["placement"];full["placement"]=placement
+                assert row["character"]==full and row["support_sole_material"]=="Fate_BaseBody_Neutral"
+                assert placement["kind"]=="routed" and placement["heading"]=="route-derived"
+                assert all(abs(a-b)<1e-6 for a,b in zip(placement["start_meters"],start,strict=True))
+                assert all(abs(a-b)<1e-6 for a,b in zip(placement["goal_meters"],goal,strict=True))
+            # Separate actual reviewer computes digest itself. It is not
+            # called by the editor or its GUI transaction.
+            audited=json.loads(run("review",path,sha(path),4))
+            assert audited["dependency_sha256"]==expected and audited["closure_verified"] and not audited["production_admitted"]
+            assert set(audited["actors"])=={"primary","route-beta","gamma","delta"}
+            assert inventory(revision)=={**expected,path.name:candidate} and inventory(root)==before and inventory(source.parent)==original_inventory
+            print("Actual editor Edit unreviewed draft, exact source fields/Save As and pruned distinct template closure; independent reviewer, no launch")
+            return
         if edit_only:
             import json
             from bounded_tagged_fixture import stage_variants
@@ -221,5 +285,5 @@ def main(repo, exe, source, ui_exe=None, edit_only=False):
 
 if __name__ == "__main__":
     args=sys.argv[1:]
-    assert len(args)==3 or (len(args)==4 and args[3]=="--edit") or (len(args)==5 and args[3]=="--ui")
-    main(*(Path(a).resolve() for a in args[:3]),ui_exe=Path(args[4]).resolve() if len(args)==5 else None,edit_only=len(args)==4)
+    assert len(args)==3 or (len(args)==4 and args[3]=="--edit") or (len(args)==5 and args[3] in ("--ui","--edit-ui"))
+    main(*(Path(a).resolve() for a in args[:3]),ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--ui" else None,edit_only=len(args)==4,edit_ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--edit-ui" else None)

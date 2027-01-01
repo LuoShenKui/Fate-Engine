@@ -72,3 +72,32 @@ A stale source refusal retains the form and requires reopening the external
 draft; a postpublication partial failure retains the visible folder and is
 not reported as success. No reviewed digest is supplied to the separate
 Run action, no signing, renderer or Player launch.
+
+## Actual edit operator regression (source, pending execution)
+
+`fate_native_vulkan_bounded_actor_draft_edit_ui` reuses the actual prior
+offscreen SDL/ImGui/Vulkan harness and pinned V1 physical source. It first
+creates the exact known disposable draft through the real existing API
+and tests File > Edit Unreviewed Bounded Actor Draft, explicit path input,
+wrong V1 input refusal, exact prefilled IDs/template/sole/coordinates via
+the actual drawn widget log and scrolling, unacknowledged Save As, occupied
+folder refusal and a deliberately guarded stale opened draft Recipe refusal.
+The mutation branch is limited to the exact known generated candidate pin,
+original pinned V1/source Recipe and canonical disposable marker directory,
+single-link files, with exact challenge-only restore plus mtime.
+
+A separate branch uses the same exact technical distinct alpha/beta marker
+template generator as the actual typed edit proof. Real controls rename a
+peer, edit its goal, switch beta to the retained alpha template with its
+actual manifest/runtime/material digest display, remove the old alpha row,
+add a newly authored delta route from the existing primary template, and
+reconfirm edited positions/template/sole and final acknowledgement. The
+candidate Save As is truly separate. The controller independently verifies
+its displayed fingerprints and bound dependency count, exact source
+template/role/route bytes and pruned unused beta-only dependencies, full
+source inventory/mtime, and runs the existing separate reviewed decoder with
+an independently calculated digest. Ordinary V1 editor identity, selection,
+geometry revision, file bytes/mtimes, no Play request and cold Open remain
+checked. Existing Create UI and audit-OFF real menu absence also remain
+registered; OFF now checks both draft actions absent. No new production
+feature, OS window, launch or art claim.

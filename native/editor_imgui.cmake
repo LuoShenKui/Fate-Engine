@@ -73,6 +73,11 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN AND Python3_Interpreter_FOUND)
                     "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_bounded_actor_draft_test>"
                     "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --ui "$<TARGET_FILE:fate_native_bounded_actor_draft_ui_test>")
             set_tests_properties(fate_native_vulkan_bounded_actor_draft_ui PROPERTIES TIMEOUT 900 LABELS graphics RUN_SERIAL TRUE)
+            add_test(NAME fate_native_vulkan_bounded_actor_draft_edit_ui
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_bounded_actor_draft_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_bounded_actor_draft_test>"
+                    "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --edit-ui "$<TARGET_FILE:fate_native_bounded_actor_draft_ui_test>")
+            set_tests_properties(fate_native_vulkan_bounded_actor_draft_edit_ui PROPERTIES TIMEOUT 900 LABELS graphics RUN_SERIAL TRUE)
         endif()
     else()
         add_test(NAME fate_native_vulkan_bounded_actor_draft_default_off

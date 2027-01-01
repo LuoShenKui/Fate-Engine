@@ -41,6 +41,23 @@ void GuardDisposable(const fs::path& source,const fs::path& recipe){
          Digest(ReadNativeSourceFile(source))==source_pin&&Digest(ReadNativeSourceFile(recipe))==recipe_pin,
          "Create UI requires exact pinned source, Recipe and disposable sentinel, no symlink or hardlink.");
 }
+constexpr std::string_view initial_draft_pin="665f8349e1eb21465a72ff71ad8045eb96cd651bbe4f7cbbc954a15f11b99119";
+void GuardEditDisposable(const fs::path& source,const fs::path& recipe,const fs::path& draft,
+    std::string_view expected_sha,bool mutation)
+{
+    GuardDisposable(source,recipe);
+    const auto parent=source.parent_path().parent_path(),folder=parent/"candidate";
+    const auto dep=folder/"n129-selected-upper-front34.recipe.json",sentinel=folder/"draft-edit-disposable.txt";
+    constexpr std::string_view text="Fate bounded draft edit disposable clone";
+    Need(draft==folder/"bounded.draft.project.json"&&fs::is_directory(fs::symlink_status(folder))&&
+         fs::canonical(folder)==folder&&fs::is_regular_file(fs::symlink_status(draft))&&
+         fs::file_size(draft)>0&&fs::file_size(draft)<=1024U*1024U&&
+         CanonicalSingleFile(draft,fs::file_size(draft))&&CanonicalSingleFile(dep,5391)&&
+         CanonicalSingleFile(sentinel,text.size())&&ReadNativeSourceFile(sentinel)==text&&
+         Digest(ReadNativeSourceFile(dep))==recipe_pin&&Digest(ReadNativeSourceFile(draft))==expected_sha&&
+         (!mutation||expected_sha==initial_draft_pin),
+         "Exact disposable generated draft, pinned Recipe and sentinel required for actual editor test.");
+}
 void WriteRecipe(const fs::path& file,std::string_view before,std::string_view after){
     Need(before.size()==5391&&after.size()==5391&&CanonicalSingleFile(file,before.size())&&
          ReadNativeSourceFile(file)==before,"Refuse writing a changed or noncanonical disposable Recipe.");
@@ -60,10 +77,14 @@ std::string VisibleText(std::string_view value){
     std::string out;for(unsigned char c:value)if(!std::isspace(c))out.push_back(char(c));return out;
 }
 bool Exists(const fs::path& p){return fs::exists(fs::symlink_status(p));}
-bool TestUi(const char* input,const fs::path& recipe,bool enabled)
+bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
+    const fs::path& external_draft={},std::string_view draft_sha={},const std::array<std::string,3>& alpha_digests={})
 {
+    const bool enabled=mode!="--absent",editing=mode=="--edit-negative"||mode=="--edit-distinct";
+    const bool mutation=mode=="--edit-negative";
     const auto path=fs::absolute(fs::u8path(input));std::string error;
     if(enabled)GuardDisposable(fs::u8path(input),recipe);
+    if(editing)GuardEditDisposable(fs::u8path(input),recipe,external_draft,draft_sha,mutation);
     auto edit=NativeEditSession::Open(input,error);Need(bool(edit),error);
     if(enabled)Need(edit->ProjectFile()==path&&edit->Project().recipe_sha256==recipe_pin,
         "Opened disposable fixture binding must match the exact pinned Recipe.");
@@ -126,13 +147,13 @@ bool TestUi(const char* input,const fs::path& recipe,bool enabled)
                 const auto id=menu_bar?ImHashStr(label,0,ImHashStr("##MenuBar",0,w->ID)):w->GetID(label);
                 return item_id(w,id,label,checkbox);
             };
-            const auto modal=[](){return ImGui::FindWindowByName("Create Bounded Actor Project Draft");};
+            const auto modal=[&](){return ImGui::FindWindowByName(editing?"Edit Unreviewed Bounded Actor Draft":"Create Bounded Actor Project Draft");};
             const auto file_menu=[&](){return item(ImGui::FindWindowByName("##MainMenuBar"),"File",true)&&draw(true);};
             const auto says=[&](std::string_view text){return VisibleText(drawn).find(VisibleText(text))!=std::string::npos;};
             const auto open=[&](){
                 if(!file_menu())return false;
                 const auto& popups=ImGui::GetCurrentContext()->OpenPopupStack;
-                return !popups.empty()&&item(popups.back().Window,"Create Bounded Actor Project Draft...")&&draw()&&modal()&&modal()->Active;
+                return !popups.empty()&&item(popups.back().Window,editing?"Edit Unreviewed Bounded Actor Draft...":"Create Bounded Actor Project Draft...")&&draw()&&modal()&&modal()->Active;
             };
             const auto button=[&](const char* label,bool checkbox=false){return item(modal(),label,false,checkbox);};
             const auto key=[&](SDL_Scancode sc,SDL_Keycode code,SDL_Keymod mod=SDL_KMOD_NONE){
@@ -179,6 +200,11 @@ bool TestUi(const char* input,const fs::path& recipe,bool enabled)
                 auto* popup=stack.back().Window;
                 return item_id(popup,ImHashStr("Choose##SignedSole",0,int_id(popup->ID,0)),"actual inspected sole choice")&&draw(true);
             };
+            const auto choose_template=[&](int row,const char* id){
+                if(!row_item(row,"Existing source template")||!draw(true)||!says(id))return false;
+                const auto& stack=ImGui::GetCurrentContext()->OpenPopupStack;
+                return stack.size()>=2&&stack.back().Window&&item(stack.back().Window,id)&&draw(true);
+            };
             const auto unchanged_session=[&](){
                 return edit->ProjectFile()==path&&workspace.Session().ProjectFile()==path&&
                        edit->Project().character==old_actor&&edit->Project().scene_runtime_sha256==old_scene&&
@@ -201,19 +227,115 @@ bool TestUi(const char* input,const fs::path& recipe,bool enabled)
                      Exists(descriptor)&&!Exists(pending(dest))&&unchanged(),"Actual candidate UI output and source unchanged.");
                 const auto digest=logged.substr(at+tag.size(),64);
                 const auto hex=[](std::string_view d){return d.size()==64&&std::ranges::all_of(d,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');});};
-                const std::string source_tag="SavedsourceV1SHA256:",dependency_tag="exactbounddependencyfiles:";
+                const std::string source_tag=editing?"UNREVIEWEDsourcedraftcontentSHA256:":"SavedsourceV1SHA256:",dependency_tag="exactbounddependencyfiles:";
                 const auto sa=logged.find(source_tag),da=logged.find(dependency_tag);
                 Need(hex(digest)&&sa!=std::string::npos&&da!=std::string::npos,"Actual displayed candidate/source fingerprint and dependency count.");
                 const auto source_digest=logged.substr(sa+source_tag.size(),64);
                 auto n=da+dependency_tag.size(),end=n;while(end<logged.size()&&logged[end]>='0'&&logged[end]<='9')++end;
                 Need(hex(source_digest)&&end>n,"Actual displayed source identity/count.");
-                std::cout<<"DRAFT_UI_CANDIDATE "<<count<<' '<<digest<<' '<<source_digest<<' '<<logged.substr(n,end-n)<<'\n';
+                std::cout<<(editing?"DRAFT_EDIT_UI_CANDIDATE ":"DRAFT_UI_CANDIDATE ")<<count<<' '<<digest<<' '<<source_digest<<' '<<logged.substr(n,end-n)<<'\n';
             };
             Need(draw()&&draw()&&draw()&&unchanged(),"Initial actual saved V1 editor.");
             const bool playable=workspace.CanPlay();
             if(!enabled){
-                Need(file_menu()&&says("Fork Saved Project Revision")&&!says("Create Bounded Actor Project Draft")&&unchanged(),
+                Need(file_menu()&&says("Fork Saved Project Revision")&&!says("Create Bounded Actor Project Draft")&&!says("Edit Unreviewed Bounded Actor Draft")&&unchanged(),
                      "Default-off File menu unexpectedly exposed draft creation.");
+            }else if(editing){
+                const auto destination=external_draft.parent_path().parent_path()/"candidate.revision";
+                const auto draft_recipe=external_draft.parent_path()/"n129-selected-upper-front34.recipe.json";
+                const auto draft_recipe_bytes=ReadNativeSourceFile(draft_recipe),draft_bytes=ReadNativeSourceFile(external_draft);
+                const auto draft_stamp=fs::last_write_time(external_draft),draft_recipe_stamp=fs::last_write_time(draft_recipe);
+                const auto draft_unchanged=[&](){return unchanged()&&ReadNativeSourceFile(external_draft)==draft_bytes&&
+                    ReadNativeSourceFile(draft_recipe)==draft_recipe_bytes&&fs::last_write_time(external_draft)==draft_stamp&&
+                    fs::last_write_time(draft_recipe)==draft_recipe_stamp;};
+                const char* edit_ack="I understand Save As creates an UNREVIEWED revision; the opened draft and current editor stay unchanged.";
+                const char* save="Save as new unreviewed draft";
+                Need(absent(destination)&&open()&&draw(true)&&!says("Opened local draft:"),"Actual File edit entry opens without implicit source.");
+                if(mutation){
+                    Need(button("Local unreviewed draft descriptor")&&replace_text(path.string().c_str())&&
+                         button("Open unreviewed draft for editing")&&draw(true)&&says("bounded.draft.project.json to open as UNREVIEWED")&&
+                         !says("Opened local draft:")&&draft_unchanged(),"Actual ordinary V1 input refused by draft opener.");
+                }
+                Need(button("Local unreviewed draft descriptor")&&replace_text(external_draft.string().c_str())&&
+                     button("Open unreviewed draft for editing")&&draw(true)&&draw(true)&&
+                     says("Opened local draft: "+external_draft.string())&&says("UNREVIEWED source draft content SHA256: "+std::string(draft_sha))&&
+                     says("Source templates: 4; bound dependency files:")&&says("Actor count: 4 (one player + 3 routed peers)")&&draft_unchanged(),
+                     "Actual opened unreviewed source identity and roster count.");
+                // Values are logged by the actual InputText/InputScalarN and
+                // combo preview draw. Scroll the existing child to inspect
+                // each complete visible prefilled row, not direct form state.
+                const char* ids[]={"beta","alpha","gamma"};
+                const char* start_tokens[]={"{-8.000}{-0.100}{-1.400}WorldstartXYZ(m)","{-4.000}{-0.100}{1.400}WorldstartXYZ(m)","{7.000}{-0.100}{-1.400}WorldstartXYZ(m)"};
+                const char* goal_tokens[]={"{-10.800}{-0.100}{-1.400}WorldgoalXYZ(m)","{-6.800}{-0.100}{1.400}WorldgoalXYZ(m)","{7.000}{-0.100}{1.200}WorldgoalXYZ(m)"};
+                for(int i=0;i<3;++i){
+                    Need(wheel(30.F),"Scroll roster back to first row.");
+                    bool found=false;
+                    for(unsigned k=0;k<30&&!found;++k){
+                        Need(draw(true),"Actual prefilled roster text draw.");
+                        const auto log=VisibleText(drawn),header="Routedpeer"+std::to_string(i+1);
+                        const auto pos=log.find(header);
+                        if(pos!=std::string::npos){
+                            const auto end=log.find("Routedpeer",pos+header.size());
+                            const auto row=log.substr(pos,end==std::string::npos?end:end-pos);
+                            const std::string id=ids[i];
+                            found=row.find("{"+id+"}StablepeerID")!=std::string::npos&&
+                                row.find("{"+id+"}Existingsourcetemplate")!=std::string::npos&&
+                                row.find(start_tokens[i])!=std::string::npos&&row.find(goal_tokens[i])!=std::string::npos&&
+                                row.find("Exactsolematerial:Fate_BaseBody_Neutral")!=std::string::npos;
+                        }
+                        if(!found)Need(wheel(-.5F),"Actual SDL scroll to prefilled row.");
+                    }
+                    Need(found,"Exact prefilled peer ID, template, world coordinates and sole not drawn.");
+                }
+                Need(button(save)&&draw(true)&&absent(destination)&&draft_unchanged(),"Unacknowledged Save As was not blocked.");
+                if(mutation){
+                    Need(fs::create_directory(destination)&&fs::create_directory(destination/"sentinel"),"Occupied edit fixture setup.");
+                    Need(button(edit_ack,true)&&button(save)&&draw(true)&&says("Draft destination already exists")&&
+                         fs::is_directory(fs::symlink_status(destination/"sentinel"))&&fs::is_empty(destination/"sentinel")&&
+                         !Exists(pending(destination))&&draft_unchanged(),"Actual occupied Save As refused.");
+                    Need(fs::canonical(destination)==destination&&fs::canonical(destination/"sentinel")==destination/"sentinel"&&
+                         fs::remove(destination/"sentinel")&&fs::remove(destination),"Occupied owned fixture cleanup.");
+                    {
+                        GuardEditDisposable(path,recipe,external_draft,draft_sha,true);
+                        auto changed=draft_recipe_bytes;const auto space=changed.find(' ');
+                        Need(space!=std::string::npos,"Exact stale challenge whitespace.");changed[space]='\t';
+                        Restore restore{draft_recipe,draft_recipe_bytes,changed,draft_recipe_stamp};
+                        WriteRecipe(draft_recipe,draft_recipe_bytes,changed);
+                        Need(button(edit_ack,true)&&button(save)&&draw(true)&&says("Opened draft dependency changed")&&
+                             absent(destination)&&unchanged(),"Actual stale draft Save As refused without changing active V1.");
+                    }
+                    Need(draft_unchanged()&&button("Cancel draft")&&draw()&&draw()&&unchanged()&&workspace.CanPlay()==playable,
+                         "Cancel refused edit keeps source and active editor unchanged.");
+                }else{
+                    // Source templates alpha/beta have distinct actual
+                    // technical GLBs. Retain alpha via route-beta, drop
+                    // beta, retain gamma, add delta from primary.
+                    Need(button(edit_ack,true)&&enter_row(0,"World goal XYZ (m)","-10.6",0)&&draw(true)&&
+                         says("Select and confirm an existing source template")&&button(save)&&absent(destination),
+                         "Actual coordinate edit revoked confirmations and final acknowledgement.");
+                    Need(enter_row(0,"Stable peer ID","route-beta")&&choose_template(0,"alpha")&&choose_sole(0),
+                         "Actual peer rename and independently selected source alpha template/sole.");
+                    Need(row_item(0,"Exact source template provenance")&&draw(true)&&
+                         says("Manifest SHA256: "+alpha_digests[0])&&says("GLB SHA256: "+alpha_digests[1])&&
+                         says("Material SHA256: "+alpha_digests[2]),"Actual selected template's exact source hashes not drawn.");
+                    Need(row_item(0,"Exact source template provenance")&&row_item(0,"Confirm start world position",true)&&
+                         row_item(0,"Confirm goal world position",true)&&row_item(0,"Confirm source template and sole",true),
+                         "Actual edited route and template confirmed.");
+                    Need(row_item(1,"Remove peer")&&draw(true)&&says("Actor count: 3 (one player + 2 routed peers)")&&
+                         button("Add routed peer")&&draw(true)&&says("Actor count: 4 (one player + 3 routed peers)"),
+                         "Actual remove unused row and add new peer.");
+                    Need(enter_row(2,"Stable peer ID","delta")&&choose_template(2,"primary")&&choose_sole(2),"Actual new peer source template and sole.");
+                    const char* start[]={"-4","-0.1","1.4"},*goal[]={"-6.6","-0.1","1.4"};
+                    for(int k=0;k<3;++k)Need(enter_row(2,"World start XYZ (m)",start[k],k),"Actual new peer start coordinate.");
+                    for(int k=0;k<3;++k)Need(enter_row(2,"World goal XYZ (m)",goal[k],k),"Actual new peer goal coordinate.");
+                    Need(row_item(2,"Confirm start world position",true)&&row_item(2,"Confirm goal world position",true)&&
+                         row_item(2,"Confirm source template and sole",true)&&draw(true)&&
+                         button(save)&&absent(destination)&&draft_unchanged(),"Edited complete rows still require fresh final acknowledgement.");
+                    Need(button(edit_ack,true)&&button(save)&&draw(true),"Actual independent Save As.");
+                    candidate(destination,4);
+                    Need(draft_unchanged()&&button("Close draft")&&draw()&&draw()&&unchanged()&&workspace.CanPlay()==playable,
+                         "Actual edit Save As retained prior draft and active V1; no launch.");
+                }
             }else{
                 Need(absent(dest_one)&&absent(dest_four)&&open()&&draw(true)&&says("Actor count: 1 (one player + 0 routed peers)"),"Actual default one-player draft.");
                 Need(button("Create unreviewed draft")&&draw(true)&&absent(dest_one),"Unacknowledged draft created.");
@@ -264,20 +386,27 @@ bool TestUi(const char* input,const fs::path& recipe,bool enabled)
         Need(cold&&cold->Project().scene_runtime_sha256==old_scene&&cold->Project().recipe_sha256==old_recipe&&
              ReadNativeSourceFile(path)==source&&ReadNativeSourceFile(recipe)==recipe_bytes,
              "Independent source editor cold-open: "+error);
-        std::cout<<"Actual SDL/Vulkan File/menu "<<(enabled?"create-only unreviewed draft 1 and 4 actor routes":"default-off draft absent")
+        std::cout<<"Actual SDL/Vulkan File/menu "<<(editing?"edit and Save As unreviewed source template routes":enabled?"create-only unreviewed draft 1 and 4 actor routes":"default-off draft absent")
                  <<"; original editor retained. Offscreen UI, no live window or reviewed admission.\n";return true;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';if(ImGui::GetCurrentContext())ImGui::DestroyContext();return false;}
 }
 }
 int main(int argc,char** argv)
 {
-    if(argc!=4)return 1;const std::string mode=argv[3];
-    if(mode!="--create"&&mode!="--absent")return 1;
-    if(mode=="--create")try{GuardDisposable(fs::u8path(argv[1]),fs::u8path(argv[2]));}
-    catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 3;}
+    if(argc!=4&&argc!=6&&argc!=9)return 1;const std::string mode=argv[3];
+    if((argc==4&&mode!="--create"&&mode!="--absent")||(argc==6&&mode!="--edit-negative")||
+       (argc==9&&mode!="--edit-distinct"))return 1;
+    const bool editing=argc>4;
+    const auto draft=editing?fs::u8path(argv[4]):fs::path{};
+    const std::string sha=editing?argv[5]:"";
+    const std::array<std::string,3> alpha_digests=argc==9?std::array<std::string,3>{argv[6],argv[7],argv[8]}:std::array<std::string,3>{};
+    try{
+        if(mode=="--create")GuardDisposable(fs::u8path(argv[1]),fs::u8path(argv[2]));
+        if(editing)GuardEditDisposable(fs::u8path(argv[1]),fs::u8path(argv[2]),draft,sha,mode=="--edit-negative");
+    }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 3;}
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
     if(!bgfx::init(init))return 2;bool ok=false;
-    try{ok=bgfx::getRendererType()==init.type&&TestUi(argv[1],fs::u8path(argv[2]),mode=="--create");}
+    try{ok=bgfx::getRendererType()==init.type&&TestUi(argv[1],fs::u8path(argv[2]),mode,draft,sha,alpha_digests);}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();return ok?0:3;
 }
