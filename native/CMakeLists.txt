@@ -2133,6 +2133,11 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_bounded_physical_cpu_test>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --bounded-physical-session)
         set_tests_properties(fate_native_project_v2_bounded_physical_cpu_session PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+        add_test(NAME fate_native_project_v2_bounded_tagged_physical_cpu_session
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_bounded_physical_cpu_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --bounded-tagged-physical-session)
+        set_tests_properties(fate_native_project_v2_bounded_tagged_physical_cpu_session PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE)
         add_test(NAME fate_native_project_v2_physical_cpu_session
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_physical_cpu_session_test>"
