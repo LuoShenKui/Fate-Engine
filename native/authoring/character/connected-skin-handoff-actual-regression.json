@@ -1,0 +1,260 @@
+{
+  "kind": "actual_unsigned_synthetic_connected_skin_artist_handoff_regression",
+  "published_source_commit": "7d7a3fc3e6493e654cd23648be304ba9067f3cb5",
+  "blender_version": "4.3.2",
+  "actual_runner_exit": 0,
+  "actual_create_exit": 0,
+  "actual_independent_cold_exit": 0,
+  "actual_test_receipt_sha256": "8edca09d2cd370e2de0aace1e5fc8f07c6e29adedeb7b1531f52bedf760445f1",
+  "actual_source_blend_sha256": "e8dc51c467a25a8383255ac2df40b82bf5c41194e1a216fe213478f51b5834c6",
+  "actual_mapping_sha256": "aa1beaa59af4b8375865b8666ed98dfb829b7b8a26b84583f4fedac1038a2276",
+  "actual_source_witness_sha256": "67d94b79fe524705a0a63499229c8420422b51ecb10427f1a8b9fea4e6ce20fd",
+  "actual_split_blend_sha256": "a0f8e7fa56f3bcb25c75422052b351b39acb7acff2bf6b21a5a75cb3adb8e17b",
+  "actual_split_glb_sha256": "5c83f9ac9c88589d4b41aa3da1849de1d307bdabf4827b519e2b3a60f63f8686",
+  "actual_split_receipt_sha256": "79ff5a7088d3e4cc3725a605e0e68cb102e5eb767d4131de7c05022097d20d4e",
+  "actual_cold_receipt_sha256": "45c2770933967ecd6262e9f6b4fadde56062f96d6b383dc466b5fe3a6deb2d76",
+  "actual_source_dependency_list_sha256": "cfb549b40cf652553fa2d04f5f1bc1e61a77d7ef8ff3ea44b20d830de125d2c6",
+  "source_unchanged": true,
+  "actual_cold_exact": true,
+  "actual_glb_scene_ownership": {
+    "bone_count": 2,
+    "rig": "SyntheticRig",
+    "rig_graph_node_count": 6,
+    "role_nodes": [
+      "Fate_Test_body",
+      "Fate_Test_head",
+      "Fate_Test_neck"
+    ],
+    "scene": "FATE_Connected_Skin_Split_Unsigned",
+    "scene_count": 1,
+    "skin_count": 1,
+    "source_scene_excluded": true
+  },
+  "excluded_scene_count_at_export": 1,
+  "actual_glb_texture_free": true,
+  "actual_library_inventory": {
+    "actions": [],
+    "armatures": [
+      "SyntheticRigData"
+    ],
+    "brushes": [],
+    "cache_files": [],
+    "cameras": [],
+    "collections": [],
+    "curves": [],
+    "fonts": [],
+    "grease_pencils": [],
+    "grease_pencils_v3": [],
+    "hair_curves": [],
+    "images": [],
+    "lattices": [],
+    "lightprobes": [],
+    "lights": [],
+    "linestyles": [],
+    "masks": [],
+    "materials": [
+      "Fate_Test_body_Skin",
+      "Fate_Test_head_Skin",
+      "Fate_Test_neck_Skin"
+    ],
+    "meshes": [
+      "Fate_Test_body_ArtistSemanticSplit",
+      "Fate_Test_head_ArtistSemanticSplit",
+      "Fate_Test_neck_ArtistSemanticSplit"
+    ],
+    "metaballs": [],
+    "movieclips": [],
+    "node_groups": [],
+    "objects": [
+      "Fate_Test_body",
+      "Fate_Test_head",
+      "Fate_Test_neck",
+      "SyntheticRig"
+    ],
+    "paint_curves": [],
+    "palettes": [],
+    "particles": [],
+    "pointclouds": [],
+    "scenes": [
+      "FATE_Connected_Skin_Split_Unsigned"
+    ],
+    "screens": [],
+    "sounds": [],
+    "speakers": [],
+    "texts": [],
+    "textures": [],
+    "volumes": [],
+    "workspaces": [],
+    "worlds": []
+  },
+  "actual_source_rig_state_sha256": "5ea9f13370087dc362e5b75ca0f667586942661ab4434a73050d1920015e5f59",
+  "actual_source_simple_material_states_sha256": "11f6fc9b23bbc77d840f526e597b4794747711a8eeee6199bf471b725be44fcd",
+  "actual_source_shape_metadata_sha256": "0c46c50cea077db40cd51e325963480e048b74b66bf35d01919b394c291acb78",
+  "actual_source_shape_targets": [
+    "FATE_ID_Synthetic",
+    "FATE_EXP_Synthetic"
+  ],
+  "actual_source_semantic_corner_ledger_sha256": "5fe9f51a17220f60bbd86a5b9d40c9cac0d133c86791ba30ae724035c4329acb",
+  "actual_strict_split_verification": {
+    "actual_glb_sha256": "5c83f9ac9c88589d4b41aa3da1849de1d307bdabf4827b519e2b3a60f63f8686",
+    "aperture_boundary_edges": {
+      "eye_aperture_L": 3,
+      "eye_aperture_R": 3,
+      "mouth_aperture": 3
+    },
+    "export_partition": {
+      "head_neck": {
+        "exact_position": true,
+        "normal_and_semantic_weight_and_all_target_rows_match": true,
+        "role_a_split_rows": 24,
+        "role_b_split_rows": 24,
+        "welded_boundary_edges": 12,
+        "welded_ring_vertices": 12
+      },
+      "neck_body": {
+        "exact_position": true,
+        "normal_and_semantic_weight_and_all_target_rows_match": true,
+        "role_a_split_rows": 24,
+        "role_b_split_rows": 24,
+        "welded_boundary_edges": 12,
+        "welded_ring_vertices": 12
+      },
+      "orientation_and_manifold_connected": true,
+      "union_boundary_edges": 9
+    },
+    "kind": "unsigned_connected_skin_split_preflight",
+    "native_cook_verified": false,
+    "native_posed_contact_verified": false,
+    "native_rest_bind_verified": false,
+    "role_corner_verification": {
+      "body": {
+        "export_vertices": 61,
+        "material": "Fate_Test_body_Skin",
+        "max_morph_delta_component_error": 0.0,
+        "max_named_weight_component_error": 0.0,
+        "max_normal_component_error": 4.109598012291826e-05,
+        "max_uv_component_error": 0.0,
+        "node": "Fate_Test_body",
+        "source_vertices": 25,
+        "triangles": 36,
+        "uv_split_extra_rows": 36
+      },
+      "head": {
+        "export_vertices": 94,
+        "material": "Fate_Test_head_Skin",
+        "max_morph_delta_component_error": 0.0,
+        "max_named_weight_component_error": 0.0,
+        "max_normal_component_error": 6.036290869815275e-05,
+        "max_uv_component_error": 0.0,
+        "node": "Fate_Test_head",
+        "source_vertices": 37,
+        "triangles": 57,
+        "uv_split_extra_rows": 57
+      },
+      "neck": {
+        "export_vertices": 48,
+        "material": "Fate_Test_neck_Skin",
+        "max_morph_delta_component_error": 0.0,
+        "max_named_weight_component_error": 0.0,
+        "max_normal_component_error": 4.109598012291826e-05,
+        "max_uv_component_error": 0.0,
+        "node": "Fate_Test_neck",
+        "source_vertices": 24,
+        "triangles": 24,
+        "uv_split_extra_rows": 24
+      }
+    },
+    "schema": 1,
+    "signed_runtime": false,
+    "source_mode": "actual_blender_connected_skin",
+    "source_partition": {
+      "head_neck": {
+        "exact_position": true,
+        "normal_and_semantic_weight_and_all_target_rows_match": true,
+        "role_a_split_rows": 36,
+        "role_b_split_rows": 36,
+        "welded_boundary_edges": 12,
+        "welded_ring_vertices": 12
+      },
+      "neck_body": {
+        "exact_position": true,
+        "normal_and_semantic_weight_and_all_target_rows_match": true,
+        "role_a_split_rows": 36,
+        "role_b_split_rows": 36,
+        "welded_boundary_edges": 12,
+        "welded_ring_vertices": 12
+      },
+      "orientation_and_manifold_connected": true,
+      "union_boundary_edges": 9
+    },
+    "source_skin_semantics_verified": true,
+    "source_to_export_exact_positions_and_oriented_triangles": true,
+    "source_triangles": 117,
+    "source_vertex_count": 62,
+    "visual_accepted": false
+  },
+  "actual_negative_count": 21,
+  "actual_specific_negatives_rejected": [
+    "wrong-source-hash",
+    "wrong-mapping-hash",
+    "wrong-witness-hash",
+    "tampered-source-role",
+    "tampered-weight",
+    "tampered-morph",
+    "tampered-normal",
+    "tampered-aperture",
+    "image-material",
+    "hidden-node-tree-id",
+    "hidden-dormant-tree-id",
+    "hidden-bone-collection-id",
+    "dq",
+    "envelopes",
+    "masked-lbs",
+    "multi-lbs",
+    "bbone",
+    "nonneutral-pose",
+    "muted-shape",
+    "wrong-cli",
+    "cold-existing-receipt"
+  ],
+  "negative_raw_log_sha256": {
+    "wrong-source-hash": "ba24a0b75be9cbe41eb8e343cfd81f823588c40aec4e339929918a5fa0be7b12",
+    "wrong-mapping-hash": "63e22e9be6312a64607676d53639b84d78a829299fdd4c9b5a8f5cc956a62e41",
+    "wrong-witness-hash": "7394344138ac45c8d8e18e2b8f6ad4d3a741c5dbfd4c92c16a4f2849ff66a23c",
+    "tampered-source-role": "1c659fec48ca5fcc36b6cff68e0837f3185732ac51ff3c25c7db815ab3911a41",
+    "tampered-weight": "a9a5c387e19617a09ea89882b1fd9b2783940a0812df47055efe2011928ae300",
+    "tampered-morph": "a9a5c387e19617a09ea89882b1fd9b2783940a0812df47055efe2011928ae300",
+    "tampered-normal": "a9a5c387e19617a09ea89882b1fd9b2783940a0812df47055efe2011928ae300",
+    "tampered-aperture": "36c67a4c921ee6dccceb429668a8fca5ad198246bb1ca62537440d11f3d8b9da",
+    "image-material": "71f549ef03a51ed9e3b570767aa17dc4d5bebfb383df8daa4f711fa09b3d6b21",
+    "hidden-node-tree-id": "239ea9cf70afe5e32657514d5d9419466d98e733c7d1ceb82b71720052ffde34",
+    "hidden-dormant-tree-id": "12bf6ca2f7620a7334a19b977dbedf7229b1ba7597b7934a116a9444e898d715",
+    "hidden-bone-collection-id": "f6f8fe0c1c40112064fcfe93f3b54002a1b3e98df53ae05354e32385b76c7366",
+    "dq": "d7c8928e5a64026ba11e1ced212b4dd4e2e41389341bb72f8a0dcb537f46f48a",
+    "envelopes": "294e58035d26fb108845a18952770c03823def86fd65ce9191417e0f08c3dbdc",
+    "masked-lbs": "7af7068563808d388d31eee73d600ca2489b4529219d598ca6fbe4fb3dd71a92",
+    "multi-lbs": "93f90a79c550b10a890f8456048db2caad69add34d00b77f53f2f1b1b3d45bcc",
+    "bbone": "e91e9410c64f2d7edc197eca8a62299498d81977da8085f7a397e89d6936b4a9",
+    "nonneutral-pose": "44c1f2603378411981b3d0337b9d202b60406e84163597326bdbc11c75e92aa4",
+    "muted-shape": "d5c6d19340476acfd8c9737e135021e4f3b33c06eb841ac44504d58ca1633539",
+    "wrong-cli": "3b1215ec7e74e489f7a89e32a5943dc4acbe42e5c50691342507012812fa98ce",
+    "cold-existing-receipt": "678982c152c40408391b37a2a5bba8c3fad4a097b36080e61a1b9a23715b71d5"
+  },
+  "actual_create_log_sha256": "944270d94552c30ea9a24392e0789eeb58c5f3ab595f6e7793290217c52e5038",
+  "actual_cold_log_sha256": "7f1ee507d1797fce6e87c9b096ebeeceeeacb739846c5528da03825010aff537",
+  "actual_runner_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "normal_repair_applied": false,
+  "strict_existing_normal_seam_gates_unchanged": true,
+  "historical_failures_preserved": [
+    "First synthetic setup sibling module import error",
+    "Second actual export two scenes/two rig graphs/common skin strict rejection",
+    "Actual private diagnostic reproduced duplicate rig skin rejection; corrected stock active-scene selection, no skin merge"
+  ],
+  "private_binaries_or_user_reference_published": false,
+  "actual_synthetic_only": true,
+  "native_rest_ibm_verified": false,
+  "native_posed_contact_verified": false,
+  "native_cook_verified": false,
+  "signed_runtime": false,
+  "visual_accepted": false
+}
