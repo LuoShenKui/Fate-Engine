@@ -170,6 +170,28 @@ constexpr unsigned OwnedBoundedCastSamplerCount(unsigned owners)
 static_assert(!BuildOwnedBoundedCastPassOrder(32,4).valid&&BuildOwnedBoundedCastPassOrder(33,4).valid&&
     Before(BuildOwnedBoundedCastPassOrder(33,4),32,viewport_color)&&
     Before(BuildOwnedBoundedCastPassOrder(33,4),viewport_color,viewport_resolve));
+// Exclusive dry variable-owner tagged viewport, separate from bounded cast
+// and the external diagnostic. Only the actual fourth hard map uses view32.
+inline constexpr std::array<NativeViewId,4> owned_bounded_tagged_depth{viewport_depth,25,26,32};
+inline constexpr unsigned owned_bounded_tagged_view_limit=33;
+using OwnedBoundedTaggedPassOrder=OwnedBoundedCastPassOrder;
+constexpr OwnedBoundedTaggedPassOrder BuildOwnedBoundedTaggedPassOrder(unsigned max_views,unsigned owners)
+{
+    OwnedBoundedTaggedPassOrder out;
+    if(owners<1||owners>4||(owners==4&&max_views<owned_bounded_tagged_view_limit))return out;
+    const auto prior=BuildOwnedTrioViewportPassOrder(max_views);
+    if(!prior.valid)return out;
+    for(unsigned i=0;i<prior.count;++i){
+        const auto id=prior.ids[i];
+        if(id==viewport_color&&owners==4)out.ids[out.count++]=owned_bounded_tagged_depth[3];
+        out.ids[out.count++]=id;
+    }
+    out.valid=out.count==(owners==4?owned_bounded_tagged_view_limit:native_view_limit);
+    return out;
+}
+static_assert(!BuildOwnedBoundedTaggedPassOrder(32,4).valid&&
+    Before(BuildOwnedBoundedTaggedPassOrder(33,4),32,viewport_color)&&
+    Before(BuildOwnedBoundedTaggedPassOrder(33,4),viewport_color,viewport_resolve));
 // Strict owned 2x route. View28 was unused by the existing owned
 // viewport; move it before the existing caller copy/UI consumers.
 inline constexpr NativeViewId owned_trio_resolve=28;
