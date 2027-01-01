@@ -663,7 +663,7 @@ bool SceneRenderer::RejectOwnedTrioLegacy()
 }
 bool SceneRenderer::FreezeOwnedTrioMutation(bool camera_only)
 {
-    if(owned_trio_technical_grade_source_&&!camera_only)return RejectOwnedTrioLegacy();
+    if((owned_trio_technical_grade_source_||owned_trio_reviewed_binding_)&&!camera_only)return RejectOwnedTrioLegacy();
     if(!owned_trio_mode_||(!owned_trio_attempted_&&!owned_trio_failed_))return false;
     return RejectOwnedTrioLegacy();
 }
@@ -754,7 +754,7 @@ bool SceneRenderer::InitializeOwnedTrioPhysicalViewport(const SceneGeometry& geo
 }
 bool SceneRenderer::BindOwnedTrioPhysicalActors(std::shared_ptr<const NativeActorPhysicalPresentation> snapshot,std::string& error)
 {
-    if(owned_trio_technical_scene_mode_){RejectOwnedTrioLegacy();error="Technical scene forbids actor-only bind.";return false;}
+    if(OwnsCompleteScene()){RejectOwnedTrioLegacy();error="Complete scene forbids actor-only bind.";return false;}
     return BindOwnedTrioPhysicalActorsImpl(std::move(snapshot),error);
 }
 bool SceneRenderer::BindOwnedTrioPhysicalActorsImpl(std::shared_ptr<const NativeActorPhysicalPresentation> snapshot,std::string& error)
@@ -790,7 +790,7 @@ bool SceneRenderer::BindOwnedTrioPhysicalActorsImpl(std::shared_ptr<const Native
 
 bool SceneRenderer::PublishOwnedTrioPhysicalPresentation(std::shared_ptr<const NativeActorPhysicalPresentation> snapshot,std::string& error)
 {
-    if(owned_trio_technical_scene_mode_){RejectOwnedTrioLegacy();error="Technical scene forbids actor-only publication.";return false;}
+    if(OwnsCompleteScene()){RejectOwnedTrioLegacy();error="Complete scene forbids actor-only publication.";return false;}
     return PublishOwnedTrioPhysicalPresentationImpl(std::move(snapshot),error);
 }
 bool SceneRenderer::PublishOwnedTrioPhysicalPresentationImpl(std::shared_ptr<const NativeActorPhysicalPresentation> snapshot,std::string& error)
@@ -934,7 +934,7 @@ bool SceneRenderer::InitializeOwnedTrioTechnicalSceneViewport(std::shared_ptr<co
 
 bool SceneRenderer::PublishOwnedTrioTechnicalScene(std::shared_ptr<const NativeCpuScenePresentation> snapshot,std::string& error)
 {
-    if(owned_trio_technical_grade_source_){RejectOwnedTrioLegacy();error="Technical grade requires combined style publication.";return false;}
+    if(owned_trio_technical_grade_source_||owned_trio_reviewed_binding_){RejectOwnedTrioLegacy();error="Complete grade requires matching combined style publication.";return false;}
     return PublishOwnedTrioTechnicalSceneImpl(std::move(snapshot),error);
 }
 bool SceneRenderer::PublishOwnedTrioTechnicalSceneImpl(std::shared_ptr<const NativeCpuScenePresentation> snapshot,std::string& error)
@@ -1115,6 +1115,9 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
     if(owned_trio_technical_scene_mode_&&(!owned_trio_technical_prepared_||!owned_trio_physical_prepared_||
         owned_trio_technical_prepared_->actors!=owned_trio_physical_prepared_->source))
         return reject("Technical scene lacks complete paired world/actor preparation.");
+    if(owned_trio_reviewed_binding_&&(!owned_trio_reviewed_prepared_||!owned_trio_physical_prepared_||
+        owned_trio_reviewed_prepared_->Scene()->actors!=owned_trio_physical_prepared_->source))
+        return reject("Reviewed inspection lacks complete same-frame world/actor/grade preparation.");
     if(owned_trio_physical_mode_&&(owned_trio_physical_poisoned_||!owned_trio_physical_prepared_))
         return reject("Physical trio geometry poisoned or no complete physical evidence.");
     if(owned_trio_attempted_||owned_trio_failed_)return reject("Owned trio frame already attempted or poisoned.");
@@ -1245,6 +1248,11 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
         owned_trio_physical_prepared_,owned_trio_technical_prepared_,owned_trio_technical_grade_prepared_};
     if(owned_trio_technical_grade_prepared_)
         for(unsigned i=0;i<3;++i)owned_trio_pending_receipt_->technical_owner_exposure[i]=context.actors[i].actor->Exposure();
+    if(owned_trio_reviewed_prepared_){
+        owned_trio_pending_receipt_->reviewed_binding=owned_trio_reviewed_binding_;
+        owned_trio_pending_receipt_->reviewed_inspection=owned_trio_reviewed_prepared_;
+        for(unsigned i=0;i<3;++i)owned_trio_pending_receipt_->reviewed_owner_exposure[i]=context.actors[i].actor->Exposure();
+    }
     if(owned_trio_static_shadow_mode_){
         auto& r=*owned_trio_pending_receipt_;
         r.technical_static_shadow_active=scene_shadow_active_;
@@ -1278,6 +1286,7 @@ bool SceneRenderer::AcknowledgeOwnedTrioFrame(std::uint32_t frame,bool adopt)
     }
     owned_trio_pending_receipt_.reset();owned_trio_physical_prepared_.reset();owned_trio_technical_prepared_.reset();
     owned_trio_technical_grade_prepared_.reset();
+    owned_trio_reviewed_prepared_.reset();
     owned_trio_static_shadow_pending_direction_.reset();owned_trio_static_shadow_rebuilt_=false;
     owned_trio_attempted_=owned_trio_queued_=owned_trio_failed_=owned_trio_batch_ready_=false;
     eye_overlay_submission_failed_=false;
@@ -1544,7 +1553,7 @@ std::optional<SceneRenderer::ViewportPick> SceneRenderer::PickViewportObject(con
     std::span<const std::size_t> static_triangle_starts,
     std::uint16_t width, std::uint16_t height, float x, float y) const
 {
-    if (owned_trio_technical_scene_mode_||!width || !height || !(x >= 0 && x < 1 && y >= 0 && y < 1) ||
+    if (OwnsCompleteScene()||!width || !height || !(x >= 0 && x < 1 && y >= 0 && y < 1) ||
         (doors_.empty() && static_triangle_starts.empty()) || !bgfx::isValid(program_))
         return std::nullopt;
     float view[16], projection[16], combined[16], inverse[16];
@@ -2362,7 +2371,7 @@ bool SceneRenderer::EnsureBoxMesh()
 
 bool SceneRenderer::StartDoorUseFeedback(std::size_t door,bool open,const DoorUseFeedbackStyle& style)
 {
-    if(owned_trio_technical_scene_mode_){RejectOwnedTrioLegacy();return false;}
+    if(OwnsCompleteScene()){RejectOwnedTrioLegacy();return false;}
     if(FreezeOwnedTrioMutation())return false;
     if (door>=doors_.size() || !std::isfinite(style.seconds) || style.seconds<=0.F) return false;
     if (door_use_feedback_.size()<doors_.size()) door_use_feedback_.resize(doors_.size());
@@ -2372,7 +2381,7 @@ bool SceneRenderer::StartDoorUseFeedback(std::size_t door,bool open,const DoorUs
 
 void SceneRenderer::AdvanceDoorUseFeedback(float seconds)
 {
-    if(owned_trio_technical_scene_mode_){RejectOwnedTrioLegacy();return;}
+    if(OwnsCompleteScene()){RejectOwnedTrioLegacy();return;}
     if(FreezeOwnedTrioMutation())return;
     if (!std::isfinite(seconds) || seconds<=0.F) return;
     for (auto& pulse : door_use_feedback_) pulse.remaining=std::max(0.F,pulse.remaining-seconds);
@@ -2385,7 +2394,7 @@ std::size_t SceneRenderer::ActiveDoorUseFeedbackCount() const
 
 void SceneRenderer::TrimDoorPoses(std::size_t count)
 {
-    if(owned_trio_technical_scene_mode_){RejectOwnedTrioLegacy();return;}
+    if(OwnsCompleteScene()){RejectOwnedTrioLegacy();return;}
     if(FreezeOwnedTrioMutation())return;
     if (count < doors_.size()) doors_.resize(count);
     if (count < door_use_feedback_.size()) door_use_feedback_.resize(count);
@@ -2393,7 +2402,7 @@ void SceneRenderer::TrimDoorPoses(std::size_t count)
 
 bool SceneRenderer::SetDoorPose(const DoorPose& pose, std::size_t door)
 {
-    if(owned_trio_technical_scene_mode_){RejectOwnedTrioLegacy();return false;}
+    if(OwnsCompleteScene()){RejectOwnedTrioLegacy();return false;}
     if(FreezeOwnedTrioMutation())return false;
     if (door > doors_.size() || !EnsureBoxMesh()) return false;
     if (door == doors_.size()) doors_.push_back(pose);

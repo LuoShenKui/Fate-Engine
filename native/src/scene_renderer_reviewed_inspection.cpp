@@ -1,0 +1,46 @@
+// Optional reviewed inspection entry only; no Jolt/WorldKernel dependency.
+#include "scene_renderer.h"
+#include "native_verified_physical_scene.h"
+
+bool SceneRenderer::InitializeOwnedTrioReviewedInspectionViewport(
+    std::shared_ptr<const NativeCpuScenePresentation> snapshot,NativeReviewedInspectionBinding::Policy policy,
+    std::uint32_t completed_frame,std::string& error)
+{
+    if(scene_registration_||owned_trio_mode_){error="Reviewed inspection requires a fresh renderer.";return false;}
+    try{
+        auto binding=NativeReviewedInspectionBinding::Bind(snapshot,policy,error);
+        if(!binding)return false;
+        // Exact decoded immutable geometry; not a caller copy or technical
+        // owner promotion. Strong binding survives the entire renderer.
+        if(!InitializeOwnedTrioPhysicalViewport(snapshot->verified_owner->Geometry(),completed_frame)){
+            error="Reviewed inspection actual geometry initialization failed.";return false;
+        }
+        owned_trio_reviewed_binding_=std::move(binding);
+        if(!snapshot->world->doors.empty()&&!EnsureBoxMesh()){
+            owned_trio_physical_poisoned_=true;error="Reviewed inspection actual Door mesh unavailable.";return false;
+        }
+        return BindOwnedTrioPhysicalActorsImpl(snapshot->actors,error);
+    }catch(const std::exception& e){owned_trio_physical_poisoned_=true;error=e.what();return false;}
+}
+bool SceneRenderer::PublishOwnedTrioReviewedInspectionScene(std::shared_ptr<const NativeCpuScenePresentation> snapshot,
+    NativeOwnedGradeSelection channel,std::string_view mood,std::string& error)
+{
+    const auto reject=[&](std::string why){RejectOwnedTrioLegacy();error=std::move(why);return false;};
+    if(!owned_trio_reviewed_binding_||owned_trio_attempted_||owned_trio_failed_||owned_trio_batch_ready_||
+        owned_trio_physical_poisoned_||!owned_trio_peers_[0]||!owned_trio_peers_[1])
+        return reject("Reviewed inspection requires a fresh complete combined frame.");
+    try{
+        const auto prior=owned_trio_front_receipt_?owned_trio_front_receipt_->reviewed_inspection:NativeReviewedInspectionBinding::Prepared{};
+        auto candidate=owned_trio_reviewed_binding_->Prepare(std::move(snapshot),channel,mood,prior,error);
+        if(!candidate)return reject(error);
+        // Complete Door poses and plan allocated before resident physical
+        // uploads. A failed physical upload already poisons the existing route.
+        auto poses=candidate->Doors();
+        if(!poses.empty()&&!bgfx::isValid(box_vertices_))return reject("Reviewed inspection actual Door mesh missing.");
+        if(!PublishOwnedTrioPhysicalPresentationImpl(candidate->Scene()->actors,error))return reject(error);
+        doors_.swap(poses);
+        ApplyPreparedTechnicalGrade(*candidate->Grade());
+        owned_trio_reviewed_prepared_=std::move(candidate);
+        return true;
+    }catch(const std::exception& e){return reject(e.what());}
+}

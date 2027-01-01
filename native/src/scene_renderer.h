@@ -12,6 +12,7 @@
 #include "character_gpu.h"
 #include "anime_ramp.h"
 #include "native_owned_fidelity_grade.h"
+#include "native_reviewed_inspection_binding.h"
 #include "door_use_feedback.h"
 #include "player_camera.h"
 #include "scene_viewport_target.h"
@@ -83,6 +84,12 @@ public:
         const NativeFidelityProfile&,std::uint32_t completed_frame,std::string& error);
     bool PublishOwnedTrioTechnicalGradedScene(std::shared_ptr<const NativeCpuScenePresentation>,
         NativeOwnedGradeSelection,std::string_view mood,std::string& error);
+    // Optional reviewed inspection only: explicit unsigned grade policy on
+    // actual verified CPU scene and actor session epoch. Never full Fidelity.
+    bool InitializeOwnedTrioReviewedInspectionViewport(std::shared_ptr<const NativeCpuScenePresentation>,
+        NativeReviewedInspectionBinding::Policy,std::uint32_t completed_frame,std::string& error);
+    bool PublishOwnedTrioReviewedInspectionScene(std::shared_ptr<const NativeCpuScenePresentation>,
+        NativeOwnedGradeSelection,std::string_view mood,std::string& error);
     bool OwnedTrioPhysicalPoisoned() const {return owned_trio_physical_poisoned_;}
     struct OwnedTrioPeerAsset
     {
@@ -130,6 +137,9 @@ public:
         bool technical_static_shadow_active{},technical_static_shadow_rebuilt{};
         std::uint16_t technical_static_shadow_depth=bgfx::kInvalidHandle;
         std::uint64_t technical_static_shadow_build_count{};
+        NativeReviewedInspectionBinding::Ptr reviewed_binding;
+        NativeReviewedInspectionBinding::Prepared reviewed_inspection;
+        std::array<std::array<float,3>,3> reviewed_owner_exposure{};
     };
     std::optional<OwnedTrioViewportReceipt> SubmitOwnedTrioViewport(std::uint16_t width,std::uint16_t height,std::string& error);
     // Trusted caller must acknowledge EACH real bgfx::frame() exactly once,
@@ -326,7 +336,7 @@ public:
     void TrimDoorPoses(std::size_t count);
     bool StartDoorUseFeedback(std::size_t door,bool open,const DoorUseFeedbackStyle& style);
     void AdvanceDoorUseFeedback(float seconds);
-    void ClearDoorUseFeedback() { if(owned_trio_technical_scene_mode_){RejectOwnedTrioLegacy();return;} if(!FreezeOwnedTrioMutation())door_use_feedback_.clear(); }
+    void ClearDoorUseFeedback() { if(OwnsCompleteScene()){RejectOwnedTrioLegacy();return;} if(!FreezeOwnedTrioMutation())door_use_feedback_.clear(); }
     std::size_t ActiveDoorUseFeedbackCount() const;
     bool SetPlayerFeet(const std::array<float, 3>& feet);
     void RestartProbe();
@@ -369,6 +379,7 @@ private:
     // Legacy and frozen-frame routes poison only the owned mode; other
     // scene render paths retain their existing behavior verbatim.
     bool RejectOwnedTrioLegacy();
+    bool OwnsCompleteScene()const{return owned_trio_technical_scene_mode_||bool(owned_trio_reviewed_binding_);}
     bool FreezeOwnedTrioMutation(bool camera_only=false);
     bool PublishOwnedTrioTechnicalSceneImpl(std::shared_ptr<const NativeCpuScenePresentation>,std::string&);
     void ApplyPreparedTechnicalGrade(const NativeOwnedFidelityGradePlan&) noexcept;
@@ -560,6 +571,8 @@ private:
     std::array<float,4> smear_color_{};
     // The bound immutable cohort owns assets and outlives every GPU owner
     // (reverse member destruction order), even if CPU scheduler is retired.
+    NativeReviewedInspectionBinding::Ptr owned_trio_reviewed_binding_;
+    NativeReviewedInspectionBinding::Prepared owned_trio_reviewed_prepared_;
     std::shared_ptr<const NativeActorPhysicalPresentation> owned_trio_physical_bound_;
     CharacterGpu character_;
     bool draw_character_ = false;

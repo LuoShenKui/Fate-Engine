@@ -2040,9 +2040,16 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
     # or WorldKernel dependency. Future verified viewport may use this target.
     add_library(fate_native_reviewed_inspection_binding STATIC src/native_reviewed_inspection_binding.cpp)
     target_link_libraries(fate_native_reviewed_inspection_binding PUBLIC fate_native_project)
+    # Default renderer remains independent of optional reviewed source
+    # decoding and the physical CPU session/Jolt/WorldKernel.
+    target_sources(fate_native_scene_renderer PRIVATE src/scene_renderer_reviewed_inspection.cpp)
+    target_link_libraries(fate_native_scene_renderer PRIVATE fate_native_reviewed_inspection_binding)
     add_executable(fate_native_verified_physical_cpu_session_test tests/native_verified_physical_cpu_session_test.cpp)
     target_link_libraries(fate_native_verified_physical_cpu_session_test PRIVATE fate_native_verified_physical_cpu_session fate_native_reviewed_inspection_binding)
     add_dependencies(fate_native_verified_physical_cpu_session_test fate_world_kernel_build)
+    add_executable(fate_native_reviewed_inspection_viewport_test tests/native_reviewed_inspection_viewport_test.cpp)
+    target_link_libraries(fate_native_reviewed_inspection_viewport_test PRIVATE fate_native_scene_renderer fate_native_verified_physical_cpu_session)
+    add_dependencies(fate_native_reviewed_inspection_viewport_test fate_world_kernel_build)
     if(Python3_Interpreter_FOUND AND FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
         add_test(NAME fate_native_project_v2_physical_cpu_session
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
@@ -2054,6 +2061,16 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_physical_cpu_session_test>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --basic-door-session)
         set_tests_properties(fate_native_project_v2_basic_door_cpu_session PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+        add_test(NAME fate_native_vulkan_reviewed_inspection_viewport
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_inspection_viewport_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --session-only)
+        add_test(NAME fate_native_vulkan_reviewed_basic_door_inspection_viewport
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_inspection_viewport_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --basic-door-session)
+        set_tests_properties(fate_native_vulkan_reviewed_inspection_viewport fate_native_vulkan_reviewed_basic_door_inspection_viewport
+            PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
     endif()
 endif()
 # Explicit physical owned viewport integration only. The default runtime
