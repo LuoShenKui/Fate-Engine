@@ -160,7 +160,7 @@ int main(int argc,char** argv){
    again->actors->owners!=first.first->actors->owners,"same verified source, distinct actual actor epoch");
   for(const auto* id:ids)Need(Same(Read(*again->actors->Find(id),*input->inputs.Find(id)),first.initial.at(id))&&
     again->actors->Find(id)->raw_cloth!=first.first->actors->Find(id)->raw_cloth,"same source deterministic first tick but new payload owners");
-  if(basic_door)Need(s.BasicDoorCollidersMatch()&&*again->world==*first.first->world,"same reviewed Door owner reopens exact Rust/Jolt initial state");
+  if(basic_door)Need(s->BasicDoorCollidersMatch()&&*again->world==*first.first->world,"same reviewed Door owner reopens exact Rust/Jolt initial state");
   s.reset();Need(JPH::Factory::sInstance==nullptr,"same owner reopen releases Jolt");Retained(first);
   s=open(b);if(!s)throw std::runtime_error(error);
   auto second=Exercise(*s,b,a,true,basic_door);s.reset();
