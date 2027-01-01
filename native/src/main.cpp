@@ -25,6 +25,9 @@
 #ifdef FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST
 #include "native_local_draft_preview_host.h"
 #endif
+#ifdef FATE_NATIVE_LOCAL_DRAFT_PARENT_UI_TEST
+int RunLocalDraftParentOperatorFixture(const char*,const char*);
+#endif
 #include "native_presented_body_skin_audit.h"
 #include "native_reviewed_sole_trace.h"
 int RunNativeEditor(const char* path);
@@ -85,6 +88,13 @@ int Run(int argc, char** argv, Receipt* receipt)
         return EXIT_FAILURE;
     }
 #else
+    if(mode=="--smoke-test-local-draft-parent-operator"){
+#ifdef FATE_NATIVE_LOCAL_DRAFT_PARENT_UI_TEST
+        if(!receipt&&argc==4)return RunLocalDraftParentOperatorFixture(argv[2],argv[3]);
+#endif
+        std::cerr<<"Same-editor local draft operator mode is a disabled-by-default disposable test fixture only.\n";
+        return EXIT_FAILURE;
+    }
     if(mode=="--smoke-local-draft-preview-headless"){
 #ifdef FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST
         if(!receipt&&argc==4)return RunLocalDraftPreviewHeadless(argv[2],argv[3]);

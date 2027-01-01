@@ -2069,6 +2069,12 @@ target_link_libraries(fate_native_actor_cpu_scheduler_test PRIVATE fate_native_a
 add_dependencies(fate_native_actor_cpu_scheduler_test fate_world_kernel_build)
 option(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION "Build reviewed physical CPU session (doorless/basic Door initial state; no renderer admission)" OFF)
 option(FATE_NATIVE_BUILD_LOCAL_DRAFT_PREVIEW_HOST "Build explicit editor-only local draft offscreen preview host" OFF)
+# Separate test-only same-binary operator fixture; never a normal editor/Player capability.
+option(FATE_NATIVE_BUILD_LOCAL_DRAFT_PARENT_UI_TEST "Build disposable same-editor offscreen local draft operator test mode" OFF)
+if(FATE_NATIVE_BUILD_LOCAL_DRAFT_PARENT_UI_TEST AND
+    (NOT FATE_NATIVE_BUILD_LOCAL_DRAFT_PREVIEW_HOST OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT FATE_NATIVE_TEST_VULKAN_OFFSCREEN))
+    message(FATAL_ERROR "Same-editor operator test requires Linux optional local preview host and Vulkan offscreen tests")
+endif()
 if(FATE_NATIVE_BUILD_LOCAL_DRAFT_PREVIEW_HOST AND
     (NOT FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION OR NOT FATE_NATIVE_SHADER_PROFILE OR NOT FATE_NATIVE_SHADER_BACKEND STREQUAL "vulkan"))
     message(FATAL_ERROR "Local draft preview host requires optional verified CPU and Vulkan editor capabilities")
@@ -2104,6 +2110,10 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
             target_compile_definitions(fate_native_editor_workspace PRIVATE FATE_NATIVE_EDITOR_LOCAL_DRAFT_CHECK=1)
         endif()
         target_compile_definitions(fate_native_room PRIVATE FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST)
+        if(FATE_NATIVE_BUILD_LOCAL_DRAFT_PARENT_UI_TEST)
+            target_sources(fate_native_room PRIVATE tests/native_bounded_actor_draft_ui_test.cpp)
+            target_compile_definitions(fate_native_room PRIVATE FATE_NATIVE_LOCAL_DRAFT_PARENT_UI_TEST=1)
+        endif()
         target_link_libraries(fate_native_room PRIVATE fate_native_verified_physical_cpu_session)
         add_dependencies(fate_native_room fate_world_kernel_build)
     endif()
@@ -2175,6 +2185,19 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
                     "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_bounded_actor_draft_test>"
                     "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --host-preview "$<TARGET_FILE:fate_native_room>")
             set_tests_properties(fate_native_vulkan_local_draft_preview_editor_host PROPERTIES TIMEOUT 1800 LABELS graphics RUN_SERIAL TRUE)
+            if(FATE_NATIVE_BUILD_LOCAL_DRAFT_PARENT_UI_TEST)
+                add_test(NAME fate_native_vulkan_local_draft_parent_operator
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_local_draft_parent_operator_fixture.py"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_room>"
+                        "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}")
+                set_tests_properties(fate_native_vulkan_local_draft_parent_operator PROPERTIES TIMEOUT 900 LABELS graphics RUN_SERIAL TRUE)
+            else()
+                add_test(NAME fate_native_local_draft_parent_operator_default_off
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_local_draft_parent_operator_fixture.py"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_room>"
+                        "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --disabled)
+                set_tests_properties(fate_native_local_draft_parent_operator_default_off PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+            endif()
         endif()
         add_test(NAME fate_native_project_v2_bounded_physical_cpu_session
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"

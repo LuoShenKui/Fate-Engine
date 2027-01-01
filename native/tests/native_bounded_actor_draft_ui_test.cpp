@@ -14,6 +14,11 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#ifdef FATE_NATIVE_LOCAL_DRAFT_PARENT_UI_TEST
+#include <map>
+#include <utility>
+#include <unistd.h>
+#endif
 
 namespace {
 namespace fs=std::filesystem;
@@ -77,6 +82,28 @@ std::string VisibleText(std::string_view value){
     std::string out;for(unsigned char c:value)if(!std::isspace(c))out.push_back(char(c));return out;
 }
 bool Exists(const fs::path& p){return fs::exists(fs::symlink_status(p));}
+#ifdef FATE_NATIVE_LOCAL_DRAFT_PARENT_UI_TEST
+using DraftStamp=std::pair<std::string,fs::file_time_type>;
+std::map<std::string,DraftStamp> DraftInventory(const fs::path& folder){
+    Need(fs::is_directory(fs::symlink_status(folder))&&fs::canonical(folder)==folder,
+         "Exact owned disposable draft directory required.");
+    std::map<std::string,DraftStamp> result;
+    std::uintmax_t bytes=0;
+    for(const auto& entry:fs::recursive_directory_iterator(folder)){
+        const auto path=entry.path();const auto kind=entry.symlink_status().type();
+        if(kind==fs::file_type::directory)continue;
+        Need(kind==fs::file_type::regular&&fs::canonical(path)==path&&fs::hard_link_count(path)==1&&
+             fs::file_size(path)>0&&fs::file_size(path)<=128U*1024U*1024U&&
+             result.size()<4096&&fs::file_size(path)<=512U*1024U*1024U-bytes,
+             "Disposable draft inventory exceeds exact local bounds or contains a link.");
+        bytes+=fs::file_size(path);
+        result.emplace(path.lexically_relative(folder).generic_string(),
+                       DraftStamp{Digest(ReadNativeSourceFile(path)),fs::last_write_time(path)});
+    }
+    return result;
+}
+#endif
+
 bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
     const fs::path& external_draft={},std::string_view draft_sha={},const std::array<std::string,3>& alpha_digests={})
 {
@@ -480,6 +507,76 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
                      fs::remove(dest_one/"sentinel")&&fs::remove(dest_one),"Occupied owned fixture cleanup.");
                 Need(button(ack,true)&&button("Create unreviewed draft")&&draw(true),"Actual one-player draft create.");
                 candidate(dest_one,1);
+#ifdef FATE_NATIVE_LOCAL_DRAFT_PARENT_UI_TEST
+                if(mode=="--preview-parent"){
+                    // The real Create operator has just published this fresh
+                    // exact sibling. No helper bypass: use the visible
+                    // saved-result button and real SDL pointer/keyboard input.
+                    const auto descriptor=dest_one/"bounded.draft.project.json";
+                    const auto candidate_recipe=dest_one/"n129-selected-upper-front34.recipe.json";
+                    const auto bytes=ReadNativeSourceFile(descriptor),fingerprint=Digest(bytes);
+                    const auto initial=DraftInventory(dest_one);
+                    const auto source_before=DraftInventory(path.parent_path());
+                    constexpr auto check="Run Offscreen Local Draft Preview Check";
+                    constexpr auto completed="Offscreen local draft check completed (CPU/Vulkan, child exited and reaped; saved draft revalidated).";
+                    Need(playable&&workspace.MayClose()&&draw(true)&&says(check)&&
+                         item(modal(),check,false,false,true)&&draw(true)&&
+                         !workspace.MayClose()&&!workspace.CanPlay()&&!workspace.PlayRequested()&&
+                         says("Offscreen local draft check running")&&unchanged(),
+                         "Actual saved-result button must start occupied same-editor offscreen check.");
+                    std::cout<<"DRAFT_PARENT_UI_BUSY "<<fingerprint<<' '<<::getpid()<<std::endl;
+                    // Real global chords, while the result modal owns input.
+                    // The starting ordinary editor is clean; this does not
+                    // claim an actual nonempty Undo history or a rollback.
+                    unsigned busy_chords=0;
+                    const auto protected_key=[&](SDL_Scancode sc,SDL_Keycode code,SDL_Keymod mod){
+                        if(!workspace.MayClose())++busy_chords;
+                        return key(sc,code,mod)&&unchanged()&&!workspace.PlayRequested();
+                    };
+                    Need(protected_key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&
+                         protected_key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&
+                         protected_key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&
+                         protected_key(SDL_SCANCODE_F8,SDLK_F8,SDL_KMOD_NONE)&&busy_chords>=1,
+                         "Actual modal save/undo/redo/reload chords must retain ordinary project.");
+                    std::cout<<"DRAFT_PARENT_UI_BUSY_CHORDS "<<busy_chords<<std::endl;
+                    const auto deadline=SDL_GetTicks()+140000;
+                    while(!workspace.MayClose()&&SDL_GetTicks()<deadline){
+                        Need(draw(true)&&unchanged()&&!workspace.PlayRequested(),
+                             "Actual occupied editor state changed while child runs.");
+                        SDL_Delay(10);
+                    }
+                    Need(workspace.MayClose()&&draw(true)&&says(completed)&&
+                         says("Still UNREVIEWED; no window, Play or production admission.")&&
+                         says("UNREVIEWED candidate content SHA256: "+fingerprint)&&
+                         DraftInventory(dest_one)==initial&&DraftInventory(path.parent_path())==source_before&&unchanged(),
+                         "Actual strict same-editor receipt/reap and unchanged source/full draft inventory.");
+                    std::cout<<"DRAFT_PARENT_UI_COMPLETED "<<fingerprint<<std::endl;
+                    // Deliberate stale prelaunch challenge on the newly
+                    // created, guarded disposable sibling only. Restore the
+                    // exact same bytes and mtime; no existing user file write.
+                    GuardDisposable(path,recipe);
+                    Need(dest_one==path.parent_path().parent_path()/"saved-v1.bounded-draft"&&
+                         fs::canonical(dest_one)==dest_one&&CanonicalSingleFile(descriptor,bytes.size())&&
+                         ReadNativeSourceFile(descriptor)==bytes&&CanonicalSingleFile(candidate_recipe,5391)&&
+                         Digest(ReadNativeSourceFile(candidate_recipe))==recipe_pin&&DraftInventory(dest_one)==initial,
+                         "Refuse stale challenge outside exact fresh disposable candidate.");
+                    {
+                        const auto prior=ReadNativeSourceFile(candidate_recipe);auto changed=prior;
+                        const auto space=changed.find(' ');Need(space!=std::string::npos,"Stale candidate Recipe whitespace.");
+                        changed[space]='\t';
+                        Restore restore{candidate_recipe,prior,changed,fs::last_write_time(candidate_recipe)};
+                        WriteRecipe(candidate_recipe,prior,changed);
+                        Need(item(modal(),check,false,false,true)&&draw(true)&&workspace.MayClose()&&
+                             says("V2 dependency digest mismatch")&&!says(completed)&&unchanged()&&!workspace.PlayRequested(),
+                             "Actual stale saved candidate must refuse before child launch or accepted result.");
+                    }
+                    Need(DraftInventory(dest_one)==initial&&DraftInventory(path.parent_path())==source_before&&
+                         item(modal(),"Close draft",false,false,true)&&draw()&&draw()&&unchanged()&&workspace.CanPlay()==playable,
+                         "Actual stale-refusal restore and close retain original ordinary editor.");
+                    std::cout<<"DRAFT_PARENT_UI_STALE_REFUSED "<<fingerprint<<std::endl;
+                }else
+#endif
+                {
                 Need(button("Close draft")&&draw()&&draw()&&unchanged()&&workspace.CanPlay()==playable,"Original editor retained after one-player draft.");
                 Need(open()&&button("New absolute sibling folder")&&replace_text(dest_four.string().c_str())&&button("Add routed peer")&&
                      draw(true)&&says("Confirm the start and goal of every routed peer"),"Actual new destination and blank route row.");
@@ -512,6 +609,7 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
                 Need(button(ack,true)&&button("Create unreviewed draft")&&draw(true),"Actual four-owner draft create.");
                 candidate(dest_four,4);
                 Need(button("Close draft")&&draw()&&draw()&&unchanged()&&workspace.CanPlay()==playable,"Original editor retained and no launch.");
+                }
             }
             bgfx::resetView(4);
         }
@@ -520,11 +618,32 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
         Need(cold&&cold->Project().scene_runtime_sha256==old_scene&&cold->Project().recipe_sha256==old_recipe&&
              ReadNativeSourceFile(path)==source&&ReadNativeSourceFile(recipe)==recipe_bytes,
              "Independent source editor cold-open: "+error);
-        std::cout<<"Actual SDL/Vulkan File/menu "<<(editing?"edit and Save As unreviewed source template routes":enabled?"create-only unreviewed draft 1 and 4 actor routes":"default-off draft absent")
+        std::cout<<"Actual SDL/Vulkan File/menu "<<(mode=="--preview-parent"?"one saved-draft parent offscreen check and stale refusal":editing?"edit and Save As unreviewed source template routes":enabled?"create-only unreviewed draft 1 and 4 actor routes":"default-off draft absent")
                  <<"; original editor retained. Offscreen UI, no live window or reviewed admission.\n";return true;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';if(ImGui::GetCurrentContext())ImGui::DestroyContext();return false;}
 }
 }
+#ifdef FATE_NATIVE_LOCAL_DRAFT_PARENT_UI_TEST
+int RunLocalDraftParentOperatorFixture(const char* source,const char* recipe)
+{
+    // This test mode lives inside the actual installed Editor executable.
+    // No process or executable injection; only the known disposable clone.
+    try{
+        Need(source&&recipe,"Exact disposable source and Recipe required.");
+        GuardDisposable(fs::u8path(source),fs::u8path(recipe));
+        const auto temp=fs::u8path(source).parent_path().parent_path();
+        Need(!Exists(temp/"saved-v1.bounded-draft")&&!Exists(temp/"saved-v1.bounded-draft.fate-bounded-draft-pending")&&
+             !Exists(temp/"candidate-four")&&!Exists(temp/"candidate-four.fate-bounded-draft-pending"),
+             "Same-editor parent test needs fresh owned candidate destinations.");
+    }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 3;}
+    bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
+    if(!bgfx::init(init))return 2;
+    bool ok=false;
+    try{ok=bgfx::getRendererType()==init.type&&TestUi(source,fs::u8path(recipe),"--preview-parent");}
+    catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
+    bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();return ok?0:3;
+}
+#else
 int main(int argc,char** argv)
 {
     if(argc!=4&&argc!=6&&argc!=9)return 1;const std::string mode=argv[3];
@@ -544,3 +663,5 @@ int main(int argc,char** argv)
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();return ok?0:3;
 }
+
+#endif
