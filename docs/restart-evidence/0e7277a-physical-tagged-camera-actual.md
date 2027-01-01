@@ -1,0 +1,11 @@
+# Actual corrected physical tagged viewport observation
+
+Exact source 0e7277a0487d35b7fe3ed217d273ecb75d9b492a tree4aa270d158031785ab0094bd4fae7fb19b42077c, all3468 tracked blobs/modes exact. Signed original physical fixture all48 unchanged. Test-only corrected camera observation, no production change from prior actual e8e69b1. Dry3 cached locked kernel, one test TU/link; actual build35.98s exit0, guard intact. Actual software Vulkan fate_native_vulkan_reviewed_bounded_tagged_physical_viewport **1/1 PASS**125.36s, 272 registered. No extra old test rerun, prior same production CPU/legacy evidence preserved.
+
+Actual prior mirrored vs corrected head observation cosine: primary yaw.785398 −.067743→.992223; alpha yaw1.5708 −.992114→.992223; beta yaw1.5708 −.992113→.992222; gamma yaw0 .992222→.992222. Actual camera only corrected, original source world/owner placement/pose retained, no relocation or acceptance threshold changes.
+
+Actual all1–4 counts, 10 role rows: own reveal756 vs independently legacy756, left378/right378, independent rank reversal1646, mismatch0, rank_mismatch0, stripe_mismatch0, alpha0 on each. Actual paired wide quad tick1 primary379/alpha462/beta663/gamma475, tick31 primary470/alpha492/beta691/gamma558. Actual directed physical pairs0/2/6/12. All strict source-gated actual owner/pose/cloth/contact, own marker/rank/stripe/alpha/independent union and front-preservation checks reached through complete positive test. Temporary rank reversal independent legacy control only. No full signed admission, tagged 2x/shadows, product/OS/art claim.
+
+Original e8e69b1 strict count1 tick2 visible0/left0/right0/rank40 failure still preserved in separate immutable archive. Not retrospectively passed; corrected test now separately actual positive.
+
+Private full stream/fresh exact archive16 1f2d45c88e180b287ddb95c56bd0b4464fe5ea8b7c32ca6b31f2d9896bb6d1cd, manifest65977373f4a692d8d15887c1a5fa747e1d41b3a0abd5ad827247bd378a57c14a, phase0d1c738f59e187d8b0619d3346850acaa0aad1d9fdf857abd830246bdfdae380, receipt4038dbf367b3031cc223496f14409e145343b0015bf02bc3e16dbe398615476e. Actual executable52fd206ba7df30f8d41aba96a411f63b98e44fed3b742c370c5ad25ffdb8e852, actual raw4c30b78797208ddd1a466ba20b2102b0825767dcb8ec08dbc1a0debd2341a8f5. Native test logs actual pixel metrics, not saved standalone images.
