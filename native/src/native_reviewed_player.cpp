@@ -973,8 +973,8 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
   Need(GetRequestedRenderer()==bgfx::RendererType::Vulkan&&(!headless||smoke)&&(!supersample||(headless&&smoke&&interactive))&&(!static_world||supersample)&&(!actor_cast||static_world)&&(!exact_classic||actor_cast)&&(!mask_diagnostic||exact_classic)&&(!causal_correctness||(exact_classic&&!mask_diagnostic)),"Reviewed Player requires Vulkan; offscreen is explicit acceptance only.");
   Need(!nearest_door||(interactive&&!smoke&&!headless&&!package&&target.empty()),"Nearest Door is explicit live reviewed input policy");
   Need(!package||(causal_correctness&&headless&&interactive&&target=="interactive-door"),"reviewed package only supports exact headless causal Player mode");
-  Need(!bounded||(headless&&smoke&&!interactive&&target.empty()&&!package&&!supersample&&!static_world&&!actor_cast&&!exact_classic&&!mask_diagnostic&&!causal_correctness&&!nearest_door),
-       "Bounded reviewed Player supports doorless headless 1x/no-shadow acceptance only.");
+  Need(!bounded||(!interactive&&target.empty()&&!package&&!supersample&&!static_world&&!actor_cast&&!exact_classic&&!mask_diagnostic&&!causal_correctness&&!nearest_door),
+       "Bounded reviewed Player supports explicit doorless 1x/no-shadow only.");
   std::string error;auto owner=package?package->Owner():bounded?OpenReviewedBoundedPhysicalSceneV2(path,sha,error):OpenReviewedPhysicalSceneV2(path,sha,error);
   if(!owner)throw std::runtime_error(error);
   Need(!owner->RenderAdmissionAllowed(),"Full signed render admission is not this diagnostic.");
@@ -1009,7 +1009,7 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
   if(!headless){
    host.sdl=SDL_Init(SDL_INIT_VIDEO);Need(host.sdl,"SDL video initialization failed");
    const std::string caption="Fate Native Player | Reviewed 1x/no-shadow diagnostic (not full signed Fidelity)"+
-    (interactive?(nearest_door?std::string(" | nearest signed Door") : std::string(" | Door ")+std::string(target))+" E use, U unlock, L lock":" | Doorless");
+    (interactive?(nearest_door?std::string(" | nearest signed Door") : std::string(" | Door ")+std::string(target))+" E use, U unlock, L lock":bounded?" | Bounded 1-4 Doorless":" | Doorless");
    host.window=SDL_CreateWindow(caption.c_str(),width,height,SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY);
    Need(host.window,"SDL reviewed Player window failed");
    SDL_SetWindowMaximumSize(host.window,1280,800);
@@ -1034,7 +1034,8 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
       supersample?B::Policy::InteractiveBasicDoorGradeOnly2xNoShadows:
       interactive?B::Policy::InteractiveBasicDoorGradeOnly1xNoShadows:B::Policy::GradeOnly1xNoShadows;
   if(bounded){
-   if(!renderer.InitializeOwnedBoundedReviewedInspectionViewport(session->LastCompleteScene(),frame,error))throw std::runtime_error(error);
+   if(!renderer.InitializeOwnedBoundedReviewedInspectionViewport(session->LastCompleteScene(),frame,error)||
+      (!headless&&!renderer.EnableOwnedBoundedReviewedWindowPresentation(error)))throw std::runtime_error(error);
    const auto resources=renderer.InspectOwnedBoundedResources();
    Need(resources&&resources->size()==bounded_ids.size()&&!renderer.InspectOwnedTrioResources()&&!renderer.InspectOwnedBoundedTaggedResources(),
         "actual resident bounded renderer, not old or tagged route");
@@ -1049,8 +1050,16 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
   Need(headless||id!=0,"actual SDL window identity");
   Controls controls;Smoke test;test.interactive=interactive;test.bounded=bounded;
   int offscreen_width=width,offscreen_height=height;
+  bool bounded_close_sent=false,bounded_wrong_size_checked=false,bounded_stale_checked=false,bounded_duplicate_checked=false,bounded_resize_withheld=false;
+  SceneRenderer::OwnedBoundedWindowTicketPtr previous_bounded_ticket;
   test.dispatch=[&](SDL_Keycode key,SDL_Scancode scan,bool down,bool repeat){
-   if(headless)controls.Key(key,scan,down,repeat,interactive);else PushKey(id,key,scan,down,repeat);
+   if(headless)controls.Key(key,scan,down,repeat,interactive);
+   else if(bounded&&key==SDLK_ESCAPE){
+    // Actual SDL window close event on the real live-smoke window. User
+    // Escape and close use the existing Controls event path independently.
+    if(down){SDL_Event e{};e.type=SDL_EVENT_WINDOW_CLOSE_REQUESTED;e.window.windowID=id;
+     Need(SDL_PushEvent(&e),"actual bounded SDL close event enqueue");bounded_close_sent=true;}
+   }else PushKey(id,key,scan,down,repeat);
   };
   test.resize=[&]{
    if(headless){offscreen_width=640;offscreen_height=360;}
@@ -1060,7 +1069,7 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
   std::vector<SceneRenderer::TrioPixel> first_pixels;
   std::shared_ptr<const NativeCpuScenePresentation> rendered;
   std::cout<<"Reviewed Player source "<<owner->ReviewedProjectSha256()<<(exact_classic?" | exact signed selected Classic validation, not production; unsupported:":actor_cast?" | 2x/static world + actor cast diagnostic, no full signed admission; unsupported:":static_world?" | 2x/static world shadows only, no actor cast; unsupported:":supersample?" | 2x/no shadows partial grade only; unsupported:":" | 1x/no shadows only; unsupported:")<<" jump/sprint/save/audio/full Fidelity. "<<(headless?"Offscreen deterministic input acceptance (no SDL window/input).":"WASD, RMB orbit, wheel, V face, P pause, Esc quit.")<<"\n";
-  if(bounded)std::cout<<"ReviewedBoundedPlayer active="<<bounded_ids.size()<<" | explicit unsigned derived Base 1x/no-shadow; no tagged/2x/shadow/Door/window/product admission\n";
+  if(bounded)std::cout<<"ReviewedBoundedPlayer active="<<bounded_ids.size()<<" | explicit unsigned derived Base 1x/no-shadow; no tagged/2x/shadow/Door/product admission; "<<(headless?"offscreen only":"reviewed window")<<"\n";
   while(!controls.quit){
    double delta=0.;if(!headless){const auto now=SDL_GetTicksNS();delta=double(now-last_time)*1e-9;last_time=now;}
    // First actual GPU candidate binds the already complete tick 1.
@@ -1078,11 +1087,50 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
    Need(SizeOkay(width,height),"actual reviewed target bounds");
    Paired2xReadback pair; // declared before drain: queue consumed before copies destroyed on abort
    FrameDrain drain{renderer,frame,bounded};
-   const auto current=headless?SceneRenderer::OwnedTrioWindowTicketPtr{}:renderer.CommittedOwnedTrioWindowTicket();
+   const auto current=headless||bounded?SceneRenderer::OwnedTrioWindowTicketPtr{}:renderer.CommittedOwnedTrioWindowTicket();
    std::optional<SceneRenderer::OwnedTrioWindowReceipt> window_receipt;
    if(current&&current->Width()==width&&current->Height()==height){
     window_receipt=renderer.SubmitOwnedTrioCommittedWindow(current,width,height,error);
     if(!window_receipt)throw std::runtime_error(error);
+   }
+   std::optional<SceneRenderer::OwnedBoundedWindowReceipt> bounded_window_receipt;
+   if(bounded&&!headless){
+    const auto ticket=renderer.CommittedOwnedBoundedWindowTicket();
+    const auto front=renderer.CommittedOwnedBoundedViewport();
+    if(ticket){
+     Need(front&&ticket->Revision()==front->revision&&ticket->SourceFrame()==front->frame&&ticket->Width()==front->width&&ticket->Height()==front->height,
+          "actual bounded window ticket is prior acknowledged front only");
+     if(ticket->Width()==width&&ticket->Height()==height){
+      if(smoke&&!bounded_wrong_size_checked){
+       const unsigned wrong=width==1?2:width-1;
+       Need(!renderer.SubmitOwnedBoundedCommittedWindow(ticket,wrong,height,error),"actual bounded wrong drawable size refused");
+       bounded_wrong_size_checked=true;
+      }
+      if(smoke&&!bounded_stale_checked&&previous_bounded_ticket&&previous_bounded_ticket!=ticket){
+       Need(!renderer.SubmitOwnedBoundedCommittedWindow(previous_bounded_ticket,width,height,error),"actual stale bounded ticket refused before draw");
+       bounded_stale_checked=true;
+      }
+      // Queue the actual old committed front before preparing the next
+      // candidate; wrong/stale/duplicate refusal must never mutate it.
+      bounded_window_receipt=renderer.SubmitOwnedBoundedCommittedWindow(ticket,width,height,error);
+      if(!bounded_window_receipt)throw std::runtime_error(error);
+      Need(bounded_window_receipt->revision==ticket->Revision()&&bounded_window_receipt->source_frame==ticket->SourceFrame()&&
+           bounded_window_receipt->present_frame==frame+1,"actual old bounded ticket window queue");
+      if(smoke&&!bounded_duplicate_checked){
+       Need(!renderer.SubmitOwnedBoundedCommittedWindow(ticket,width,height,error),"actual duplicate bounded window queue refused");
+       bounded_duplicate_checked=true;
+      }
+      previous_bounded_ticket=ticket;
+     }else{
+      // A resized native swapchain does not preserve the old pixels. Retain
+      // old logical front, withhold mismatched presentation, produce the next
+      // same-size complete candidate; never scale an old receipt.
+      if(smoke){
+       Need(!renderer.SubmitOwnedBoundedCommittedWindow(ticket,width,height,error),"actual resize mismatched prior ticket refused");
+       bounded_resize_withheld=true;
+      }
+     }
+    }else Need(!front,"actual bounded startup has no unissued front");
    }
    bool ok=true;std::string why;
    if(controls.door){
@@ -1190,12 +1238,26 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
      actual->present_frame==frame&&actual->width==width&&actual->height==height,"actual prior committed window receipt acknowledged");
     if(smoke){++test.presented;if(width==640&&height==360)++test.resized_presented;}
    }
+   if(bounded_window_receipt){
+    const auto actual=renderer.LastAcknowledgedOwnedBoundedWindow();
+    Need(actual&&actual->revision==bounded_window_receipt->revision&&actual->source_frame==bounded_window_receipt->source_frame&&
+         actual->present_frame==frame&&actual->width==width&&actual->height==height,"actual bounded prior window presentation acknowledged");
+    if(smoke){
+     ++test.presented;if(width==640&&height==360)++test.resized_presented;
+     std::cout<<"ReviewedBoundedWindow displayed_revision="<<actual->revision<<",source_frame="<<actual->source_frame<<
+        ",present_frame="<<actual->present_frame<<",size="<<width<<'x'<<height<<'\n';
+    }
+   }
    if(!ok)throw std::runtime_error(why);
    if(bounded){
     const auto front=renderer.CommittedOwnedBoundedViewport();
     Need(front&&bounded_candidate&&front->reviewed_inspection==bounded_candidate->reviewed_inspection&&front->physical==bounded_candidate->physical&&
          front->reviewed_inspection->Scene()==scene&&front->revision==bounded_candidate->revision&&front->frame==bounded_candidate->frame&&
          !renderer.CommittedOwnedTrioViewport()&&!renderer.CommittedOwnedBoundedTaggedPhysicalViewport(),"actual complete bounded scene adopted");
+    const auto ticket=renderer.CommittedOwnedBoundedWindowTicket();
+    if(headless)Need(!ticket&&!renderer.LastAcknowledgedOwnedBoundedWindow(),"actual headless bounded render issues no window ticket");
+    else Need(ticket&&ticket->Revision()==front->revision&&ticket->SourceFrame()==front->frame&&ticket->Width()==width&&ticket->Height()==height&&
+        (!bounded_window_receipt||ticket->Revision()>bounded_window_receipt->revision),"actual next bounded ticket only after complete adoption");
    }else Need(renderer.CommittedOwnedTrioViewport()&&renderer.CommittedOwnedTrioViewport()->reviewed_inspection->Scene()==scene,"actual complete scene adopted");
    if(headless){
     Need(!renderer.CommittedOwnedTrioWindowTicket()&&!renderer.LastAcknowledgedOwnedTrioWindow(),
@@ -1223,6 +1285,11 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
   if(smoke){
    Need(!first&&test.phase==12&&test.paused_seen&&test.presented>=3&&test.resized_presented>=2&&rendered&&(!headless||(resized_readback&&moved_readback))&&(!supersample||open_readback),"actual reviewed Player pause/movement/resize/quit/committed frame receipts");
    if(bounded){
+    if(!headless){
+     Need(bounded_close_sent&&controls.quit&&bounded_wrong_size_checked&&bounded_stale_checked&&bounded_duplicate_checked&&bounded_resize_withheld,
+          "actual bounded window stale/size/duplicate/resize/SDL-close smoke evidence");
+     std::cout<<"ReviewedBoundedWindowChecks stale=1,wrong_size=1,duplicate=1,resize_withheld=1,sdl_close=1\n";
+    }
     Need(rendered==session->LastCompleteScene()&&rendered->verified_owner==owner&&*rendered->world==*initial&&test.Moved(*session),
          "actual bounded final movement and exact retained world ownership");
     for(unsigned i=0;i<bounded_ids.size();++i){
@@ -1265,4 +1332,9 @@ int RunReviewedNativePlayerCausalPackage(const NativeReviewedPackageOrigin& pack
 int RunReviewedBoundedNativePlayerHeadless(const char* path,std::string_view sha)
 {
  return RunReviewedNativePlayerImpl(path,sha,false,{},true,true,false,false,false,false,false,false,nullptr,false,true);
+}
+
+int RunReviewedBoundedNativePlayerWindow(const char* path,std::string_view sha,bool smoke)
+{
+ return RunReviewedNativePlayerImpl(path,sha,false,{},smoke,false,false,false,false,false,false,false,nullptr,false,true);
 }

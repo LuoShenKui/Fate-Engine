@@ -282,6 +282,43 @@ public:
     bool AcknowledgeOwnedBoundedFrame(std::uint32_t frame,bool adopt);
     std::optional<OwnedBoundedViewportReceipt> CommittedOwnedBoundedViewport() const {return owned_bounded_front_;}
     std::optional<std::vector<OwnedTrioResourceWitness>> InspectOwnedBoundedResources() const;
+    // Separate opaque ticket for the real variable physical 1x/no-shadow
+    // front. Ticket identity is renderer-local and issued only on actual
+    // caller frame acknowledgement. No raw texture in this window API.
+    class OwnedBoundedWindowTicket final
+    {
+    public:
+        std::uint64_t Revision()const{return revision_;}
+        std::uint32_t SourceFrame()const{return source_frame_;}
+        std::uint16_t Width()const{return width_;}
+        std::uint16_t Height()const{return height_;}
+        OwnedBoundedWindowTicket(const OwnedBoundedWindowTicket&)=delete;
+        OwnedBoundedWindowTicket& operator=(const OwnedBoundedWindowTicket&)=delete;
+    private:
+        friend class SceneRenderer;
+        OwnedBoundedWindowTicket(std::uint64_t revision,std::uint32_t source_frame,std::uint16_t width,std::uint16_t height)
+            :revision_(revision),source_frame_(source_frame),width_(width),height_(height){}
+        const std::uint64_t revision_;
+        const std::uint32_t source_frame_;
+        const std::uint16_t width_,height_;
+    };
+    using OwnedBoundedWindowTicketPtr=std::shared_ptr<const OwnedBoundedWindowTicket>;
+    struct OwnedBoundedWindowReceipt
+    {
+        std::uint64_t revision{};
+        std::uint32_t source_frame{},present_frame{};
+        std::uint16_t width{},height{};
+    };
+    // Enabling establishes ticket capability only, not an actual OS window.
+    // The caller supplies a real linear/sRGB swapchain, queues the previous
+    // committed front BEFORE the next producer, then advances one frame and
+    // calls AcknowledgeOwnedBoundedFrame. A resize needs a fresh matching front.
+    bool EnableOwnedBoundedReviewedWindowPresentation(std::string& error);
+    OwnedBoundedWindowTicketPtr CommittedOwnedBoundedWindowTicket()const{return owned_bounded_committed_window_ticket_;}
+    std::optional<OwnedBoundedWindowReceipt> SubmitOwnedBoundedCommittedWindow(const OwnedBoundedWindowTicketPtr&,
+        std::uint16_t width,std::uint16_t height,std::string& error);
+    std::optional<OwnedBoundedWindowReceipt> LastAcknowledgedOwnedBoundedWindow()const{return owned_bounded_acknowledged_window_;}
+
     // Independent dry tagged technical route. Assets remain strongly owned
     // by their loaded source; this does not mint a verified physical owner.
     struct OwnedBoundedTaggedAsset {
@@ -844,6 +881,8 @@ private:
     bgfx::ProgramHandle owned_trio_window_program_=BGFX_INVALID_HANDLE;
     OwnedTrioWindowTicketPtr owned_trio_committed_window_ticket_,owned_trio_pending_window_ticket_;
     std::optional<OwnedTrioWindowReceipt> owned_trio_pending_window_,owned_trio_acknowledged_window_;
+    OwnedBoundedWindowTicketPtr owned_bounded_committed_window_ticket_,owned_bounded_pending_window_ticket_;
+    std::optional<OwnedBoundedWindowReceipt> owned_bounded_pending_window_,owned_bounded_acknowledged_window_;
     bool owned_trio_physical_mode_=false,owned_trio_physical_poisoned_=false;
     bool owned_trio_technical_scene_mode_=false;
     NativeOwnedFidelityGradeSource::Ptr owned_trio_technical_grade_source_;

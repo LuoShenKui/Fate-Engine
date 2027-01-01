@@ -85,7 +85,7 @@ def stage_basic_door(repo,root,original,original_recipe,doc,project,interactive=
     dump(project,variant)
     return recipe,lock,raw_recipe,raw_lock,door,variant
 
-def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False,nearest_door=False,bounded_cpu=False,bounded_viewport=False,bounded_shadow_viewport=False,bounded_tagged_cpu=False,bounded_tagged_viewport=False,bounded_player=False,bounded_tagged_shadow_viewport=False,bounded_editor_roster=False):
+def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False,nearest_door=False,bounded_cpu=False,bounded_viewport=False,bounded_shadow_viewport=False,bounded_tagged_cpu=False,bounded_tagged_viewport=False,bounded_player=False,bounded_player_window=False,bounded_tagged_shadow_viewport=False,bounded_editor_roster=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -162,8 +162,9 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
                 return
             if bounded_player:
                 env=os.environ.copy()
-                for key in ("DISPLAY","WAYLAND_DISPLAY","SDL_VIDEODRIVER"):env.pop(key,None)
-                cli="--smoke-reviewed-play-bounded-headless"
+                if not bounded_player_window:
+                    for key in ("DISPLAY","WAYLAND_DISPLAY","SDL_VIDEODRIVER"):env.pop(key,None)
+                cli="--smoke-reviewed-play-bounded" if bounded_player_window else "--smoke-reviewed-play-bounded-headless"
                 def checked(args,want=None):
                     before=inventory(root)
                     result=subprocess.run([str(exe),*args],capture_output=True,text=True,timeout=150,env=env)
@@ -179,7 +180,12 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
                     bounded["additional_actors"]=peers;dump(project,bounded);review=sha(project)
                     result=checked([cli,str(project),review,"doorless"])
                     assert f"ReviewedBoundedPlayerActual count={n},directed_peer_pairs={n*(n-1)}," in result
-                    assert "production_admitted=false,render_admitted=false" in result and "ReviewedPlayerOffscreen moved_rgb_pixels=" in result
+                    assert "production_admitted=false,render_admitted=false" in result
+                    if bounded_player_window:
+                        assert "ReviewedBoundedWindowChecks stale=1,wrong_size=1,duplicate=1,resize_withheld=1,sdl_close=1" in result
+                        assert "ReviewedBoundedWindow displayed_revision=" in result and "size=640x360" in result
+                        assert "actual SDL/Vulkan window acknowledgements=" in result and "ReviewedPlayerOffscreen moved_rgb_pixels=" not in result
+                    else:assert "ReviewedPlayerOffscreen moved_rgb_pixels=" in result
                     roles={}
                     for line in result.splitlines():
                         if line.startswith("ReviewedBoundedPlayerActor id="):
@@ -190,7 +196,10 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
                         assert float(row["travel"])>=(.14 if id=="primary" else .02) and int(row["cloth_steps"])>=2*int(row["exposure"])
                 checked([cli,str(project),"0"*64,"doorless"],"reviewed Project digest mismatch")
                 checked(["--smoke-reviewed-play-headless",str(project),review,"doorless"],"Verified physical scene owner requires")
-                checked(["--reviewed-play-bounded",str(project),review,"doorless"],"Bounded live window is not admitted")
+                # The explicit live route now uses the reviewed token consumer;
+                # headless regressions must not attempt a valid OS-window launch.
+                checked(["--reviewed-play-bounded",str(project),"0"*64,"doorless"],"reviewed Project digest mismatch")
+                checked(["--reviewed-play-bounded",str(project),review,"interactive-basic-door"],"requires PROJECT REVIEWED_SHA doorless")
                 checked([cli,str(project),review,"interactive-basic-door"],"requires PROJECT REVIEWED_SHA doorless")
                 # Existing normal Project route remains fail-closed for V2.
                 checked(["--check-project",str(project)],"Fate Project: unsupported version")
@@ -557,8 +566,9 @@ if __name__=="__main__":
     player_window=argv[-1:] in (["--player-window"],["--interactive-player-window"])
     interactive_viewport=argv[-1:]==["--interactive-door-viewport"]
     interactive=nearest_door or player_package or player_causal or player_mask or interactive_viewport or argv[-1:] in (["--interactive-door-session"],["--interactive-player-window"],["--interactive-player-headless"],["--interactive-player-headless-2x"],["--interactive-player-headless-2x-static"],["--interactive-player-headless-2x-cast"],["--interactive-player-exact-classic"])
-    bounded_player=argv[-1:]==["--bounded-player-headless"]
+    bounded_player_window=argv[-1:]==["--bounded-player-window"]
+    bounded_player=bounded_player_window or argv[-1:]==["--bounded-player-headless"]
     bounded_editor_roster=argv[-1:]==["--bounded-editor-roster"]
     session_only=bounded_editor_roster or bounded_player or bounded_viewport or bounded_cpu or interactive or basic_door or player_window or player_headless or argv[-1:]==["--session-only"]
     if session_only:argv=argv[:-1]
-    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal,nearest_door=nearest_door,bounded_cpu=bounded_cpu,bounded_viewport=bounded_viewport,bounded_shadow_viewport=bounded_shadow_viewport,bounded_tagged_cpu=bounded_tagged_cpu,bounded_tagged_viewport=bounded_tagged_viewport,bounded_player=bounded_player,bounded_tagged_shadow_viewport=bounded_tagged_shadow_viewport,bounded_editor_roster=bounded_editor_roster)
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal,nearest_door=nearest_door,bounded_cpu=bounded_cpu,bounded_viewport=bounded_viewport,bounded_shadow_viewport=bounded_shadow_viewport,bounded_tagged_cpu=bounded_tagged_cpu,bounded_tagged_viewport=bounded_tagged_viewport,bounded_player=bounded_player,bounded_player_window=bounded_player_window,bounded_tagged_shadow_viewport=bounded_tagged_shadow_viewport,bounded_editor_roster=bounded_editor_roster)

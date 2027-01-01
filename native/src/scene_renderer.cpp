@@ -1879,7 +1879,7 @@ std::optional<SceneRenderer::OwnedBoundedViewportReceipt> SceneRenderer::SubmitO
         if(!caps||trio_exclusive_owner!=this||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||
             !bgfx::isValid(program_)||!width||!height||width>caps->limits.maxTextureSize||height>caps->limits.maxTextureSize||
             std::uint64_t(width)*height>1280ULL*800||viewport_samples_!=1U||runtime_supersample_||
-            owned_trio_supersample_mode_||owned_trio_window_enabled_||owned_trio_static_shadow_mode_!=shadows||owned_trio_cast_mode_!=shadows||
+            owned_trio_supersample_mode_||(owned_trio_window_enabled_&&shadows)||owned_trio_static_shadow_mode_!=shadows||owned_trio_cast_mode_!=shadows||
             scene_shadow_active_||actor_shadow_active_||peer_shadow_active_||owned_dynamic_shadow_layout_||
             motion_smear_||ribbon_size_||camera_.stereo||!camera_.follow||plain_character_presentation_||!anime_enabled_||
             !doors_.empty()||!grade||profile_!=&grade->Source()->Profile().ramp||
@@ -1991,7 +1991,15 @@ std::optional<SceneRenderer::OwnedBoundedViewportReceipt> SceneRenderer::SubmitO
         }
         // All allocations and strict actor checks done before queue; the
         // previous committed color is never a target of this submission.
+        OwnedBoundedWindowTicketPtr candidate_ticket;
+        if(owned_trio_window_enabled_){
+            if(shadows||owned_trio_reviewed_binding_->BoundPolicy()!=NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xNoShadows)
+                return reject("Bounded window requires exact reviewed 1x/no-shadow owner.");
+            candidate_ticket=OwnedBoundedWindowTicketPtr(new OwnedBoundedWindowTicket(
+                receipt.revision,receipt.frame,width,height));
+        }
         owned_bounded_pending_=std::move(receipt);
+        owned_bounded_pending_window_ticket_=std::move(candidate_ticket);
         owned_trio_queued_=true;eye_overlay_submission_failed_=false;
         if(shadows){
             bgfx::setViewOrder(0,shadow_order.count,shadow_order.ids.data());
@@ -2104,9 +2112,10 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
         // completion is independent of candidate approval or failure.
         bgfx::resetView(fate::npr::viewport_resolve);
         if(!owned_trio_queued_)bgfx::setViewOrder(0,fate::npr::native_view_limit,nullptr);
-        owned_trio_acknowledged_window_=owned_trio_pending_window_;
+        if(owned_bounded_count_)owned_bounded_acknowledged_window_=owned_bounded_pending_window_;
+        else owned_trio_acknowledged_window_=owned_trio_pending_window_;
     }
-    owned_trio_pending_window_.reset();owned_trio_window_queued_=false;
+    owned_trio_pending_window_.reset();owned_bounded_pending_window_.reset();owned_trio_window_queued_=false;
     if(adopt&&!owned_trio_failed_&&!owned_trio_physical_poisoned_&&owned_trio_pending_receipt_&&
         (!owned_trio_window_enabled_||owned_trio_pending_window_ticket_))
     {
@@ -2119,11 +2128,13 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
         if(owned_dynamic_shadow_pending_)owned_dynamic_shadow_cached_=std::move(owned_dynamic_shadow_pending_);
         for(unsigned i=0;i<3;++i)if(owned_caster_pending_[i])owned_caster_cached_[i]=owned_caster_pending_[i];
     }
-    if(adopt&&owned_bounded_count_&&!owned_trio_failed_&&!owned_trio_physical_poisoned_&&owned_bounded_pending_){
+    if(adopt&&owned_bounded_count_&&!owned_trio_failed_&&!owned_trio_physical_poisoned_&&owned_bounded_pending_&&
+        (!owned_trio_window_enabled_||owned_bounded_pending_window_ticket_)){
         owned_trio_front_=owned_trio_pending_index_;
         // Vector receipt ownership moves; acknowledgement cannot allocate.
         owned_bounded_front_=std::move(owned_bounded_pending_);
         owned_trio_revision_=owned_bounded_front_->revision;
+        if(owned_trio_window_enabled_)owned_bounded_committed_window_ticket_=owned_bounded_pending_window_ticket_;
         if(owned_bounded_shadow_mode_){
             if(owned_trio_static_shadow_pending_direction_)scene_shadow_cached_direction_=owned_trio_static_shadow_pending_direction_;
             for(unsigned i=0;i<owned_bounded_count_;++i)if(owned_caster_pending_[i])owned_caster_cached_[i]=owned_caster_pending_[i];
@@ -2143,7 +2154,7 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
     }
     owned_tagged_physical_pending_.reset();
     owned_tagged_pending_.reset();
-    owned_bounded_pending_.reset();owned_bounded_physical_prepared_.reset();
+    owned_bounded_pending_.reset();owned_bounded_pending_window_ticket_.reset();owned_bounded_physical_prepared_.reset();
     owned_trio_pending_receipt_.reset();owned_trio_physical_prepared_.reset();owned_trio_technical_prepared_.reset();
     owned_trio_technical_grade_prepared_.reset();
     owned_trio_reviewed_prepared_.reset();

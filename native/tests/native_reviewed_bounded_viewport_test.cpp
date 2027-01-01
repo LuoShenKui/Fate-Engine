@@ -150,11 +150,21 @@ void Test(const char* path,const char* sha,unsigned count)
  session=open(foreign_owner);const auto foreign=Tick(*session);session.reset();
  Need(reopened->verified_owner==owner&&reopened->actors->owners!=first->actors->owners&&foreign->verified_owner!=owner,"actual same source reopened and foreign actor epoch");
  Captured base,held,later,camera_moved,resized;
+ // Opaque ticket retained beyond its source renderer to prove a same-source
+ // new renderer cannot accept it, independent of matching revision/size.
+ SceneRenderer::OwnedBoundedWindowTicketPtr foreign_ticket;
  {
   SceneRenderer renderer;const auto frame=bgfx::frame();
   Need(!renderer.InitializeOwnedTrioReviewedInspectionViewport(first,B::Policy::BoundedCpuGradeOnly1xNoShadows,frame,error),"old trio API refuses new bounded policy even three actors");
   Need(renderer.InitializeOwnedBoundedReviewedInspectionViewport(first,frame,error),"actual independent resident bounded renderer");
   Harness h{renderer,frame};
+  Need(!renderer.EnableOwnedTrioReviewedWindowPresentation(error)&&
+       renderer.EnableOwnedBoundedReviewedWindowPresentation(error)&&
+       !renderer.EnableOwnedBoundedReviewedWindowPresentation(error)&&
+       !renderer.CommittedOwnedBoundedWindowTicket()&&!renderer.LastAcknowledgedOwnedBoundedWindow()&&
+       !renderer.CommittedOwnedTrioWindowTicket()&&
+       !renderer.SubmitOwnedBoundedCommittedWindow({},W,H,error),
+       "actual fresh bounded window ticket capability, no window/front or legacy ticket");
   Need(!renderer.InspectOwnedTrioResources()&&!renderer.CommittedOwnedTrioViewport(),"bounded cannot expose old fixed trio receipts");
   const auto resources=renderer.InspectOwnedBoundedResources();Need(resources&&resources->size()==count,"actual exact resident GPU count");
   auto ids=std::vector<std::string>{"primary"};for(const auto& row:first->actors->owners->actors)if(row.id!="primary")ids.push_back(row.id);
@@ -175,21 +185,58 @@ void Test(const char* path,const char* sha,unsigned count)
         !renderer.SceneShadowsActive()&&!renderer.ActorShadowActive()&&renderer.StaticShadowBuildCount()==0&&renderer.ActorShadowBuildCount()==0&&renderer.PeerShadowBuildCount()==0,
         "actual bounded 1x logical target, no shadow execution");
    const auto front=renderer.CommittedOwnedBoundedViewport();
+   const auto prior_ticket=renderer.CommittedOwnedBoundedWindowTicket();
    Need(!renderer.AcknowledgeOwnedBoundedFrame(h.frame+2U,true)&&!renderer.AcknowledgeOwnedTrioFrame(h.frame+1U,true)&&
-        SameFront(front,renderer.CommittedOwnedBoundedViewport()),"wrong and old-mode ack cannot adopt pending bounded frame");
+        SameFront(front,renderer.CommittedOwnedBoundedViewport())&&
+        renderer.CommittedOwnedBoundedWindowTicket()==prior_ticket&&
+        !renderer.SubmitOwnedBoundedCommittedWindow(prior_ticket,w,height,error)&&
+        !renderer.SubmitOwnedTrioCommittedWindow({},w,height,error),
+        "wrong and old-mode ack cannot adopt pending bounded frame or queue pending window source");
    const auto pixels=h.Copy(r->color,w,height,adopt);
-   if(adopt){const auto actual=renderer.CommittedOwnedBoundedViewport();Need(actual&&actual->reviewed_inspection==r->reviewed_inspection&&actual->physical==r->physical&&actual->revision==r->revision,"actual committed exact complete bound scene");}
-   else Need(SameFront(front,renderer.CommittedOwnedBoundedViewport()),"actual aborted candidate preserves prior exact front");
+   const auto accepted_ticket=renderer.CommittedOwnedBoundedWindowTicket();
+   if(adopt){const auto actual=renderer.CommittedOwnedBoundedViewport();Need(actual&&actual->reviewed_inspection==r->reviewed_inspection&&actual->physical==r->physical&&actual->revision==r->revision&&
+       accepted_ticket&&accepted_ticket!=prior_ticket&&accepted_ticket->Revision()==r->revision&&
+       accepted_ticket->SourceFrame()==r->frame&&accepted_ticket->Width()==w&&accepted_ticket->Height()==height,
+       "actual committed exact complete bound scene and newly issued opaque ticket");
+       Need(!renderer.SubmitOwnedBoundedCommittedWindow(prior_ticket,w,height,error)&&
+            !renderer.SubmitOwnedBoundedCommittedWindow(accepted_ticket,0,height,error)&&
+            !renderer.SubmitOwnedBoundedCommittedWindow(accepted_ticket,w+1,height,error),
+            "actual stale/null or mismatched ticket dimensions refused");
+       // Correct current ticket + exact committed dimensions must still
+       // refuse the actual offscreen backend's absent/mismatched backbuffer.
+       const auto* stats=bgfx::getStats();
+       Need(!stats||stats->width!=w||stats->height!=height,
+            "actual offscreen backbuffer absent or mismatched to current logical front");
+       Need(!renderer.SubmitOwnedBoundedCommittedWindow(accepted_ticket,w,height,error)&&
+            renderer.CommittedOwnedBoundedWindowTicket()==accepted_ticket&&
+            SameFront(actual,renderer.CommittedOwnedBoundedViewport())&&
+            !renderer.LastAcknowledgedOwnedBoundedWindow(),
+            "actual exact current ticket refused by offscreen backbuffer guard");
+       h.Advance(false);
+       Need(renderer.CommittedOwnedBoundedWindowTicket()==accepted_ticket&&
+            SameFront(actual,renderer.CommittedOwnedBoundedViewport())&&
+            !renderer.LastAcknowledgedOwnedBoundedWindow(),
+            "actual idle ack after refused offscreen presentation leaves no window receipt");}
+   else Need(SameFront(front,renderer.CommittedOwnedBoundedViewport())&&accepted_ticket==prior_ticket,
+             "actual aborted candidate preserves prior exact front and ticket");
+   Need(!renderer.LastAcknowledgedOwnedBoundedWindow()&&!renderer.LastAcknowledgedOwnedTrioWindow(),
+        "offscreen operation cannot report a native presentation");
    return Captured{pixels,r->reviewed_inspection,observation,w,height};
   };
   base=render(first,camera,W,H,true);
+  foreign_ticket=renderer.CommittedOwnedBoundedWindowTicket();
   held=render(hold,camera,W,H,true);
   later=render(moved,camera,W,H,true);Need(Changes(base.pixels,later.pixels)>=16,"actual moved same-camera scene RGB");
   camera_moved=render(moved,shifted,W,H,true);Need(Changes(later.pixels,camera_moved.pixels)>=16,"actual independent moved-camera same-pose same-size RGB");
   const auto front=renderer.CommittedOwnedBoundedViewport();Need(front.has_value(),"actual complete prior front");
+  const auto previous_ticket=renderer.CommittedOwnedBoundedWindowTicket();
+  Need(previous_ticket&&!renderer.SubmitOwnedBoundedCommittedWindow(previous_ticket,RW,RH,error),
+       "actual resize cannot present old differently sized front");
+
   Need(renderer.PublishOwnedBoundedReviewedInspectionScene(moved,C::Base,{},error)&&!renderer.SubmitOwnedBoundedViewport(0,RH,error),"invalid bounded resize rejects without adoption");
   h.Advance(false);
-  Need(SameFront(front,renderer.CommittedOwnedBoundedViewport())&&h.Copy(front->color,W,H,false)==camera_moved.pixels,"actual invalid resize preserves prior front pixels");
+  Need(SameFront(front,renderer.CommittedOwnedBoundedViewport())&&renderer.CommittedOwnedBoundedWindowTicket()==previous_ticket&&
+       h.Copy(front->color,W,H,false)==camera_moved.pixels,"actual invalid resize preserves prior front pixels and ticket");
   const auto aborted=render(moved,shifted,RW,RH,false);
   Need(SameFront(front,renderer.CommittedOwnedBoundedViewport())&&h.Copy(front->color,W,H,false)==camera_moved.pixels,"actual resized abort preserves original exact pixels");
   resized=render(moved,shifted,RW,RH,true);
@@ -204,7 +251,11 @@ void Test(const char* path,const char* sha,unsigned count)
    h.Advance(false);Need(SameFront(current,renderer.CommittedOwnedBoundedViewport())&&h.Copy(current->color,RW,RH,false)==resized.pixels,"actual refusal preserves last complete image");
   };
   refuse(first);refuse(reopened);refuse(foreign);
-  Need(!renderer.CommittedOwnedTrioViewport(),"old fixed receipt remains unavailable");
+  Need(!renderer.CommittedOwnedTrioViewport()&&!renderer.CommittedOwnedTrioWindowTicket(),"old fixed receipt remains unavailable");
+  const auto resized_ticket=renderer.CommittedOwnedBoundedWindowTicket();
+  Need(resized_ticket&&resized_ticket->Width()==RW&&resized_ticket->Height()==RH,
+       "actual resized adopted ticket retains exact dimensions");
+
  }
  // Exclusive owned renderer retired before independent actual legacy
  // controls; no simultaneous geometry owners or modified source model.
@@ -212,11 +263,22 @@ void Test(const char* path,const char* sha,unsigned count)
  // Reopen same source/new session epoch in a genuinely fresh renderer.
  {
   SceneRenderer renderer;const auto frame=bgfx::frame();
-  Need(renderer.InitializeOwnedBoundedReviewedInspectionViewport(reopened,frame,error),"fresh actual bounded session renderer");
+  Need(renderer.InitializeOwnedBoundedReviewedInspectionViewport(reopened,frame,error)&&
+       renderer.EnableOwnedBoundedReviewedWindowPresentation(error),"fresh actual bounded session renderer and ticket source");
   Harness h{renderer,frame};renderer.SetCamera(camera);
   Need(renderer.PublishOwnedBoundedReviewedInspectionScene(reopened,C::Base,{},error),"actual cold bounded frame");
   const auto r=renderer.SubmitOwnedBoundedViewport(W,H,error);Need(r.has_value(),"actual cold candidate");
   CheckPhysical(*r,reopened,count);Need(h.Copy(r->color,W,H,true)==base.pixels,"same exact source cold scene raster");
+  const auto ticket=renderer.CommittedOwnedBoundedWindowTicket();
+  Need(ticket&&foreign_ticket&&ticket!=foreign_ticket&&ticket->Revision()==foreign_ticket->Revision()&&
+       ticket->Width()==foreign_ticket->Width()&&ticket->Height()==foreign_ticket->Height()&&
+       !renderer.SubmitOwnedBoundedCommittedWindow(foreign_ticket,W,H,error)&&
+       !renderer.SubmitOwnedBoundedCommittedWindow(ticket,RW,RH,error)&&
+       !renderer.LastAcknowledgedOwnedBoundedWindow()&&
+       renderer.CommittedOwnedBoundedWindowTicket()==ticket,
+       "actual independent renderer rejects foreign and wrong-size presentation without changing front");
+  std::cout<<"BoundedWindowTicket count="<<count<<",revision="<<ticket->Revision()
+      <<",source_frame="<<ticket->SourceFrame()<<" | actual offscreen ticket lifecycle only; no window presentation\n";
  }
  std::cout<<"BoundedGpuActual count="<<count<<",physical_directed_pairs="<<count*(count-1)<<" | unsigned partial 1x, no shadows/full Fidelity/window admission\n";
 }
