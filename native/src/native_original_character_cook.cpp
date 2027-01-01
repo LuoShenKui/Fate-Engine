@@ -597,17 +597,25 @@ static std::optional<std::filesystem::path> CookOriginalCharacterProjectMode(
         mats.at("Fate_Original_Pleated_Skirt")["semantic"]="Cloth";
         mats.at("Fate_Original_Pleated_Skirt")["region"]="Artist.DarkFabric";
         mats.at("Fate_Original_Pleated_Skirt")["garment_contact"]=physical.at("materials").at("Fate_Original_Pleated_Skirt").at("garment_contact");
-        // Use a separate unique profile directory; keep source face-field bytes
-        // from the exact author loader closure, not an arbitrary sibling file.
+        // Relocate only the two external PNG resources actually consumed by
+        // the character material loader, from its exact captured author closure.
+        // Keep the historical face resource naming and default output unchanged.
         const fs::path cooked_material="cooked-character/material.json";
         std::map<fs::path,std::string> new_files;
-        for(auto& [slot,m]:mats.items())if(m.contains("face_field"))
+        for(auto& [slot,m]:mats.items())
         {
-            auto& field=m["face_field"];const auto rel=Relative(field.at("png"));
-            const auto& bytes=author.Read(source_mpath.parent_path()/rel);
-            Require(Digest(bytes)==field.at("sha256").get<std::string>(),"Source face-field digest changed");
-            const auto name="face-"+Digest(bytes)+".png";field["png"]=name;
-            new_files[cooked_material.parent_path()/name]=bytes;
+            const auto relocate_png=[&](const char* key,const char* stem,const char* mismatch){
+                if(!m.contains(key))return;
+                auto& field=m[key];const auto rel=Relative(field.at("png"));
+                const auto& bytes=author.Read(source_mpath.parent_path()/rel);
+                const auto digest=Digest(bytes);
+                Require(digest==field.at("sha256").get<std::string>(),mismatch);
+                const auto name=std::string(stem)+digest+".png";
+                field["png"]=name;
+                new_files[cooked_material.parent_path()/name]=bytes;
+            };
+            relocate_png("face_field","face-","Source face-field digest changed");
+            relocate_png("internal_ink_distance","ink-","Source surface ink digest changed");
         }
         auto physical_text=material.dump(2)+"\n";
         manifest["asset"]["id"]="fate.character.original.cooked."+baked->cooked_sha256.substr(0,16);

@@ -23,6 +23,73 @@ def run(*cmd,expect_fail=False):
     return p.stdout
 
 
+
+def verify_ink_cook(exe,source,template,baseline,d):
+    # Existing pinned synthetic six-vertex DCC technical fixture only.
+    # Both actual original hair materials are textured opaque Hair, with
+    # signed UV0 bounded to [0,1]. This is not production pigment/art.
+    from native_surface_ink_project_test import png
+    import copy
+    clone=d/"ink-source";shutil.copytree(source,clone)
+    actor=clone/"dcc-source.project.json";project=json.loads(actor.read_text())
+    link=project["character"]["material_profile"]
+    material=clone/link["path"];profile=json.loads(material.read_text())
+    field=png(64,0,b"".join(bytes([0])+bytes(min(255,abs(x-31)*8) for x in range(64))for _ in range(64)))
+    digest=hashlib.sha256(field).hexdigest()
+    parameters={"sha256":digest,"resolution":64,"max_distance_texels":32,"half_width_texels":2,
+                "strength":.65,"tint_linear_rgb":[.37,.4,.49]}
+    slots=("Fate_Hair_Base","Fate_Hair_Cap_Painted")
+    files=[]
+    for i,slot in enumerate(slots):
+        assert profile["materials"][slot]["semantic"]=="Hair"
+        assert "internal_ink_distance" not in profile["materials"][slot]
+        name=f"independent-ink-{i}/mask.png";path=material.parent/name
+        path.parent.mkdir();path.write_bytes(field);files.append(path)
+        profile["materials"][slot]["internal_ink_distance"]={"png":name,**parameters}
+    material.write_text(json.dumps(profile,indent=2)+"\n");link["sha256"]=sha(material)
+    actor.write_text(json.dumps(project,indent=2)+"\n")
+    inputs={p:sha(p)for p in clone.rglob("*")if p.is_file()}
+    out=d/"ink-cooked"
+    print(run(exe,actor,template/"physical-template.project.json",out).strip())
+    result=json.loads((out/"cooked.project.json").read_text())["character"]
+    cooked_profile=out/result["material_profile"]["path"]
+    assert sha(cooked_profile)==result["material_profile"]["sha256"]
+    cooked_material=json.loads(cooked_profile.read_text())
+    name="ink-"+digest+".png"
+    for slot in slots:
+        expected=copy.deepcopy(profile["materials"][slot]["internal_ink_distance"]);expected["png"]=name
+        assert cooked_material["materials"][slot]["internal_ink_distance"]==expected
+    assert (cooked_profile.parent/name).read_bytes()==field
+    assert [p.name for p in cooked_profile.parent.glob("ink-*.png")]==[name]
+    assert not any((cooked_profile.parent/f"independent-ink-{i}").exists()for i in range(2))
+    # Ink is a signed external profile resource, not a GLB geometry change.
+    old=json.loads((baseline/"cooked.project.json").read_text())["character"]
+    old_profile=baseline/old["material_profile"]["path"]
+    expected_material=json.loads(old_profile.read_text())
+    for slot in slots:expected_material["materials"][slot]["internal_ink_distance"]={"png":name,**parameters}
+    assert cooked_material==expected_material
+    def runtime(root,a):
+        manifest=root/a["asset_manifest"];link=json.loads(manifest.read_text())["runtime"]
+        path=manifest.parent/link["entry"];assert sha(path)==link["sha256"];return path
+    assert runtime(baseline,old).read_bytes()==runtime(out,result).read_bytes()
+    face=cooked_material["materials"]["Fate_Head_Skin"]["face_field"]
+    assert sha(cooked_profile.parent/face["png"])==face["sha256"]
+    relocated=d/"ink-relocated";shutil.copytree(out,relocated)
+    print(run(exe,"--verify-relocated",relocated/"cooked.project.json").strip())
+    assert (relocated/cooked_profile.relative_to(out)).read_bytes()==cooked_profile.read_bytes()
+    assert (relocated/cooked_profile.parent.relative_to(out)/name).read_bytes()==field
+    assert all(sha(p)==h for p,h in inputs.items())
+    # Source profile stays signed to the original bytes. A changed resource
+    # must be rejected by the actual editable source loader, not published.
+    files[1].write_bytes(field[:-1]+bytes([field[-1]^1]))
+    bad=d/"ink-tampered-cooked"
+    rejected=subprocess.run([str(exe),str(actor),str(template/"physical-template.project.json"),str(bad)],capture_output=True,text=True)
+    assert rejected.returncode!=0 and "Surface ink image checksum mismatch" in rejected.stderr
+    assert not bad.exists()and not Path(str(bad)+".fate-cook-pending").exists()
+    assert all(sha(p)==h for p,h in inputs.items()if p!=files[1])
+    print("Original synthetic signed ink Cook/relocation: two owners, one exact content-addressed resource, unchanged GLB and face field; tamper refused.")
+
+
 def main(blender,b25,n130,exe,workflow_cli=None,face_cli=None,combined_cli=None,move_cli=None,full_head_probe=None):
     b25,n130=Path(b25).resolve(),Path(n130).resolve()
     with tempfile.TemporaryDirectory() as folder:
@@ -56,6 +123,7 @@ def main(blender,b25,n130,exe,workflow_cli=None,face_cli=None,combined_cli=None,
         relocated=d/"source-hidden-copy"
         shutil.copytree(cooked,relocated)
         print(run(exe,"--verify-relocated",relocated/"cooked.project.json").strip())
+        verify_ink_cook(exe,source,template,cooked,d)
         if workflow_cli:
             print(run(sys.executable,"-B",TEST/"native_artist_head_workflow_test.py",blender,
                 d/"painted/fate-original-body-v01.blend",d/"head-fixture/source.blend",
