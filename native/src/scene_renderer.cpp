@@ -1197,8 +1197,18 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
     const bool tagged_scope=tagged&&!owned_trio_physical_mode_&&!OwnsCompleteScene()&&!owned_trio_technical_grade_source_&&
         !owned_trio_static_shadow_mode_&&!owned_trio_cast_mode_&&!scene_shadow_style_&&
         character_face_layers_enabled_&&character_transparency_enabled_;
-    if(!dimensions.valid||(doubled&&((tagged?!tagged_scope:
-        (!owned_trio_technical_grade_prepared_||!owned_trio_technical_grade_prepared_->Source()->Technical2xActorCastCompatible()))||
+    // This distinct reviewed partial policy retains the actual signed source's
+    // 2x request but explicitly omits shadow modes. It is not a technical
+    // geometry owner, dry tagged route, or signed full Fidelity admission.
+    const bool reviewed_supersample_scope=owned_trio_reviewed_binding_&&owned_trio_reviewed_prepared_&&
+        owned_trio_reviewed_binding_->BoundPolicy()==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xNoShadows&&
+        owned_trio_physical_mode_&&!owned_trio_technical_scene_mode_&&!owned_trio_technical_grade_source_&&
+        !owned_trio_static_shadow_mode_&&!owned_trio_cast_mode_&&!scene_shadow_style_&&!owned_trio_window_enabled_&&
+        !owned_trio_reviewed_binding_->Omitted().runtime_supersample&&!owned_trio_reviewed_binding_->Omitted().msaa&&
+        owned_trio_reviewed_prepared_->Grade()->Source()->Technical2xNoShadowCompatible();
+    const bool technical_supersample_scope=owned_trio_technical_grade_prepared_&&
+        owned_trio_technical_grade_prepared_->Source()->Technical2xActorCastCompatible();
+    if(!dimensions.valid||(doubled&&((tagged?!tagged_scope:!(technical_supersample_scope||reviewed_supersample_scope))||
         !anime_enabled_||!fate::npr::BuildOwnedTrioSupersamplePassOrder(caps->limits.maxViews).valid)))
         return reject("Owned strict 2x unsupported dimensions/profile; no 1x fallback.");
     const auto raster_width=dimensions.width,raster_height=dimensions.height;

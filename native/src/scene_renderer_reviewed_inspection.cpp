@@ -15,6 +15,12 @@ bool SceneRenderer::InitializeOwnedTrioReviewedInspectionViewport(
         if(!InitializeOwnedTrioPhysicalViewport(snapshot->verified_owner->Geometry(),completed_frame)){
             error="Reviewed inspection actual geometry initialization failed.";return false;
         }
+        const bool supersample=policy==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xNoShadows;
+        if(supersample&&(!bgfx::isValid(scene_resolve_program_)||!bgfx::isValid(scene_resolve_sampler_)||
+            !bgfx::isValid(scene_resolve_size_))){
+            owned_trio_physical_poisoned_=true;error="Reviewed interactive 2x resolve resources unavailable.";return false;
+        }
+        owned_trio_supersample_mode_=supersample;
         owned_trio_reviewed_binding_=std::move(binding);
         if(!snapshot->world->doors.empty()&&!EnsureBoxMesh()){
             owned_trio_physical_poisoned_=true;error="Reviewed inspection actual Door mesh unavailable.";return false;

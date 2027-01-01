@@ -1,4 +1,4 @@
 #pragma once
 #include <string_view>
 // Optional actual native Player diagnostic entry, not product admission.
-int RunReviewedNativePlayer(const char*,std::string_view,bool,std::string_view,bool,bool headless=false);
+int RunReviewedNativePlayer(const char*,std::string_view,bool,std::string_view,bool,bool headless=false,bool supersample=false);

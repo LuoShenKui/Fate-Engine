@@ -11,7 +11,8 @@ bool Digest(std::string_view s){return s.size()==64&&std::ranges::all_of(s,[](ch
 std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(const NativeCpuScenePresentation& scene,Policy policy,std::string& error)
 {
     const auto fail=[&](std::string why)->std::optional<std::vector<DoorPose>>{error=std::move(why);return {};};
-    const bool dynamic=policy==Policy::InteractiveBasicDoorGradeOnly1xNoShadows;
+    const bool dynamic=policy==Policy::InteractiveBasicDoorGradeOnly1xNoShadows||
+        policy==Policy::InteractiveBasicDoorGradeOnly2xNoShadows;
     if((!dynamic&&policy!=Policy::GradeOnly1xNoShadows)||scene.interactive_basic_door!=dynamic||
         (!dynamic&&scene.player_door)||!scene.tick||!scene.verified_owner||scene.technical_owner||!scene.actors||!scene.world||
         scene.actors->tick!=scene.tick||!scene.actors->owners)return fail("Requires complete verified scene, not a technical or actor-only source.");
@@ -96,14 +97,19 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
     std::shared_ptr<const NativeCpuScenePresentation> scene,Policy policy,std::string& error)
 {
     try{
-        if((policy!=Policy::GradeOnly1xNoShadows&&policy!=Policy::InteractiveBasicDoorGradeOnly1xNoShadows)||!scene){error="Explicit reviewed inspection policy and scene required.";return {};}
+        const bool supersample=policy==Policy::InteractiveBasicDoorGradeOnly2xNoShadows;
+        if((policy!=Policy::GradeOnly1xNoShadows&&policy!=Policy::InteractiveBasicDoorGradeOnly1xNoShadows&&!supersample)||!scene){
+            error="Explicit reviewed inspection policy and scene required.";return {};}
         if(!Validate(*scene,policy,error))return {};
         const auto& original=scene->verified_owner->SelectedFidelity();
         if(!Digest(original.signed_preset_sha256)||!Digest(original.signed_ramp_sha256)){
             error="Verified selected Fidelity identity absent.";return {};
         }
+        if(supersample&&(!original.runtime_supersample||original.viewport_samples!=1)){
+            error="Reviewed interactive 2x requires original signed runtime supersample and single sample.";return {};
+        }
         Omission omitted;omitted.selected_id=original.id;omitted.preset_sha256=original.signed_preset_sha256;omitted.ramp_sha256=original.signed_ramp_sha256;
-        omitted.runtime_supersample=original.runtime_supersample;omitted.msaa=original.viewport_samples!=1;
+        omitted.runtime_supersample=original.runtime_supersample&&!supersample;omitted.msaa=original.viewport_samples!=1;
         const auto record=[&](std::string id,const NativeSceneShadowStyle& s){
             if(s.strength>0.F){omitted.static_shadows=true;omitted.shadow_channels.push_back(id);}
             if(s.actor_cast){omitted.actor_cast=true;omitted.actor_cast_channels.push_back(std::move(id));}
@@ -114,13 +120,14 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
         // Preserve effective actor key BEFORE removing scene shadow state;
         // otherwise the old fallback from IndependentActorKeyLight changes.
         diagnostic.actor_key_light=original.IndependentActorKeyLight();
-        diagnostic.id="reviewed-inspection-grade-only";diagnostic.label="Unsigned reviewed-source inspection";
+        diagnostic.id=supersample?"reviewed-inspection-grade-only-2x":"reviewed-inspection-grade-only";
+        diagnostic.label="Unsigned reviewed-source inspection";
         diagnostic.signed_preset_sha256.clear();diagnostic.signed_ramp_sha256.clear();
-        diagnostic.viewport_samples=1;diagnostic.runtime_supersample=false;
+        diagnostic.viewport_samples=1;diagnostic.runtime_supersample=supersample;
         diagnostic.scene_shadows.reset();diagnostic.scene_shadow_override.reset();
         for(auto& mood:diagnostic.scene_moods){mood.shadows.strength=0.F;mood.shadows.actor_cast=false;}
         auto grade=NativeOwnedFidelityGradeSource::Copy(diagnostic,error);
-        if(!grade||!grade->Technical1xNoShadowCompatible()){error="Unsupported unsigned inspection grade.";return {};}
+        if(!grade||(supersample?!grade->Technical2xNoShadowCompatible():!grade->Technical1xNoShadowCompatible())){error="Unsupported unsigned inspection grade.";return {};}
         error.clear();return Ptr(new NativeReviewedInspectionBinding(std::move(scene),std::move(grade),std::move(omitted),policy));
     }catch(const std::exception& e){error=e.what();return {};}
 }

@@ -63,6 +63,102 @@ std::vector<SceneRenderer::TrioPixel> CommittedOffscreenReadback(SceneRenderer& 
     <<",nonuniform_pixels="<<n<<'\n';
  return pixels;
 }
+// The high-resolution witness is borrowed only until the actual queue
+// frame. Own independent copies before ack, never retain a raw raster handle.
+struct Paired2xReadback
+{
+ bgfx::TextureHandle low=BGFX_INVALID_HANDLE,high=BGFX_INVALID_HANDLE;
+ unsigned width{},height{};std::uint64_t revision{};std::uint32_t source_frame{};std::uint16_t logical_color{};
+ ~Paired2xReadback(){
+  if(bgfx::isValid(low))bgfx::destroy(low);
+  if(bgfx::isValid(high))bgfx::destroy(high);
+  if(bgfx::isValid(low)||bgfx::isValid(high))bgfx::resetView(fate::npr::viewport_resolve);
+ }
+ void Queue(SceneRenderer& renderer,const SceneRenderer::OwnedTrioViewportReceipt& r)
+ {
+  const auto raw=renderer.InspectPendingOwnedTrioRaster();
+  const auto front=renderer.CommittedOwnedTrioViewport();
+  using Role=SceneRenderer::OwnedTrioAttachmentRole;
+  Need(raw&&r.technical_supersample_active&&!r.technical_supersample_tagged_diagnostic&&
+   r.reviewed_inspection&&r.reviewed_binding&&!r.technical_scene&&!r.technical_grade&&
+   !r.technical_static_shadow_active&&!r.technical_actor_cast_active&&
+   r.raster_width==2*r.width&&r.raster_height==2*r.height&&raw->width==r.raster_width&&
+   raw->height==r.raster_height&&raw->frame==r.frame&&raw->color.idx!=r.color.idx&&raw->count<=raw->attachments.size(),
+   "actual reviewed physical 2x pending raster and logical receipt");
+  std::array<bool,10> roles{};std::vector<std::uint16_t> fbs,tex;
+  for(unsigned i=0;i<raw->count;++i){
+   const auto& a=raw->attachments[i];const auto role=static_cast<unsigned>(a.role);
+   const bgfx::FrameBufferHandle fb{a.framebuffer};
+   Need(role<roles.size()&&!roles[role]&&bgfx::isValid(fb),"actual unique 2x attachment role");
+   roles[role]=true;
+   const auto c=bgfx::getTexture(fb,0),d=bgfx::getTexture(fb,1);
+   Need(bgfx::isValid(c)&&bgfx::isValid(d)&&c.idx==a.color&&d.idx==a.depth&&c.idx!=d.idx&&
+    std::ranges::find(fbs,a.framebuffer)==fbs.end()&&std::ranges::find(tex,a.color)==tex.end()&&
+    std::ranges::find(tex,a.depth)==tex.end()&&a.samples==1&&a.color_format==bgfx::TextureFormat::RGBA8,
+    "actual distinct single-sample RGBA8 and depth attachments");
+   fbs.push_back(a.framebuffer);tex.push_back(a.color);tex.push_back(a.depth);
+   if(a.role==Role::Raster)Need(a.width==raw->width&&a.height==raw->height&&a.color==raw->color.idx&&
+       (a.depth_format==bgfx::TextureFormat::D32FS8||a.depth_format==bgfx::TextureFormat::D24S8),"actual 2x raster stencil");
+   else {
+    Need(a.depth_format==bgfx::TextureFormat::D32F,"actual nonstencil auxiliary attachment");
+    if(a.role==Role::Front)Need(front&&a.width==front->width&&a.height==front->height&&a.color==front->color.idx,"actual separate retained prior logical front");
+    else if(a.role==Role::LogicalScratch)Need(a.width==r.width&&a.height==r.height&&a.color==r.color.idx,"actual independent logical resolve target");
+    else Need(role>=static_cast<unsigned>(Role::Hard0)&&role<=static_cast<unsigned>(Role::Hard2)&&
+        a.width==raw->width&&a.height==raw->height,"actual optional depth attachment size; no shadow roles");
+   }
+  }
+  Need(roles[0]==bool(front)&&roles[1]&&roles[2]&&roles[3]==roles[4]&&roles[4]==roles[5]&&
+     !roles[6]&&!roles[7]&&!roles[8]&&!roles[9],"actual raster/logical/front attachment inventory, no shadow role");
+  const auto flags=BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK;
+  width=r.width;height=r.height;revision=r.revision;source_frame=r.frame;logical_color=r.color.idx;
+  low=bgfx::createTexture2D(width,height,false,1,bgfx::TextureFormat::RGBA8,flags);
+  high=bgfx::createTexture2D(raw->width,raw->height,false,1,bgfx::TextureFormat::RGBA8,flags);
+  Need(bgfx::isValid(low)&&bgfx::isValid(high)&&low.idx!=high.idx&&
+    std::ranges::find(tex,low.idx)==tex.end()&&std::ranges::find(tex,high.idx)==tex.end(),"actual separate readback copies");
+  // Owned pass schedule places view4 after the actual internal 2x resolve.
+  bgfx::blit(fate::npr::viewport_resolve,{.handle=low},{.handle=r.color});
+  bgfx::blit(fate::npr::viewport_resolve,{.handle=high},{.handle=raw->color});
+ }
+ std::vector<SceneRenderer::TrioPixel> Finish(SceneRenderer& renderer,std::uint32_t& frame,const Scene& scene)
+ {
+  const auto committed=renderer.CommittedOwnedTrioViewport();
+  Need(committed&&committed->revision==revision&&committed->frame==source_frame&&frame==source_frame&&
+     committed->color.idx==logical_color&&committed->width==width&&committed->height==height&&
+     committed->reviewed_inspection->Scene()==scene&&!renderer.InspectPendingOwnedTrioRaster(),
+     "actual paired copies became the same acknowledged scene; no borrowed raw raster after ack");
+  std::vector<SceneRenderer::TrioPixel> logical(std::size_t(width)*height),raw(std::size_t(2*width)*(2*height));
+  const auto l=bgfx::read({.handle=low},logical.data()),h=bgfx::read({.handle=high},raw.data());
+  // Even on a failed second request, drain any valid first request before
+  // freeing its CPU storage. CTest bounds a backend that never completes.
+  bool ack=true;
+  if(l!=UINT32_MAX||h!=UINT32_MAX)do{
+   FrameDrain drain{renderer,frame};ack=drain.Complete(false)&&ack;
+  }while((l!=UINT32_MAX&&!fate::npr::TrioReadbackFrameReached(frame,l))||
+         (h!=UINT32_MAX&&!fate::npr::TrioReadbackFrameReached(frame,h)));
+  Need(l!=UINT32_MAX&&h!=UINT32_MAX&&ack,"actual paired GPU readback completed with all real idle acks");
+  unsigned max_error=0,mixed=0;const auto rw=width*2;
+  for(unsigned y=0;y<height;++y)for(unsigned x=0;x<width;++x){
+   const auto k=std::size_t(y*2)*rw+2*x;
+   const auto& a=raw[k];const auto& b=raw[k+1];const auto& c=raw[k+rw];const auto& d=raw[k+rw+1];
+   mixed+=a!=b||a!=c||a!=d;
+   for(unsigned ch=0;ch<4;++ch){
+    const int mean=(unsigned(a[ch])+b[ch]+c[ch]+d[ch]+2)/4;
+    const unsigned error=std::abs(int(logical[std::size_t(y)*width+x][ch])-mean);
+    max_error=std::max(max_error,error);
+   }
+  }
+  const auto n=std::ranges::count_if(logical,[&](const auto& px){return !std::equal(px.begin(),px.begin()+3,logical.front().begin());});
+  const auto after=renderer.CommittedOwnedTrioViewport();
+  Need(mixed>=16&&max_error<=1&&n>=16&&after&&after->revision==revision&&after->frame==source_frame&&
+    after->color.idx==committed->color.idx&&after->reviewed_inspection==committed->reviewed_inspection,
+    "actual all four linear RGBA taps within one LSB, positive mixed taps and retained same logical front");
+  std::cout<<"ReviewedPlayerOffscreen tick="<<scene->tick<<",revision="<<revision<<",size="<<width<<'x'<<height
+    <<",nonuniform_pixels="<<n<<'\n';
+  std::cout<<"ReviewedPlayer2xResolve tick="<<scene->tick<<",frame="<<source_frame<<",revision="<<revision
+    <<",raster="<<2*width<<'x'<<2*height<<",mixed="<<mixed<<",max_error="<<max_error<<" | no shadow admission\n";
+  return logical;
+ }
+};
 // Preserve physical WASD precedence under remapped keyboard layouts:
 // logical V on a movement scancode is still movement, never a face toggle.
 constexpr bool FaceInspectionKey(SDL_Keycode key,SDL_Scancode scan,bool down,bool repeat)
@@ -189,10 +285,10 @@ struct Smoke {
  }
 };
 }
-int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interactive,std::string_view target,bool smoke,bool headless)
+int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interactive,std::string_view target,bool smoke,bool headless,bool supersample)
 {
  try{
-  Need(GetRequestedRenderer()==bgfx::RendererType::Vulkan&&(!headless||smoke),"Reviewed Player requires Vulkan; offscreen is explicit acceptance only.");
+  Need(GetRequestedRenderer()==bgfx::RendererType::Vulkan&&(!headless||smoke)&&(!supersample||(headless&&smoke&&interactive)),"Reviewed Player requires Vulkan; offscreen is explicit acceptance only.");
   std::string error;auto owner=OpenReviewedPhysicalSceneV2(path,sha,error);
   if(!owner)throw std::runtime_error(error);
   Need(!owner->RenderAdmissionAllowed(),"Full signed render admission is not this diagnostic.");
@@ -225,7 +321,8 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
   }
   host.graphics=bgfx::init(init);Need(host.graphics&&bgfx::getRendererType()==init.type,"Reviewed Player Vulkan init failed");
   SceneRenderer renderer;auto frame=bgfx::frame();
-  const auto policy=interactive?B::Policy::InteractiveBasicDoorGradeOnly1xNoShadows:B::Policy::GradeOnly1xNoShadows;
+  const auto policy=supersample?B::Policy::InteractiveBasicDoorGradeOnly2xNoShadows:
+      interactive?B::Policy::InteractiveBasicDoorGradeOnly1xNoShadows:B::Policy::GradeOnly1xNoShadows;
   if(!renderer.InitializeOwnedTrioReviewedInspectionViewport(session->LastCompleteScene(),policy,frame,error)||
      (!headless&&!renderer.EnableOwnedTrioReviewedWindowPresentation(error)))throw std::runtime_error(error);
   const auto id=headless?SDL_WindowID{}:SDL_GetWindowID(host.window);
@@ -239,10 +336,10 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
    if(headless){offscreen_width=640;offscreen_height=360;}
    else Need(SDL_SetWindowSize(host.window,640,360),"actual SDL resize request");
   };
-  std::uint64_t sequence=0,last_time=headless?0:SDL_GetTicksNS();bool first=true;bool resized_readback=false,moved_readback=false;
+  std::uint64_t sequence=0,last_time=headless?0:SDL_GetTicksNS();bool first=true;bool resized_readback=false,moved_readback=false,open_readback=false;
   std::vector<SceneRenderer::TrioPixel> first_pixels;
   std::shared_ptr<const NativeCpuScenePresentation> rendered;
-  std::cout<<"Reviewed Player source "<<owner->ReviewedProjectSha256()<<" | 1x/no shadows only; unsupported: jump/sprint/save/audio/full Fidelity. "<<(headless?"Offscreen deterministic input acceptance (no SDL window/input).":"WASD, RMB orbit, wheel, V face, P pause, Esc quit.")<<"\n";
+  std::cout<<"Reviewed Player source "<<owner->ReviewedProjectSha256()<<(supersample?" | 2x/no shadows partial grade only; unsupported:":" | 1x/no shadows only; unsupported:")<<" jump/sprint/save/audio/full Fidelity. "<<(headless?"Offscreen deterministic input acceptance (no SDL window/input).":"WASD, RMB orbit, wheel, V face, P pause, Esc quit.")<<"\n";
   while(!controls.quit){
    double delta=0.;if(!headless){const auto now=SDL_GetTicksNS();delta=double(now-last_time)*1e-9;last_time=now;}
    // First actual GPU candidate binds the already complete tick 1.
@@ -258,6 +355,7 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
      Need(width==w&&height==h,"actual drawable resize mismatch");}
    }
    Need(SizeOkay(width,height),"actual reviewed target bounds");
+   Paired2xReadback pair; // declared before drain: queue consumed before copies destroyed on abort
    FrameDrain drain{renderer,frame};
    const auto current=headless?SceneRenderer::OwnedTrioWindowTicketPtr{}:renderer.CommittedOwnedTrioWindowTicket();
    std::optional<SceneRenderer::OwnedTrioWindowReceipt> window_receipt;
@@ -304,6 +402,20 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
      }
     }
    }
+   const bool read_first=headless&&first;
+   const bool read_moved=headless&&ok&&!first&&!moved_readback&&width==768&&height==432&&Smoke::Z(*session)>=test.start_z+.14F;
+   const bool read_resized=headless&&!resized_readback&&width==640&&height==360;
+   const bool read_open=supersample&&!open_readback&&scene&&std::ranges::any_of(scene->world->doors,[&](const auto& row){return row.id==target&&row.open;});
+   if(ok&&candidate&&supersample){
+    const auto& r=*candidate;const auto& omitted=r.reviewed_binding->Omitted();const auto& source=owner->SelectedFidelity();
+    const auto& grade=r.reviewed_inspection->Grade()->Source()->Profile();
+    Need(r.technical_supersample_active&&!r.technical_supersample_tagged_diagnostic&&r.raster_width==2*width&&r.raster_height==2*height&&
+      !r.technical_static_shadow_active&&!r.technical_actor_cast_active&&!omitted.runtime_supersample&&!omitted.msaa&&omitted.static_shadows&&omitted.actor_cast&&
+      source.runtime_supersample&&source.viewport_samples==1&&grade.runtime_supersample&&grade.viewport_samples==1&&
+      omitted.selected_id==source.id&&omitted.preset_sha256==source.signed_preset_sha256&&omitted.ramp_sha256==source.signed_ramp_sha256&&
+      grade.signed_preset_sha256.empty()&&grade.signed_ramp_sha256.empty(),"exact signed-source partial 2x grade receipt; no shadow/full signed claim");
+    if(read_first||read_moved||read_open||read_resized)pair.Queue(renderer,r);
+   }
    Need(drain.Complete(ok&&bool(candidate)),"actual reviewed Player frame acknowledgement");
    if(window_receipt){
     const auto actual=renderer.LastAcknowledgedOwnedTrioWindow();
@@ -317,23 +429,27 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
     Need(!renderer.CommittedOwnedTrioWindowTicket()&&!renderer.LastAcknowledgedOwnedTrioWindow(),
         "headless actual render never issues window ticket or acknowledgement");
     ++test.presented;if(width==640&&height==360)++test.resized_presented;
-    if(first)first_pixels=CommittedOffscreenReadback(renderer,frame,width,height,scene);
-    else if(!moved_readback&&width==768&&height==432&&Smoke::Z(*session)>=test.start_z+.14F){
-     const auto moved=CommittedOffscreenReadback(renderer,frame,width,height,scene);
+    const auto copy=[&]{return supersample?pair.Finish(renderer,frame,scene):CommittedOffscreenReadback(renderer,frame,width,height,scene);};
+    if(read_first)first_pixels=copy();
+    else if(read_moved){
+     const auto moved=copy();
      Need(first_pixels.size()==moved.size(),"same-size actual moved offscreen witness");
      std::size_t changes=0;for(std::size_t i=0;i<moved.size();++i)
       changes+=!std::equal(first_pixels[i].begin(),first_pixels[i].begin()+3,moved[i].begin());
      Need(changes>=16,"actual moved offscreen committed RGB changes");
      std::cout<<"ReviewedPlayerOffscreen moved_rgb_pixels="<<changes<<'\n';
      first_pixels.clear();moved_readback=true;
-    }else if(!resized_readback&&width==640&&height==360){
-     (void)CommittedOffscreenReadback(renderer,frame,width,height,scene);resized_readback=true;
+    }else if(read_open){
+     (void)copy();open_readback=true;
+     std::cout<<"ReviewedPlayer2x actual open Door scene tick="<<scene->tick<<'\n';
+    }else if(read_resized){
+     (void)copy();resized_readback=true;
     }
    }
    rendered=scene;first=false;
   }
   if(smoke){
-   Need(!first&&test.phase==12&&test.paused_seen&&test.presented>=3&&test.resized_presented>=2&&rendered&&(!headless||(resized_readback&&moved_readback)),"actual reviewed Player pause/movement/resize/quit/committed frame receipts");
+   Need(!first&&test.phase==12&&test.paused_seen&&test.presented>=3&&test.resized_presented>=2&&rendered&&(!headless||(resized_readback&&moved_readback))&&(!supersample||open_readback),"actual reviewed Player pause/movement/resize/quit/committed frame receipts");
    if(interactive)Need(*session->LastCompleteScene()->world==*initial&&session->BasicDoorCollidersMatch(),"actual Player final relock and collider closure");
    std::cout<<(headless?"ReviewedPlayer actual offscreen Vulkan committed frames=":"ReviewedPlayer actual SDL/Vulkan window acknowledgements=")
        <<test.presented<<",resized="<<test.resized_presented<<",tick="<<rendered->tick<<" | diagnostic only\n";

@@ -8,7 +8,10 @@
 class NativeReviewedInspectionBinding final
 {
 public:
-    enum class Policy { GradeOnly1xNoShadows, InteractiveBasicDoorGradeOnly1xNoShadows };
+    enum class Policy {
+        GradeOnly1xNoShadows, InteractiveBasicDoorGradeOnly1xNoShadows,
+        InteractiveBasicDoorGradeOnly2xNoShadows
+    };
     struct Omission {
         std::string selected_id,preset_sha256,ramp_sha256;
         bool runtime_supersample{},msaa{},static_shadows{},actor_cast{};

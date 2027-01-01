@@ -60,6 +60,25 @@ void Verify(const NativeFidelityProfile& p){
         if(i==3)Need(!denied2,"invalid runtime 2x plus MSAA4 rejected by catalog validation");
         else Need(denied2&&!denied2->Technical2xActorCastCompatible(),"unsupported 2x or signed identity separately refused");}
 
+    auto reviewed_partial=d;reviewed_partial.runtime_supersample=true;
+    const auto reviewed_source=S::Copy(reviewed_partial,error);
+    Need(reviewed_source&&reviewed_source->Technical2xNoShadowCompatible()&&
+        !reviewed_source->Technical1xNoShadowCompatible()&&!reviewed_source->Technical2xActorCastCompatible()&&
+        !source->Technical2xNoShadowCompatible()&&!ds->Technical2xNoShadowCompatible(),
+        "explicit unsigned 2x/no-shadow catalog distinct from signed, caster and 1x");
+    for(unsigned i=0;i<8;++i){auto bad=reviewed_partial;switch(i){
+        case 0:bad.signed_preset_sha256=p.signed_preset_sha256;break;
+        case 1:bad.signed_ramp_sha256=p.signed_ramp_sha256;break;
+        case 2:bad.runtime_supersample=false;break;
+        case 3:bad.viewport_samples=4;break;
+        case 4:bad.scene_shadows=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},false};break;
+        case 5:bad.scene_shadow_override=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},true};break;
+        case 6:bad.scene_moods.back().shadows.strength=.1F;break;
+        case 7:bad.scene_moods.back().shadows.actor_cast=true;break;}
+        const auto invalid=S::Copy(bad,error);
+        if(i==3)Need(!invalid,"reviewed partial 2x/MSAA4 invalid catalog");
+        else Need(invalid&&!invalid->Technical2xNoShadowCompatible(),"reviewed partial 2x rejects independent signed/shadow/1x catalog");}
+
     auto static_only=d;static_only.scene_shadows=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},false};
     auto ss=S::Copy(static_only,error);
     Need(ss&&ss->Technical1xStaticShadowCompatible()&&!ss->Technical1xNoShadowCompatible()&&
