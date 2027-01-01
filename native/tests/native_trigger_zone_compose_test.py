@@ -10,7 +10,9 @@ import tempfile
 
 test, runtime, source = (Path(x).resolve() for x in sys.argv[1:4])
 headless = len(sys.argv) == 5 and sys.argv[4] == "--headless"
-scheduler_fixture = Path(sys.argv[5]).resolve() if len(sys.argv) == 6 and sys.argv[4] == "--scheduler" else None
+scheduler_fixture = Path(sys.argv[5]).resolve() if len(sys.argv) in (6, 8) and sys.argv[4] == "--scheduler" else None
+capture = Path(sys.argv[7]).absolute() if len(sys.argv) == 8 and sys.argv[6] == "--capture" and scheduler_fixture is not None else None
+if len(sys.argv) == 8 and capture is None: raise ValueError("expected --scheduler SOURCE --capture NEW_DIRECTORY")
 
 def invoke(*args):
     result=subprocess.run(args, capture_output=True, text=True, timeout=90)
@@ -54,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix="fate-trigger-compose-") as name:
         ]
         authored["params"]={"event_links":[{"from":"zone_ui","to":"side_door","event":edge,"action":"Interact"} for edge in ("OnEnter","OnLeave")]}
         recipe.write_text(json.dumps(authored))
-        invoke(test,scheduler_fixture,project)
+        invoke(test,scheduler_fixture,project,*([capture] if capture is not None else []))
         sys.exit(0)
     authored["steps"] += [
         {"brick":"trigger_zone","instance_id":"zone_a","position_meters":[5.25,.5,.95],"half_extents_meters":[.4,1,.35],"params":{}},

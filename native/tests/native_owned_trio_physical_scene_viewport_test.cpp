@@ -7,6 +7,8 @@
 #include <array>
 #include <cmath>
 #include <iostream>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <stdexcept>
 namespace {
@@ -285,10 +287,33 @@ void ForeignEpoch(const Captured& a,const Captured& b,const AnimeRampProfile& ra
     auto prior=renderer.CommittedOwnedTrioViewport();
     Need(prior&&prior->technical_scene==a.scene&&h.Copy(prior->color,false)==a.pixels,"foreign epoch retains previous coherent pixels");
 }
+// Optional evidence only, after every original acceptance gate passed.
+void CaptureAccepted(const std::filesystem::path& folder,const std::array<Captured,2>& open)
+{
+    Need(std::filesystem::create_directory(folder),"capture output must be a new directory");
+    static_assert(sizeof(Pixel)==4);
+    const std::array<const char*,2> names{"open-tick1.rgba","closed-tick38.rgba"};
+    for(unsigned i=0;i<2;++i){
+        const auto& c=open[i];
+        Need(c.pixels.size()==W*H&&c.scene->tick==(i?38U:1U)&&c.scene->world->doors[1].open==!i,
+            "capture exact accepted raw scene state");
+        std::ofstream out(folder/names[i],std::ios::binary);
+        out.write(reinterpret_cast<const char*>(c.pixels.data()),std::streamsize(c.pixels.size()*sizeof(Pixel)));
+        out.close();Need(bool(out),"write raw accepted RGBA8");
+    }
+    std::ofstream receipt(folder/"capture.json");
+    receipt<<"{\"width\":"<<W<<",\"height\":"<<H
+        <<",\"origin_bottom_left\":"<<(bgfx::getCaps()->originBottomLeft?"true":"false")
+        <<",\"encoding\":\"linear RGBA8 raw native Vulkan readback\","
+          "\"scope\":\"technical scene, not full Fidelity or art approval\","
+          "\"eye\":[0,11.5,-1.7],\"target\":[-1.5,1,0],"
+          "\"open\":\"open-tick1.rgba\",\"closed\":\"closed-tick38.rgba\"}\n";
+    receipt.close();Need(bool(receipt),"write accepted capture metadata");
+}
 }
 int main(int argc,char** argv)
 {
-    if(argc!=3)return 1;
+    if(argc!=3&&argc!=4)return 1;
     std::string error;auto source=LoadNativeProject(argv[1],error);if(!source){std::cerr<<error<<'\n';return 2;}
     auto bricks=LoadNativeProject(argv[2],error);
     if(!bricks||!source->SelectedFidelity()){std::cerr<<error<<'\n';return 2;}
@@ -307,6 +332,7 @@ int main(int argc,char** argv)
             "actual independent open/close world pixels and locked denial exact");
         std::cout<<"Technical scene actual original world closed/open changed pixels "<<Changes(open_world,closed_world)
             <<"; locked world exact; selected full Fidelity not admitted\n";
+        if(argc==4)CaptureAccepted(std::filesystem::path(argv[3]),open);
         ok=true;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::shutdown();return ok?0:4;
