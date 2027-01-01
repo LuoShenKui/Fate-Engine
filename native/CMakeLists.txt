@@ -2076,6 +2076,9 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
     add_executable(fate_native_verified_interactive_door_test tests/native_verified_interactive_door_test.cpp)
     target_link_libraries(fate_native_verified_interactive_door_test PRIVATE fate_native_verified_physical_cpu_session fate_native_reviewed_inspection_binding)
     add_dependencies(fate_native_verified_interactive_door_test fate_world_kernel_build)
+    add_executable(fate_native_reviewed_bounded_viewport_test tests/native_reviewed_bounded_viewport_test.cpp)
+    target_link_libraries(fate_native_reviewed_bounded_viewport_test PRIVATE fate_native_scene_renderer fate_native_verified_physical_cpu_session)
+    add_dependencies(fate_native_reviewed_bounded_viewport_test fate_world_kernel_build)
     add_executable(fate_native_reviewed_inspection_viewport_test tests/native_reviewed_inspection_viewport_test.cpp)
     target_link_libraries(fate_native_reviewed_inspection_viewport_test PRIVATE fate_native_scene_renderer fate_native_verified_physical_cpu_session)
     add_dependencies(fate_native_reviewed_inspection_viewport_test fate_world_kernel_build)
@@ -2135,6 +2138,11 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_interactive_door_test>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-door-session)
         set_tests_properties(fate_native_project_v2_interactive_door_cpu_session PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+        add_test(NAME fate_native_vulkan_reviewed_bounded_viewport
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_bounded_viewport_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --bounded-physical-viewport)
+        set_tests_properties(fate_native_vulkan_reviewed_bounded_viewport PROPERTIES TIMEOUT 900 LABELS graphics RUN_SERIAL TRUE)
         add_test(NAME fate_native_vulkan_reviewed_inspection_viewport
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_inspection_viewport_test>"
