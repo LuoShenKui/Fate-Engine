@@ -65,7 +65,20 @@ def retained_owner(exe,project,reviewed,dependency):
         if dependency.read_bytes()!=raw:dependency.write_bytes(raw)
         assert inventory(root)==baseline
 
-def main(repo,exe,source,session_only=False):
+def stage_basic_door(repo,root,original,original_recipe,doc,project):
+    # Existing exact reviewed selected basic Door fixture (no Trigger or links).
+    recipe=root/original["recipe"];lock=root/original["brick_lockfile"]
+    raw_recipe=recipe.read_bytes();raw_lock=lock.read_bytes()
+    (root/"door").mkdir();door=root/"door/manifest.json"
+    shutil.copyfile(repo/"systems/brick/packages/door/manifest.json",door)
+    new_recipe=copy.deepcopy(original_recipe);new_recipe["steps"]=[{"brick":"door","instance_id":"diagnostic-door","position_meters":[4.5,-.15,2.4],"params":{"locked":True}}]
+    new_lock=read(repo/"native/fixtures/navigation.brick.lock.json");new_lock["packages"][0]["source"]["uri"]="file://door"
+    dump(recipe,new_recipe);dump(lock,new_lock)
+    variant=copy.deepcopy(doc);variant["dependency_sha256"].update({original["recipe"]:sha(recipe),original["brick_lockfile"]:sha(lock),"door/manifest.json":sha(door)})
+    dump(project,variant)
+    return recipe,lock,raw_recipe,raw_lock,door,variant
+
+def main(repo,exe,source,session_only=False,basic_door=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -103,13 +116,24 @@ def main(repo,exe,source,session_only=False):
         doc["dependency_sha256"]={name.as_posix():digest for name,digest in collector.inputs.items() if name!=entry}
         project=root/"physical-v2.audit.json";dump(project,doc);reviewed=sha(project);baseline=inventory(root)
         if session_only:
-            actual=subprocess.run([str(exe),str(project),reviewed],capture_output=True,text=True,timeout=180)
+            if basic_door:
+                recipe,lock,raw_recipe,raw_lock,door,variant=stage_basic_door(repo,root,original,original_recipe,doc,project)
+                selected_sha=sha(project);selected_inventory=inventory(root)
+                assert selected_sha!=reviewed
+                try:
+                    actual=subprocess.run([str(exe),str(project),selected_sha,"--basic-door",reviewed],capture_output=True,text=True,timeout=180)
+                    assert inventory(root)==selected_inventory,"basic Door session unexpectedly wrote reviewed closure"
+                finally:
+                    recipe.write_bytes(raw_recipe);lock.write_bytes(raw_lock);door.unlink();(root/"door").rmdir();dump(project,doc)
+            else:
+                selected_sha=reviewed
+                actual=subprocess.run([str(exe),str(project),reviewed],capture_output=True,text=True,timeout=180)
             assert inventory(root)==baseline and inventory(source.parent)==original_inventory,"session unexpectedly wrote source"
             print(actual.stdout,end="");print(actual.stderr,end="",file=sys.stderr)
             assert actual.returncode==0,(actual.returncode,actual.stderr)
-            print(json.dumps({"profile":"humanoid-routed-physical","project_sha256":reviewed,
+            print(json.dumps({"profile":"humanoid-routed-physical","project_sha256":selected_sha,
                 "source_project_sha256":PIN,"copy_bytes":copied_bytes,"source_unchanged":True,
-                "actual_cpu_session":True,"render_admitted":False},sort_keys=True))
+                "basic_door_initial_state_only":basic_door,"actual_cpu_session":True,"render_admitted":False},sort_keys=True))
             return
         receipt=run(exe,"audit",project,reviewed)
         assert receipt["profile"]=="humanoid-routed-physical" and receipt["project_sha256"]==reviewed
@@ -224,15 +248,7 @@ def main(repo,exe,source,session_only=False):
         negatives.append("rehashed signed malformed garment collision source")
         # A separate actual selected basic Door manifest, exact reviewed
         # Recipe/lock closure. This is not Jolt collider/trigger execution.
-        recipe=root/original["recipe"];lock=root/original["brick_lockfile"]
-        raw_recipe=recipe.read_bytes();raw_lock=lock.read_bytes()
-        (root/"door").mkdir();door=root/"door/manifest.json"
-        shutil.copyfile(repo/"systems/brick/packages/door/manifest.json",door)
-        new_recipe=copy.deepcopy(original_recipe);new_recipe["steps"]=[{"brick":"door","instance_id":"diagnostic-door","position_meters":[4.5,-.15,2.4],"params":{"locked":True}}]
-        new_lock=read(repo/"native/fixtures/navigation.brick.lock.json");new_lock["packages"][0]["source"]["uri"]="file://door"
-        dump(recipe,new_recipe);dump(lock,new_lock)
-        variant=copy.deepcopy(doc);variant["dependency_sha256"].update({original["recipe"]:sha(recipe),original["brick_lockfile"]:sha(lock),"door/manifest.json":sha(door)})
-        dump(project,variant)
+        recipe,lock,raw_recipe,raw_lock,door,variant=stage_basic_door(repo,root,original,original_recipe,doc,project)
         try:
             with_door=run(exe,"audit",project,sha(project))
             owner_with_door=run(exe,"physical-owner",project,sha(project))
@@ -264,6 +280,7 @@ def main(repo,exe,source,session_only=False):
     assert inventory(source.parent)==original_inventory
 if __name__=="__main__":
     argv=sys.argv[1:]
-    session_only=argv[-1:]==["--session-only"]
+    basic_door=argv[-1:]==["--basic-door-session"]
+    session_only=basic_door or argv[-1:]==["--session-only"]
     if session_only:argv=argv[:-1]
-    main(*(Path(arg).resolve() for arg in argv),session_only=session_only)
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door)

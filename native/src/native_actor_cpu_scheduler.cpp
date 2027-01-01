@@ -76,8 +76,11 @@ bool NativeActorCpuScheduler::Initialize(std::string& error)
     // the actual Jolt static room constructed before scheduler initialization.
     // Run before starting Rust or creating any Door.
     if(verified_owner_&&(capture_technical_scene_||verified_owner_->project_.get()!=&project_||
-        !project_.bricks.empty()||!physics_.StaticGeometryMatches(project_.geometry)))
-        return Fail(error,"Verified scene owner differs from exact doorless CPU scene binding.");
+        !triggers.empty()||actions||!std::ranges::all_of(project_.bricks,[](const auto& brick){
+            return brick.id=="fate.door.basic"&&brick.version=="0.1.1"&&brick.locked.has_value()&&
+                !brick.trigger_zone&&!brick.door_audio;
+        })||!physics_.StaticGeometryMatches(project_.geometry)))
+        return Fail(error,"Verified scene owner differs from exact supported CPU scene binding.");
     if(capture_technical_scene_&&!physics_.StaticGeometryMatches(project_.geometry))
         return Fail(error,"Technical scene geometry differs from actual static collision room.");
     // Starting Rust and creating real colliders cannot be transactionally

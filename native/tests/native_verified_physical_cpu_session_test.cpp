@@ -49,10 +49,16 @@ void Retained(const Run& r){
  for(const auto* id:ids)Need(Same(Read(*r.first->actors->Find(id),*r.first_inputs->inputs.Find(id)),r.initial.at(id))&&
   Same(Read(*r.last->actors->Find(id),*r.last_inputs->inputs.Find(id)),r.final.at(id)),"retained actual complete rows unchanged");
 }
-Run Exercise(Session& s,const Owner& owner,const Owner& other,bool split){
+Run Exercise(Session& s,const Owner& owner,const Owner& other,bool split,bool basic_door){
  std::string error;const auto dt=PhysicsWorld::fixed_step;const auto initial=s.InitialWorldTable();
- Need(initial&&initial->rust_version==1&&initial->doors.empty()&&initial->triggers.empty()&&
-  !initial->recipe_id.empty()&&!s.LastCompleteScene()&&!s.LastCompleteSnapshot(),"actual empty signed world, no fabricated tick zero");
+ Need(initial&&initial->rust_version==1&&initial->doors.size()==(basic_door?1U:0U)&&initial->triggers.empty()&&
+  !initial->recipe_id.empty()&&!s.LastCompleteScene()&&!s.LastCompleteSnapshot(),"actual signed world, no fabricated tick zero");
+ if(basic_door){
+  const auto& row=initial->doors.front();
+  const V hinge{4.5F,-.15F,2.4F};const auto pose=PoseFromDoorHinge(hinge,false);
+  Need(row.recipe_index==0&&row.door_index==0&&row.id=="diagnostic-door"&&row.hinge==hinge&&row.center==pose.center&&row.yaw==pose.yaw&&
+   row.enabled&&row.locked&&!row.open&&row.has_collision&&row.has_trigger&&s.BasicDoorCollidersMatch(),"exact reviewed authored locked initial state and actual Jolt transform");
+ }else Need(!s.BasicDoorCollidersMatch(),"doorless has no Door witness");
  const auto world=*initial;Need(!owner->RenderAdmissionAllowed(),"selected Fidelity still blocked");
  Need(!s.Advance(std::numeric_limits<double>::quiet_NaN(),0,0,false,error).ok&&
   !s.Advance(dt,2,0,false,error).ok&&!s.Poisoned()&&!s.LastCompleteScene()&&s.FractionalTickDebt()==0.,"invalid no mutation");
@@ -75,9 +81,10 @@ Run Exercise(Session& s,const Owner& owner,const Owner& other,bool split){
    (!prior||scene->actors->owners==prior->actors->owners),"complete owner-bound physical/actor/world tick");
   if(tick==2){
    const auto* factory=JPH::Factory::sInstance;Need(factory!=nullptr,"actual live Jolt");
-   auto refused=Session::Open(other,error);Need(!refused&&error.find("process-global Jolt owner")!=std::string::npos&&JPH::Factory::sInstance==factory,
+   auto refused=basic_door?Session::OpenBasicDoor(other,error):Session::Open(other,error);Need(!refused&&error.find("process-global Jolt owner")!=std::string::npos&&JPH::Factory::sInstance==factory,
     "second equal-SHA different owner rejected before Jolt mutation");
   }
+  if(basic_door)Need(s.BasicDoorCollidersMatch(),"every completed authoritative Rust Door row matches actual Jolt transform");
   unsigned index=0;
   for(const auto* id:ids){
    const auto* r=scene->actors->Find(id);const auto* f=inputs->inputs.Find(id);const auto& seal=scene->actors->owners->actors.at(index++);
@@ -129,17 +136,23 @@ Run Exercise(Session& s,const Owner& owner,const Owner& other,bool split){
 }
 int main(int argc,char** argv){
  try{
-  Need(argc==3,"reviewed fixture and SHA required");std::string error;
+  Need(argc==3||(argc==5&&std::string_view(argv[3])=="--basic-door"),"reviewed fixture and SHA required");std::string error;
+  const bool basic_door=argc==5;
+  if(basic_door)Need(!OpenReviewedPhysicalSceneV2(argv[1],argv[4],error)&&error.find("reviewed Project digest mismatch")!=std::string::npos,
+    "stale doorless digest cannot authorize changed Door closure");
   Need(!Session::Open({},error)&&JPH::Factory::sInstance==nullptr,"null owner refused");
   auto a=OpenReviewedPhysicalSceneV2(argv[1],argv[2],error);if(!a)throw std::runtime_error(error);
   auto b=OpenReviewedPhysicalSceneV2(argv[1],argv[2],error);if(!b)throw std::runtime_error(error);
   Need(a!=b&&a->ReviewedProjectSha256()==b->ReviewedProjectSha256()&&a->AuditReceipt()==b->AuditReceipt()&&
     &a->Geometry()!=&b->Geometry(),"fresh same SHA distinct owner");
-  auto s=Session::Open(a,error);if(!s)throw std::runtime_error(error);
-  auto first=Exercise(*s,a,b,false);s.reset();
+  Need(!(basic_door?Session::Open(a,error):Session::OpenBasicDoor(a,error))&&JPH::Factory::sInstance==nullptr,
+    "cross-profile factory refuses before Jolt mutation");
+  const auto open=[&](const Owner& source){return basic_door?Session::OpenBasicDoor(source,error):Session::Open(source,error);};
+  auto s=open(a);if(!s)throw std::runtime_error(error);
+  auto first=Exercise(*s,a,b,false,basic_door);s.reset();
   Need(JPH::Factory::sInstance==nullptr&&first.first->verified_owner==a&&first.last->verified_owner==a,"destroy Jolt retain exact source");Retained(first);
   // Same retained source owner may be reused, never its old session epoch.
-  s=Session::Open(a,error);if(!s)throw std::runtime_error(error);
+  s=open(a);if(!s)throw std::runtime_error(error);
   Need(!s->LastCompleteScene()&&!s->LastCompleteSnapshot(),"same owner reopen starts empty");
   const auto tick=s->Advance(PhysicsWorld::fixed_step,0,0,false,error);const auto again=s->LastCompleteScene();const auto input=s->LastCompleteSnapshot();
   Need(tick.ok&&tick.completed.size()==1&&again&&input&&again==tick.completed.front().scene&&again->tick==1&&
@@ -147,16 +160,17 @@ int main(int argc,char** argv){
    again->actors->owners!=first.first->actors->owners,"same verified source, distinct actual actor epoch");
   for(const auto* id:ids)Need(Same(Read(*again->actors->Find(id),*input->inputs.Find(id)),first.initial.at(id))&&
     again->actors->Find(id)->raw_cloth!=first.first->actors->Find(id)->raw_cloth,"same source deterministic first tick but new payload owners");
+  if(basic_door)Need(s.BasicDoorCollidersMatch()&&*again->world==*first.first->world,"same reviewed Door owner reopens exact Rust/Jolt initial state");
   s.reset();Need(JPH::Factory::sInstance==nullptr,"same owner reopen releases Jolt");Retained(first);
-  s=Session::Open(b,error);if(!s)throw std::runtime_error(error);
-  auto second=Exercise(*s,b,a,true);s.reset();
+  s=open(b);if(!s)throw std::runtime_error(error);
+  auto second=Exercise(*s,b,a,true,basic_door);s.reset();
   Need(JPH::Factory::sInstance==nullptr&&first.last->actors->owners!=second.last->actors->owners&&
    first.last->verified_owner!=second.last->verified_owner&&*first.last->world==*second.last->world,"different source token and actor epoch, same world");
   for(const auto* id:ids)Need(Same(first.initial.at(id),second.initial.at(id))&&Same(first.final.at(id),second.final.at(id)),"fixed/split actual endpoint equality");
   const std::weak_ptr<const NativeVerifiedPhysicalScene> weak_a=a,weak_b=b;a.reset();b.reset();
   Need(weak_a.lock()==first.first->verified_owner&&weak_b.lock()==second.last->verified_owner,"frames retain exact owner after session/external handles released");
   Retained(first);Retained(second);
-  std::cout<<"Verified doorless CPU session: 2 full epochs 96 ticks each, 192 cloth steps per actor, one same-source epoch reopen, retained frames/global Jolt guard; renderer not admitted\n";
+  std::cout<<(basic_door?"Verified immutable basic Door CPU session:":"Verified doorless CPU session:")<<" 2 full epochs 96 ticks each, 192 cloth steps per actor, one same-source epoch reopen, retained frames/global Jolt guard; renderer not admitted\n";
   return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

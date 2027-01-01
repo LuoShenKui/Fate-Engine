@@ -2027,7 +2027,7 @@ add_executable(fate_native_actor_cpu_scheduler_test tests/native_actor_cpu_sched
 target_link_libraries(fate_native_actor_cpu_scheduler_test PRIVATE fate_native_actor_cpu_scheduler
     fate_native_project fate_native_navigation fate_native_character_motion fate_native_garment_contacts Jolt bimg_decode bimg bx SDL3::SDL3 picosha2)
 add_dependencies(fate_native_actor_cpu_scheduler_test fate_world_kernel_build)
-option(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION "Build reviewed doorless physical CPU session (no renderer admission)" OFF)
+option(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION "Build reviewed physical CPU session (doorless/basic Door initial state; no renderer admission)" OFF)
 if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
     if(NOT FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
         message(FATAL_ERROR "Verified physical CPU session requires the existing Project v2 audit decoder")
@@ -2045,6 +2045,11 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_physical_cpu_session_test>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --session-only)
         set_tests_properties(fate_native_project_v2_physical_cpu_session PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+        add_test(NAME fate_native_project_v2_basic_door_cpu_session
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_physical_cpu_session_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --basic-door-session)
+        set_tests_properties(fate_native_project_v2_basic_door_cpu_session PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
     endif()
 endif()
 # Explicit physical owned viewport integration only. The default runtime

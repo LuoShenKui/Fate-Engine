@@ -1,6 +1,7 @@
 #include "native_verified_physical_cpu_session.h"
 #include "navigation_mesh.h"
 #include <Jolt/Core/Factory.h>
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -24,10 +25,28 @@ NativeVerifiedPhysicalCpuSession::~NativeVerifiedPhysicalCpuSession()=default;
 std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::Open(
     std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error)
 {
+    return OpenImpl(std::move(owner),false,error);
+}
+std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::OpenBasicDoor(
+    std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error)
+{
+    return OpenImpl(std::move(owner),true,error);
+}
+std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::OpenImpl(
+    std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,std::string& error)
+{
     if(!owner){error="Verified CPU session requires an actual reviewed physical scene owner.";return {};}
     const auto& project=*owner->project_;
-    if(!project.bricks.empty()||!project.character_binds_player||!project.player_spawn||project.additional_actors.size()!=2){
+    if(!project.character_binds_player||!project.player_spawn||project.additional_actors.size()!=2||
+        (!basic_door&&!project.bricks.empty())){
         error="Verified CPU session requires the reviewed doorless player-plus-two-routes profile.";return {};
+    }
+    if(basic_door&&(project.bricks.empty()||project.bricks.size()>64U||
+        !std::ranges::all_of(project.bricks,[](const auto& brick){
+            return brick.id=="fate.door.basic"&&brick.version=="0.1.1"&&brick.locked.has_value()&&
+                !brick.trigger_zone&&!brick.door_audio;
+        }))){
+        error="Verified basic Door CPU session requires only reviewed basic Door 0.1.1 Bricks.";return {};
     }
     // Existing PhysicsWorld installs/deletes process-global Jolt factory.
     // Refuse before constructing any new world; no concurrency guarantee.
@@ -67,6 +86,15 @@ NativeActorCpuScheduler::UpdateResult NativeVerifiedPhysicalCpuSession::Advance(
     }
     if(!paused&&seconds>0.)impl_->physics.SetPlayerInput(x,z,false);
     return impl_->scheduler.Advance(seconds,paused,false,error);
+}
+bool NativeVerifiedPhysicalCpuSession::BasicDoorCollidersMatch() const
+{
+    const auto scene=impl_->scheduler.LastCompleteScene();
+    const auto table=scene?scene->world:impl_->scheduler.InitialWorldTable();
+    return table&&!table->doors.empty()&&table->triggers.empty()&&
+        impl_->physics.DoorCount()==table->doors.size()&&std::ranges::all_of(table->doors,[&](const auto& door){
+            return impl_->physics.DoorPoseMatches({door.center,door.yaw},door.door_index);
+        });
 }
 bool NativeVerifiedPhysicalCpuSession::Poisoned() const{return impl_->scheduler.Poisoned();}
 double NativeVerifiedPhysicalCpuSession::FractionalTickDebt() const{return impl_->scheduler.FractionalTickDebt();}
