@@ -1,0 +1,18 @@
+# Actual bounded draft editor UI, mixed ON and genuine default-OFF
+
+Exact source `68a5a98cad7cbb57663a979f3ec759344da68726`, tree `4a19e00f9bef544c7335d4de77c7c276f86e03dc`, all 3,506 tracked Git blobs and modes verified. Original signed physical input 48/48 rehashed exactly before preservation, descriptor `78dd7d43f9802c26ae850b7ea2eae686f974192b00f320e75324dfe5bf25cdd6`. Separate actual SDL/Vulkan offscreen configurations; no live OS window, shipping admission, art or performance claim.
+
+## ON: two of three selected tests passed (285 registered)
+Actual eight-action incremental dry scope: editor workspace three TUs, two UI test TUs, workspace archive and two links; cached CPU draft binary unchanged. Build 73.04 s (exit 0), serial CTest 65.44 s (exit 8). Existing Create UI passed 28.32 s (actual 1/4 actor routes, 45 dependency rows each and independent reviewed-decoder exact acceptance of candidate closure; legacy/wrong-digest refusals); prior roster UI passed 9.76 s (external 1–4, wrong/stale refusal and unchanged original input). New Edit UI **failed** 27.34 s in distinct-template invocation after an earlier successful negative Edit invocation (unacknowledged, occupied and stale refusals; no Save As candidate). Raw test logs repeated `Cannot locate Stable peer ID` and `Cannot locate Inspected sole material`, then native assertion `Actual new peer source template and sole.` (exit 3, Python wrapper assertion). This is a composite input/selection gate, not proven root cause. No claim that the full distinct-template or subsequent Save As acceptance passed. No rerun or acceptance change.
+
+## OFF: one of one selected test passed (239 registered)
+Genuine V2 audit, reviewed actor roster, verified physical CPU session and reviewed Player all OFF. Ten-action dry scope: loader, authoring, three workspace TUs, four static archives (including scene renderer relink only) and one UI link. Build 71.90 s (exit 0); default-off UI 0.43 s, exit 0. Source checks real File menu lacks both Create Unreviewed Draft and Edit Unreviewed Draft actions; ordinary editor retained. ON tests not registered. No live OS window.
+
+## Immutable private evidence
+PREVIOUS actual CPU draft edit, Create and roster proofs remain historical and not a substitute for the new failed composite UI gate. Separate private ON archive/fresh restore completed before OFF switch; OFF subsequently sealed. Raw logs retained exactly.
+
+- **ON**: 23 logical records; stream and fresh mode/size/SHA exact. Archive SHA-256 `d890f92b129c3134346be3ff68c3c33125af7043d943a8a5441c1a56b5c088f9`; manifest `28eec6b723ac6cecc05eabc9c9e47385c9178575e83fddd4e200bc643c38638d`; phase `69811ad7305c087688a92ccbf1ad6833a4f83b02b261cc1467d9452db357ed9e`; receipt `6bee4c253149e905e766e5e1e973c0378132aad2abe8fd120305e9011c87cbb6`; raw verbose `c8faf16e0a77ec859b897d5c6577cea2fb59ddd376bb0cdc603de51d03717589`. UI executable `a36dc631a21f6dc94e4c5b37d373716fd03c5860cd915e753ed3d42f6de18bf8`; workspace library `98169a9ed557a8fc1c8e3b74c6762e54f142afba76aba18e47917e82447a1401`.
+
+- **OFF**: 22 logical records; stream and fresh mode/size/SHA exact. Archive SHA-256 `e33cb1ed9d265d23d3930e81f48d3a738dfe98d97cfd2fa34cdb1f3d82f411db`; manifest `1e2bc78837c2530c25595a30ba55fed546f3cc7c4bf8e00a2ebe122f841b7dd9`; phase `db2b1e0bb5a562a528daa8d52628c41bf928ea203e97ed6720ca92f630aa1a8b`; receipt `1cfb473ada6d46188624e26a1a011233b052a9809a47535eb869ddee02e64cad`; raw verbose `5d5956d9ed108420a276678a1f9f2f350c2ffa38b571993048259c0423635e4f`. UI executable `c6981489381ed2d6ec22f65315e33528a8779849bcdaaa233ed58d41d38764b2`; workspace library `0a2f190c191d75e3f149e2a7344a7c840389859439c3946444085d1fede6207c`.
+
+Independent QA requested; technical mixed result only.
