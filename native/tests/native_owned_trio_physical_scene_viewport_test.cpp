@@ -545,7 +545,7 @@ SceneGeometry SuppressSunsetBlockers(const NativeProject& source,const Snapshot&
 }
 std::array<unsigned,3> CheckCastFrame(const Snapshot& snapshot,const NativeFidelityProfile& p,const GradeFrame& actual,
     const NativeProject* sunset_visibility_source=nullptr,bool full_mood_original=false,
-    const CameraPlacement& observation=camera,bool direct_layout=false)
+    const CameraPlacement& observation=camera,bool direct_layout=false,bool known_partial_diagnostic=false)
 {
     auto static_only=p;if(static_only.scene_shadows)static_only.scene_shadows->actor_cast=false;
     if(static_only.scene_shadow_override)static_only.scene_shadow_override->actor_cast=false;
@@ -586,21 +586,40 @@ std::array<unsigned,3> CheckCastFrame(const Snapshot& snapshot,const NativeFidel
             Need(snapshot->actors->actors[1].receipt.id=="beta"&&positive[1]==0,
                 "original historical sunset exact observed beta zero remains");
         }
+        if(known_partial_diagnostic&&sunset&&snapshot->tick==102){
+            Need(snapshot->actors->actors[0].receipt.id=="alpha"&&positive[0]==14,
+                "exact original reported tick102 alpha partial14 (not direct positive)");
+        }
         for(unsigned i=0;i<3;++i){
             if(positive[i]>=16)continue;
-            // Never waive a small nonzero effect or invent an occlusion in
-            // another mood. Only exact observed zero in these two specific
-            // directions may qualify, after actual same-fit raster intervention.
-            Need(positive[i]==0&&(sunset||dramatic),"zero only after specific actual static occlusion proof");
             const auto& row=snapshot->actors->actors[i];
+            // Original zero-only mode stays exact. The additional explicitly
+            // selected diagnostic may classify precisely the known historical
+            // tick102 alpha residual14, but never count it as direct evidence.
+            // Require separately restored, originally unchanged common
+            // receiver pixels below; all other 1..15 partials still fail.
+            const bool known_partial=known_partial_diagnostic&&sunset&&snapshot->tick==102&&
+                row.receipt.id=="alpha"&&positive[i]==14;
+            Need((positive[i]==0&&(sunset||dramatic))||known_partial,"zero only after specific actual static occlusion proof");
+            if(known_partial){
+                const auto& r=row.receipt.origin;
+                std::cout<<"CastMoodPartial exact original role alpha tick102 root "<<r[0]<<','<<r[1]<<','<<r[2]<<
+                    " original residual (NOT direct proof)="<<positive[i]<<'\n';
+            }
             auto counterfactual=SuppressSunsetBlockers(*sunset_visibility_source,snapshot,dramatic);
             const auto unblocked_world=Legacy(snapshot,p.ramp,nullptr,observation,&static_only,actual.actor,actual.scene,&counterfactual);
             const auto unblocked_solo=Legacy(snapshot,p.ramp,&row,observation,&static_only,actual.actor,actual.scene,&counterfactual);
             const auto unblocked_cast=Legacy(snapshot,p.ramp,&row,observation,&p,actual.actor,actual.scene,&counterfactual);
-            unsigned candidate=0,already_shaded=0;
+            unsigned candidate=0,already_shaded=0,excluded_residual=0;
             for(std::size_t k=0;k<world.size();++k){
                 if(used[k]||unblocked_solo[k]!=unblocked_world[k]||unblocked_cast[k]==unblocked_world[k])continue;
-                Need(unblocked_cast[k][3]==unblocked_world[k][3]&&casts[i][k]==world[k],"actual same owner original masked pixel and exact alpha");
+                Need(unblocked_cast[k][3]==unblocked_world[k][3],"actual same owner counterfactual alpha unchanged");
+                if(known_partial&&casts[i][k]!=world[k]){
+                    // A pixel already changed in the exact original 14 cannot
+                    // be new masked evidence, regardless of its new color.
+                    ++excluded_residual;continue;
+                }
+                Need(casts[i][k]==world[k],"actual same owner original masked pixel unchanged");
                 bool darkened=false,original_darker=true;
                 for(unsigned c=0;c<3;++c){
                     darkened|=unblocked_cast[k][c]<unblocked_world[k][c];
@@ -611,8 +630,10 @@ std::array<unsigned,3> CheckCastFrame(const Snapshot& snapshot,const NativeFidel
             }
             std::cout<<"CastMoodMask tick="<<snapshot->tick<<" mood="<<actual.scene<<" owner="<<row.receipt.id<<
                 " positive="<<candidate<<" original already at least as dark="<<already_shaded<<'\n';
-            Need(candidate>=16&&already_shaded==candidate,
-                "actual every independently restored cast pixel was already statically masked");
+            if(known_partial)std::cout<<"CastMoodPartial original residual excluded from additional witness="<<excluded_residual<<
+                " additional restored="<<candidate<<" all originally statically shaded="<<already_shaded<<'\n';
+            Need((!known_partial||excluded_residual<=positive[i])&&candidate>=16&&already_shaded==candidate,
+                "actual every additional independently restored cast pixel was already statically masked");
         }
     }else if(!sunset_visibility_source){
         Need(outside>100&&mismatch==0&&std::ranges::all_of(positive,[](unsigned n){return n>=16;}),
@@ -659,7 +680,7 @@ std::array<unsigned,3> CheckCastFrame(const Snapshot& snapshot,const NativeFidel
     }
     return positive;
 }
-void VerifyCast(const NativeProject& source,const NativeProject& bricks,bool full_mood_original=false)
+void VerifyCast(const NativeProject& source,const NativeProject& bricks,bool full_mood_original=false,bool known_partial_diagnostic=false)
 {
     using C=NativeOwnedGradeSelection;
     auto profile=*source.SelectedFidelity();
@@ -740,7 +761,7 @@ void VerifyCast(const NativeProject& source,const NativeProject& bricks,bool ful
         Need(hits>=3&&writes>=3&&aborts>=3,"actual held, new direction, abort and recovery caster cache");
     }
     const auto check=[&](const Snapshot& snap,const GradeFrame& f){
-        return CheckCastFrame(snap,profile,f,full_mood_original?&source:nullptr,full_mood_original);
+        return CheckCastFrame(snap,profile,f,full_mood_original?&source:nullptr,full_mood_original,camera,false,known_partial_diagnostic);
     };
     const auto base_positive=check(first,base);
     for(const auto& f:frames){
@@ -911,6 +932,8 @@ int main(int argc,char** argv)
         else if(argc==4&&std::string_view(argv[3])=="--actor-cast-visibility"){VerifyCastVisibilityDiagnostic(*source,*bricks);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--actor-cast-full-moods"){
             VerifyCast(*source,*bricks,true);VerifyCastMorphReject(*source,*bricks);ok=true;}
+        else if(argc==4&&std::string_view(argv[3])=="--actor-cast-full-moods-causal-partial"){
+            VerifyCast(*source,*bricks,true,true);VerifyCastMorphReject(*source,*bricks);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--actor-cast-direct-sunset"){VerifyMoodDirectLayout(*source,*bricks,false);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--actor-cast-direct-dramatic"){VerifyMoodDirectLayout(*source,*bricks,true);ok=true;}
         else{

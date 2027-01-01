@@ -16,7 +16,7 @@ grade = len(sys.argv) in (7,9) and sys.argv[6] == "--grade" and scheduler_fixtur
 grade_capture = Path(sys.argv[8]).absolute() if len(sys.argv) == 9 and grade and sys.argv[7] == "--capture" else None
 if len(sys.argv) == 9 and grade_capture is None: raise ValueError("expected --scheduler SOURCE --grade --capture NEW_DIRECTORY")
 static_shadow = len(sys.argv) == 7 and sys.argv[6] == "--static-shadow" and scheduler_fixture is not None
-actor_cast = len(sys.argv) == 7 and sys.argv[6] in ("--actor-cast", "--actor-cast-visibility", "--actor-cast-full-moods", "--actor-cast-direct-sunset", "--actor-cast-direct-dramatic") and scheduler_fixture is not None
+actor_cast = len(sys.argv) == 7 and sys.argv[6] in ("--actor-cast", "--actor-cast-visibility", "--actor-cast-full-moods", "--actor-cast-full-moods-causal-partial", "--actor-cast-direct-sunset", "--actor-cast-direct-dramatic") and scheduler_fixture is not None
 if len(sys.argv) == 7 and not (grade or static_shadow or actor_cast): raise ValueError("expected --scheduler SOURCE --grade")
 if len(sys.argv) == 8 and capture is None: raise ValueError("expected --scheduler SOURCE --capture NEW_DIRECTORY")
 
