@@ -69,6 +69,12 @@ if(FATE_NATIVE_BUILD_REVIEWED_PLAYER)
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_player>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-player-headless-2x)
+        add_test(NAME fate_native_vulkan_reviewed_interactive_player_headless_2x_static
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_player>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-player-headless-2x-static)
+        set_tests_properties(fate_native_vulkan_reviewed_interactive_player_headless_2x_static
+            PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
         set_tests_properties(fate_native_vulkan_reviewed_interactive_player_headless_2x
             PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
         set_tests_properties(fate_native_vulkan_reviewed_player_headless fate_native_vulkan_reviewed_interactive_player_headless

@@ -34,13 +34,14 @@ int Run(int argc, char** argv, Receipt* receipt)
     std::string_view mode = argc > 1 ? argv[1] : "";
 #ifdef FATE_NATIVE_PLAYER
 #ifdef FATE_NATIVE_REVIEWED_PLAYER
-    if(mode=="--reviewed-play"||mode=="--smoke-reviewed-play"||mode=="--smoke-reviewed-play-headless"||mode=="--smoke-reviewed-play-headless-2x")
+    if(mode=="--reviewed-play"||mode=="--smoke-reviewed-play"||mode=="--smoke-reviewed-play-headless"||mode=="--smoke-reviewed-play-headless-2x"||mode=="--smoke-reviewed-play-headless-2x-static-world-shadow")
     {
-        const bool doubled=mode=="--smoke-reviewed-play-headless-2x";
+        const bool static_world=mode=="--smoke-reviewed-play-headless-2x-static-world-shadow";
+        const bool doubled=mode=="--smoke-reviewed-play-headless-2x"||static_world;
         if(!receipt&&((!doubled&&argc==5&&std::string_view(argv[4])=="doorless")||
                       (argc==6&&std::string_view(argv[4])=="interactive-basic-door")))
             return RunReviewedNativePlayer(argv[2],argv[3],argc==6,argc==6?argv[5]:"",
-                mode!="--reviewed-play",mode=="--smoke-reviewed-play-headless"||doubled,doubled);
+                mode!="--reviewed-play",mode=="--smoke-reviewed-play-headless"||doubled,doubled,static_world);
         std::cerr<<"Reviewed Player requires PROJECT REVIEWED_SHA doorless | interactive-basic-door DOOR_ID.\n";
         return EXIT_FAILURE;
     }

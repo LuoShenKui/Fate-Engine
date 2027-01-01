@@ -68,20 +68,20 @@ std::vector<SceneRenderer::TrioPixel> CommittedOffscreenReadback(SceneRenderer& 
 struct Paired2xReadback
 {
  bgfx::TextureHandle low=BGFX_INVALID_HANDLE,high=BGFX_INVALID_HANDLE;
- unsigned width{},height{};std::uint64_t revision{};std::uint32_t source_frame{};std::uint16_t logical_color{};
+ unsigned width{},height{};std::uint64_t revision{};std::uint32_t source_frame{};std::uint16_t logical_color{};bool static_world_copy{};
  ~Paired2xReadback(){
   if(bgfx::isValid(low))bgfx::destroy(low);
   if(bgfx::isValid(high))bgfx::destroy(high);
   if(bgfx::isValid(low)||bgfx::isValid(high))bgfx::resetView(fate::npr::viewport_resolve);
  }
- void Queue(SceneRenderer& renderer,const SceneRenderer::OwnedTrioViewportReceipt& r)
+ void Queue(SceneRenderer& renderer,const SceneRenderer::OwnedTrioViewportReceipt& r,bool static_world=false)
  {
   const auto raw=renderer.InspectPendingOwnedTrioRaster();
   const auto front=renderer.CommittedOwnedTrioViewport();
   using Role=SceneRenderer::OwnedTrioAttachmentRole;
   Need(raw&&r.technical_supersample_active&&!r.technical_supersample_tagged_diagnostic&&
    r.reviewed_inspection&&r.reviewed_binding&&!r.technical_scene&&!r.technical_grade&&
-   !r.technical_static_shadow_active&&!r.technical_actor_cast_active&&
+   r.technical_static_shadow_active==static_world&&!r.technical_actor_cast_active&&
    r.raster_width==2*r.width&&r.raster_height==2*r.height&&raw->width==r.raster_width&&
    raw->height==r.raster_height&&raw->frame==r.frame&&raw->color.idx!=r.color.idx&&raw->count<=raw->attachments.size(),
    "actual reviewed physical 2x pending raster and logical receipt");
@@ -103,14 +103,15 @@ struct Paired2xReadback
     Need(a.depth_format==bgfx::TextureFormat::D32F,"actual nonstencil auxiliary attachment");
     if(a.role==Role::Front)Need(front&&a.width==front->width&&a.height==front->height&&a.color==front->color.idx,"actual separate retained prior logical front");
     else if(a.role==Role::LogicalScratch)Need(a.width==r.width&&a.height==r.height&&a.color==r.color.idx,"actual independent logical resolve target");
+    else if(a.role==Role::StaticShadow)Need(static_world&&a.width==2048&&a.height==2048&&a.depth==r.technical_static_shadow_depth,"actual static world depth attachment");
     else Need(role>=static_cast<unsigned>(Role::Hard0)&&role<=static_cast<unsigned>(Role::Hard2)&&
         a.width==raw->width&&a.height==raw->height,"actual optional depth attachment size; no shadow roles");
    }
   }
   Need(roles[0]==bool(front)&&roles[1]&&roles[2]&&roles[3]==roles[4]&&roles[4]==roles[5]&&
-     !roles[6]&&!roles[7]&&!roles[8]&&!roles[9],"actual raster/logical/front attachment inventory, no shadow role");
+     roles[6]==static_world&&!roles[7]&&!roles[8]&&!roles[9],"actual raster/logical/front and optional static map; no actor caster role");
   const auto flags=BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK;
-  width=r.width;height=r.height;revision=r.revision;source_frame=r.frame;logical_color=r.color.idx;
+  width=r.width;height=r.height;revision=r.revision;source_frame=r.frame;logical_color=r.color.idx;static_world_copy=static_world;
   low=bgfx::createTexture2D(width,height,false,1,bgfx::TextureFormat::RGBA8,flags);
   high=bgfx::createTexture2D(raw->width,raw->height,false,1,bgfx::TextureFormat::RGBA8,flags);
   Need(bgfx::isValid(low)&&bgfx::isValid(high)&&low.idx!=high.idx&&
@@ -155,10 +156,136 @@ struct Paired2xReadback
   std::cout<<"ReviewedPlayerOffscreen tick="<<scene->tick<<",revision="<<revision<<",size="<<width<<'x'<<height
     <<",nonuniform_pixels="<<n<<'\n';
   std::cout<<"ReviewedPlayer2xResolve tick="<<scene->tick<<",frame="<<source_frame<<",revision="<<revision
-    <<",raster="<<2*width<<'x'<<2*height<<",mixed="<<mixed<<",max_error="<<max_error<<" | no shadow admission\n";
+    <<",raster="<<2*width<<'x'<<2*height<<",mixed="<<mixed<<",max_error="<<max_error<<(static_world_copy?" | static world only, no actor cast/full signed":" | no shadow admission")<<"\n";
   return logical;
  }
 };
+using Image=std::vector<SceneRenderer::TrioPixel>;
+void VerifyReviewed2xGrade(SceneRenderer& renderer,const SceneRenderer::OwnedTrioViewportReceipt& r,
+    const Scene& scene,bool static_world,std::optional<std::uint16_t>& map)
+{
+ Need(r.reviewed_binding&&r.reviewed_inspection&&scene&&scene->verified_owner,"actual reviewed 2x immutable source receipt required");
+ const auto& omitted=r.reviewed_binding->Omitted();
+ const auto& source=scene->verified_owner->SelectedFidelity();
+ const auto& plan=*r.reviewed_inspection->Grade();
+ const auto& grade=plan.Source()->Profile();
+ Need(r.reviewed_inspection->Scene()==scene&&r.physical&&r.physical->source==scene->actors&&
+  r.technical_supersample_active&&!r.technical_supersample_tagged_diagnostic&&r.raster_width==2*r.width&&r.raster_height==2*r.height&&
+  r.technical_static_shadow_active==static_world&&!r.technical_actor_cast_active&&!omitted.runtime_supersample&&!omitted.msaa&&
+  omitted.static_shadows!=static_world&&omitted.actor_cast&&source.runtime_supersample&&source.viewport_samples==1&&
+  grade.runtime_supersample&&grade.viewport_samples==1&&omitted.selected_id==source.id&&
+  omitted.preset_sha256==source.signed_preset_sha256&&omitted.ramp_sha256==source.signed_ramp_sha256&&
+  grade.signed_preset_sha256.empty()&&grade.signed_ramp_sha256.empty(),"exact signed-source partial 2x grade receipt, no full signed claim");
+ if(static_world){
+  auto expected=source.EffectiveSceneShadows();
+  Need(expected&&expected->strength>0.F&&expected->actor_cast,"actual original signed static and actor requests");
+  expected->actor_cast=false;
+  Need(plan.SceneGrade().shadows==expected&&grade.EffectiveSceneShadows()==expected&&omitted.shadow_channels.empty()&&
+   !omitted.actor_cast_channels.empty()&&renderer.SceneShadowsActive()&&!renderer.ActorShadowActive()&&
+   renderer.ActorShadowBuildCount()==0&&renderer.PeerShadowBuildCount()==0&&
+   r.technical_static_shadow_depth!=bgfx::kInvalidHandle&&r.technical_static_shadow_build_count==1&&
+   renderer.StaticShadowBuildCount()==1&&r.technical_static_shadow_rebuilt==!map,
+   "actual source static style, one immutable world map build, actor cast explicitly omitted");
+  if(!map)map=r.technical_static_shadow_depth;
+  Need(*map==r.technical_static_shadow_depth,"actual same-key static world cache retained across camera/actor/Door changes");
+ }
+}
+struct CausalFrame {Image pixels;B::Prepared candidate;};
+constexpr unsigned causal_w=768,causal_h=432;
+// Independent prior actual static-grade calibration, same signed scene.
+// This is an explicit technical observation, not the main Player camera.
+const CameraPlacement causal_camera{{0.F,11.5F,-1.7F},{-1.5F,1.F,0.F},true};
+std::array<CausalFrame,2> StaticComparison(const std::array<Scene,2>& scenes,bool static_world)
+{
+ std::array<CausalFrame,2> result;
+ std::string error;SceneRenderer renderer;auto frame=bgfx::frame();
+ const auto policy=static_world?B::Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows:B::Policy::InteractiveBasicDoorGradeOnly2xNoShadows;
+ if(!renderer.InitializeOwnedTrioReviewedInspectionViewport(scenes[0],policy,frame,error))throw std::runtime_error(error);
+ renderer.SetCamera(causal_camera);std::optional<std::uint16_t> map;
+ for(unsigned i=0;i<scenes.size();++i){
+  const auto& scene=scenes[i];Paired2xReadback pair;FrameDrain drain{renderer,frame};
+  if(!renderer.PublishOwnedTrioReviewedInspectionScene(scene,NativeOwnedGradeSelection::Base,{},error))throw std::runtime_error(error);
+  const auto candidate=renderer.SubmitOwnedTrioViewport(causal_w,causal_h,error);
+  if(!candidate)throw std::runtime_error(error);
+  VerifyReviewed2xGrade(renderer,*candidate,scene,static_world,map);
+  Need(candidate->physical->ids==std::array<std::string,3>{"primary","alpha","beta"},"same actual three owners for controlled static comparison");
+  for(const auto& cloth:candidate->physical->garment)Need(cloth.final_positions&&cloth.measured_signed_pairs==0&&cloth.measured_full_body_pairs==0,"actual static comparison final garment");
+  for(const auto& peer:candidate->physical->peer_body)Need(peer.body_triangles&&peer.pairs==0,"actual static comparison directed peers");
+  pair.Queue(renderer,*candidate,static_world);Need(drain.Complete(true),"actual controlled static candidate adopted");
+  result[i]={pair.Finish(renderer,frame,scene),candidate->reviewed_inspection};
+ }
+ return result;
+}
+// Independent legacy WORLD ONLY (no actors, actual canonical signed Doors)
+// raw 2x raster and CPU 4-tap logical resolve. No owned render instance may
+// coexist with this oracle; never alter the source Project or world state.
+Image WorldOnly(const B::Candidate& candidate,bool static_world)
+{
+ const auto& scene=candidate.Scene();const auto& grade=candidate.Grade()->Source()->Profile();
+ SceneViewportTarget target;SceneRenderer renderer;
+ Need(renderer.Initialize(scene->verified_owner->Geometry(),false),"independent actual signed world geometry");
+ for(const auto& door:scene->world->doors)Need(renderer.SetDoorPose({door.center,door.yaw},door.door_index),"independent actual canonical Door pose");
+ renderer.SetCamera(causal_camera);renderer.ApplyFidelity(grade);
+ Need(renderer.ApplyActorMood(grade,{})&&renderer.ApplySceneMood(grade,{}),"independent exact base grade");
+ const auto color=renderer.SubmitViewport(target,causal_w,causal_h,true,nullptr,true);
+ const unsigned rw=2*causal_w,rh=2*causal_h;
+ Need(bgfx::isValid(color)&&target.Width()==rw&&target.Height()==rh&&!target.HasStencil()&&
+     renderer.SceneShadowsActive()==static_world&&!renderer.ActorShadowActive()&&renderer.StaticShadowBuildCount()==unsigned(static_world),
+     "independent actual world-only 2x raster and exact static activation, no fallback");
+ auto read=bgfx::createTexture2D(rw,rh,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+ Need(bgfx::isValid(read),"independent actual world-only readback target");
+ struct Cleanup{bgfx::TextureHandle h;~Cleanup(){bgfx::resetView(fate::npr::viewport_resolve);bgfx::destroy(h);}} cleanup{read};
+ bgfx::blit(fate::npr::viewport_resolve,{.handle=read},{.handle=color});auto frame=bgfx::frame();
+ Image raw(std::size_t(rw)*rh),logical(std::size_t(causal_w)*causal_h);
+ const auto ready=bgfx::read({.handle=read},raw.data());Need(ready!=UINT32_MAX,"independent actual world-only readback");
+ do{frame=bgfx::frame();}while(!fate::npr::TrioReadbackFrameReached(frame,ready));
+ for(unsigned y=0;y<causal_h;++y)for(unsigned x=0;x<causal_w;++x){
+  const auto k=std::size_t(2*y)*rw+2*x;
+  for(unsigned ch=0;ch<4;++ch)logical[y*causal_w+x][ch]=
+   (unsigned(raw[k][ch])+raw[k+1][ch]+raw[k+rw][ch]+raw[k+rw+1][ch]+2)/4;
+ }
+ return logical;
+}
+void VerifyStaticCausality(const std::array<Scene,2>& scenes,std::string_view target)
+{
+ Need(scenes[0]&&scenes[1]&&scenes[0]->verified_owner==scenes[1]->verified_owner&&
+  scenes[0]->actors->owners==scenes[1]->actors->owners&&scenes[0]->tick<scenes[1]->tick,"retained actual same source and session snapshots");
+ const auto door=[&](const Scene& s){return std::ranges::find_if(s->world->doors,[&](const auto& d){return d.id==target;});};
+ const auto closed=door(scenes[0]),open=door(scenes[1]);
+ Need(closed!=scenes[0]->world->doors.end()&&!closed->open&&open!=scenes[1]->world->doors.end()&&open->open&&
+  closed->center!=open->center&&closed->yaw!=open->yaw,"actual moved Door retained, not a static map caster/receiver");
+ // Exclusive renderers live sequentially, no second CPU simulation or source mutation.
+ Need(scenes[0]->world->doors.size()==scenes[1]->world->doors.size(),"actual stable Door layout");
+ for(std::size_t i=0;i<scenes[0]->world->doors.size();++i)if(scenes[0]->world->doors[i].id!=target)
+    Need(scenes[0]->world->doors[i]==scenes[1]->world->doors[i],"all other Doors unchanged in world-only comparison");
+ const auto on=StaticComparison(scenes,true),off=StaticComparison(scenes,false);
+ std::array<Image,2> unshadowed;
+ const auto near=[](const auto& a,const auto& b){for(unsigned ch=0;ch<3;++ch)if(std::abs(int(a[ch])-int(b[ch]))>1)return false;return true;};
+ const auto different=[](const auto& a,const auto& b){for(unsigned ch=0;ch<3;++ch)if(std::abs(int(a[ch])-int(b[ch]))>2)return true;return false;};
+ for(unsigned i=0;i<2;++i){
+  const auto& a=*on[i].candidate->Grade();const auto& b=*off[i].candidate->Grade();
+  auto scene_without=a.SceneGrade();scene_without.shadows=b.SceneGrade().shadows;
+  Need(on[i].candidate->Scene()==scenes[i]&&off[i].candidate->Scene()==scenes[i]&&
+      a.ActorGrade()==b.ActorGrade()&&scene_without==b.SceneGrade(),"same actual scene, pose, camera and nonshadow grade");
+  const auto world_on=WorldOnly(*on[i].candidate,true);unshadowed[i]=WorldOnly(*off[i].candidate,false);
+  const auto& world_off=unshadowed[i];
+  Need(world_on.size()==world_off.size()&&world_on.size()==on[i].pixels.size()&&world_on.size()==off[i].pixels.size(),"actual matched causal image sizes");
+  std::size_t changed=0,world_changed=0,receiver=0;
+  for(std::size_t k=0;k<world_on.size();++k){
+   changed+=different(on[i].pixels[k],off[i].pixels[k]);
+   if(different(world_on[k],world_off[k])){
+    ++world_changed;
+    receiver+=different(on[i].pixels[k],off[i].pixels[k])&&near(on[i].pixels[k],world_on[k])&&near(off[i].pixels[k],world_off[k]);
+   }
+  }
+  Need(changed>=16&&world_changed>=16&&receiver>=16,"positive actual static-world receiver RGB causality in matched owned and independent world-only views");
+  std::cout<<"ReviewedPlayerStaticCausality tick="<<scenes[i]->tick<<",open="<<i<<",owned="<<changed
+    <<",world="<<world_changed<<",matched_receiver="<<receiver<<'\n';
+ }
+ std::size_t door_pixels=0;for(std::size_t k=0;k<unshadowed[0].size();++k)door_pixels+=unshadowed[0][k]!=unshadowed[1][k];
+ Need(door_pixels>=16,"actual visible moved Door in constant-camera world-only no-shadow images");
+ std::cout<<"ReviewedPlayerStatic world-only moved Door pixels="<<door_pixels<<" | dynamic Door neither static caster nor receiver\n";
+}
 // Preserve physical WASD precedence under remapped keyboard layouts:
 // logical V on a movement scancode is still movement, never a face toggle.
 constexpr bool FaceInspectionKey(SDL_Keycode key,SDL_Scancode scan,bool down,bool repeat)
@@ -285,10 +412,10 @@ struct Smoke {
  }
 };
 }
-int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interactive,std::string_view target,bool smoke,bool headless,bool supersample)
+int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interactive,std::string_view target,bool smoke,bool headless,bool supersample,bool static_world)
 {
  try{
-  Need(GetRequestedRenderer()==bgfx::RendererType::Vulkan&&(!headless||smoke)&&(!supersample||(headless&&smoke&&interactive)),"Reviewed Player requires Vulkan; offscreen is explicit acceptance only.");
+  Need(GetRequestedRenderer()==bgfx::RendererType::Vulkan&&(!headless||smoke)&&(!supersample||(headless&&smoke&&interactive))&&(!static_world||supersample),"Reviewed Player requires Vulkan; offscreen is explicit acceptance only.");
   std::string error;auto owner=OpenReviewedPhysicalSceneV2(path,sha,error);
   if(!owner)throw std::runtime_error(error);
   Need(!owner->RenderAdmissionAllowed(),"Full signed render admission is not this diagnostic.");
@@ -320,8 +447,12 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
    init.swapChain.width=init.swapChain.height=0;init.reset=BGFX_RESET_NONE;
   }
   host.graphics=bgfx::init(init);Need(host.graphics&&bgfx::getRendererType()==init.type,"Reviewed Player Vulkan init failed");
+  std::array<Scene,2> causal_scenes;
+  {
   SceneRenderer renderer;auto frame=bgfx::frame();
-  const auto policy=supersample?B::Policy::InteractiveBasicDoorGradeOnly2xNoShadows:
+  std::optional<std::uint16_t> map;
+  const auto policy=static_world?B::Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows:
+      supersample?B::Policy::InteractiveBasicDoorGradeOnly2xNoShadows:
       interactive?B::Policy::InteractiveBasicDoorGradeOnly1xNoShadows:B::Policy::GradeOnly1xNoShadows;
   if(!renderer.InitializeOwnedTrioReviewedInspectionViewport(session->LastCompleteScene(),policy,frame,error)||
      (!headless&&!renderer.EnableOwnedTrioReviewedWindowPresentation(error)))throw std::runtime_error(error);
@@ -339,7 +470,7 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
   std::uint64_t sequence=0,last_time=headless?0:SDL_GetTicksNS();bool first=true;bool resized_readback=false,moved_readback=false,open_readback=false;
   std::vector<SceneRenderer::TrioPixel> first_pixels;
   std::shared_ptr<const NativeCpuScenePresentation> rendered;
-  std::cout<<"Reviewed Player source "<<owner->ReviewedProjectSha256()<<(supersample?" | 2x/no shadows partial grade only; unsupported:":" | 1x/no shadows only; unsupported:")<<" jump/sprint/save/audio/full Fidelity. "<<(headless?"Offscreen deterministic input acceptance (no SDL window/input).":"WASD, RMB orbit, wheel, V face, P pause, Esc quit.")<<"\n";
+  std::cout<<"Reviewed Player source "<<owner->ReviewedProjectSha256()<<(static_world?" | 2x/static world shadows only, no actor cast; unsupported:":supersample?" | 2x/no shadows partial grade only; unsupported:":" | 1x/no shadows only; unsupported:")<<" jump/sprint/save/audio/full Fidelity. "<<(headless?"Offscreen deterministic input acceptance (no SDL window/input).":"WASD, RMB orbit, wheel, V face, P pause, Esc quit.")<<"\n";
   while(!controls.quit){
    double delta=0.;if(!headless){const auto now=SDL_GetTicksNS();delta=double(now-last_time)*1e-9;last_time=now;}
    // First actual GPU candidate binds the already complete tick 1.
@@ -407,14 +538,9 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
    const bool read_resized=headless&&!resized_readback&&width==640&&height==360;
    const bool read_open=supersample&&!open_readback&&scene&&std::ranges::any_of(scene->world->doors,[&](const auto& row){return row.id==target&&row.open;});
    if(ok&&candidate&&supersample){
-    const auto& r=*candidate;const auto& omitted=r.reviewed_binding->Omitted();const auto& source=owner->SelectedFidelity();
-    const auto& grade=r.reviewed_inspection->Grade()->Source()->Profile();
-    Need(r.technical_supersample_active&&!r.technical_supersample_tagged_diagnostic&&r.raster_width==2*width&&r.raster_height==2*height&&
-      !r.technical_static_shadow_active&&!r.technical_actor_cast_active&&!omitted.runtime_supersample&&!omitted.msaa&&omitted.static_shadows&&omitted.actor_cast&&
-      source.runtime_supersample&&source.viewport_samples==1&&grade.runtime_supersample&&grade.viewport_samples==1&&
-      omitted.selected_id==source.id&&omitted.preset_sha256==source.signed_preset_sha256&&omitted.ramp_sha256==source.signed_ramp_sha256&&
-      grade.signed_preset_sha256.empty()&&grade.signed_ramp_sha256.empty(),"exact signed-source partial 2x grade receipt; no shadow/full signed claim");
-    if(read_first||read_moved||read_open||read_resized)pair.Queue(renderer,r);
+    const auto& r=*candidate;
+    VerifyReviewed2xGrade(renderer,r,scene,static_world,map);
+    if(read_first||read_moved||read_open||read_resized)pair.Queue(renderer,r,static_world);
    }
    Need(drain.Complete(ok&&bool(candidate)),"actual reviewed Player frame acknowledgement");
    if(window_receipt){
@@ -430,7 +556,7 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
         "headless actual render never issues window ticket or acknowledgement");
     ++test.presented;if(width==640&&height==360)++test.resized_presented;
     const auto copy=[&]{return supersample?pair.Finish(renderer,frame,scene):CommittedOffscreenReadback(renderer,frame,width,height,scene);};
-    if(read_first)first_pixels=copy();
+    if(read_first){first_pixels=copy();if(static_world)causal_scenes[0]=scene;}
     else if(read_moved){
      const auto moved=copy();
      Need(first_pixels.size()==moved.size(),"same-size actual moved offscreen witness");
@@ -440,7 +566,7 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
      std::cout<<"ReviewedPlayerOffscreen moved_rgb_pixels="<<changes<<'\n';
      first_pixels.clear();moved_readback=true;
     }else if(read_open){
-     (void)copy();open_readback=true;
+     (void)copy();open_readback=true;if(static_world)causal_scenes[1]=scene;
      std::cout<<"ReviewedPlayer2x actual open Door scene tick="<<scene->tick<<'\n';
     }else if(read_resized){
      (void)copy();resized_readback=true;
@@ -454,6 +580,8 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
    std::cout<<(headless?"ReviewedPlayer actual offscreen Vulkan committed frames=":"ReviewedPlayer actual SDL/Vulkan window acknowledgements=")
        <<test.presented<<",resized="<<test.resized_presented<<",tick="<<rendered->tick<<" | diagnostic only\n";
   }
+  } // previous exclusive renderer destroyed before independent comparison
+  if(static_world)VerifyStaticCausality(causal_scenes,target);
   return EXIT_SUCCESS;
  }catch(const std::exception& e){std::cerr<<"Reviewed Player: "<<e.what()<<'\n';return EXIT_FAILURE;}
 }

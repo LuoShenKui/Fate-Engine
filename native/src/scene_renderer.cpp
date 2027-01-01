@@ -1198,14 +1198,27 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
         !owned_trio_static_shadow_mode_&&!owned_trio_cast_mode_&&!scene_shadow_style_&&
         character_face_layers_enabled_&&character_transparency_enabled_;
     // This distinct reviewed partial policy retains the actual signed source's
-    // 2x request but explicitly omits shadow modes. It is not a technical
-    // geometry owner, dry tagged route, or signed full Fidelity admission.
-    const bool reviewed_supersample_scope=owned_trio_reviewed_binding_&&owned_trio_reviewed_prepared_&&
-        owned_trio_reviewed_binding_->BoundPolicy()==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xNoShadows&&
+    // 2x request, optionally retaining legacy immutable world shadows.
+    // Neither policy is a technical geometry owner, dry tagged route,
+    // actor-cast route, or signed full Fidelity admission.
+    using ReviewedPolicy=NativeReviewedInspectionBinding::Policy;
+    const bool reviewed_common=owned_trio_reviewed_binding_&&owned_trio_reviewed_prepared_&&
         owned_trio_physical_mode_&&!owned_trio_technical_scene_mode_&&!owned_trio_technical_grade_source_&&
-        !owned_trio_static_shadow_mode_&&!owned_trio_cast_mode_&&!scene_shadow_style_&&!owned_trio_window_enabled_&&
-        !owned_trio_reviewed_binding_->Omitted().runtime_supersample&&!owned_trio_reviewed_binding_->Omitted().msaa&&
+        !owned_trio_cast_mode_&&!owned_trio_window_enabled_&&
+        !owned_trio_reviewed_binding_->Omitted().runtime_supersample&&!owned_trio_reviewed_binding_->Omitted().msaa;
+    const bool reviewed_no_shadows=reviewed_common&&
+        owned_trio_reviewed_binding_->BoundPolicy()==ReviewedPolicy::InteractiveBasicDoorGradeOnly2xNoShadows&&
+        !owned_trio_static_shadow_mode_&&!scene_shadow_style_&&
         owned_trio_reviewed_prepared_->Grade()->Source()->Technical2xNoShadowCompatible();
+    const auto reviewed_style=reviewed_common?owned_trio_reviewed_prepared_->Grade()->SceneGrade().shadows:
+        std::optional<NativeSceneShadowStyle>{};
+    const auto reviewed_effective_style=reviewed_style&&reviewed_style->strength>0.F?reviewed_style:std::nullopt;
+    const bool reviewed_static_world=reviewed_common&&
+        owned_trio_reviewed_binding_->BoundPolicy()==ReviewedPolicy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows&&
+        owned_trio_static_shadow_mode_&&!owned_trio_reviewed_binding_->Omitted().static_shadows&&
+        scene_shadow_style_==reviewed_effective_style&&(!scene_shadow_style_||!scene_shadow_style_->actor_cast)&&
+        owned_trio_reviewed_prepared_->Grade()->Source()->Technical2xStaticWorldShadowCompatible();
+    const bool reviewed_supersample_scope=reviewed_no_shadows||reviewed_static_world;
     const bool technical_supersample_scope=owned_trio_technical_grade_prepared_&&
         owned_trio_technical_grade_prepared_->Source()->Technical2xActorCastCompatible();
     if(!dimensions.valid||(doubled&&((tagged?!tagged_scope:!(technical_supersample_scope||reviewed_supersample_scope))||

@@ -79,6 +79,34 @@ void Verify(const NativeFidelityProfile& p){
         if(i==3)Need(!invalid,"reviewed partial 2x/MSAA4 invalid catalog");
         else Need(invalid&&!invalid->Technical2xNoShadowCompatible(),"reviewed partial 2x rejects independent signed/shadow/1x catalog");}
 
+    auto static2=p;static2.signed_preset_sha256.clear();static2.signed_ramp_sha256.clear();
+    if(static2.scene_shadows)static2.scene_shadows->actor_cast=false;
+    if(static2.scene_shadow_override)static2.scene_shadow_override->actor_cast=false;
+    for(auto& m:static2.scene_moods)m.shadows.actor_cast=false;
+    const auto static2_source=S::Copy(static2,error);
+    Need(static2_source&&static2_source->Technical2xStaticWorldShadowCompatible()&&
+        !static2_source->Technical2xNoShadowCompatible()&&!static2_source->Technical2xActorCastCompatible()&&
+        !source->Technical2xStaticWorldShadowCompatible()&&!reviewed_source->Technical2xStaticWorldShadowCompatible(),
+        "distinct unsigned 2x world-only retained static shadows");
+    auto check_static=[&](C channel,std::string_view id,const NativeSceneShadowStyle& original){
+        auto plan=P::Resolve(static2_source,channel,id,{},error);
+        auto expected=original;expected.actor_cast=false;
+        Need(plan&&plan->SceneGrade().shadows==expected,"retained exact signed world-shadow style except actor cast");};
+    check_static(C::Base,{},*p.EffectiveSceneShadows());
+    for(const auto& m:p.scene_moods)check_static(C::Paired,m.id,m.shadows);
+    for(unsigned i=0;i<9;++i){auto bad=static2;switch(i){
+        case 0:bad.signed_preset_sha256=p.signed_preset_sha256;break;
+        case 1:bad.signed_ramp_sha256=p.signed_ramp_sha256;break;
+        case 2:bad.runtime_supersample=false;break;
+        case 3:bad.viewport_samples=4;break;
+        case 4:bad.scene_shadows=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},true};break;
+        case 5:bad.scene_shadow_override=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},true};break;
+        case 6:bad.scene_moods.back().shadows.actor_cast=true;break;
+        case 7:bad.scene_shadow_override=NativeSceneShadowStyle{0.F,1.25F,{.52F,.66F,.85F},false};break;
+        case 8:bad.scene_shadows.reset();bad.scene_shadow_override.reset();break;}
+        const auto invalid=S::Copy(bad,error);
+        if(i==3)Need(!invalid,"static world 2x/MSAA4 invalid catalog");
+        else Need(invalid&&!invalid->Technical2xStaticWorldShadowCompatible(),"static world 2x rejects signed/cast/no base/1x catalog");}
     auto static_only=d;static_only.scene_shadows=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},false};
     auto ss=S::Copy(static_only,error);
     Need(ss&&ss->Technical1xStaticShadowCompatible()&&!ss->Technical1xNoShadowCompatible()&&

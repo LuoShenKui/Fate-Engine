@@ -15,11 +15,20 @@ bool SceneRenderer::InitializeOwnedTrioReviewedInspectionViewport(
         if(!InitializeOwnedTrioPhysicalViewport(snapshot->verified_owner->Geometry(),completed_frame)){
             error="Reviewed inspection actual geometry initialization failed.";return false;
         }
-        const bool supersample=policy==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xNoShadows;
+        const bool static_world=policy==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows;
+        const bool supersample=static_world||policy==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xNoShadows;
         if(supersample&&(!bgfx::isValid(scene_resolve_program_)||!bgfx::isValid(scene_resolve_sampler_)||
             !bgfx::isValid(scene_resolve_size_))){
             owned_trio_physical_poisoned_=true;error="Reviewed interactive 2x resolve resources unavailable.";return false;
         }
+        // This is the same immutable static-geometry shadow map used by
+        // legacy rendering. Dynamic Door poses are not part of its caster
+        // geometry or receiver shaders; changing them must not refit it.
+        if(static_world&&(!EnsureStaticSceneShadowResources()||!scene_shadow_bounds_||
+            scene_shadow_target_.Width()!=2048||scene_shadow_target_.Height()!=2048)){
+            owned_trio_physical_poisoned_=true;error="Reviewed interactive static-world shadow resources or bounds unavailable.";return false;
+        }
+        owned_trio_static_shadow_mode_=static_world;
         owned_trio_supersample_mode_=supersample;
         owned_trio_reviewed_binding_=std::move(binding);
         if(!snapshot->world->doors.empty()&&!EnsureBoxMesh()){

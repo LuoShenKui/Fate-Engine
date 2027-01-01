@@ -76,6 +76,16 @@ bool NativeOwnedFidelityGradeSource::Technical2xNoShadowCompatible()const{
       profile_.runtime_supersample&&NoShadow(profile_.EffectiveSceneShadows())&&
       std::ranges::all_of(profile_.scene_moods,[](const auto& m){return NoShadow(m.shadows);});
 }
+bool NativeOwnedFidelityGradeSource::Technical2xStaticWorldShadowCompatible()const{
+    const auto effective=profile_.EffectiveSceneShadows();
+    // Require an actual positive base shadow request, with no dormant actor
+    // casting in either base declaration, its override, or any authored mood.
+    return profile_.signed_preset_sha256.empty()&&profile_.signed_ramp_sha256.empty()&&profile_.viewport_samples==1&&
+        profile_.runtime_supersample&&effective&&effective->strength>0.F&&
+        (!profile_.scene_shadows||!profile_.scene_shadows->actor_cast)&&
+        (!profile_.scene_shadow_override||!profile_.scene_shadow_override->actor_cast)&&
+        std::ranges::all_of(profile_.scene_moods,[](const auto& m){return !m.shadows.actor_cast;});
+}
 bool NativeOwnedFidelityGradeSource::Technical1xStaticShadowCompatible()const{
     const auto style=profile_.EffectiveSceneShadows();
     return profile_.signed_preset_sha256.empty()&&profile_.signed_ramp_sha256.empty()&&profile_.viewport_samples==1&&

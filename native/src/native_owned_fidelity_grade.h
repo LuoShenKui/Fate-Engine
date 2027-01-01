@@ -12,6 +12,7 @@ public:
     const NativeFidelityProfile& Profile() const{return profile_;}
     bool Technical1xNoShadowCompatible()const;
     bool Technical2xNoShadowCompatible()const;
+    bool Technical2xStaticWorldShadowCompatible()const;
     bool Technical1xStaticShadowCompatible()const;
     bool Technical1xActorCastCompatible()const;
     bool Technical2xActorCastCompatible()const;
