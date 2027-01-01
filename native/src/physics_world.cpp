@@ -6,6 +6,8 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollisionDispatch.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -194,6 +196,35 @@ bool PhysicsWorld::DoorPoseMatches(const DoorPose& pose,std::size_t door)const
     system_.GetBodyInterface().GetPositionAndRotation(doors_[door],position,rotation);
     return position==JPH::RVec3(pose.center[0],pose.center[1],pose.center[2])&&
         rotation==JPH::Quat::sRotation(JPH::Vec3::sAxisY(),pose.yaw);
+}
+
+std::optional<bool> PhysicsWorld::DoorPoseClearOfActors(const DoorPose& pose)const
+{
+    if(!player_||(!advancing_&&advance_started_)||(advancing_&&!action_callback_active_)||
+        (pose.yaw!=0.F&&pose.yaw!=std::numbers::pi_v<float>*.5F)||
+        !std::ranges::all_of(pose.center,[](float x){return std::isfinite(x)&&std::abs(x)<=128.F;}))return {};
+    // Same exact canonical BoxShape as SetDoorPose. Direct Jolt convex
+    // dispatch uses each actual capsule's center of mass, rotation, shape,
+    // and actual padding, not broadphase queries that omit virtual actors.
+    JPH::BoxShape box(JPH::Vec3(door_half_size[0],door_half_size[1],door_half_size[2]));
+    const auto check=[&](const JPH::CharacterVirtual& actor)->std::optional<bool>{
+        const auto* shape=actor.GetShape();
+        const auto c=actor.GetCenterOfMassPosition();const auto q=actor.GetRotation();const auto padding=actor.GetCharacterPadding();
+        if(!shape||shape->GetSubType()!=JPH::EShapeSubType::Capsule||!std::isfinite(padding)||padding<0.F||
+            !std::isfinite(c.GetX())||!std::isfinite(c.GetY())||!std::isfinite(c.GetZ())||
+            !std::isfinite(q.GetX())||!std::isfinite(q.GetY())||!std::isfinite(q.GetZ())||!std::isfinite(q.GetW()))return {};
+        const JPH::Vec3 relative(static_cast<float>(pose.center[0]-c.GetX()),
+            static_cast<float>(pose.center[1]-c.GetY()),static_cast<float>(pose.center[2]-c.GetZ()));
+        JPH::CollideShapeSettings settings;settings.mMaxSeparationDistance=padding;
+        JPH::AnyHitCollisionCollector<JPH::CollideShapeCollector> hit;
+        JPH::CollisionDispatch::sCollideShapeVsShape(shape,&box,JPH::Vec3::sReplicate(1.F),JPH::Vec3::sReplicate(1.F),
+            JPH::Mat44::sRotation(q),JPH::Mat44::sRotationTranslation(JPH::Quat::sRotation(JPH::Vec3::sAxisY(),pose.yaw),relative),
+            JPH::SubShapeIDCreator(),JPH::SubShapeIDCreator(),settings,hit);
+        return !hit.HadHit();
+    };
+    const auto primary=check(*player_);if(!primary||!*primary)return primary;
+    for(const auto& [id,row]:navigators_){const auto result=check(*row.capsule);if(!result||!*result)return result;}
+    return true;
 }
 
 bool PhysicsWorld::SetDoorPose(const DoorPose& pose, std::size_t door)

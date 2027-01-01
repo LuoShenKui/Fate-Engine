@@ -25,15 +25,20 @@ NativeVerifiedPhysicalCpuSession::~NativeVerifiedPhysicalCpuSession()=default;
 std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::Open(
     std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error)
 {
-    return OpenImpl(std::move(owner),false,error);
+    return OpenImpl(std::move(owner),false,false,error);
 }
 std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::OpenBasicDoor(
     std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error)
 {
-    return OpenImpl(std::move(owner),true,error);
+    return OpenImpl(std::move(owner),true,false,error);
+}
+std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::OpenInteractiveBasicDoor(
+    std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error)
+{
+    return OpenImpl(std::move(owner),true,true,error);
 }
 std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::OpenImpl(
-    std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,std::string& error)
+    std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,bool interactive,std::string& error)
 {
     if(!owner){error="Verified CPU session requires an actual reviewed physical scene owner.";return {};}
     const auto& project=*owner->project_;
@@ -47,6 +52,9 @@ std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSessi
                 !brick.trigger_zone&&!brick.door_audio;
         }))){
         error="Verified basic Door CPU session requires only reviewed basic Door 0.1.1 Bricks.";return {};
+    }
+    if(interactive&&std::ranges::any_of(project.bricks,[](const auto& b){return b.door_instance_id.empty();})){
+        error="Interactive verified Door requires signed named instances.";return {};
     }
     // Existing PhysicsWorld installs/deletes process-global Jolt factory.
     // Refuse before constructing any new world; no concurrency guarantee.
@@ -69,8 +77,13 @@ std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSessi
             !q->motion.InitializeForMultiActorCpu(&project)||!q->simulations.Initialize(&project,q->motion)){
             error="Verified CPU session actual static geometry/actor ownership mismatch.";return {};
         }
+        if(interactive)for(const auto& door:project.bricks){
+            const auto clear=q->physics.DoorPoseClearOfActors(PoseFromDoorHinge(door.position,false));
+            if(!clear||!*clear){error="Interactive verified initial Door overlaps an actor or invalid collider.";return {};}
+        }
         if(!q->coordinator.Initialize(error))return {};
         q->scheduler.verified_owner_=q->owner;
+        q->scheduler.interactive_basic_door_=interactive;
         if(!q->scheduler.Initialize(error))return {};
         error.clear();
         return std::unique_ptr<NativeVerifiedPhysicalCpuSession>(new NativeVerifiedPhysicalCpuSession(std::move(q)));
@@ -87,6 +100,9 @@ NativeActorCpuScheduler::UpdateResult NativeVerifiedPhysicalCpuSession::Advance(
     if(!paused&&seconds>0.)impl_->physics.SetPlayerInput(x,z,false);
     return impl_->scheduler.Advance(seconds,paused,false,error);
 }
+bool NativeVerifiedPhysicalCpuSession::QueuePlayerDoor(std::shared_ptr<const NativeCpuScenePresentation> expected,
+    std::uint64_t sequence,std::string_view id,NativeActorCpuScheduler::DoorIntent intent,std::string& error)
+{return impl_->scheduler.QueuePlayerDoor(std::move(expected),sequence,id,intent,error);}
 bool NativeVerifiedPhysicalCpuSession::BasicDoorCollidersMatch() const
 {
     const auto scene=impl_->scheduler.LastCompleteScene();

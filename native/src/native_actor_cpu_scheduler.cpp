@@ -65,6 +65,9 @@ bool NativeActorCpuScheduler::Initialize(std::string& error)
         }
     }
     if(doors.size()>64U||triggers.size()>64U)return Fail(error,"Scheduler bounded Door/Trigger row capacity.");
+    if(interactive_basic_door_&&(!verified_owner_||capture_technical_scene_||doors.empty()||!triggers.empty()||
+        std::ranges::any_of(doors,[](const auto* door){return door->door_instance_id.empty();})))
+        return Fail(error,"Interactive Door requires verified named basic Door source.");
     bool actions=false;
     for(const auto& [id,zone]:triggers)for(const auto* target:{&zone->enter_door,&zone->leave_door}){
         if(target->empty())continue;
@@ -187,6 +190,13 @@ std::shared_ptr<const NativeDoorTriggerWorldTable> NativeActorCpuScheduler::Read
         if(i>=expected.doors.size()||!StringEquals(action.at("target"),expected.doors[i].id)||
             !ReadDoorState(action.at("state"),expected.doors[i]))return {};
     }
+    if(events->player_door){
+        const auto& request=*events->player_door;
+        if(!interactive_basic_door_||request.door>=expected.doors.size()||expected.doors[request.door].id!=request.id)return {};
+        if(request.outcome==DoorOutcome::RustReply){
+            if(!ReadDoorState(request.rust_reply.at("state"),expected.doors[request.door]))return {};
+        }else if(!request.rust_reply.is_null())return {};
+    }
     // Layout, final actual Rust state and all world presentation values
     // must match exactly. An omitted edge or action cannot be published.
     if(expected!=*table||!std::ranges::all_of(table->doors,[&](const auto& door){
@@ -241,6 +251,113 @@ bool NativeActorCpuScheduler::Sample(const std::array<float,3>& feet,unsigned sa
     return true;
 }
 
+
+bool NativeActorCpuScheduler::QueuePlayerDoor(std::shared_ptr<const NativeCpuScenePresentation> expected,
+    std::uint64_t sequence,std::string_view id,DoorIntent intent,std::string& error)
+{
+    if(!interactive_basic_door_||!initialized_||poisoned_||!scene_||expected!=scene_||
+        !sequence||sequence<=last_door_sequence_||pending_door_||id.empty()||
+        (intent!=DoorIntent::Interact&&intent!=DoorIntent::SetLocked&&intent!=DoorIntent::SetUnlocked))
+        return Fail(error,"Invalid, stale or already pending interactive verified Door request.");
+    const auto it=std::ranges::find_if(doors_,[&](const auto* b){return b->door_instance_id==id;});
+    if(it==doors_.end())return Fail(error,"Unknown signed Door ID.");
+    pending_door_=PendingDoor{sequence,static_cast<std::size_t>(it-doors_.begin()),intent};
+    last_door_sequence_=sequence;error.clear();return true;
+}
+namespace {
+bool SerializedMatches(const json& response,const NativeDoorTriggerWorldTable& expected)
+{
+    if(!response.is_object()||response.size()!=2||!response.at("ok").is_boolean()||!response.at("ok").get<bool>()||
+        !response.at("snapshot").is_object())return false;
+    const auto& s=response.at("snapshot");
+    if(s.size()!=3||!s.at("version").is_number_integer()||s.at("version")!=1||
+       !StringEquals(s.at("recipe"),expected.recipe_id)||!s.at("doors").is_array()||s.at("doors").size()!=expected.doors.size())return false;
+    for(std::size_t i=0;i<expected.doors.size();++i){
+        auto row=expected.doors[i];if(!ReadDoorState(s.at("doors").at(i),row)||row!=expected.doors[i])return false;
+    }
+    return true;
+}
+bool ReplyMatches(const json& reply,const NativeDoorTriggerWorldTable::Door& expected,std::string_view event,std::string_view payload)
+{
+    if(!reply.is_object()||reply.size()!=3||!reply.at("ok").is_boolean()||!reply.at("ok").get<bool>()||
+       !reply.at("event").is_object()||reply.at("event").size()!=2||
+       !StringEquals(reply.at("event").at("event"),event)||!StringEquals(reply.at("event").at("payload"),payload))return false;
+    auto row=expected;return ReadDoorState(reply.at("state"),row)&&row==expected;
+}
+}
+bool NativeActorCpuScheduler::ApplyPlayerDoor(const PendingDoor& request,const std::array<float,3>& feet,
+    TickEvents& events,std::string& error)
+{
+    if(!interactive_basic_door_||!scene_||!scene_->world||request.door>=doors_.size())return Fail(error,"Interactive Door owner unavailable.");
+    const auto& prior=*scene_->world;const auto& old=prior.doors.at(request.door);
+    json before;
+    bool issued=false;
+    const auto fail=[&](std::string why){
+        // Serialized Rust snapshot and exact Jolt transforms only, never
+        // claim rollback of consumed physical tick or ephemeral Rust state.
+        bool restored=false;
+        if(issued){
+            try{
+                const auto r=kernel_.Request({{"op","restore"},{"snapshot",before.at("snapshot")}});
+                restored=r.value("ok",false)&&SerializedMatches(kernel_.Request({{"op","snapshot"}}),prior);
+                for(const auto& row:prior.doors){
+                    const DoorPose pose{row.center,row.yaw};
+                    if(!physics_.DoorPoseMatches(pose,row.door_index))
+                        if(!physics_.SetDoorPose(pose,row.door_index))restored=false;
+                    if(!physics_.DoorPoseMatches(pose,row.door_index))restored=false;
+                }
+            }catch(const std::exception&){restored=false;}
+            why+=restored?"; serialized Rust/Jolt transforms restored (physical tick consumed)":
+                "; serialized rollback unavailable/failed (physical tick consumed)";
+        }
+        error=std::move(why);return false;
+    };
+    try{
+        if(!std::ranges::all_of(feet,[](float v){return std::isfinite(v);}))return fail("Nonfinite actual player feet.");
+        const auto distance=std::hypot(feet[0]-old.hinge[0]-door_half_size[0],feet[1]-old.hinge[1],feet[2]-old.hinge[2]);
+        if(!std::isfinite(distance))return fail("Nonfinite measured Door distance.");
+        before=kernel_.Request({{"op","snapshot"}});
+        if(!SerializedMatches(before,prior)||!std::ranges::all_of(prior.doors,[&](const auto& row){
+            return physics_.DoorPoseMatches({row.center,row.yaw},row.door_index);
+        }))return fail("Interactive Door prior actual Rust/Jolt state mismatch.");
+        PlayerDoorOutcome outcome{request.sequence,old.id,request.door,request.intent,DoorOutcome::RustReply,distance,{}};
+        const auto host=[&](DoorOutcome status){outcome.outcome=status;events.player_door=std::move(outcome);return true;};
+        auto expected=old;
+        std::string event,payload;
+        json command;
+        if(request.intent==DoorIntent::Interact){
+            const std::string prefix="entity_id=door_"+std::to_string(request.door)+",actor_id=player,";
+            if(old.locked){event="OnDenied";payload=prefix+"reason=locked";}
+            else if(distance>1.5F){event="OnDenied";payload=prefix+"reason=out_of_trigger";}
+            else {
+                expected.open=!old.open;const auto pose=PoseFromDoorHinge(old.hinge,expected.open);
+                const auto clear=physics_.DoorPoseClearOfActors(pose);
+                if(!clear)return fail("Interactive Door actual capsule candidate query invalid.");
+                if(!*clear)return host(DoorOutcome::BlockedByActor);
+                expected.center=pose.center;expected.yaw=pose.yaw;
+                event="OnUsed";payload=prefix+(expected.open?"state=Open":"state=Closed");
+            }
+            command={{"op","interact"},{"door",request.door},{"actor","player"},{"distance_m",distance}};
+        }else{
+            if(distance>1.5F)return host(DoorOutcome::OutOfRange);
+            if(old.open)return host(DoorOutcome::RequiresClosed);
+            const bool desired=request.intent==DoorIntent::SetLocked;
+            if(old.locked==desired)return host(DoorOutcome::AlreadyInState);
+            expected.locked=desired;event="OnStateChanged";payload=desired?"key=locked,value=true":"key=locked,value=false";
+            command={{"op","toggle_lock"},{"door",request.door}};
+        }
+        issued=true;auto reply=kernel_.Request(command);
+        if(!ReplyMatches(reply,expected,event,payload))return fail("Interactive Door actual Rust response invalid.");
+        auto next=prior;next.doors[request.door]=expected;
+        if(!SerializedMatches(kernel_.Request({{"op","snapshot"}}),next))return fail("Interactive Door actual Rust post-state mismatch.");
+        if(expected.center!=old.center||expected.yaw!=old.yaw)
+            if(!physics_.SetDoorPose({expected.center,expected.yaw},request.door))return fail("Interactive Door actual collider mutation failed.");
+        if(!std::ranges::all_of(next.doors,[&](const auto& row){return physics_.DoorPoseMatches({row.center,row.yaw},row.door_index);}))
+            return fail("Interactive Door actual collider post-state mismatch.");
+        outcome.rust_reply=std::move(reply);events.player_door=std::move(outcome);return true;
+    }catch(const std::exception& e){return fail(e.what());}
+}
+
 NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
     double seconds,bool paused,bool hitstop,std::string& error)
 {
@@ -249,7 +366,7 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
     if(!std::isfinite(seconds)||seconds<0.||hitstop){error="Invalid delta or unsupported hitstop.";return result;}
     const auto published=last_?last_->tick:0;
     if(!initial_world_||bool(scene_)!=bool(published)||(scene_&&(scene_->tick!=published||
-        scene_->actors!=last_->snapshot->physical||scene_->technical_owner!=technical_owner_||scene_->verified_owner!=verified_owner_))||
+        scene_->actors!=last_->snapshot->physical||scene_->technical_owner!=technical_owner_||scene_->verified_owner!=verified_owner_||scene_->interactive_basic_door!=interactive_basic_door_))||
         coordinator_.Poisoned()||coordinator_.PublishedTick()!=published||physics_.SimulationTick()!=published||
         !physics_.HasExclusiveFixedTickBoundary()||(published&&physics_.CompletedPresentationTick()!=published)||
         physics_.DoorCount()!=doors_.size()||physics_.ActorSnapshotRevision()!=actor_revision_){
@@ -263,25 +380,31 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
     }
     if(paused){result.ok=true;error.clear();return result;}
     try{
-        result.completed.reserve(4);
+        error.clear();result.completed.reserve(4);
         debt_+=std::min(seconds,4.*PhysicsWorld::fixed_step)/PhysicsWorld::fixed_step;
         const auto steps=std::min(4U,static_cast<unsigned>(debt_));
         for(unsigned i=0;i<steps;++i){
             poisoned_=true;
             TickEvents events{physics_.SimulationTick()+1,json::array(),json::array(),{}};
             PhysicsWorld::PlayerTickAction action;
+            // Remove the single edge before the attempted tick; failure
+            // consumes it and poisons, never retries it on a later tick.
+            const auto request=pending_door_;pending_door_.reset();
+            if(request)action=[&](const auto& feet,unsigned sample){
+                return sample==0&&ApplyPlayerDoor(*request,feet,events,error);
+            };
             if(!triggers_.empty())action=[&](const auto& feet,unsigned sample){
                 try{return Sample(feet,sample,events);}catch(const std::exception&){return false;}
             };
             if(!physics_.AdvanceOneFixedPresentationTick(action)){
-                error="Scheduler fixed physical/Rust tick failed; rebuild session.";return result;
+                if(error.empty())error="Scheduler fixed physical/Rust tick failed; rebuild session.";return result;
             }
             // Build/validate complete world and allocate combined scene
             // publication before mutating any coordinator display state.
             auto table=ReadWorldTable(&events);
             if(!table){error="Scheduler actual Rust world snapshot inconsistent with completed tick.";return result;}
             auto candidate=std::shared_ptr<NativeCpuScenePresentation>(new NativeCpuScenePresentation);
-            candidate->tick=events.tick;candidate->world=std::move(table);candidate->technical_owner=technical_owner_;candidate->verified_owner=verified_owner_;
+            candidate->tick=events.tick;candidate->world=std::move(table);candidate->technical_owner=technical_owner_;candidate->verified_owner=verified_owner_;candidate->interactive_basic_door=interactive_basic_door_;
             auto frame=coordinator_.Advance(error);
             if(!frame)return result;
             if(!frame->snapshot||!frame->snapshot->physical||frame->snapshot->physical->tick!=events.tick||

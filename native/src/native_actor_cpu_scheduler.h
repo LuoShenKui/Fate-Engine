@@ -12,10 +12,22 @@
 class NativeActorCpuScheduler
 {
 public:
+    enum class DoorIntent { Interact, SetLocked, SetUnlocked };
+    enum class DoorOutcome { RustReply, BlockedByActor, OutOfRange, RequiresClosed, AlreadyInState };
+    struct PlayerDoorOutcome {
+        std::uint64_t sequence{};
+        std::string id;
+        std::size_t door{};
+        DoorIntent intent{};
+        DoorOutcome outcome{};
+        float distance_m{};
+        nlohmann::json rust_reply; // null for explicit host-only refusal/no-op
+    };
     struct TickEvents {
         std::uint64_t tick{};
         nlohmann::json edges,actions; // exact Rust replies for this committed tick
         std::shared_ptr<const NativeCpuScenePresentation> scene; // full actual tick, even when render skips
+        std::optional<PlayerDoorOutcome> player_door; // separate from Trigger edges/actions
     };
     struct UpdateResult {
         bool ok{};
@@ -44,6 +56,9 @@ public:
     std::shared_ptr<const NativeCpuScenePresentation> LastCompleteScene()const{return scene_;}
 private:
     friend class NativeVerifiedPhysicalCpuSession;
+    struct PendingDoor {std::uint64_t sequence;std::size_t door;DoorIntent intent;};
+    bool QueuePlayerDoor(std::shared_ptr<const NativeCpuScenePresentation>,std::uint64_t,std::string_view,DoorIntent,std::string&);
+    bool ApplyPlayerDoor(const PendingDoor&,const std::array<float,3>&,TickEvents&,std::string&);
     bool Sample(const std::array<float,3>& feet,unsigned sample,TickEvents& events);
     std::shared_ptr<const NativeDoorTriggerWorldTable> ReadWorldTable(const TickEvents* events);
     const NativeProject& project_;
@@ -55,7 +70,9 @@ private:
     const bool capture_technical_scene_;
     std::shared_ptr<const NativeTechnicalSceneOwner> technical_owner_;
     std::shared_ptr<const NativeVerifiedPhysicalScene> verified_owner_;
-    bool has_actions_{},initialized_{},poisoned_{};
+    bool has_actions_{},initialized_{},poisoned_{},interactive_basic_door_{};
+    std::uint64_t last_door_sequence_{};
+    std::optional<PendingDoor> pending_door_;
     double debt_{};
     std::uint64_t actor_revision_{};
     std::optional<NativeActorCpuFrameCoordinator::FrameReceipt> last_;

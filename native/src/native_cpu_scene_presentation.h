@@ -60,6 +60,9 @@ public:
     // Verified source identity is distinct from the per-session actors->owners
     // epoch. Future rendering must bind both, never promote the technical token.
     std::shared_ptr<const NativeVerifiedPhysicalScene> verified_owner;
+    // Private scheduler-issued mode; even an initial closed interactive
+    // frame is not admissible by the existing static reviewed renderer.
+    bool interactive_basic_door{};
 private:
     friend class NativeActorCpuScheduler;
     NativeCpuScenePresentation()=default;

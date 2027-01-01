@@ -67,6 +67,10 @@ public:
     // Exact actual Jolt transform comparison (not an occludable scene ray).
     // Read-only ownership witness for the explicit world publication bridge.
     bool DoorPoseMatches(const DoorPose& pose,std::size_t door)const;
+    // B3 only: actual candidate box vs every virtual capsule (which has
+    // no broadphase body). Includes actual Jolt character padding.
+    // nullopt invalid/unsupported input; false overlap; true clear.
+    std::optional<bool> DoorPoseClearOfActors(const DoorPose& pose)const;
     // Exact actual multi-navigator static room construction witness. Legacy
     // capacity-one mode never records a digest and is intentionally refused.
     bool StaticGeometryMatches(const SceneGeometry& geometry)const;

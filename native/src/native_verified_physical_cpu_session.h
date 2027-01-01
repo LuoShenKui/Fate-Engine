@@ -13,6 +13,12 @@ public:
     // state and closed collider only. No use/toggle, Trigger or action links.
     static std::unique_ptr<NativeVerifiedPhysicalCpuSession> OpenBasicDoor(
         std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error);
+    // Explicit third CPU mode: named basic Door requests only. Current
+    // static reviewed renderer refuses even its initial closed frames.
+    static std::unique_ptr<NativeVerifiedPhysicalCpuSession> OpenInteractiveBasicDoor(
+        std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error);
+    bool QueuePlayerDoor(std::shared_ptr<const NativeCpuScenePresentation> expected,std::uint64_t sequence,
+        std::string_view id,NativeActorCpuScheduler::DoorIntent intent,std::string& error);
     // Read actual Jolt body transforms against the latest authoritative
     // table (initial table before tick 1). No mutable physical-world access.
     bool BasicDoorCollidersMatch() const;
@@ -29,7 +35,7 @@ public:
     std::shared_ptr<const NativeActorCpuFrameCoordinator::PresentationSnapshot> LastCompleteSnapshot() const;
 private:
     static std::unique_ptr<NativeVerifiedPhysicalCpuSession> OpenImpl(
-        std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,std::string& error);
+        std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,bool interactive,std::string& error);
     struct Impl;
     explicit NativeVerifiedPhysicalCpuSession(std::unique_ptr<Impl>);
     const std::unique_ptr<Impl> impl_;

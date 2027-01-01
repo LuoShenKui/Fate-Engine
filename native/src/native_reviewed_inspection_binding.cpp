@@ -11,7 +11,7 @@ bool Digest(std::string_view s){return s.size()==64&&std::ranges::all_of(s,[](ch
 std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(const NativeCpuScenePresentation& scene,std::string& error)
 {
     const auto fail=[&](std::string why)->std::optional<std::vector<DoorPose>>{error=std::move(why);return {};};
-    if(!scene.tick||!scene.verified_owner||scene.technical_owner||!scene.actors||!scene.world||
+    if(!scene.tick||!scene.verified_owner||scene.technical_owner||scene.interactive_basic_door||!scene.actors||!scene.world||
         scene.actors->tick!=scene.tick||!scene.actors->owners)return fail("Requires complete verified scene, not a technical or actor-only source.");
     const auto& source=*scene.verified_owner;
     const auto& p=*source.project_;const auto& a=*scene.actors;const auto& seal=*a.owners;const auto& w=*scene.world;
