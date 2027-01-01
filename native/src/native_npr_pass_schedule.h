@@ -113,6 +113,23 @@ static_assert(Before(BuildOwnedTrioViewportPassOrder(256),viewport_depth,viewpor
     Before(BuildOwnedTrioViewportPassOrder(256),25,viewport_color)&&Before(BuildOwnedTrioViewportPassOrder(256),26,viewport_color)&&
     Before(BuildOwnedTrioViewportPassOrder(256),viewport_color,viewport_resolve)&&
     Before(BuildOwnedTrioViewportPassOrder(256),viewport_color,comparison_ui));
+// New exclusive owned caster route only; earlier static/pair schedules unchanged.
+inline constexpr std::array<NativeViewId,3> owned_trio_cast_views{actor_shadow,peer_shadow,27};
+constexpr NativePassOrder BuildOwnedTrioCastPassOrder(unsigned max_views)
+{
+    auto prior=BuildOwnedTrioViewportPassOrder(max_views);NativePassOrder out;
+    if(!prior.valid)return out;
+    for(unsigned i=0;i<prior.count;++i){
+        auto id=prior.ids[i];if(id==owned_trio_cast_views[2])continue;
+        if(id==viewport_depth)out.ids[out.count++]=owned_trio_cast_views[2];
+        out.ids[out.count++]=id;
+    }
+    out.valid=out.count==native_view_limit;return out;
+}
+static_assert(Before(BuildOwnedTrioCastPassOrder(256),27,viewport_depth)&&
+    Before(BuildOwnedTrioCastPassOrder(256),actor_shadow,viewport_color)&&
+    Before(BuildOwnedTrioCastPassOrder(256),peer_shadow,viewport_color)&&
+    Before(BuildOwnedTrioCastPassOrder(256),scene_shadow,viewport_color));
 struct TrioMonoPassOrder
 {
     std::array<NativeViewId,trio_mono_view_limit> ids{};

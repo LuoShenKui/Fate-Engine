@@ -168,8 +168,9 @@ Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::
         const auto selected=std::ranges::find(grade->scene_moods,sm,&NativeSceneMood::id);
         const auto shadow=selected==grade->scene_moods.end()?grade->EffectiveSceneShadows():std::optional{selected->shadows};
         const bool active=shadow&&shadow->strength>0.F;
+        const bool cast=active&&shadow->actor_cast&&row;
         Need(renderer.SceneShadowsActive()==active&&(!active||renderer.StaticShadowBuildCount()>0)&&
-            !renderer.ActorShadowActive(),"independent legacy exact static-only shadow active without fallback");
+            renderer.ActorShadowActive()==cast&&(!cast||renderer.ActorShadowBuildCount()>0),"independent legacy exact shadow activation without fallback");
     }
     constexpr bgfx::ViewId copy=fate::npr::viewport_resolve;
     auto read=bgfx::createTexture2D(W,H,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
@@ -465,6 +466,158 @@ void VerifyGrade(const NativeProject& source,const NativeProject& bricks,const s
     std::cout<<"Unsigned technical grade only; full signed Classic not admitted\n";
     if(capture){Need(!static_only,"grade capture is the previous no-shadow mode only");CaptureAcceptedGrades(*capture,snapshot,ids,f);}
 }
+void CheckCastFrame(const Snapshot& snapshot,const NativeFidelityProfile& p,const GradeFrame& actual)
+{
+    auto static_only=p;if(static_only.scene_shadows)static_only.scene_shadows->actor_cast=false;
+    if(static_only.scene_shadow_override)static_only.scene_shadow_override->actor_cast=false;
+    for(auto& m:static_only.scene_moods)m.shadows.actor_cast=false;
+    auto world=Legacy(snapshot,p.ramp,nullptr,camera,&static_only,actual.actor,actual.scene);
+    std::array<Image,3> solos,casts;
+    std::array<std::vector<bool>,3> support;std::vector<bool> used(world.size());
+    unsigned slot=0;
+    for(const auto& row:snapshot->actors->actors){
+        solos[slot]=Legacy(snapshot,p.ramp,&row,camera,&static_only,actual.actor,actual.scene);
+        casts[slot]=Legacy(snapshot,p.ramp,&row,camera,&p,actual.actor,actual.scene);
+        auto& m=support[slot];m.resize(world.size());unsigned n=0;
+        for(std::size_t i=0;i<world.size();++i)if(solos[slot][i]!=world[i]){
+            Need(!used[i],"independent actual actor supports disjoint");used[i]=m[i]=true;++n;}
+        Need(n>=16,"independent actual visible actor");++slot;
+    }
+    // Independent legacy single-caster local maps use the same fit/PCF.
+    // Outside actual actor pixel supports, maximum blocked coverage is
+    // componentwise minimum of each separately cast world image.
+    std::array<unsigned,3> positive{};
+    std::size_t outside=0,mismatch=0;
+    for(std::size_t k=0;k<world.size();++k)if(!used[k]){
+        ++outside;auto expected=world[k];
+        for(unsigned i=0;i<3;++i){
+            positive[i]+=casts[i][k]!=world[k];
+            Need(casts[i][k][3]==world[k][3],"cast alpha unchanged");
+            for(unsigned c=0;c<3;++c)expected[c]=std::min(expected[c],casts[i][k][c]);
+        }
+        mismatch+=actual.pixels[k]!=expected;
+    }
+    std::cout<<"CastUnion "<<actual.scene<<" outside="<<outside<<" mismatch="<<mismatch<<" positive="<<
+        positive[0]<<','<<positive[1]<<','<<positive[2]<<'\n';
+    Need(outside>100&&mismatch==0&&std::ranges::all_of(positive,[](unsigned n){return n>=16;}),
+        "exact independent three cast world union and positive actual each owner");
+    for(unsigned i=0;i<3;++i){
+        unsigned core=0,same=0;
+        for(unsigned y=1;y<H-1;++y)for(unsigned x=1;x<W-1;++x){
+            bool inner=true;for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx)
+                inner&=support[i][std::size_t(int(y)+dy)*W+std::size_t(int(x)+dx)];
+            if(!inner)continue;++core;same+=actual.pixels[y*W+x]==casts[i][y*W+x];
+        }
+        Need(core>=16&&same>=core*99/100,"actual actor opaque core does not receive cast; edge blending separate");
+    }
+}
+void VerifyCast(const NativeProject& source,const NativeProject& bricks)
+{
+    using C=NativeOwnedGradeSelection;
+    auto profile=*source.SelectedFidelity();
+    Need(profile.runtime_supersample&&profile.EffectiveSceneShadows()&&profile.EffectiveSceneShadows()->actor_cast,
+        "original full signed Classic not admitted");
+    profile.id="technical-three-caster";profile.label="Unsigned three caster";profile.signed_preset_sha256.clear();
+    profile.signed_ramp_sha256.clear();profile.runtime_supersample=false;
+    std::array<std::string,4> ids{profile.actor_moods[0].id,profile.actor_moods[1].id,profile.actor_moods[2].id,profile.actor_moods[3].id};
+    CpuFixture cpu(source,bricks,false);const auto first=cpu.Step(1);auto scene=first;
+    const auto distance=[&](std::string_view a,std::string_view b){
+        const auto& x=first->actors->Find(a)->receipt.origin;const auto& y=first->actors->Find(b)->receipt.origin;
+        return std::hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2]);};
+    const auto near=distance("alpha","beta"),far_a=distance("primary","alpha"),far_b=distance("primary","beta");
+    Need(near<8.F&&far_a>8.F&&far_b>8.F,"actual same-frame near and far caster layout across legacy split threshold");
+    std::cout<<"CastLayout actual near="<<near<<" far="<<far_a<<','<<far_b<<'\n';
+    Snapshot moving_scene,isolated_scene;GradeFrame base,moving,isolated;std::array<GradeFrame,4> frames;
+    {
+        auto frame=bgfx::frame();SceneRenderer renderer;Harness h{renderer,frame};std::string error;
+        Need(!renderer.InitializeOwnedTrioTechnicalActorCastViewport(first,*source.SelectedFidelity(),frame,error)&&
+            !renderer.InitializeOwnedTrioTechnicalStaticShadowViewport(first,profile,frame,error),"signed full and cast on static-only refused");
+        Need(renderer.InitializeOwnedTrioTechnicalActorCastViewport(first,profile,frame,error),"actual unsigned C caster initialized");
+        renderer.SetCamera(camera);
+        std::array<std::uint64_t,3> builds{};std::array<std::optional<std::uint16_t>,3> maps;
+        struct Key{V light{},root{};float yaw{};std::uint64_t pose{};bool operator==(const Key&)const=default;};
+        std::array<std::optional<Key>,3> cache;
+        unsigned hits=0,writes=0,aborts=0;
+        const auto capture=[&](C mode,std::string mood,bool adopt=true){
+            Need(renderer.PublishOwnedTrioTechnicalGradedScene(scene,mode,mood,error),"actual complete cast scene+grade");
+            auto resources=renderer.InspectOwnedTrioResources();auto r=renderer.SubmitOwnedTrioViewport(W,H,error);
+            if(!r)std::cerr<<error<<'\n';
+            Need(resources&&r&&r->technical_scene==scene&&r->technical_grade&&r->technical_static_shadow_active&&r->technical_actor_cast_active,
+                "actual static plus three caster maps active");
+            for(unsigned i=0;i<3;++i){
+                const auto* row=scene->actors->Find((*resources)[i].id);Need(row!=nullptr,"exact resident owner ID");
+                const Key key{r->technical_grade->SceneGrade().key,row->receipt.origin,row->receipt.yaw,(*resources)[i].pose_revision};
+                const bool rebuild=cache[i]!=key;builds[i]+=rebuild;hits+=!rebuild;writes+=rebuild;aborts+=rebuild&&!adopt;
+                if(!maps[i])maps[i]=r->technical_actor_cast_depth[i];
+                Need(*maps[i]!=bgfx::kInvalidHandle&&r->technical_actor_cast_depth[i]==*maps[i]&&
+                    r->technical_actor_cast_rebuilt[i]==rebuild&&r->technical_actor_cast_build_count[i]==builds[i],
+                    "actual per-owner map identity, exact cache rebuild count");
+                for(unsigned j=0;j<i;++j)Need(maps[j]!=maps[i],"three independent actual caster maps");
+                if(rebuild){if(adopt)cache[i]=key;else cache[i].reset();}
+            }
+            const auto plan=r->technical_grade;
+            return GradeFrame{h.Copy(r->color,adopt),plan,plan->ActorGrade().mood,plan->SceneGrade().mood};
+        };
+        base=capture(C::Base,{});
+        Need(capture(C::Base,{}).pixels==base.pixels,"held static/actor maps exact");
+        for(unsigned i=0;i<4;++i)frames[i]=capture(C::Paired,ids[i]);
+        Need(capture(C::Base,{}).pixels==base.pixels,"base restored");
+        auto prior=renderer.CommittedOwnedTrioViewport();
+        const auto aborted=capture(C::Paired,ids[1],false);
+        Need(renderer.CommittedOwnedTrioViewport()->technical_grade==prior->technical_grade&&h.Copy(prior->color,false)==base.pixels,
+            "actual aborted overwritten maps retain prior accepted color and grade");
+        Need(capture(C::Paired,ids[1]).pixels==frames[1].pixels&&aborted.pixels==frames[1].pixels,"discarded caster cache rebuilt exact");
+        const auto before=builds;scene=cpu.Step(37);moving_scene=scene;moving=capture(C::Paired,ids[1]);
+        for(unsigned i=0;i<3;++i)Need(builds[i]>before[i],"actual moved owner invalidates its map");
+        // Same actual route, let both routed peers arrive while player is
+        // stationary; then a single held tick moves only the actual player.
+        cpu.physics.SetPlayerInput(0,0,false);scene=cpu.Step(63);
+        const auto alpha=cpu.physics.ReadNavigator("alpha"),beta=cpu.physics.ReadNavigator("beta");
+        Need(scene->tick==101&&alpha&&beta&&alpha->arrived&&beta->arrived,
+            "real stationary routed peers at authored endpoints");
+        (void)capture(C::Paired,ids[1]);
+        auto stationary=scene;const auto prior_counts=builds;
+        cpu.physics.SetPlayerInput(-1.F,0.F,false);scene=cpu.Step(1);isolated_scene=scene;
+        for(const auto& id:{"primary","alpha","beta"}){
+            const auto* a=stationary->actors->Find(id);const auto* b=scene->actors->Find(id);
+            Need(a&&b&&a->exposure_tick==b->exposure_tick&&a->raw_cloth==b->raw_cloth&&a->face==b->face,
+                "actual same held physical exposure across isolated movement");
+            if(std::string_view(id)=="primary")Need(a->receipt.origin!=b->receipt.origin,"actual player movement only");
+            else Need(a->receipt.origin==b->receipt.origin&&a->receipt.yaw==b->receipt.yaw&&a->pose==b->pose,
+                "actual stationary peer pose and root unchanged");
+        }
+        isolated=capture(C::Paired,ids[1]);
+        Need(builds[0]==prior_counts[0]+1&&builds[1]==prior_counts[1]&&builds[2]==prior_counts[2],
+            "actual only primary caster rebuilt, independent two held peer map caches exact");
+        Need(hits>=3&&writes>=3&&aborts>=3,"actual held, new direction, abort and recovery caster cache");
+    }
+    CheckCastFrame(first,profile,base);for(const auto& f:frames)CheckCastFrame(first,profile,f);
+    CheckCastFrame(moving_scene,profile,moving);
+    CheckCastFrame(isolated_scene,profile,isolated);
+    std::cout<<"Unsigned technical 1x three independent actor casts; signed full Fidelity not admitted\n";
+}
+
+void VerifyCastMorphReject(const NativeProject& source,const NativeProject& bricks)
+{
+    // Explicit technical negative; clone actual source actor and author one
+    // independent camera morph on a non-garment stream. No source/signing change.
+    NativeProject candidate=source;
+    auto asset=std::make_shared<SkinnedCharacter>(*source.character);
+    const auto garment=asset->garment_contacts.front().stream;
+    auto primitive=std::ranges::find_if(asset->primitives,[&](const auto& p){return p.vertex_stream!=garment;});
+    Need(primitive!=asset->primitives.end(),"actual separate camera morph test stream");
+    const auto target=static_cast<std::uint32_t>(primitive->morph_targets.size()),delta=static_cast<std::uint32_t>(asset->morph_delta_streams.size());
+    asset->morph_delta_streams.emplace_back(asset->vertex_streams[primitive->vertex_stream].size(),V{.025F,0,0});
+    primitive->morph_targets.push_back({"Caster deformation negative",0.F,delta,{},{}});
+    primitive->camera_morphs.push_back({0,target,0.F,0.F,80.F,80.F,1.F,0.F,0.F});
+    candidate.character=std::move(asset);
+    CpuFixture cpu(candidate,bricks,false);auto snap=cpu.Step(1);
+    auto profile=*source.SelectedFidelity();profile.signed_preset_sha256.clear();profile.signed_ramp_sha256.clear();profile.runtime_supersample=false;
+    auto initial=bgfx::frame();SceneRenderer renderer;std::string error;
+    Need(!renderer.InitializeOwnedTrioTechnicalActorCastViewport(snap,profile,initial,error)&&
+        error.find("camera-dependent caster geometry")!=std::string::npos&&!renderer.CommittedOwnedTrioViewport(),
+        "actual genuine coordinator snapshot with authored caster morph refused before submission");
+}
 // Optional evidence only, after every original acceptance gate passed.
 void CaptureAccepted(const std::filesystem::path& folder,const std::array<Captured,2>& open)
 {
@@ -504,6 +657,7 @@ int main(int argc,char** argv)
         if(grade_capture){const std::filesystem::path destination(argv[5]);VerifyGrade(*source,*bricks,&destination);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--grade"){VerifyGrade(*source,*bricks);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--static-shadow"){VerifyGrade(*source,*bricks,nullptr,true);ok=true;}
+        else if(argc==4&&std::string_view(argv[3])=="--actor-cast"){VerifyCast(*source,*bricks);VerifyCastMorphReject(*source,*bricks);ok=true;}
         else{
         const auto open=Scenario(*source,*bricks,false),locked=Scenario(*source,*bricks,true);
         const auto& ramp=source->SelectedFidelity()->ramp;

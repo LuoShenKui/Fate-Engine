@@ -1162,6 +1162,14 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateStaticLight.sh" "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateSceneShadow.sh")
         list(APPEND FATE_NATIVE_GEOMETRY_HEADERS "${output}")
     endforeach()
+    foreach(shader IN ITEMS vs_trio_scene_shadow_flat fs_trio_scene_shadow_flat vs_trio_scene_shadow_texture fs_trio_scene_shadow_texture)
+        fate_native_shader_header(output "${shader}" "${FATE_NATIVE_SHADER_SOURCE_DIR}/${shader}.sc"
+            "${FATE_NATIVE_SHADER_SOURCE_DIR}/varying_trio_shadow.def.sc"
+            INCLUDE_DIRS "${FATE_SHARED_RAMP_DIR}" "${FATE_NATIVE_SHADER_SOURCE_DIR}"
+            DEPENDS "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateStaticLight.sh"
+                "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateSceneShadow.sh" "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateTrioSceneShadow.sh")
+        list(APPEND FATE_NATIVE_GEOMETRY_HEADERS "${output}")
+    endforeach()
     add_custom_target(fate_native_geometry_shaders DEPENDS ${FATE_NATIVE_GEOMETRY_HEADERS})
     set(FATE_NATIVE_CHARACTER_HEADERS)
     foreach(shader IN ITEMS vs_character fs_character vs_actor_outline fs_actor_outline vs_actor_cast_shadow fs_actor_cast_shadow)
@@ -2110,6 +2118,11 @@ if(TARGET fate_native_scene_renderer)
             "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>" "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>"
             "${CMAKE_CURRENT_SOURCE_DIR}/.." --scheduler "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --static-shadow)
         set_tests_properties(fate_native_vulkan_owned_trio_technical_static_shadow PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
+        add_test(NAME fate_native_vulkan_owned_trio_technical_actor_cast
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_trigger_zone_compose_test.py"
+            "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>" "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>"
+            "${CMAKE_CURRENT_SOURCE_DIR}/.." --scheduler "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --actor-cast)
+        set_tests_properties(fate_native_vulkan_owned_trio_technical_actor_cast PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
     endif()
 
     if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)

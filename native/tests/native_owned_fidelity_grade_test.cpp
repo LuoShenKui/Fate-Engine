@@ -40,6 +40,12 @@ void Verify(const NativeFidelityProfile& p){
     auto d=p;d.signed_preset_sha256.clear();d.signed_ramp_sha256.clear();d.runtime_supersample=false;d.scene_shadows.reset();d.scene_shadow_override.reset();
     for(auto& m:d.scene_moods){m.shadows.strength=0.F;m.shadows.actor_cast=false;}
     auto ds=S::Copy(d,error);Need(ds&&ds->Technical1xNoShadowCompatible(),"explicit unsigned diagnostic only");
+    auto caster=p;caster.signed_preset_sha256.clear();caster.signed_ramp_sha256.clear();caster.runtime_supersample=false;
+    auto cs=S::Copy(caster,error);Need(cs&&cs->Technical1xActorCastCompatible()&&!cs->Technical1xStaticShadowCompatible()&&
+        !source->Technical1xActorCastCompatible(),"explicit unsigned local cast profile only");
+    caster.signed_ramp_sha256=p.signed_ramp_sha256;
+    auto denied=S::Copy(caster,error);Need(denied&&!denied->Technical1xActorCastCompatible(),"signed ramp identity cast refusal");
+
     auto static_only=d;static_only.scene_shadows=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},false};
     auto ss=S::Copy(static_only,error);
     Need(ss&&ss->Technical1xStaticShadowCompatible()&&!ss->Technical1xNoShadowCompatible()&&

@@ -36,5 +36,18 @@ int main()
     constexpr std::array regular{viewport_depth,viewport_color,viewport_resolve,viewport_peer_depth};
     constexpr std::array window{window_raster_depth,window_raster_color,window_raster_resolve,window_raster_peer_depth};
     for(auto a:regular)for(auto b:window)if(a==b)return 9;
+    for(unsigned cap=0;cap<=256;++cap){
+        const auto order=BuildOwnedTrioCastPassOrder(cap);
+        if(cap<native_view_limit){if(order.valid)return 10;continue;}
+        if(!order.valid||order.count!=native_view_limit)return 11;
+        std::array<bool,native_view_limit> seen{};
+        for(auto id:order.ids){if(id>=native_view_limit||seen[id])return 12;seen[id]=true;}
+        for(auto caster:owned_trio_cast_views){
+            if(!Before(order,scene_shadow,caster)||!Before(order,caster,viewport_color))return 13;
+            for(auto depth:owned_trio_viewport_depth)
+                if(caster==depth||!Before(order,caster,depth))return 14;
+        }
+        if(!Before(order,viewport_color,viewport_resolve)||!Before(order,viewport_color,comparison_ui))return 15;
+    }
     std::cout<<"Native pass order: distinct runtime raster/viewport slots, shadow/UI/owned stereo/depth dependencies and cap permutations passed.\n";
 }

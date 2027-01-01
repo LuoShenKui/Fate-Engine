@@ -82,6 +82,8 @@ public:
     // Explicit unsigned static-only existing scene-shadow receiver diagnostic.
     bool InitializeOwnedTrioTechnicalStaticShadowViewport(std::shared_ptr<const NativeCpuScenePresentation>,
         const NativeFidelityProfile&,std::uint32_t completed_frame,std::string& error);
+    bool InitializeOwnedTrioTechnicalActorCastViewport(std::shared_ptr<const NativeCpuScenePresentation>,
+        const NativeFidelityProfile&,std::uint32_t completed_frame,std::string& error);
     bool PublishOwnedTrioTechnicalGradedScene(std::shared_ptr<const NativeCpuScenePresentation>,
         NativeOwnedGradeSelection,std::string_view mood,std::string& error);
     // Optional reviewed inspection only: explicit unsigned grade policy on
@@ -137,6 +139,10 @@ public:
         bool technical_static_shadow_active{},technical_static_shadow_rebuilt{};
         std::uint16_t technical_static_shadow_depth=bgfx::kInvalidHandle;
         std::uint64_t technical_static_shadow_build_count{};
+        bool technical_actor_cast_active{};
+        std::array<bool,3> technical_actor_cast_rebuilt{};
+        std::array<std::uint16_t,3> technical_actor_cast_depth{};
+        std::array<std::uint64_t,3> technical_actor_cast_build_count{};
         NativeReviewedInspectionBinding::Ptr reviewed_binding;
         NativeReviewedInspectionBinding::Prepared reviewed_inspection;
         std::array<std::array<float,3>,3> reviewed_owner_exposure{};
@@ -440,6 +446,18 @@ private:
     void SubmitStaticSceneShadow();
     void SubmitActorShadow(const ActorPairSubmission* second=nullptr);
     void BindSceneShadow() const;
+    struct OwnedCasterKey {
+        const CharacterGpu* actor{};
+        std::array<float,3> light{},root{};
+        float yaw{};
+        std::uint64_t pose{};
+        std::array<float,6> bounds{};
+        bool operator==(const OwnedCasterKey&)const=default;
+    };
+    struct OwnedCasterPlan {OwnedCasterKey key;StaticSceneShadowPlan matrices;};
+    bool EnsureOwnedCasterResources();
+    std::optional<OwnedCasterPlan> PrepareOwnedCaster(const ActorDrawContext&,unsigned slot)const;
+    bool QueueOwnedCaster(const OwnedCasterPlan&,unsigned slot);
     void SubmitSprintRibbon(bgfx::ViewId view) const;
     void SubmitMotionSmear(bgfx::ViewId view,const std::array<float,3>& eye,bool perspective) const;
     void BindColor(const float* color,const char* semantic,const char* region="",
@@ -593,6 +611,15 @@ private:
     NativeOwnedFidelityGradeSource::Ptr owned_trio_technical_grade_source_;
     NativeOwnedFidelityGradePlan::Ptr owned_trio_technical_grade_prepared_;
     bool owned_trio_static_shadow_mode_=false,owned_trio_static_shadow_rebuilt_=false;
+    bool owned_trio_cast_mode_=false,owned_trio_cast_active_=false;
+    bgfx::ProgramHandle trio_shadow_flat_program_=BGFX_INVALID_HANDLE,trio_shadow_texture_program_=BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle third_shadow_sampler_=BGFX_INVALID_HANDLE,third_shadow_matrix_=BGFX_INVALID_HANDLE,third_shadow_map_=BGFX_INVALID_HANDLE;
+    std::array<SceneViewportTarget,3> owned_caster_targets_;
+    std::array<std::optional<OwnedCasterKey>,3> owned_caster_cached_,owned_caster_pending_;
+    std::array<std::array<float,16>,3> owned_caster_transform_{};
+    std::array<float,3> owned_caster_bias_{};
+    std::array<bool,3> owned_caster_rebuilt_{};
+    std::array<std::uint64_t,3> owned_caster_builds_{};
     std::optional<std::array<float,3>> owned_trio_static_shadow_pending_direction_;
     std::shared_ptr<const NativeCpuScenePresentation> owned_trio_technical_bound_,owned_trio_technical_latest_,owned_trio_technical_prepared_;
     std::shared_ptr<const NativeActorPhysicalPresentation> owned_trio_physical_latest_;
