@@ -1,0 +1,273 @@
+{
+  "kind": "fate.cc0.upstream-head-compare.actual",
+  "source_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+  "license": "CC0; Blender Studio/community Human Base Meshes v1.4.1",
+  "renderer": "actual Blender Workbench neutral 512 square, one thread requested, cavity off, no pigment/eye additions; source-only selective append",
+  "objects": [
+    {
+      "object": "GEO-head_stylized",
+      "raw_topology": {
+        "vertices": 4118,
+        "faces": 4134,
+        "face_counts": {
+          "4": 4098,
+          "3": 36
+        },
+        "components": [
+          4118
+        ],
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0
+      },
+      "evaluated_counts": {
+        "vertices": 4118,
+        "faces": 4134
+      },
+      "source_modifiers": [],
+      "diagnostic_multires_cap": 2,
+      "evaluated_extent_m": [
+        0.2795534133911133,
+        0.276959627866745,
+        0.3756723999977112
+      ],
+      "frames": [
+        {
+          "view": "front",
+          "angle_degrees": 0,
+          "sha256": "565441ac07afa4ebd048c4ed5e5e91b6c19d85f66350696e6e4ee94a6b0ce68b",
+          "camera_matrix": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              2.082951545715332
+            ],
+            [
+              0.0,
+              -1.6292068494294654e-07,
+              -1.0,
+              -1.2921583652496338
+            ],
+            [
+              0.0,
+              1.0,
+              -1.6292068494294654e-07,
+              0.7003949880599976
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 0.4695904850959778
+        },
+        {
+          "view": "quarter",
+          "angle_degrees": 45,
+          "sha256": "82497a8674fa156fa13355f76b300c035e1b92de7b5c56c1e99187eec7155a60",
+          "camera_matrix": [
+            [
+              0.7071067690849304,
+              -2.4158891775982738e-08,
+              0.7071067690849304,
+              2.9668350219726562
+            ],
+            [
+              0.7071067690849304,
+              -8.597613287975037e-08,
+              -0.7071067690849304,
+              -0.9260417819023132
+            ],
+            [
+              7.787722466900959e-08,
+              1.0,
+              -4.371138828673793e-08,
+              0.7003949880599976
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 0.4695904850959778
+        },
+        {
+          "view": "profile",
+          "angle_degrees": 90,
+          "sha256": "19fb71eaab105c1e97910c2cd8bafcced7009434917414ac74364d6f1ddf0d24",
+          "camera_matrix": [
+            [
+              -4.371138828673793e-08,
+              4.371138828673793e-08,
+              1.0,
+              3.332951545715332
+            ],
+            [
+              1.0,
+              1.910685676922942e-15,
+              4.371138828673793e-08,
+              -0.04215832054615021
+            ],
+            [
+              0.0,
+              1.0,
+              -4.371138828673793e-08,
+              0.7003949880599976
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 0.4695904850959778
+        }
+      ]
+    },
+    {
+      "object": "GEO-head_animation_realistic",
+      "raw_topology": {
+        "vertices": 3242,
+        "faces": 3234,
+        "face_counts": {
+          "4": 3206,
+          "3": 18,
+          "5": 2,
+          "8": 4,
+          "7": 4
+        },
+        "components": [
+          3242
+        ],
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0
+      },
+      "evaluated_counts": {
+        "vertices": 12950,
+        "faces": 12948
+      },
+      "source_modifiers": [
+        {
+          "name": "Multires",
+          "type": "MULTIRES",
+          "source_levels": 1,
+          "source_render_levels": 1
+        }
+      ],
+      "diagnostic_multires_cap": 2,
+      "evaluated_extent_m": [
+        0.2736647129058838,
+        0.2468406856060028,
+        0.3717201352119446
+      ],
+      "frames": [
+        {
+          "view": "front",
+          "angle_degrees": 0,
+          "sha256": "6cd13b5b0f5bb820b5a9a4d98b7ffe14ef4823d56853a4322fb0288c39a23445",
+          "camera_matrix": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              1.4626907110214233
+            ],
+            [
+              0.0,
+              -1.6292068494294654e-07,
+              -1.0,
+              -1.2958602905273438
+            ],
+            [
+              0.0,
+              1.0,
+              -1.6292068494294654e-07,
+              0.694516658782959
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 0.46465015411376953
+        },
+        {
+          "view": "quarter",
+          "angle_degrees": 45,
+          "sha256": "56ee6bf2d75b00c23c7e87f784b4acc3ffe517d34943d0cfcccf943bfacfe14c",
+          "camera_matrix": [
+            [
+              0.7071067094802856,
+              1.1520233300643667e-07,
+              0.70710688829422,
+              2.346574306488037
+            ],
+            [
+              0.70710688829422,
+              -1.1520230458472724e-07,
+              -0.7071067094802856,
+              -0.929743766784668
+            ],
+            [
+              0.0,
+              1.0,
+              -1.6292068494294654e-07,
+              0.694516658782959
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 0.46465015411376953
+        },
+        {
+          "view": "profile",
+          "angle_degrees": 90,
+          "sha256": "558dbf78a210b7d47c83197ea443829e47a068cbe4abd76c15e4a4bd7771d130",
+          "camera_matrix": [
+            [
+              -4.371138828673793e-08,
+              4.371138828673793e-08,
+              1.0,
+              2.712690830230713
+            ],
+            [
+              1.0,
+              1.910685676922942e-15,
+              4.371138828673793e-08,
+              -0.045860305428504944
+            ],
+            [
+              0.0,
+              1.0,
+              -4.371138828673793e-08,
+              0.694516658782959
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 0.46465015411376953
+        }
+      ]
+    }
+  ],
+  "source_unchanged": true,
+  "derivative_saved": false,
+  "art_accepted": false,
+  "runtime_accepted": false,
+  "private_reference_used": false
+}

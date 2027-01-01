@@ -1,0 +1,126 @@
+"""Exact public CC0 two-head anatomy comparison; source-only, no asset save."""
+import bpy
+import collections
+import hashlib
+import json
+import math
+import struct
+import sys
+from pathlib import Path
+from mathutils import Vector
+
+PIN='3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137'
+NAMES=('GEO-head_stylized','GEO-head_animation_realistic')
+EXPECTED={NAMES[0]:(4118,4134),NAMES[1]:(3242,3234)}
+
+
+def need(condition,why):
+    if not condition:raise RuntimeError(why)
+
+
+def sha(path):
+    with path.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+
+
+def geometry(obj):
+    mesh=obj.data
+    faces=[tuple(p.vertices) for p in mesh.polygons]
+    edges=collections.Counter(tuple(sorted((a,b))) for f in faces for a,b in zip(f,f[1:]+f[:1]))
+    graph=collections.defaultdict(set)
+    for a,b in edges:graph[a].add(b);graph[b].add(a)
+    seen=set();components=[]
+    for i in range(len(mesh.vertices)):
+        if i in seen:continue
+        todo=[i];seen.add(i);count=0
+        while todo:
+            j=todo.pop();count+=1
+            for k in graph[j]:
+                if k not in seen:seen.add(k);todo.append(k)
+        components.append(count)
+    return dict(vertices=len(mesh.vertices),faces=len(faces),face_counts=dict(collections.Counter(map(len,faces))),
+        components=sorted(components,reverse=True),boundary_edges=sum(n==1 for n in edges.values()),
+        nonmanifold_edges=sum(n>2 for n in edges.values()))
+
+
+def main(source,out):
+    need(bpy.app.background and '--factory-startup' in sys.argv[:sys.argv.index('--')] and '--disable-autoexec' in sys.argv[:sys.argv.index('--')],'Explicit fresh background only')
+    need(not bpy.data.filepath,'Loaded scene refused')
+    # Blender 4.3 actual factory startup can report is_dirty=True even
+    # before script work. Verify expected default inventory instead.
+    objects={o.name:o for o in bpy.context.scene.objects}
+    need(set(objects)=={'Camera','Cube','Light'} and objects['Camera'].type=='CAMERA' and
+         objects['Light'].type=='LIGHT' and objects['Cube'].type=='MESH' and
+         len(objects['Cube'].data.vertices)==8 and len(objects['Cube'].data.polygons)==6 and
+         not any(o.parent or o.animation_data or len(o.modifiers) for o in objects.values()),
+         'Unexpected factory scene refused')
+    need(source.is_absolute() and source.is_file() and source.resolve(strict=True)==source and sha(source)==PIN,'Exact upstream file required')
+    need(out.is_absolute() and out.parent.resolve(strict=True)==out.parent and not out.exists() and not out.is_symlink(),'Fresh canonical output required')
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    with bpy.data.libraries.load(str(source),link=False) as (src,dst):
+        need(all(name in src.objects for name in NAMES),'Exact upstream head owners missing')
+        dst.objects=list(NAMES)
+    heads=list(dst.objects)
+    need(all(obj and obj.type=='MESH' for obj in heads),'Source head objects invalid')
+    s=bpy.context.scene
+    s.render.engine='BLENDER_WORKBENCH';s.render.resolution_x=s.render.resolution_y=512;s.render.resolution_percentage=100
+    s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RGB';s.render.film_transparent=False
+    sh=s.display.shading;sh.light='STUDIO';sh.color_type='SINGLE';sh.single_color=(.64,.62,.60)
+    sh.show_cavity=False;sh.show_shadows=True;sh.show_object_outline=False
+    s.display.render_aa='8'
+    if s.world is None:s.world=bpy.data.worlds.new('Reference_clay')
+    sh.background_type='WORLD';s.world.color=(.18,.18,.18)
+    cam_data=bpy.data.cameras.new('ReviewCamera');cam_data.type='ORTHO';cam_data.clip_start=.01;cam_data.clip_end=10
+    cam=bpy.data.objects.new('ReviewCamera',cam_data);s.collection.objects.link(cam);s.camera=cam
+    out.mkdir(mode=0o700)
+    report=[]
+    for obj in heads:
+        need(obj.name in EXPECTED and obj.parent is None,'Unexpected upstream object identity/transform hierarchy')
+        original=geometry(obj);need((original['vertices'],original['faces'])==EXPECTED[obj.name] and
+            original['components']==[original['vertices']] and not original['boundary_edges'] and not original['nonmanifold_edges'],'Actual prior topology mismatch')
+        # Only the named source surface is visible; no fabricated eyes, no
+        # imported neighboring reference objects and no shipping derivative.
+        s.collection.objects.link(obj)
+        modifiers=[]
+        for m in obj.modifiers:
+            modifiers.append({'name':m.name,'type':m.type,'source_levels':getattr(m,'levels',None),'source_render_levels':getattr(m,'render_levels',None)})
+            if m.type=='MULTIRES':m.levels=min(m.levels,2);m.render_levels=min(m.render_levels,2)
+        bpy.context.view_layer.update()
+        deps=bpy.context.evaluated_depsgraph_get();ev=obj.evaluated_get(deps)
+        # Bounding projection target from actual evaluated neutral skin.
+        em=ev.to_mesh()
+        world=[obj.matrix_world@v.co for v in em.vertices]
+        evaluated={'vertices':len(em.vertices),'faces':len(em.polygons)}
+        ev.to_mesh_clear()
+        need(world and all(math.isfinite(x) for p in world for x in p),'Invalid evaluated points')
+        lo=Vector(tuple(min(p[i] for p in world) for i in range(3)));hi=Vector(tuple(max(p[i] for p in world) for i in range(3)))
+        center=(lo+hi)*.5
+        # Square identical relative framing policy, not pixel-aligned
+        # anatomy or scale normalization. Keep whole head/bust silhouette.
+        extent=max(hi-lo);need(.1<extent<1.,'Unexpected source head dimensions')
+        cam_data.ortho_scale=extent*1.25
+        rows=[];tag='stylized' if obj.name==NAMES[0] else 'animation-realistic'
+        for angle,view in ((0,'front'),(45,'quarter'),(90,'profile')):
+            rad=math.radians(angle)
+            eye=center+Vector((math.sin(rad),-math.cos(rad),0.0))*1.25
+            cam.location=eye;cam.rotation_euler=(center-eye).to_track_quat('-Z','Y').to_euler()
+            bpy.context.view_layer.update()
+            file=out/(tag+'-'+view+'.png');s.render.filepath=str(file)
+            bpy.ops.render.render(write_still=True)
+            with file.open('rb') as f:png=f.read(24)
+            need(png[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',png[16:24])==(512,512),'Actual PNG invalid')
+            rows.append({'view':view,'angle_degrees':angle,'sha256':sha(file),'camera_matrix':[list(r) for r in cam.matrix_world],'ortho_scale':cam_data.ortho_scale})
+        report.append({'object':obj.name,'raw_topology':original,'evaluated_counts':evaluated,'source_modifiers':modifiers,
+            'diagnostic_multires_cap':2,'evaluated_extent_m':list(hi-lo),'frames':rows})
+        s.collection.objects.unlink(obj)
+    need(sha(source)==PIN,'Upstream source changed')
+    receipt={'kind':'fate.cc0.upstream-head-compare.actual','source_sha256':PIN,'license':'CC0; Blender Studio/community Human Base Meshes v1.4.1',
+        'renderer':'actual Blender Workbench neutral 512 square, one thread requested, cavity off, no pigment/eye additions; source-only selective append',
+        'objects':report,'source_unchanged':True,'derivative_saved':False,'art_accepted':False,'runtime_accepted':False,'private_reference_used':False}
+    with (out/'receipt.json').open('x',encoding='utf-8') as f:json.dump(receipt,f,indent=2);f.write('\n')
+    print('PASS exact two upstream CC0 heads, six actual neutral views')
+
+
+if __name__=='__main__':
+    args=sys.argv[sys.argv.index('--')+1:]
+    need(len(args)==2,'Explicit upstream path and new output required')
+    main(*(Path(x) for x in args))
