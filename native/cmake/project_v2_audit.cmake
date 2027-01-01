@@ -5,9 +5,14 @@ if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
     # unrelated project TUs when the optional audit is enabled or disabled.
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/native_project.cpp"
         TARGET_DIRECTORY fate_native_project APPEND PROPERTY COMPILE_DEFINITIONS FATE_NATIVE_PROJECT_V2_AUDIT=1)
+    target_link_libraries(fate_native_project PRIVATE fate_native_generic_rig_semantics)
     add_executable(fate_native_project_v2_audit_test tests/native_project_v2_audit_test.cpp)
     target_link_libraries(fate_native_project_v2_audit_test PRIVATE fate_native_project)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME fate_native_project_v2_generic_creator_audit
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_generic_creator_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>)
+        set_tests_properties(fate_native_project_v2_generic_creator_audit PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
         add_test(NAME fate_native_project_v2_precision_clip_audit
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_precision_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>)

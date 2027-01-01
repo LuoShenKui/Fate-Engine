@@ -21,6 +21,7 @@
 #include "native_eye_overlay_profile.h"
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
 #include "native_project_v2_audit.h"
+#include "native_generic_rig_semantics.h"
 #include "native_verified_physical_scene.h"
 #include "native_owned_physical_garment_contract.h"
 #include "navigation_mesh.h"
@@ -2574,7 +2575,7 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
         if(audit_v2){
             const auto profile=V2Schema(project);
-            precision_v2=profile==V2AuditProfile::AuthoredPrecisionSceneClip;
+            precision_v2=profile==V2AuditProfile::AuthoredPrecisionSceneClip||profile==V2AuditProfile::GenericRigCreatorPreview;
             physical_v2=profile==V2AuditProfile::HumanoidRoutedPhysical;
         }else
 #endif
@@ -3102,12 +3103,18 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
 namespace
 {
+struct ReviewedGenericRig
+{
+    NativeGenericRigSemantics semantic;
+    std::string wrapper_sha,plan_sha;
+};
 struct ReviewedV2Decode
 {
     NativeProject project;
     json doc;
     V2AuditProfile profile;
     V2Map seen;
+    std::optional<ReviewedGenericRig> generic;
 };
 // A single exact decoder boundary for receipt-only audits and the new
 // read-only owner. The outer reviewed descriptor and every consumed byte
@@ -3127,8 +3134,66 @@ std::optional<ReviewedV2Decode> DecodeReviewedV2(const char* input,std::string_v
     V2Closure gate(file.parent_path(),file,doc.at("dependency_sha256"));
     auto project=LoadNativeProjectImpl(input,error,nullptr,&gate,false,&project_bytes,nullptr,true);
     if(!project)return std::nullopt;
+    std::optional<ReviewedGenericRig> generic;
+    if(profile==V2AuditProfile::GenericRigCreatorPreview){
+        V2Need(project->character&&project->character_motion,"V2 generic rig missing decoded character or clip");
+        const auto& link=doc.at("character").at("rig_semantics");
+        const auto wrapper_path=Resolve(file,link.at("path").get<std::string>());
+        V2Need(!gate.seen.contains(gate.Name(wrapper_path)),"V2 generic rig wrapper aliases another consumed dependency");
+        const auto wrapper_bytes=ReadVerified(wrapper_path,link.at("sha256"),64U*1024U,"V2 generic rig wrapper",&gate);
+        const auto wrapper=V2Strict(wrapper_bytes);
+        V2Keys(wrapper,{"version","asset_sha256","plan"});
+        V2Need(wrapper.at("version").is_number_integer()&&wrapper.at("version")==1,
+            "V2 generic rig wrapper version unsupported");
+        V2Need(wrapper.at("asset_sha256").is_string()&&
+            wrapper.at("asset_sha256").get_ref<const std::string&>()==project->character_runtime_sha256,
+            "V2 generic rig wrapper asset digest mismatch");
+        const auto& plan=wrapper.at("plan");V2Link(plan);
+        const auto plan_path=Resolve(wrapper_path,plan.at("path").get<std::string>());
+        V2Need(!gate.seen.contains(gate.Name(plan_path)),"V2 generic rig plan aliases another consumed dependency");
+        const auto plan_bytes=ReadVerified(plan_path,plan.at("sha256"),1024U*1024U,"V2 generic rig plan",&gate);
+        std::string semantic_error;
+        auto semantic=InspectNativeGenericRigSemantics(*project->character,plan_bytes,semantic_error);
+        V2Need(semantic.has_value(),"V2 generic rig semantic refusal: "+semantic_error);
+        for(const auto& track:project->character_motion->tracks)
+            V2Need(std::ranges::any_of(semantic->bones,[&](const auto& b){return b.node==track.node;}),
+                "V2 generic rig clip targets non-deform node");
+        generic=ReviewedGenericRig{std::move(*semantic),V2Hash(wrapper_bytes),V2Hash(plan_bytes)};
+    }
     gate.Complete();
-    return ReviewedV2Decode{std::move(*project),std::move(doc),profile,std::move(gate.seen)};
+    return ReviewedV2Decode{std::move(*project),std::move(doc),profile,std::move(gate.seen),std::move(generic)};
+}
+json ReviewedGenericReceipt(const ReviewedV2Decode& decoded,std::string_view reviewed_sha)
+{
+    auto out=V2PrecisionReceipt(decoded.project,decoded.doc,reviewed_sha);
+    const auto& reviewed=decoded.generic.value();const auto& semantic=reviewed.semantic;
+    const auto& names=decoded.project.character->node_names;
+    std::map<std::uint32_t,std::string> ids;
+    for(const auto& b:semantic.bones)ids.emplace(b.node,b.id);
+    const auto node=[&](std::uint32_t n){
+        const auto i=ids.find(n);
+        return json{{"node",n},{"name",names.at(n)},{"bone_id",i==ids.end()?json(nullptr):json(i->second)}};
+    };
+    json bones=json::array(),groups=json::array(),tracks=json::array();
+    for(const auto& b:semantic.bones){
+        auto row=node(b.node);row["parent_bone_id"]=b.parent_id?json(*b.parent_id):json(nullptr);
+        bones.push_back(std::move(row));
+    }
+    for(const auto& g:semantic.groups){
+        json members=json::array(),protected_nodes=json::array();
+        for(auto n:g.nodes)members.push_back(node(n));
+        for(auto n:g.protected_nodes)protected_nodes.push_back(node(n));
+        groups.push_back({{"id",g.id},{"kind",g.kind},{"root",node(g.root)},
+            {"members",std::move(members)},{"protected_nodes",std::move(protected_nodes)}});
+    }
+    for(const auto& t:decoded.project.character_motion->tracks)tracks.push_back(ids.at(t.node));
+    out["profile"]="generic-rig-creator-preview";
+    out["rig_semantics"]={{"wrapper_sha256",reviewed.wrapper_sha},{"plan_sha256",reviewed.plan_sha},
+        {"rig_node",node(semantic.rig_node)},{"mesh_node",node(semantic.mesh_node)},
+        {"bones",std::move(bones)},{"groups",std::move(groups)},{"neutral_shape_targets",semantic.shape_targets},
+        {"motion_track_bone_ids",std::move(tracks)}};
+    out["creator_admitted"]=false;out["branch_scale_editing"]=false;out["render_executed"]=false;
+    return out;
 }
 json ReviewedPhysicalReceipt(const ReviewedV2Decode& decoded,std::string_view reviewed_sha)
 {
@@ -3168,6 +3233,10 @@ std::optional<std::string> AuditNativeProjectV2(const char* input,std::string_vi
         if(profile==V2AuditProfile::HumanoidRoutedPhysical){
             auto receipt=ReviewedPhysicalReceipt(*decoded,reviewed_sha);
             error.clear();return receipt.dump();
+        }
+        if(profile==V2AuditProfile::GenericRigCreatorPreview){
+            auto receipt=ReviewedGenericReceipt(*decoded,reviewed_sha);
+            receipt["dependency_sha256"]=decoded->seen;error.clear();return receipt.dump();
         }
         if(profile==V2AuditProfile::AuthoredPrecisionSceneClip){
             auto receipt=V2PrecisionReceipt(*result,doc,reviewed_sha);

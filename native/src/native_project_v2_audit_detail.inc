@@ -324,20 +324,24 @@ json V2PhysicalReceipt(const NativeProject& p,const json& doc,std::string_view r
         {"jolt_executed",false},{"render_executed",false},{"production_admitted",false},
         {"render_capability_status",unsupported?"blocked_unsupported":"not_executed"},{"render_blockers",blockers}};
 }
-enum class V2AuditProfile { HumanoidRouted, AuthoredPrecisionSceneClip, HumanoidRoutedPhysical };
+enum class V2AuditProfile { HumanoidRouted, AuthoredPrecisionSceneClip, HumanoidRoutedPhysical, GenericRigCreatorPreview };
 V2AuditProfile V2Schema(const json& j)
 {
     // Distinct capability profile; neither legacy v1 nor existing dry-routed
     // actor layout can implicitly select the authored precision sampler.
     if(j.at("profile")=="humanoid-routed"){V2HumanoidSchema(j);return V2AuditProfile::HumanoidRouted;}
     if(j.at("profile")=="humanoid-routed-physical"){V2PhysicalSchema(j);return V2AuditProfile::HumanoidRoutedPhysical;}
-    V2Need(j.at("profile")=="authored-precision-scene-clip","Unsupported Project v2 profile");
+    const bool generic=j.at("profile")=="generic-rig-creator-preview";
+    V2Need(generic||j.at("profile")=="authored-precision-scene-clip","Unsupported Project v2 profile");
     V2Keys(j,{"version","profile","recipe","brick_lockfile","asset_manifest","character","dependency_sha256"});
     V2Need(j.at("version").is_number_integer()&&j.at("version")==2,"Unsupported Project v2 profile");
     for(auto k:{"recipe","brick_lockfile","asset_manifest"})
         V2Need(j.at(k).is_string()&&V2Portable(j.at(k).get<std::string>()),"V2 invalid Project reference");
     const auto& c=j.at("character");
-    V2Keys(c,{"asset_manifest","asset_manifest_sha256","binding","material_profile","position_meters","presentation_pose_hz","motion"});
+    if(generic){
+        V2Keys(c,{"asset_manifest","asset_manifest_sha256","binding","material_profile","position_meters","presentation_pose_hz","motion","rig_semantics"});
+        V2Link(c.at("rig_semantics"));
+    }else V2Keys(c,{"asset_manifest","asset_manifest_sha256","binding","material_profile","position_meters","presentation_pose_hz","motion"});
     V2Need(c.at("asset_manifest").is_string()&&V2Portable(c.at("asset_manifest").get<std::string>())&&
         c.at("asset_manifest_sha256").is_string()&&V2Digest(c.at("asset_manifest_sha256").get<std::string>()),"V2 invalid actor manifest reference");
     V2Need(c.at("binding")=="scene","V2 authored precision requires one scene-bound actor");
@@ -345,7 +349,7 @@ V2AuditProfile V2Schema(const json& j)
     V2Need(c.at("presentation_pose_hz").is_number_integer()&&
         std::ranges::any_of(CharacterPoseExposure::Rates,[&](int rate){return rate>0&&c.at("presentation_pose_hz")==rate;}),"V2 unsupported pose rate");
     V2Link(c.at("material_profile"));V2Link(c.at("motion"));
-    return V2AuditProfile::AuthoredPrecisionSceneClip;
+    return generic?V2AuditProfile::GenericRigCreatorPreview:V2AuditProfile::AuthoredPrecisionSceneClip;
 }
 void V2PrecisionClip(const json& j)
 {

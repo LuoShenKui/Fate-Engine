@@ -17,6 +17,7 @@ set(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT "private-fixture-placeholde
 set(Python3_Interpreter_FOUND TRUE)
 set(Python3_EXECUTABLE "python3")
 add_library(fate_native_project STATIC src/native_project.cpp src/other_project.cpp)
+add_library(fate_native_generic_rig_semantics INTERFACE)
 add_library(fate_native_runtime_client STATIC src/runtime_client.cpp)
 target_link_libraries(fate_native_runtime_client PRIVATE fate_native_project)
 include("@MODULE@")
@@ -29,11 +30,14 @@ if(NOT runtime_links STREQUAL "fate_native_project" OR
     message(FATAL_ERROR "Audit switch/target leaked into client or public link interface")
 endif()
 if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
+    if(NOT project_links STREQUAL "fate_native_generic_rig_semantics")
+        message(FATAL_ERROR "Opt-in decoder is missing generic semantics implementation")
+    endif()
     get_target_property(audit_links fate_native_project_v2_audit_test LINK_LIBRARIES)
     if(NOT audit_links STREQUAL "fate_native_project")
         message(FATAL_ERROR "V2 audit must link only the existing project decoder")
     endif()
-elseif(TARGET fate_native_project_v2_audit_test)
+elseif(TARGET fate_native_project_v2_audit_test OR project_links MATCHES "fate_native_generic_rig_semantics")
     message(FATAL_ERROR "Default-off audit target must not exist")
 endif()
 '''
@@ -67,5 +71,5 @@ with tempfile.TemporaryDirectory(prefix="fate-v2-scope-") as d:
             assert prefix+"=1" in e.get("command"," ".join(e.get("arguments",[])))
         tests=json.loads(invoke([ctest,"--test-dir",str(build),"--show-only=json-v1"]))["tests"]
         names={t["name"] for t in tests}
-        assert names==({"fate_native_project_v2_audit","fate_native_project_v2_precision_clip_audit","fate_native_project_v2_dcc_precision_audit","fate_native_project_v2_control_bake_precision_audit","fate_native_project_v2_physical_closure_audit"} if on else set()),(tag,names)
+        assert names==({"fate_native_project_v2_audit","fate_native_project_v2_precision_clip_audit","fate_native_project_v2_dcc_precision_audit","fate_native_project_v2_control_bake_precision_audit","fate_native_project_v2_physical_closure_audit","fate_native_project_v2_generic_creator_audit"} if on else set()),(tag,names)
         print(f"{tag}: private compile switch only loader={on}; audit TU and test only opt-in={on}")

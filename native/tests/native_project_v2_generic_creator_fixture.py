@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Review-only generic semantic closure tested against actual Blender witnesses."""
+import copy
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from native_project_v2_precision_fixture import sha, dump, inventory, call
+from native_project_v2_control_bake_fixture import verify_source, native_compare, GLB_SHA, NEUTRAL_PLAN, CLIPS
+
+
+def main(repo,exe):
+    asset,rig,mapping,sources=verify_source(repo)
+    source,clip,bake,prior,tracks,_=sources['wing-a']
+    plan_path=asset.with_name('plan.json');assert sha(plan_path)==NEUTRAL_PLAN
+    plan=json.loads(plan_path.read_bytes())
+    spec=importlib.util.spec_from_file_location('native_stage',repo/'native/stage_native_project.py')
+    stage=importlib.util.module_from_spec(spec);spec.loader.exec_module(stage)
+    with tempfile.TemporaryDirectory(prefix='fate-v2-generic-semantic-') as tmp:
+        base=Path(tmp).resolve();root=base/'source';root.mkdir()
+        (root/'semantics').mkdir()
+        shutil.copyfile(asset,root/'character.glb');shutil.copyfile(source,root/'motion.json')
+        shutil.copyfile(plan_path,root/'semantics/rig-plan.json')
+        for name in ('navigation.asset.json','navigation_ring.glb'):shutil.copyfile(repo/'native/fixtures'/name,root/name)
+        dump(root/'recipe.json',{'version':1,'id':'generic-creator-technical-room','steps':[]})
+        dump(root/'lock.json',{'version':1,'packages':[]})
+        dump(root/'material.json',{'version':1,'materials':{'GenericTechnical':{'semantic':'Generic'}}})
+        dump(root/'actor.asset.json',{'asset':{'id':'fate.technical.generic-creator.wing','type':'CharacterAsset','version':'0.1.0'},
+            'runtime':{'format':'glb','entry':'character.glb','sha256':GLB_SHA},
+            'compatibility':{'engine':'>=0.1.0','fate_asset_protocol':'>=0.1 <0.2'},'dependencies':[],
+            'license':{'id':'MIT','redistribution':True},'provenance':{'author':'Fate Engine','source':'actual original Blender technical rig and constrained-to-deform witness'}})
+        wrapper={'version':1,'asset_sha256':GLB_SHA,'plan':{'path':'rig-plan.json','sha256':NEUTRAL_PLAN}}
+        w=root/'semantics/rig-semantics.json';p=root/'semantics/rig-plan.json';motion=root/'motion.json'
+        dump(w,wrapper)
+        names=['character.glb','navigation.asset.json','navigation_ring.glb','recipe.json','lock.json','actor.asset.json','material.json','motion.json',
+               'semantics/rig-semantics.json','semantics/rig-plan.json']
+        deps={n:sha(root/n) for n in names}
+        doc={'version':2,'profile':'generic-rig-creator-preview','recipe':'recipe.json','brick_lockfile':'lock.json',
+            'asset_manifest':'navigation.asset.json','dependency_sha256':deps,'character':{'asset_manifest':'actor.asset.json',
+            'asset_manifest_sha256':deps['actor.asset.json'],'position_meters':[2,0,0],'binding':'scene',
+            'material_profile':{'path':'material.json','sha256':deps['material.json']},
+            'motion':{'path':'motion.json','sha256':deps['motion.json']},'presentation_pose_hz':12,
+            'rig_semantics':{'path':'semantics/rig-semantics.json','sha256':deps['semantics/rig-semantics.json']}}}
+        project=root/'project.json';dump(project,doc);reviewed=sha(project);baseline=inventory(root)
+        originals={n:(root/n).read_bytes() for n in ('project.json','motion.json','semantics/rig-semantics.json','semantics/rig-plan.json')}
+        receipt=call(exe,project,reviewed)
+        assert receipt['profile']==doc['profile'] and receipt['sampler']=='authored-precision'
+        assert all(receipt[k] is False for k in ('creator_admitted','production_admitted','branch_scale_editing','render_executed'))
+        assert receipt['project_sha256']==reviewed and receipt['dependency_sha256']==deps and len(deps)==10
+        assert receipt['manifest_sha256']==deps['actor.asset.json'] and receipt['glb_sha256']==GLB_SHA
+        assert receipt['motion_sha256']==deps['motion.json']==CLIPS['wing-a'][0]
+        assert receipt['material_sha256']==deps['material.json'] and receipt['scene_sha256']==deps['navigation_ring.glb']
+        assert receipt['recipe_sha256']==deps['recipe.json']
+        measurements=native_compare(receipt,rig,clip,bake,tracks,mapping)
+        # Independent actual GLB parent and plan stable-ID inventory, not derived
+        # from the returned semantic receipt. Protect both nondeform nodes.
+        semantic=receipt['rig_semantics']
+        assert semantic['wrapper_sha256']==sha(w) and semantic['plan_sha256']==NEUTRAL_PLAN
+        ids={b['bone']:b['id'] for b in plan['bone_ids']}
+        def row(n):return dict(node=n,name=rig.names[n],bone_id=ids.get(rig.names[n]))
+        assert semantic['rig_node']==row(rig.names.index(plan['rig_object']))
+        assert semantic['mesh_node']==row(rig.names.index(plan['mesh_object']))
+        assert len(semantic['bones'])==18
+        for got,b in zip(semantic['bones'],plan['bone_ids'],strict=True):
+            n=rig.names.index(b['bone']);parent=rig.parents[n]
+            assert got==dict(row(n),parent_bone_id=ids.get(rig.names[parent]))
+        assert len(semantic['groups'])==7
+        for got,g in zip(semantic['groups'],plan['semantic_groups'],strict=True):
+            r=rig.names.index(next(name for name,bid in ids.items() if bid==g['root']))
+            def descendant(n):return n==r or (n in rig.parents and descendant(rig.parents[n]))
+            members=[n for n in range(20) if descendant(n)]
+            assert {ids[rig.names[n]] for n in members}==set(g['bones'])
+            assert got==dict(id=g['id'],kind=g['kind'],root=row(r),members=[row(n) for n in members],
+                protected_nodes=[row(n) for n in range(20) if n not in members])
+        assert semantic['neutral_shape_targets']==plan['shape_targets']==['TailAccent']
+        assert set(semantic['motion_track_bone_ids'])=={ids[t] for t in tracks}
+        assert call(exe,project,reviewed)==receipt
+        relocated=base/'relocated';shutil.copytree(root,relocated)
+        assert call(exe,relocated/'project.json',reviewed)==receipt and inventory(relocated)==baseline
+        negatives=[]
+        def restore():
+            for n,data in originals.items():
+                f=root/n
+                if f.is_symlink():f.unlink()
+                f.write_bytes(data)
+        def stated(d):
+            dump(project,d);return sha(project)
+        def refresh(d,ww):
+            ww['plan']['sha256']=sha(p);dump(w,ww)
+            d['dependency_sha256']['semantics/rig-plan.json']=sha(p)
+            d['dependency_sha256']['semantics/rig-semantics.json']=sha(w)
+            d['character']['rig_semantics']['sha256']=sha(w)
+        def invalid(label,edit,want,stale=False):
+            d=copy.deepcopy(doc);ww=copy.deepcopy(wrapper);pp=copy.deepcopy(plan)
+            try:
+                edit(d,ww,pp);current=stated(d)
+                call(exe,project,reviewed if stale else current,want)
+                negatives.append(label)
+            finally:restore()
+        def planedit(edit):
+            def f(d,ww,pp):edit(pp);dump(p,pp);refresh(d,ww)
+            return f
+        def wrapped(edit):
+            def f(d,ww,pp):
+                edit(ww);dump(w,ww)
+                d['dependency_sha256']['semantics/rig-semantics.json']=sha(w)
+                d['character']['rig_semantics']['sha256']=sha(w)
+            return f
+        def actor(edit):return lambda d,w,p:edit(d['character'])
+        invalid('old reviewed digest with fully rehashed legitimate semantic kind',planedit(lambda p:p['semantic_groups'][4].update(kind='tentacle')),'reviewed Project digest mismatch',True)
+        invalid('omitted sidecar link',actor(lambda a:a.pop('rig_semantics')),'missing required member')
+        invalid('old precise profile cannot consume new sidecar',lambda d,w,p:d.update(profile='authored-precision-scene-clip'),'unsupported member: rig_semantics')
+        invalid('wrong direct wrapper sha',actor(lambda a:a['rig_semantics'].update(sha256='0'*64)),'V2 generic rig wrapper checksum mismatch')
+        invalid('wrapper unconsumed from closure',lambda d,w,p:d['dependency_sha256'].pop('semantics/rig-semantics.json'),'undeclared dependency')
+        invalid('plan unconsumed from closure',lambda d,w,p:d['dependency_sha256'].pop('semantics/rig-plan.json'),'undeclared dependency')
+        invalid('extra closure member',lambda d,w,p:d['dependency_sha256'].update({'unknown.json':'0'*64}),'unconsumed dependencies')
+        invalid('wrong wrapper asset digest',wrapped(lambda w:w.update(asset_sha256='0'*64)),'wrapper asset digest mismatch')
+        invalid('wrong wrapper asset type',wrapped(lambda w:w.update(asset_sha256=[])),'wrapper asset digest mismatch')
+        invalid('wrong wrapper version',wrapped(lambda w:w.update(version=1.0)),'wrapper version unsupported')
+        invalid('extra wrapper member',wrapped(lambda w:w.update(approved=True)),'unsupported member')
+        invalid('bad plan direct sha',wrapped(lambda w:w['plan'].update(sha256='0'*64)),'V2 generic rig plan checksum mismatch')
+        invalid('bad nested link type',wrapped(lambda w:w.update(plan=[])),'expected object')
+        invalid('traversal path',wrapped(lambda w:w['plan'].update(path='../motion.json')),'invalid signed file reference')
+        invalid('absolute path',actor(lambda a:a['rig_semantics'].update(path='/outside.json')),'invalid signed file reference')
+        invalid('alias existing consumed wrapper',actor(lambda a:a['rig_semantics'].update(path='motion.json',sha256=deps['motion.json'])),'wrapper aliases')
+        invalid('alias wrapper as plan',wrapped(lambda w:w['plan'].update(path='rig-semantics.json')),'plan aliases')
+        invalid('foreign stable group root',planedit(lambda p:p['semantic_groups'][0].update(root='b:Foreign')),'unknown stable ID')
+        invalid('duplicate bone id',planedit(lambda p:p['bone_ids'][1].update(id=p['bone_ids'][0]['id'])),'duplicate or non-bone stable ID')
+        invalid('nondeform bone',planedit(lambda p:p['bone_ids'][1].update(bone=p['mesh_object'])),'duplicate or non-bone stable ID')
+        invalid('incomplete branch',planedit(lambda p:p['semantic_groups'][0]['bones'].pop()),'not a complete actual subtree')
+        invalid('overlapping branch',planedit(lambda p:p['semantic_groups'].append(dict(p['semantic_groups'][0],id='overlap'))),'overlapping groups')
+        invalid('missing deform bone',planedit(lambda p:p['bone_ids'].pop()),'declared and actual deform counts differ')
+        invalid('leaked runtime control',planedit(lambda p:p['excluded_control_objects'].append(p['rig_object'])),'excluded control')
+        invalid('neutral morph mismatch',planedit(lambda p:p.update(shape_targets=['Foreign'])),'neutral position-only morph ownership')
+        def duplicate(d,ww,pp):
+            raw=w.read_text();w.write_text(raw.replace('"version": 1','"version": 1, "version": 1'))
+            d['dependency_sha256']['semantics/rig-semantics.json']=sha(w);d['character']['rig_semantics']['sha256']=sha(w)
+        invalid('duplicate wrapper member',duplicate,'duplicate JSON member')
+        def nonbone(d,ww,pp):
+            alternate=copy.deepcopy(clip);alternate['tracks'][0]['node']=plan['mesh_object'];dump(motion,alternate)
+            d['dependency_sha256']['motion.json']=sha(motion);d['character']['motion']['sha256']=sha(motion)
+        # Prove same named object track actually decodes via ordinary v1,
+        # rather than treating a malformed motion as semantic refusal.
+        d=copy.deepcopy(doc);nonbone(d,copy.deepcopy(wrapper),copy.deepcopy(plan))
+        legacy=copy.deepcopy(d);legacy['version']=1
+        legacy.pop('profile');legacy.pop('dependency_sha256')
+        legacy['character'].pop('asset_manifest_sha256');legacy['character'].pop('rig_semantics')
+        try:
+            stated(legacy)
+            run=subprocess.run([str(exe),'legacy',str(project),'unused'],capture_output=True,text=True,timeout=30)
+            assert run.returncode==0,(run.returncode,run.stderr)
+        finally:restore()
+        invalid('actual valid named clip nondeform object track',nonbone,'clip targets non-deform node')
+        # Old explicit profile with the original motion and original eight
+        # dependencies still exercises the original precision receipt.
+        d=copy.deepcopy(doc);d['profile']='authored-precision-scene-clip'
+        d['character'].pop('rig_semantics')
+        for k in ('semantics/rig-plan.json','semantics/rig-semantics.json'):d['dependency_sha256'].pop(k)
+        try:
+            old=call(exe,project,stated(d))
+            assert old['profile']==d['profile'] and 'rig_semantics' not in old
+            assert old['dependency_sha256']==d['dependency_sha256'] and old['samples']==receipt['samples']
+        finally:restore()
+        def oversized_wrapper(d,ww,pp):
+            w.write_bytes(w.read_bytes()+b' '*(64*1024))
+            d['dependency_sha256']['semantics/rig-semantics.json']=sha(w)
+            d['character']['rig_semantics']['sha256']=sha(w)
+        def oversized_plan(d,ww,pp):
+            p.write_bytes(p.read_bytes()+b' '*(1024*1024));refresh(d,ww)
+        invalid('wrapper signed but exceeds byte cap',oversized_wrapper,'over import budget')
+        invalid('plan signed but exceeds byte cap',oversized_plan,'over import budget')
+        for path,label in ((p,'plan'),(w,'wrapper')):
+            path.write_bytes(path.read_bytes()+b' ')
+            try:call(exe,project,reviewed,'checksum mismatch');negatives.append('actual '+label+' bytes tampered')
+            finally:restore()
+            path.unlink()
+            try:call(exe,project,reviewed,'not regular Project-local file');negatives.append('missing '+label)
+            finally:restore()
+        external=base/'foreign-plan.json';external.write_bytes(p.read_bytes());p.unlink();p.symlink_to(external)
+        try:call(exe,project,reviewed,'not regular Project-local file');negatives.append('exact same-byte symlink refused')
+        finally:restore()
+        # The same source with a changed opaque kind is valid only under its own newly reviewed SHA.
+        d=copy.deepcopy(doc);ww=copy.deepcopy(wrapper);pp=copy.deepcopy(plan)
+        planedit(lambda p:p['semantic_groups'][4].update(kind='tentacle'))(d,ww,pp)
+        try:
+            other=call(exe,project,stated(d))
+            assert other['rig_semantics']['groups'][4]['kind']=='tentacle'
+            assert other['pose_skin_sha256']==receipt['pose_skin_sha256']
+        finally:restore()
+        r=subprocess.run([str(exe),'physical-owner',str(project),reviewed],capture_output=True,text=True,timeout=30)
+        assert r.returncode==1 and 'requires humanoid-routed-physical profile' in r.stderr
+        negatives.append('physical owner refuses generic profile')
+        output=root/'forbidden-bundle'
+        try:stage.stage(root,project,exe,root/'missing-kernel',output,verify=False)
+        except ValueError as err:assert 'Project v2 is review-only' in str(err)
+        else:raise AssertionError('V2 generic project staged')
+        assert not output.exists();negatives.append('ordinary stage refusal before output')
+        assert inventory(root)==baseline and call(exe,project,reviewed)==receipt
+        print(json.dumps({'test':'actual generic rig semantic sidecar and authored precision review-only',
+            'project_sha256':reviewed,'dependencies':deps,'negative_cases':negatives,'semantic_counts':{'nodes':20,'bones':18,'groups':7},
+            'measurement':measurements,'native_key_samples':5,'native_midpoint_samples':0,'base_skin_only':True,
+            'cold_and_relocated_exact':True,'inputs_unchanged':True,'creator_admitted':False,'production_admitted':False},sort_keys=True))
+
+
+if __name__=='__main__':main(*(Path(p).resolve() for p in sys.argv[1:]))

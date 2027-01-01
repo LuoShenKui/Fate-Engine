@@ -78,11 +78,14 @@ if(Python3_Interpreter_FOUND)
 endif()
 
 # Read-only generic DCC semantic map, no Project schema or Creator admission.
-add_executable(fate_native_generic_rig_semantics_test tests/native_generic_rig_semantics_test.cpp
-    src/native_generic_rig_semantics.cpp)
+add_library(fate_native_generic_rig_semantics STATIC src/native_generic_rig_semantics.cpp)
+target_include_directories(fate_native_generic_rig_semantics PRIVATE src)
+target_include_directories(fate_native_generic_rig_semantics SYSTEM PRIVATE
+    "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+add_executable(fate_native_generic_rig_semantics_test tests/native_generic_rig_semantics_test.cpp)
 target_include_directories(fate_native_generic_rig_semantics_test SYSTEM PRIVATE
     "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
-target_link_libraries(fate_native_generic_rig_semantics_test PRIVATE fate_native_project fate_native_character_motion picosha2)
+target_link_libraries(fate_native_generic_rig_semantics_test PRIVATE fate_native_generic_rig_semantics fate_native_project fate_native_character_motion picosha2)
 add_test(NAME fate_native_generic_rig_semantics
     COMMAND "$<TARGET_FILE:fate_native_generic_rig_semantics_test>"
       "${CMAKE_CURRENT_SOURCE_DIR}/authoring/character/generic-rig-handoff-import-proof/actual3")
