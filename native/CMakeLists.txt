@@ -2085,7 +2085,16 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_dynamic_world_shadow_test>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-door-viewport)
-        set_tests_properties(fate_native_vulkan_reviewed_dynamic_world_shadow PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
+        set_tests_properties(fate_native_vulkan_reviewed_dynamic_world_shadow PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE
+            ENVIRONMENT "FATE_DYNAMIC_WORLD_SHADOW_RECEIVER_TEST=strict")
+        foreach(mode IN ITEMS diagnostic positive)
+            add_test(NAME fate_native_vulkan_reviewed_dynamic_world_receiver_${mode}
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_dynamic_world_shadow_test>"
+                    "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-door-viewport)
+            set_tests_properties(fate_native_vulkan_reviewed_dynamic_world_receiver_${mode} PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE
+                ENVIRONMENT "FATE_DYNAMIC_WORLD_SHADOW_RECEIVER_TEST=${mode}")
+        endforeach()
         if(TARGET fate_native_reviewed_window_present_test)
             add_test(NAME fate_native_vulkan_reviewed_window_present
                 COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
