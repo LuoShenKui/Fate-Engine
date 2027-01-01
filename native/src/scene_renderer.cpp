@@ -681,6 +681,20 @@ bool SceneRenderer::InitializeOwnedTrioViewport(const SceneGeometry& geometry,st
     owned_trio_last_frame_=completed_frame;current_frame_=completed_frame;
     return Initialize(geometry,false);
 }
+bool SceneRenderer::InitializeOwnedTrioSupersampleTaggedDiagnosticViewport(
+    const SceneGeometry& geometry,std::uint32_t completed_frame,std::string& error)
+{
+    error.clear();
+    if(scene_registration_||owned_trio_mode_||scene_renderer_registrations||trio_exclusive_owner||
+        bgfx::getRendererType()!=bgfx::RendererType::Vulkan){
+        error="Strict tagged 2x requires fresh exclusive dry Vulkan renderer.";return false;}
+    owned_trio_supersample_mode_=owned_trio_supersample_tagged_diagnostic_=true;
+    if(!InitializeOwnedTrioViewport(geometry,completed_frame)){
+        owned_trio_failed_=true;error="Strict tagged 2x actual dry geometry initialization failed.";return false;}
+    if(!bgfx::isValid(scene_resolve_program_)||!bgfx::isValid(scene_resolve_sampler_)||!bgfx::isValid(scene_resolve_size_)){
+        owned_trio_failed_=true;error="Strict tagged 2x resolve resources unavailable.";return false;}
+    return true;
+}
 namespace
 {
 using Physical=NativeActorPhysicalPresentation;
@@ -1178,8 +1192,12 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
     const bool doubled=owned_trio_supersample_mode_;
     const auto dimensions=doubled?fate::npr::OwnedTrioSupersampleRasterSize(width,height,caps->limits.maxTextureSize,viewport_samples_):
         fate::npr::OwnedTrioRasterSize{width,height,true};
-    if(!dimensions.valid||(doubled&&(!owned_trio_technical_grade_prepared_||
-        !owned_trio_technical_grade_prepared_->Source()->Technical2xActorCastCompatible()||
+    const bool tagged=owned_trio_supersample_tagged_diagnostic_;
+    const bool tagged_scope=tagged&&!owned_trio_physical_mode_&&!OwnsCompleteScene()&&!owned_trio_technical_grade_source_&&
+        !owned_trio_static_shadow_mode_&&!owned_trio_cast_mode_&&!scene_shadow_style_&&
+        character_face_layers_enabled_&&character_transparency_enabled_;
+    if(!dimensions.valid||(doubled&&((tagged?!tagged_scope:
+        (!owned_trio_technical_grade_prepared_||!owned_trio_technical_grade_prepared_->Source()->Technical2xActorCastCompatible()))||
         !anime_enabled_||!fate::npr::BuildOwnedTrioSupersamplePassOrder(caps->limits.maxViews).valid)))
         return reject("Owned strict 2x unsupported dimensions/profile; no 1x fallback.");
     const auto raster_width=dimensions.width,raster_height=dimensions.height;
@@ -1208,6 +1226,8 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
             (a.actor->HasAuthoredCameraMorph()&&!character_camera_morph_enabled_)||
             std::hypot(a.position[0]-camera_.eye[0],a.position[1]-camera_.eye[1],a.position[2]-camera_.eye[2])>120.F)
             return geometry_failure("Owned trio invalid actor or disabled authored camera geometry.");
+        if(tagged&&(!a.actor->HasFaceLayers()||a.actor->HasAuthoredCameraMorph()))
+            return reject("Strict tagged 2x requires three actually tagged dry owners without authored camera morph.");
         plans[i]=a.actor->PlanCameraGeometry(a.position,a.yaw,camera_.eye,true);
         if(plans[i].Status()==CharacterGpu::CameraPlanStatus::Error)return geometry_failure("Owned trio camera geometry CPU plan failed.");
     }
@@ -1350,6 +1370,7 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
         owned_trio_physical_prepared_,owned_trio_technical_prepared_,owned_trio_technical_grade_prepared_};
     owned_trio_pending_receipt_->raster_width=raster_width;owned_trio_pending_receipt_->raster_height=raster_height;
     owned_trio_pending_receipt_->technical_supersample_active=doubled;
+    owned_trio_pending_receipt_->technical_supersample_tagged_diagnostic=tagged;
     if(doubled)owned_trio_pending_raster_=raster_witness;
     if(owned_trio_technical_grade_prepared_)
         for(unsigned i=0;i<3;++i)owned_trio_pending_receipt_->technical_owner_exposure[i]=context.actors[i].actor->Exposure();

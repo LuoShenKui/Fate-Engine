@@ -66,6 +66,9 @@ public:
     // and caller-owned frame advance; no Project/session admission yet.
     // completed_frame must be the caller's most recent actual bgfx::frame().
     bool InitializeOwnedTrioViewport(const SceneGeometry& geometry,std::uint32_t completed_frame);
+    // Explicit dry developer tagged hard-depth inspection only. No physical
+    // owner, casting, selected Fidelity or verified scene promotion.
+    bool InitializeOwnedTrioSupersampleTaggedDiagnosticViewport(const SceneGeometry&,std::uint32_t completed_frame,std::string& error);
     // Separate physical capability. Requires the coordinator's immutable
     // exact three-owner snapshot, not caller-authored raw cloth spans.
     bool InitializeOwnedTrioPhysicalViewport(const SceneGeometry& geometry,std::uint32_t completed_frame);
@@ -149,7 +152,7 @@ public:
         NativeReviewedInspectionBinding::Ptr reviewed_binding;
         NativeReviewedInspectionBinding::Prepared reviewed_inspection;
         std::array<std::array<float,3>,3> reviewed_owner_exposure{};
-        bool technical_supersample_active{};
+        bool technical_supersample_active{},technical_supersample_tagged_diagnostic{};
         std::uint16_t raster_width{},raster_height{};
     };
     // Same-frame diagnostic only: borrowed high-resolution raster and its
@@ -636,7 +639,7 @@ private:
     std::array<SceneViewportTarget,2> owned_trio_colors_;
     SceneViewportTarget owned_trio_supersample_raster_;
     std::optional<OwnedTrioRasterWitness> owned_trio_pending_raster_;
-    bool owned_trio_supersample_mode_=false,owned_trio_resolve_queued_=false;
+    bool owned_trio_supersample_mode_=false,owned_trio_resolve_queued_=false,owned_trio_supersample_tagged_diagnostic_=false;
     std::array<SceneViewportTarget,3> owned_trio_depth_;
     std::optional<OwnedTrioViewportReceipt> owned_trio_front_receipt_,owned_trio_pending_receipt_;
     bool owned_trio_physical_mode_=false,owned_trio_physical_poisoned_=false;
