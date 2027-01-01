@@ -49,7 +49,9 @@ bool TestUi(const char* input,const fs::path& recipe,bool catalog,std::size_t ex
         {
             auto& io=ImGui::GetIO();io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;io.IniFilename=nullptr;io.DisplaySize={1600,900};
             EditorImguiRenderer gui;EditorWorkspace workspace(*edit);SceneViewportTarget composite;
-            Need(gui.Initialize()&&workspace.Initialize()&&composite.Resize(1600,900),"Initialize actual Vulkan editor.");
+            Need(gui.Initialize(),"Initialize actual Vulkan ImGui renderer.");
+            Need(workspace.Initialize(),"Initialize actual Vulkan editor scene/actor renderer.");
+            Need(composite.Resize(1600,900),"Allocate actual Vulkan editor composite.");
             std::string drawn;
             const auto draw=[&](bool log=false){
                 ImGui::NewFrame();

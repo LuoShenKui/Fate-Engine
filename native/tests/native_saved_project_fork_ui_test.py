@@ -1,9 +1,10 @@
 """Actual SDL/ImGui/Vulkan editor control fixture; no OS-window claim."""
-import json
+import hashlib,json
 from pathlib import Path
 import subprocess,sys,tempfile
 from native_saved_project_fork_test import stage as stage_bound,inventory
 from native_saved_hair_catalog_review_test import stage as stage_hair,tree
+from native_editor_bind_character_test import renderable_rig
 
 def main(exe,repo,*archives):
     exe,repo=Path(exe).resolve(strict=True),Path(repo).resolve(strict=True)
@@ -18,6 +19,21 @@ def main(exe,repo,*archives):
             scan=tree
         else:
             project=stage_bound(source,repo)
+            # The existing CPU-only skinned triangle intentionally has no
+            # NORMAL accessor. Real CharacterGpu requires authored normals.
+            # Use the already proven GUI marker helper, not a renderer bypass
+            # or a change to the CPU fixture/repository asset. It places the
+            # triangle facing the fixed verification camera with valid normals.
+            marker_glb=source/'actor/actor.glb'
+            raw=marker_glb.read_bytes()
+            assert hashlib.sha256(raw).hexdigest()=='08a10c713e1cf06d1df585fd555dda67587c836998af65bf359f3ad6eabfdd12'
+            renderable=renderable_rig(raw)
+            digest=hashlib.sha256(renderable).hexdigest()
+            assert digest=='8128c4a6785976ad3ca53d385612a3e06799d201d5c8a075701d9f6cd9113160'
+            marker_glb.write_bytes(renderable)
+            manifest=source/'actor/actor.asset.json';document=json.loads(manifest.read_text())
+            document['runtime']['sha256']=digest
+            manifest.write_text(json.dumps(document,indent=2)+'\n')
             marker=source/'unbound-not-a-backup.txt'
             scan=inventory
         before=scan(source)
