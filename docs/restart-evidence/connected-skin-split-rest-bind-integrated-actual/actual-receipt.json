@@ -1,0 +1,22 @@
+{
+  "candidate_glb_sha256": "5c83f9ac9c88589d4b41aa3da1849de1d307bdabf4827b519e2b3a60f63f8686",
+  "component_tolerance": 2e-05,
+  "coordinate_space": "gltf_y_up_x_z_minus_y",
+  "joint_count": 2,
+  "kind": "unsigned_connected_skin_same_rig_review",
+  "max_candidate_source_component_error": 0.0,
+  "max_template_candidate_component_error": 0.0,
+  "max_template_source_component_error": 0.0,
+  "native_exact_cook_compatibility_verified": false,
+  "native_runtime_verified": false,
+  "role_nodes": 3,
+  "same_order_named_rest_bind_reviewed": true,
+  "schema": 1,
+  "signed": false,
+  "source_blend_sha256": "e8dc51c467a25a8383255ac2df40b82bf5c41194e1a216fe213478f51b5834c6",
+  "source_mode": "actual_blender_connected_skin",
+  "source_witness_sha256": "67d94b79fe524705a0a63499229c8420422b51ecb10427f1a8b9fea4e6ce20fd",
+  "split_receipt_sha256": "61a7f87341eefd34199f3022fdfb19ced31948aa60dbc5bbf3fc5f56e01b183e",
+  "template_glb_sha256": "f4dd34db8e0490b122835c9eba98289286ff26bf8edce5ddb77d8c896b751a6c",
+  "visual_accepted": false
+}
