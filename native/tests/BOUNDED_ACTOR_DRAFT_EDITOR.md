@@ -45,3 +45,30 @@ cold ordinary Open follows. The mutation-enabled test requires the exact pinned 
 `fate_native_vulkan_bounded_actor_draft_default_off` actual File menu test
 verifies the action is absent. Offscreen Vulkan/ImGui/SDL control test, not
 OS window or live Player acceptance.
+
+## Reopen and edit an unreviewed draft (source, pending operator acceptance)
+
+The same optional File/compact-toolbar workflow includes **Edit Unreviewed
+Bounded Actor Draft…**. Open the explicit local `bounded.draft.project.json`
+through its separate unreviewed typed session, not ordinary Open. The
+ordinary editor may remain on another source or empty. The actual validated
+peer rows prefill their exact IDs, world coordinates, source template IDs
+and inspected sole material. Source templates are only those retained by
+the native draft session (primary/current peers, exact manifest/runtime/
+material/motion digests); no external asset import or template invention.
+Existing validated rows begin confirmed. Editing an ID or selecting another
+template/sole invalidates confirmations; coordinate edits invalidate the
+changed position and template confirmation. Any edit invalidates final
+acknowledgment. Newly added rows have no automatic template/position.
+Remove/Add, coordinate inputs, sole selection, sibling destination and
+result presentation reuse the create modal controls. The original source
+fingerprint is visibly distinct from the new unreviewed content fingerprint.
+
+Save As calls the actual draft session transaction. Its exact retained
+dependency seal, strict candidate decode, pruning and atomic new sibling
+publication govern success, not the panel's advisory choices. The active
+V1 editor, original unreviewed draft and ordinary Open/Play are not changed.
+A stale source refusal retains the form and requires reopening the external
+draft; a postpublication partial failure retains the visible folder and is
+not reported as success. No reviewed digest is supplied to the separate
+Run action, no signing, renderer or Player launch.
