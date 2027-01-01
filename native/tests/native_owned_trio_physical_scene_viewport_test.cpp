@@ -980,17 +980,43 @@ void ExhaustResolveTransient(SceneRenderer& renderer,Harness& h,const Snapshot& 
             if(!bgfx::isValid(x))break;occupied.all.push_back(x);
         }
         Need(!occupied.all.empty()&&occupied.all.size()<cap,"actual backend handle cap occupied");
-        std::uint32_t low=0,high=(1U<<30)/layout.getStride();
-        while(low<high){const auto mid=low+(high-low+1)/2;
-            if(bgfx::getAvailTransientVertexBuffer(mid,layout)==mid)low=mid;else high=mid-1;}
-        Need(low<=262144,"bounded actual remaining transient chunk");
-        if(low){bgfx::TransientVertexBuffer drain{};bgfx::allocTransientVertexBuffer(&drain,low,layout);}
-        Need(bgfx::getAvailTransientVertexBuffer(6,layout)<6,"actual no six resolve vertices");
+        // Pinned bgfx uses a 6 MiB minimum transient chunk and may grow it
+        // if another vertex-buffer handle is free. The old bound of 262144
+        // *vertices* was copied from a 40-byte character layout, not this
+        // 20-byte resolve layout; a normal empty 6 MiB chunk fits 314572
+        // resolve vertices. After exhausting real handles, availability is
+        // just the remaining aligned capacity of the existing last chunk.
+        // Drain only independently observed capacity in small bounded
+        // reservations, never request a giant speculative allocation.
+        const auto stride=layout.getStride();const auto minimum=bgfx::getCaps()->limits.minTransientVbSize;
+        Need(stride==sizeof(point)&&minimum>0&&minimum<=8U*1024U*1024U,
+            "bounded actual resolve stride and minimum transient byte capacity");
+        constexpr std::uint32_t max_vertices=65536;
+        const std::uint64_t max_total=2ULL*minimum;
+        std::uint64_t bytes=0;unsigned chunks=0;
+        while(bgfx::getAvailTransientVertexBuffer(1,layout)!=0){
+            std::uint32_t n=max_vertices;
+            if(bgfx::getAvailTransientVertexBuffer(n,layout)!=n){
+                std::uint32_t low=1,high=n-1;
+                while(low<high){const auto mid=low+(high-low+1)/2;
+                    if(bgfx::getAvailTransientVertexBuffer(mid,layout)==mid)low=mid;else high=mid-1;}
+                n=low;
+            }
+            const std::uint64_t size=std::uint64_t(n)*stride;
+            Need(n>0&&n<=max_vertices&&bytes+size<=max_total&&chunks<32&&
+                bgfx::getAvailTransientVertexBuffer(n,layout)==n,"bounded actual observed remaining transient bytes");
+            bgfx::TransientVertexBuffer drain{};bgfx::allocTransientVertexBuffer(&drain,n,layout);
+            Need(drain.data&&bgfx::isValid(drain.handle)&&drain.size==size,"actual bounded transient reservation");
+            bytes+=size;++chunks;
+        }
+        Need(bytes>0&&chunks>0&&bgfx::getAvailTransientVertexBuffer(1,layout)==0&&
+            bgfx::getAvailTransientVertexBuffer(6,layout)==0,"actual no one or six resolve vertices");
         Need(renderer.PublishOwnedTrioTechnicalGradedScene(scene,C::Base,mood,error),"actual prepared grade before real exhaustion");
         Need(!renderer.SubmitOwnedTrioViewport(W,H,error)&&error.find("resolve transient budget")!=std::string::npos&&
             !renderer.InspectPendingOwnedTrioRaster()&&renderer.CommittedOwnedTrioViewport()->revision==front.revision,
             "strict actual resolve exhaustion refuses before draw and retains accepted front");
-        std::cout<<"Strict2x actual exhausted handles="<<occupied.all.size()<<" remaining="<<low<<'\n';
+        std::cout<<"Strict2x actual exhausted handles="<<occupied.all.size()<<" stride="<<stride<<
+            " minimum_bytes="<<minimum<<" drained_bytes="<<bytes<<" chunks="<<chunks<<" available_after=0"<<'\n';
         h.Advance(false);
     }
     for(unsigned i=0;i<4;++i)h.Advance(false);
