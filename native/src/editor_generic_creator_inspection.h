@@ -1,0 +1,38 @@
+#pragma once
+#include "native_verified_generic_creator.h"
+#include "scene_renderer.h"
+#include <memory>
+
+// Editor-only, no project/session/authoring mutation API. Retained reviewed
+// asset outlives both its renderer and framebuffer. No deferred submission
+// of the ordinary scene while active.
+class EditorGenericCreatorInspection final
+{
+public:
+    void DrawOpen(bool show_button,bool requested,bool permitted);
+    bool Active() const noexcept {return bool(owner_);}
+    // true means close requested; caller destroys this state and returns
+    // without rendering the ordinary viewport until the next Draw.
+    bool DrawInspection();
+    const NativeVerifiedGenericCreator* Owner()const noexcept{return owner_.get();}
+    const SceneRenderer* Renderer()const noexcept{return renderer_.get();}
+    const SceneViewportTarget& Target()const noexcept{return viewport_;}
+    int SelectedKey()const noexcept{return selected_;}
+    bool Submitted()const noexcept{return submitted_;}
+    const std::string& Error()const noexcept{return error_;}
+private:
+    bool Prepare();
+    bool Select(int key);
+    bool FrameCamera(std::uint16_t width,std::uint16_t height);
+    const NativeReviewedGenericFrame& SelectedFrame()const;
+    std::array<char,4097> path_{};
+    std::array<char,65> digest_{};
+    std::string error_;
+    std::shared_ptr<const NativeVerifiedGenericCreator> owner_;
+    SceneGeometry stage_;
+    std::unique_ptr<SceneRenderer> renderer_;
+    SceneViewportTarget viewport_;
+    int selected_=-1;
+    double yaw_{},pitch_{},zoom_=1.;
+    bool submitted_{},fatal_{};
+};

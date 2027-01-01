@@ -15,6 +15,8 @@
 #include <memory>
 #include <algorithm>
 
+class EditorGenericCreatorInspection;
+
 class EditorWorkspace
 {
 public:
@@ -52,10 +54,11 @@ public:
     void Draw();
     bool MayClose() const { return !export_.Running() && (!edit_.IsDirty() || discard_); }
     void RequestClose() { close_requested_ = true; }
-    bool PlayRequested() const { return play_; }
+    bool PlayRequested() const { return !generic_creator_active_ && play_; }
+    const EditorGenericCreatorInspection* GenericCreatorInspection()const noexcept{return generic_creator_.get();}
     bool CanPlay() const
     {
-        return !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
+        return !generic_creator_active_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
@@ -337,6 +340,9 @@ private:
     std::string identity_editor_key_,identity_editor_error_;
     IdentityControls identity_saved_,identity_draft_;
     std::vector<IdentityControls> identity_undo_,identity_redo_;
+    // Unconditional layout; implementation/linkage is optional editor-only.
+    std::shared_ptr<EditorGenericCreatorInspection> generic_creator_;
+    bool generic_creator_active_{};
     bool creator_open_{},creator_bind_pose_{};
     IdentityControls creator_saved_,creator_draft_,creator_previewed_,creator_attempted_;
     std::string creator_error_;

@@ -4,6 +4,9 @@
 #include "native_character_cloth.h"
 #include "native_character_identity.h"
 #include "editor_workspace.h"
+#ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
+#include "editor_generic_creator_inspection.h"
+#endif
 #include "native_npr_overlay_order.h"
 #include "artist_material_region.h"
 #include "editor_imgui_renderer.h"
@@ -5936,8 +5939,16 @@ void EditorWorkspace::ConfigureWorkspaceDock(unsigned int dock)
 void EditorWorkspace::Draw()
 {
     export_.Poll(export_status_);
+#ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
+    if(generic_creator_active_){
+        if(generic_creator_->DrawInspection()){
+            generic_creator_.reset();generic_creator_active_=false;
+        }
+        return; // Never submit both views in one Draw.
+    }
+#endif
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -5968,6 +5979,10 @@ void EditorWorkspace::Draw()
         if (ImGui::BeginMenu("View"))
         {
             menu.inspect_cooked_asset=ImGui::MenuItem("Inspect Cooked Asset...",nullptr,false,!drag_);
+#ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
+            menu.inspect_generic_rig=ImGui::MenuItem("Inspect Reviewed Generic Rig...",nullptr,false,
+                can_switch&&!motion_audition_&&!motion_audition_popup_open_);
+#endif
             ImGui::MenuItem("Scene Hierarchy",nullptr,&hierarchy_open_);
             if (ImGui::MenuItem("Inspector",nullptr,inspector_open_)) { inspector_open_=true;inspector_focus_=true; }
             if (ImGui::MenuItem("Presentation",nullptr,presentation_open_)) { presentation_open_=true;presentation_focus_=true; }
@@ -6007,6 +6022,18 @@ void EditorWorkspace::Draw()
         DrawNewProject(!use_menu,menu.new_project);
         if (!use_menu) toolbar_next(100.F);
         DrawOpenProject(!use_menu,menu.open_project);
+#ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
+        if(!generic_creator_)generic_creator_=std::make_shared<EditorGenericCreatorInspection>();
+        if(!use_menu)toolbar_next(200.F);
+        generic_creator_->DrawOpen(!use_menu,menu.inspect_generic_rig,
+            !edit_.IsDirty()&&!drag_&&!export_.Running()&&!motion_audition_&&!motion_audition_popup_open_);
+        if(generic_creator_->Active()){
+            generic_creator_active_=true;
+            // The previous draw's viewport remains the last ordinary
+            // frame. Do not process ordinary shortcuts or draw a new one.
+            ImGui::End();return;
+        }
+#endif
         if (!use_menu) toolbar_next(120.F);
         const bool reload_key = ImGui::Shortcut(ImGuiKey_F8,ImGuiInputFlags_RouteGlobal);
         ImGui::BeginDisabled(drag_.has_value() || !edit_.CanReload());

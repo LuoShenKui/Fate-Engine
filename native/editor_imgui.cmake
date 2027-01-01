@@ -58,6 +58,23 @@ add_library(fate_native_editor_workspace STATIC src/editor_workspace.cpp src/edi
 target_include_directories(fate_native_editor_workspace SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_editor_renderer
     fate_native_authoring fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion fate_native_motion_audition SDL3::SDL3)
+option(FATE_NATIVE_BUILD_GENERIC_CREATOR_INSPECTION "Build optional read-only reviewed generic rig Creator inspection" OFF)
+if(FATE_NATIVE_BUILD_GENERIC_CREATOR_INSPECTION)
+    if(NOT FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
+        message(FATAL_ERROR "Generic Creator inspection needs explicit Project v2 audit capability")
+    endif()
+    target_sources(fate_native_editor_workspace PRIVATE src/editor_generic_creator_inspection.cpp)
+    target_compile_definitions(fate_native_editor_workspace PRIVATE FATE_NATIVE_GENERIC_CREATOR_INSPECTION=1)
+    if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN AND Python3_Interpreter_FOUND)
+        add_executable(fate_native_generic_creator_inspection_ui_test tests/native_generic_creator_inspection_ui_test.cpp)
+        target_link_libraries(fate_native_generic_creator_inspection_ui_test PRIVATE fate_native_editor_workspace fate_native_editor_input)
+        add_test(NAME fate_native_vulkan_generic_creator_inspection_ui
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_generic_creator_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>
+                --ui $<TARGET_FILE:fate_native_generic_creator_inspection_ui_test>)
+        set_tests_properties(fate_native_vulkan_generic_creator_inspection_ui PROPERTIES TIMEOUT 240 LABELS graphics RUN_SERIAL TRUE)
+    endif()
+endif()
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
     set(FATE_NATIVE_TEST_MOTION_AUDITION_PROJECT "" CACHE FILEPATH "Existing private signed Project for actual editor Motion Audition SDL test")
     set(FATE_NATIVE_TEST_MOTION_AUDITION_FILE "" CACHE FILEPATH "Existing explicit local Motion JSON for actual editor Motion Audition SDL test")

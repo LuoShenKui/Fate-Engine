@@ -14,7 +14,7 @@ from native_project_v2_precision_fixture import sha, dump, inventory, call
 from native_project_v2_control_bake_fixture import verify_source, native_compare, GLB_SHA, NEUTRAL_PLAN, CLIPS
 
 
-def main(repo,exe,owner_check=False):
+def main(repo,exe,owner_check=False,ui_exe=None):
     asset,rig,mapping,sources=verify_source(repo)
     source,clip,bake,prior,tracks,_=sources['wing-a']
     plan_path=asset.with_name('plan.json');assert sha(plan_path)==NEUTRAL_PLAN
@@ -85,6 +85,33 @@ def main(repo,exe,owner_check=False):
         if owner_check:
             from native_project_v2_generic_owner_fixture import check_owner
             check_owner(exe,project,reviewed,receipt,rig,clip,bake,tracks,mapping,relocated,baseline)
+        if ui_exe is not None:
+            # Isolated ordinary v1 Project with exact repo-owned five
+            # fixture files, original relative Brick/ramp references intact.
+            # The real SDL shortcut test must never target source files.
+            ordinary_root=base/'ordinary-repo'
+            files=('native/fixtures/navigation.project.json','native/fixtures/navigation.recipe.json',
+                'native/fixtures/navigation.brick.lock.json','native/fixtures/navigation.asset.json',
+                'native/fixtures/navigation_ring.glb','systems/brick/packages/door/manifest.json',
+                'style/profiles/anime/programmable-cel-v1.json')
+            for name in files:
+                dest=ordinary_root/name;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(repo/name,dest)
+            ordinary=ordinary_root/files[0]
+            ordinary_before=inventory(ordinary_root)
+            foreign=base/'foreign-reviewed';shutil.copytree(root,foreign)
+            foreign_plan=copy.deepcopy(plan);foreign_plan['semantic_groups'][0]['root']='b:Unmapped'
+            fp=foreign/'semantics/rig-plan.json';fw=foreign/'semantics/rig-semantics.json';fd=foreign/'project.json'
+            dump(fp,foreign_plan)
+            foreign_wrapper=copy.deepcopy(wrapper);foreign_wrapper['plan']['sha256']=sha(fp);dump(fw,foreign_wrapper)
+            foreign_doc=copy.deepcopy(doc);foreign_doc['dependency_sha256']['semantics/rig-plan.json']=sha(fp)
+            foreign_doc['dependency_sha256']['semantics/rig-semantics.json']=sha(fw);foreign_doc['character']['rig_semantics']['sha256']=sha(fw);dump(fd,foreign_doc)
+            foreign_before=inventory(foreign)
+            run=subprocess.run([str(ui_exe),str(ordinary),str(project),reviewed,str(relocated/'project.json'),str(fd),sha(fd)],
+                capture_output=True,text=True,timeout=120)
+            assert inventory(foreign)==foreign_before
+            print(run.stdout)
+            assert run.returncode==0,(run.returncode,run.stdout,run.stderr)
+            assert inventory(root)==inventory(relocated)==baseline and inventory(ordinary_root)==ordinary_before
         negatives=[]
         def restore():
             for n,data in originals.items():
@@ -210,4 +237,8 @@ def main(repo,exe,owner_check=False):
             'cold_and_relocated_exact':True,'inputs_unchanged':True,'creator_admitted':False,'production_admitted':False},sort_keys=True))
 
 
-if __name__=='__main__':main(*(Path(p).resolve() for p in sys.argv[1:3]),owner_check=sys.argv[3:]==['--owner'])
+if __name__=='__main__':
+    args=sys.argv[3:]
+    assert args in ([],['--owner']) or (len(args)==2 and args[0]=='--ui')
+    main(*(Path(p).resolve() for p in sys.argv[1:3]),owner_check=args==['--owner'],
+        ui_exe=Path(args[1]).resolve() if len(args)==2 else None)
