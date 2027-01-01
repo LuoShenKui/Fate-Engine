@@ -1,0 +1,150 @@
+{
+  "kind": "actual_standard_base_v0_artist_handoff_zero_delta_and_synthetic_capture_review",
+  "source_commit": "7067f5cb",
+  "executed_module_sha256": "87a105051ba85b46330efe6fd53e2d42ac6d7f008976ae017940f03011d91953",
+  "source_doc_sha256": "152f0fa49da0178d44ac436d9f4196b37ca754f5d2a5884d00cdbcffcad646ef",
+  "source_base_sha256_rechecked_unchanged": "ed8691a698ff36013a35dcd01ef8a6174b587f7129de3f5cc92d5c99207b97c7",
+  "source_base_receipt_sha256": "5dc7d33f274278c37bd8407deb7bd6db31c37990d6c8a2767059f83f5d1a7523",
+  "source_utility_sha256": "b0ea7c76943d5633a7be57183e9bd215ffe18581c54de6fd2281afa8aea8b902",
+  "actual_create": {
+    "exit_code": 0,
+    "log_sha256": "c203ab611789c4bbd39ee8df90784710a68d4ce493125ab9dd7cee69875fdc92",
+    "handoff_receipt_sha256": "a87a1c8be79cee7fc3bc44c688b730c9579c68ba0042586c32ebfc5a5f41caeb",
+    "handoff_blend_sha256_rechecked_unchanged": "e2c7a503bc2152b44503c2a045bdf4a8f0fcf58f7e1b93adcf7d591dfb117c33",
+    "actual_all_three_keys_zero_delta": true,
+    "actual_guide_mask_witness": {
+      "ART_GUIDE_Jaw_Cheek": {
+        "count": 294,
+        "index_digest": "8716ef7278117575192258803ae0fc70e640cd32e23152c6d34a60d022a27b68"
+      },
+      "ART_GUIDE_Nose_Lip_Profile": {
+        "count": 754,
+        "index_digest": "ededb2f0cbbe67bc55bbcadd30d0a1df5572e4ebc74d5bfc45d4f292e6bda65f"
+      },
+      "ART_GUIDE_Orbital_Lid": {
+        "count": 730,
+        "index_digest": "ca6e7ce8f07db0a719f883de898cc197ae59b11932b9fcef2380a7a59a274388"
+      }
+    },
+    "actual_evaluated_neutral_level3": {
+      "Fate_Artist_CC0_Adult_ConnectedBody_Draft": {
+        "actual_evaluated_local_positions_connectivity_sha256": "ba82ad4c5293bafcf5f232a5873f7f1c22bcaadfa3c225267edd43f180cd5779",
+        "vertex_edge_polygon_loop_count": [
+          677442,
+          1354880,
+          677440,
+          2709760
+        ]
+      },
+      "Fate_Artist_CC0_Eye_L_Draft": {
+        "actual_evaluated_local_positions_connectivity_sha256": "603291a3a63f0e16e32a17676496506a38979e78d149f7c03234815c1d3c173f",
+        "vertex_edge_polygon_loop_count": [
+          546,
+          1088,
+          544,
+          2176
+        ]
+      },
+      "Fate_Artist_CC0_Eye_R_Draft": {
+        "actual_evaluated_local_positions_connectivity_sha256": "9854a14cb8e7bf36d4e5890da79f57f5c531adaa9de4499c439468dfe018e0dc",
+        "vertex_edge_polygon_loop_count": [
+          546,
+          1088,
+          544,
+          2176
+        ]
+      }
+    },
+    "no_actual_artist_edit": true
+  },
+  "actual_independent_cold": {
+    "exit_code": 0,
+    "log_sha256": "d22091ad171abd3c4fd0f4489f48752654aa1c7f7ee2156233bff9b12960cc75",
+    "receipt_sha256": "f5b1949a1850a3b95a615a0889cbd95085a3b951f0c8e0be2d68e481ad2ae58b",
+    "receipt": {
+      "artist_accepted": false,
+      "exact_neutral_raw_and_level3_geometry": true,
+      "exact_zero_key_and_guide_masks": true,
+      "handoff_blend_sha256": "e2c7a503bc2152b44503c2a045bdf4a8f0fcf58f7e1b93adcf7d591dfb117c33",
+      "handoff_receipt_sha256": "a87a1c8be79cee7fc3bc44c688b730c9579c68ba0042586c32ebfc5a5f41caeb",
+      "kind": "fate.standard_base.artist_handoff.cold.v1",
+      "stageable": false
+    }
+  },
+  "actual_synthetic_technical_capture": {
+    "fixture_generation_exit_code": 0,
+    "fixture_generation_source_sha256": "f88bc49bfb671a05e74484093d6794d0891e62119a30d1c3318abb273c4bdb83",
+    "fixture_generation_log_sha256": "8ca0eff0734d04783677c1baea2a3e4c03662633126a3ab5bcd0a96f45bd6fa3",
+    "capture_exit_code": 0,
+    "capture_log_sha256": "3c2be784f27a2c7aea5bbaf8e23bd49d95f5439464b12f4867287b6f3e47acd5",
+    "private_delta_receipt_sha256": "6d6dbf9cadb525ec3f825b4b474bb1b84c30098c09318437dc1affcdfc9402b1",
+    "edited_fixture_sha256_rechecked_unchanged": "44ba1bc87da5c99034ce1db3c5b6f81cb0cac86ff70aa1ec57bc18930fb6525b",
+    "declaration_sha256": "85bc89624e7d24cc88b21b93581cabf3e702bdfa6655532fd36dce7b7fd3f6d9",
+    "declaration_label": "SYNTHETIC_TECHNICAL_FIXTURE_NOT_ART",
+    "actual_captured_nonzero_raw_rows": 1,
+    "actual_neutral_raw_and_level3_evaluated_geometry_exact": true,
+    "no_artist_or_endpoint_geometry_acceptance": true
+  },
+  "actual_negative_summary_sha256": "e8250367d66fad14cdb340b9526609c2512576883af192bd4794da274637a221",
+  "actual_negative_cases": [
+    {
+      "case": "negative_image",
+      "exit_code": 2,
+      "actual_expected_refusal": "Unexpected saved image datablock",
+      "log_sha256": "1516b02e923e117714558f53e217fcc08a3a0630d8cfc554597489bf02b334eb",
+      "immutable_fixture_sha256": "2f066569f980674276c5becfac0d582d764c8c894d08ba5f580d8cf0c305cd16",
+      "declaration_sha256": "553e203274c6c1240cf00bb752fd12280b29e6984cd4d2e8b850bafa334a828c",
+      "output_created": false
+    },
+    {
+      "case": "negative_eye",
+      "exit_code": 2,
+      "actual_expected_refusal": "Raw source/basis, topology, UV, eye or Multires state changed",
+      "log_sha256": "a4bd42f2605a84e726800bc9caa4e73f135b88d3c88b8023bbc8a6136097471d",
+      "immutable_fixture_sha256": "61b081afaa1cd4e0f03b3817e78d4dc2268fa8164425c9e2d4d6e21fd867bb3c",
+      "declaration_sha256": "5e5e9ba6a5b9231c2520e9ba2e7222775f31f6e99687a2d78c84f63ff8c9c208",
+      "output_created": false
+    },
+    {
+      "case": "negative_key",
+      "exit_code": 2,
+      "actual_expected_refusal": "No fake/nonisolated artist edit",
+      "log_sha256": "b2ea31c0d21feae632c06640787e1ce0993e1df4d7639bbd1fa8b2051b8349cd",
+      "immutable_fixture_sha256": "ef4007462d5b62580ed4a8e8ac5150a6f1f463d1c848fa5754312741212535e6",
+      "declaration_sha256": "c8cae5d1b4b1c6b504e1fb75ab4f527752830c90b63412614d3b3d8e4afed0d7",
+      "output_created": false
+    },
+    {
+      "case": "negative_outside",
+      "exit_code": 2,
+      "actual_expected_refusal": "Artist edits exceed explicit chosen selection mask",
+      "log_sha256": "2bbda4ddcfb49e75e48f338ffff7c27cf7e08a7de697a32d0dd54a4e5793cd95",
+      "immutable_fixture_sha256": "596b1a8a62a91edf2405bc13595a8d6172ba735df3a0c9e3193473bddd7e05fa",
+      "declaration_sha256": "9ef363c425fba9198e2c36379c2293dca7b0dfabd49e4c0382faae61e26d9692",
+      "output_created": false
+    },
+    {
+      "case": "negative_zero",
+      "exit_code": 2,
+      "actual_expected_refusal": "No fake/nonisolated artist edit",
+      "log_sha256": "123db9de31dc38b19b38927bd87a34ca7dc746c548780381df789e1e7ff92876",
+      "immutable_fixture_sha256": "c30d980d0fbb9d406416f6b8810c8ebd58a9c4dc232ec0f55b7fabcb2e508db3",
+      "declaration_sha256": "22acb7d79a34193ef0fc29a3844f6dca6706243492df70079245bf8784d1425e",
+      "output_created": false
+    },
+    {
+      "case": "negative_unsafe_same_source",
+      "exit_code": 2,
+      "actual_expected_refusal": "Actual separate edited copy required",
+      "log_sha256": "665b0e548f35c3f69a481ec29effbde5224955c468be11573e910eda75a4e8d3",
+      "immutable_fixture_sha256": "e2c7a503bc2152b44503c2a045bdf4a8f0fcf58f7e1b93adcf7d591dfb117c33",
+      "declaration_sha256": "db1c251f71b58836a03f0277da90064d5b21f11e3149e4920d3b56ccc8156710",
+      "output_created": false
+    }
+  ],
+  "art_accepted": false,
+  "native_accepted": false,
+  "stageable": false,
+  "rendered": false,
+  "interpretation": "Actual editable zero-delta handoff and independent cold succeeded. Synthetic capture proves one ordered private raw delta can be returned with exact neutral provenance, not an artist sculpt or technical endpoint acceptance. Six actual strict refusals created no output. No original source, eye or neutral topology/UV replacement; no image/coordinate/artist binary included in this report."
+}
