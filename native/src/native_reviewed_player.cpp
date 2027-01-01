@@ -32,8 +32,9 @@ struct HostWindow {
 };
 bool SizeOkay(int w,int h){return w>0&&h>0&&w<=1280&&h<=800;}
 struct FrameDrain {
- SceneRenderer& renderer;std::uint32_t& frame;bool bounded=false,active=true;
- bool Ack(std::uint32_t f,bool adopt){return bounded?renderer.AcknowledgeOwnedBoundedFrame(f,adopt):renderer.AcknowledgeOwnedTrioFrame(f,adopt);}
+ SceneRenderer& renderer;std::uint32_t& frame;bool bounded=false,tagged=false,active=true;
+ bool Ack(std::uint32_t f,bool adopt){return tagged?renderer.AcknowledgeOwnedBoundedTaggedPhysicalFrame(f,adopt):
+  bounded?renderer.AcknowledgeOwnedBoundedFrame(f,adopt):renderer.AcknowledgeOwnedTrioFrame(f,adopt);}
  ~FrameDrain(){if(active){const auto next=bgfx::frame();(void)Ack(next,false);frame=next;}}
  bool Complete(bool adopt){
   const auto next=bgfx::frame();const bool ordered=next==frame+1;
@@ -189,6 +190,122 @@ struct Paired2xReadback
  }
 };
 using Image=std::vector<SceneRenderer::TrioPixel>;
+using TaggedReceipt=SceneRenderer::OwnedBoundedTaggedPhysicalViewportReceipt;
+using TaggedRole=SceneRenderer::OwnedBoundedTaggedAttachmentRole;
+struct BoundedTaggedPair
+{
+ Paired2xReadback copies;
+ void CheckAndQueue(SceneRenderer& renderer,const TaggedReceipt& r,bool read)
+ {
+  const auto raw=renderer.InspectPendingOwnedBoundedTaggedRaster();
+  const auto front=renderer.CommittedOwnedBoundedTaggedPhysicalViewport();
+  const auto n=r.ids.size();
+  Need(raw&&r.shadows&&r.supersample_active&&r.raster_width==2*r.width&&r.raster_height==2*r.height&&
+       raw->width==r.raster_width&&raw->height==r.raster_height&&raw->frame==r.frame&&raw->color.idx!=r.color.idx&&
+       n>=1&&n<=4&&r.hard_depth.size()==n&&r.hard_framebuffer.size()==n&&r.shadows->actor_cast_depth.size()==n&&
+       raw->count==3+2*n+unsigned(bool(front))&&raw->count<=raw->attachments.size(),
+       "actual bounded tagged 2x raw and logical attachment inventory");
+  std::array<bool,12> roles{};std::vector<std::uint16_t> fbs,tex;
+  for(unsigned i=0;i<raw->count;++i){
+   const auto& a=raw->attachments[i];const auto role=unsigned(a.role);const bgfx::FrameBufferHandle fb{a.framebuffer};
+   Need(role<roles.size()&&!roles[role]&&a.samples==1&&a.color_format==bgfx::TextureFormat::RGBA8&&
+        bgfx::isValid(fb)&&bgfx::isValid(bgfx::TextureHandle{a.color})&&bgfx::isValid(bgfx::TextureHandle{a.depth})&&a.color!=a.depth&&
+        std::ranges::find(fbs,a.framebuffer)==fbs.end()&&std::ranges::find(tex,a.color)==tex.end()&&std::ranges::find(tex,a.depth)==tex.end()&&
+        bgfx::getTexture(fb,0).idx==a.color&&bgfx::getTexture(fb,1).idx==a.depth,"actual bounded tagged distinct attachment handles");
+   roles[role]=true;fbs.push_back(a.framebuffer);tex.push_back(a.color);tex.push_back(a.depth);
+   if(a.role==TaggedRole::Raster)Need(a.color==raw->color.idx&&a.width==raw->width&&a.height==raw->height&&
+       (a.depth_format==bgfx::TextureFormat::D32FS8||a.depth_format==bgfx::TextureFormat::D24S8),"actual doubled raster stencil");
+   else{
+    Need(a.depth_format==bgfx::TextureFormat::D32F,"actual separate D32F auxiliary target");
+    if(a.role==TaggedRole::Front)Need(front&&a.color==front->color.idx&&a.width==front->width&&a.height==front->height,"actual prior committed logical front");
+    else if(a.role==TaggedRole::LogicalScratch)Need(a.color==r.color.idx&&a.width==r.width&&a.height==r.height,"actual logical scratch");
+    else if(a.role==TaggedRole::StaticShadow)Need(a.depth==r.shadows->static_shadow_depth&&a.width==2048&&a.height==2048,"actual static map");
+    else if(role>=unsigned(TaggedRole::Hard0)&&role<=unsigned(TaggedRole::Hard3)){
+     const auto slot=role-unsigned(TaggedRole::Hard0);
+     Need(slot<n&&a.depth==r.hard_depth[slot]&&a.framebuffer==r.hard_framebuffer[slot]&&a.width==raw->width&&a.height==raw->height,
+          "actual active independent doubled hard map");
+    }else{
+     const auto slot=role-unsigned(TaggedRole::Caster0);
+     Need(slot<n&&a.depth==r.shadows->actor_cast_depth[slot]&&a.width==512&&a.height==512,"actual active independent caster map");
+    }
+   }
+  }
+  Need(roles[unsigned(TaggedRole::Front)]==bool(front)&&roles[unsigned(TaggedRole::LogicalScratch)]&&
+       roles[unsigned(TaggedRole::Raster)]&&roles[unsigned(TaggedRole::StaticShadow)],"actual active primary attachment roles");
+  for(unsigned i=0;i<4;++i)Need(roles[unsigned(TaggedRole::Hard0)+i]==(i<n)&&roles[unsigned(TaggedRole::Caster0)+i]==(i<n),"actual active maps no dummy");
+  if(!read)return;
+  const auto flags=BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK;
+  copies.width=r.width;copies.height=r.height;copies.revision=r.revision;copies.source_frame=r.frame;copies.logical_color=r.color.idx;
+  copies.low=bgfx::createTexture2D(r.width,r.height,false,1,bgfx::TextureFormat::RGBA8,flags);
+  copies.high=bgfx::createTexture2D(raw->width,raw->height,false,1,bgfx::TextureFormat::RGBA8,flags);
+  Need(bgfx::isValid(copies.low)&&bgfx::isValid(copies.high)&&copies.low.idx!=copies.high.idx&&
+       std::ranges::find(tex,copies.low.idx)==tex.end()&&std::ranges::find(tex,copies.high.idx)==tex.end(),"actual independent paired readback targets");
+  // Both copies are queued while the exact raw witness is borrowed, then
+  // the host's sole actual frame acknowledgement adopts this generation.
+  bgfx::blit(fate::npr::viewport_resolve,{.handle=copies.low},{.handle=r.color});
+  bgfx::blit(fate::npr::viewport_resolve,{.handle=copies.high},{.handle=raw->color});
+ }
+ Image Finish(SceneRenderer& renderer,std::uint32_t& frame,const Scene& scene)
+ {
+  const auto& c=copies;const auto committed=renderer.CommittedOwnedBoundedTaggedPhysicalViewport();
+  Need(committed&&committed->reviewed_inspection&&committed->reviewed_inspection->Scene()==scene&&
+       committed->revision==c.revision&&committed->frame==c.source_frame&&frame==c.source_frame&&
+       committed->color.idx==c.logical_color&&committed->width==c.width&&committed->height==c.height&&
+       !renderer.InspectPendingOwnedBoundedTaggedRaster(),"actual paired tagged copies adopted same scene and raw revoked");
+  Image logical(std::size_t(c.width)*c.height),raw(std::size_t(2*c.width)*(2*c.height));
+  const auto l=bgfx::read({.handle=c.low},logical.data()),h=bgfx::read({.handle=c.high},raw.data());
+  bool ack=true;if(l!=UINT32_MAX||h!=UINT32_MAX)do{
+   FrameDrain drain{renderer,frame,true,true};ack=drain.Complete(false)&&ack;
+  }while((l!=UINT32_MAX&&!fate::npr::TrioReadbackFrameReached(frame,l))||(h!=UINT32_MAX&&!fate::npr::TrioReadbackFrameReached(frame,h)));
+  Need(l!=UINT32_MAX&&h!=UINT32_MAX&&ack,"actual both tagged GPU reads completed before releasing buffers");
+  unsigned mixed=0,max_error=0;const auto rw=2*c.width;
+  for(unsigned y=0;y<c.height;++y)for(unsigned x=0;x<c.width;++x){
+   const auto k=std::size_t(y*2)*rw+2*x;
+   const auto& a=raw[k];const auto& b=raw[k+1];const auto& d=raw[k+rw];const auto& e=raw[k+rw+1];
+   mixed+=a!=b||a!=d||a!=e;
+   for(unsigned ch=0;ch<4;++ch){const auto mean=(unsigned(a[ch])+b[ch]+d[ch]+e[ch]+2U)/4U;
+    max_error=std::max(max_error,unsigned(std::abs(int(mean)-int(logical[std::size_t(y)*c.width+x][ch]))));}
+  }
+  const auto n=std::ranges::count_if(logical,[&](const auto& px){return !std::equal(px.begin(),px.begin()+3,logical.front().begin());});
+  const auto after=renderer.CommittedOwnedBoundedTaggedPhysicalViewport();
+  Need(mixed>=16&&max_error<=1&&n>=16&&after&&after->revision==c.revision&&after->frame==c.source_frame&&
+       after->color.idx==committed->color.idx&&after->reviewed_inspection==committed->reviewed_inspection&&
+       after->physical==committed->physical&&!renderer.InspectPendingOwnedBoundedTaggedRaster(),
+       "actual tagged paired all RGBA four taps within one LSB and same retained front");
+  std::cout<<"ReviewedBoundedTagged2xResolve tick="<<scene->tick<<",frame="<<c.source_frame<<",revision="<<c.revision
+     <<",logical="<<c.width<<'x'<<c.height<<",raster="<<2*c.width<<'x'<<2*c.height<<",mixed="<<mixed<<",max_error="<<max_error
+     <<",nonuniform="<<n<<'\n';
+  return logical;
+ }
+};
+struct BoundedTaggedCacheWitness
+{
+ struct Key{std::array<float,3> light{},root{};float yaw{};std::uint64_t pose{};bool operator==(const Key&)const=default;};
+ std::vector<std::optional<Key>> keys;std::vector<std::uint64_t> builds;std::vector<std::uint16_t> maps;
+ std::optional<std::uint16_t> static_map;unsigned hits{},writes{};
+ void Check(SceneRenderer& renderer,const TaggedReceipt& r,const Scene& scene)
+ {
+  const auto count=r.ids.size();const auto resources=renderer.InspectOwnedBoundedTaggedPhysicalResources();
+  Need(resources&&resources->size()==count&&r.shadows&&r.pose_revisions.size()==count,"actual bounded tagged caster owners");
+  const auto& s=*r.shadows;const auto first=!static_map;
+  Need(s.static_shadow_active&&s.actor_cast_active&&s.static_shadow_depth!=bgfx::kInvalidHandle&&
+       s.static_shadow_rebuilt==first&&s.static_shadow_build_count==1&&s.static_fit&&s.static_shadow_bounds&&
+       s.actor_cast_rebuilt.size()==count&&s.actor_cast_build_count.size()==count&&s.actor_cast_depth.size()==count&&s.actor_cast_fit.size()==count,
+       "actual static Base cache and active caster inventories");
+  if(first){static_map=s.static_shadow_depth;keys.resize(count);builds.resize(count);maps=s.actor_cast_depth;}
+  Need(*static_map==s.static_shadow_depth&&maps==s.actor_cast_depth&&keys.size()==count,"actual retained same static/caster handles");
+  for(unsigned i=0;i<count;++i){
+   const auto& resource=(*resources)[i];const auto* row=scene->actors->Find(r.ids[i]);
+   Need(row&&resource.id==r.ids[i]&&resource.owner_slot==i+1&&resource.pose_revision==r.pose_revisions[i],"actual per-owner caster source pose revision");
+   const Key key{r.reviewed_inspection->Grade()->SceneGrade().key,row->receipt.origin,row->receipt.yaw,resource.pose_revision};
+   const bool rebuilt=keys[i]!=key;builds[i]+=rebuilt;writes+=rebuilt;hits+=!rebuilt;
+   Need(s.actor_cast_rebuilt[i]==rebuilt&&s.actor_cast_build_count[i]==builds[i]&&maps[i]!=*static_map&&maps[i]!=bgfx::kInvalidHandle,
+        "actual independent caster cache key and build count");
+   for(unsigned j=0;j<i;++j)Need(maps[j]!=maps[i],"actual distinct active caster maps");
+   keys[i]=key;
+  }
+ }
+};
 struct ActorCastCacheWitness
 {
  struct Key{std::array<float,3> light{},root{};float yaw{};std::uint64_t pose{};bool operator==(const Key&)const=default;};
@@ -967,7 +1084,7 @@ struct Smoke {
  }
 };
 }
-static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,bool interactive,std::string_view target,bool smoke,bool headless,bool supersample,bool static_world,bool actor_cast,bool exact_classic,bool mask_diagnostic,bool causal_correctness,const NativeReviewedPackageOrigin* package,bool nearest_door,bool bounded=false)
+static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,bool interactive,std::string_view target,bool smoke,bool headless,bool supersample,bool static_world,bool actor_cast,bool exact_classic,bool mask_diagnostic,bool causal_correctness,const NativeReviewedPackageOrigin* package,bool nearest_door,bool bounded=false,bool bounded_tagged_2x=false)
 {
  try{
   Need(GetRequestedRenderer()==bgfx::RendererType::Vulkan&&(!headless||smoke)&&(!supersample||(headless&&smoke&&interactive))&&(!static_world||supersample)&&(!actor_cast||static_world)&&(!exact_classic||actor_cast)&&(!mask_diagnostic||exact_classic)&&(!causal_correctness||(exact_classic&&!mask_diagnostic)),"Reviewed Player requires Vulkan; offscreen is explicit acceptance only.");
@@ -975,6 +1092,7 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
   Need(!package||(causal_correctness&&headless&&interactive&&target=="interactive-door"),"reviewed package only supports exact headless causal Player mode");
   Need(!bounded||(!interactive&&target.empty()&&!package&&!supersample&&!static_world&&!actor_cast&&!exact_classic&&!mask_diagnostic&&!causal_correctness&&!nearest_door),
        "Bounded reviewed Player supports explicit doorless 1x/no-shadow only.");
+  Need(!bounded_tagged_2x||(bounded&&headless&&smoke),"Bounded tagged shadow 2x is explicit headless acceptance only.");
   std::string error;auto owner=package?package->Owner():bounded?OpenReviewedBoundedPhysicalSceneV2(path,sha,error):OpenReviewedPhysicalSceneV2(path,sha,error);
   if(!owner)throw std::runtime_error(error);
   Need(!owner->RenderAdmissionAllowed(),"Full signed render admission is not this diagnostic.");
@@ -995,7 +1113,7 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
    for(const auto& row:scene->actors->owners->actors)if(row.id!="primary")bounded_ids.push_back(row.id);
    Need(bounded_ids.size()==scene->actors->owners->actors.size()&&bounded_ids.size()>=1&&bounded_ids.size()<=4&&
        std::is_sorted(bounded_ids.begin()+1,bounded_ids.end()),"actual immutable stable signed bounded ID order");
-   const auto checked=B::Bind(scene,B::Policy::BoundedCpuGradeOnly1xNoShadows,error);
+   const auto checked=B::Bind(scene,bounded_tagged_2x?B::Policy::BoundedCpuTaggedGradeOnly2xWorldAndActorShadows:B::Policy::BoundedCpuGradeOnly1xNoShadows,error);
    if(!checked)throw std::runtime_error(error); // unsupported source tags before GPU initialization
    Need(checked->BoundedSlotIds()==bounded_ids&&!checked->UsesExactSignedProfile(),"actual explicit partial bounded grade preflight");
    for(const auto& id:bounded_ids){
@@ -1027,18 +1145,22 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
   std::array<Scene,2> causal_scenes;RC::Observation causal_evidence;auto* witness=causal_correctness?&causal_evidence:nullptr;unsigned door_events=0;
   {
   SceneRenderer renderer;auto frame=bgfx::frame();
-  std::optional<std::uint16_t> map;ActorCastCacheWitness caster;
+  std::optional<std::uint16_t> map;ActorCastCacheWitness caster;BoundedTaggedCacheWitness tagged_cache;
   const auto policy=exact_classic?B::Policy::InteractiveBasicDoorExactSelectedClassic2xValidation:
       actor_cast?B::Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows:
       static_world?B::Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows:
       supersample?B::Policy::InteractiveBasicDoorGradeOnly2xNoShadows:
       interactive?B::Policy::InteractiveBasicDoorGradeOnly1xNoShadows:B::Policy::GradeOnly1xNoShadows;
   if(bounded){
-   if(!renderer.InitializeOwnedBoundedReviewedInspectionViewport(session->LastCompleteScene(),frame,error)||
+   if(bounded_tagged_2x){
+    if(!renderer.InitializeOwnedBoundedTaggedPhysicalShadowSupersampleViewport(session->LastCompleteScene(),frame,error))throw std::runtime_error(error);
+    Need(!renderer.EnableOwnedBoundedReviewedWindowPresentation(error),"actual tagged 2x cannot acquire bounded window route");
+   }else if(!renderer.InitializeOwnedBoundedReviewedInspectionViewport(session->LastCompleteScene(),frame,error)||
       (!headless&&!renderer.EnableOwnedBoundedReviewedWindowPresentation(error)))throw std::runtime_error(error);
-   const auto resources=renderer.InspectOwnedBoundedResources();
-   Need(resources&&resources->size()==bounded_ids.size()&&!renderer.InspectOwnedTrioResources()&&!renderer.InspectOwnedBoundedTaggedResources(),
-        "actual resident bounded renderer, not old or tagged route");
+   const auto resources=bounded_tagged_2x?renderer.InspectOwnedBoundedTaggedPhysicalResources():renderer.InspectOwnedBoundedResources();
+   Need(resources&&resources->size()==bounded_ids.size()&&!renderer.InspectOwnedTrioResources()&&!renderer.InspectOwnedBoundedTaggedResources()&&
+        (bounded_tagged_2x?!renderer.InspectOwnedBoundedResources():!renderer.InspectOwnedBoundedTaggedPhysicalResources()),
+        "actual exclusive resident bounded renderer route");
    for(unsigned i=0;i<resources->size();++i){
     const auto& r=(*resources)[i];Need(r.id==bounded_ids[i]&&r.owner_slot==i+1&&!r.streams.empty()&&!r.indices.empty(),"actual per-ID resident geometry");
     for(unsigned j=0;j<i;++j)for(auto h:r.streams)
@@ -1068,8 +1190,9 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
   std::uint64_t sequence=0,last_time=headless?0:SDL_GetTicksNS();bool first=true;bool resized_readback=false,moved_readback=false,open_readback=false;
   std::vector<SceneRenderer::TrioPixel> first_pixels;
   std::shared_ptr<const NativeCpuScenePresentation> rendered;
-  std::cout<<"Reviewed Player source "<<owner->ReviewedProjectSha256()<<(exact_classic?" | exact signed selected Classic validation, not production; unsupported:":actor_cast?" | 2x/static world + actor cast diagnostic, no full signed admission; unsupported:":static_world?" | 2x/static world shadows only, no actor cast; unsupported:":supersample?" | 2x/no shadows partial grade only; unsupported:":" | 1x/no shadows only; unsupported:")<<" jump/sprint/save/audio/full Fidelity. "<<(headless?"Offscreen deterministic input acceptance (no SDL window/input).":"WASD, RMB orbit, wheel, V face, P pause, Esc quit.")<<"\n";
-  if(bounded)std::cout<<"ReviewedBoundedPlayer active="<<bounded_ids.size()<<" | explicit unsigned derived Base 1x/no-shadow; no tagged/2x/shadow/Door/product admission; "<<(headless?"offscreen only":"reviewed window")<<"\n";
+  std::cout<<"Reviewed Player source "<<owner->ReviewedProjectSha256()<<(bounded_tagged_2x?" | bounded tagged 2x world + actor cast diagnostic, no full signed admission; unsupported:":exact_classic?" | exact signed selected Classic validation, not production; unsupported:":actor_cast?" | 2x/static world + actor cast diagnostic, no full signed admission; unsupported:":static_world?" | 2x/static world shadows only, no actor cast; unsupported:":supersample?" | 2x/no shadows partial grade only; unsupported:":" | 1x/no shadows only; unsupported:")<<" jump/sprint/save/audio/full Fidelity. "<<(headless?"Offscreen deterministic input acceptance (no SDL window/input).":"WASD, RMB orbit, wheel, V face, P pause, Esc quit.")<<"\n";
+  if(bounded_tagged_2x)std::cout<<"ReviewedBoundedTaggedPlayer active="<<bounded_ids.size()<<" | explicit unsigned derived Base tagged 2x world/cast; all-on smoke, no window/full signed admission\n";
+  else if(bounded)std::cout<<"ReviewedBoundedPlayer active="<<bounded_ids.size()<<" | explicit unsigned derived Base 1x/no-shadow; no tagged/2x/shadow/Door/product admission; "<<(headless?"offscreen only":"reviewed window")<<"\n";
   while(!controls.quit){
    double delta=0.;if(!headless){const auto now=SDL_GetTicksNS();delta=double(now-last_time)*1e-9;last_time=now;}
    // First actual GPU candidate binds the already complete tick 1.
@@ -1086,7 +1209,8 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
    }
    Need(SizeOkay(width,height),"actual reviewed target bounds");
    Paired2xReadback pair; // declared before drain: queue consumed before copies destroyed on abort
-   FrameDrain drain{renderer,frame,bounded};
+   BoundedTaggedPair tagged_pair; // also destroyed only after the actual drain
+   FrameDrain drain{renderer,frame,bounded,bounded_tagged_2x};
    const auto current=headless||bounded?SceneRenderer::OwnedTrioWindowTicketPtr{}:renderer.CommittedOwnedTrioWindowTicket();
    std::optional<SceneRenderer::OwnedTrioWindowReceipt> window_receipt;
    if(current&&current->Width()==width&&current->Height()==height){
@@ -1168,13 +1292,48 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
    }
    std::optional<SceneRenderer::OwnedTrioViewportReceipt> candidate;
    std::optional<SceneRenderer::OwnedBoundedViewportReceipt> bounded_candidate;
+   std::optional<TaggedReceipt> tagged_candidate;
    const auto scene=session->LastCompleteScene();std::optional<CameraPlacement> actual_camera;
    if(ok){
     const auto placement=session->PlaceReviewedCamera(camera,scene);
     if(!placement){ok=false;why="Reviewed Player camera requires actual complete physical tick.";}
     else{
      renderer.SetCamera(*placement);actual_camera=*placement;
-     if(bounded){
+     if(bounded_tagged_2x){
+      std::vector<SceneRenderer::OwnedBoundedTaggedReveal> reveal;
+      for(unsigned i=0;i<bounded_ids.size();++i)reveal.push_back({bounded_ids[i],i+1,true});
+      if(!renderer.PublishOwnedBoundedTaggedPhysicalScene(scene,NativeOwnedGradeSelection::Base,{},reveal,error)){ok=false;why=error;}
+      else{
+       tagged_candidate=renderer.SubmitOwnedBoundedTaggedPhysicalViewport(width,height,error);
+       if(!tagged_candidate){ok=false;why=error;}
+       else{
+        const auto& r=*tagged_candidate;const auto count=bounded_ids.size();
+        Need(r.physical&&r.physical->source==scene->actors&&r.reviewed_inspection&&r.reviewed_inspection->Scene()==scene&&
+             r.reviewed_binding&&r.reviewed_binding->BoundPolicy()==B::Policy::BoundedCpuTaggedGradeOnly2xWorldAndActorShadows&&
+             !r.reviewed_binding->UsesExactSignedProfile()&&r.reviewed_inspection->Grade()->Source()->Technical2xWorldAndActorShadowCompatible()&&
+             r.ids==bounded_ids&&r.physical->ids==bounded_ids&&r.physical->garment.size()==count&&r.physical->exposure_ticks.size()==count&&
+             r.reviewed_owner_exposure.size()==count&&r.physical->peer_body.size()==count*(count-1)&&
+             r.reveal.size()==count&&std::ranges::all_of(r.reveal,[](bool v){return v;})&&r.shadows&&
+             r.width==width&&r.height==height&&r.frame==frame+1&&bgfx::isValid(r.color),
+             "actual bounded tagged 2x complete all-on candidate and active IDs");
+        const auto& omitted=r.reviewed_binding->Omitted();const auto& source=owner->SelectedFidelity();
+        Need(omitted.selected_id==source.id&&omitted.preset_sha256==source.signed_preset_sha256&&omitted.ramp_sha256==source.signed_ramp_sha256&&
+             source.runtime_supersample&&source.viewport_samples==1&&!omitted.runtime_supersample&&!omitted.msaa&&!omitted.static_shadows&&
+             !omitted.actor_cast&&omitted.shadow_channels.empty()&&omitted.actor_cast_channels.empty(),
+             "actual original verified source identities with no requested combined feature omitted");
+        for(unsigned i=0;i<count;++i){
+         const auto* row=scene->actors->Find(bounded_ids[i]);const auto& cloth=r.physical->garment[i];
+         Need(row&&row->raw_cloth&&r.physical->exposure_ticks[i]==row->exposure_tick&&cloth.vertices==row->raw_cloth->size()&&
+              cloth.final_positions&&cloth.final_positions->size()==cloth.vertices&&cloth.garment_triangles&&cloth.signed_body_triangles&&
+              cloth.full_body_triangles>=cloth.signed_body_triangles&&cloth.solver.remaining_pairs==0&&cloth.measured_signed_pairs==0&&
+              cloth.measured_full_body_pairs==0&&r.reviewed_owner_exposure[i]==r.reviewed_inspection->Grade()->ActorGrade().exposure,
+              "actual bounded tagged final garment and exposure");
+        }
+        for(const auto& peer:r.physical->peer_body)Need(peer.body_triangles&&peer.pairs==0,"actual tagged directed peer contact evidence");
+        tagged_cache.Check(renderer,r,scene);
+       }
+      }
+     }else if(bounded){
       if(!renderer.PublishOwnedBoundedReviewedInspectionScene(scene,NativeOwnedGradeSelection::Base,{},error)){ok=false;why=error;}
       else{
        bounded_candidate=renderer.SubmitOwnedBoundedViewport(width,height,error);
@@ -1231,7 +1390,8 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
     VerifyReviewed2xGrade(renderer,r,scene,static_world,map,actor_cast?&caster:nullptr,exact_classic);
     if(read_first||read_moved||read_open||read_resized)pair.Queue(renderer,r,static_world,actor_cast);
    }
-   Need(drain.Complete(ok&&(bounded?bool(bounded_candidate):bool(candidate))),"actual reviewed Player frame acknowledgement");
+   if(ok&&tagged_candidate)tagged_pair.CheckAndQueue(renderer,*tagged_candidate,read_first||read_moved||read_resized);
+   Need(drain.Complete(ok&&(bounded_tagged_2x?bool(tagged_candidate):bounded?bool(bounded_candidate):bool(candidate))),"actual reviewed Player frame acknowledgement");
    if(window_receipt){
     const auto actual=renderer.LastAcknowledgedOwnedTrioWindow();
     Need(actual&&actual->revision==window_receipt->revision&&actual->source_frame==window_receipt->source_frame&&
@@ -1249,7 +1409,14 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
     }
    }
    if(!ok)throw std::runtime_error(why);
-   if(bounded){
+   if(bounded_tagged_2x){
+    const auto front=renderer.CommittedOwnedBoundedTaggedPhysicalViewport();
+    Need(front&&tagged_candidate&&front->reviewed_inspection==tagged_candidate->reviewed_inspection&&front->physical==tagged_candidate->physical&&
+         front->reviewed_inspection->Scene()==scene&&front->revision==tagged_candidate->revision&&front->frame==tagged_candidate->frame&&
+         !renderer.CommittedOwnedBoundedViewport()&&!renderer.CommittedOwnedTrioViewport()&&!renderer.CommittedOwnedBoundedTaggedViewport()&&
+         !renderer.InspectPendingOwnedBoundedTaggedRaster()&&!renderer.CommittedOwnedBoundedWindowTicket()&&!renderer.LastAcknowledgedOwnedBoundedWindow(),
+         "actual tagged complete adopted scene, raw revoked and no window or other route front");
+   }else if(bounded){
     const auto front=renderer.CommittedOwnedBoundedViewport();
     Need(front&&bounded_candidate&&front->reviewed_inspection==bounded_candidate->reviewed_inspection&&front->physical==bounded_candidate->physical&&
          front->reviewed_inspection->Scene()==scene&&front->revision==bounded_candidate->revision&&front->frame==bounded_candidate->frame&&
@@ -1263,7 +1430,7 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
     Need(!renderer.CommittedOwnedTrioWindowTicket()&&!renderer.LastAcknowledgedOwnedTrioWindow(),
         "headless actual render never issues window ticket or acknowledgement");
     ++test.presented;if(width==640&&height==360)++test.resized_presented;
-    const auto copy=[&](unsigned index){return supersample?pair.Finish(renderer,frame,scene,nullptr,witness?&witness->smoke.readbacks[index]:nullptr,actual_camera?&*actual_camera:nullptr):CommittedOffscreenReadback(renderer,frame,width,height,scene,bounded);};
+    const auto copy=[&](unsigned index){return bounded_tagged_2x?tagged_pair.Finish(renderer,frame,scene):supersample?pair.Finish(renderer,frame,scene,nullptr,witness?&witness->smoke.readbacks[index]:nullptr,actual_camera?&*actual_camera:nullptr):CommittedOffscreenReadback(renderer,frame,width,height,scene,bounded);};
     if(read_first){first_pixels=copy(0);if(static_world)causal_scenes[0]=scene;}
     else if(read_moved){
      const auto moved=copy(1);
@@ -1299,6 +1466,11 @@ static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,boo
      Need(std::isfinite(travel),"actual bounded finite movement");
      std::cout<<"ReviewedBoundedPlayerActor id="<<bounded_ids[i]<<",travel="<<travel<<",exposure="<<row->exposure_tick<<",cloth_steps="<<row->live_cloth_steps<<'\n';
     }
+    if(bounded_tagged_2x){
+     Need(tagged_cache.hits>0&&tagged_cache.writes>=bounded_ids.size(),"actual tagged held/moving actor cache");
+     std::cout<<"ReviewedBoundedTaggedPlayerActual count="<<bounded_ids.size()<<",hard_maps="<<bounded_ids.size()<<",caster_maps="<<bounded_ids.size()
+        <<",cache_hits="<<tagged_cache.hits<<",cache_writes="<<tagged_cache.writes<<" | production_admitted=false,render_admitted=false\n";
+    }
     std::cout<<"ReviewedBoundedPlayerActual count="<<bounded_ids.size()<<",directed_peer_pairs="<<bounded_ids.size()*(bounded_ids.size()-1)<<
        ",frames="<<test.presented<<",resized="<<test.resized_presented<<" | headless reviewed acceptance; production_admitted=false,render_admitted=false\n";
    }
@@ -1332,6 +1504,11 @@ int RunReviewedNativePlayerCausalPackage(const NativeReviewedPackageOrigin& pack
 int RunReviewedBoundedNativePlayerHeadless(const char* path,std::string_view sha)
 {
  return RunReviewedNativePlayerImpl(path,sha,false,{},true,true,false,false,false,false,false,false,nullptr,false,true);
+}
+
+int RunReviewedBoundedNativePlayerTagged2xHeadless(const char* path,std::string_view sha)
+{
+ return RunReviewedNativePlayerImpl(path,sha,false,{},true,true,false,false,false,false,false,false,nullptr,false,true,true);
 }
 
 int RunReviewedBoundedNativePlayerWindow(const char* path,std::string_view sha,bool smoke)

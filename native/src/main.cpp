@@ -44,6 +44,11 @@ int Run(int argc, char** argv, Receipt* receipt)
             return RunReviewedBoundedNativePlayerWindow(argv[2],argv[3],mode=="--smoke-reviewed-play-bounded");
         std::cerr<<"Bounded reviewed window requires PROJECT REVIEWED_SHA doorless.\n";return EXIT_FAILURE;
     }
+    if(mode=="--smoke-reviewed-play-bounded-headless-tagged-2x"){
+        if(!receipt&&argc==5&&std::string_view(argv[4])=="doorless")
+            return RunReviewedBoundedNativePlayerTagged2xHeadless(argv[2],argv[3]);
+        std::cerr<<"Bounded tagged 2x acceptance requires PROJECT REVIEWED_SHA doorless.\n";return EXIT_FAILURE;
+    }
     if(mode=="--smoke-reviewed-play-bounded-headless"){
         if(!receipt&&argc==5&&std::string_view(argv[4])=="doorless")
             return RunReviewedBoundedNativePlayerHeadless(argv[2],argv[3]);
