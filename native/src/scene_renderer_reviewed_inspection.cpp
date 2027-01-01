@@ -7,6 +7,7 @@ bool SceneRenderer::InitializeOwnedTrioReviewedInspectionViewport(
     std::shared_ptr<const NativeCpuScenePresentation> snapshot,NativeReviewedInspectionBinding::Policy policy,
     std::uint32_t completed_frame,std::string& error)
 {
+    if(policy==NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xNoShadows){error="Bounded CPU owner requires distinct bounded viewport entry.";return false;}
     if(scene_registration_||owned_trio_mode_){error="Reviewed inspection requires a fresh renderer.";return false;}
     try{
         auto binding=NativeReviewedInspectionBinding::Bind(snapshot,policy,error);

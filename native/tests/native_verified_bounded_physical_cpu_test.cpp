@@ -33,7 +33,7 @@ void Exercise(const Owner& owner,const Owner& other,unsigned count)
  std::vector<std::string> ids;for(auto it=audit.at("actors").begin();it!=audit.at("actors").end();++it)ids.push_back(it.key());
  Need(ids.size()==count&&std::ranges::find(ids,std::string("primary"))!=ids.end(),"actual signed actor ID set");
  const auto dt=PhysicsWorld::fixed_step;
- Scene first,prior;std::shared_ptr<const NativeActorCpuFrameCoordinator::PresentationSnapshot> first_inputs;
+ Scene first,prior;B::Ptr inspection;B::Prepared prepared,first_prepared;std::shared_ptr<const NativeActorCpuFrameCoordinator::PresentationSnapshot> first_inputs;
  std::vector<std::shared_ptr<const std::vector<V>>> retained_raw;
  std::vector<std::vector<V>> retained_values;
  std::vector<std::vector<CharacterMatrix>> retained_pose;
@@ -50,6 +50,18 @@ void Exercise(const Owner& owner,const Owner& other,unsigned count)
   if(tick==1){
    first=scene;first_inputs=inputs;
    Need(!B::Bind(scene,B::Policy::GradeOnly1xNoShadows,error),"bounded profile refused by reviewed trio renderer, even count3");
+   inspection=B::Bind(scene,B::Policy::BoundedCpuGradeOnly1xNoShadows,error);
+   auto slots=ids;std::erase(slots,std::string("primary"));slots.insert(slots.begin(),"primary");
+   Need(inspection&&inspection->BoundPolicy()==B::Policy::BoundedCpuGradeOnly1xNoShadows&&inspection->Bound()==scene&&
+        inspection->BoundedSlotIds()==slots&&!inspection->UsesExactSignedProfile(),"actual distinct bounded immutable active slot and grade binding");
+   const auto& omitted=inspection->Omitted();const auto& source=owner->SelectedFidelity();
+   Need(omitted.selected_id==source.id&&omitted.preset_sha256==source.signed_preset_sha256&&omitted.ramp_sha256==source.signed_ramp_sha256&&
+        omitted.runtime_supersample==source.runtime_supersample&&omitted.msaa==(source.viewport_samples!=1)&&omitted.static_shadows&&omitted.actor_cast,
+        "actual original source identity and explicit unsigned 1x/no-shadow omissions");
+   first_prepared=inspection->Prepare(scene,NativeOwnedGradeSelection::Base,{},nullptr,error);
+   Need(first_prepared&&first_prepared->Scene()==scene&&first_prepared->Doors().empty()&&
+      first_prepared->Grade()->Source()->Technical1xNoShadowCompatible()&&first_prepared->Grade()->Source()->Profile().id=="reviewed-bounded-inspection-grade-only",
+      "actual bounded 1x unsigned grade only, no Door or shadow");prepared=first_prepared;
    const auto* factory=JPH::Factory::sInstance;
    Need(factory&&!Session::OpenBoundedDoorless(other,error)&&error.find("process-global Jolt owner")!=std::string::npos&&factory==JPH::Factory::sInstance,"actual second Jolt owner refused before mutation");
   }
@@ -78,6 +90,7 @@ void Exercise(const Owner& owner,const Owner& other,unsigned count)
     Need(other_row.raw_cloth!=a->raw_cloth&&other_row.cloth_driver_pose!=a->cloth_driver_pose&&other_row.face!=a->face,"independent actual actor payloads, no dummy/shared display row");
   }
   Need(!inputs->inputs.Find("absent")&&!scene->actors->Find("absent"),"no synthesized unknown physical/pose row");
+  if(tick>1){auto next=inspection->Prepare(scene,NativeOwnedGradeSelection::Base,{},prepared,error);Need(next&&next->Scene()==scene,"actual later bounded source/actor epoch");prepared=std::move(next);}
   prior=scene;
  }
  for(unsigned i=0;i<count;++i){
@@ -96,6 +109,7 @@ void Exercise(const Owner& owner,const Owner& other,unsigned count)
            <<",moving="<<m.moving<<",published="<<m.published<<",support="<<m.support<<",max_cloth="<<m.max_cloth<<'\n';
  }
  const auto last=prior;
+ Need(first_prepared->Scene()==first&&!inspection->Prepare(first,NativeOwnedGradeSelection::Base,{},prepared,error),"retained first and stale bounded preparation refusal");
  Need(session->Advance(dt,0,0,true,error).completed.empty()&&session->LastCompleteScene()==last,"actual paused no phantom row");
  session.reset();Need(!JPH::Factory::sInstance,"bounded actual teardown");
  session=Session::OpenBoundedDoorless(owner,error);if(!session)throw std::runtime_error(error);
@@ -103,6 +117,7 @@ void Exercise(const Owner& owner,const Owner& other,unsigned count)
  Need(fresh.ok&&fresh.completed.size()==1&&fresh.completed[0].scene->verified_owner==first->verified_owner&&
       fresh.completed[0].scene->actors->owners!=first->actors->owners&&fresh.completed[0].scene->actors->actors.size()==count,
       "same exact source reopened new independent actor session epoch");
+ Need(!inspection->Prepare(fresh.completed[0].scene,NativeOwnedGradeSelection::Base,{},prepared,error),"same bounded source reopened foreign actor epoch refused");
  session.reset();Need(!JPH::Factory::sInstance,"actual reopened teardown");
 }
 }
@@ -113,6 +128,9 @@ int main(int argc,char** argv){
   if(mode=="--old-trio"){
    Need(!owner&&error.find("bounded CPU owner requires")!=std::string::npos,"bounded opener rejects old exact trio profile");
    const auto trio=OpenReviewedPhysicalSceneV2(argv[1],argv[2],error);Need(trio&&!Session::OpenBoundedDoorless(trio,error)&&!JPH::Factory::sInstance,"old trio immutable owner cannot enter bounded session");
+   auto legacy=Session::Open(trio,error);if(!legacy)throw std::runtime_error(error);
+   const auto tick=legacy->Advance(PhysicsWorld::fixed_step,0,0,false,error);
+   Need(tick.ok&&tick.completed.size()==1&&!NativeReviewedInspectionBinding::Bind(tick.completed[0].scene,NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xNoShadows,error),"actual old signed trio cannot bind bounded policy");
    return 0;
   }
   if(mode=="--reject-old-cardinality"){

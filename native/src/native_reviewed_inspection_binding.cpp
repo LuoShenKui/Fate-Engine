@@ -11,30 +11,33 @@ bool Digest(std::string_view s){return s.size()==64&&std::ranges::all_of(s,[](ch
 std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(const NativeCpuScenePresentation& scene,Policy policy,std::string& error)
 {
     const auto fail=[&](std::string why)->std::optional<std::vector<DoorPose>>{error=std::move(why);return {};};
+    const bool bounded=policy==Policy::BoundedCpuGradeOnly1xNoShadows;
     const bool dynamic=policy==Policy::InteractiveBasicDoorGradeOnly1xNoShadows||
         policy==Policy::InteractiveBasicDoorGradeOnly2xNoShadows||
         policy==Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows||
         policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows||
         policy==Policy::InteractiveBasicDoorExactSelectedClassic2xValidation;
-    if((!dynamic&&policy!=Policy::GradeOnly1xNoShadows)||scene.interactive_basic_door!=dynamic||
+    if((!dynamic&&!bounded&&policy!=Policy::GradeOnly1xNoShadows)||scene.interactive_basic_door!=dynamic||
         (!dynamic&&scene.player_door)||!scene.tick||!scene.verified_owner||scene.technical_owner||!scene.actors||!scene.world||
         scene.actors->tick!=scene.tick||!scene.actors->owners)return fail("Requires complete verified scene, not a technical or actor-only source.");
     const auto& source=*scene.verified_owner;
-    if(source.Profile()!=NativeVerifiedPhysicalScene::OwnerProfile::ReviewedTrio)
-        return fail("Bounded CPU-only owner is not a reviewed trio renderer source.");
+    using Profile=NativeVerifiedPhysicalScene::OwnerProfile;
+    if(source.Profile()!=(bounded?Profile::BoundedCpu:Profile::ReviewedTrio))
+        return fail(bounded?"Bounded inspection requires the distinct verified BoundedCpu owner.":"Bounded CPU-only owner is not a reviewed trio renderer source.");
     const auto& p=*source.project_;const auto& a=*scene.actors;const auto& seal=*a.owners;const auto& w=*scene.world;
-    if(!Digest(source.ReviewedProjectSha256())||p.additional_actors.size()!=2||!p.character_binds_player||
-        !p.SelectedFidelity()||seal.actors.size()!=3||a.actors.size()!=3||seal.scene_runtime_sha256!=p.scene_runtime_sha256||
+    const auto count=p.additional_actors.size()+1;
+    if(!Digest(source.ReviewedProjectSha256())||(bounded?(count<1||count>4||!p.bricks.empty()):count!=3)||!p.character_binds_player||
+        !p.SelectedFidelity()||seal.actors.size()!=count||a.actors.size()!=count||seal.scene_runtime_sha256!=p.scene_runtime_sha256||
         seal.recipe_sha256!=p.recipe_sha256||w.scene_runtime_sha256!=p.scene_runtime_sha256||w.recipe_sha256!=p.recipe_sha256||
         w.recipe_id!=p.recipe_id||w.rust_version!=1||!w.triggers.empty()||w.doors.size()!=p.bricks.size()||w.doors.size()>64||(dynamic&&w.doors.empty()))
         return fail("Verified source/actor/world closure mismatch.");
-    std::string_view previous;
+    std::string_view previous;bool primary=false;
     for(std::size_t i=0;i<seal.actors.size();++i){
         const auto& owner=seal.actors[i];const auto& row=a.actors[i];
         if(owner.id.empty()||(i&&owner.id<=previous)||row.receipt.id!=owner.id)return fail("Invalid actual stable owner order.");
         previous=owner.id;
         const NativeActorBinding* b=nullptr;
-        if(owner.id=="primary")b=&p;
+        if(owner.id=="primary"){b=&p;primary=true;}
         else for(const auto& peer:p.additional_actors)if(peer.id==owner.id){b=&peer.binding;break;}
         if(!b||!b->character||!b->character_locomotion||owner.asset!=b->character||owner.locomotion!=b->character_locomotion||
             owner.runtime_sha256!=b->character_runtime_sha256||owner.material_sha256!=b->character_material_sha256||
@@ -47,7 +50,14 @@ std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(c
             !row.face||!row.exposure_tick||row.exposure_tick>scene.tick||row.live_cloth_steps!=scene.tick*2||
             row.cloth_steps_at_exposure!=row.exposure_tick*2)
             return fail("Verified actual actor asset/locomotion/cloth ownership mismatch.");
+        // First bounded GPU scope does not own hard-depth/reveal layers or
+        // authored camera-dependent geometry. Refuse instead of omitting.
+        if(bounded&&(std::ranges::any_of(owner.asset->materials,[](const auto& material){
+                return material.face_layer!=FaceLayerRole::None||material.eye_overlay_stack.has_value();
+            })||std::ranges::any_of(owner.asset->primitives,[](const auto& primitive){return !primitive.camera_morphs.empty();})))
+            return fail("Bounded 1x inspection rejects authored face layers/eye overlay tags or camera morphs.");
     }
+    if(bounded&&!primary)return fail("Bounded 1x inspection requires the actual primary actor.");
     std::vector<DoorPose> poses;poses.reserve(w.doors.size());
     for(std::size_t i=0;i<w.doors.size();++i){
         const auto& d=w.doors[i];const auto& brick=p.bricks[i];
@@ -102,11 +112,12 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
     std::shared_ptr<const NativeCpuScenePresentation> scene,Policy policy,std::string& error)
 {
     try{
+        const bool bounded=policy==Policy::BoundedCpuGradeOnly1xNoShadows;
         const bool exact=policy==Policy::InteractiveBasicDoorExactSelectedClassic2xValidation;
         const bool actor_cast=exact||policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
         const bool static_world=actor_cast||policy==Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows;
         const bool supersample=static_world||policy==Policy::InteractiveBasicDoorGradeOnly2xNoShadows;
-        if((policy!=Policy::GradeOnly1xNoShadows&&policy!=Policy::InteractiveBasicDoorGradeOnly1xNoShadows&&!supersample)||!scene){
+        if((policy!=Policy::GradeOnly1xNoShadows&&policy!=Policy::InteractiveBasicDoorGradeOnly1xNoShadows&&!bounded&&!supersample)||!scene){
             error="Explicit reviewed inspection policy and scene required.";return {};}
         if(!Validate(*scene,policy,error))return {};
         const auto& original=scene->verified_owner->SelectedFidelity();
@@ -148,7 +159,7 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
         // Preserve effective actor key BEFORE removing scene shadow state;
         // otherwise the old fallback from IndependentActorKeyLight changes.
         diagnostic.actor_key_light=original.IndependentActorKeyLight();
-        diagnostic.id=actor_cast?"reviewed-inspection-world-actor-shadows-2x":
+        diagnostic.id=bounded?"reviewed-bounded-inspection-grade-only":actor_cast?"reviewed-inspection-world-actor-shadows-2x":
             static_world?"reviewed-inspection-static-world-2x":
             supersample?"reviewed-inspection-grade-only-2x":"reviewed-inspection-grade-only";
         diagnostic.label="Unsigned reviewed-source inspection";
@@ -171,7 +182,16 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
         if(!grade||(actor_cast?!grade->Technical2xWorldAndActorShadowCompatible():
             static_world?!grade->Technical2xStaticWorldShadowCompatible():
             supersample?!grade->Technical2xNoShadowCompatible():!grade->Technical1xNoShadowCompatible())){error="Unsupported unsigned inspection grade.";return {};}
-        error.clear();return Ptr(new NativeReviewedInspectionBinding(std::move(scene),std::move(grade),std::move(omitted),policy));
+        std::vector<std::string> slots;
+        if(bounded){
+            slots.reserve(scene->actors->owners->actors.size());
+            slots.push_back("primary");
+            for(const auto& actor:scene->actors->owners->actors)if(actor.id!="primary")slots.push_back(actor.id);
+            if(slots.size()!=scene->actors->owners->actors.size()){
+                error="Invalid actual bounded active slot count.";return {};
+            }
+        }
+        error.clear();return Ptr(new NativeReviewedInspectionBinding(std::move(scene),std::move(grade),std::move(omitted),policy,std::move(slots)));
     }catch(const std::exception& e){error=e.what();return {};}
 }
 NativeReviewedInspectionBinding::Prepared NativeReviewedInspectionBinding::Prepare(
@@ -194,7 +214,7 @@ NativeReviewedInspectionBinding::Prepared NativeReviewedInspectionBinding::Prepa
         }
         auto doors=Validate(*scene,policy_,error);
         if(!doors)return {};
-        if(policy_==Policy::GradeOnly1xNoShadows&&*scene->world!=*bound_->world){error="Verified basic Door world changed from bound static state.";return {};}
+        if((policy_==Policy::GradeOnly1xNoShadows||policy_==Policy::BoundedCpuGradeOnly1xNoShadows)&&*scene->world!=*bound_->world){error="Verified basic Door world changed from bound static state.";return {};}
         auto plan=NativeOwnedFidelityGradePlan::Resolve(grade_,channel,mood,prior?prior->grade_:nullptr,error);
         if(!plan)return {};
         error.clear();return Prepared(new Candidate(std::move(scene),std::move(plan),std::move(*doors)));

@@ -19,7 +19,10 @@ public:
         InteractiveBasicDoorGradeOnly2xWorldAndActorShadows,
         // Exact original immutable selected Classic profile. Explicit
         // validation only; not general signed product admission or export.
-        InteractiveBasicDoorExactSelectedClassic2xValidation
+        InteractiveBasicDoorExactSelectedClassic2xValidation,
+        // Distinct bounded CPU owner, 1..4 actual active roles, doorless
+        // unsigned partial grade only; no tagged hard depth or casting.
+        BoundedCpuGradeOnly1xNoShadows
     };
     struct Omission {
         std::string selected_id,preset_sha256,ramp_sha256;
@@ -49,6 +52,9 @@ public:
     static Ptr Bind(std::shared_ptr<const NativeCpuScenePresentation>,Policy,std::string&);
     const Omission& Omitted()const{return omitted_;}
     Policy BoundPolicy()const{return policy_;}
+    // Only this explicit policy exposes active resident order; primary first,
+    // then lexical actual signed peer IDs. Old policies keep an empty list.
+    const std::vector<std::string>& BoundedSlotIds()const{return bounded_slot_ids_;}
     bool UsesExactSignedProfile()const{
         return policy_==Policy::InteractiveBasicDoorExactSelectedClassic2xValidation&&
             grade_->ExactClassic2xValidationCompatible();
@@ -61,11 +67,12 @@ public:
 private:
     NativeReviewedInspectionBinding(const NativeReviewedInspectionBinding&)=delete;
     NativeReviewedInspectionBinding& operator=(const NativeReviewedInspectionBinding&)=delete;
-    NativeReviewedInspectionBinding(std::shared_ptr<const NativeCpuScenePresentation> s,NativeOwnedFidelityGradeSource::Ptr g,Omission o,Policy policy)
-        :bound_(std::move(s)),grade_(std::move(g)),omitted_(std::move(o)),policy_(policy){}
+    NativeReviewedInspectionBinding(std::shared_ptr<const NativeCpuScenePresentation> s,NativeOwnedFidelityGradeSource::Ptr g,Omission o,Policy policy,std::vector<std::string> slots={})
+        :bound_(std::move(s)),grade_(std::move(g)),omitted_(std::move(o)),policy_(policy),bounded_slot_ids_(std::move(slots)){}
     static std::optional<std::vector<DoorPose>> Validate(const NativeCpuScenePresentation&,Policy,std::string&);
     const std::shared_ptr<const NativeCpuScenePresentation> bound_;
     const NativeOwnedFidelityGradeSource::Ptr grade_;
     const Omission omitted_;
     const Policy policy_;
+    const std::vector<std::string> bounded_slot_ids_;
 };
