@@ -1,0 +1,51 @@
+{
+  "source_sha256": "f00f14308bc02bf7640dcd1cba3369457b0bbb964d5d88312bd5d15d785422f1",
+  "editable_input_sha256": "7e24c0adbddb92eadc8fb9e33cdf2972790f3ee2a2f2e038882db424e93cf848",
+  "candidate_sha256": "1cc8454f8beb87f365ec699ccb5224e4e63c86a3607f63e0be7cafcc8be58052",
+  "original_head_source_vertices": 2502,
+  "actual_retained_head_triangles": 4376,
+  "actual_retained_body_triangles": 4916,
+  "actual_bridge_triangles": 336,
+  "actual_new_connected_skin_vertices": 4840,
+  "actual_new_connected_skin_triangles": 9628,
+  "actual_boundary_loops": [
+    26,
+    26
+  ],
+  "nonadjacent_bvh_pairs": 0,
+  "artist_directed_head_control_vertices": 172,
+  "actual_head_graph_support_vertices": 1021,
+  "no_external_geometry": true,
+  "source_unchanged": true,
+  "native_pose_reviewed": false,
+  "morph_transfer_reviewed": false,
+  "art_accepted": false,
+  "stageable": false,
+  "actual_workbench_views": 3,
+  "actual_view_angles_degrees": [
+    0,
+    45,
+    90
+  ],
+  "actual_candidate_visual_review": "REJECT",
+  "actual_review_findings": [
+    "Empty oval eye openings and insufficient authentic mature eyelid anatomy",
+    "Pinched crease/fold pattern below mouth and under chin",
+    "Flat frontal cheek/forehead and stepped hollow jaw in profile",
+    "Abrupt shoulder/neck transition remains despite connected mesh"
+  ],
+  "actual_contact_scope": "Raw neutral mesh only; no posed or morph/native clearance admission",
+  "actual_clay_process_exit": 0,
+  "private_source_and_candidate_retained": true,
+  "new_art_parameters_or_coords_published": false,
+  "actual_image_bytes_published": false,
+  "rejected_source_sha256": "41d2825ffc4fc2e0e1da7b0b9824ddb211e019ec3e555382a9122f439cbfeac2",
+  "raw_log_sha256": "0d510bd8585bcb47c2d31f01951ce8ca020d6fe6061b8987883057632c997562",
+  "first_attempt_exit": 2,
+  "first_attempt_reason": "Actual source is not perfectly mirrored; one genuine bilateral artist-selected source vertex pair differed 61.8um and nominal midline vertex x was offset 43.6um. Explicit actual source ownership correction only; artist target values unchanged.",
+  "first_attempt_raw_log_sha256": "b97f319f92cfe8a0aedffaa71604a2a89ed1502204eaa89be458300d9929a2e4",
+  "next_action": "Stop clipboard/control-geometry and numeric face tuning. Skilled interactive original sculpt and artist-directed topology, verified anatomical source only as nonshipping reference.",
+  "method": "Private original source-only neutral edit: explicitly authored selected real existing eye-rim, orbital/cheek, oral/nasal, and lower-jaw landmarks; graph-bounded harmonic displacement on existing source triangles; original underjaw/body cap boundaries joined using explicit local control contours. Actual original named Head/Neck weights retained where applicable; no third-party geometry or private reference pixels, no new procedural primitive head. Artist-directed control positions are not a skillful interactive sculpt and are not published.",
+  "actual_geometry_gate_scope": "Consistent orientation/manifold edge inventory, two original eye loops, nonzero raw triangle area and zero raw nonadjacent BVH pairs; no independent native pose gate, no evaluated subdivision or professional anatomical approval.",
+  "publication_scope": "Path-free actual aggregate; no candidate, original geometry, private guide coordinates, source author control positions, or rejected screenshots published."
+}
