@@ -661,8 +661,9 @@ bool SceneRenderer::RejectOwnedTrioLegacy()
     owned_trio_failed_=true;owned_trio_batch_ready_=false;
     return true;
 }
-bool SceneRenderer::FreezeOwnedTrioMutation()
+bool SceneRenderer::FreezeOwnedTrioMutation(bool camera_only)
 {
+    if(owned_trio_technical_grade_source_&&!camera_only)return RejectOwnedTrioLegacy();
     if(!owned_trio_mode_||(!owned_trio_attempted_&&!owned_trio_failed_))return false;
     return RejectOwnedTrioLegacy();
 }
@@ -933,6 +934,11 @@ bool SceneRenderer::InitializeOwnedTrioTechnicalSceneViewport(std::shared_ptr<co
 
 bool SceneRenderer::PublishOwnedTrioTechnicalScene(std::shared_ptr<const NativeCpuScenePresentation> snapshot,std::string& error)
 {
+    if(owned_trio_technical_grade_source_){RejectOwnedTrioLegacy();error="Technical grade requires combined style publication.";return false;}
+    return PublishOwnedTrioTechnicalSceneImpl(std::move(snapshot),error);
+}
+bool SceneRenderer::PublishOwnedTrioTechnicalSceneImpl(std::shared_ptr<const NativeCpuScenePresentation> snapshot,std::string& error)
+{
     error.clear();
     const auto fail=[&](std::string why){error=std::move(why);owned_trio_physical_poisoned_=owned_trio_failed_=true;
         owned_trio_batch_ready_=false;owned_trio_physical_prepared_.reset();owned_trio_technical_prepared_.reset();return false;};
@@ -958,6 +964,47 @@ bool SceneRenderer::PublishOwnedTrioTechnicalScene(std::shared_ptr<const NativeC
         return true;
     }
     catch(const std::exception& ex){return fail(ex.what());}
+}
+
+bool SceneRenderer::InitializeOwnedTrioTechnicalGradeViewport(std::shared_ptr<const NativeCpuScenePresentation> snapshot,
+    const NativeFidelityProfile& profile,std::uint32_t completed_frame,std::string& error)
+{
+    try{
+        auto source=NativeOwnedFidelityGradeSource::Copy(profile,error);
+        if(!source)return false;
+        if(!source->Technical1xNoShadowCompatible()){
+            error="Technical grade requires explicitly unsigned 1x/no-shadow catalog; selected Fidelity not admitted.";return false;}
+        if(!InitializeOwnedTrioTechnicalSceneViewport(std::move(snapshot),completed_frame,error))return false;
+        owned_trio_technical_grade_source_=std::move(source);return true;
+    }catch(const std::exception& ex){error=ex.what();return false;}
+}
+void SceneRenderer::ApplyPreparedTechnicalGrade(const NativeOwnedFidelityGradePlan& plan) noexcept
+{
+    const auto& profile=plan.Source()->Profile();const auto& actor=plan.ActorGrade();const auto& scene=plan.SceneGrade();
+    // Validated immutable complete grade; no legacy fallback or shader changes.
+    profile_=&profile.ramp;anime_enabled_=true;outline_enabled_=profile.outlines;
+    actor_outline_style_=profile.actor_outline;character_eye_detail_enabled_=profile.eye;
+    character_hair_detail_enabled_=profile.hair;character_face_detail_enabled_=profile.face;
+    light_direction_=scene.key;light_y_=scene.key[1];environment_tint_linear_=scene.environment_tint;sky_tint_linear_=scene.sky_tint;
+    actor_light_direction_=actor.key;actor_light_space_=actor.space;actor_shadow_tint_linear_=actor.shadow_tint;face_key_=actor.face;
+    character_.SetExposure(actor.exposure);
+    for(auto& peer:owned_trio_peers_)peer->SetExposure(actor.exposure);
+}
+bool SceneRenderer::PublishOwnedTrioTechnicalGradedScene(std::shared_ptr<const NativeCpuScenePresentation> snapshot,
+    NativeOwnedGradeSelection channel,std::string_view mood,std::string& error)
+{
+    error.clear();
+    if(!owned_trio_technical_grade_source_||owned_trio_attempted_||owned_trio_failed_||owned_trio_batch_ready_||
+        owned_trio_physical_poisoned_||!owned_trio_peers_[0]||!owned_trio_peers_[1]){
+        if(owned_trio_mode_)RejectOwnedTrioLegacy();error="Technical grade requires fresh complete combined frame.";return false;}
+    try{
+        const auto prior=owned_trio_front_receipt_?owned_trio_front_receipt_->technical_grade:NativeOwnedFidelityGradePlan::Ptr{};
+        auto plan=NativeOwnedFidelityGradePlan::Resolve(owned_trio_technical_grade_source_,channel,mood,prior,error);
+        if(!plan){RejectOwnedTrioLegacy();return false;}
+        if(!PublishOwnedTrioTechnicalSceneImpl(std::move(snapshot),error))return false;
+        ApplyPreparedTechnicalGrade(*plan);
+        owned_trio_technical_grade_prepared_=std::move(plan);return true;
+    }catch(const std::exception& ex){RejectOwnedTrioLegacy();error=ex.what();return false;}
 }
 
 bool SceneRenderer::BindOwnedTrioPeers(std::span<const OwnedTrioPeerAsset> peers)
@@ -1043,6 +1090,8 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
     const auto reject=[&](std::string why)->std::optional<OwnedTrioViewportReceipt>{
         error=std::move(why);owned_trio_failed_=true;owned_trio_batch_ready_=false;return std::nullopt;};
     if(!owned_trio_mode_)return std::nullopt;
+    if(owned_trio_technical_grade_source_&&!owned_trio_technical_grade_prepared_)
+        return reject("Technical grade lacks complete immutable style plan.");
     if(owned_trio_technical_scene_mode_&&(!owned_trio_technical_prepared_||!owned_trio_physical_prepared_||
         owned_trio_technical_prepared_->actors!=owned_trio_physical_prepared_->source))
         return reject("Technical scene lacks complete paired world/actor preparation.");
@@ -1153,7 +1202,9 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
     catch(const std::exception& ex){return geometry_failure(std::string("Owned trio draw failed: ")+ex.what());}
     owned_trio_pending_index_=back;
     owned_trio_pending_receipt_=OwnedTrioViewportReceipt{target.Color(),width,height,owned_trio_revision_+1,owned_trio_last_frame_+1U,
-        owned_trio_physical_prepared_,owned_trio_technical_prepared_};
+        owned_trio_physical_prepared_,owned_trio_technical_prepared_,owned_trio_technical_grade_prepared_};
+    if(owned_trio_technical_grade_prepared_)
+        for(unsigned i=0;i<3;++i)owned_trio_pending_receipt_->technical_owner_exposure[i]=context.actors[i].actor->Exposure();
     return owned_trio_pending_receipt_;
     }
     catch(const std::exception& ex){return geometry_failure(std::string("Owned trio preparation failed: ")+ex.what());}
@@ -1176,6 +1227,7 @@ bool SceneRenderer::AcknowledgeOwnedTrioFrame(std::uint32_t frame,bool adopt)
         owned_trio_revision_=owned_trio_front_receipt_->revision;
     }
     owned_trio_pending_receipt_.reset();owned_trio_physical_prepared_.reset();owned_trio_technical_prepared_.reset();
+    owned_trio_technical_grade_prepared_.reset();
     owned_trio_attempted_=owned_trio_queued_=owned_trio_failed_=owned_trio_batch_ready_=false;
     eye_overlay_submission_failed_=false;
     owned_trio_last_frame_=current_frame_=frame;
@@ -2876,7 +2928,7 @@ bool SceneRenderer::OutlinePixelsVerified(bool visible) const
 
 void SceneRenderer::SetCamera(CameraPlacement camera)
 {
-    if(FreezeOwnedTrioMutation())return;
+    if(FreezeOwnedTrioMutation(true))return;
     camera_ = camera;
 }
 

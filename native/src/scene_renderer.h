@@ -11,6 +11,7 @@
 #include "door_pose.h"
 #include "character_gpu.h"
 #include "anime_ramp.h"
+#include "native_owned_fidelity_grade.h"
 #include "door_use_feedback.h"
 #include "player_camera.h"
 #include "scene_viewport_target.h"
@@ -74,6 +75,11 @@ public:
     bool InitializeOwnedTrioTechnicalSceneViewport(std::shared_ptr<const NativeCpuScenePresentation> snapshot,
         std::uint32_t completed_frame,std::string& error);
     bool PublishOwnedTrioTechnicalScene(std::shared_ptr<const NativeCpuScenePresentation> snapshot,std::string& error);
+    // Explicit unsigned grade-only diagnostic, never selected Fidelity admission.
+    bool InitializeOwnedTrioTechnicalGradeViewport(std::shared_ptr<const NativeCpuScenePresentation>,
+        const NativeFidelityProfile&,std::uint32_t completed_frame,std::string& error);
+    bool PublishOwnedTrioTechnicalGradedScene(std::shared_ptr<const NativeCpuScenePresentation>,
+        NativeOwnedGradeSelection,std::string_view mood,std::string& error);
     bool OwnedTrioPhysicalPoisoned() const {return owned_trio_physical_poisoned_;}
     struct OwnedTrioPeerAsset
     {
@@ -116,6 +122,8 @@ public:
         std::uint32_t frame{}; // actual next caller frame acknowledgement
         std::shared_ptr<const OwnedTrioPhysicalEvidence> physical; // null for existing dry route
         std::shared_ptr<const NativeCpuScenePresentation> technical_scene; // null for old modes
+        NativeOwnedFidelityGradePlan::Ptr technical_grade;
+        std::array<std::array<float,3>,3> technical_owner_exposure{};
     };
     std::optional<OwnedTrioViewportReceipt> SubmitOwnedTrioViewport(std::uint16_t width,std::uint16_t height,std::string& error);
     // Trusted caller must acknowledge EACH real bgfx::frame() exactly once,
@@ -355,7 +363,9 @@ private:
     // Legacy and frozen-frame routes poison only the owned mode; other
     // scene render paths retain their existing behavior verbatim.
     bool RejectOwnedTrioLegacy();
-    bool FreezeOwnedTrioMutation();
+    bool FreezeOwnedTrioMutation(bool camera_only=false);
+    bool PublishOwnedTrioTechnicalSceneImpl(std::shared_ptr<const NativeCpuScenePresentation>,std::string&);
+    void ApplyPreparedTechnicalGrade(const NativeOwnedFidelityGradePlan&) noexcept;
     bool BindOwnedTrioPhysicalActorsImpl(std::shared_ptr<const NativeActorPhysicalPresentation>,std::string&);
     bool PublishOwnedTrioPhysicalPresentationImpl(std::shared_ptr<const NativeActorPhysicalPresentation>,std::string&);
     void ResetOwnedTrioViews();
@@ -554,6 +564,8 @@ private:
     std::optional<OwnedTrioViewportReceipt> owned_trio_front_receipt_,owned_trio_pending_receipt_;
     bool owned_trio_physical_mode_=false,owned_trio_physical_poisoned_=false;
     bool owned_trio_technical_scene_mode_=false;
+    NativeOwnedFidelityGradeSource::Ptr owned_trio_technical_grade_source_;
+    NativeOwnedFidelityGradePlan::Ptr owned_trio_technical_grade_prepared_;
     std::shared_ptr<const NativeCpuScenePresentation> owned_trio_technical_bound_,owned_trio_technical_latest_,owned_trio_technical_prepared_;
     std::shared_ptr<const NativeActorPhysicalPresentation> owned_trio_physical_latest_;
     std::shared_ptr<const OwnedTrioPhysicalEvidence> owned_trio_physical_prepared_;

@@ -148,7 +148,8 @@ struct CpuFixture
 };
 
 Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::ActorPresentation* row=nullptr,
-    const CameraPlacement& observation=camera)
+    const CameraPlacement& observation=camera,const NativeFidelityProfile* grade=nullptr,
+    std::string_view am={},std::string_view sm={})
 {
     SceneViewportTarget out;SceneRenderer renderer;
     Need(renderer.Initialize(*scene->technical_owner->geometry,false),"independent actual original full source geometry");
@@ -159,7 +160,9 @@ Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::
             renderer.SetCharacterPoseExpression(row->pose,Face(*row),!row->receipt.published,false),"independent actual physical geometry");
         renderer.PlaceCharacter(row->receipt.origin,row->receipt.yaw);
     }
-    renderer.SetCamera(observation);renderer.SetAnimeProfile(&ramp);renderer.SetAnimeEnabled(true);renderer.SetOutlineEnabled(true);
+    renderer.SetCamera(observation);
+    if(grade){renderer.ApplyFidelity(*grade);Need(renderer.ApplyActorMood(*grade,am)&&renderer.ApplySceneMood(*grade,sm),"independent legacy grade");}
+    else{renderer.SetAnimeProfile(&ramp);renderer.SetAnimeEnabled(true);renderer.SetOutlineEnabled(true);}
     const auto color=renderer.SubmitViewport(out,W,H);
     constexpr bgfx::ViewId copy=fate::npr::viewport_resolve;
     auto read=bgfx::createTexture2D(W,H,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
@@ -287,6 +290,100 @@ void ForeignEpoch(const Captured& a,const Captured& b,const AnimeRampProfile& ra
     auto prior=renderer.CommittedOwnedTrioViewport();
     Need(prior&&prior->technical_scene==a.scene&&h.Copy(prior->color,false)==a.pixels,"foreign epoch retains previous coherent pixels");
 }
+struct GradeFrame {Image pixels;NativeOwnedFidelityGradePlan::Ptr plan;std::string actor,scene;};
+struct GradeOracle {Image world;std::array<std::vector<bool>,3> support;};
+GradeOracle CheckGrade(const Snapshot& snapshot,const NativeFidelityProfile& p,const GradeFrame& frame)
+{
+    GradeOracle o;o.world=Legacy(snapshot,p.ramp,nullptr,camera,&p,frame.actor,frame.scene);
+    auto expected=o.world;std::vector<bool> used(expected.size());unsigned slot=0;
+    for(const auto& row:snapshot->actors->actors){
+        const auto solo=Legacy(snapshot,p.ramp,&row,camera,&p,frame.actor,frame.scene);
+        auto& support=o.support[slot++];support.resize(expected.size());unsigned n=0;
+        for(std::size_t i=0;i<solo.size();++i)if(solo[i]!=o.world[i]){
+            Need(!used[i],"independent grade owner support disjoint");used[i]=support[i]=true;expected[i]=solo[i];++n;}
+        Need(n>=16,"positive actual independent owner grade pixels");
+        std::cout<<"GradeOracle actor="<<frame.actor<<" scene="<<frame.scene<<" owner="<<row.receipt.id<<" pixels="<<n<<'\n';
+    }
+    Need(expected==frame.pixels,"exact actual grade image vs independent world and all three legacy actors");return o;
+}
+void VerifyGrade(const NativeProject& source,const NativeProject& bricks)
+{
+    using C=NativeOwnedGradeSelection;
+    auto p=*source.SelectedFidelity();
+    Need(p.id=="classic-cel"&&p.actor_moods.size()==4&&p.scene_moods.size()==4&&p.runtime_supersample&&
+        p.EffectiveSceneShadows()&&p.EffectiveSceneShadows()->actor_cast,"actual original full Classic unsupported");
+    p.id="technical-grade-only";p.label="Unsigned grade diagnostic";p.signed_preset_sha256.clear();p.signed_ramp_sha256.clear();
+    p.runtime_supersample=false;p.scene_shadows.reset();p.scene_shadow_override.reset();
+    for(auto& m:p.scene_moods){m.shadows.strength=0.F;m.shadows.actor_cast=false;}
+    const std::array<std::string,4> ids{p.actor_moods[0].id,p.actor_moods[1].id,p.actor_moods[2].id,p.actor_moods[3].id};
+    NativeActorMood zero{"zero-exposure-diagnostic","Zero exposure diagnostic",*p.IndependentActorKeyLight(),p.actor_key_space,
+        p.actor_shadow_tint_linear.value_or(V{1,1,1}),p.face_key,{0,0,0}};
+    p.actor_moods.push_back(zero);
+    CpuFixture cpu(source,bricks,false);auto snapshot=cpu.Step(1);
+    GradeFrame base,z;std::array<std::array<GradeFrame,3>,4> f;
+    {
+        auto initial=bgfx::frame();SceneRenderer renderer;Harness h{renderer,initial};std::string error;
+        Need(!renderer.InitializeOwnedTrioTechnicalGradeViewport(snapshot,*source.SelectedFidelity(),initial,error)&&
+            !renderer.CommittedOwnedTrioViewport(),"actual full signed Classic refused before initialization");
+        Need(renderer.InitializeOwnedTrioTechnicalGradeViewport(snapshot,p,initial,error),"explicit unsigned 1x/no-shadow diagnostic");
+        renderer.SetCamera(camera);
+        const auto capture=[&](C channel,std::string_view mood,std::string a,std::string s,bool adopt=true){
+            Need(renderer.PublishOwnedTrioTechnicalGradedScene(snapshot,channel,mood,error),"complete actual immutable grade publication");
+            auto r=renderer.SubmitOwnedTrioViewport(W,H,error);
+            if(!r)std::cerr<<error<<'\n';
+            Need(r&&r->technical_scene==snapshot&&r->technical_grade&&r->physical&&r->physical->source==snapshot->actors,"coherent grade and physical source");
+            for(const auto& rgb:r->technical_owner_exposure)Need(rgb==r->technical_grade->ActorGrade().exposure,"actual all3 independent GPU exposures exact");
+            Need(r->technical_grade->ActorGrade().mood==a&&r->technical_grade->SceneGrade().mood==s,"exact grade channels");
+            auto frame=GradeFrame{h.Copy(r->color,adopt),r->technical_grade,std::move(a),std::move(s)};
+            if(adopt)Need(renderer.CommittedOwnedTrioViewport()->technical_grade==frame.plan,"accepted grade same actual frame");
+            return frame;
+        };
+        base=capture(C::Base,{},{},{});
+        for(unsigned i=0;i<4;++i){
+            f[i][0]=capture(C::ActorOnly,ids[i],ids[i],{});f[i][1]=capture(C::Paired,ids[i],ids[i],ids[i]);
+            Need(capture(C::Base,{},{},{}).pixels==base.pixels,"paired base exact restore");
+            f[i][2]=capture(C::SceneOnly,ids[i],{},ids[i]);Need(capture(C::Base,{},{},{}).pixels==base.pixels,"scene-only base exact restore");
+        }
+        z=capture(C::ActorOnly,zero.id,zero.id,{});Need(z.plan->ActorGrade().exposure==V{0,0,0},"zero exposure exact");
+        Need(capture(C::Base,{},{},{}).pixels==base.pixels,"zero exposure base exact restore");
+        auto prior=renderer.CommittedOwnedTrioViewport();auto aborted=capture(C::Paired,ids[1],ids[1],ids[1],false);
+        Need(renderer.CommittedOwnedTrioViewport()->technical_grade==prior->technical_grade&&h.Copy(prior->color,false)==base.pixels,
+            "actual abort keeps accepted style and image");
+        Need(capture(C::ActorOnly,ids[1],ids[1],{}).pixels==f[1][0].pixels&&aborted.pixels==f[1][1].pixels,"partial channel from accepted not aborted grade");
+        auto accepted=renderer.CommittedOwnedTrioViewport();
+        Need(!renderer.PublishOwnedTrioTechnicalGradedScene(snapshot,C::Paired,"unknown",error)&&!renderer.SubmitOwnedTrioViewport(W,H,error),
+            "unknown mood refused");
+        Need(h.Copy(accepted->color,false)==f[1][0].pixels&&renderer.CommittedOwnedTrioViewport()->technical_grade==accepted->technical_grade,
+            "invalid selection retains image and grade");
+        // A complete valid pending frame first: prevents trivial empty-frame refusal.
+        Need(renderer.PublishOwnedTrioTechnicalGradedScene(snapshot,C::Paired,ids[2],error),"valid pending grade before legacy mutation");
+        renderer.SetAnimeProfile(&p.ramp);
+        Need(renderer.OwnedTrioFrameFailed()&&!renderer.SubmitOwnedTrioViewport(W,H,error),"legacy mutation poisons otherwise valid pending frame");
+        Need(h.Copy(accepted->color,true)==f[1][0].pixels&&renderer.CommittedOwnedTrioViewport()->technical_grade==accepted->technical_grade,
+            "legacy refusal retains accepted image and plan through real ack");
+        Need(capture(C::Paired,ids[2],ids[2],ids[2]).pixels==f[2][1].pixels,"clean grade recovery after explicit acknowledgement");
+    }
+    auto b=CheckGrade(snapshot,p,base);
+    for(unsigned i=0;i<4;++i){
+        auto a=CheckGrade(snapshot,p,f[i][0]),paired=CheckGrade(snapshot,p,f[i][1]),w=CheckGrade(snapshot,p,f[i][2]);
+        Need(a.world==b.world&&paired.world==w.world&&Changes(w.world,b.world)>=16,"actual independent world tone changed only by scene mood");
+        for(unsigned slot=0;slot<3;++slot){
+            const auto& mask=b.support[slot];unsigned core=0,changed=0,scene_same=0,paired_same=0;
+            for(unsigned y=1;y<H-1;++y)for(unsigned x=1;x<W-1;++x){
+                bool inner=true;for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx)inner&=mask[std::size_t(int(y)+dy)*W+std::size_t(int(x)+dx)];
+                if(!inner)continue;auto k=y*W+x;++core;changed+=f[i][0].pixels[k]!=base.pixels[k];
+                scene_same+=f[i][2].pixels[k]==base.pixels[k];paired_same+=f[i][1].pixels[k]==f[i][0].pixels[k];}
+            // Same 99% conservative core attribution as native_scene_shadow_test;
+            // the complete actual image above must be bit-exact independently.
+            Need(core>=16&&changed>0&&scene_same>=core*99/100&&paired_same>=core*99/100,"actual independent per-owner actor tone and scene core");
+            std::cout<<"GradeCore "<<ids[i]<<" slot "<<slot<<" core "<<core<<" changed "<<changed<<" scene same "<<scene_same<<" paired same "<<paired_same<<'\n';
+        }
+    }
+    auto zo=CheckGrade(snapshot,p,z);Need(zo.world==b.world,"zero exposure never changes world");
+    for(const auto& m:b.support){unsigned black=0;for(std::size_t k=0;k<m.size();++k)if(m[k]&&z.pixels[k]!=base.pixels[k]&&
+        z.pixels[k][0]==0&&z.pixels[k][1]==0&&z.pixels[k][2]==0)++black;Need(black>=16,"each actual owner zero RGB exposure positive");}
+    std::cout<<"Unsigned technical grade only; full signed Classic not admitted\n";
+}
 // Optional evidence only, after every original acceptance gate passed.
 void CaptureAccepted(const std::filesystem::path& folder,const std::array<Captured,2>& open)
 {
@@ -322,6 +419,8 @@ int main(int argc,char** argv)
     bool ok=false;
     try{
         Need(bgfx::getRendererType()==init.type,"actual Vulkan");
+        if(argc==4&&std::string_view(argv[3])=="--grade"){VerifyGrade(*source,*bricks);ok=true;}
+        else{
         const auto open=Scenario(*source,*bricks,false),locked=Scenario(*source,*bricks,true);
         const auto& ramp=source->SelectedFidelity()->ramp;
         ForeignEpoch(open[0],locked[0],ramp);
@@ -333,7 +432,7 @@ int main(int argc,char** argv)
         std::cout<<"Technical scene actual original world closed/open changed pixels "<<Changes(open_world,closed_world)
             <<"; locked world exact; selected full Fidelity not admitted\n";
         if(argc==4)CaptureAccepted(std::filesystem::path(argv[3]),open);
-        ok=true;
+        ok=true;}
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::shutdown();return ok?0:4;
 }
