@@ -1,0 +1,102 @@
+{
+  "kind": "actual_standard_base_whole_ocular_domain_readonly_diagnosis",
+  "actual_source_sha256": "c6108287722cd26abb70643444bf19da9a7b8d77b8e79ae3230c85fb5abb9dcf",
+  "original_base_sha256_rechecked_unchanged": "ed8691a698ff36013a35dcd01ef8a6174b587f7129de3f5cc92d5c99207b97c7",
+  "prior_actual_v2_refusal_log_sha256": "264587fd8a759049b8f6b98ef3e97710a590aaf6af1767e3b25edaa2eb4963c1",
+  "actual_exit_code": 0,
+  "actual_log_sha256": "171be246e44b36c304effecb37e29222f37e90993f280a8b12fa472b663fa378",
+  "actual_result": {
+    "actual_alternative_bilateral_domain_overlap": 0,
+    "kind": "actual_readonly_V2_nested_orbital_cut_diagnosis",
+    "no_geometry_or_actual_endpoint_claim": true,
+    "sides": {
+      "L": {
+        "alternative_domain": {
+          "actual_active_ray_misses": [
+            [
+              "lower",
+              3
+            ]
+          ],
+          "actual_domain_parent_faces_count": 352,
+          "actual_outer_parent_faces_count": 324,
+          "actual_outer_plus_two_edge_ring_count": 365,
+          "all_intended_sources_supported": false,
+          "broad_crease_cycle_in_domain_count": 20,
+          "domain_count_after_unrelated_closure_and_boundary": 337,
+          "domain_protected_parent_overlap": {
+            "nasal": 0,
+            "neck_body": 0,
+            "oral_lip": 0
+          },
+          "inner_cut_in_domain_count": 236,
+          "inner_ring_in_domain_count": 20,
+          "prescribed_active_rim_count": 15,
+          "prescribed_active_rim_outside_domain": 0,
+          "rim_in_domain_count": 24,
+          "single_connected_actual_domain": true
+        },
+        "diagnosis": {
+          "broad_cut_including_boundary_count": 340,
+          "broad_ring_inside_outer_count": 8,
+          "compound_predicates": {
+            "actual_inner_cut_inside_outer": true,
+            "outer_312": true,
+            "rim_inner_cycles_inside_broad": false,
+            "rim_inner_cycles_inside_outer": true
+          },
+          "inner_cut_including_boundary_count": 236,
+          "inner_cut_inside_broad_count": 236,
+          "inner_ring_inside_broad_count": 20,
+          "outer_cut_including_boundary_count": 312,
+          "outer_inside_broad_count": 300,
+          "rim_inside_broad_count": 20
+        }
+      },
+      "R": {
+        "alternative_domain": {
+          "actual_active_ray_misses": [
+            [
+              "lower",
+              3
+            ]
+          ],
+          "actual_domain_parent_faces_count": 352,
+          "actual_outer_parent_faces_count": 324,
+          "actual_outer_plus_two_edge_ring_count": 365,
+          "all_intended_sources_supported": false,
+          "broad_crease_cycle_in_domain_count": 20,
+          "domain_count_after_unrelated_closure_and_boundary": 337,
+          "domain_protected_parent_overlap": {
+            "nasal": 0,
+            "neck_body": 0,
+            "oral_lip": 0
+          },
+          "inner_cut_in_domain_count": 236,
+          "inner_ring_in_domain_count": 20,
+          "prescribed_active_rim_count": 15,
+          "prescribed_active_rim_outside_domain": 0,
+          "rim_in_domain_count": 24,
+          "single_connected_actual_domain": true
+        },
+        "diagnosis": {
+          "broad_cut_including_boundary_count": 340,
+          "broad_ring_inside_outer_count": 8,
+          "compound_predicates": {
+            "actual_inner_cut_inside_outer": true,
+            "outer_312": true,
+            "rim_inner_cycles_inside_broad": false,
+            "rim_inner_cycles_inside_outer": true
+          },
+          "inner_cut_including_boundary_count": 236,
+          "inner_cut_inside_broad_count": 236,
+          "inner_ring_inside_broad_count": 20,
+          "outer_cut_including_boundary_count": 312,
+          "outer_inside_broad_count": 300,
+          "rim_inside_broad_count": 20
+        }
+      }
+    }
+  },
+  "interpretation": "On both actual sides the prior compound guard fails exactly because the broad cut does not contain all true rim vertices. Actual inner and outer nesting valid. A separately verified alternative region based on the true outer cut plus two source edge rings is connected, disjoint bilateral and has zero unrelated protected parent-face overlap, with all prescribed active rim stations inside; however the independent actual globe triangle ray witness misses lower station 3 on both sides (original or target). The predeclared whole-ocular intent remains unsupported without inventing ray support or altering that target. STOP; no endpoint geometry, candidate, save, render, art or runtime acceptance. No threshold weakening or fallback."
+}
