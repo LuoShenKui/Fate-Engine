@@ -1,0 +1,15 @@
+# Actual VRoid-derived Shino prior reference front, current native renderer
+
+User requested prior VRoid reference compared with actual original heroine. Exact current repo source `ccd2bb2eb76c5e9bfdd40999b7c3944a562aaa28` tree `98280220bb42701ad1afce6aa2f6da0f2045fc03`, all3377 tracked blobs/modes verified. Current existing SceneRenderer/Project libraries, isolated single front wrapper with only signed head name, facing direction and explicit signed Classic profile selection adapted to actual historical model; compile/link/direct EXIT0. No Room/Player rebuild or source/asset mutation, no CTest. Actual historical native bundle authorized archive `7e954b164c9a4b66ebde4e0a587a2be8d52a62c07d8ac7e5a19934b3576d681e` streamed and all57 extracted Project file bytes/size identical. Exact Project `a7b96b3499d60cb9f9a651a56144b0328a06d7ea99a70fd794476fc1e9cfdb7a`, runtime VRM `4a7c5f7749188d7f20dcdab8c671cb531f776a68ba00e0e9e464658530dea2c2`, actual VRoid Project Sendagaya Shino CC0 derivative, prior Fate material/art experiments, not Fate-owned heroine. Actual material `097fc4bee162cc9c9f33c5f50d788a2dad68d06198cbf0a0129204e4401666e7`, selected same signed Classic as original `a0adb9316d4c21aba81da38e289e1cc88968531e5dbb396dc33aaf01cb63af44` (historical default Bishoujo not used for this capture). Actual same original street scene `db257512c1ed55bc52ed059205ffca58901a0fa20d080dd4bd6a296d6d4b8c9b`.
+
+Actual signed J_Bip_C_Head and 153 bind nodes, genuine front negative Z camera eye [.0003091,1.5395353,-.5428691], target [.0003091,1.5215353,.0071309]. Same .55m horizontal radius, head target+.105m, eye offset .018m, neutral bind, 768×768, no crop. Distinct asset orientation and camera direction; same signed Classic profile, each actual per-character material retained. Actual visually unobstructed face/hair/shoulders, native rendered reference, no product/art adoption or optimization claim. Raw RGBA and native display PNG actual, local recomputation every 2,359,296 channels zero mismatch. Both captures privately retained for user's comparison.
+
+## Actual SHA256
+- native wrapper: `7a0bfbc49188ef042bd9a4edfca6320f948da621e1452202b02007d49d86c24a`
+- native executable: `8e512575f4bbe6ba85bafb920073fee1df4bb5e01ba3feb8021c1b5dffc2ddf2`
+- actual log: `63b32e523a32364509328ff6383d7d6723f570097dbc1d277bb5fa838b521ec4`
+- capture receipt: `0b400d147aaa9dba058bc86cb3edc50908b4139e8fdd8e06add97d7122a0512c`
+- raw linear RGBA: `efe29ec98add6ddbb3f49bb798e1fb83358f7d91bb1895a6e108e334ee5b8491`
+- actual display PNG: `2a6d65cd41ee4afa929517a70905f59ab18589427480ac66f8154e5b19d858ef`
+
+Private durable logical15 wrapper/commands/logs, executable, raw/display/receipt and historical source inventory. Phase `9b547a4fc2500d12d6cc47c971855a7438d1103ea6c182acecb9e8daa6ba7f71`, archive `edd9df73b4c5e71e3d7b9e332d61847cb881e162263df6a4773c9b26520eb1b1`, manifest `37c5cbcd5311f07250cac901dd89165eb8fb0f1a38ad144e0f032f8737d5391b`, receipt `3b0af211d68fec2a0d46811fc1822afa1dc6da61f1ee9676d27aba4f9efe1116`. Whole stream/fresh15 exact. No private raw assets or binary published.
