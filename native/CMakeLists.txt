@@ -987,6 +987,11 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME fate_native_reviewed_static_revision COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_revision_test.py" "$<TARGET_FILE:fate_native_static_revision_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
     set_tests_properties(fate_native_reviewed_static_revision PROPERTIES TIMEOUT 160 RUN_SERIAL TRUE)
+    add_executable(fate_native_saved_project_fork_test tests/native_saved_project_fork_test.cpp)
+    target_link_libraries(fate_native_saved_project_fork_test PRIVATE fate_native_authoring)
+    add_test(NAME fate_native_saved_project_fork COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_saved_project_fork_test.py" "$<TARGET_FILE:fate_native_saved_project_fork_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    set_tests_properties(fate_native_saved_project_fork PROPERTIES TIMEOUT 160 RUN_SERIAL TRUE)
 endif()
 
 add_executable(fate_native_empty_project_test tests/empty_project_test.cpp)

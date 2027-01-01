@@ -8,6 +8,19 @@
 #include <set>
 #include <stdexcept>
 #include <tuple>
+#if defined(__linux__)
+#include <fcntl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#include <linux/fs.h>
+#elif defined(__APPLE__)
+#include <stdio.h>
+#elif defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace {
 namespace fs=std::filesystem;
@@ -266,6 +279,113 @@ std::optional<NativeProject> NativeEditSession::LoadOpenedProjectForRevision(con
         seal=std::move(captured);
     }catch(const std::exception&){seal.reset();} // ordinary legacy/nonlocal open remains available
     return project;
+}
+namespace {
+// A destination precheck plus filesystem::rename is not a no-replace
+// operation on POSIX. Never replace even an empty existing directory.
+void PublishForkNoReplace(const fs::path& staging,const fs::path& destination)
+{
+#if defined(__linux__) && defined(SYS_renameat2) && defined(RENAME_NOREPLACE)
+    Need(::syscall(SYS_renameat2,AT_FDCWD,staging.c_str(),AT_FDCWD,destination.c_str(),RENAME_NOREPLACE)==0,
+        "Cannot publish fresh Project fork (occupied destination or no atomic no-replace support).");
+#elif defined(__APPLE__) && defined(RENAME_EXCL)
+    Need(::renamex_np(staging.c_str(),destination.c_str(),RENAME_EXCL)==0,
+        "Cannot publish fresh Project fork (occupied destination or no atomic no-replace support).");
+#elif defined(_WIN32)
+    Need(::MoveFileW(staging.c_str(),destination.c_str())!=0,
+        "Cannot publish fresh Project fork (occupied destination or no atomic no-replace support).");
+#else
+    Need(false,"Atomic no-replace Project fork is unsupported on this platform.");
+#endif
+}
+struct OwnedForkStaging {
+    fs::path path;
+    bool owned=false;
+    ~OwnedForkStaging(){
+        if(owned){std::error_code ignored;fs::remove_all(path,ignored);}
+    }
+};
+}
+std::optional<NativeEditSession> NativeEditSession::ForkSavedProjectRevision(
+    const fs::path& new_directory,std::string& error)const
+{
+    try {
+        Need(source_&&opened_revision_seal_&&!IsDirty()&&project_.active_fidelity==saved_fidelity_,
+             "Reopen a saved local Project before forking its bound revision.");
+        // This first route copies only actual consumed dependencies, not
+        // editor-only catalogs, hidden unbound assets, or an entire backup.
+        const auto doc=J::parse(source_->project_bytes);
+        Need(doc.is_object()&&doc.at("version")==1,"Only saved Project v1 bound revisions can be forked.");
+        for(auto it=doc.begin();it!=doc.end();++it)
+            Need(!it.key().starts_with("editor_"),"An editor-only asset catalog or template needs a separate full catalog fork.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        Need(source_->project_path.parent_path()==root,
+             "Open the Project through its canonical local directory before forking.");
+        Need(new_directory.is_absolute()&&new_directory==new_directory.lexically_normal()&&
+             !new_directory.filename().empty()&&new_directory.filename()!="."&&new_directory.filename()!=".."&&
+             new_directory.parent_path()==root.parent_path()&&fs::canonical(new_directory.parent_path())==new_directory.parent_path(),
+             "Choose a new absolute sibling directory outside the source Project.");
+        Need(!fs::exists(fs::symlink_status(new_directory)),"Project fork destination already exists.");
+        const auto project_rel=source_->project_path.lexically_relative(root);
+        const auto project_text=source_->project_path.u8string();
+        const auto verify_opened=[&](){
+            NativeProjectSource fresh_source;
+            std::optional<OpenedRevisionSeal> observed;
+            auto current=LoadOpenedProjectForRevision(reinterpret_cast<const char*>(project_text.c_str()),error,fresh_source,observed);
+            Need(current&&observed&&*observed==*opened_revision_seal_&&
+                 fresh_source.project_bytes==source_->project_bytes&&fresh_source.recipe_bytes==source_->recipe_bytes,
+                 "Opened dependency closure changed or is nonlocal; reopen before forking.");
+        };
+        verify_opened();
+        // Bounded actual loader closure, no arbitrary file enumeration.
+        constexpr std::uintmax_t max_total=512U*1024U*1024U;
+        constexpr std::size_t max_files=4096;
+        Need(!opened_revision_seal_->empty()&&opened_revision_seal_->size()<=max_files,
+             "Project fork exceeds dependency count budget.");
+        std::uintmax_t total=0;
+        for(const auto& [name,stamp]:*opened_revision_seal_){
+            Need(stamp.second>0&&stamp.second<=128U*1024U*1024U&&stamp.second<=max_total-total,
+                 "Project fork exceeds dependency byte budget.");
+            total+=stamp.second;
+        }
+        OwnedForkStaging pending{fs::path(new_directory).concat(".fate-fork-pending")};
+        Need(fs::create_directory(pending.path),"Project fork staging directory occupied.");
+        pending.owned=true;
+        for(const auto& [name,stamp]:*opened_revision_seal_){
+            const auto rel=fs::u8path(name);const auto file=Local(root,rel);
+            const auto before=FileStamp(file,stamp.second);
+            Need(before.sha==stamp.first&&before.bytes==stamp.second,"Opened dependency changed during fork.");
+            const auto output=pending.path/rel;
+            fs::create_directories(output.parent_path());
+            Need(fs::copy_file(file,output,fs::copy_options::none),"Cannot copy a bound Project dependency.");
+            const auto copied=FileStamp(Local(pending.path,rel),stamp.second);
+            Need(copied.sha==stamp.first&&copied.bytes==stamp.second,"Fork dependency differs from exact opened bytes.");
+        }
+        const auto open_fork=[&](const fs::path& folder){
+            const auto p=(folder/project_rel).u8string();
+            auto next=Open(reinterpret_cast<const char*>(p.c_str()),error);
+            Need(next&&next->opened_revision_seal_&&*next->opened_revision_seal_==*opened_revision_seal_&&
+                 next->source_->project_bytes==source_->project_bytes&&next->source_->recipe_bytes==source_->recipe_bytes&&
+                 !next->IsDirty(),"Fork failed independent cold editor dependency validation.");
+            return next;
+        };
+        // Verify in staging, re-observe source, then publish atomically
+        // without replacing a competing writer's destination.
+        {const auto staged=open_fork(pending.path);(void)staged;}
+        verify_opened();
+        PublishForkNoReplace(pending.path,new_directory);
+        // A published directory is now visible to the user/other editors.
+        // Never allow staging rollback to remove it, even if final validation
+        // fails. Relinquish staging ownership immediately, without allocation.
+        pending.owned=false;
+        try {
+            auto result=open_fork(new_directory);
+            error.clear();return result;
+        }catch(const std::exception& e){
+            error=std::string("Fork published but final cold validation failed; destination retained, do not treat as editable success: ")+e.what();
+            return std::nullopt;
+        }
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }
 std::optional<NativeEditSession> NativeEditSession::PublishReviewedDependencyDescriptor(
     const std::string& proposed,std::string& error,const DescriptorPreflight& prepare,

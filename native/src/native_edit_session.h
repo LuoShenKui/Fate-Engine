@@ -417,6 +417,14 @@ public:
     bool CanExport() const { return HasSource() && !IsDirty() && !project_.empty_scene; }
     std::optional<ExportRevision> SavedExportRevision() const;
     std::optional<NativeEditSession> ReadReload(std::string& error) const;
+    // Fork the clean, opened, fully local bound dependency revision into a
+    // fresh sibling directory. No unbound library/catalog or shipping export.
+    // Never modifies the source; the returned independently reopened session
+    // has its own save target and fresh edit history.
+    // If validation fails after publication, retain the visible destination
+    // and report failure without returning an editable session.
+    std::optional<NativeEditSession> ForkSavedProjectRevision(
+        const std::filesystem::path& new_directory,std::string& error) const;
 
     const NativeProject& Project() const { return project_; }
     std::optional<std::size_t> SelectedStep() const { return selected_; }
