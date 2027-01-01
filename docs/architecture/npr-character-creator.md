@@ -58,3 +58,108 @@ Acceptance evidence:
 - Native one-click cook, then original gameplay: 168 logical frames, 336 Jolt cloth steps, 12 real captures, maximum mapped cloth strain 0.168686748, zero residual garment contacts and planted-core sole displacement at most 2.001 mm. A 48-file source-hidden private package reproduced those exact captures and physical metrics.
 - The predecessor source commit `5239ca3` had clean Linux Release build and all 188 tests pass; B21 is targeted acceptance only until a fresh complete formal run of the new source. Optional `FATE_NATIVE_TEST_ORIGINAL_BODY_PROJECT` and `FATE_NATIVE_TEST_ORIGINAL_BODY_NEGATIVE_PROJECT` fixtures register the new positive and protected-geometry tests, isolated from the authoring source.
 - **Not an art acceptance:** the current shoulder shape and face are original engineering candidates, not finished anime-quality characters. Height variants require signed rig/rest/motion/cloth refit and are not body catalog choices yet.
+
+## Artist Standard Base → first real authored identity target (implementation contract, not admission)
+
+The Standard Base artist handoff records a neutral anatomical reference and three
+zero-delta artist key placeholders, not three usable controls or an accepted
+character. See
+[`actual-standard-base-artist-handoff-review.json`](../../native/authoring/character/adult-connected-cc0-study/actual-standard-base-artist-handoff-review.json)
+and `prepare_standard_base_artist_handoff.py` in that directory. Its reference
+surface, sculpt detail and region selections are authoring aids, not a runtime
+cage, rig, signed character or permission to stage art. The neutral reference
+need not become the shipped mesh.
+
+**Smallest real product slice:** one artist-approved nonzero relative Basis
+shape on an individually approved low-poly, rigged, origin- and license-reviewed
+neutral candidate. The existing Creator can already edit a generic authored
+identity; no second runtime, new slider framework or change to old signed
+identities is needed for that first eligible shape.
+
+1. **Author and freeze the actual neutral.** Review front, 45-degree and profile
+   images of the neutral and the proposed endpoint before export. Author the
+   relative shape on the same runtime cage topology as Basis; choose a regional
+   head-only target away from the orbital/oral/neck interfaces and other live
+   targets. Supply real named bone weights, actual material ownership, UVs,
+   normals and a named head joint. Preserve the neutral rig/rest and inverse
+   binds and all non-target vertices. A future independently retopologized
+   character needs its own reviewed rig/rest, garment-contact and material
+   contracts rather than copied old vertex or primitive numbers.
+2. **Bind artist source to exact export.** Existing
+   `native/authoring/character/capture_connected_skin_source.py`,
+   `export_connected_skin_handoff.py`, `verify_connected_skin_split.py` and
+   `verify_connected_skin_rest_bind.py` provide the connected source,
+   role-split corner/UV/normal/morph lineage and same-rig rest/bind
+   checks. They are geometry witnesses, not a material/signing/Cook grant.
+   For a newly reviewed export, bind the precise source shape name and Basis,
+   source/receipt and runtime GLB digests, semantic role/node, actual destination
+   mesh and target, default and delta streams. Use a dedicated non-reserved
+   `FATE_ID_...` target name, authored relative to Basis with exact zero default.
+   Export only the actual nonzero eligible Head target as that control;
+   Neck/Body and seam deltas must be exactly zero, including normals. The
+   connected exporter can carry zero-only keys into multiple semantic pieces,
+   and the current Creator enumerates by mesh/name, so do not publish such
+   duplicates as controls. Reverify the actual target mapping and all other
+   streams after any future export/catalog normalization. Never infer the new
+   mesh number from a historical asset.
+3. **Honor the existing guard, not the artistic intent.** In
+   [`native_character_identity.cpp`, `ApplyAuthoredMorphs`](../../native/src/native_character_identity.cpp#L18-L133)
+   ordinary authored targets require unique mesh/name pairs, finite [0,1]
+   weights, zero defaults, finite POSITION and optional NORMAL deltas and valid
+   normal vectors; at most 16 selected bindings and 65,536 vertices across
+   affected unique streams. Combined displacement is at most 25 mm from neutral.
+   Shared physical delta terms are applied once and distinct controls cannot
+   alias them. Every triangle touched by any moved vertex must belong to a
+   material with a reviewed `face_field` and all three vertices must be rigid
+   to its actual head joint. No garment/body-contact stream or moved
+   unreferenced vertex is allowed. Triangle original cross-product squared
+   length must exceed 1e-18, cross-product dot with the result must be at least
+   0.30 of that original squared length, and result squared length at most 9
+   times original. Expression/camera target aliases and any nonselected morph
+   delta on those triangles fail closed; this includes normals and even
+   unchanged triangle neighbours. A key that needs moving eyelids, lips, neck
+   support or cloth cannot bypass these rules by a different name. Existing
+   reserved procedural recipes and the narrow review-only sewn companion
+   validator are not general region or rig admission.
+4. **Use the existing actual Creator.** The signed asset manifest/runtime GLB,
+   signed material profile (including the face field) and reviewed animation/
+   expression/physical dependencies must first load and pass their own
+   admission gates. No automatic signing or staging of the reference. The
+   loader's [identity profile path](../../native/src/native_project.cpp#L1795)
+   verifies the profile digest and exact runtime asset binding. The existing
+   [`CharacterIdentityControls`, `PreviewCharacterIdentity`, `ConfigureCharacterIdentity`](../../native/src/native_recipe_save.cpp#L2923)
+   discover signed authored targets, preview from the reloaded neutral asset
+   without a signed draft profile, and commit a content-addressed version-1
+   `{version, asset_sha256, shapes:[{mesh,target,weight}]}` profile plus validated
+   Project reference through the existing transaction. Use the existing
+   [Creator preview/commit](../../native/src/editor_workspace.cpp#L4763)
+   and [identity transaction/history](../../native/src/editor_workspace.cpp#L5209),
+   not a separate viewer. Zero removes the active binding. Actual source
+   geometry is immutable; save publishes the validated profile/reference,
+   not edited GLB bytes.
+
+**First gate once genuine artist source exists:** review actual neutral and
+endpoint from front/45/profile under the same lighting and camera, then actual
+native zero/.5/1 (including interpolation and independently mapped vertex delta),
+preview/cancel without changed disk or source, Commit, Undo, Redo and cold
+reopen; compare unchanged non-target streams, rig, seams and material ownership.
+Exercise actual blink/expression and posed skin/eye/lip/neck contact against the
+same accepted neutral, with no new triangle reversal or invalid contact. Test
+wrong GLB/profile digest, wrong role/mesh/target, nonzero default, malformed
+delta/weight, alias and overlapping target refusals; verify the previous valid
+preview, descriptor and dependency closure remain intact. Only after actual
+signed packaging/relocation and the relevant real physical/motion gates pass
+can the corresponding runtime scope be accepted. Art rejection, missing rig,
+or incompatible physical geometry stops this handoff, regardless of CPU tests.
+
+**Later regional catalog:** the current generic inspector enumerates targets
+from GLB prefixes; it is not an artist-curated regional combination catalog.
+Orbital, jaw/cheek and nose/lip selections in the zero-key authoring reference
+overlap substantially. A later explicit reviewed catalog may assign
+artist-facing controls to exact named node/mesh targets with proven companions,
+region/combination and expression compatibility. The existing single-target
+guard remains unchanged; individually valid controls do not imply a valid
+combined or partially active blend. Broader deforming facial regions require
+reviewed actual pose and contact evidence and a separately scoped runtime
+contract, not a blanket overlap exception. Existing examples are technical
+proofs, not acceptance of the new Standard Base or any current artist key.
