@@ -1,0 +1,148 @@
+{
+  "kind": "actual_trusted_standard_anatomy_recovery_v5_and_cold_review_aggregate",
+  "executed_recovery_source_sha256": "b0ea7c76943d5633a7be57183e9bd215ffe18581c54de6fd2281afa8aea8b902",
+  "recover_exit_code": 0,
+  "cold_recovered_exit_code": 0,
+  "recovery_log_sha256": "86e1431ccf89ba068bbc09893204c293d24fc88f8a697115dbaf94b0d3e2a994",
+  "cold_log_sha256": "2c123a471ebfb02fe509dcac6f6bc0096506f380b37112ed1e172c4f2e515405",
+  "recovery_manifest_sha256": "7c35580f7c36aeaf60d987ead4dae9ae21846ce501a34a9700bbdfb3ea28a350",
+  "manifest": {
+    "kind": "fresh_trusted_official_cc0_anatomy_base_recovery",
+    "official_archive_sha256": "811f43accbb31a88266d932f8f5563b2d13586fca0ba2693aad1f5fe582b3515",
+    "official_upstream_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+    "repository_extractor_sha256": "eb28d755466bcbd71a26e772d6b313b97cacfe959c879fbb72669ed8c599c31f",
+    "historical_receipt_sha256": "42f945ea455fc66d533bbd4d4548122d860aab18bada91ab828f097c76a938f3",
+    "generated_derivative_sha256": "26fa5fc6c734700c7483d63abd5413cc653ca521327aaaa4e6edf9f0c26cbe89",
+    "generated_derivative_receipt_sha256": "a0b1c2cdf09ccaf21864057d7bb7ea02234a6e8cbdcaf22a8b20dd719bc137bd",
+    "extraction_log_sha256": "b0912ae25d9dece4a68513e8da6138d2220df90314df66c6899003925deb9e58",
+    "new_candidate_sha256": "c7814e6fd877a920c9e9b08508896a6f0b5f4c84f6a847fe864c8960e6f0aa55",
+    "new_candidate_receipt_sha256": "303d69288ad43e8266f62d17eec0a19166e90135eadf2b294fd2bd2a53977b4d",
+    "raw_mesh_uv_world_settings_cameras_exact": true,
+    "cross_recovery_multires_displacement_identity_verified": false,
+    "cross_recovery_evaluated_geometry_identity_verified": false,
+    "cross_recovery_blender_container_identity_verified": false,
+    "art_accepted": false,
+    "stageable": false
+  },
+  "cold_source_receipt_sha256": "ab69293812325eedbd2d920ce3c8990d47b3c9df2fb75782bf7dfa8128387e25",
+  "cold_source_receipt": {
+    "source_receipt_sha256": "303d69288ad43e8266f62d17eec0a19166e90135eadf2b294fd2bd2a53977b4d",
+    "candidate_blend_sha256": "c7814e6fd877a920c9e9b08508896a6f0b5f4c84f6a847fe864c8960e6f0aa55",
+    "raw_mesh_and_camera_cold_exact": true,
+    "upstream_multires3_settings_preserved": true,
+    "cross_recovery_multires_displacement_identity_verified": false,
+    "cross_recovery_evaluated_geometry_identity_verified": false,
+    "no_rig_no_morph_no_art_acceptance": true,
+    "stageable": false
+  },
+  "recovered_render_receipt_sha256": "e943a827d9ae24281f4d15897ed02263491da9a171221ab36987f554181902f9",
+  "historical_render_receipt_sha256": "9bb022487b33325749e77c9ba1a94982bfe06e33832dd74ff8df36a4412cb248",
+  "historical_candidate_sha256_rechecked_unchanged": "ed8691a698ff36013a35dcd01ef8a6174b587f7129de3f5cc92d5c99207b97c7",
+  "private_frame_comparison": [
+    {
+      "scope": "head-and-shoulders",
+      "view": "front",
+      "angle": 0,
+      "historical_png_sha256": "16ad6917baede233f1ed615efc56f347186cfd8c54ce07308ac233a003a9f2c9",
+      "recovered_png_sha256": "534dce2a6eed663d1b587435041526d6b572f12b654db9a5ccc0f770dd735f8e",
+      "camera_rows_exact": true,
+      "decoded_rgb_dimensions": [
+        720,
+        720
+      ],
+      "decoded_rgb_changed_pixels": 0
+    },
+    {
+      "scope": "head-and-shoulders",
+      "view": "quarter",
+      "angle": 45,
+      "historical_png_sha256": "0eb4d6e49b621a4884efb252e6a72ff456b0d9fb04e8c491f773e7b19fdcbb42",
+      "recovered_png_sha256": "4d92e5fd028175f66a789b40e1c57d36c5e033949a617c531550fe757938bcec",
+      "camera_rows_exact": true,
+      "decoded_rgb_dimensions": [
+        720,
+        720
+      ],
+      "decoded_rgb_changed_pixels": 0
+    },
+    {
+      "scope": "head-and-shoulders",
+      "view": "profile",
+      "angle": 90,
+      "historical_png_sha256": "c4afde785f3c8eec2fcab206fe22230ffd9568f07ca0657596a15318149c87d4",
+      "recovered_png_sha256": "2910c93b1e17840284efd8023945ad1e4bc03d46be5548a3da938e422cb79f44",
+      "camera_rows_exact": true,
+      "decoded_rgb_dimensions": [
+        720,
+        720
+      ],
+      "decoded_rgb_changed_pixels": 0
+    },
+    {
+      "scope": "head-and-shoulders",
+      "view": "rear",
+      "angle": 180,
+      "historical_png_sha256": "4678275b236d57662745369aab47d461862165d4537d06586befd759082e6e90",
+      "recovered_png_sha256": "1463409f5df1b9cc3f0eba57b2d275a6803dfb754bca7747ed6bebaa4beec0a7",
+      "camera_rows_exact": true,
+      "decoded_rgb_dimensions": [
+        720,
+        720
+      ],
+      "decoded_rgb_changed_pixels": 0
+    },
+    {
+      "scope": "full-standard-anatomy-silhouette",
+      "view": "front",
+      "angle": 0,
+      "historical_png_sha256": "32523a215f0f178344717c7835426ea3bf8b417983680fdb53d0aac95ea9dc89",
+      "recovered_png_sha256": "24c02121673a719e1f76ec1cdfae0492ea84566256b9746b39d4301f59726378",
+      "camera_rows_exact": true,
+      "decoded_rgb_dimensions": [
+        720,
+        720
+      ],
+      "decoded_rgb_changed_pixels": 0
+    },
+    {
+      "scope": "full-standard-anatomy-silhouette",
+      "view": "quarter",
+      "angle": 45,
+      "historical_png_sha256": "66bad0efbaad343b15b0932821cbb90c9ffe8ebe8a03be1c1fd6fcdcf2d50b85",
+      "recovered_png_sha256": "d206f6f94e5fe00ce0cdbf351de36803722fcdf0973b2b15e2be7719155be0bc",
+      "camera_rows_exact": true,
+      "decoded_rgb_dimensions": [
+        720,
+        720
+      ],
+      "decoded_rgb_changed_pixels": 0
+    },
+    {
+      "scope": "full-standard-anatomy-silhouette",
+      "view": "profile",
+      "angle": 90,
+      "historical_png_sha256": "cf3dc9c90bf23a01ce6de279c7b977746a8d73d0aa9132672d503a7e27dfab49",
+      "recovered_png_sha256": "a6d050d4dfaf554c01691ffe4d328b09ae168359f752345d7b9bc191834e549f",
+      "camera_rows_exact": true,
+      "decoded_rgb_dimensions": [
+        720,
+        720
+      ],
+      "decoded_rgb_changed_pixels": 0
+    },
+    {
+      "scope": "full-standard-anatomy-silhouette",
+      "view": "rear",
+      "angle": 180,
+      "historical_png_sha256": "479a4ce5ca37570010d29e4dcdc5ae6a31053b5fbedd418ed03c77d5b57715f9",
+      "recovered_png_sha256": "3fe6d090f39ea8c0c6686688dadd299a21c9246ac8d7331c88859983223431dd",
+      "camera_rows_exact": true,
+      "decoded_rgb_dimensions": [
+        720,
+        720
+      ],
+      "decoded_rgb_changed_pixels": 0
+    }
+  ],
+  "interpretation": "Raw mesh/UV/rest/settings/head cameras exact by trusted recovery and cold checks. All 8 matched actual neutral decoded RGB views are exact; encoded PNG bytes differ. This is not cross-recovery evaluated geometry, sculpt displacement, or Blender container identity. No new art, rig, runtime or stage acceptance."
+}

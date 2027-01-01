@@ -1,0 +1,189 @@
+{
+  "kind": "actual_standard_anatomy_base_v0_conservative_local_control_preflight_rejections",
+  "source_base_sha256": "ed8691a698ff36013a35dcd01ef8a6174b587f7129de3f5cc92d5c99207b97c7",
+  "prior_actual_nasal_rejection_receipt_sha256": "cc07df1d0fcae5d726219f300564abf397cf2ba4b0ff969a788db455cf780fbc",
+  "prior_verified_face_ownership_receipt_sha256": "cb72062e487b112f3391780c63cc0b4bf59de9a26f30539d8e744a5d337becf0",
+  "tip_only": {
+    "executed_source_sha256": "059bf44567deba32c66cc589473df1ff2a7f524f810ebf65f5dfe861b9c3380f",
+    "first_invocation_exit_code": 25,
+    "first_invocation_log_sha256": "7b764b17c72abc663023f6e812d54d5e7f2d39f4fce85d5b8e370c635f03f31d",
+    "first_invocation_reason": "Canonical absolute input guard refused relative paths prior to source loading; source unchanged; only command arguments corrected.",
+    "actual_exit_code": 0,
+    "actual_log_sha256": "ade5e3c739e886d3a900ccabe9a6342fd5769659250531632b1ea0e6d4ce5f0f",
+    "actual_result": {
+      "conflicting_anchors": [
+        "tip",
+        "supratip"
+      ],
+      "feasible_under_prescribed_conservative_freeze": false,
+      "free_interior_count": 24,
+      "frozen_interior_count": 112,
+      "kind": "source_graph_only_preflight_no_candidate",
+      "no_actual_endpoint_or_art_claim": true,
+      "protected_basal_parent_faces": 10,
+      "protected_crest_parent_faces": 58
+    }
+  },
+  "upper_lid_only": {
+    "executed_source_sha256": "0dd9337d2297de6df9ffa2ec816c8b3e8c450c71f20e68eebe03a2de6d2baf05",
+    "actual_exit_code": 0,
+    "actual_log_sha256": "3d446c2a3f77b0d46a4aa9d99d7b5ffa630f06b6c2f5c3dc3392fabd9ce6edd6",
+    "actual_result": {
+      "feasible": false,
+      "frozen_closure_count": 8911,
+      "kind": "source_graph_only_upper_lid_preflight_no_candidate",
+      "no_actual_endpoint_or_art_claim": true,
+      "protected_parent_face_counts": {
+        "below_menton": 7227,
+        "lower_rim_L": 30,
+        "lower_rim_R": 30,
+        "nasal": 184,
+        "oral_lip": 506,
+        "posterior_socket_L": 245,
+        "posterior_socket_R": 245
+      },
+      "protected_raw_counts": {
+        "below_menton": 7185,
+        "lower_rim_L": 14,
+        "lower_rim_R": 14,
+        "nasal": 166,
+        "oral_lip": 480,
+        "posterior_socket_L": 236,
+        "posterior_socket_R": 236
+      },
+      "sides": {
+        "L": {
+          "active_station_count": 7,
+          "actual_original_signed_clearance_range_m": [
+            -0.004195079207420349,
+            -0.0007061660289764404
+          ],
+          "conflicts": [
+            {
+              "protected_owners": [
+                "posterior_socket_L",
+                "lower_rim_L"
+              ],
+              "station": 3
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_L"
+              ],
+              "station": 4
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_L"
+              ],
+              "station": 5
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_L"
+              ],
+              "station": 6
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_L"
+              ],
+              "station": 7
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_L",
+                "lower_rim_L"
+              ],
+              "station": 8
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_L",
+                "lower_rim_L"
+              ],
+              "station": 9
+            }
+          ],
+          "editable_domain_count": 7,
+          "feasible_prescribed_station_support": false,
+          "max_required_raw_depth_adjustment_m": 0.0008807629346847534,
+          "no_ray_support_stations": []
+        },
+        "R": {
+          "active_station_count": 7,
+          "actual_original_signed_clearance_range_m": [
+            -0.004647567868232727,
+            -0.0008759945631027222
+          ],
+          "conflicts": [
+            {
+              "protected_owners": [
+                "posterior_socket_R",
+                "lower_rim_R"
+              ],
+              "station": 3
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_R"
+              ],
+              "station": 4
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_R"
+              ],
+              "station": 5
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_R"
+              ],
+              "station": 6
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_R"
+              ],
+              "station": 7
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_R",
+                "lower_rim_R"
+              ],
+              "station": 8
+            },
+            {
+              "protected_owners": [
+                "posterior_socket_R",
+                "lower_rim_R"
+              ],
+              "station": 9
+            }
+          ],
+          "editable_domain_count": 7,
+          "feasible_prescribed_station_support": false,
+          "max_required_raw_depth_adjustment_m": 0.0009110718965530396,
+          "no_ray_support_stations": []
+        }
+      },
+      "station_raise_mm": [
+        0.0,
+        0.0,
+        0.0,
+        0.4,
+        0.8,
+        1.1,
+        1.2,
+        1.0,
+        0.65,
+        0.25,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "interpretation": "Both exact predeclared local controls infeasible under conservative source-ownership freeze, despite actual independent globe ray support for all upper-lid stations. A source preflight exit zero means the feasibility test ran, not geometry or art acceptance. No geometry changed, no candidate saved, no renders, no evaluated clearance or runtime/stage acceptance. No threshold or closure shrink."
+}
