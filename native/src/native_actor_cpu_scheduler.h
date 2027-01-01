@@ -14,6 +14,9 @@ class NativeActorCpuScheduler
 public:
     using DoorIntent=NativeInteractiveDoorTickOutcome::Intent;
     using DoorOutcome=NativeInteractiveDoorTickOutcome::Outcome;
+    struct NearestDoorSelection {
+        std::string id;std::size_t recipe_index{};float distance_m{};
+    };
     struct PlayerDoorOutcome {
         std::uint64_t sequence{};
         std::string id;
@@ -57,6 +60,7 @@ public:
 private:
     friend class NativeVerifiedPhysicalCpuSession;
     struct PendingDoor {std::uint64_t sequence;std::size_t door;DoorIntent intent;};
+    std::optional<NearestDoorSelection> NearestPlayerDoor(const std::shared_ptr<const NativeCpuScenePresentation>&)const;
     bool QueuePlayerDoor(std::shared_ptr<const NativeCpuScenePresentation>,std::uint64_t,std::string_view,DoorIntent,std::string&);
     bool ApplyPlayerDoor(const PendingDoor&,const std::array<float,3>&,TickEvents&,std::string&);
     bool Sample(const std::array<float,3>& feet,unsigned sample,TickEvents& events);

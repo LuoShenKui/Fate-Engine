@@ -20,6 +20,13 @@ public:
         std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error);
     bool QueuePlayerDoor(std::shared_ptr<const NativeCpuScenePresentation> expected,std::uint64_t sequence,
         std::string_view id,NativeActorCpuScheduler::DoorIntent intent,std::string& error);
+    // Scene-driven selection only. Existing next-fixed-tick Rust/Jolt
+    // authority remeasures distance and applies lock/range/collision rules.
+    std::optional<NativeActorCpuScheduler::NearestDoorSelection> NearestPlayerDoor(
+        const std::shared_ptr<const NativeCpuScenePresentation>& expected) const;
+    std::optional<NativeActorCpuScheduler::NearestDoorSelection> QueueNearestPlayerDoor(
+        const std::shared_ptr<const NativeCpuScenePresentation>& expected,std::uint64_t sequence,
+        NativeActorCpuScheduler::DoorIntent intent,std::string& error);
     // Read actual Jolt body transforms against the latest authoritative
     // table (initial table before tick 1). No mutable physical-world access.
     bool BasicDoorCollidersMatch() const;
@@ -45,4 +52,5 @@ private:
     struct Impl;
     explicit NativeVerifiedPhysicalCpuSession(std::unique_ptr<Impl>);
     const std::unique_ptr<Impl> impl_;
+    bool nearest_paused_{}; // only new nearest queue gate; legacy explicit queue unchanged
 };

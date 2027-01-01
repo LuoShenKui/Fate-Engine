@@ -2094,6 +2094,11 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_physical_cpu_session_test>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --basic-door-session)
         set_tests_properties(fate_native_project_v2_basic_door_cpu_session PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+        add_test(NAME fate_native_project_v2_nearest_door_cpu_session
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_interactive_door_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --nearest-door-session)
+        set_tests_properties(fate_native_project_v2_nearest_door_cpu_session PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
         add_test(NAME fate_native_project_v2_interactive_door_cpu_session
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_interactive_door_test>"

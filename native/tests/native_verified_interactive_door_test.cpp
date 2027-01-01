@@ -68,6 +68,78 @@ struct Run {
   return *r.completed[0].player_door;
  }
 };
+void NearestProof(const std::shared_ptr<const NativeVerifiedPhysicalScene>& owner,bool tie)
+{
+ std::string error;auto session=Session::OpenInteractiveBasicDoor(owner,error);if(!session)throw std::runtime_error(error);
+ const auto initial=session->InitialWorldTable();const auto dt=PhysicsWorld::fixed_step;
+ Need(initial&&initial->doors.size()==2&&initial->doors[0].id=="entry-east"&&initial->doors[1].id=="shop-west","exact newly reviewed named fixture");
+ Need(!session->NearestPlayerDoor({})&&!session->QueueNearestPlayerDoor({},1,I::Interact,error),"tick zero nearest refused");
+ const auto step=[&](float x=0.F,float z=0.F,bool pause=false){
+  auto r=session->Advance(dt,x,z,pause,error);if(!r.ok)throw std::runtime_error(error);
+  Need(session->BasicDoorCollidersMatch(),"actual signed Door colliders match ordered authority");
+  for(const auto& e:r.completed){
+   Need(e.scene&&e.scene->verified_owner==owner&&e.scene->actors&&e.scene->actors->actors.size()==3,"actual same signed full scene");
+   for(const auto& row:e.scene->actors->actors)Need(row.live_cloth_steps==2*e.tick&&row.raw_cloth&&row.cloth_driver_pose,"actual per-owner 120Hz cloth");
+  }
+  return r;
+ };
+ const auto feet=[&]{return session->LastCompleteSnapshot()->inputs.Find("primary")->feet;};
+ const auto scene=[&]{return session->LastCompleteScene();};
+ const auto nearest=[&]{
+  const auto found=session->NearestPlayerDoor(scene());Need(found.has_value(),"actual current signed nearest");
+  const auto f=feet();const auto& row=scene()->world->doors[found->recipe_index];
+  Need(found->id==row.id&&found->distance_m==std::hypot(f[0]-row.hinge[0]-door_half_size[0],f[1]-row.hinge[1],f[2]-row.hinge[2]),"actual physical feet exact measured range, not visual origin");
+  return *found;
+ };
+ step();const auto first=scene();const auto near=nearest();
+ Need(near.id=="entry-east"&&near.recipe_index==0,"initial signed lower-index nearest");
+ if(tie){
+  const auto f=feet();const auto& other=first->world->doors[1];
+  const auto d=std::hypot(f[0]-other.hinge[0]-door_half_size[0],f[1]-other.hinge[1],f[2]-other.hinge[2]);
+  Need(d==near.distance_m,"actual exact equidistant physical fixture, no approximate tie");
+  std::cout<<"Nearest actual equal distance="<<d<<" selected="<<near.id<<" signed index0\n";return;
+ }
+ Need(!session->QueueNearestPlayerDoor(first,1,static_cast<I>(99),error),"invalid intent no sequence consumed");
+ Need(step(0,0,true).completed.empty()&&scene()==first&&!session->QueueNearestPlayerDoor(first,1,I::Interact,error),"paused no request or frame mutation");
+ step();Need(!session->NearestPlayerDoor(first)&&!session->QueueNearestPlayerDoor(first,1,I::Interact,error),"stale source no request");
+ std::uint64_t seq=0;
+ const auto command=[&](I intent,bool move_on_tick=false){
+  const auto old=scene();const auto chosen=session->QueueNearestPlayerDoor(old,++seq,intent,error);
+  Need(chosen&&chosen->id==nearest().id,"nearest actual current frame queued by stable ID");
+  Need(!session->QueueNearestPlayerDoor(old,seq+1,intent,error),"duplicate pending request no sequence consumed");
+  auto result=step(move_on_tick?1.F:0.F,0.F);Need(result.completed.size()==1&&result.completed[0].player_door,"actual single next-fixed-tick Rust/host outcome");
+  const auto actual=*result.completed[0].player_door;
+  Need(actual.id==chosen->id&&actual.door==chosen->recipe_index&&actual.sequence==seq&&actual.intent==intent,"actual queued stable ID and sequence preserved");
+  if(move_on_tick){
+   const auto f=feet();const auto& row=scene()->world->doors[chosen->recipe_index];
+   const auto measured=std::hypot(f[0]-row.hinge[0]-door_half_size[0],f[1]-row.hinge[1],f[2]-row.hinge[2]);
+   Need(actual.distance_m==measured&&actual.distance_m!=chosen->distance_m,"actual next tick independently remeasures physical range while player moves");
+  }
+  Need(!session->QueueNearestPlayerDoor(scene(),seq,intent,error),"duplicate consumed sequence no new request");
+  return actual;
+ };
+ const auto denied=command(I::Interact,true);Need(denied.id=="entry-east"&&Rust(denied,"OnDenied","reason=locked"),"nearest preserves actual Rust lock precedence");
+ Need(session->QueuePlayerDoor(scene(),++seq,"shop-west",I::Interact,error),"legacy explicit far target admitted to actual authority");
+ const auto far=step();Need(far.completed.size()==1&&far.completed[0].player_door&&far.completed[0].player_door->id=="shop-west"&&
+   far.completed[0].player_door->distance_m>1.5F&&Rust(*far.completed[0].player_door,"OnDenied","reason=out_of_trigger"),"actual explicit remote denial not bypassed");
+ const auto begin=feet();
+ // Follow actual fixed physical steps along the clear authored street;
+ // don't teleport, alter the geometry, or substitute a second source.
+ for(unsigned i=0;i<110&&feet()[0]<4.9F;++i)step(1,0);
+ Need(feet()[0]>begin[0]+1.8F&&feet()[0]>=4.9F,"actual lateral travel toward signed other Door");
+ for(unsigned i=0;i<90&&feet()[2]<1.35F;++i)step(0,1);
+ Need(feet()[2]>=1.35F&&feet()[2]<1.5F&&nearest().id=="shop-west"&&nearest().distance_m<=1.5F,"actual movement switches nearest signed ID and enters range");
+ const auto other_open=command(I::Interact);
+ Need(other_open.id=="shop-west"&&Rust(other_open,"OnUsed","state=Open")&&scene()->world->doors[1].open&&scene()->world->doors[0]==initial->doors[0],"actual nearest second Door opens, first unchanged");
+ const auto other_close=command(I::Interact);
+ Need(other_close.id=="shop-west"&&Rust(other_close,"OnUsed","state=Closed")&&*scene()->world==*initial,"actual nearest second Door closes, independent state preserved");
+ const auto last=scene();Need(*first->world==*initial,"retained first scene immutable");session.reset();
+ Need(JPH::Factory::sInstance==nullptr,"actual private Jolt teardown");
+ session=Session::OpenInteractiveBasicDoor(owner,error);if(!session)throw std::runtime_error(error);step();
+ Need(!session->NearestPlayerDoor(last)&&!session->QueueNearestPlayerDoor(last,1,I::Interact,error)&&nearest().id=="entry-east","same signed source foreign actor epoch refused; cold nearest reset");
+ std::cout<<"Nearest actual switched entry-east -> shop-west, locked/remote refusal, real open/close and foreign epoch; no OS/window claim\n";
+}
+
 void ActualCandidatePeer(const NativeVerifiedPhysicalScene& owner){
  // Independent actual Jolt CharacterVirtual shape/COM query for a peer.
  // This is not a signed interaction or simulated feet injection.
@@ -86,8 +158,9 @@ void ActualCandidatePeer(const NativeVerifiedPhysicalScene& owner){
 }
 int main(int argc,char** argv){
  try{
-  Need(argc==3||(argc==4&&std::string_view(argv[3])=="--reject-overlap"),"actual reviewed interactive fixture and SHA required");std::string error;
+  Need(argc==3||(argc==4&&(std::string_view(argv[3])=="--reject-overlap"||std::string_view(argv[3])=="--nearest"||std::string_view(argv[3])=="--nearest-tie")),"actual reviewed interactive fixture and SHA required");std::string error;
   auto owner=OpenReviewedPhysicalSceneV2(argv[1],argv[2],error);if(!owner)throw std::runtime_error(error);
+  if(argc==4&&std::string_view(argv[3])!="--reject-overlap"){NearestProof(owner,std::string_view(argv[3])=="--nearest-tie");return 0;}
   if(argc==4){
    auto denied=Session::OpenInteractiveBasicDoor(owner,error);
    Need(!denied&&error.find("initial Door overlaps")!=std::string::npos&&JPH::Factory::sInstance==nullptr,

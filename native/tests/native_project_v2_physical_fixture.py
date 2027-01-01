@@ -85,7 +85,7 @@ def stage_basic_door(repo,root,original,original_recipe,doc,project,interactive=
     dump(project,variant)
     return recipe,lock,raw_recipe,raw_lock,door,variant
 
-def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False):
+def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False,nearest_door=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -140,6 +140,21 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
                 selected_sha=sha(project);selected_inventory=inventory(root)
                 assert selected_sha!=reviewed
                 try:
+                    if nearest_door:
+                        # Distinct reviewed fixture names, not a runtime
+                        # mutation of original signed source or any pose.
+                        original_selected=read(recipe);variant=copy.deepcopy(variant)
+                        changed=copy.deepcopy(original_selected)
+                        changed["steps"][0]["instance_id"]="entry-east";changed["steps"][1]["instance_id"]="shop-west"
+                        for tie in (False,True):
+                            if tie:changed["steps"][1]["position_meters"]=[1.9,-.15,-1.2]
+                            dump(recipe,changed);variant["dependency_sha256"][original["recipe"]]=sha(recipe);dump(project,variant)
+                            before=inventory(root)
+                            actual=subprocess.run([str(exe),str(project),sha(project),"--nearest-tie" if tie else "--nearest"],capture_output=True,text=True,timeout=180)
+                            print(actual.stdout,end="");print(actual.stderr,end="",file=sys.stderr)
+                            assert actual.returncode==0 and inventory(root)==before,(actual.returncode,actual.stderr)
+                        assert inventory(source.parent)==original_inventory
+                        return
                     if player_package:
                         from test_reviewed_package import check
                         check(repo,exe,project,selected_sha,causal=package_causal)
@@ -371,6 +386,7 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
 if __name__=="__main__":
     argv=sys.argv[1:]
     basic_door=argv[-1:]==["--basic-door-session"]
+    nearest_door=argv[-1:]==["--nearest-door-session"]
     package_causal=argv[-1:]==["--reviewed-package-causal"]
     player_package=package_causal or argv[-1:]==["--reviewed-package"]
     player_mask=argv[-1:]==["--interactive-player-exact-classic-mask-diagnostic"]
@@ -382,7 +398,7 @@ if __name__=="__main__":
     player_headless=player_2x or argv[-1:] in (["--player-headless"],["--interactive-player-headless"])
     player_window=argv[-1:] in (["--player-window"],["--interactive-player-window"])
     interactive_viewport=argv[-1:]==["--interactive-door-viewport"]
-    interactive=player_package or player_causal or player_mask or interactive_viewport or argv[-1:] in (["--interactive-door-session"],["--interactive-player-window"],["--interactive-player-headless"],["--interactive-player-headless-2x"],["--interactive-player-headless-2x-static"],["--interactive-player-headless-2x-cast"],["--interactive-player-exact-classic"])
+    interactive=nearest_door or player_package or player_causal or player_mask or interactive_viewport or argv[-1:] in (["--interactive-door-session"],["--interactive-player-window"],["--interactive-player-headless"],["--interactive-player-headless-2x"],["--interactive-player-headless-2x-static"],["--interactive-player-headless-2x-cast"],["--interactive-player-exact-classic"])
     session_only=interactive or basic_door or player_window or player_headless or argv[-1:]==["--session-only"]
     if session_only:argv=argv[:-1]
-    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal)
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal,nearest_door=nearest_door)

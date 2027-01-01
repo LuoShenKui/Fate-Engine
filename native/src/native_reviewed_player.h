@@ -1,7 +1,7 @@
 #pragma once
 #include <string_view>
 // Optional actual native Player diagnostic entry, not product admission.
-int RunReviewedNativePlayer(const char*,std::string_view,bool,std::string_view,bool,bool headless=false,bool supersample=false,bool static_world_shadows=false,bool actor_cast=false,bool exact_classic=false,bool mask_diagnostic=false,bool causal_correctness=false);
+int RunReviewedNativePlayer(const char*,std::string_view,bool,std::string_view,bool,bool headless=false,bool supersample=false,bool static_world_shadows=false,bool actor_cast=false,bool exact_classic=false,bool mask_diagnostic=false,bool causal_correctness=false,bool nearest_door=false);
 
 class NativeReviewedPackageOrigin;
 // Only the privately issued exact closure token can enter this host route.

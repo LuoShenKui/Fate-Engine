@@ -47,11 +47,12 @@ int Run(int argc, char** argv, Receipt* receipt)
         const bool actor_cast=mode=="--smoke-reviewed-play-headless-2x-world-actor-shadows"||exact_classic;
         const bool static_world=mode=="--smoke-reviewed-play-headless-2x-static-world-shadow"||actor_cast;
         const bool doubled=mode=="--smoke-reviewed-play-headless-2x"||static_world;
-        if(!receipt&&((!doubled&&argc==5&&std::string_view(argv[4])=="doorless")||
+        const bool nearest_door=mode=="--reviewed-play"&&argc==5&&std::string_view(argv[4])=="interactive-basic-door-nearest";
+        if(!receipt&&(nearest_door||(!doubled&&argc==5&&std::string_view(argv[4])=="doorless")||
                       (argc==6&&std::string_view(argv[4])=="interactive-basic-door")))
-            return RunReviewedNativePlayer(argv[2],argv[3],argc==6,argc==6?argv[5]:"",
-                mode!="--reviewed-play",mode=="--smoke-reviewed-play-headless"||doubled,doubled,static_world,actor_cast,exact_classic,mask_diagnostic,causal_correctness);
-        std::cerr<<"Reviewed Player requires PROJECT REVIEWED_SHA doorless | interactive-basic-door DOOR_ID.\n";
+            return RunReviewedNativePlayer(argv[2],argv[3],argc==6||nearest_door,argc==6?argv[5]:"",
+                mode!="--reviewed-play",mode=="--smoke-reviewed-play-headless"||doubled,doubled,static_world,actor_cast,exact_classic,mask_diagnostic,causal_correctness,nearest_door);
+        std::cerr<<"Reviewed Player requires PROJECT REVIEWED_SHA doorless | interactive-basic-door DOOR_ID | live interactive-basic-door-nearest.\n";
         return EXIT_FAILURE;
     }
 #endif

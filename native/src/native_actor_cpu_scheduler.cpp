@@ -14,6 +14,11 @@ bool Fail(std::string& error,const char* reason){error=reason;return false;}
 bool StringEquals(const json& value,std::string_view expected)
 {return value.is_string()&&value.get_ref<const json::string_t&>()==expected;}
 
+// Same measured legacy interaction range reference, independent of open
+// panel orientation or visual model offset. Selection is not authority.
+float PlayerDoorDistance(const std::array<float,3>& feet,const std::array<float,3>& hinge)
+{return std::hypot(feet[0]-hinge[0]-door_half_size[0],feet[1]-hinge[1],feet[2]-hinge[2]);}
+
 bool ReadDoorState(const json& state,NativeDoorTriggerWorldTable::Door& row)
 {
     if(!state.is_object()||state.size()!=5)return false;
@@ -252,6 +257,30 @@ bool NativeActorCpuScheduler::Sample(const std::array<float,3>& feet,unsigned sa
 }
 
 
+std::optional<NativeActorCpuScheduler::NearestDoorSelection> NativeActorCpuScheduler::NearestPlayerDoor(
+    const std::shared_ptr<const NativeCpuScenePresentation>& expected)const
+{
+    // Same sealed current owner and completed physical snapshot; never
+    // select from live pose/renderer, retained older frame, or foreign epoch.
+    if(!interactive_basic_door_||!initialized_||poisoned_||!scene_||expected!=scene_||
+        !verified_owner_||scene_->verified_owner!=verified_owner_||!last_||!last_->snapshot||
+        last_->snapshot->physical!=scene_->actors||last_->tick!=scene_->tick||
+        physics_.CompletedPresentationTick()!=scene_->tick||!scene_->world||scene_->world->doors.size()!=doors_.size())return {};
+    const auto* player=last_->snapshot->inputs.Find("primary");
+    if(!player||!std::ranges::all_of(player->feet,[](float x){return std::isfinite(x);}))return {};
+    std::optional<NearestDoorSelection> nearest;
+    for(std::size_t i=0;i<doors_.size();++i){
+        const auto& row=scene_->world->doors[i];
+        if(!doors_[i]||row.recipe_index!=i||row.door_index!=i||row.id.empty()||row.id!=doors_[i]->door_instance_id||
+            row.hinge!=doors_[i]->position||!row.enabled||!row.has_collision||!row.has_trigger)return {};
+        const auto distance=PlayerDoorDistance(player->feet,row.hinge);
+        if(!std::isfinite(distance))return {};
+        // Strict < retains lower signed Recipe index on exact tie.
+        if(!nearest||distance<nearest->distance_m)nearest=NearestDoorSelection{row.id,row.recipe_index,distance};
+    }
+    return nearest;
+}
+
 bool NativeActorCpuScheduler::QueuePlayerDoor(std::shared_ptr<const NativeCpuScenePresentation> expected,
     std::uint64_t sequence,std::string_view id,DoorIntent intent,std::string& error)
 {
@@ -314,7 +343,7 @@ bool NativeActorCpuScheduler::ApplyPlayerDoor(const PendingDoor& request,const s
     };
     try{
         if(!std::ranges::all_of(feet,[](float v){return std::isfinite(v);}))return fail("Nonfinite actual player feet.");
-        const auto distance=std::hypot(feet[0]-old.hinge[0]-door_half_size[0],feet[1]-old.hinge[1],feet[2]-old.hinge[2]);
+        const auto distance=PlayerDoorDistance(feet,old.hinge);
         if(!std::isfinite(distance))return fail("Nonfinite measured Door distance.");
         before=kernel_.Request({{"op","snapshot"}});
         if(!SerializedMatches(before,prior)||!std::ranges::all_of(prior.doors,[&](const auto& row){

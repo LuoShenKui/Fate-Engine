@@ -99,11 +99,26 @@ NativeActorCpuScheduler::UpdateResult NativeVerifiedPhysicalCpuSession::Advance(
         error="Invalid verified CPU session delta or horizontal input.";return {};
     }
     if(!paused&&seconds>0.)impl_->physics.SetPlayerInput(x,z,false);
-    return impl_->scheduler.Advance(seconds,paused,false,error);
+    auto result=impl_->scheduler.Advance(seconds,paused,false,error);
+    if(result.ok)nearest_paused_=paused;
+    return result;
 }
 bool NativeVerifiedPhysicalCpuSession::QueuePlayerDoor(std::shared_ptr<const NativeCpuScenePresentation> expected,
     std::uint64_t sequence,std::string_view id,NativeActorCpuScheduler::DoorIntent intent,std::string& error)
 {return impl_->scheduler.QueuePlayerDoor(std::move(expected),sequence,id,intent,error);}
+std::optional<NativeActorCpuScheduler::NearestDoorSelection> NativeVerifiedPhysicalCpuSession::NearestPlayerDoor(
+    const std::shared_ptr<const NativeCpuScenePresentation>& expected) const
+{return impl_->scheduler.NearestPlayerDoor(expected);}
+std::optional<NativeActorCpuScheduler::NearestDoorSelection> NativeVerifiedPhysicalCpuSession::QueueNearestPlayerDoor(
+    const std::shared_ptr<const NativeCpuScenePresentation>& expected,std::uint64_t sequence,
+    NativeActorCpuScheduler::DoorIntent intent,std::string& error)
+{
+    if(nearest_paused_){error="Nearest Door request refused while paused.";return {};}
+    const auto selected=NearestPlayerDoor(expected);
+    if(!selected){error="Nearest Door requires current complete verified scene.";return {};}
+    if(!impl_->scheduler.QueuePlayerDoor(expected,sequence,selected->id,intent,error))return {};
+    return selected;
+}
 bool NativeVerifiedPhysicalCpuSession::BasicDoorCollidersMatch() const
 {
     const auto scene=impl_->scheduler.LastCompleteScene();
