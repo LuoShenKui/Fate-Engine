@@ -306,7 +306,34 @@ GradeOracle CheckGrade(const Snapshot& snapshot,const NativeFidelityProfile& p,c
     }
     Need(expected==frame.pixels,"exact actual grade image vs independent world and all three legacy actors");return o;
 }
-void VerifyGrade(const NativeProject& source,const NativeProject& bricks)
+// Exact accepted paired frames only; no render or color change.
+void CaptureAcceptedGrades(const std::filesystem::path& folder,const Snapshot& snapshot,
+    const std::array<std::string,4>& ids,const std::array<std::array<GradeFrame,3>,4>& frames)
+{
+    Need(snapshot&&snapshot->tick==1&&std::filesystem::create_directory(folder),"grade capture requires accepted tick1 and new output directory");
+    static_assert(sizeof(Pixel)==4);
+    for(unsigned i=0;i<ids.size();++i){
+        const auto& frame=frames[i][1];
+        const auto& id=ids[i];
+        Need(!id.empty()&&std::ranges::all_of(id,[](char c){return (c>='a'&&c<='z')||c=='-';})&&
+            frame.pixels.size()==W*H&&frame.plan&&frame.plan->Source()->Technical1xNoShadowCompatible()&&
+            frame.actor==id&&frame.scene==id&&frame.plan->ActorGrade().mood==id&&frame.plan->SceneGrade().mood==id,
+            "actual accepted unsigned paired grade evidence");
+        std::ofstream out(folder/(id+".rgba"),std::ios::binary);
+        out.write(reinterpret_cast<const char*>(frame.pixels.data()),std::streamsize(frame.pixels.size()*sizeof(Pixel)));
+        out.close();Need(bool(out),"write accepted paired raw RGBA8");
+    }
+    std::ofstream receipt(folder/"capture.json");
+    receipt<<"{\"width\":"<<W<<",\"height\":"<<H
+        <<",\"origin_bottom_left\":"<<(bgfx::getCaps()->originBottomLeft?"true":"false")
+        <<",\"encoding\":\"linear RGBA8 raw native Vulkan readback\","
+          "\"scope\":\"unsigned technical grade only; 1x no shadows, not full signed Classic or art approval\","
+          "\"tick\":1,\"eye\":[0,11.5,-1.7],\"target\":[-1.5,1,0],\"paired_moods\":[";
+    for(unsigned i=0;i<ids.size();++i){if(i)receipt<<',';receipt<<'\"'<<ids[i]<<'\"';}
+    receipt<<"]}\n";receipt.close();Need(bool(receipt),"write accepted grade metadata");
+}
+
+void VerifyGrade(const NativeProject& source,const NativeProject& bricks,const std::filesystem::path* capture=nullptr)
 {
     using C=NativeOwnedGradeSelection;
     auto p=*source.SelectedFidelity();
@@ -383,6 +410,7 @@ void VerifyGrade(const NativeProject& source,const NativeProject& bricks)
     for(const auto& m:b.support){unsigned black=0;for(std::size_t k=0;k<m.size();++k)if(m[k]&&z.pixels[k]!=base.pixels[k]&&
         z.pixels[k][0]==0&&z.pixels[k][1]==0&&z.pixels[k][2]==0)++black;Need(black>=16,"each actual owner zero RGB exposure positive");}
     std::cout<<"Unsigned technical grade only; full signed Classic not admitted\n";
+    if(capture)CaptureAcceptedGrades(*capture,snapshot,ids,f);
 }
 // Optional evidence only, after every original acceptance gate passed.
 void CaptureAccepted(const std::filesystem::path& folder,const std::array<Captured,2>& open)
@@ -410,7 +438,8 @@ void CaptureAccepted(const std::filesystem::path& folder,const std::array<Captur
 }
 int main(int argc,char** argv)
 {
-    if(argc!=3&&argc!=4)return 1;
+    const bool grade_capture=argc==6&&std::string_view(argv[3])=="--grade"&&std::string_view(argv[4])=="--capture";
+    if(argc!=3&&argc!=4&&!grade_capture)return 1;
     std::string error;auto source=LoadNativeProject(argv[1],error);if(!source){std::cerr<<error<<'\n';return 2;}
     auto bricks=LoadNativeProject(argv[2],error);
     if(!bricks||!source->SelectedFidelity()){std::cerr<<error<<'\n';return 2;}
@@ -419,7 +448,8 @@ int main(int argc,char** argv)
     bool ok=false;
     try{
         Need(bgfx::getRendererType()==init.type,"actual Vulkan");
-        if(argc==4&&std::string_view(argv[3])=="--grade"){VerifyGrade(*source,*bricks);ok=true;}
+        if(grade_capture){const std::filesystem::path destination(argv[5]);VerifyGrade(*source,*bricks,&destination);ok=true;}
+        else if(argc==4&&std::string_view(argv[3])=="--grade"){VerifyGrade(*source,*bricks);ok=true;}
         else{
         const auto open=Scenario(*source,*bricks,false),locked=Scenario(*source,*bricks,true);
         const auto& ramp=source->SelectedFidelity()->ramp;
