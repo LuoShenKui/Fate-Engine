@@ -20,6 +20,7 @@
 #include "native_ribbon_history.h"
 #include "native_render_actor_slots.h"
 #include "native_npr_pass_schedule.h"
+#include "native_dynamic_world_shadow.h"
 
 struct SceneGeometry;
 class NativeActorPhysicalPresentation;
@@ -98,6 +99,10 @@ public:
         NativeReviewedInspectionBinding::Policy,std::uint32_t completed_frame,std::string& error);
     bool PublishOwnedTrioReviewedInspectionScene(std::shared_ptr<const NativeCpuScenePresentation>,
         NativeOwnedGradeSelection,std::string_view mood,std::string& error);
+    // Explicit new opaque dynamic-world shadow capability, never a signed
+    // profile migration. Requires a fresh complete-scene unsigned grade
+    // world-shadow renderer; exact signed and legacy remain unchanged.
+    bool EnableOwnedDynamicWorldShadows(std::string& error);
     // Explicit reviewed 1x host presentation, not full signed Fidelity.
     // Only an actually acknowledged old front can issue an opaque ticket.
     class OwnedTrioWindowTicket final
@@ -176,6 +181,9 @@ public:
         std::shared_ptr<const NativeCpuScenePresentation> technical_scene; // null for old modes
         NativeOwnedFidelityGradePlan::Ptr technical_grade;
         std::array<std::array<float,3>,3> technical_owner_exposure{};
+        bool dynamic_world_shadow_active{};
+        std::size_t dynamic_world_shadow_door_count{};
+        std::optional<std::array<float,6>> dynamic_world_shadow_fit;
         bool technical_static_shadow_active{},technical_static_shadow_rebuilt{};
         std::uint16_t technical_static_shadow_depth=bgfx::kInvalidHandle;
         std::uint64_t technical_static_shadow_build_count{};
@@ -555,7 +563,7 @@ private:
     void DrawOutline(bgfx::ViewId view, int width, int height, const DoorPose& pose,
         const std::array<float, 3>& half_size,float outline_raster_scale) const;
     void DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPose& pose,
-        const std::array<float, 3>& half_size, const float* color, const char* semantic) const;
+        const std::array<float, 3>& half_size, const float* color, const char* semantic,bool receive_world_shadow=false) const;
 
     static constexpr std::uint16_t probe_size = 64;
     struct StaticColorDrawRange
@@ -718,6 +726,8 @@ private:
     std::array<bool,3> owned_caster_rebuilt_{};
     std::array<std::uint64_t,3> owned_caster_builds_{};
     std::optional<std::array<float,3>> owned_trio_static_shadow_pending_direction_;
+    std::optional<NativeDynamicWorldShadowLayout> owned_dynamic_shadow_layout_;
+    std::optional<std::vector<NativeDynamicWorldShadowPose>> owned_dynamic_shadow_cached_,owned_dynamic_shadow_pending_;
     std::shared_ptr<const NativeCpuScenePresentation> owned_trio_technical_bound_,owned_trio_technical_latest_,owned_trio_technical_prepared_;
     std::shared_ptr<const NativeActorPhysicalPresentation> owned_trio_physical_latest_;
     std::shared_ptr<const OwnedTrioPhysicalEvidence> owned_trio_physical_prepared_;

@@ -2071,12 +2071,21 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
     add_executable(fate_native_reviewed_inspection_viewport_test tests/native_reviewed_inspection_viewport_test.cpp)
     target_link_libraries(fate_native_reviewed_inspection_viewport_test PRIVATE fate_native_scene_renderer fate_native_verified_physical_cpu_session)
     add_dependencies(fate_native_reviewed_inspection_viewport_test fate_world_kernel_build)
+    add_executable(fate_native_reviewed_dynamic_world_shadow_test tests/native_reviewed_dynamic_world_shadow_test.cpp)
+    target_link_libraries(fate_native_reviewed_dynamic_world_shadow_test PRIVATE fate_native_scene_renderer fate_native_verified_physical_cpu_session)
+    add_dependencies(fate_native_reviewed_dynamic_world_shadow_test fate_world_kernel_build)
+
     if(FATE_NATIVE_SHADER_PROFILE)
         add_executable(fate_native_reviewed_window_present_test tests/native_reviewed_window_present_test.cpp src/native_window.cpp)
         target_link_libraries(fate_native_reviewed_window_present_test PRIVATE fate_native_scene_renderer fate_native_verified_physical_cpu_session SDL3::SDL3)
         add_dependencies(fate_native_reviewed_window_present_test fate_world_kernel_build)
     endif()
     if(Python3_Interpreter_FOUND AND FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
+        add_test(NAME fate_native_vulkan_reviewed_dynamic_world_shadow
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_dynamic_world_shadow_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-door-viewport)
+        set_tests_properties(fate_native_vulkan_reviewed_dynamic_world_shadow PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
         if(TARGET fate_native_reviewed_window_present_test)
             add_test(NAME fate_native_vulkan_reviewed_window_present
                 COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"

@@ -987,6 +987,28 @@ bool SceneRenderer::PublishOwnedTrioTechnicalSceneImpl(std::shared_ptr<const Nat
     catch(const std::exception& ex){return fail(ex.what());}
 }
 
+bool SceneRenderer::EnableOwnedDynamicWorldShadows(std::string& error)
+{
+    using P=NativeReviewedInspectionBinding::Policy;
+    const auto reviewed=owned_trio_reviewed_binding_&&
+        (owned_trio_reviewed_binding_->BoundPolicy()==P::InteractiveBasicDoorGradeOnly2xStaticWorldShadows||
+         owned_trio_reviewed_binding_->BoundPolicy()==P::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows);
+    const auto technical=owned_trio_technical_scene_mode_&&owned_trio_technical_grade_source_;
+    if(!owned_trio_mode_||!owned_trio_physical_mode_||!owned_trio_static_shadow_mode_||(!reviewed&&!technical)||
+        owned_trio_attempted_||owned_trio_failed_||owned_trio_physical_poisoned_||owned_trio_front_receipt_||
+        owned_trio_batch_ready_||owned_trio_window_enabled_||owned_dynamic_shadow_layout_||
+        !scene_shadow_bounds_||!bgfx::isValid(box_vertices_)){
+        error="Dynamic world shadows require a fresh unsigned complete-scene shadow renderer.";return false;
+    }
+    try{
+        const auto& bound=reviewed?owned_trio_reviewed_binding_->Bound():owned_trio_technical_bound_;
+        if(!bound||!bound->world){error="Dynamic world shadow authoritative layout unavailable.";return false;}
+        auto layout=NativeDynamicWorldShadowLayout::Build(*bound->world,*scene_shadow_bounds_);
+        if(!layout){error="Dynamic world shadow invalid named opaque Door participants or conservative fit.";return false;}
+        owned_dynamic_shadow_layout_=std::move(layout);
+        error.clear();return true;
+    }catch(const std::exception& e){error=e.what();return false;}
+}
 bool SceneRenderer::InitializeOwnedTrioTechnicalGradeViewport(std::shared_ptr<const NativeCpuScenePresentation> snapshot,
     const NativeFidelityProfile& profile,std::uint32_t completed_frame,std::string& error)
 {
@@ -1321,11 +1343,24 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
         context.actors[i].hard_depth=hard.SampledDepth();
     }
     std::optional<StaticSceneShadowPlan> static_plan;
+    std::optional<std::vector<NativeDynamicWorldShadowPose>> dynamic_key;
+    if(owned_dynamic_shadow_layout_){
+        const auto scene=owned_trio_reviewed_prepared_?owned_trio_reviewed_prepared_->Scene():owned_trio_technical_prepared_;
+        if(!scene||!scene->world||!scene_shadow_style_||!owned_trio_static_shadow_mode_)
+            return reject("Dynamic world shadows require complete authoritative shadow-enabled frame.");
+        dynamic_key=owned_dynamic_shadow_layout_->Poses(*scene->world);
+        if(!dynamic_key||dynamic_key->size()!=doors_.size())
+            return reject("Dynamic world shadow invalid authoritative participant poses.");
+        for(std::size_t i=0;i<doors_.size();++i)
+            if((*dynamic_key)[i].center!=doors_[i].center||(*dynamic_key)[i].yaw!=doors_[i].yaw)
+                return reject("Dynamic world shadow caster differs from actual visible Door pose.");
+    }
     std::array<std::optional<OwnedCasterPlan>,3> caster_plans;
     if(owned_trio_static_shadow_mode_&&scene_shadow_style_){
         if((scene_shadow_style_->actor_cast&&!owned_trio_cast_mode_)||!distinct(scene_shadow_target_,scene_shadow_target_.SampledDepth(),Role::StaticShadow,2048,2048,false))
             return reject("Owned static shadow map missing or aliased.");
-        if(scene_shadow_cached_direction_!=light_direction_){
+        if(scene_shadow_cached_direction_!=light_direction_||
+            (owned_dynamic_shadow_layout_&&owned_dynamic_shadow_cached_!=dynamic_key)){
             static_plan=PrepareStaticSceneShadow();
             if(!static_plan)return reject("Owned static scene-shadow preparation failed.");
         }
@@ -1382,6 +1417,9 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
                 // A different light overwrites the one resident map. Its
                 // previous cache identity is invalid even if this frame aborts.
                 scene_shadow_cached_direction_.reset();
+                if(owned_dynamic_shadow_layout_){
+                    owned_dynamic_shadow_cached_.reset();owned_dynamic_shadow_pending_=std::move(dynamic_key);
+                }
                 owned_trio_static_shadow_pending_direction_=light_direction_;
                 owned_trio_static_shadow_rebuilt_=true;
                 QueueStaticSceneShadow(*static_plan);
@@ -1426,6 +1464,12 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
         owned_trio_pending_receipt_->reviewed_binding=owned_trio_reviewed_binding_;
         owned_trio_pending_receipt_->reviewed_inspection=owned_trio_reviewed_prepared_;
         for(unsigned i=0;i<3;++i)owned_trio_pending_receipt_->reviewed_owner_exposure[i]=context.actors[i].actor->Exposure();
+    }
+    if(owned_dynamic_shadow_layout_){
+        auto& r=*owned_trio_pending_receipt_;
+        r.dynamic_world_shadow_active=scene_shadow_active_;
+        r.dynamic_world_shadow_door_count=doors_.size();
+        r.dynamic_world_shadow_fit=owned_dynamic_shadow_layout_->Bounds();
     }
     if(owned_trio_static_shadow_mode_){
         auto& r=*owned_trio_pending_receipt_;
@@ -1475,12 +1519,14 @@ bool SceneRenderer::AcknowledgeOwnedTrioFrame(std::uint32_t frame,bool adopt)
         if(owned_trio_window_enabled_)owned_trio_committed_window_ticket_=owned_trio_pending_window_ticket_;
         if(owned_trio_static_shadow_pending_direction_)
             scene_shadow_cached_direction_=owned_trio_static_shadow_pending_direction_;
+        if(owned_dynamic_shadow_pending_)owned_dynamic_shadow_cached_=std::move(owned_dynamic_shadow_pending_);
         for(unsigned i=0;i<3;++i)if(owned_caster_pending_[i])owned_caster_cached_[i]=owned_caster_pending_[i];
     }
     owned_trio_pending_receipt_.reset();owned_trio_physical_prepared_.reset();owned_trio_technical_prepared_.reset();
     owned_trio_technical_grade_prepared_.reset();
     owned_trio_reviewed_prepared_.reset();
     owned_trio_static_shadow_pending_direction_.reset();owned_trio_static_shadow_rebuilt_=false;
+    owned_dynamic_shadow_pending_.reset();
     owned_caster_pending_={};owned_caster_rebuilt_={};
     owned_trio_pending_raster_.reset();owned_trio_resolve_queued_=false;owned_trio_pending_window_ticket_.reset();
     owned_trio_attempted_=owned_trio_queued_=owned_trio_failed_=owned_trio_batch_ready_=false;
@@ -1919,7 +1965,8 @@ bool SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
                     door_color[channel]=std::lerp(door_color[channel],pulse.color[channel],fade);
             }
         }
-        DrawBox(view, state, doors_[door], door_half_size, door_color, "Wood");
+        DrawBox(view,state,doors_[door],door_half_size,door_color,"Wood",
+            owned_dynamic_shadow_layout_&&scene_shadow_active_&&!hard_depth_only);
     }
     struct ActorLighting
     {
@@ -2024,16 +2071,17 @@ bool SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
 }
 
 void SceneRenderer::DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPose& pose,
-    const std::array<float, 3>& half_size, const float* color, const char* semantic) const
+    const std::array<float, 3>& half_size, const float* color, const char* semantic,bool receive_world_shadow) const
 {
     float model[16];
     bx::mtxSRT(model, half_size[0], half_size[1], half_size[2], 0, pose.yaw, 0,
         pose.center[0], pose.center[1], pose.center[2]);
     bgfx::setTransform(model);
     bgfx::setVertexBuffer(0, box_vertices_);
-    BindColor(color, semantic);
+    BindColor(color,semantic);
+    if(receive_world_shadow)BindSceneShadow();
     bgfx::setState(state);
-    bgfx::submit(view, program_);
+    bgfx::submit(view,receive_world_shadow?(owned_trio_cast_active_?trio_shadow_flat_program_:scene_shadow_flat_program_):program_);
 }
 
 bool SceneRenderer::SupportsCharacterFaceLayerPreview() const
@@ -2870,7 +2918,7 @@ std::optional<SceneRenderer::StaticSceneShadowPlan> SceneRenderer::PrepareStatic
     if(!scene_shadow_bounds_||!bgfx::isValid(vertices_)||!bgfx::isValid(scene_shadow_target_.SampledDepth())||
         !std::ranges::any_of(static_color_draws_,[](const auto& b){return !b.background&&!b.blended&&b.casts_scene_shadow&&b.count;}))
         return std::nullopt;
-    const auto& b=*scene_shadow_bounds_;
+    const auto& b=owned_dynamic_shadow_layout_?owned_dynamic_shadow_layout_->Bounds():*scene_shadow_bounds_;
     const bx::Vec3 center{(b[0]+b[3])*.5F,(b[1]+b[4])*.5F,(b[2]+b[5])*.5F};
     const float radius=std::max(.5F,std::hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])*.53F);
     if (!std::isfinite(radius)) return std::nullopt;
@@ -2903,6 +2951,18 @@ void SceneRenderer::QueueStaticSceneShadow(const StaticSceneShadowPlan& plan)
         bgfx::setVertexBuffer(0,vertices_,batch.first,batch.count);
         bgfx::setState(BGFX_STATE_WRITE_Z|BGFX_STATE_DEPTH_TEST_LESS);
         bgfx::submit(scene_shadow_view,scene_shadow_depth_program_);
+    }
+    if(owned_dynamic_shadow_layout_){
+        // Identical model matrix to DrawBox; same composite map and existing
+        // depth shader. No actor geometry or camera input enters this pass.
+        for(const auto& door:doors_){
+            float model[16];bx::mtxSRT(model,door_half_size[0],door_half_size[1],door_half_size[2],0,door.yaw,0,
+                door.center[0],door.center[1],door.center[2]);
+            bgfx::setTransform(model);
+            bgfx::setVertexBuffer(0,box_vertices_);
+            bgfx::setState(BGFX_STATE_WRITE_Z|BGFX_STATE_DEPTH_TEST_LESS);
+            bgfx::submit(scene_shadow_view,scene_shadow_depth_program_);
+        }
     }
     ++static_shadow_builds_;
 }
