@@ -1,0 +1,315 @@
+{
+  "schema": "fate.shino-private-classic-bishoujo-face-eye-look-actual.v1",
+  "scope": "Private fourth style technical look on existing historical VRoid-derived CC0 Shino reference only, no original character or production preset adoption. Actual existing native Vulkan, no rebuild or shader source change.",
+  "existing_binary_source_commit": "3d67f02fc81fb2d0560079e4c12876bac30bff7b",
+  "existing_binary_source_tree": "557dba1a1b559ae597f0184b51c637b573f79adb",
+  "verified_source_receipt_sha256": "7ea2adfb7d45ee20efd67af6adbb00864e887b0c750c8d4e0a92e3cac4fc23c0",
+  "verified_binary_build_phase_sha256": "a2ade7c3bd1b9451db1fe78ab27fea8e5763bba40f6f69d6b5d96a58eb430302",
+  "capture_loader_shader_source_pins": {
+    "native/src/main.cpp": {
+      "git_blob": "7d1647efb55c4743f29a17e4ca86b02ff08bd97a",
+      "sha256": "88aee8071bd3ad4ffa20268947bf30a4dc6042a6c11b615ca20eee5ce23212de"
+    },
+    "native/src/look_capture.cpp": {
+      "git_blob": "d7bbe34f32dec75a204810901d3c7a760f81924f",
+      "sha256": "844261fb8df3e8159f8fb4b38dd1e70d8595d9115a64f4ad0b594f127b594aa5"
+    },
+    "native/src/native_project.cpp": {
+      "git_blob": "88d744016b42870e773d6710af119606d936a196",
+      "sha256": "ee23efbf76b04c06d0de66a2e6cc88ffcef2212356cb160c5b0ddbd5e214d0ae"
+    },
+    "native/src/anime_ramp.cpp": {
+      "git_blob": "d5ade87065e3619ad0f0358ccb1fbf42c68ccab4",
+      "sha256": "62087b443924e4621c3667cd6685a8e7994014482a4d9e153ce834565032bbf9"
+    },
+    "native/shaders/character/fs_character.sc": {
+      "git_blob": "eaf4065c2f8501c47710fd37dcace254f3762b3e",
+      "sha256": "c4118fc3a8cd2c13c6ce5d6c3cd16782e240d3d0c634fd3cc6c4a23408248595"
+    }
+  },
+  "existing_binary_sha256": "c9d3f3e1cc1173e6f3c8a9c429041272507510df0352277c82424d45cb74b6bd",
+  "existing_binary_name": "fate_native_room",
+  "existing_capture_mode": "--capture-head-360",
+  "actual_exit_code": 0,
+  "actual_stdout_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "preparation_source_sha256": "474671a9301d8d346b2a8806b93e83657d0c90ac44778ab062a9f5135dc18a06",
+  "source_preparation_receipt_sha256": "7fc411382e535b9b4414410b681cbfe8d31ba313a892d9a9b609fcde5fc0d2a3",
+  "private_stage_receipt_sha256": "68455bc691bc4f7e750ca5c50e61e1426fd36900bee1e208cf0da18126147967",
+  "original_fixture_inventory_sha256": "10abf7b4d3aa5729b9d221ef3aad9b996d1d066e4f6eb80a1c2e0018d23c78e4",
+  "original_fixture_pre_post_and_isolated_copy_exact_count": 57,
+  "original_fixture_and_inputs_unchanged": true,
+  "source_pins": {
+    "n129-n130-upper-front34.project.json": "a7b96b3499d60cb9f9a651a56144b0328a06d7ea99a70fd794476fc1e9cfdb7a",
+    "fidelity/classic-cel-normal-camera.json": "a0adb9316d4c21aba81da38e289e1cc88968531e5dbb396dc33aaf01cb63af44",
+    "fidelity/n122-defined-overcast.fidelity.json": "18b8f4267f84feb43b6835205a3e56d677d8d00e61923dcb7fc358ca56dc7085",
+    "fidelity/classic-cel-normal-camera.ramp.json": "05e072195d2aa222169f11073986995c8dafb342871ec421b4dfd0e35f019489",
+    "fidelity/n115-graphic-defined.ramp.json": "38c78fc9a2671359d7c9d7f3a7ded6a3d104424cd34a3466ed8473f583a623b6",
+    "n129-selected-upper-front34.recipe.json": "793d58c88d251579081b24e7e5e4e7166a4a7b8e0ef1e0ccb27fbec48f36a027",
+    "n121-hair-art-graphic-defined.material.json": "097fc4bee162cc9c9f33c5f50d788a2dad68d06198cbf0a0129204e4401666e7"
+  },
+  "private_derived_config_sha256": {
+    "fidelity/private-classic-bishoujo-face.ramp.json": "e2d561b27e3315db86cf160352bff9a514962d4f91d72cbe5568606f6d5dd9b5",
+    "fidelity/private-classic-bishoujo-face.json": "fd312236bc620b87d23b99cb0a1f3ac568eaf516fe73dc30e8daf40f387a3c2c",
+    "private-classic-bishoujo-face.project.json": "7457cc63ee8569149e515d494a62da764f0a86f4f6a01810b0556ba54a2ac3f3"
+  },
+  "private_fourth_id": "private-classic-bishoujo-face",
+  "old_default_id_preserved": "bishoujo",
+  "prior_three_config_entries_unchanged": true,
+  "private_profile_contract": {
+    "features": {
+      "outline": true,
+      "eye": true,
+      "hair": false,
+      "face": true
+    },
+    "actual_effective_scene_key_preserved_from_recipe_override": [
+      -0.45,
+      0.83,
+      -0.33
+    ],
+    "actor_key_light": [
+      0.46,
+      0.35,
+      -0.81
+    ],
+    "actor_key_space": "camera",
+    "actor_outline": {
+      "shadow_pixels": 2.8,
+      "lit_pixels": 1.9,
+      "linear_ink": [
+        0.025,
+        0.016,
+        0.046
+      ]
+    },
+    "scene_shadows": {
+      "strength": 0.66,
+      "softness_texels": 1.25,
+      "tint_linear": [
+        0.52,
+        0.66,
+        0.85
+      ],
+      "actor_cast": true
+    },
+    "classic_default_ramp_preserved": true,
+    "classic_skin_nonface_override_preserved": true,
+    "exact_bishoujo_skin_face_and_eye_overrides": true,
+    "existing_bishoujo_face_field_eye_catchlight_material_source_preserved": true,
+    "no_hair_highlight": true,
+    "no_material_texture_mesh_rig_or_recipe_changes": true
+  },
+  "actual_scene_sha256": "db257512c1ed55bc52ed059205ffca58901a0fa20d080dd4bd6a296d6d4b8c9b",
+  "actual_recipe_sha256": "793d58c88d251579081b24e7e5e4e7166a4a7b8e0ef1e0ccb27fbec48f36a027",
+  "actual_character_sha256": "4a7c5f7749188d7f20dcdab8c671cb531f776a68ba00e0e9e464658530dea2c2",
+  "actual_material_sha256": "097fc4bee162cc9c9f33c5f50d788a2dad68d06198cbf0a0129204e4401666e7",
+  "actual_bind_pose": {
+    "animation_advanced": false,
+    "expression": "neutral",
+    "kind": "bind",
+    "matrices_sha256": "2080c89228b9b34fa00848824ef7eaaf722b6f3bfbfb8d7911b6993b53f835c4",
+    "matrix_count": 153,
+    "physics_advanced": false,
+    "sample_seconds": null
+  },
+  "actual_camera_framing": {
+    "azimuth_convention": "0 front, positive world +X, 180 rear; fixed actor front in bind pose",
+    "camera_target": [
+      0.00030913250520825386,
+      1.5215352773666382,
+      0.007130912039428949
+    ],
+    "crop": "none",
+    "eye_offset_y_m": 0.017999999225139618,
+    "faces_negative_z": true,
+    "far_m": 120.0,
+    "horizontal_radius_m": 0.550000011920929,
+    "near_m": 0.05000000074505806,
+    "resolution": [
+      640,
+      480
+    ],
+    "target_offset_y_m": 0.10499999672174454,
+    "vertical_fov_degrees": 55.0
+  },
+  "actual_current_capture_receipt_sha256": "24fca62211d19e23b19119035220fbd8e8928c877f7b61ca069e5cc97d036b99",
+  "actual_previous_capture_receipt_sha256": "3b6265542b23a7fc3f6ea17febc423149b408aed8c6811d48777c1110d7724a6",
+  "actual_total_images": 32,
+  "previous_24_full_metadata_rows_exact": true,
+  "previous_24_png_sha_exact": true,
+  "previous_24_linear_rgba_sha_exact": true,
+  "previous_24_canonical_rows_sha256_both": "48cdef4c68b5e1f7691bef0b30382dfe7d3fc72be4fe3568e0e89abd53c45b06",
+  "capture_top_level_metadata_exact_to_previous": true,
+  "all_current_32_png_hashes_verified": true,
+  "new8_camera_pose_scene_actor_key_equal_classic": true,
+  "new8": [
+    {
+      "azimuth_degrees": 0,
+      "file": "look-4-head-0.png",
+      "png_sha256": "e572ea5257f9fa6902a5fdc2708528cdc89bd96a128202a75bb00b65287a89d3",
+      "linear_rgba_sha256": "004612c8a7d8b483dec3e576eaedd0388b700b390973d39527ed2ee450f98e8e",
+      "classic_comparison_png_sha256": "70414f72d864c605c6e27265b34301e809b10e64db29edf0df36dd7ef5a81472",
+      "classic_rgb_changed_pixels": 11774,
+      "classic_changed_rgb_bbox_xyxy": [
+        251,
+        205,
+        390,
+        377
+      ],
+      "bishoujo_rgb_changed_pixels": 290707,
+      "camera_eye": [
+        0.00030913250520825386,
+        1.5395352840423584,
+        -0.5428690910339355
+      ]
+    },
+    {
+      "azimuth_degrees": 45,
+      "file": "look-4-head-45.png",
+      "png_sha256": "06088b7b6577588176a6c65363939dea744419344a5698591f4403423e9236d9",
+      "linear_rgba_sha256": "56e1424987da7eaed65d9d18b1ccf824f9b2dcc9e1a4beb667f33610c3560c13",
+      "classic_comparison_png_sha256": "d90828fded176aa9b6fc7eeb8e718c39da1ddf4976e2dbe6643fde12c07d6404",
+      "classic_rgb_changed_pixels": 8609,
+      "classic_changed_rgb_bbox_xyxy": [
+        236,
+        201,
+        383,
+        369
+      ],
+      "bishoujo_rgb_changed_pixels": 278253,
+      "camera_eye": [
+        0.3892178535461426,
+        1.5395352840423584,
+        -0.381777822971344
+      ]
+    },
+    {
+      "azimuth_degrees": 90,
+      "file": "look-4-head-90.png",
+      "png_sha256": "48bb35c5376074dddea364c7270f2e6f58dc68ef22db27b4bc8da0456c95067f",
+      "linear_rgba_sha256": "742d8a5f4d84d8239d05ed9dfe2a7f84a85764a86e5540314bed0ad0eef40a89",
+      "classic_comparison_png_sha256": "d5b06b3efbbebedf533bb5124a140e242feeb34fe33b9e5e16dcb11fb96674e7",
+      "classic_rgb_changed_pixels": 2253,
+      "classic_changed_rgb_bbox_xyxy": [
+        224,
+        205,
+        310,
+        354
+      ],
+      "bishoujo_rgb_changed_pixels": 251717,
+      "camera_eye": [
+        0.5503091216087341,
+        1.5395352840423584,
+        0.007130912039428949
+      ]
+    },
+    {
+      "azimuth_degrees": 135,
+      "file": "look-4-head-135.png",
+      "png_sha256": "69b199b6bef470e648b38408df7447e52d1b0739adf54b9ed1e7d03078ceeac9",
+      "linear_rgba_sha256": "7abcc45f734294d3ed026b39fd803705a6d57f1938cd7135a45e5b9217828d31",
+      "classic_comparison_png_sha256": "431139ec7e0ee3185814a57ed45de57a740145a22d5b6930544be8effda685a7",
+      "classic_rgb_changed_pixels": 9,
+      "classic_changed_rgb_bbox_xyxy": [
+        244,
+        303,
+        244,
+        311
+      ],
+      "bishoujo_rgb_changed_pixels": 281633,
+      "camera_eye": [
+        0.3892178535461426,
+        1.5395352840423584,
+        0.3960396349430084
+      ]
+    },
+    {
+      "azimuth_degrees": 180,
+      "file": "look-4-head-180.png",
+      "png_sha256": "06b33337f3d7c4c7b41e599d5a76e8e1ff6c161951d48bc8130b3ea1d1902058",
+      "linear_rgba_sha256": "5bbef9ca629b76eff5fda59c55d9f6a854d20e04b98077ae26f05e5ae0be2a8c",
+      "classic_comparison_png_sha256": "06b33337f3d7c4c7b41e599d5a76e8e1ff6c161951d48bc8130b3ea1d1902058",
+      "classic_rgb_changed_pixels": 0,
+      "classic_changed_rgb_bbox_xyxy": null,
+      "bishoujo_rgb_changed_pixels": 302008,
+      "camera_eye": [
+        0.00030913250520825386,
+        1.5395352840423584,
+        0.5571309328079224
+      ]
+    },
+    {
+      "azimuth_degrees": -135,
+      "file": "look-4-head--135.png",
+      "png_sha256": "0b28af9c4a3d5310a2d3788ed210f3697146bfc2a0b03004b2990ded346e80d3",
+      "linear_rgba_sha256": "d9f8b0e0bfe9136d21696c98954ff4a01ca5b5f9d03ad37aa867d8df58051d9a",
+      "classic_comparison_png_sha256": "0b28af9c4a3d5310a2d3788ed210f3697146bfc2a0b03004b2990ded346e80d3",
+      "classic_rgb_changed_pixels": 0,
+      "classic_changed_rgb_bbox_xyxy": null,
+      "bishoujo_rgb_changed_pixels": 285599,
+      "camera_eye": [
+        -0.38859960436820984,
+        1.5395352840423584,
+        0.3960396349430084
+      ]
+    },
+    {
+      "azimuth_degrees": -90,
+      "file": "look-4-head--90.png",
+      "png_sha256": "bcb2655497718fa437935e0b2b014f6cb2e4a0fc21ed3efe8c9db378232af3d2",
+      "linear_rgba_sha256": "4f11e32f577e32002937a015192cc0722b19271a2ccfe42f7309d05969216d77",
+      "classic_comparison_png_sha256": "ff633a82c83eb396ac0da4568844f9cb15943a0e3927059ed4bf9efd40421b19",
+      "classic_rgb_changed_pixels": 1693,
+      "classic_changed_rgb_bbox_xyxy": [
+        332,
+        255,
+        415,
+        354
+      ],
+      "bishoujo_rgb_changed_pixels": 258312,
+      "camera_eye": [
+        -0.5496909022331238,
+        1.5395352840423584,
+        0.007130912039428949
+      ]
+    },
+    {
+      "azimuth_degrees": -45,
+      "file": "look-4-head--45.png",
+      "png_sha256": "9d39f8d3f5ae2468d73d53aad593aa0867e768e6fd26a06338abb86a2c7a836d",
+      "linear_rgba_sha256": "4e88f316ec13b8015e6b145aef157838ebd0ab39cf7c638de25ea609cd85604c",
+      "classic_comparison_png_sha256": "a02b38915fa10c46e904b6ec44b1574daec993c9b6fbfb5faf1d9df385588d01",
+      "classic_rgb_changed_pixels": 8062,
+      "classic_changed_rgb_bbox_xyxy": [
+        244,
+        232,
+        403,
+        369
+      ],
+      "bishoujo_rgb_changed_pixels": 283684,
+      "camera_eye": [
+        -0.38859960436820984,
+        1.5395352840423584,
+        -0.381777822971344
+      ]
+    }
+  ],
+  "actual_renderer": "Vulkan offscreen",
+  "actual_viewport_samples_all": 1,
+  "mood_selection_changed": false,
+  "night_or_2x_verified": false,
+  "visual_comparison_sheet_sha256": {
+    "focused_fullres_3x3": "5aaad8e0c9a79c95cd5f2bf167016e2063e58a66a43a711e2f6aab89e23256b0",
+    "all4_compact_rear_inclusive": "6d5dadef77ee260dd21412d92ff0e088dda952ad01b51182a1a64c2864aac48a"
+  },
+  "visual_observations": [
+    "Actual matched Classic vs private hybrid front and quarter: abrupt dark lower-cheek patch reduced, warm and more delicate face/eye appearance. At profile a sharp tinted cheek shadow and fringe edge remain; glint change is subtle. Changed RGB bounding boxes are consistent with facial/eye regions, not an independent renderer owner mask or separate SDF-only effect proof.",
+    "Hair, clothing, street and graphic Classic outline look retained; headspace highlight absent (hair feature off), hair remains comparatively flat. Rear 180 and -135 output exactly equal Classic; nine changed pixels at 135 correspond to a visible facial sliver.",
+    "This combination is a useful technical look direction for the stated style preference, not proof of original Fate artwork, professional character quality, official fourth preset, mood/night or physical animation acceptance."
+  ],
+  "artist_acceptance": false,
+  "official_preset_created": false,
+  "production_asset_adoption": false,
+  "original_fate_character_modified": false,
+  "native_game_animation_physics_acceptance": false
+}
