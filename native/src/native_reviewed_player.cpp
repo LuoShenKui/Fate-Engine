@@ -163,7 +163,7 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
   NativeWindowHandles handles;int width{},height{};
   Need(GetNativeWindowHandles(host.window,handles)&&SDL_GetWindowSizeInPixels(host.window,&width,&height)&&SizeOkay(width,height),"Reviewed Player drawable outside supported bounds");
   bgfx::Init init;init.type=bgfx::RendererType::Vulkan;
-  init.platformData.type=handles.handle_type;init.platformData.nwh=handles.native_window;init.platformData.ndt=handles.native_display;
+  init.platformData.type=handles.handle_type;
   init.swapChain.nwh=handles.native_window;init.swapChain.ndt=handles.native_display;
   init.swapChain.width=static_cast<unsigned>(width);init.swapChain.height=static_cast<unsigned>(height);
   init.swapChain.flags=NativeWindowSwapChainFlags(NativeWindowPresentation::LinearScene);
