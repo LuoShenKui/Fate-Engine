@@ -28,6 +28,11 @@ std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSessi
 {
     return OpenImpl(std::move(owner),false,false,error);
 }
+std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::OpenBoundedDoorless(
+    std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error)
+{
+    return OpenImpl(std::move(owner),false,false,error,true);
+}
 std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::OpenBasicDoor(
     std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error)
 {
@@ -39,13 +44,17 @@ std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSessi
     return OpenImpl(std::move(owner),true,true,error);
 }
 std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::OpenImpl(
-    std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,bool interactive,std::string& error)
+    std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,bool interactive,std::string& error,bool bounded)
 {
     if(!owner){error="Verified CPU session requires an actual reviewed physical scene owner.";return {};}
+    using Profile=NativeVerifiedPhysicalScene::OwnerProfile;
+    if(owner->Profile()!=(bounded?Profile::BoundedCpu:Profile::ReviewedTrio)){
+        error="Verified physical CPU session owner profile mismatch.";return {};
+    }
     const auto& project=*owner->project_;
-    if(!project.character_binds_player||!project.player_spawn||project.additional_actors.size()!=2||
+    if(!project.character_binds_player||!project.player_spawn||(bounded?project.additional_actors.size()>3:project.additional_actors.size()!=2)||
         (!basic_door&&!project.bricks.empty())){
-        error="Verified CPU session requires the reviewed doorless player-plus-two-routes profile.";return {};
+        error=bounded?"Verified bounded CPU session requires doorless player and zero to three routes.":"Verified CPU session requires the reviewed doorless player-plus-two-routes profile.";return {};
     }
     if(basic_door&&(project.bricks.empty()||project.bricks.size()>64U||
         !std::ranges::all_of(project.bricks,[](const auto& brick){
@@ -63,7 +72,10 @@ std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSessi
     try{
         auto q=std::make_unique<Impl>(std::move(owner),project);
         if(!q->mesh.Bake(project.geometry.CollisionPositions(),project.geometry.CollisionTriangles())||
-            !q->physics.ConfigureNavigatorCapacity(project.additional_actors.size())||
+            // Capacity is a reservation, not actor creation. Keep the
+            // bounded policy on the multi-capsule collision route even for
+            // zero/one peer; only actual signed rows are added below.
+            !q->physics.ConfigureNavigatorCapacity(bounded?std::max(std::size_t(2),project.additional_actors.size()):project.additional_actors.size())||
             !q->physics.AddPlayer(project.geometry,*project.player_spawn)||
             !q->physics.ConfigurePlayerMoveSpeed(project.player_move_speed_mps)){
             error="Verified CPU session actual signed scene/player initialization failed.";return {};

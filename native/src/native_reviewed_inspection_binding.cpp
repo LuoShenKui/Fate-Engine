@@ -20,6 +20,8 @@ std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(c
         (!dynamic&&scene.player_door)||!scene.tick||!scene.verified_owner||scene.technical_owner||!scene.actors||!scene.world||
         scene.actors->tick!=scene.tick||!scene.actors->owners)return fail("Requires complete verified scene, not a technical or actor-only source.");
     const auto& source=*scene.verified_owner;
+    if(source.Profile()!=NativeVerifiedPhysicalScene::OwnerProfile::ReviewedTrio)
+        return fail("Bounded CPU-only owner is not a reviewed trio renderer source.");
     const auto& p=*source.project_;const auto& a=*scene.actors;const auto& seal=*a.owners;const auto& w=*scene.world;
     if(!Digest(source.ReviewedProjectSha256())||p.additional_actors.size()!=2||!p.character_binds_player||
         !p.SelectedFidelity()||seal.actors.size()!=3||a.actors.size()!=3||seal.scene_runtime_sha256!=p.scene_runtime_sha256||

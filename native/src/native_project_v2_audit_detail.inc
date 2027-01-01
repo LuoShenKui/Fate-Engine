@@ -147,7 +147,7 @@ void V2PhysicalActor(const json& j,bool primary)
     }
     if(j.contains("original_iris_palette"))V2Keys(j.at("original_iris_palette"),{"hue","weight"});
 }
-void V2PhysicalSchema(const json& j)
+void V2PhysicalSchema(const json& j,bool bounded=false)
 {
     V2Keys(j,{"version","profile","recipe","brick_lockfile","asset_manifest","fidelity","character","additional_actors","dependency_sha256"});
     V2Need(j.at("version").is_number_integer()&&j.at("version")==2,"Unsupported Project v2 profile");
@@ -158,7 +158,7 @@ void V2PhysicalSchema(const json& j)
     for(const auto& ref:f.at("presets"))V2Link(ref);
     V2PhysicalActor(j.at("character"),true);
     const auto& a=j.at("additional_actors");
-    V2Need(a.is_array()&&a.size()==2,"V2 physical requires exactly two routed peers");
+    V2Need(a.is_array()&&(bounded?a.size()<=3:a.size()==2),bounded?"V2 bounded physical CPU requires zero to three routed peers":"V2 physical requires exactly two routed peers");
     std::set<std::string> ids{"primary"};
     std::set<std::array<float,3>> starts{V2Vector(j.at("character").at("placement").at("world_spawn_meters"))},goals;
     for(const auto& e:a){
@@ -220,7 +220,10 @@ void V2PhysicalFidelity(const json& j)
 }
 json V2PhysicalReceipt(const NativeProject& p,const json& doc,std::string_view reviewed_sha)
 {
-    V2Need(p.character&&p.character_binds_player&&p.player_spawn&&p.additional_actors.size()==2&&p.SelectedFidelity(),
+    const bool bounded=doc.at("profile")=="humanoid-routed-physical-cpu-bounded";
+    V2Need(p.character&&p.character_binds_player&&p.player_spawn&&p.SelectedFidelity()&&
+        (bounded?(p.additional_actors.size()<=3&&p.bricks.empty()):p.additional_actors.size()==2)&&
+        p.additional_actors.size()==doc.at("additional_actors").size(),
         "V2 physical decoded owner/Fidelity inventory mismatch");
     json rows=json::object(),fidelity=json::array(),statics=json::array(),bricks=json::array();
     const auto record=[&](const std::string& id,const NativeActorBinding& b,const json& j,bool primary,std::string_view sole){
@@ -283,7 +286,7 @@ json V2PhysicalReceipt(const NativeProject& p,const json& doc,std::string_view r
     V2Need(*p.player_spawn==V2Vector(doc.at("character").at("placement").at("world_spawn_meters")),"V2 physical decoded world spawn mismatch");
     const auto spawn_height=nav.WalkableHeightAtXZ(*p.player_spawn,.3F);
     V2Need(spawn_height.has_value(),"V2 physical player spawn has no audited walkable height");
-    for(std::size_t i=0;i<2;++i){
+    for(std::size_t i=0;i<p.additional_actors.size();++i){
         const auto& a=p.additional_actors[i];const auto& e=doc.at("additional_actors").at(i);
         V2Need(a.id==e.at("id").get<std::string>(),"V2 physical decoded stable actor identity mismatch");
         record(a.id,a.binding,e.at("character"),false,a.support_sole_material);
@@ -312,9 +315,10 @@ json V2PhysicalReceipt(const NativeProject& p,const json& doc,std::string_view r
     if(active.runtime_supersample)blockers.push_back("selected Fidelity runtime_supersample not admitted by current owned physical viewport");
     if(active.viewport_samples!=1)blockers.push_back("selected Fidelity viewport_samples not admitted by current owned physical viewport");
     if(shadow&&shadow->actor_cast)blockers.push_back("selected Fidelity actor_cast not admitted by current owned physical viewport");
+    if(bounded)blockers.push_back("bounded physical CPU-only owner has no reviewed renderer admission");
     const bool unsupported=!blockers.empty();
     blockers.push_back("whole signed scene/Fidelity physical rendering not executed in this audit");
-    return {{"kind","fate.project.v2.read_only_audit"},{"profile","humanoid-routed-physical"},{"project_sha256",std::string(reviewed_sha)},
+    return {{"kind","fate.project.v2.read_only_audit"},{"profile",bounded?"humanoid-routed-physical-cpu-bounded":"humanoid-routed-physical"},{"project_sha256",std::string(reviewed_sha)},
         {"actors",rows},{"scene_sha256",p.scene_runtime_sha256},{"recipe_sha256",p.recipe_sha256},
         {"geometry_counts",{{"render_vertices",p.geometry.positions.size()/3},{"render_triangles",p.geometry.triangles.size()/3},
             {"collision_vertices",p.geometry.CollisionPositions().size()/3},{"collision_triangles",p.geometry.CollisionTriangles().size()/3},
@@ -324,13 +328,14 @@ json V2PhysicalReceipt(const NativeProject& p,const json& doc,std::string_view r
         {"jolt_executed",false},{"render_executed",false},{"production_admitted",false},
         {"render_capability_status",unsupported?"blocked_unsupported":"not_executed"},{"render_blockers",blockers}};
 }
-enum class V2AuditProfile { HumanoidRouted, AuthoredPrecisionSceneClip, HumanoidRoutedPhysical, GenericRigCreatorPreview };
+enum class V2AuditProfile { HumanoidRouted, AuthoredPrecisionSceneClip, HumanoidRoutedPhysical, HumanoidRoutedPhysicalCpuBounded, GenericRigCreatorPreview };
 V2AuditProfile V2Schema(const json& j)
 {
     // Distinct capability profile; neither legacy v1 nor existing dry-routed
     // actor layout can implicitly select the authored precision sampler.
     if(j.at("profile")=="humanoid-routed"){V2HumanoidSchema(j);return V2AuditProfile::HumanoidRouted;}
     if(j.at("profile")=="humanoid-routed-physical"){V2PhysicalSchema(j);return V2AuditProfile::HumanoidRoutedPhysical;}
+    if(j.at("profile")=="humanoid-routed-physical-cpu-bounded"){V2PhysicalSchema(j,true);return V2AuditProfile::HumanoidRoutedPhysicalCpuBounded;}
     const bool generic=j.at("profile")=="generic-rig-creator-preview";
     V2Need(generic||j.at("profile")=="authored-precision-scene-clip","Unsupported Project v2 profile");
     V2Keys(j,{"version","profile","recipe","brick_lockfile","asset_manifest","character","dependency_sha256"});

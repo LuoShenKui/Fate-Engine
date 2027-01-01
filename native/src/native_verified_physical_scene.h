@@ -16,6 +16,8 @@ struct NativeFidelityProfile;
 class NativeVerifiedPhysicalScene final
 {
 public:
+    enum class OwnerProfile { ReviewedTrio, BoundedCpu };
+    OwnerProfile Profile()const noexcept{return owner_profile_;}
     ~NativeVerifiedPhysicalScene();
     NativeVerifiedPhysicalScene(const NativeVerifiedPhysicalScene&)=delete;
     NativeVerifiedPhysicalScene& operator=(const NativeVerifiedPhysicalScene&)=delete;
@@ -46,13 +48,20 @@ private:
     friend class NativeActorCpuScheduler;
     friend std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedPhysicalSceneV2(
         const char*,std::string_view,std::string&);
-    NativeVerifiedPhysicalScene(NativeProject&&,std::string,std::string);
+    friend std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedBoundedPhysicalSceneV2(
+        const char*,std::string_view,std::string&);
+    NativeVerifiedPhysicalScene(NativeProject&&,std::string,std::string,OwnerProfile);
     const std::unique_ptr<const NativeProject> project_;
     const std::string reviewed_sha_,audit_receipt_;
+    const OwnerProfile owner_profile_;
 };
 
 // Only linked when the existing default-OFF V2 audit option is enabled.
 // Source is reviewed externally by its exact SHA. Later changes cannot alter
 // the already retained scene; fresh open must reverify all bytes.
 std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedPhysicalSceneV2(
+    const char* path,std::string_view reviewed_project_sha256,std::string& error);
+
+// Explicit distinct reviewed doorless CPU profile, never a renderer owner.
+std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedBoundedPhysicalSceneV2(
     const char* path,std::string_view reviewed_project_sha256,std::string& error);

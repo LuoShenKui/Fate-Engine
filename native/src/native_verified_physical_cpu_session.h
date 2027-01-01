@@ -10,6 +10,8 @@ class NativeVerifiedPhysicalCpuSession final
 public:
     static std::unique_ptr<NativeVerifiedPhysicalCpuSession> Open(
         std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error);
+    static std::unique_ptr<NativeVerifiedPhysicalCpuSession> OpenBoundedDoorless(
+        std::shared_ptr<const NativeVerifiedPhysicalScene> owner,std::string& error);
     // Separate opt-in for reviewed basic Door 0.1.1 initial locked/unlocked
     // state and closed collider only. No use/toggle, Trigger or action links.
     static std::unique_ptr<NativeVerifiedPhysicalCpuSession> OpenBasicDoor(
@@ -48,7 +50,7 @@ public:
     std::shared_ptr<const NativeActorCpuFrameCoordinator::PresentationSnapshot> LastCompleteSnapshot() const;
 private:
     static std::unique_ptr<NativeVerifiedPhysicalCpuSession> OpenImpl(
-        std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,bool interactive,std::string& error);
+        std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,bool interactive,std::string& error,bool bounded=false);
     struct Impl;
     explicit NativeVerifiedPhysicalCpuSession(std::unique_ptr<Impl>);
     const std::unique_ptr<Impl> impl_;

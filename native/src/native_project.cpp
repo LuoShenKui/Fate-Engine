@@ -2572,12 +2572,13 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         const auto project_path = std::filesystem::absolute(std::filesystem::u8path(input));
         const auto project_bytes = proposed_project ? *proposed_project : ReadSource(project_path,gate);
         const auto project = ParseSource(project_bytes, project_path);
-        bool precision_v2=false,physical_v2=false;
+        bool precision_v2=false,physical_v2=false,bounded_physical_v2=false;
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
         if(audit_v2){
             const auto profile=V2Schema(project);
             precision_v2=profile==V2AuditProfile::AuthoredPrecisionSceneClip||profile==V2AuditProfile::GenericRigCreatorPreview;
-            physical_v2=profile==V2AuditProfile::HumanoidRoutedPhysical;
+            bounded_physical_v2=profile==V2AuditProfile::HumanoidRoutedPhysicalCpuBounded;
+            physical_v2=profile==V2AuditProfile::HumanoidRoutedPhysical||bounded_physical_v2;
         }else
 #endif
         RequireVersionOne(project, "Fate Project");
@@ -2586,7 +2587,8 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         const auto recipe = ParseRecipeWithDoorAudioGuard(recipe_bytes, recipe_path);
         RequireVersionOne(recipe, "Recipe");
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
-        if(physical_v2)V2PhysicalRecipe(recipe,project);
+        if(physical_v2){V2PhysicalRecipe(recipe,project);
+            if(bounded_physical_v2)V2Need(recipe.at("steps").empty(),"V2 bounded physical CPU profile requires doorless Recipe");}
         else if(precision_v2){
             V2Keys(recipe,{"version","id","steps"},{"name"});
             V2Need(recipe.at("steps").is_array()&&recipe.at("steps").empty(),"V2 precision requires an empty standalone scene Recipe");
@@ -2968,7 +2970,7 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
         if (project.contains("additional_actors"))
         {
             const auto& actors=project.at("additional_actors");
-            if(!result.character||!actors.is_array()||actors.empty()||(audit_v2?actors.size()!=2:actors.size()>1))
+            if(!result.character||!actors.is_array()||(bounded_physical_v2?actors.size()>3:(actors.empty()||(audit_v2?actors.size()!=2:actors.size()>1))))
                 throw std::runtime_error(audit_v2?"V2 additional actors require two scene instances.":"Additional actors require a primary character and one supported scene instance.");
             for(const auto& entry:actors)
             {
@@ -3132,6 +3134,7 @@ std::optional<ReviewedV2Decode> DecodeReviewedV2(const char* input,std::string_v
     auto doc=V2Strict(project_bytes);const auto profile=V2Schema(doc);
     if(required)V2Need(profile==*required,*required==V2AuditProfile::HumanoidRoutedPhysical?
         "Verified physical scene owner requires humanoid-routed-physical profile":
+        *required==V2AuditProfile::HumanoidRoutedPhysicalCpuBounded?"Verified bounded CPU owner requires humanoid-routed-physical-cpu-bounded profile":
         "Verified generic creator owner requires generic-rig-creator-preview profile");
     V2Closure gate(file.parent_path(),file,doc.at("dependency_sha256"));
     auto project=LoadNativeProjectImpl(input,error,nullptr,&gate,false,&project_bytes,nullptr,true);
@@ -3205,9 +3208,9 @@ json ReviewedPhysicalReceipt(const ReviewedV2Decode& decoded,std::string_view re
 }
 }
 NativeVerifiedPhysicalScene::NativeVerifiedPhysicalScene(NativeProject&& project,std::string reviewed_sha,
-    std::string receipt)
+    std::string receipt,OwnerProfile profile)
     :project_(std::make_unique<const NativeProject>(std::move(project))),
-     reviewed_sha_(std::move(reviewed_sha)),audit_receipt_(std::move(receipt)){}
+     reviewed_sha_(std::move(reviewed_sha)),audit_receipt_(std::move(receipt)),owner_profile_(profile){}
 NativeVerifiedPhysicalScene::~NativeVerifiedPhysicalScene()=default;
 const SceneGeometry& NativeVerifiedPhysicalScene::Geometry() const noexcept{return project_->geometry;}
 std::optional<NativeVerifiedPhysicalScene::StaticCasterRangeWitness>
@@ -3238,7 +3241,19 @@ std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedPhysicalSceneV2(c
         if(!decoded)return {};
         auto receipt=ReviewedPhysicalReceipt(*decoded,reviewed_sha).dump();
         auto owner=std::shared_ptr<const NativeVerifiedPhysicalScene>(new NativeVerifiedPhysicalScene(
-            std::move(decoded->project),std::string(reviewed_sha),std::move(receipt)));
+            std::move(decoded->project),std::string(reviewed_sha),std::move(receipt),NativeVerifiedPhysicalScene::OwnerProfile::ReviewedTrio));
+        error.clear();return owner;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedBoundedPhysicalSceneV2(const char* input,
+    std::string_view reviewed_sha,std::string& error)
+{
+    try{
+        auto decoded=DecodeReviewedV2(input,reviewed_sha,error,V2AuditProfile::HumanoidRoutedPhysicalCpuBounded);
+        if(!decoded)return {};
+        auto receipt=ReviewedPhysicalReceipt(*decoded,reviewed_sha).dump();
+        auto owner=std::shared_ptr<const NativeVerifiedPhysicalScene>(new NativeVerifiedPhysicalScene(
+            std::move(decoded->project),std::string(reviewed_sha),std::move(receipt),NativeVerifiedPhysicalScene::OwnerProfile::BoundedCpu));
         error.clear();return owner;
     }catch(const std::exception& e){error=e.what();return {};}
 }
@@ -3311,7 +3326,7 @@ std::optional<std::string> AuditNativeProjectV2(const char* input,std::string_vi
         if(!decoded)return std::nullopt;
         const auto* result=&decoded->project;
         const auto& doc=decoded->doc;const auto profile=decoded->profile;
-        if(profile==V2AuditProfile::HumanoidRoutedPhysical){
+        if(profile==V2AuditProfile::HumanoidRoutedPhysical||profile==V2AuditProfile::HumanoidRoutedPhysicalCpuBounded){
             auto receipt=ReviewedPhysicalReceipt(*decoded,reviewed_sha);
             error.clear();return receipt.dump();
         }

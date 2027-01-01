@@ -85,7 +85,7 @@ def stage_basic_door(repo,root,original,original_recipe,doc,project,interactive=
     dump(project,variant)
     return recipe,lock,raw_recipe,raw_lock,door,variant
 
-def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False,nearest_door=False):
+def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False,nearest_door=False,bounded_cpu=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -122,6 +122,56 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
             for i,start in (("beta",[-8,-.1,-1.4]),("alpha",[-4,-.1,1.4]))]
         doc["dependency_sha256"]={name.as_posix():digest for name,digest in collector.inputs.items() if name!=entry}
         project=root/"physical-v2.audit.json";dump(project,doc);reviewed=sha(project);baseline=inventory(root)
+        if bounded_cpu:
+            # Same private original byte closure, explicit new profile and
+            # separately reviewed exact descriptor for each actual count.
+            # No in-memory Project mutation or fake actors.
+            old_trio=copy.deepcopy(doc)
+            bounded=copy.deepcopy(doc);bounded["profile"]="humanoid-routed-physical-cpu-bounded"
+            alpha=next(e for e in doc["additional_actors"] if e["id"]=="alpha")
+            beta=next(e for e in doc["additional_actors"] if e["id"]=="beta")
+            gamma={"id":"gamma","support_sole_material":"Fate_BaseBody_Neutral","character":character(False,[7,-.1,-1.4])}
+            gamma["character"]["placement"]["goal_meters"]=[7,-.1,1.2]
+            def run_bound(descriptor,mode,expected=None):
+                dump(project,descriptor);review=sha(project);before=inventory(root)
+                result=subprocess.run([str(exe),str(project),expected or review,mode],capture_output=True,text=True,timeout=90)
+                print(result.stdout,end="");print(result.stderr,end="",file=sys.stderr)
+                assert result.returncode==0 and inventory(root)==before,(result.returncode,result.stderr,mode)
+            run_bound(old_trio,"--old-trio")
+            for n,peers in ((1,[]),(2,[alpha]),(3,[beta,alpha]),(4,[gamma,beta,alpha])):
+                bounded["additional_actors"]=peers
+                run_bound(bounded,str(n))
+            for bad,mode in (
+                ([gamma,beta,alpha,{**copy.deepcopy(alpha),"id":"extra"}],"--reject-count"),
+                ([alpha,copy.deepcopy(alpha)],"--reject-id"),
+                ([{**copy.deepcopy(alpha),"id":"primary"}],"--reject-id"),
+                ([alpha,{**copy.deepcopy(alpha),"id":"different"}],"--reject-placement"),
+            ):
+                trial=copy.deepcopy(bounded);trial["additional_actors"]=bad
+                run_bound(trial,mode)
+            trial=copy.deepcopy(old_trio);trial["additional_actors"]=[]
+            run_bound(trial,"--reject-old-cardinality")
+            # Wrong source SHA and unconsumed reviewed closure member.
+            run_bound(bounded,"--reject-sha","0"*64)
+            recipe_path=root/original["recipe"];recipe_raw=recipe_path.read_bytes()
+            try:
+                recipe_path.write_bytes(recipe_raw+b" ")
+                run_bound(bounded,"--reject-dependency")
+            finally:recipe_path.write_bytes(recipe_raw)
+            extra=root/"unconsumed.dat";extra.write_bytes(b"unconsumed")
+            trial=copy.deepcopy(bounded);trial["dependency_sha256"]["unconsumed.dat"]=sha(extra)
+            run_bound(trial,"--reject-unconsumed");extra.unlink()
+            # Actual distinct signed route start overlaps player capsule;
+            # decoder may audit walkability, actual Jolt admission must refuse.
+            trial=copy.deepcopy(bounded);trial["additional_actors"]=[copy.deepcopy(alpha)]
+            trial["additional_actors"][0]["character"]["placement"]["start_meters"]=[2.7,-.1,0]
+            run_bound(trial,"--reject-overlap")
+            # Existing physical basic Door source is not new doorless profile.
+            recipe,lock,raw_recipe,raw_lock,door,variant=stage_basic_door(repo,root,original,original_recipe,bounded,project,False)
+            try:run_bound(variant,"--reject-door")
+            finally:recipe.write_bytes(raw_recipe);lock.write_bytes(raw_lock);door.unlink();(root/"door").rmdir()
+            assert inventory(source.parent)==original_inventory
+            return
         player_host=player_window or player_headless
         player_env=None
         if player_headless:
@@ -386,6 +436,7 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
 if __name__=="__main__":
     argv=sys.argv[1:]
     basic_door=argv[-1:]==["--basic-door-session"]
+    bounded_cpu=argv[-1:]==["--bounded-physical-session"]
     nearest_door=argv[-1:]==["--nearest-door-session"]
     package_causal=argv[-1:]==["--reviewed-package-causal"]
     player_package=package_causal or argv[-1:]==["--reviewed-package"]
@@ -399,6 +450,6 @@ if __name__=="__main__":
     player_window=argv[-1:] in (["--player-window"],["--interactive-player-window"])
     interactive_viewport=argv[-1:]==["--interactive-door-viewport"]
     interactive=nearest_door or player_package or player_causal or player_mask or interactive_viewport or argv[-1:] in (["--interactive-door-session"],["--interactive-player-window"],["--interactive-player-headless"],["--interactive-player-headless-2x"],["--interactive-player-headless-2x-static"],["--interactive-player-headless-2x-cast"],["--interactive-player-exact-classic"])
-    session_only=interactive or basic_door or player_window or player_headless or argv[-1:]==["--session-only"]
+    session_only=bounded_cpu or interactive or basic_door or player_window or player_headless or argv[-1:]==["--session-only"]
     if session_only:argv=argv[:-1]
-    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal,nearest_door=nearest_door)
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal,nearest_door=nearest_door,bounded_cpu=bounded_cpu)
