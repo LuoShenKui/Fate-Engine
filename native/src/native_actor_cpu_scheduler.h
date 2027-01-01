@@ -12,8 +12,8 @@
 class NativeActorCpuScheduler
 {
 public:
-    enum class DoorIntent { Interact, SetLocked, SetUnlocked };
-    enum class DoorOutcome { RustReply, BlockedByActor, OutOfRange, RequiresClosed, AlreadyInState };
+    using DoorIntent=NativeInteractiveDoorTickOutcome::Intent;
+    using DoorOutcome=NativeInteractiveDoorTickOutcome::Outcome;
     struct PlayerDoorOutcome {
         std::uint64_t sequence{};
         std::string id;

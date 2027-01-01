@@ -1,6 +1,7 @@
 #pragma once
 #include "native_actor_physical_presentation.h"
 #include "scene_geometry.h"
+#include <optional>
 
 // Explicit bounded Door/Trigger world table from the actual Rust kernel.
 // Recipe index is the stable in-epoch identity for legacy anonymous Doors;
@@ -28,6 +29,22 @@ struct NativeDoorTriggerWorldTable
     std::vector<Door> doors;
     std::vector<Trigger> triggers; // both ordered as actual Recipe
     bool operator==(const NativeDoorTriggerWorldTable&)const=default;
+};
+
+// Optional current-tick authoritative B3 evidence. Only the scheduler
+// attaches this to its immutable complete scene. Never a render-dispatch event.
+struct NativeInteractiveDoorTickOutcome
+{
+    enum class Intent { Interact, SetLocked, SetUnlocked };
+    enum class Outcome { RustReply, BlockedByActor, OutOfRange, RequiresClosed, AlreadyInState };
+    std::uint64_t tick{},sequence{};
+    std::string id;
+    std::size_t door{};
+    Intent intent{};
+    Outcome outcome{};
+    float distance_m{};
+    // Canonical exact actual Rust reply JSON, absent for host-only results.
+    std::optional<std::string> rust_reply_json;
 };
 
 class NativeActorCpuScheduler;
@@ -63,6 +80,7 @@ public:
     // Private scheduler-issued mode; even an initial closed interactive
     // frame is not admissible by the existing static reviewed renderer.
     bool interactive_basic_door{};
+    std::shared_ptr<const NativeInteractiveDoorTickOutcome> player_door;
 private:
     friend class NativeActorCpuScheduler;
     NativeCpuScenePresentation()=default;

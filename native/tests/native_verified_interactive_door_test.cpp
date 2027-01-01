@@ -30,6 +30,14 @@ struct Run {
    Need(e.tick==++tick&&e.scene&&e.scene->tick==tick&&e.scene->verified_owner==owner&&!e.scene->technical_owner&&
     e.scene->interactive_basic_door&&e.scene->actors&&e.scene->actors->tick==tick&&e.scene->world&&e.scene->world->doors.size()==2&&
     e.scene->world->rust_version==1&&e.scene->world->triggers.empty()&&e.edges.empty()&&e.actions.empty(),"actual same-epoch interactive full actor/world frame");
+   Need(bool(e.player_door)==bool(e.scene->player_door),"exact current-tick outcome presence");
+   if(e.player_door){
+    const auto& actual=*e.player_door;const auto& sealed=*e.scene->player_door;
+    Need(sealed.tick==e.tick&&sealed.sequence==actual.sequence&&sealed.id==actual.id&&sealed.door==actual.door&&
+     sealed.intent==actual.intent&&sealed.outcome==actual.outcome&&sealed.distance_m==actual.distance_m&&
+     (actual.outcome==O::RustReply?sealed.rust_reply_json==std::optional<std::string>{actual.rust_reply.dump()}:!sealed.rust_reply_json),
+     "exact sealed actual current-tick Rust or host-only outcome");
+   }
    if(!actor_epoch)actor_epoch=e.scene->actors->owners;
    Need(actor_epoch==e.scene->actors->owners,"immutable actor epoch");
    for(const auto& a:e.scene->actors->actors){
@@ -96,6 +104,11 @@ int main(int argc,char** argv){
   const auto first=run.scene;
   Need(!NativeReviewedInspectionBinding::Bind(first,NativeReviewedInspectionBinding::Policy::GradeOnly1xNoShadows,error),
     "static reviewed renderer refuses even initially closed interactive frame");
+  using B=NativeReviewedInspectionBinding;using C=NativeOwnedGradeSelection;
+  auto binding=B::Bind(first,B::Policy::InteractiveBasicDoorGradeOnly1xNoShadows,error);
+  Need(binding&&binding->BoundPolicy()==B::Policy::InteractiveBasicDoorGradeOnly1xNoShadows,"explicit interactive diagnostic only");
+  auto prepared=binding->Prepare(first,C::Base,{},nullptr,error);
+  Need(prepared&&prepared->Doors()[0].center==first->world->doors[0].center&&!first->player_door,"initial current verified closed pose");
   Need(!session->QueuePlayerDoor(first,1,"unknown",I::Interact,error)&&
    !session->QueuePlayerDoor(first,1,"interactive-door",static_cast<I>(99),error),"unknown Door/intent preflight");
   const auto denied=run.Command("interactive-door",I::Interact);
@@ -122,6 +135,14 @@ int main(int argc,char** argv){
   Need(batch.completed.size()==4&&batch.completed[0].player_door&&Rust(*batch.completed[0].player_door,"OnUsed","state=Open"),"actual first tick opens");
   for(unsigned i=1;i<4;++i)Need(!batch.completed[i].player_door,"held no repeat on catch-up");
   Need(run.Feet()[2]>blocked[2]+.04F&&run.scene->world->doors[0].open,"actual refreshed capsule moves next substeps");
+  const auto opened=batch.completed[0].scene;
+  Need(opened->player_door&&opened->player_door->tick==opened->tick&&!run.scene->player_door,
+   "actual action tick retained, skipped later scene has no phantom event");
+  auto open_prepared=binding->Prepare(opened,C::Base,{},prepared,error);
+  auto skipped=binding->Prepare(run.scene,C::Base,{},prepared,error);
+  Need(open_prepared&&skipped&&open_prepared->Doors()[0].center==opened->world->doors[0].center&&
+   open_prepared->Doors()[0].yaw==opened->world->doors[0].yaw&&skipped->Doors()[0].center==open_prepared->Doors()[0].center&&
+   skipped->Scene()->player_door==nullptr&&!binding->Prepare(first,C::Base,{},skipped,error),"actual dynamic canonical pose and skip/stale gate");
   // Not legal to lock an open Door even in measured player range.
   const auto open_lock=run.Command("interactive-door",I::SetLocked);
   Need(open_lock.outcome==O::RequiresClosed&&open_lock.rust_reply.is_null()&&run.scene->world->doors[0].open,"host refusal avoids Rust locked+open invalid state");
@@ -136,11 +157,16 @@ int main(int argc,char** argv){
   const auto relock=run.Command("interactive-door",I::SetLocked);
   Need(Rust(relock,"OnStateChanged","key=locked,value=true")&&*run.scene->world==original,"actual Rust restores authored closed lock and independent other Door unchanged");
   Need(*initial==original&&*first->world==original&&first->interactive_basic_door,"retained actual initial snapshot immutable");
+  auto closed_prepared=binding->Prepare(run.scene,C::Base,{},skipped,error);
+  Need(closed_prepared&&closed_prepared->Doors()[0].center==first->world->doors[0].center&&
+   open_prepared->Scene()==opened&&opened->world->doors[0].open&&opened->player_door,
+   "actual later closed pose and retained earlier immutable open evidence");
   const auto last=run.scene;session.reset();Need(JPH::Factory::sInstance==nullptr,"actual Jolt teardown");
   ActualCandidatePeer(*owner);Need(JPH::Factory::sInstance==nullptr,"peer candidate probe teardown");
   session=Session::OpenInteractiveBasicDoor(owner,error);if(!session)throw std::runtime_error(error);
   auto fresh=session->Advance(dt,0,0,false,error);Need(fresh.ok&&fresh.completed.size()==1&&*fresh.completed[0].scene->world==original&&
    fresh.completed[0].scene->actors->owners!=last->actors->owners&&!session->QueuePlayerDoor(last,1,"interactive-door",I::Interact,error),"same owner cold new epoch rejects foreign stale frame");
+  Need(!binding->Prepare(fresh.completed[0].scene,C::Base,{},closed_prepared,error),"same verified owner reopened new actor epoch refused");
   session.reset();
   std::cout<<"Actual interactive Door: locked/range/closed lock, first fixed open+next movement, actual blocked close, close/relock, peer candidate, cold epoch; no renderer or injected rollback proof\n";return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

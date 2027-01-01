@@ -84,7 +84,7 @@ def stage_basic_door(repo,root,original,original_recipe,doc,project,interactive=
     dump(project,variant)
     return recipe,lock,raw_recipe,raw_lock,door,variant
 
-def main(repo,exe,source,session_only=False,basic_door=False,interactive=False):
+def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -129,9 +129,10 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False):
                 try:
                     args=[str(exe),str(project),selected_sha]
                     if not interactive:args.extend(["--basic-door",reviewed])
-                    actual=subprocess.run(args,capture_output=True,text=True,timeout=180)
+                    if interactive_viewport:args.append("--interactive-door")
+                    actual=subprocess.run(args,capture_output=True,text=True,timeout=480 if interactive_viewport else 180)
                     assert inventory(root)==selected_inventory,"basic Door session unexpectedly wrote reviewed closure"
-                    if interactive and actual.returncode==0:
+                    if interactive and not interactive_viewport and actual.returncode==0:
                         # Independently reviewed hazardous initial poses, not
                         # in-memory actor/Project changes. Player then peer.
                         positive_recipe=recipe.read_bytes();positive_doc=project.read_bytes()
@@ -157,7 +158,7 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False):
             assert actual.returncode==0,(actual.returncode,actual.stderr)
             print(json.dumps({"profile":"humanoid-routed-physical","project_sha256":selected_sha,
                 "source_project_sha256":PIN,"copy_bytes":copied_bytes,"source_unchanged":True,
-                "basic_door_initial_state_only":basic_door,"interactive_basic_door":interactive,"actual_cpu_session":True,"render_admitted":False},sort_keys=True))
+                "basic_door_initial_state_only":basic_door,"interactive_basic_door":interactive,"actual_cpu_session":True,"render_admitted":False,**({"interactive_diagnostic_viewport":True} if interactive_viewport else {})},sort_keys=True))
             return
         receipt=run(exe,"audit",project,reviewed)
         assert receipt["profile"]=="humanoid-routed-physical" and receipt["project_sha256"]==reviewed
@@ -305,7 +306,8 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False):
 if __name__=="__main__":
     argv=sys.argv[1:]
     basic_door=argv[-1:]==["--basic-door-session"]
-    interactive=argv[-1:]==["--interactive-door-session"]
+    interactive_viewport=argv[-1:]==["--interactive-door-viewport"]
+    interactive=interactive_viewport or argv[-1:]==["--interactive-door-session"]
     session_only=interactive or basic_door or argv[-1:]==["--session-only"]
     if session_only:argv=argv[:-1]
-    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive)
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport)

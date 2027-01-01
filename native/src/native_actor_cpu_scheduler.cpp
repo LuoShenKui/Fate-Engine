@@ -405,6 +405,15 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
             if(!table){error="Scheduler actual Rust world snapshot inconsistent with completed tick.";return result;}
             auto candidate=std::shared_ptr<NativeCpuScenePresentation>(new NativeCpuScenePresentation);
             candidate->tick=events.tick;candidate->world=std::move(table);candidate->technical_owner=technical_owner_;candidate->verified_owner=verified_owner_;candidate->interactive_basic_door=interactive_basic_door_;
+            if(events.player_door){
+                const auto& actual=*events.player_door;
+                auto witness=std::make_shared<NativeInteractiveDoorTickOutcome>();
+                witness->tick=events.tick;witness->sequence=actual.sequence;witness->id=actual.id;
+                witness->door=actual.door;witness->intent=actual.intent;witness->outcome=actual.outcome;
+                witness->distance_m=actual.distance_m;
+                if(actual.outcome==DoorOutcome::RustReply)witness->rust_reply_json=actual.rust_reply.dump();
+                candidate->player_door=std::move(witness);
+            }
             auto frame=coordinator_.Advance(error);
             if(!frame)return result;
             if(!frame->snapshot||!frame->snapshot->physical||frame->snapshot->physical->tick!=events.tick||

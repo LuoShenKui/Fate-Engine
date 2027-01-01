@@ -2085,6 +2085,12 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_inspection_viewport_test>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --basic-door-session)
+        add_test(NAME fate_native_vulkan_reviewed_interactive_door_inspection_viewport
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_inspection_viewport_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-door-viewport)
+        set_tests_properties(fate_native_vulkan_reviewed_interactive_door_inspection_viewport
+            PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
         set_tests_properties(fate_native_vulkan_reviewed_inspection_viewport fate_native_vulkan_reviewed_basic_door_inspection_viewport
             PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
     endif()

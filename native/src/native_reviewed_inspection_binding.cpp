@@ -8,17 +8,19 @@ namespace {
 bool Bounded(const auto& v){return std::ranges::all_of(v,[](float x){return std::isfinite(x)&&std::abs(x)<=128.F;});}
 bool Digest(std::string_view s){return s.size()==64&&std::ranges::all_of(s,[](char c){return(c>='0'&&c<='9')||(c>='a'&&c<='f');});}
 }
-std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(const NativeCpuScenePresentation& scene,std::string& error)
+std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(const NativeCpuScenePresentation& scene,Policy policy,std::string& error)
 {
     const auto fail=[&](std::string why)->std::optional<std::vector<DoorPose>>{error=std::move(why);return {};};
-    if(!scene.tick||!scene.verified_owner||scene.technical_owner||scene.interactive_basic_door||!scene.actors||!scene.world||
+    const bool dynamic=policy==Policy::InteractiveBasicDoorGradeOnly1xNoShadows;
+    if((!dynamic&&policy!=Policy::GradeOnly1xNoShadows)||scene.interactive_basic_door!=dynamic||
+        (!dynamic&&scene.player_door)||!scene.tick||!scene.verified_owner||scene.technical_owner||!scene.actors||!scene.world||
         scene.actors->tick!=scene.tick||!scene.actors->owners)return fail("Requires complete verified scene, not a technical or actor-only source.");
     const auto& source=*scene.verified_owner;
     const auto& p=*source.project_;const auto& a=*scene.actors;const auto& seal=*a.owners;const auto& w=*scene.world;
     if(!Digest(source.ReviewedProjectSha256())||p.additional_actors.size()!=2||!p.character_binds_player||
         !p.SelectedFidelity()||seal.actors.size()!=3||a.actors.size()!=3||seal.scene_runtime_sha256!=p.scene_runtime_sha256||
         seal.recipe_sha256!=p.recipe_sha256||w.scene_runtime_sha256!=p.scene_runtime_sha256||w.recipe_sha256!=p.recipe_sha256||
-        w.recipe_id!=p.recipe_id||w.rust_version!=1||!w.triggers.empty()||w.doors.size()!=p.bricks.size()||w.doors.size()>64)
+        w.recipe_id!=p.recipe_id||w.rust_version!=1||!w.triggers.empty()||w.doors.size()!=p.bricks.size()||w.doors.size()>64||(dynamic&&w.doors.empty()))
         return fail("Verified source/actor/world closure mismatch.");
     std::string_view previous;
     for(std::size_t i=0;i<seal.actors.size();++i){
@@ -45,11 +47,48 @@ std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(c
         const auto& d=w.doors[i];const auto& brick=p.bricks[i];
         if(brick.id!="fate.door.basic"||brick.version!="0.1.1"||!brick.locked||brick.trigger_zone||brick.door_audio||
             d.recipe_index!=i||d.door_index!=i||d.id!=brick.door_instance_id||d.hinge!=brick.position||
-            !d.enabled||d.locked!=*brick.locked||d.open||!d.has_collision||!d.has_trigger||!Bounded(d.hinge)||!Bounded(d.center)||!std::isfinite(d.yaw))
+            !d.enabled||(!dynamic&&(d.locked!=*brick.locked||d.open))||(dynamic&&(d.id.empty()||(d.locked&&d.open)))||
+            !d.has_collision||!d.has_trigger||!Bounded(d.hinge)||!Bounded(d.center)||!std::isfinite(d.yaw))
             return fail("Verified basic Door authored layout or closed-state mismatch.");
-        const auto pose=PoseFromDoorHinge(d.hinge,false);
+        const auto pose=PoseFromDoorHinge(d.hinge,d.open);
         if(pose.center!=d.center||pose.yaw!=d.yaw)return fail("Verified Door actual collider pose mismatch.");
         poses.push_back(pose);
+    }
+    if(scene.player_door){
+        // The scheduler has already checked exact reply and complete Rust/
+        // Jolt table. Here check current-tick structural correspondence,
+        // never infer or replay an action across skipped display ticks.
+        const auto& event=*scene.player_door;
+        using I=NativeInteractiveDoorTickOutcome::Intent;
+        using O=NativeInteractiveDoorTickOutcome::Outcome;
+        if(!dynamic||event.tick!=scene.tick||!event.sequence||event.door>=w.doors.size()||
+            event.id!=w.doors[event.door].id||!std::isfinite(event.distance_m)||event.distance_m<0.F||
+            (event.intent!=I::Interact&&event.intent!=I::SetLocked&&event.intent!=I::SetUnlocked))
+            return fail("Verified interactive Door outcome identity mismatch.");
+        const auto& row=w.doors[event.door];
+        switch(event.outcome){
+        case O::RustReply:
+            if(!event.rust_reply_json||event.rust_reply_json->empty())return fail("Missing actual Rust Door reply.");
+            break;
+        case O::BlockedByActor:
+            if(event.intent!=I::Interact||row.locked||event.distance_m>1.5F||event.rust_reply_json)
+                return fail("Invalid blocked interactive Door evidence.");
+            break;
+        case O::OutOfRange:
+            if(event.intent==I::Interact||event.distance_m<=1.5F||event.rust_reply_json)
+                return fail("Invalid host range Door evidence.");
+            break;
+        case O::RequiresClosed:
+            if(event.intent==I::Interact||!row.open||event.distance_m>1.5F||event.rust_reply_json)
+                return fail("Invalid host closed Door evidence.");
+            break;
+        case O::AlreadyInState:
+            if(event.intent==I::Interact||row.open||row.locked!=(event.intent==I::SetLocked)||
+                event.distance_m>1.5F||event.rust_reply_json)
+                return fail("Invalid host unchanged Door evidence.");
+            break;
+        default:return fail("Unknown verified interactive Door outcome.");
+        }
     }
     error.clear();return poses;
 }
@@ -57,8 +96,8 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
     std::shared_ptr<const NativeCpuScenePresentation> scene,Policy policy,std::string& error)
 {
     try{
-        if(policy!=Policy::GradeOnly1xNoShadows||!scene){error="Explicit reviewed inspection policy and scene required.";return {};}
-        if(!Validate(*scene,error))return {};
+        if((policy!=Policy::GradeOnly1xNoShadows&&policy!=Policy::InteractiveBasicDoorGradeOnly1xNoShadows)||!scene){error="Explicit reviewed inspection policy and scene required.";return {};}
+        if(!Validate(*scene,policy,error))return {};
         const auto& original=scene->verified_owner->SelectedFidelity();
         if(!Digest(original.signed_preset_sha256)||!Digest(original.signed_ramp_sha256)){
             error="Verified selected Fidelity identity absent.";return {};
@@ -82,7 +121,7 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
         for(auto& mood:diagnostic.scene_moods){mood.shadows.strength=0.F;mood.shadows.actor_cast=false;}
         auto grade=NativeOwnedFidelityGradeSource::Copy(diagnostic,error);
         if(!grade||!grade->Technical1xNoShadowCompatible()){error="Unsupported unsigned inspection grade.";return {};}
-        error.clear();return Ptr(new NativeReviewedInspectionBinding(std::move(scene),std::move(grade),std::move(omitted)));
+        error.clear();return Ptr(new NativeReviewedInspectionBinding(std::move(scene),std::move(grade),std::move(omitted),policy));
     }catch(const std::exception& e){error=e.what();return {};}
 }
 NativeReviewedInspectionBinding::Prepared NativeReviewedInspectionBinding::Prepare(
@@ -99,9 +138,9 @@ NativeReviewedInspectionBinding::Prepared NativeReviewedInspectionBinding::Prepa
         if(scene->tick<previous->tick||(scene->tick==previous->tick&&scene!=previous)){
             error="Stale or inconsistent verified scene tick.";return {};
         }
-        auto doors=Validate(*scene,error);
+        auto doors=Validate(*scene,policy_,error);
         if(!doors)return {};
-        if(*scene->world!=*bound_->world){error="Verified basic Door world changed from bound static state.";return {};}
+        if(policy_==Policy::GradeOnly1xNoShadows&&*scene->world!=*bound_->world){error="Verified basic Door world changed from bound static state.";return {};}
         auto plan=NativeOwnedFidelityGradePlan::Resolve(grade_,channel,mood,prior?prior->grade_:nullptr,error);
         if(!plan)return {};
         error.clear();return Prepared(new Candidate(std::move(scene),std::move(plan),std::move(*doors)));

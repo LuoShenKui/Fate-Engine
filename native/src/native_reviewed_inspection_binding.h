@@ -8,7 +8,7 @@
 class NativeReviewedInspectionBinding final
 {
 public:
-    enum class Policy { GradeOnly1xNoShadows };
+    enum class Policy { GradeOnly1xNoShadows, InteractiveBasicDoorGradeOnly1xNoShadows };
     struct Omission {
         std::string selected_id,preset_sha256,ramp_sha256;
         bool runtime_supersample{},msaa{},static_shadows{},actor_cast{};
@@ -36,6 +36,7 @@ public:
     using Prepared=std::shared_ptr<const Candidate>;
     static Ptr Bind(std::shared_ptr<const NativeCpuScenePresentation>,Policy,std::string&);
     const Omission& Omitted()const{return omitted_;}
+    Policy BoundPolicy()const{return policy_;}
     const std::shared_ptr<const NativeCpuScenePresentation>& Bound()const{return bound_;}
     // The trusted renderer must pass its actual last committed candidate,
     // not a draft. Pure preparation does not mutate state, GPU, CPU or grade.
@@ -44,10 +45,11 @@ public:
 private:
     NativeReviewedInspectionBinding(const NativeReviewedInspectionBinding&)=delete;
     NativeReviewedInspectionBinding& operator=(const NativeReviewedInspectionBinding&)=delete;
-    NativeReviewedInspectionBinding(std::shared_ptr<const NativeCpuScenePresentation> s,NativeOwnedFidelityGradeSource::Ptr g,Omission o)
-        :bound_(std::move(s)),grade_(std::move(g)),omitted_(std::move(o)){}
-    static std::optional<std::vector<DoorPose>> Validate(const NativeCpuScenePresentation&,std::string&);
+    NativeReviewedInspectionBinding(std::shared_ptr<const NativeCpuScenePresentation> s,NativeOwnedFidelityGradeSource::Ptr g,Omission o,Policy policy)
+        :bound_(std::move(s)),grade_(std::move(g)),omitted_(std::move(o)),policy_(policy){}
+    static std::optional<std::vector<DoorPose>> Validate(const NativeCpuScenePresentation&,Policy,std::string&);
     const std::shared_ptr<const NativeCpuScenePresentation> bound_;
     const NativeOwnedFidelityGradeSource::Ptr grade_;
     const Omission omitted_;
+    const Policy policy_;
 };
