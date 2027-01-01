@@ -130,6 +130,46 @@ static_assert(Before(BuildOwnedTrioCastPassOrder(256),27,viewport_depth)&&
     Before(BuildOwnedTrioCastPassOrder(256),actor_shadow,viewport_color)&&
     Before(BuildOwnedTrioCastPassOrder(256),peer_shadow,viewport_color)&&
     Before(BuildOwnedTrioCastPassOrder(256),scene_shadow,viewport_color));
+// Exclusive reviewed bounded caster route. Only a real fourth owner
+// extends the view permutation to 33; 1..3 preserve the exact existing
+// caster order. View32 cannot overlap the external trio diagnostic.
+inline constexpr std::array<NativeViewId,4> owned_bounded_cast_views{actor_shadow,peer_shadow,27,32};
+inline constexpr unsigned owned_bounded_cast_view_limit=33;
+struct OwnedBoundedCastPassOrder
+{
+    std::array<NativeViewId,owned_bounded_cast_view_limit> ids{};
+    std::uint16_t count{};
+    bool valid{};
+};
+constexpr OwnedBoundedCastPassOrder BuildOwnedBoundedCastPassOrder(unsigned max_views,unsigned owners)
+{
+    OwnedBoundedCastPassOrder out;
+    if(owners<1||owners>4||(owners==4&&max_views<owned_bounded_cast_view_limit))return out;
+    const auto prior=BuildOwnedTrioCastPassOrder(max_views);
+    if(!prior.valid)return out;
+    for(unsigned i=0;i<prior.count;++i){
+        const auto id=prior.ids[i];
+        if(id==viewport_depth&&owners==4)out.ids[out.count++]=owned_bounded_cast_views[3];
+        out.ids[out.count++]=id;
+    }
+    out.valid=out.count==(owners==4?owned_bounded_cast_view_limit:native_view_limit);
+    return out;
+}
+constexpr bool Before(const OwnedBoundedCastPassOrder& order,NativeViewId producer,NativeViewId consumer)
+{
+    if(!order.valid)return false;
+    unsigned a=order.count,b=order.count;
+    for(unsigned i=0;i<order.count;++i){
+        if(order.ids[i]==producer)a=i;
+        if(order.ids[i]==consumer)b=i;
+    }
+    return a<b&&b<order.count;
+}
+constexpr unsigned OwnedBoundedCastSamplerCount(unsigned owners)
+{return owners>=1&&owners<=4?(owners<=2?4U:owners+2U):0U;}
+static_assert(!BuildOwnedBoundedCastPassOrder(32,4).valid&&BuildOwnedBoundedCastPassOrder(33,4).valid&&
+    Before(BuildOwnedBoundedCastPassOrder(33,4),32,viewport_color)&&
+    Before(BuildOwnedBoundedCastPassOrder(33,4),viewport_color,viewport_resolve));
 // Strict owned 2x route. View28 was unused by the existing owned
 // viewport; move it before the existing caller copy/UI consumers.
 inline constexpr NativeViewId owned_trio_resolve=28;

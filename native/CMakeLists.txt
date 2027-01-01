@@ -1175,6 +1175,15 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateSceneShadow.sh" "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateTrioSceneShadow.sh")
         list(APPEND FATE_NATIVE_GEOMETRY_HEADERS "${output}")
     endforeach()
+    foreach(shader IN ITEMS vs_quad_scene_shadow_flat fs_quad_scene_shadow_flat vs_quad_scene_shadow_texture fs_quad_scene_shadow_texture)
+        fate_native_shader_header(output "${shader}" "${FATE_NATIVE_SHADER_SOURCE_DIR}/${shader}.sc"
+            "${FATE_NATIVE_SHADER_SOURCE_DIR}/varying_quad_shadow.def.sc"
+            INCLUDE_DIRS "${FATE_SHARED_RAMP_DIR}" "${FATE_NATIVE_SHADER_SOURCE_DIR}"
+            DEPENDS "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateStaticLight.sh"
+                "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateSceneShadow.sh" "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateTrioSceneShadow.sh"
+                "${FATE_NATIVE_SHADER_SOURCE_DIR}/FateQuadSceneShadow.sh")
+        list(APPEND FATE_NATIVE_GEOMETRY_HEADERS "${output}")
+    endforeach()
     add_custom_target(fate_native_geometry_shaders DEPENDS ${FATE_NATIVE_GEOMETRY_HEADERS})
     set(FATE_NATIVE_CHARACTER_HEADERS)
     foreach(shader IN ITEMS vs_character fs_character vs_actor_outline fs_actor_outline vs_actor_cast_shadow fs_actor_cast_shadow)

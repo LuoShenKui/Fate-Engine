@@ -35,6 +35,10 @@
 #include "fs_trio_scene_shadow_flat.h"
 #include "vs_trio_scene_shadow_texture.h"
 #include "fs_trio_scene_shadow_texture.h"
+#include "vs_quad_scene_shadow_flat.h"
+#include "fs_quad_scene_shadow_flat.h"
+#include "vs_quad_scene_shadow_texture.h"
+#include "fs_quad_scene_shadow_texture.h"
 #include "fs_outline.h"
 #include "vs_outline.h"
 #include "vs_motion_smear.h"
@@ -161,8 +165,9 @@ SceneRenderer::~SceneRenderer()
             actor_shadow_view+1 : scene_shadow_view+1,nullptr);
     }
     for(unsigned i=0;i<3;++i)if(bgfx::isValid(owned_caster_targets_[i].Framebuffer()))bgfx::resetView(fate::npr::owned_trio_cast_views[i]);
-    for(auto u:{third_shadow_sampler_,third_shadow_matrix_,third_shadow_map_})if(bgfx::isValid(u))bgfx::destroy(u);
-    for (const auto program : {scene_shadow_depth_program_,scene_shadow_flat_program_,scene_shadow_texture_program_,trio_shadow_flat_program_,trio_shadow_texture_program_})
+    if(bgfx::isValid(owned_caster_targets_[3].Framebuffer()))bgfx::resetView(fate::npr::owned_bounded_cast_views[3]);
+    for(auto u:{third_shadow_sampler_,third_shadow_matrix_,third_shadow_map_,fourth_shadow_sampler_,fourth_shadow_matrix_,fourth_shadow_map_})if(bgfx::isValid(u))bgfx::destroy(u);
+    for (const auto program : {scene_shadow_depth_program_,scene_shadow_flat_program_,scene_shadow_texture_program_,trio_shadow_flat_program_,trio_shadow_texture_program_,quad_shadow_flat_program_,quad_shadow_texture_program_})
         if (bgfx::isValid(program)) bgfx::destroy(program);
     for (const auto uniform : {scene_shadow_sampler_,scene_shadow_matrix_,scene_shadow_params_,scene_shadow_tint_,scene_shadow_map_,
         actor_shadow_sampler_,actor_shadow_matrix_,actor_shadow_map_,peer_shadow_sampler_,peer_shadow_matrix_,peer_shadow_map_})
@@ -1499,7 +1504,8 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
     }
     if(owned_trio_cast_mode_){
         auto& r=*owned_trio_pending_receipt_;r.technical_actor_cast_active=owned_trio_cast_active_;
-        r.technical_actor_cast_rebuilt=owned_caster_rebuilt_;r.technical_actor_cast_build_count=owned_caster_builds_;
+        std::copy_n(owned_caster_rebuilt_.begin(),3,r.technical_actor_cast_rebuilt.begin());
+        std::copy_n(owned_caster_builds_.begin(),3,r.technical_actor_cast_build_count.begin());
         for(unsigned i=0;i<3;++i)r.technical_actor_cast_depth[i]=owned_caster_targets_[i].SampledDepth().idx;
     }
     owned_trio_pending_window_ticket_=std::move(candidate_ticket);
@@ -1525,17 +1531,23 @@ std::optional<SceneRenderer::OwnedBoundedViewportReceipt> SceneRenderer::SubmitO
     try{
         const auto* caps=bgfx::getCaps();
         const auto& grade=owned_trio_reviewed_prepared_->Grade();
+        const bool shadows=owned_bounded_shadow_mode_;
         if(!caps||trio_exclusive_owner!=this||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||
             !bgfx::isValid(program_)||!width||!height||width>caps->limits.maxTextureSize||height>caps->limits.maxTextureSize||
             std::uint64_t(width)*height>1280ULL*800||viewport_samples_!=1U||runtime_supersample_||
-            owned_trio_supersample_mode_||owned_trio_window_enabled_||owned_trio_static_shadow_mode_||owned_trio_cast_mode_||
-            scene_shadow_style_||scene_shadow_active_||actor_shadow_active_||peer_shadow_active_||owned_dynamic_shadow_layout_||
+            owned_trio_supersample_mode_||owned_trio_window_enabled_||owned_trio_static_shadow_mode_!=shadows||owned_trio_cast_mode_!=shadows||
+            scene_shadow_active_||actor_shadow_active_||peer_shadow_active_||owned_dynamic_shadow_layout_||
             motion_smear_||ribbon_size_||camera_.stereo||!camera_.follow||plain_character_presentation_||!anime_enabled_||
-            !doors_.empty()||!grade||!grade->Source()->Technical1xNoShadowCompatible()||
-            profile_!=&grade->Source()->Profile().ramp)
+            !doors_.empty()||!grade||profile_!=&grade->Source()->Profile().ramp||
+            (shadows?(!grade->Source()->Technical1xWorldAndActorShadowCompatible()||
+                !grade->ActorGrade().mood.empty()||!grade->SceneGrade().mood.empty()||!scene_shadow_style_||
+                scene_shadow_style_!=grade->SceneGrade().shadows||scene_shadow_style_->strength<=0.F||!scene_shadow_style_->actor_cast):
+                (scene_shadow_style_||!grade->Source()->Technical1xNoShadowCompatible())))
             return reject("Bounded unsupported route/control or incomplete grade.");
         const auto order=fate::npr::BuildOwnedTrioViewportPassOrder(caps->limits.maxViews);
-        if(!order.valid)return reject("Bounded exclusive viewport pass schedule unavailable.");
+        const auto shadow_order=fate::npr::BuildOwnedBoundedCastPassOrder(caps->limits.maxViews,owned_bounded_count_);
+        if(shadows?(!shadow_order.valid||caps->limits.maxTextureSamplers<fate::npr::OwnedBoundedCastSamplerCount(owned_bounded_count_)):!order.valid)
+            return reject("Bounded exclusive viewport pass schedule or sampler capability unavailable.");
         const auto bounded=[](const auto& v,float limit){return std::ranges::all_of(v,[&](float x){return std::isfinite(x)&&std::abs(x)<=limit;});};
         if(!bounded(camera_.eye,128.F)||!bounded(camera_.target,128.F)||!bounded(light_direction_,1.F)||
             !bounded(actor_outline_style_.linear_ink,1.F)||!std::isfinite(actor_outline_style_.shadow_pixels)||
@@ -1579,15 +1591,80 @@ std::optional<SceneRenderer::OwnedBoundedViewportReceipt> SceneRenderer::SubmitO
                 front.DepthAttachment().idx==target.Color().idx||front.DepthAttachment().idx==target.DepthAttachment().idx)
                 return reject("Bounded scratch/accepted front attachment alias.");
         }
+        std::optional<StaticSceneShadowPlan> static_plan;
+        std::array<std::optional<OwnedCasterPlan>,4> caster_plans;
+        if(shadows){
+            // Distinct actual sampled depth, color attachment and framebuffer
+            // ownership, including accepted front and current scratch. No
+            // inactive local map allocated or sampled, including N=1.
+            std::array<const SceneViewportTarget*,7> seen{};
+            unsigned used=0;
+            const auto distinct=[&](const SceneViewportTarget& t){
+                if(used>=seen.size()||!bgfx::isValid(t.Framebuffer())||!bgfx::isValid(t.Color())||
+                    !bgfx::isValid(t.DepthAttachment())||t.Color().idx==t.DepthAttachment().idx||t.Samples()!=1||
+                    t.ColorFormat()!=bgfx::TextureFormat::RGBA8)return false;
+                for(unsigned i=0;i<used;++i){
+                    const auto& a=*seen[i];
+                    if(a.Framebuffer().idx==t.Framebuffer().idx||a.Color().idx==t.Color().idx||
+                        a.Color().idx==t.DepthAttachment().idx||a.DepthAttachment().idx==t.Color().idx||
+                        a.DepthAttachment().idx==t.DepthAttachment().idx)return false;
+                }
+                seen[used++]=&t;return true;
+            };
+            const auto map=[&](const SceneViewportTarget& t,unsigned size){
+                return t.Width()==size&&t.Height()==size&&!t.HasStencil()&&
+                    t.DepthFormat()==bgfx::TextureFormat::D32F&&bgfx::isValid(t.SampledDepth())&&
+                    t.SampledDepth().idx==t.DepthAttachment().idx&&distinct(t);
+            };
+            if((owned_bounded_front_&&!distinct(owned_trio_colors_[owned_trio_front_]))||!distinct(target)||
+                !scene_shadow_bounds_||!map(scene_shadow_target_,2048)||
+                !bgfx::isValid(owned_bounded_count_==4?quad_shadow_flat_program_:owned_bounded_count_==3?trio_shadow_flat_program_:scene_shadow_flat_program_)||
+                !bgfx::isValid(owned_bounded_count_==4?quad_shadow_texture_program_:owned_bounded_count_==3?trio_shadow_texture_program_:scene_shadow_texture_program_))
+                return reject("Bounded static or receiver attachment capability unavailable.");
+            if(scene_shadow_cached_direction_!=light_direction_){
+                static_plan=PrepareStaticSceneShadow();
+                if(!static_plan)return reject("Bounded actual static fit failed.");
+            }else if(!static_shadow_builds_)return reject("Bounded missing completed static cache.");
+            for(unsigned i=0;i<owned_bounded_count_;++i){
+                if(!map(owned_caster_targets_[i],512))return reject("Bounded actual local map unavailable or aliased.");
+                auto candidate=PrepareOwnedCaster(actors[i],i);
+                if(!candidate)return reject("Bounded actual caster pose fit failed.",true);
+                if(owned_caster_cached_[i]!=candidate->key)caster_plans[i]=std::move(candidate);
+                else if(!owned_caster_builds_[i])return reject("Bounded missing completed local cache.");
+            }
+            for(unsigned i=owned_bounded_count_;i<owned_caster_targets_.size();++i)
+                if(bgfx::isValid(owned_caster_targets_[i].Framebuffer()))return reject("Bounded inactive local map allocated.");
+        }
         OwnedBoundedViewportReceipt receipt{target.Color(),width,height,owned_trio_revision_+1,owned_trio_last_frame_+1U,
             owned_bounded_physical_prepared_,owned_trio_reviewed_binding_,owned_trio_reviewed_prepared_,{}};
         receipt.reviewed_owner_exposure.reserve(actors.size());
         for(const auto& a:actors)receipt.reviewed_owner_exposure.push_back(a.actor->Exposure());
+        if(shadows){
+            receipt.actor_cast_rebuilt.resize(owned_bounded_count_);
+            receipt.actor_cast_build_count.resize(owned_bounded_count_);
+            receipt.actor_cast_depth.resize(owned_bounded_count_);
+            receipt.actor_cast_fit.resize(owned_bounded_count_);
+        }
         // All allocations and strict actor checks done before queue; the
         // previous committed color is never a target of this submission.
         owned_bounded_pending_=std::move(receipt);
         owned_trio_queued_=true;eye_overlay_submission_failed_=false;
-        bgfx::setViewOrder(0,order.count,order.ids.data());
+        if(shadows){
+            bgfx::setViewOrder(0,shadow_order.count,shadow_order.ids.data());
+            if(static_plan){
+                scene_shadow_cached_direction_.reset();
+                owned_trio_static_shadow_pending_direction_=light_direction_;
+                owned_trio_static_shadow_rebuilt_=true;
+                QueueStaticSceneShadow(*static_plan);
+            }
+            scene_shadow_active_=true;
+            for(unsigned i=0;i<owned_bounded_count_;++i)if(caster_plans[i]){
+                owned_caster_cached_[i].reset();
+                owned_caster_pending_[i]=caster_plans[i]->key;owned_caster_rebuilt_[i]=true;
+                if(!QueueOwnedCaster(*caster_plans[i],i))return reject("Bounded actual local caster submission failed.",true);
+            }
+            owned_trio_cast_active_=true;
+        }else bgfx::setViewOrder(0,order.count,order.ids.data());
         bgfx::setViewMode(viewport_view,bgfx::ViewMode::Sequential);bgfx::setViewFrameBuffer(viewport_view,target.Framebuffer());
         bgfx::setViewRect(viewport_view,0,0,width,height);
         bgfx::setViewClear(viewport_view,BGFX_CLEAR_COLOR|BGFX_CLEAR_DEPTH|BGFX_CLEAR_STENCIL,scene_clear_color,1.F,0);
@@ -1595,6 +1672,21 @@ std::optional<SceneRenderer::OwnedBoundedViewportReceipt> SceneRenderer::SubmitO
         if(!Draw(viewport_view,width,height,true,false,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,nullptr,actors)||
             eye_overlay_submission_failed_)return reject("Bounded actual color submission failed; prior front retained.",true);
         owned_trio_pending_index_=back;
+        if(shadows){
+            auto& r=*owned_bounded_pending_;
+            const auto fit=[](const SceneViewportTarget& t,const auto& m,float bias,std::uint64_t builds){
+                return OwnedBoundedShadowFit{m,bias,t.Width(),t.Height(),t.DepthFormat(),builds};
+            };
+            r.static_shadow_active=scene_shadow_active_;r.static_shadow_rebuilt=owned_trio_static_shadow_rebuilt_;
+            r.static_shadow_build_count=static_shadow_builds_;r.static_shadow_depth=scene_shadow_target_.SampledDepth().idx;
+            r.static_fit=fit(scene_shadow_target_,scene_shadow_transform_,scene_shadow_bias_,static_shadow_builds_);
+            r.static_shadow_bounds=scene_shadow_bounds_;r.actor_cast_active=owned_trio_cast_active_;
+            for(unsigned i=0;i<owned_bounded_count_;++i){
+                r.actor_cast_rebuilt[i]=owned_caster_rebuilt_[i];r.actor_cast_build_count[i]=owned_caster_builds_[i];
+                r.actor_cast_depth[i]=owned_caster_targets_[i].SampledDepth().idx;
+                r.actor_cast_fit[i]=fit(owned_caster_targets_[i],owned_caster_transform_[i],owned_caster_bias_[i],owned_caster_builds_[i]);
+            }
+        }
         return owned_bounded_pending_;
     }catch(const std::exception& ex){return reject(std::string("Bounded preparation failed: ")+ex.what(),true);}
 }
@@ -1618,8 +1710,9 @@ void SceneRenderer::ResetOwnedTrioViews()
     bgfx::resetView(viewport_view);
     if(owned_trio_resolve_queued_)bgfx::resetView(fate::npr::owned_trio_resolve);
     if(owned_trio_static_shadow_rebuilt_)bgfx::resetView(scene_shadow_view);
-    for(unsigned i=0;i<3;++i)if(owned_caster_rebuilt_[i])bgfx::resetView(fate::npr::owned_trio_cast_views[i]);
-    bgfx::setViewOrder(0,fate::npr::native_view_limit,nullptr);
+    const unsigned count=owned_bounded_shadow_mode_?owned_bounded_count_:3U;
+    for(unsigned i=0;i<count;++i)if(owned_caster_rebuilt_[i])bgfx::resetView(fate::npr::owned_bounded_cast_views[i]);
+    bgfx::setViewOrder(0,owned_bounded_shadow_mode_&&count==4?fate::npr::owned_bounded_cast_view_limit:fate::npr::native_view_limit,nullptr);
 }
 bool SceneRenderer::AcknowledgeOwnedTrioFrame(std::uint32_t frame,bool adopt)
 {
@@ -1658,6 +1751,10 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
         // Vector receipt ownership moves; acknowledgement cannot allocate.
         owned_bounded_front_=std::move(owned_bounded_pending_);
         owned_trio_revision_=owned_bounded_front_->revision;
+        if(owned_bounded_shadow_mode_){
+            if(owned_trio_static_shadow_pending_direction_)scene_shadow_cached_direction_=owned_trio_static_shadow_pending_direction_;
+            for(unsigned i=0;i<owned_bounded_count_;++i)if(owned_caster_pending_[i])owned_caster_cached_[i]=owned_caster_pending_[i];
+        }
     }
     owned_bounded_pending_.reset();owned_bounded_physical_prepared_.reset();
     owned_trio_pending_receipt_.reset();owned_trio_physical_prepared_.reset();owned_trio_technical_prepared_.reset();
@@ -2079,8 +2176,7 @@ bool SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
             BGFX_STATE_BLEND_FUNC_SEPARATE(BGFX_STATE_BLEND_SRC_ALPHA,BGFX_STATE_BLEND_INV_SRC_ALPHA,
                 BGFX_STATE_BLEND_ONE,BGFX_STATE_BLEND_INV_SRC_ALPHA)
             : batch.background ? color_writes | BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_MSAA : state);
-        bgfx::submit(view,receive_shadow ? (owned_trio_cast_active_?
-            (textured?trio_shadow_texture_program_:trio_shadow_flat_program_):(textured ? scene_shadow_texture_program_ : scene_shadow_flat_program_))
+        bgfx::submit(view,receive_shadow ? SceneShadowReceiverProgram(textured)
             : (textured ? static_texture_program_ : program_));
     };
     if (bgfx::isValid(vertices_))
@@ -2222,7 +2318,7 @@ void SceneRenderer::DrawBox(bgfx::ViewId view, std::uint64_t state, const DoorPo
     BindColor(color,semantic);
     if(receive_world_shadow)BindSceneShadow();
     bgfx::setState(state);
-    bgfx::submit(view,receive_world_shadow?(owned_trio_cast_active_?trio_shadow_flat_program_:scene_shadow_flat_program_):program_);
+    bgfx::submit(view,receive_world_shadow?SceneShadowReceiverProgram(false):program_);
 }
 
 bool SceneRenderer::SupportsCharacterFaceLayerPreview() const
@@ -3281,14 +3377,16 @@ void SceneRenderer::SubmitActorShadow(const ActorPairSubmission* second)
     actor_shadow_active_=true;
 }
 
-bool SceneRenderer::EnsureOwnedCasterResources()
+bool SceneRenderer::EnsureOwnedCasterResources(unsigned count)
 {
 #ifndef FATE_NATIVE_GEOMETRY_SHADERS
     return false;
 #else
     const auto caps=bgfx::getCaps();
-    if(!caps||caps->limits.maxTextureSamplers<5||caps->limits.maxTextureSize<512||
-        !fate::npr::BuildOwnedTrioCastPassOrder(caps->limits.maxViews).valid)return false;
+    if(!caps||count<1||count>4||(!owned_bounded_shadow_mode_&&count!=3)||
+        (owned_bounded_shadow_mode_&&count!=owned_bounded_count_)||
+        caps->limits.maxTextureSamplers<fate::npr::OwnedBoundedCastSamplerCount(count)||caps->limits.maxTextureSize<512||
+        !fate::npr::BuildOwnedBoundedCastPassOrder(caps->limits.maxViews,count).valid)return false;
     const auto program=[](const auto& vert,const auto& frag){
         auto vs=bgfx::createShader(bgfx::makeRef(vert,sizeof(vert)));
         auto fs=bgfx::createShader(bgfx::makeRef(frag,sizeof(frag)));
@@ -3298,22 +3396,35 @@ bool SceneRenderer::EnsureOwnedCasterResources()
             return bgfx::ProgramHandle BGFX_INVALID_HANDLE;}
         return bgfx::createProgram(vs,fs,true);
     };
-    trio_shadow_flat_program_=program(vs_trio_scene_shadow_flat,fs_trio_scene_shadow_flat);
-    trio_shadow_texture_program_=program(vs_trio_scene_shadow_texture,fs_trio_scene_shadow_texture);
-    third_shadow_sampler_=bgfx::createUniform("s_thirdShadowDepth",bgfx::UniformType::Sampler);
-    third_shadow_matrix_=bgfx::createUniform("u_thirdShadowMatrix",bgfx::UniformType::Mat4);
-    third_shadow_map_=bgfx::createUniform("u_thirdShadowMap",bgfx::UniformType::Vec4);
-    if(!bgfx::isValid(trio_shadow_flat_program_)||!bgfx::isValid(trio_shadow_texture_program_)||
-        !bgfx::isValid(third_shadow_sampler_)||!bgfx::isValid(third_shadow_matrix_)||!bgfx::isValid(third_shadow_map_))return false;
-    const std::array<const CharacterGpu*,3> actors{&character_,owned_trio_peers_[0].get(),owned_trio_peers_[1].get()};
-    for(unsigned i=0;i<3;++i)if(!actors[i]||!actors[i]->SupportsCastShadow()||actors[i]->HasAuthoredCameraMorph()||
+    if(count==3){
+        trio_shadow_flat_program_=program(vs_trio_scene_shadow_flat,fs_trio_scene_shadow_flat);
+        trio_shadow_texture_program_=program(vs_trio_scene_shadow_texture,fs_trio_scene_shadow_texture);
+        if(!bgfx::isValid(trio_shadow_flat_program_)||!bgfx::isValid(trio_shadow_texture_program_))return false;
+    }
+    if(count>=3){
+        third_shadow_sampler_=bgfx::createUniform("s_thirdShadowDepth",bgfx::UniformType::Sampler);
+        third_shadow_matrix_=bgfx::createUniform("u_thirdShadowMatrix",bgfx::UniformType::Mat4);
+        third_shadow_map_=bgfx::createUniform("u_thirdShadowMap",bgfx::UniformType::Vec4);
+        if(!bgfx::isValid(third_shadow_sampler_)||!bgfx::isValid(third_shadow_matrix_)||!bgfx::isValid(third_shadow_map_))return false;
+    }
+    if(count==4){
+        quad_shadow_flat_program_=program(vs_quad_scene_shadow_flat,fs_quad_scene_shadow_flat);
+        quad_shadow_texture_program_=program(vs_quad_scene_shadow_texture,fs_quad_scene_shadow_texture);
+        fourth_shadow_sampler_=bgfx::createUniform("s_fourthShadowDepth",bgfx::UniformType::Sampler);
+        fourth_shadow_matrix_=bgfx::createUniform("u_fourthShadowMatrix",bgfx::UniformType::Mat4);
+        fourth_shadow_map_=bgfx::createUniform("u_fourthShadowMap",bgfx::UniformType::Vec4);
+        if(!bgfx::isValid(quad_shadow_flat_program_)||!bgfx::isValid(quad_shadow_texture_program_)||
+            !bgfx::isValid(fourth_shadow_sampler_)||!bgfx::isValid(fourth_shadow_matrix_)||!bgfx::isValid(fourth_shadow_map_))return false;
+    }
+    const std::array<const CharacterGpu*,4> actors{&character_,owned_trio_peers_[0].get(),owned_trio_peers_[1].get(),owned_trio_peers_[2].get()};
+    for(unsigned i=0;i<count;++i)if(!actors[i]||!actors[i]->SupportsCastShadow()||actors[i]->HasAuthoredCameraMorph()||
         !owned_caster_targets_[i].Resize(512,512)||!bgfx::isValid(owned_caster_targets_[i].SampledDepth()))return false;
     return true;
 #endif
 }
 std::optional<SceneRenderer::OwnedCasterPlan> SceneRenderer::PrepareOwnedCaster(const ActorDrawContext& actor,unsigned slot) const
 {
-    if(slot>=3||actor.owner!=slot+1||!actor.actor||!actor.actor->SupportsCastShadow()||
+    if(slot>=(owned_bounded_shadow_mode_?owned_bounded_count_:3U)||actor.owner!=slot+1||!actor.actor||!actor.actor->SupportsCastShadow()||
         actor.actor->HasAuthoredCameraMorph()||!actor.actor->CastBounds()||!bgfx::isValid(owned_caster_targets_[slot].SampledDepth()))
         return std::nullopt;
     const auto& b=*actor.actor->CastBounds();
@@ -3345,7 +3456,7 @@ std::optional<SceneRenderer::OwnedCasterPlan> SceneRenderer::PrepareOwnedCaster(
 }
 bool SceneRenderer::QueueOwnedCaster(const OwnedCasterPlan& plan,unsigned slot)
 {
-    const auto id=fate::npr::owned_trio_cast_views[slot];auto& target=owned_caster_targets_[slot];const auto& m=plan.matrices;
+    const auto id=fate::npr::owned_bounded_cast_views[slot];auto& target=owned_caster_targets_[slot];const auto& m=plan.matrices;
     owned_caster_transform_[slot]=m.transform;owned_caster_bias_[slot]=m.bias;
     bgfx::setViewName(id,"Fate independent owned actor cast depth");
     bgfx::setViewFrameBuffer(id,target.Framebuffer());bgfx::setViewRect(id,0,0,target.Width(),target.Height());
@@ -3353,6 +3464,17 @@ bool SceneRenderer::QueueOwnedCaster(const OwnedCasterPlan& plan,unsigned slot)
     bgfx::touch(id);
     if(!plan.key.actor->SubmitCastShadow(id,plan.key.root,plan.key.yaw))return false;
     ++owned_caster_builds_[slot];return true;
+}
+
+bgfx::ProgramHandle SceneRenderer::SceneShadowReceiverProgram(bool textured)const
+{
+    if(owned_trio_cast_active_){
+        if(owned_bounded_shadow_mode_&&owned_bounded_count_==4)
+            return textured?quad_shadow_texture_program_:quad_shadow_flat_program_;
+        if(!owned_bounded_shadow_mode_||owned_bounded_count_==3)
+            return textured?trio_shadow_texture_program_:trio_shadow_flat_program_;
+    }
+    return textured?scene_shadow_texture_program_:scene_shadow_flat_program_;
 }
 
 void SceneRenderer::BindSceneShadow() const
@@ -3368,14 +3490,23 @@ void SceneRenderer::BindSceneShadow() const
     bgfx::setUniform(scene_shadow_tint_,tint);
     bgfx::setUniform(scene_shadow_map_,map);
     if(owned_trio_cast_active_){
-        const std::array samplers{actor_shadow_sampler_,peer_shadow_sampler_,third_shadow_sampler_};
-        const std::array matrices{actor_shadow_matrix_,peer_shadow_matrix_,third_shadow_matrix_};
-        const std::array maps{actor_shadow_map_,peer_shadow_map_,third_shadow_map_};
+        const std::array samplers{actor_shadow_sampler_,peer_shadow_sampler_,third_shadow_sampler_,fourth_shadow_sampler_};
+        const std::array matrices{actor_shadow_matrix_,peer_shadow_matrix_,third_shadow_matrix_,fourth_shadow_matrix_};
+        const std::array maps{actor_shadow_map_,peer_shadow_map_,third_shadow_map_,fourth_shadow_map_};
+        const unsigned count=owned_bounded_shadow_mode_?owned_bounded_count_:3U;
         constexpr auto flags=BGFX_SAMPLER_U_CLAMP|BGFX_SAMPLER_V_CLAMP|BGFX_SAMPLER_MIN_POINT|BGFX_SAMPLER_MAG_POINT;
-        for(unsigned i=0;i<3;++i){
+        for(unsigned i=0;i<count;++i){
             const float local[]{1.F/owned_caster_targets_[i].Width(),1.F,owned_caster_bias_[i],0.F};
             bgfx::setUniform(matrices[i],owned_caster_transform_[i].data());bgfx::setUniform(maps[i],local);
             bgfx::setTexture(static_cast<std::uint8_t>(2+i),samplers[i],owned_caster_targets_[i].SampledDepth(),flags);
+        }
+        if(count==1){
+            // Existing two-local receiver program with the absent peer
+            // disabled. A valid static texture is bound, never sampled;
+            // there is no second actor, map allocation or caster submission.
+            constexpr float disabled[]{0.F,0.F,0.F,0.F};
+            bgfx::setUniform(peer_shadow_matrix_,scene_shadow_transform_.data());bgfx::setUniform(peer_shadow_map_,disabled);
+            bgfx::setTexture(3,peer_shadow_sampler_,scene_shadow_target_.SampledDepth(),flags);
         }
         bgfx::setTexture(1,scene_shadow_sampler_,scene_shadow_target_.SampledDepth(),flags);
         return;

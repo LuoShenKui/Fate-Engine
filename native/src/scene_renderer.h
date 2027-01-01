@@ -244,6 +244,14 @@ public:
         std::vector<CharacterGpu::OwnedPhysicalGarmentWitness> garment;
         std::vector<CharacterGpu::PeerGarmentContact> peer_body; // i!=j, stable nested slot order
     };
+    struct OwnedBoundedShadowFit {
+        std::array<float,16> transform{};
+        float bias{};
+        std::uint16_t width{},height{};
+        bgfx::TextureFormat::Enum depth_format{};
+        std::uint64_t build_count{};
+        bool operator==(const OwnedBoundedShadowFit&)const=default;
+    };
     struct OwnedBoundedViewportReceipt {
         bgfx::TextureHandle color=BGFX_INVALID_HANDLE;
         std::uint16_t width{},height{};
@@ -253,7 +261,19 @@ public:
         NativeReviewedInspectionBinding::Ptr reviewed_binding;
         NativeReviewedInspectionBinding::Prepared reviewed_inspection;
         std::vector<std::array<float,3>> reviewed_owner_exposure;
+        bool static_shadow_active{},static_shadow_rebuilt{},actor_cast_active{};
+        std::uint64_t static_shadow_build_count{};
+        std::uint16_t static_shadow_depth=bgfx::kInvalidHandle;
+        std::vector<bool> actor_cast_rebuilt;
+        std::vector<std::uint64_t> actor_cast_build_count;
+        std::vector<std::uint16_t> actor_cast_depth;
+        // Value witnesses of actual queued map fits, not raw sampling handles.
+        std::optional<OwnedBoundedShadowFit> static_fit;
+        std::optional<std::array<float,6>> static_shadow_bounds;
+        std::vector<OwnedBoundedShadowFit> actor_cast_fit;
     };
+    bool InitializeOwnedBoundedReviewedShadowViewport(std::shared_ptr<const NativeCpuScenePresentation>,
+        std::uint32_t completed_frame,std::string& error);
     bool InitializeOwnedBoundedReviewedInspectionViewport(std::shared_ptr<const NativeCpuScenePresentation>,
         std::uint32_t completed_frame,std::string& error);
     bool PublishOwnedBoundedReviewedInspectionScene(std::shared_ptr<const NativeCpuScenePresentation>,
@@ -583,7 +603,8 @@ private:
         bool operator==(const OwnedCasterKey&)const=default;
     };
     struct OwnedCasterPlan {OwnedCasterKey key;StaticSceneShadowPlan matrices;};
-    bool EnsureOwnedCasterResources();
+    bool EnsureOwnedCasterResources(unsigned count=3);
+    bgfx::ProgramHandle SceneShadowReceiverProgram(bool textured)const;
     std::optional<OwnedCasterPlan> PrepareOwnedCaster(const ActorDrawContext&,unsigned slot)const;
     bool QueueOwnedCaster(const OwnedCasterPlan&,unsigned slot);
     void SubmitSprintRibbon(bgfx::ViewId view) const;
@@ -732,6 +753,7 @@ private:
     std::array<std::string,3> owned_trio_ids_;
     std::array<ActorDrawContext,3> owned_trio_batch_{};
     unsigned owned_bounded_count_{};
+    bool owned_bounded_shadow_mode_=false;
     std::array<ActorDrawContext,4> owned_bounded_batch_{};
     std::shared_ptr<const OwnedBoundedPhysicalEvidence> owned_bounded_physical_prepared_;
     std::optional<OwnedBoundedViewportReceipt> owned_bounded_front_,owned_bounded_pending_;
@@ -754,12 +776,14 @@ private:
     bool owned_trio_cast_mode_=false,owned_trio_cast_active_=false;
     bgfx::ProgramHandle trio_shadow_flat_program_=BGFX_INVALID_HANDLE,trio_shadow_texture_program_=BGFX_INVALID_HANDLE;
     bgfx::UniformHandle third_shadow_sampler_=BGFX_INVALID_HANDLE,third_shadow_matrix_=BGFX_INVALID_HANDLE,third_shadow_map_=BGFX_INVALID_HANDLE;
-    std::array<SceneViewportTarget,3> owned_caster_targets_;
-    std::array<std::optional<OwnedCasterKey>,3> owned_caster_cached_,owned_caster_pending_;
-    std::array<std::array<float,16>,3> owned_caster_transform_{};
-    std::array<float,3> owned_caster_bias_{};
-    std::array<bool,3> owned_caster_rebuilt_{};
-    std::array<std::uint64_t,3> owned_caster_builds_{};
+    bgfx::ProgramHandle quad_shadow_flat_program_=BGFX_INVALID_HANDLE,quad_shadow_texture_program_=BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle fourth_shadow_sampler_=BGFX_INVALID_HANDLE,fourth_shadow_matrix_=BGFX_INVALID_HANDLE,fourth_shadow_map_=BGFX_INVALID_HANDLE;
+    std::array<SceneViewportTarget,4> owned_caster_targets_;
+    std::array<std::optional<OwnedCasterKey>,4> owned_caster_cached_,owned_caster_pending_;
+    std::array<std::array<float,16>,4> owned_caster_transform_{};
+    std::array<float,4> owned_caster_bias_{};
+    std::array<bool,4> owned_caster_rebuilt_{};
+    std::array<std::uint64_t,4> owned_caster_builds_{};
     std::optional<std::array<float,3>> owned_trio_static_shadow_pending_direction_;
     std::optional<NativeDynamicWorldShadowLayout> owned_dynamic_shadow_layout_;
     std::optional<std::vector<NativeDynamicWorldShadowPose>> owned_dynamic_shadow_cached_,owned_dynamic_shadow_pending_;
