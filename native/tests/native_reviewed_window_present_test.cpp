@@ -7,6 +7,7 @@
 #include "npr_stage_compare.h"
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
 #include <algorithm>
 #include <array>
 #include <cstdlib>
