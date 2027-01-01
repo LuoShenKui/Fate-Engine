@@ -102,3 +102,21 @@ if(Python3_Interpreter_FOUND)
       "$<TARGET_FILE:fate_native_generic_multisurface_probe>" "${CMAKE_CURRENT_BINARY_DIR}")
   set_tests_properties(fate_native_generic_multisurface PROPERTIES TIMEOUT 30)
 endif()
+
+# Optional exact actual abstract Blender evaluated pose, native CPU indexed
+# skin only. No ordinary fixture/admission, renderer or animation playback.
+set(FATE_NATIVE_TEST_ABSTRACT_DCC_POSE_DIR "" CACHE PATH "Exact generated abstract Blender evaluated pose evidence directory")
+set(FATE_NATIVE_TEST_ABSTRACT_DCC_POSE_RECEIPT_SHA "" CACHE STRING "Independent exact evaluated pose receipt SHA-256")
+if(FATE_NATIVE_TEST_ABSTRACT_DCC_POSE_DIR AND FATE_NATIVE_TEST_ABSTRACT_DCC_POSE_RECEIPT_SHA)
+  add_executable(fate_native_abstract_multisurface_evaluated_pose_test
+    authoring/character/generic-multisurface-probe/native_abstract_multisurface_evaluated_pose_test.cpp)
+  target_include_directories(fate_native_abstract_multisurface_evaluated_pose_test SYSTEM PRIVATE
+    "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+  target_link_libraries(fate_native_abstract_multisurface_evaluated_pose_test PRIVATE fate_native_project picosha2)
+  add_test(NAME fate_native_abstract_multisurface_evaluated_pose
+    COMMAND "$<TARGET_FILE:fate_native_abstract_multisurface_evaluated_pose_test>"
+      "${FATE_NATIVE_TEST_ABSTRACT_DCC_POSE_DIR}" "${FATE_NATIVE_TEST_ABSTRACT_DCC_POSE_RECEIPT_SHA}")
+  set_tests_properties(fate_native_abstract_multisurface_evaluated_pose PROPERTIES TIMEOUT 30)
+elseif(FATE_NATIVE_TEST_ABSTRACT_DCC_POSE_DIR OR FATE_NATIVE_TEST_ABSTRACT_DCC_POSE_RECEIPT_SHA)
+  message(FATAL_ERROR "Exact abstract DCC pose directory and receipt SHA must be provided together")
+endif()
