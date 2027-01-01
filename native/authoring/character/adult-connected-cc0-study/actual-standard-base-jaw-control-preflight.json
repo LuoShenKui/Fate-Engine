@@ -1,0 +1,75 @@
+{
+  "kind": "actual_standard_base_v0_bilateral_jaw_control_readonly_preflight",
+  "original_base_sha256": "ed8691a698ff36013a35dcd01ef8a6174b587f7129de3f5cc92d5c99207b97c7",
+  "executed_source_sha256": "3e57d2f66e07825fc15488d827568d72dc5f53724cf6e422efa0c1141d814f1f",
+  "actual_exit_code": 0,
+  "actual_log_sha256": "9f9fcb0aac0bbe75d6dac2872e65a47b28ea208c5f82a82380eabb042c6fd7bf",
+  "actual_result": {
+    "active_station_count": 16,
+    "conflicts": {
+      "L": [
+        {
+          "protected_owners": [
+            "below_menton"
+          ],
+          "station": 1
+        },
+        {
+          "protected_owners": [
+            "below_menton"
+          ],
+          "station": 2
+        }
+      ],
+      "R": [
+        {
+          "protected_owners": [
+            "below_menton"
+          ],
+          "station": 1
+        },
+        {
+          "protected_owners": [
+            "below_menton"
+          ],
+          "station": 2
+        }
+      ]
+    },
+    "editable_domain_count": 104,
+    "feasible_prescribed_station_support": false,
+    "frozen_closure_count": 9088,
+    "kind": "source_graph_only_jaw_preflight_no_candidate",
+    "no_actual_endpoint_or_art_claim": true,
+    "protected_parent_face_counts": {
+      "below_menton": 7227,
+      "chin_profile": 14,
+      "nasal": 184,
+      "oral_lip": 506,
+      "orbital_lid": 712
+    },
+    "protected_raw_counts": {
+      "below_menton": 7185,
+      "chin_profile": 6,
+      "nasal": 166,
+      "oral_lip": 480,
+      "orbital_lid": 668
+    },
+    "station_count_each": 12,
+    "station_medial_mm": [
+      0.0,
+      0.4,
+      1.25,
+      2.0,
+      2.5,
+      2.5,
+      2.0,
+      0.9,
+      0.3,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "interpretation": "Actual read-only feasibility ran, not an endpoint geometry or artistic pass. Both selected bilateral paths conflict with below-menton closure at stations 1 and 2. Four of sixteen nonzero intended stations blocked. STOP; no anchor subset, no changed closure, no geometry changes, candidate save or render. Original Base remains immutable. No stage/rig/native acceptance."
+}
