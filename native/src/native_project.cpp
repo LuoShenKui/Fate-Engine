@@ -3231,6 +3231,18 @@ NativeVerifiedPhysicalScene::StaticCasterRange(std::string_view id)const noexcep
     return StaticCasterRangeWitness{first,end};
 }
 const NativeFidelityProfile& NativeVerifiedPhysicalScene::SelectedFidelity() const noexcept{return *project_->SelectedFidelity();}
+std::vector<NativeVerifiedPhysicalScene::ActorRosterRow> NativeVerifiedPhysicalScene::ActorRoster() const
+{
+    const auto& p=*project_;
+    std::vector<ActorRosterRow> rows;
+    rows.push_back({"primary",p.character_runtime_sha256,p.character_material_sha256,true,
+        *p.player_spawn,p.character_position,std::nullopt});
+    for(const auto& a:p.additional_actors)
+        rows.push_back({a.id,a.binding.character_runtime_sha256,a.binding.character_material_sha256,false,
+            a.binding.character_position,{},a.binding.character_route_goal});
+    std::sort(rows.begin()+1,rows.end(),[](const auto& a,const auto& b){return a.id<b.id;});
+    return rows;
+}
 bool NativeVerifiedPhysicalScene::SelectedFidelityRequestsShadows() const
 {return SelectedFidelity().EffectiveSceneShadows().has_value();}
 std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedPhysicalSceneV2(const char* input,

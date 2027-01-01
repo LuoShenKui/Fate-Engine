@@ -1,5 +1,7 @@
 #pragma once
 #include <memory>
+#include <array>
+#include <vector>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -34,6 +36,16 @@ public:
     };
     std::optional<StaticCasterRangeWitness> StaticCasterRange(std::string_view id)const noexcept;
     const NativeFidelityProfile& SelectedFidelity() const noexcept;
+    // Display-only value rows from the already decoded immutable owner,
+    // primary first then lexical peer IDs. No mutable Project or asset escapes.
+    struct ActorRosterRow {
+        std::string id, runtime_sha256, material_sha256;
+        bool primary{};
+        std::array<float,3> world_start{},model_offset{};
+        std::optional<std::array<float,3>> route_goal;
+        bool operator==(const ActorRosterRow&) const = default;
+    };
+    std::vector<ActorRosterRow> ActorRoster() const;
     // Current owned renderer refuses ordinary ApplyFidelity/Mood and every
     // nonnull scene-shadow configuration; exact authored exposure to all
     // actors, runtime supersampling and MSAA also need a supported binding.

@@ -32,6 +32,11 @@ if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
         set_tests_properties(fate_native_project_v2_control_bake_precision_audit PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
     endif()
     if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT AND Python3_Interpreter_FOUND)
+        add_test(NAME fate_native_reviewed_editor_actor_roster
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_project_v2_audit_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --bounded-editor-roster)
+        set_tests_properties(fate_native_reviewed_editor_actor_roster PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
         add_test(NAME fate_native_project_v2_physical_closure_audit
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>

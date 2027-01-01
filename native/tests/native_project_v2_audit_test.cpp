@@ -6,6 +6,7 @@
 #include "native_project.h"
 #include "native_project_files.h"
 #include "native_verified_physical_scene.h"
+#include "editor_reviewed_actor_roster.h"
 #include "navigation_mesh.h"
 #include <type_traits>
 #include <utility>
@@ -99,7 +100,7 @@ int main(int argc,char** argv)
         std::cerr<<"Legacy garment inventory differs from explicit fixture expectation\n";return 1;
     }
     const auto mode=std::string_view(argv[1]);
-    if(mode!="audit"&&mode!="physical-owner"&&mode!="physical-owner-retained"&&mode!="generic-owner"&&mode!="generic-owner-retained")return 2;
+    if(mode!="editor-roster"&&mode!="audit"&&mode!="physical-owner"&&mode!="physical-owner-retained"&&mode!="generic-owner"&&mode!="generic-owner-retained")return 2;
     const auto refused=[&]{return error.find("Fate Project: unsupported version")!=std::string::npos;};
     if(LoadNativeProject(argv[2],error)||!refused()||
        LoadNativeProjectForEdit(argv[2],error,source)||!refused()){
@@ -107,6 +108,21 @@ int main(int argc,char** argv)
     Observer gate;
     if(LoadNativeProjectWithFileAccess(argv[2],error,gate)||!refused()||gate.reads!=1){
         std::cerr<<"Ordinary bundle did not refuse v2: "<<error<<'\n';return 3;}
+    if(mode=="editor-roster"){
+        using nlohmann::json;
+        if(ReviewEditorActorRoster("relative.project.json",argv[3],error)||
+           ReviewEditorActorRoster(argv[2],"unreviewed",error))return 3;
+        const auto owner=ReviewEditorActorRoster(argv[2],argv[3],error);
+        if(!owner){std::cerr<<error<<'\n';return 1;}
+        if(owner->Profile()!=NativeVerifiedPhysicalScene::OwnerProfile::BoundedCpu||owner->RenderAdmissionAllowed())return 3;
+        json rows=json::array();
+        for(const auto& r:owner->ActorRoster())rows.push_back({{"id",r.id},{"primary",r.primary},
+            {"runtime_sha256",r.runtime_sha256},{"material_sha256",r.material_sha256},
+            {"world_start",r.world_start},{"model_offset",r.model_offset},
+            {"route_goal",r.route_goal?json(*r.route_goal):json(nullptr)}});
+        std::cout<<json{{"reviewed_sha",owner->ReviewedProjectSha256()},{"selected_fidelity",owner->SelectedFidelity().id},
+            {"rows",rows},{"render_admitted",false}}.dump()<<'\n';return 0;
+    }
     if(mode=="generic-owner"||mode=="generic-owner-retained"){
         auto owner=OpenReviewedGenericCreatorV2(argv[2],argv[3],error);
         if(!owner){std::cerr<<error<<'\n';return 1;}

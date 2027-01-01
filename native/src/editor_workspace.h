@@ -94,6 +94,11 @@ private:
     void DrawOpenProject(bool show_button,bool requested);
     bool SavedProjectForkBusy() const;
     bool DrawSavedProjectFork(bool show_button,bool requested);
+    bool DrawReviewedActorRoster(bool show_button,bool requested);
+    std::array<char,1024> reviewed_roster_path_{};
+    std::array<char,129> reviewed_roster_sha_{};
+    std::string reviewed_roster_error_;
+    std::shared_ptr<const class NativeVerifiedPhysicalScene> reviewed_roster_;
     void DrawFirstEnvironment();
     void DrawSceneAssetPicker();
     bool DrawStaticRevision(const NativeStaticInstance& instance);

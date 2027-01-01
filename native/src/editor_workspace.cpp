@@ -5,6 +5,9 @@
 #include "native_character_identity.h"
 #include "editor_workspace.h"
 #include "editor_saved_project_fork.h"
+#ifdef FATE_NATIVE_EDITOR_REVIEWED_ACTOR_ROSTER
+#include "editor_reviewed_actor_roster.h"
+#endif
 #ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
 #include "editor_generic_creator_inspection.h"
 #endif
@@ -2183,6 +2186,58 @@ bool EditorWorkspace::DrawSavedProjectFork(bool show_button,bool requested)
     if(!fork_project_error_.empty())ImGui::TextWrapped("%s",fork_project_error_.c_str());
     ImGui::EndPopup();return true;
 }
+
+#ifdef FATE_NATIVE_EDITOR_REVIEWED_ACTOR_ROSTER
+bool EditorWorkspace::DrawReviewedActorRoster(bool show_button,bool requested)
+{
+    const bool available=!SavedProjectForkBusy();
+    ImGui::BeginDisabled(!available);
+    const bool pressed=show_button&&ImGui::Button("Review 1-4 Actor Project...");
+    ImGui::EndDisabled();
+    if(available&&(pressed||requested)){
+        reviewed_roster_path_.fill(0);reviewed_roster_sha_.fill(0);
+        reviewed_roster_.reset();reviewed_roster_error_.clear();
+        ImGui::OpenPopup("Review 1-4 Actor Project");
+    }
+    if(!ImGui::BeginPopupModal("Review 1-4 Actor Project",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return false;
+    ImGui::TextWrapped("Review an independently reviewed Project v2 (humanoid-routed-physical-cpu-bounded). This does not convert or change the open Project, sign assets, or play a scene.");
+    ImGui::SetNextItemWidth(520.F);
+    const bool changed_path=ImGui::InputText("External Project descriptor",reviewed_roster_path_.data(),reviewed_roster_path_.size());
+    ImGui::SetNextItemWidth(520.F);
+    const bool changed_sha=ImGui::InputText("Externally reviewed SHA256",reviewed_roster_sha_.data(),reviewed_roster_sha_.size());
+    if(changed_path||changed_sha){reviewed_roster_.reset();reviewed_roster_error_.clear();}
+    ImGui::BeginDisabled(!available||!reviewed_roster_path_[0]||!reviewed_roster_sha_[0]);
+    if(ImGui::Button("Verify signed closure and roster")){
+        reviewed_roster_.reset();
+        reviewed_roster_=ReviewEditorActorRoster(reviewed_roster_path_.data(),reviewed_roster_sha_.data(),reviewed_roster_error_);
+    }
+    ImGui::EndDisabled();
+    if(!reviewed_roster_error_.empty())ImGui::TextWrapped("Review refused: %s",reviewed_roster_error_.c_str());
+    if(reviewed_roster_){
+        const auto rows=reviewed_roster_->ActorRoster();
+        ImGui::Text("Verified closure: %zu actors; selected Fidelity: %s",rows.size(),reviewed_roster_->SelectedFidelity().id.c_str());
+        ImGui::TextWrapped("This is a retained review snapshot. Reverify after ANY source change. Physics ticks, rendering, window and launch readiness were not tested here.");
+        if(ImGui::BeginChild("Actor roster rows",{610.F,280.F},ImGuiChildFlags_Borders)){
+            for(const auto& a:rows){
+                ImGui::Separator();
+                ImGui::Text("%s (%s)",a.id.c_str(),a.primary?"player":"routed peer");
+                ImGui::Text("World start: %.3f, %.3f, %.3f",a.world_start[0],a.world_start[1],a.world_start[2]);
+                if(a.primary)ImGui::Text("Model offset: %.3f, %.3f, %.3f",a.model_offset[0],a.model_offset[1],a.model_offset[2]);
+                if(a.route_goal)ImGui::Text("Route goal: %.3f, %.3f, %.3f",(*a.route_goal)[0],(*a.route_goal)[1],(*a.route_goal)[2]);
+                ImGui::TextWrapped("GLB SHA256: %s",a.runtime_sha256.c_str());
+                ImGui::TextWrapped("Material SHA256: %s",a.material_sha256.c_str());
+            }
+        }
+        ImGui::EndChild();
+        ImGui::TextWrapped("Separate reviewed Native Player acceptance requires the same exact descriptor and reviewed SHA, a doorless profile, and a build with explicit reviewed Player support. It independently rechecks dependencies and CPU/renderer capability. Not ordinary Play Project or whole Fidelity admission.");
+        if(ImGui::Button("Copy descriptor path"))ImGui::SetClipboardText(reviewed_roster_path_.data());
+        ImGui::SameLine();
+        if(ImGui::Button("Copy reviewed SHA256"))ImGui::SetClipboardText(reviewed_roster_->ReviewedProjectSha256().c_str());
+    }
+    if(ImGui::Button("Close roster review")){reviewed_roster_.reset();ImGui::CloseCurrentPopup();}
+    ImGui::EndPopup();return true;
+}
+#endif
 
 void EditorWorkspace::RawAssetImport::SelectFile(const std::filesystem::path& path)
 {
@@ -6065,7 +6120,7 @@ void EditorWorkspace::Draw()
     }
 #endif
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},review_actor_roster{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -6115,6 +6170,9 @@ void EditorWorkspace::Draw()
         if (ImGui::BeginMenu("Run"))
         {
             menu.play=ImGui::MenuItem("Play Project",nullptr,false,CanPlay());
+#ifdef FATE_NATIVE_EDITOR_REVIEWED_ACTOR_ROSTER
+            menu.review_actor_roster=ImGui::MenuItem("Review 1-4 Actor Project...",nullptr,false,!SavedProjectForkBusy());
+#endif
             ImGui::EndMenu();
         }
         if(ImGui::BeginMenu("Actor"))
@@ -6157,6 +6215,12 @@ void EditorWorkspace::Draw()
             // The previous draw's viewport remains the last ordinary
             // frame. Do not process ordinary shortcuts or draw a new one.
             ImGui::End();return;
+        }
+#endif
+#ifdef FATE_NATIVE_EDITOR_REVIEWED_ACTOR_ROSTER
+        if(!use_menu)toolbar_next(200.F);
+        if(DrawReviewedActorRoster(!use_menu,menu.review_actor_roster)){
+            ImGui::End();return; // Do not dispatch underlying ordinary shortcuts.
         }
 #endif
         if (!use_menu) toolbar_next(120.F);
