@@ -675,7 +675,7 @@ bool SceneRenderer::RejectOwnedTrioLegacy()
 }
 bool SceneRenderer::FreezeOwnedTrioMutation(bool camera_only)
 {
-    if((owned_trio_technical_grade_source_||owned_trio_reviewed_binding_)&&!camera_only)return RejectOwnedTrioLegacy();
+    if((owned_trio_technical_grade_source_||owned_trio_reviewed_binding_||owned_local_draft_binding_)&&!camera_only)return RejectOwnedTrioLegacy();
     if(!owned_trio_mode_||(!owned_trio_attempted_&&!owned_trio_failed_))return false;
     return RejectOwnedTrioLegacy();
 }
@@ -817,7 +817,8 @@ bool SceneRenderer::BindOwnedTrioPhysicalActorsImpl(std::shared_ptr<const Native
             ids[i]=rows->owner[i+1]->id;
         }
         if(owned_bounded_count_){
-            const auto& slots=owned_trio_reviewed_binding_->BoundedSlotIds();
+            if(!owned_local_draft_binding_&&!owned_trio_reviewed_binding_)return fail("Bounded immutable slot source missing.");
+            const auto& slots=owned_local_draft_binding_?owned_local_draft_binding_->slots:owned_trio_reviewed_binding_->BoundedSlotIds();
             if(slots.size()!=count)return fail("Bounded immutable slot count mismatch.");
             for(unsigned i=0;i<count;++i)if(rows->owner[i]->id!=slots[i])return fail("Bounded immutable slot identity mismatch.");
         }
@@ -1900,20 +1901,30 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::Q
 std::optional<SceneRenderer::OwnedBoundedViewportReceipt> SceneRenderer::SubmitOwnedBoundedViewport(
     std::uint16_t width,std::uint16_t height,std::string& error)
 {
+    if(owned_local_draft_binding_){error="Local draft requires its distinct viewport API.";return {};}
+    return QueueOwnedBoundedViewportImpl(width,height,error);
+}
+std::optional<SceneRenderer::OwnedBoundedViewportReceipt> SceneRenderer::QueueOwnedBoundedViewportImpl(
+    std::uint16_t width,std::uint16_t height,std::string& error)
+{
     error.clear();
     const auto reject=[&](std::string why,bool poison=false)->std::optional<OwnedBoundedViewportReceipt>{
         error=std::move(why);owned_trio_failed_=true;owned_trio_batch_ready_=false;
         if(poison)owned_trio_physical_poisoned_=true;return {};
     };
     if(!owned_bounded_count_||owned_bounded_tagged_mode_){error="Reviewed bounded route not initialized.";return {};}
+    const bool local=bool(owned_local_draft_binding_);
     if(owned_trio_attempted_||owned_trio_failed_||owned_trio_physical_poisoned_||!owned_trio_batch_ready_||
-        !owned_trio_reviewed_binding_||!owned_trio_reviewed_prepared_||!owned_bounded_physical_prepared_||
-        owned_trio_reviewed_prepared_->Scene()->actors!=owned_bounded_physical_prepared_->source)
+        !owned_bounded_physical_prepared_||
+        (local?(owned_trio_reviewed_binding_||owned_trio_reviewed_prepared_||!owned_local_draft_prepared_||
+            owned_local_draft_prepared_->actors!=owned_bounded_physical_prepared_->source||owned_bounded_shadow_mode_||
+            owned_trio_window_enabled_):(!owned_trio_reviewed_binding_||!owned_trio_reviewed_prepared_||
+            owned_trio_reviewed_prepared_->Scene()->actors!=owned_bounded_physical_prepared_->source)))
         return reject("Bounded exact combined frame not prepared.");
     owned_trio_attempted_=true;
     try{
         const auto* caps=bgfx::getCaps();
-        const auto& grade=owned_trio_reviewed_prepared_->Grade();
+        const auto& grade=local?owned_local_draft_binding_->grade:owned_trio_reviewed_prepared_->Grade();
         const bool shadows=owned_bounded_shadow_mode_;
         if(!caps||trio_exclusive_owner!=this||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||
             !bgfx::isValid(program_)||!width||!height||width>caps->limits.maxTextureSize||height>caps->limits.maxTextureSize||
@@ -2083,7 +2094,7 @@ std::optional<SceneRenderer::OwnedBoundedViewportReceipt> SceneRenderer::SubmitO
 }
 std::optional<std::vector<SceneRenderer::OwnedTrioResourceWitness>> SceneRenderer::InspectOwnedBoundedResources()const
 {
-    if(owned_bounded_tagged_mode_)return {};
+    if(owned_bounded_tagged_mode_||owned_local_draft_binding_)return {};
     return InspectOwnedBoundedResourcesImpl();
 }
 std::optional<std::vector<SceneRenderer::OwnedTrioResourceWitness>> SceneRenderer::InspectOwnedBoundedTaggedResources()const
@@ -2132,7 +2143,7 @@ bool SceneRenderer::AcknowledgeOwnedTrioFrame(std::uint32_t frame,bool adopt)
 }
 bool SceneRenderer::AcknowledgeOwnedBoundedFrame(std::uint32_t frame,bool adopt)
 {
-    return owned_bounded_count_&&!owned_bounded_tagged_mode_&&AcknowledgeOwnedFrameImpl(frame,adopt);
+    return owned_bounded_count_&&!owned_bounded_tagged_mode_&&!owned_local_draft_binding_&&AcknowledgeOwnedFrameImpl(frame,adopt);
 }
 bool SceneRenderer::AcknowledgeOwnedBoundedTaggedFrame(std::uint32_t frame,bool adopt)
 {
@@ -2168,11 +2179,16 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
         for(unsigned i=0;i<3;++i)if(owned_caster_pending_[i])owned_caster_cached_[i]=owned_caster_pending_[i];
     }
     if(adopt&&owned_bounded_count_&&!owned_trio_failed_&&!owned_trio_physical_poisoned_&&owned_bounded_pending_&&
+        (!owned_local_draft_binding_||(owned_local_draft_pending_&&owned_local_draft_prepared_))&&
         (!owned_trio_window_enabled_||owned_bounded_pending_window_ticket_)){
         owned_trio_front_=owned_trio_pending_index_;
         // Vector receipt ownership moves; acknowledgement cannot allocate.
         owned_bounded_front_=std::move(owned_bounded_pending_);
         owned_trio_revision_=owned_bounded_front_->revision;
+        if(owned_local_draft_binding_){
+            owned_local_draft_front_=std::move(owned_local_draft_pending_);
+            owned_local_draft_committed_=std::move(owned_local_draft_prepared_);
+        }
         if(owned_trio_window_enabled_)owned_bounded_committed_window_ticket_=owned_bounded_pending_window_ticket_;
         if(owned_bounded_shadow_mode_){
             if(owned_trio_static_shadow_pending_direction_)scene_shadow_cached_direction_=owned_trio_static_shadow_pending_direction_;
@@ -2193,6 +2209,7 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
     }
     owned_tagged_physical_pending_.reset();owned_bounded_tagged_pending_raster_.reset();
     owned_tagged_pending_.reset();
+    owned_local_draft_pending_.reset();owned_local_draft_prepared_.reset();
     owned_bounded_pending_.reset();owned_bounded_pending_window_ticket_.reset();owned_bounded_physical_prepared_.reset();
     owned_trio_pending_receipt_.reset();owned_trio_physical_prepared_.reset();owned_trio_technical_prepared_.reset();
     owned_trio_technical_grade_prepared_.reset();

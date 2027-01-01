@@ -17,6 +17,8 @@ template<class T> std::string HashRows(const std::vector<T>& rows)
 NativeLocalDraftCpuPreview::NativeLocalDraftCpuPreview(NativeLocalDraftPreviewSource::Ptr source,
     std::unique_ptr<NativeVerifiedPhysicalCpuSession> session):source_(std::move(source)),session_(std::move(session)){}
 NativeLocalDraftCpuPreview::~NativeLocalDraftCpuPreview()=default;
+std::shared_ptr<const NativeCpuScenePresentation> NativeLocalDraftCpuPreview::RetainedSceneForViewport()const
+{return session_->LastCompleteScene();}
 std::unique_ptr<NativeLocalDraftCpuPreview> NativeLocalDraftCpuPreview::Open(NativeLocalDraftPreviewSource::Ptr source,std::string& error)
 {
     if(!source){error="Explicit validated local draft preview source required.";return {};}

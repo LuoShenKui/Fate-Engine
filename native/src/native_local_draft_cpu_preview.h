@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 class NativeVerifiedPhysicalCpuSession;
+class NativeCpuScenePresentation;
 class NativeLocalDraftCpuPreview final
 {
 public:
@@ -41,6 +42,10 @@ public:
     const std::optional<Frame>& LastCompleteFrame()const{return last_;}
     bool Poisoned()const;
 private:
+    friend class SceneRenderer;
+    // Private renderer bridge to the actual immutable scheduler scene;
+    // never derived from editable value diagnostics.
+    std::shared_ptr<const NativeCpuScenePresentation> RetainedSceneForViewport()const;
     NativeLocalDraftCpuPreview(NativeLocalDraftPreviewSource::Ptr,std::unique_ptr<NativeVerifiedPhysicalCpuSession>);
     const NativeLocalDraftPreviewSource::Ptr source_;
     const std::unique_ptr<NativeVerifiedPhysicalCpuSession> session_;

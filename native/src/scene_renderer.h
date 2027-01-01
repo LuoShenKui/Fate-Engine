@@ -25,10 +25,13 @@
 struct SceneGeometry;
 class NativeActorPhysicalPresentation;
 class NativeCpuScenePresentation;
+class NativeLocalDraftCpuPreview;
+class NativeLocalDraftPreviewSource;
 
 class SceneRenderer
 {
     friend class NativeReviewedSoleTrace; // Editor-only exact final published pose/actor transform diagnostic.
+    friend class NativeLocalDraftViewportEvidence; // Optional local viewport read-only integration-test evidence, never UI/Play.
     friend class NativePresentedBodySkinAudit; // Editor-only read-only diagnostic; no runtime work.
 public:
     SceneRenderer() = default;
@@ -280,7 +283,38 @@ public:
         NativeOwnedGradeSelection,std::string_view,std::string& error);
     std::optional<OwnedBoundedViewportReceipt> SubmitOwnedBoundedViewport(std::uint16_t width,std::uint16_t height,std::string& error);
     bool AcknowledgeOwnedBoundedFrame(std::uint32_t frame,bool adopt);
-    std::optional<OwnedBoundedViewportReceipt> CommittedOwnedBoundedViewport() const {return owned_bounded_front_;}
+    std::optional<OwnedBoundedViewportReceipt> CommittedOwnedBoundedViewport() const {return owned_local_draft_binding_?std::nullopt:owned_bounded_front_;}
+    // Editor-only local draft preview identity. No raw Project, pose, color
+    // handle, reviewed authority, or Play admission escapes in this receipt.
+    struct LocalDraftViewportActor {
+        std::string id;
+        std::uint64_t exposure_tick{},pose_revision{};
+        std::size_t final_garment_vertices{};
+        std::size_t signed_pairs{},full_body_pairs{};
+        std::array<float,3> exposure{};
+        bool operator==(const LocalDraftViewportActor&)const=default;
+    };
+    struct LocalDraftViewportReceipt {
+        std::string candidate_sha256,selected_id;
+        std::uint64_t tick{},revision{};
+        std::uint32_t frame{};
+        std::uint16_t width{},height{};
+        bool omitted_runtime_supersample{},omitted_msaa{},omitted_static_shadows{},omitted_actor_cast{};
+        std::vector<LocalDraftViewportActor> actors;
+        std::vector<std::size_t> directed_peer_pairs;
+        bool RequiresExternalReview()const noexcept{return true;}
+        bool SameEpoch(const LocalDraftViewportReceipt& other)const{return source_&&source_==other.source_&&epoch_&&epoch_==other.epoch_;}
+    private:
+        friend class SceneRenderer;
+        std::shared_ptr<const NativeLocalDraftPreviewSource> source_;
+        std::shared_ptr<const void> epoch_;
+    };
+    bool InitializeOwnedLocalDraftViewport(const NativeLocalDraftCpuPreview&,std::uint32_t completed_frame,std::string& error);
+    bool PublishOwnedLocalDraftViewport(const NativeLocalDraftCpuPreview&,std::string& error);
+    std::optional<LocalDraftViewportReceipt> SubmitOwnedLocalDraftViewport(std::uint16_t width,std::uint16_t height,std::string& error);
+    bool AcknowledgeOwnedLocalDraftFrame(std::uint32_t frame,bool adopt);
+    const std::optional<LocalDraftViewportReceipt>& CommittedOwnedLocalDraftViewport()const{return owned_local_draft_front_;}
+
     std::optional<std::vector<OwnedTrioResourceWitness>> InspectOwnedBoundedResources() const;
     // Separate opaque ticket for the real variable physical 1x/no-shadow
     // front. Ticket identity is renderer-local and issued only on actual
@@ -650,8 +684,11 @@ private:
     // Legacy and frozen-frame routes poison only the owned mode; other
     // scene render paths retain their existing behavior verbatim.
     bool RejectOwnedTrioLegacy();
-    bool OwnsCompleteScene()const{return owned_trio_technical_scene_mode_||bool(owned_trio_reviewed_binding_);}
+    bool OwnsCompleteScene()const{return owned_trio_technical_scene_mode_||bool(owned_trio_reviewed_binding_)||bool(owned_local_draft_binding_);}
     bool FreezeOwnedTrioMutation(bool camera_only=false);
+    static bool ValidateLocalDraftScene(const NativeLocalDraftPreviewSource&,const NativeCpuScenePresentation&,std::string&);
+    std::optional<OwnedBoundedViewportReceipt> QueueOwnedBoundedViewportImpl(std::uint16_t width,std::uint16_t height,std::string& error);
+
     bool PublishOwnedTrioTechnicalSceneImpl(std::shared_ptr<const NativeCpuScenePresentation>,std::string&);
     void ApplyPreparedTechnicalGrade(const NativeOwnedFidelityGradePlan&) noexcept;
     bool BindOwnedTrioPhysicalActorsImpl(std::shared_ptr<const NativeActorPhysicalPresentation>,std::string&);
@@ -896,6 +933,19 @@ private:
     std::array<ActorDrawContext,4> owned_bounded_batch_{};
     std::shared_ptr<const OwnedBoundedPhysicalEvidence> owned_bounded_physical_prepared_;
     std::optional<OwnedBoundedViewportReceipt> owned_bounded_front_,owned_bounded_pending_;
+    struct LocalDraftRenderBinding {
+        std::shared_ptr<const NativeLocalDraftPreviewSource> source;
+        std::shared_ptr<const SceneGeometry> geometry;
+        std::shared_ptr<const NativeCpuScenePresentation> bound;
+        NativeOwnedFidelityGradePlan::Ptr grade;
+        std::vector<std::string> slots;
+        std::string selected_id;
+        bool omitted_runtime_supersample{},omitted_msaa{},omitted_static_shadows{},omitted_actor_cast{};
+    };
+    std::shared_ptr<const LocalDraftRenderBinding> owned_local_draft_binding_;
+    std::shared_ptr<const NativeCpuScenePresentation> owned_local_draft_prepared_,owned_local_draft_committed_;
+    std::optional<LocalDraftViewportReceipt> owned_local_draft_front_,owned_local_draft_pending_;
+
 
     std::array<SceneViewportTarget,2> owned_trio_colors_;
     SceneViewportTarget owned_trio_supersample_raster_;

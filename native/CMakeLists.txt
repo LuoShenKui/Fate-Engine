@@ -2086,11 +2086,14 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
     add_test(NAME fate_native_reviewed_classic_causal_result COMMAND fate_native_reviewed_classic_causal_result_test)
     # Default renderer remains independent of optional reviewed source
     # decoding and the physical CPU session/Jolt/WorldKernel.
-    target_sources(fate_native_scene_renderer PRIVATE src/scene_renderer_reviewed_inspection.cpp src/scene_renderer_reviewed_window.cpp)
+    target_sources(fate_native_scene_renderer PRIVATE src/scene_renderer_reviewed_inspection.cpp src/scene_renderer_reviewed_window.cpp src/scene_renderer_local_draft.cpp)
     target_link_libraries(fate_native_scene_renderer PRIVATE fate_native_reviewed_inspection_binding)
     add_executable(fate_native_local_draft_cpu_preview_test tests/native_local_draft_cpu_preview_test.cpp)
     target_link_libraries(fate_native_local_draft_cpu_preview_test PRIVATE fate_native_verified_physical_cpu_session fate_native_authoring)
     add_dependencies(fate_native_local_draft_cpu_preview_test fate_world_kernel_build)
+    add_executable(fate_native_local_draft_gpu_viewport_test tests/native_local_draft_gpu_viewport_test.cpp)
+    target_link_libraries(fate_native_local_draft_gpu_viewport_test PRIVATE fate_native_scene_renderer fate_native_verified_physical_cpu_session fate_native_authoring)
+    add_dependencies(fate_native_local_draft_gpu_viewport_test fate_world_kernel_build)
     add_executable(fate_native_verified_bounded_physical_cpu_test tests/native_verified_bounded_physical_cpu_test.cpp)
     target_link_libraries(fate_native_verified_bounded_physical_cpu_test PRIVATE fate_native_verified_physical_cpu_session fate_native_reviewed_inspection_binding)
     add_dependencies(fate_native_verified_bounded_physical_cpu_test fate_world_kernel_build)
@@ -2142,6 +2145,11 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_bounded_actor_draft_test>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --preview "$<TARGET_FILE:fate_native_local_draft_cpu_preview_test>")
         set_tests_properties(fate_native_local_draft_cpu_preview PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE)
+        add_test(NAME fate_native_vulkan_local_draft_viewport
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_bounded_actor_draft_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_bounded_actor_draft_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --gpu-preview "$<TARGET_FILE:fate_native_local_draft_gpu_viewport_test>")
+        set_tests_properties(fate_native_vulkan_local_draft_viewport PROPERTIES TIMEOUT 1800 LABELS graphics RUN_SERIAL TRUE)
         add_test(NAME fate_native_project_v2_bounded_physical_cpu_session
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_bounded_physical_cpu_test>"

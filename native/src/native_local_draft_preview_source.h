@@ -24,6 +24,7 @@ public:
     std::size_t ActorCount() const{return actors_;}
     bool RequiresExternalReview() const noexcept{return true;}
 private:
+    friend class SceneRenderer;
     friend class NativeBoundedActorDraftSession;
     friend class NativeActorCpuScheduler;
     friend class NativeVerifiedPhysicalCpuSession;

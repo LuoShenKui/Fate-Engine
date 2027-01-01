@@ -148,7 +148,7 @@ bool SceneRenderer::PublishOwnedBoundedReviewedInspectionScene(std::shared_ptr<c
     NativeOwnedGradeSelection channel,std::string_view mood,std::string& error)
 {
     const auto reject=[&](std::string why){RejectOwnedTrioLegacy();error=std::move(why);return false;};
-    if(!owned_bounded_count_||owned_bounded_tagged_mode_){error="Bounded reviewed route not initialized.";return false;}
+    if(!owned_bounded_count_||owned_bounded_tagged_mode_||owned_local_draft_binding_){error="Bounded reviewed route not initialized.";return false;}
     if(!owned_trio_reviewed_binding_||owned_trio_attempted_||owned_trio_failed_||owned_trio_batch_ready_||
         owned_trio_physical_poisoned_)return reject("Bounded reviewed inspection requires a fresh complete combined frame.");
     try{

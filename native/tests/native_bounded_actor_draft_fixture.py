@@ -9,7 +9,7 @@ import sys
 import tempfile
 from native_project_v2_physical_fixture import PIN, sha, read, dump, inventory
 
-def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, preview_exe=None):
+def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, preview_exe=None, gpu_preview=False):
     assert sha(source) == PIN
     original_inventory = inventory(source.parent)
     stage_spec = importlib.util.spec_from_file_location("native_stage", repo/"native/stage_native_project.py")
@@ -110,9 +110,10 @@ def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, prev
             for n in range(1,5):
                 run("edit",candidate,edited,n)
                 path=edited/"bounded.draft.project.json";before_preview=inventory(edited)
-                result=subprocess.run([str(preview_exe),str(path),str(n)],capture_output=True,text=True,timeout=150)
+                result=subprocess.run([str(preview_exe),str(path),str(n)],capture_output=True,text=True,timeout=300 if gpu_preview else 150)
                 print(result.stdout+result.stderr,end="")
-                assert result.returncode==0 and f"LocalDraftPreviewActual count={n},ticks=96,cloth_steps=192,reviewed=false,render=false,production=false" in result.stdout
+                expected=f"LocalDraftViewportActual count={n},directed_peer_pairs={n*(n-1)},reviewed=false,production=false,window=false" if gpu_preview else f"LocalDraftPreviewActual count={n},ticks=96,cloth_steps=192,reviewed=false,render=false,production=false"
+                assert result.returncode==0 and expected in result.stdout
                 assert inventory(edited)==before_preview and inventory(dest)==generated and inventory(root)==before
                 if n==4:
                     import os,queue,threading
@@ -332,5 +333,5 @@ def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, prev
 
 if __name__ == "__main__":
     args=sys.argv[1:]
-    assert len(args)==3 or (len(args)==4 and args[3]=="--edit") or (len(args)==5 and args[3] in ("--ui","--edit-ui","--preview"))
-    main(*(Path(a).resolve() for a in args[:3]),ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--ui" else None,edit_only=len(args)==4,edit_ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--edit-ui" else None,preview_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--preview" else None)
+    assert len(args)==3 or (len(args)==4 and args[3]=="--edit") or (len(args)==5 and args[3] in ("--ui","--edit-ui","--preview","--gpu-preview"))
+    main(*(Path(a).resolve() for a in args[:3]),ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--ui" else None,edit_only=len(args)==4,edit_ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--edit-ui" else None,preview_exe=Path(args[4]).resolve() if len(args)==5 and args[3] in ("--preview","--gpu-preview") else None,gpu_preview=len(args)==5 and args[3]=="--gpu-preview")
