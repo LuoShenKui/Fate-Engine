@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <iostream>
+#include <iomanip>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -1179,7 +1180,12 @@ void VerifyCastMorphReject(const NativeProject& source,const NativeProject& bric
 // are unchanged; the technical scheduler seals this new geometry before use.
 constexpr StaticCollisionBox receiver_floor{{0.F,-.25F,0.F},{12.F,.1F,9.F}};
 constexpr StaticCollisionBox receiver_blocker{{6.F,3.2F,2.2F},{.9F,.15F,.85F}};
-constexpr StaticCollisionBox receiver_anchor{{-11.F,1.6F,-8.F},{.2F,1.75F,.2F}};
+// Anchor strictly exceeds the canopy's stored float Y maximum. The prior
+// nominally equal 3.35 m sums rounded to distinct float values, so removing
+// the canopy could change the shadow fit by one ULP. No fit tolerance.
+constexpr StaticCollisionBox receiver_anchor{{-11.F,1.8F,-8.F},{.2F,1.95F,.2F}};
+static_assert(receiver_anchor.center[1]+receiver_anchor.half_extents[1]>
+    receiver_blocker.center[1]+receiver_blocker.half_extents[1]+.25F);
 constexpr V receiver_light{.5F,.75F,.5F};
 const CameraPlacement receiver_camera{{10.F,2.5F,12.F},{-1.F,.8F,0.F},true};
 std::size_t AppendReceiverBox(SceneGeometry& g,const StaticCollisionBox& box,V color)
@@ -1263,7 +1269,7 @@ void VerifyControlledDoorReceiver(const NativeProject& source,const NativeProjec
         Need(scene->world->doors[0].id=="receiver_anchor_door"&&scene->world->doors[1].id=="side_door"&&
             scene->world->doors[0].door_index==0&&scene->world->doors[1].door_index==1&&
             scene->world->doors[0].locked&&!scene->world->doors[0].open,"actual explicitly authored named Door identities");
-    const std::array<float,6> fit{-12.F,-.35F,-9.F,12.F,3.35F,9.F};
+    const std::array<float,6> fit{-12.F,-.35F,-9.F,12.F,3.75F,9.F};
     const auto layout=NativeDynamicWorldShadowLayout::Build(*opened->world,fit);
     auto anonymous=*opened->world;anonymous.doors[0].id.clear();
     Need(layout&&layout->Poses(*closed->world)&&!NativeDynamicWorldShadowLayout::Build(anonymous,fit)&&
@@ -1332,8 +1338,43 @@ void VerifyControlledDoorReceiver(const NativeProject& source,const NativeProjec
         const auto [baked_cast,baked_fit]=legacy(scene,baked,false,true);
         const auto [baked_bare,baked_bare_fit]=legacy(scene,baked,false,false);
         const auto [without_blocker,without_fit]=legacy(scene,no_blocker,false,true);
-        Need(actual[i].bounds&&old_fit&&baked_fit&&without_fit&&old_fit->static_bounds==*actual[i].bounds&&
-            *old_fit==*baked_fit&&*baked_fit==*without_fit,"actual exact static fit and same-fit blocker-only intervention");
+        // Independent source fit: enumerate the actual stored triangle
+        // corners of this all-opaque controlled fixture, omitting exactly one
+        // caster range only in the counterfactual. Never approximate extrema
+        // from authored nominal decimal half-extents.
+        const auto extrema=[](const SceneGeometry& g){
+            std::array<float,6> bounds{
+                std::numeric_limits<float>::max(),std::numeric_limits<float>::max(),std::numeric_limits<float>::max(),
+                -std::numeric_limits<float>::max(),-std::numeric_limits<float>::max(),-std::numeric_limits<float>::max()};
+            for(std::size_t t=0;t<g.triangles.size();t+=3){
+                if(std::ranges::any_of(g.no_scene_shadow,[&](const auto& r){return r.first_index<=t&&t<r.end_index;}))continue;
+                for(unsigned j=0;j<3;++j)for(unsigned a=0;a<3;++a){
+                    const auto v=g.positions[std::size_t(g.triangles[t+j])*3+a];
+                    bounds[a]=std::min(bounds[a],v);bounds[a+3]=std::max(bounds[a+3],v);
+                }
+            }
+            return bounds;
+        };
+        const auto write_values=[](const auto& rows){for(const auto v:rows)std::cout<<v<<',';};
+        const auto write_fit=[&](const char* name,const auto& f){
+            std::cout<<"ControlledReceiver fit "<<name<<" tick="<<scene->tick<<" ";
+            if(f){std::cout<<" bounds=";write_values(f->static_bounds);std::cout<<" light=";write_values(f->light);
+                std::cout<<" transform=";write_values(f->static_map.transform);
+                std::cout<<" bias="<<f->static_map.bias<<" width="<<f->static_map.width<<" height="<<f->static_map.height
+                    <<" format="<<unsigned(f->static_map.depth_format)<<" build="<<f->static_map.build_count;
+            }else std::cout<<" absent";
+            std::cout<<'\n';
+        };
+        const auto independent_old=extrema(geometry),independent_baked=extrema(baked),independent_without=extrema(no_blocker);
+        std::cout<<std::hexfloat<<"ControlledReceiver source bounds tick="<<scene->tick<<" old=";write_values(independent_old);
+        std::cout<<" baked=";write_values(independent_baked);std::cout<<" blocker_cast_off=";write_values(independent_without);
+        std::cout<<" actual_dynamic=";if(actual[i].bounds)write_values(*actual[i].bounds);else std::cout<<"absent";
+        std::cout<<'\n';write_fit("old",old_fit);write_fit("baked",baked_fit);write_fit("blocker_cast_off",without_fit);
+        std::cout<<std::defaultfloat;
+        Need(independent_old==independent_baked&&independent_baked==independent_without&&
+            actual[i].bounds&&old_fit&&baked_fit&&without_fit&&old_fit->static_bounds==independent_old&&
+            old_fit->static_bounds==*actual[i].bounds&&*old_fit==*baked_fit&&*baked_fit==*without_fit,
+            "actual exact static fit and same-fit blocker-only intervention");
         const auto n=bare.size();std::vector<bool> door(n),surface(n),actor(n);
         for(std::size_t k=0;k<n;++k){door[k]=old_bare[k]!=bare[k];surface[k]=baked_bare[k]!=bare[k];actor[k]=old[i].pixels[k]!=old_world[k];}
         const auto near=[](Pixel a,Pixel b){for(unsigned c=0;c<4;++c)if(std::abs(int(a[c])-int(b[c]))>1)return false;return true;};
