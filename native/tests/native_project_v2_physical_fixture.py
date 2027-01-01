@@ -85,7 +85,7 @@ def stage_basic_door(repo,root,original,original_recipe,doc,project,interactive=
     dump(project,variant)
     return recipe,lock,raw_recipe,raw_lock,door,variant
 
-def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False,nearest_door=False,bounded_cpu=False,bounded_viewport=False,bounded_shadow_viewport=False,bounded_tagged_cpu=False):
+def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False,nearest_door=False,bounded_cpu=False,bounded_viewport=False,bounded_shadow_viewport=False,bounded_tagged_cpu=False,bounded_tagged_viewport=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -132,7 +132,7 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
             beta=next(e for e in doc["additional_actors"] if e["id"]=="beta")
             gamma={"id":"gamma","support_sole_material":"Fate_BaseBody_Neutral","character":character(False,[7,-.1,-1.4])}
             gamma["character"]["placement"]["goal_meters"]=[7,-.1,1.2]
-            if bounded_tagged_cpu:
+            if bounded_tagged_cpu or bounded_tagged_viewport:
                 from bounded_tagged_fixture import stage_variants
                 source_paths,tagged=stage_variants(root,bounded["character"],("primary","alpha","beta","gamma"),sha,dump)
                 reference=root/"bounded-untagged.audit.json"
@@ -144,8 +144,12 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
                     for id,actor in [("primary",trial["character"])]+[(p["id"],p["character"]) for p in trial["additional_actors"]]:
                         binding,deps=tagged[id];actor.update(binding);closure.update(deps)
                     dump(project,trial);review=sha(project);before=inventory(root)
-                    result=subprocess.run([str(exe),str(project),review,str(n),"--tagged",str(reference),reference_sha],
-                        capture_output=True,text=True,timeout=250)
+                    env=None
+                    if bounded_tagged_viewport:
+                        env=os.environ.copy()
+                        for key in ("DISPLAY","WAYLAND_DISPLAY","SDL_VIDEODRIVER"):env.pop(key,None)
+                    result=subprocess.run([str(exe),str(project),review,str(n),"--physical-tags" if bounded_tagged_viewport else "--tagged",str(reference),reference_sha],
+                        capture_output=True,text=True,timeout=280 if bounded_tagged_viewport else 250,env=env)
                     print(result.stdout,end="");print(result.stderr,end="",file=sys.stderr)
                     assert result.returncode==0 and inventory(root)==before,(result.returncode,result.stderr,n)
                 assert inventory(source.parent)==original_inventory
@@ -462,7 +466,8 @@ if __name__=="__main__":
     argv=sys.argv[1:]
     basic_door=argv[-1:]==["--basic-door-session"]
     bounded_shadow_viewport=argv[-1:]==["--bounded-physical-shadow-viewport"]
-    bounded_viewport=bounded_shadow_viewport or argv[-1:]==["--bounded-physical-viewport"]
+    bounded_tagged_viewport=argv[-1:]==["--bounded-tagged-physical-viewport"]
+    bounded_viewport=bounded_tagged_viewport or bounded_shadow_viewport or argv[-1:]==["--bounded-physical-viewport"]
     bounded_tagged_cpu=argv[-1:]==["--bounded-tagged-physical-session"]
     bounded_cpu=bounded_tagged_cpu or argv[-1:]==["--bounded-physical-session"]
     nearest_door=argv[-1:]==["--nearest-door-session"]
@@ -480,4 +485,4 @@ if __name__=="__main__":
     interactive=nearest_door or player_package or player_causal or player_mask or interactive_viewport or argv[-1:] in (["--interactive-door-session"],["--interactive-player-window"],["--interactive-player-headless"],["--interactive-player-headless-2x"],["--interactive-player-headless-2x-static"],["--interactive-player-headless-2x-cast"],["--interactive-player-exact-classic"])
     session_only=bounded_viewport or bounded_cpu or interactive or basic_door or player_window or player_headless or argv[-1:]==["--session-only"]
     if session_only:argv=argv[:-1]
-    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal,nearest_door=nearest_door,bounded_cpu=bounded_cpu,bounded_viewport=bounded_viewport,bounded_shadow_viewport=bounded_shadow_viewport,bounded_tagged_cpu=bounded_tagged_cpu)
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal,nearest_door=nearest_door,bounded_cpu=bounded_cpu,bounded_viewport=bounded_viewport,bounded_shadow_viewport=bounded_shadow_viewport,bounded_tagged_cpu=bounded_tagged_cpu,bounded_tagged_viewport=bounded_tagged_viewport)

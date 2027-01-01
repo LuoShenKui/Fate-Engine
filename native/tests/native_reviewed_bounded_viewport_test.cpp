@@ -3,6 +3,7 @@
 #include "native_verified_physical_cpu_session.h"
 #include "scene_renderer.h"
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <stdexcept>
 #include <map>
@@ -435,14 +436,264 @@ void TestShadows(const char* path,const char* sha,unsigned count)
  std::cout<<"BoundedShadowActual count="<<count<<" | Base only, unsigned partial 1x, actual per-owner casting, no full signed/window admission\n";
 }
 
+// Actual verified physical tagged route, independent of the dry synthetic
+// owner and the old bounded ordinary/cast routes.
+using TaggedReceipt=SceneRenderer::OwnedBoundedTaggedPhysicalViewportReceipt;
+using TaggedReveal=SceneRenderer::OwnedBoundedTaggedReveal;
+using V3=std::array<float,3>;
+struct TaggedHarness {
+ SceneRenderer& renderer;std::uint32_t frame;
+ ~TaggedHarness(){const auto f=bgfx::frame();(void)renderer.AcknowledgeOwnedBoundedTaggedPhysicalFrame(f,false);}
+ void Advance(bool adopt){const auto f=bgfx::frame();const bool ack=renderer.AcknowledgeOwnedBoundedTaggedPhysicalFrame(f,adopt);const bool ordered=f==frame+1;frame=f;Need(ordered&&ack,"actual physical tagged frame ack");}
+ Image Copy(bgfx::TextureHandle source,unsigned w,unsigned h,bool adopt){
+  auto read=bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+  struct Cleanup{bgfx::TextureHandle t;~Cleanup(){if(bgfx::isValid(t))bgfx::destroy(t);bgfx::resetView(fate::npr::viewport_resolve);}} cleanup{read};
+  Need(bgfx::isValid(source)&&bgfx::isValid(read),"actual physical tagged readback target");
+  bgfx::blit(fate::npr::viewport_resolve,{.handle=read},{.handle=source});Advance(adopt);
+  Image pixels(std::size_t(w)*h);const auto ready=bgfx::read({.handle=read},pixels.data());
+  Need(ready!=UINT32_MAX,"actual physical tagged readback submitted");bool ack=true;
+  do{const auto f=bgfx::frame();const bool accepted=renderer.AcknowledgeOwnedBoundedTaggedPhysicalFrame(f,false);ack&=f==frame+1&&accepted;frame=f;}
+  while(!fate::npr::TrioReadbackFrameReached(frame,ready));Need(ack,"actual physical tagged readback drain");return pixels;
+ }
+};
+struct TaggedCapture {Image pixels;TaggedReceipt receipt;CameraPlacement observation;};
+V3 WorldPoint(V3 p,const NativeActorPhysicalPresentation::ActorReceipt& r){
+ const float c=std::cos(r.yaw),s=std::sin(r.yaw);
+ return {r.origin[0]+c*p[0]+s*p[2],r.origin[1]+p[1],r.origin[2]-s*p[0]+c*p[2]};
+}
+const SkinnedCharacter& ExactAsset(const Scene& scene,std::string_view id){
+ const auto& owners=scene->actors->owners->actors;const auto i=std::ranges::find(owners,id,&NativeActorPhysicalPresentation::SealedOwner::id);
+ Need(i!=owners.end()&&i->asset,"actual exact sealed marker owner");return *i->asset;
+}
+std::vector<V3> MarkerPoints(const Scene& scene,std::string_view id,std::string_view material){
+ const auto* row=scene->actors->Find(id);Need(row,"actual marker role");const auto& asset=ExactAsset(scene,id);
+ std::vector<V3> points;
+ for(const auto& p:asset.primitives){if(!p.material||asset.materials[*p.material].name!=material)continue;
+  const auto& stream=asset.vertex_streams[p.vertex_stream];std::vector<bool> consumed(stream.size());
+  for(auto i:p.indices){Need(i<stream.size(),"actual marker index");if(consumed[i])continue;consumed[i]=true;
+   const auto pt=SkinPosition(stream[i],asset.skins[p.skin],row->pose);Need(pt.has_value(),"actual posed indexed marker");points.push_back(WorldPoint(*pt,row->receipt));}
+ }
+ Need(points.size()>=4,"actual positive marker primitive");return points;
+}
+V3 Center(const std::vector<V3>& points){V3 c{};for(const auto& x:points)for(unsigned j=0;j<3;++j)c[j]+=x[j]/float(points.size());return c;}
+CameraPlacement MarkerCamera(const Scene& scene,std::string_view id){
+ const auto line=MarkerPoints(scene,id,"Trio.Reveal");const auto c=Center(line);
+ const auto sub=[](const V3& a,const V3& b){return V3{a[0]-b[0],a[1]-b[1],a[2]-b[2]};};
+ const auto a=sub(line[1],line[0]),b=sub(line[2],line[0]);
+ V3 normal{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
+ const float len=std::hypot(normal[0],normal[1],normal[2]);Need(len>1e-5F,"actual geometric marker front");
+ const auto front=sub(Center(MarkerPoints(scene,id,"Trio.Bangs")),c);
+ const float side=normal[0]*front[0]+normal[1]*front[1]+normal[2]*front[2];Need(std::abs(side)>1e-8F,"actual nearer bangs plane");
+ for(auto& x:normal)x*=side>0?1.F/len:-1.F/len;
+ // Inspection camera only, derived from actual posed marker, no actor/world
+ // relocation. Real sightline occlusion is preserved.
+ return {{c[0]+.55F*normal[0],c[1]+.55F*normal[1],c[2]+.55F*normal[2]},c,true};
+}
+struct TaggedLegacyImage {Image pixels;std::optional<std::array<float,2>> stripe;};
+TaggedLegacyImage TaggedLegacy(const TaggedCapture& reference,std::string_view id={},bool reveal=false,bool swap_rank=false)
+{
+ const auto& candidate=*reference.receipt.reviewed_inspection;const auto& scene=candidate.Scene();const auto& grade=candidate.Grade()->Source()->Profile();
+ std::optional<SkinnedCharacter> counterfactual;SceneViewportTarget target;SceneRenderer renderer;
+ Need(renderer.Initialize(scene->verified_owner->Geometry(),false),"actual independent exact source signed world");
+ if(!id.empty()){
+  const auto* row=scene->actors->Find(id);Need(row,"actual independent role");const auto* asset=&ExactAsset(scene,id);
+  if(swap_rank){
+   // Independent legacy-only rank sensitivity control; the retained verified
+   // source, geometry, pose, cloth and main owned frame are never modified.
+   counterfactual=*asset;std::vector<CharacterEyeOverlayStack*> ranks;
+   for(auto& m:counterfactual->materials)if(m.eye_overlay_stack)ranks.push_back(&*m.eye_overlay_stack);
+   Need(ranks.size()==2&&ranks[0]->group==ranks[1]->group&&ranks[0]->rank!=ranks[1]->rank,"actual two authored rank records");
+   std::swap(ranks[0]->rank,ranks[1]->rank);asset=&*counterfactual;
+  }
+  std::vector<CharacterExpressionAmount> face;for(const auto& e:*row->face)face.push_back({e.id,e.weight});
+  Need(renderer.SetCharacter(*asset,row->receipt.origin)&&renderer.SetCharacterGarmentSimulation(0,*row->raw_cloth)&&
+       renderer.SetCharacterPoseExpression(row->pose,face,!row->receipt.published,false),"actual independent Ozz/face/raw cloth");
+  renderer.PlaceCharacter(row->receipt.origin,row->receipt.yaw);
+  const auto& contacts=renderer.CharacterGarmentContactResults();
+  Need(!contacts.empty()&&std::ranges::all_of(contacts,[](const auto& c){return c.remaining_pairs==0;}),"actual independent final garment");
+ }
+ renderer.SetCamera(reference.observation);renderer.ApplyFidelity(grade);
+ Need(renderer.ApplyActorMood(grade,{})&&renderer.ApplySceneMood(grade,{}),"actual independent exact Base grade");
+ renderer.SetCharacterFaceLayersEnabled(reveal);
+ const auto w=reference.receipt.width,h=reference.receipt.height;
+ std::optional<std::array<float,2>> stripe;
+ if(!id.empty())stripe=renderer.ProjectViewport(w,h,Center(MarkerPoints(scene,id,"Trio.OwnBlock")));
+ const auto color=renderer.SubmitViewport(target,w,h,false);
+ Need(bgfx::isValid(color)&&target.Width()==w&&target.Height()==h&&target.Samples()==1&&!renderer.SceneShadowsActive()&&!renderer.ActorShadowActive(),"actual legacy 1x no shadows");
+ auto read=bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+ struct Cleanup{bgfx::TextureHandle t;~Cleanup(){if(bgfx::isValid(t))bgfx::destroy(t);bgfx::resetView(fate::npr::viewport_resolve);}} cleanup{read};
+ Need(bgfx::isValid(read),"actual independent tagged copy");
+ bgfx::blit(fate::npr::viewport_resolve,{.handle=read},{.handle=color});auto frame=bgfx::frame();
+ Image pixels(std::size_t(w)*h);const auto ready=bgfx::read({.handle=read},pixels.data());Need(ready!=UINT32_MAX,"actual independent readback");
+ do{frame=bgfx::frame();}while(!fate::npr::TrioReadbackFrameReached(frame,ready));
+ return {std::move(pixels),stripe};
+}
+void TaggedProof(const TaggedCapture& zero,const TaggedCapture& reveal,std::string_view id)
+{
+ Need(zero.receipt.reviewed_inspection->Scene()==reveal.receipt.reviewed_inspection->Scene()&&zero.receipt.width==reveal.receipt.width&&
+      zero.receipt.height==reveal.receipt.height&&zero.observation.eye==reveal.observation.eye&&zero.observation.target==reveal.observation.target,
+      "actual same signed CPU tick and same close inspection");
+ const auto off=TaggedLegacy(zero,id),on=TaggedLegacy(zero,id,true),swapped=TaggedLegacy(zero,id,false,true);
+ Need(off.stripe&&on.stripe==off.stripe&&off.pixels.size()==zero.pixels.size(),"actual same projected stripe and dimensions");
+ const auto w=zero.receipt.width,h=zero.receipt.height;
+ const int x=int((*off.stripe)[0]*w),y=int((bgfx::getCaps()->originBottomLeft?1.F-(*off.stripe)[1]:(*off.stripe)[1])*h);
+ Need(x>2&&x<int(w)-2&&y>2&&y<int(h)-2,"actual stripe in camera frame");
+ std::size_t visible=0,left=0,right=0,rank=0,alpha=0,mismatch=0,rank_mismatch=0,stripe_mismatch=0;
+ for(std::size_t k=0;k<off.pixels.size();++k){
+  const bool own=off.pixels[k]!=on.pixels[k];const bool actual=zero.pixels[k]!=reveal.pixels[k];
+  alpha+=zero.pixels[k][3]!=reveal.pixels[k][3]||off.pixels[k][3]!=on.pixels[k][3]||off.pixels[k][3]!=swapped.pixels[k][3];
+  mismatch+=actual!=own||(own&&(zero.pixels[k]!=off.pixels[k]||reveal.pixels[k]!=on.pixels[k]));
+  if(actual){++visible;left+=int(k%w)<x-1;right+=int(k%w)>x+1;}
+  if(off.pixels[k]!=swapped.pixels[k]){++rank;rank_mismatch+=zero.pixels[k]!=off.pixels[k];}
+ }
+ for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){const auto k=std::size_t(y+dy)*w+x+dx;
+  stripe_mismatch+=off.pixels[k]!=on.pixels[k]||zero.pixels[k]!=reveal.pixels[k]||zero.pixels[k]!=off.pixels[k];
+ }
+ std::cout<<"PhysicalTaggedRole tick="<<zero.receipt.reviewed_inspection->Scene()->tick<<",id="<<id<<",visible="<<visible<<",left="<<left<<",right="<<right<<",rank="<<rank<<",mismatch="<<mismatch<<",rank_mismatch="<<rank_mismatch<<",stripe_mismatch="<<stripe_mismatch<<",alpha="<<alpha<<'\n';
+ Need(visible>=16&&left>=8&&right>=8&&rank>=16&&mismatch==0&&rank_mismatch==0&&stripe_mismatch==0&&alpha==0,"actual signed same-role reveal/rank/stripe and exact independent alpha pixels; no hidden occlusion substitute");
+}
+void TaggedWide(const TaggedCapture& capture)
+{
+ const auto world=TaggedLegacy(capture).pixels;auto expected=world;std::vector<bool> used(world.size());unsigned overlaps=0;
+ for(const auto& id:capture.receipt.ids){
+  const auto solo=TaggedLegacy(capture,id).pixels;unsigned n=0;
+  for(std::size_t k=0;k<world.size();++k)if(solo[k]!=world[k]){overlaps+=used[k];used[k]=true;expected[k]=solo[k];++n;}
+  std::cout<<"PhysicalTaggedWide tick="<<capture.receipt.reviewed_inspection->Scene()->tick<<",id="<<id<<",visible="<<n<<'\n';Need(n>=16,"actual distinct physical role visible");
+ }
+ Need(overlaps==0&&expected==capture.pixels,"actual all active physical roles and exact independent no-reveal world union");
+}
+bool SameTagged(const std::optional<TaggedReceipt>& a,const std::optional<TaggedReceipt>& b){
+ return bool(a)==bool(b)&&(!a||(a->color.idx==b->color.idx&&a->revision==b->revision&&a->frame==b->frame&&a->width==b->width&&a->height==b->height&&
+  a->physical==b->physical&&a->reviewed_inspection==b->reviewed_inspection&&a->pose_revisions==b->pose_revisions&&a->reveal==b->reveal));
+}
+void CheckTaggedPhysical(const TaggedReceipt& r,const Scene& scene,unsigned count,const std::vector<TaggedReveal>& mask)
+{
+ Need(r.physical&&r.physical->source==scene->actors&&r.reviewed_binding&&r.reviewed_inspection&&r.reviewed_inspection->Scene()==scene&&
+      r.reviewed_binding->BoundPolicy()==B::Policy::BoundedCpuTaggedGradeOnly1xNoShadows&&!r.reviewed_binding->UsesExactSignedProfile()&&
+      r.reviewed_inspection->Grade()->Source()->Technical1xNoShadowCompatible()&&r.reviewed_inspection->Grade()->ActorGrade().mood.empty()&&
+      r.reviewed_inspection->Grade()->SceneGrade().mood.empty(),"actual exact sealed scene and Base-only tagged grade");
+ const auto& source=scene->verified_owner->SelectedFidelity();const auto& omitted=r.reviewed_binding->Omitted();
+ Need(omitted.selected_id==source.id&&omitted.preset_sha256==source.signed_preset_sha256&&omitted.ramp_sha256==source.signed_ramp_sha256&&
+      omitted.runtime_supersample==source.runtime_supersample&&omitted.msaa==(source.viewport_samples!=1)&&omitted.static_shadows&&omitted.actor_cast,
+      "actual exact source identity and explicit omitted rendering features");
+ const auto& e=*r.physical;Need(e.ids==r.ids&&e.ids==r.reviewed_binding->BoundedSlotIds()&&e.ids.size()==count&&e.exposure_ticks.size()==count&&
+      e.garment.size()==count&&e.peer_body.size()==count*(count-1)&&r.reviewed_owner_exposure.size()==count&&
+      r.pose_revisions.size()==count&&r.reveal.size()==count&&r.hard_depth.size()==count&&r.hard_framebuffer.size()==count,"actual N active IDs/maps/physical rows and N*(N-1) directed pairs");
+ for(unsigned i=0;i<count;++i){
+  const auto* row=scene->actors->Find(e.ids[i]);const auto& g=e.garment[i];
+  Need(row&&row->raw_cloth&&g.vertices==row->raw_cloth->size()&&g.final_positions&&g.final_positions->size()==g.vertices&&
+       e.exposure_ticks[i]==row->exposure_tick&&g.garment_triangles&&g.signed_body_triangles&&g.full_body_triangles>=g.signed_body_triangles&&
+       g.solver.remaining_pairs==0&&g.measured_signed_pairs==0&&g.measured_full_body_pairs==0&&r.pose_revisions[i]>0&&r.reveal[i]==mask[i].reveal&&
+       mask[i].owner_slot==i+1&&mask[i].id==e.ids[i]&&r.reviewed_owner_exposure[i]==r.reviewed_inspection->Grade()->ActorGrade().exposure,
+       "actual final garment/pose/exposure and exact owner reveal");
+  const bgfx::FrameBufferHandle fb{r.hard_framebuffer[i]};Need(bgfx::isValid(fb),"actual hard map framebuffer");
+  const auto color=bgfx::getTexture(fb,0),depth=bgfx::getTexture(fb,1);
+  Need(bgfx::isValid(color)&&bgfx::isValid(depth)&&depth.idx==r.hard_depth[i]&&color.idx!=depth.idx&&
+      depth.idx!=r.color.idx&&color.idx!=r.color.idx,"actual unique own sampled hard depth and auxiliary color");
+  for(unsigned j=0;j<i;++j){
+   const bgfx::FrameBufferHandle previous{r.hard_framebuffer[j]};const auto pc=bgfx::getTexture(previous,0),pd=bgfx::getTexture(previous,1);
+   Need(fb.idx!=previous.idx&&color.idx!=pc.idx&&color.idx!=pd.idx&&depth.idx!=pc.idx&&depth.idx!=pd.idx,"actual distinct per-owner all hard attachments");
+  }
+ }
+ for(const auto& p:e.peer_body)Need(p.body_triangles&&p.pairs==0,"actual each directed peer clearance zero");
+}
+void TestPhysicalTags(const char* path,const char* sha,unsigned count,const char* untagged_path,const char* untagged_sha)
+{
+ std::string error;auto owner=OpenReviewedBoundedPhysicalSceneV2(path,sha,error);if(!owner)throw std::runtime_error(error);
+ const auto foreign_owner=OpenReviewedBoundedPhysicalSceneV2(path,sha,error),old_owner=OpenReviewedBoundedPhysicalSceneV2(untagged_path,untagged_sha,error);
+ Need(foreign_owner&&old_owner&&foreign_owner!=owner&&!owner->RenderAdmissionAllowed(),"actual independent verified tagged and untagged owners, no production admission");
+ const auto open=[&](const Owner& o){auto s=Session::OpenBoundedDoorless(o,error);if(!s)throw std::runtime_error(error);return s;};
+ auto session=open(old_owner);const auto untagged=Tick(*session);session.reset();
+ session=open(owner);const auto first=Tick(*session);const auto held=Tick(*session);Scene moved;
+ for(unsigned t=3;t<=31;++t)moved=Tick(*session,-1.F);
+ for(const auto& row:first->actors->actors)Need(held->actors->Find(row.receipt.id)->raw_cloth==row.raw_cloth&&moved->actors->Find(row.receipt.id)->exposure_tick>row.exposure_tick,"actual held then changed source pose");
+ session.reset();session=open(owner);const auto reopened=Tick(*session);session.reset();session=open(foreign_owner);const auto foreign=Tick(*session);session.reset();
+ Need(first->actors->actors.size()==count&&reopened->actors->owners!=first->actors->owners&&foreign->verified_owner!=owner,"actual separate source/actor epochs");
+ TaggedCapture wide,later;std::vector<std::pair<TaggedCapture,TaggedCapture>> close;
+ {
+  SceneRenderer reject;const auto f=bgfx::frame();
+  Need(!reject.InitializeOwnedBoundedTaggedPhysicalViewport(untagged,f,error),"actual untagged source refuses tagged physical renderer");
+ }
+ {
+  SceneRenderer renderer;const auto frame=bgfx::frame();
+  Need(!renderer.InitializeOwnedBoundedReviewedInspectionViewport(first,frame,error)&&
+       !renderer.InitializeOwnedBoundedReviewedShadowViewport(first,frame,error)&&
+       !renderer.InitializeOwnedTrioReviewedInspectionViewport(first,B::Policy::BoundedCpuTaggedGradeOnly1xNoShadows,frame,error),"actual old no-shadow/cast/trio routes refuse tagged source");
+  if(!renderer.InitializeOwnedBoundedTaggedPhysicalViewport(first,frame,error))throw std::runtime_error(error);
+  TaggedHarness h{renderer,frame};const auto resources=renderer.InspectOwnedBoundedTaggedPhysicalResources();
+  Need(resources&&resources->size()==count&&!renderer.InspectOwnedBoundedTaggedResources()&&!renderer.InspectOwnedBoundedResources(),"actual N resident physical tagged owners only");
+  std::vector<TaggedReveal> mask;for(unsigned i=0;i<count;++i){
+   const auto& g=(*resources)[i];Need(g.owner_slot==i+1&&!g.streams.empty()&&!g.indices.empty(),"actual resident role resource");
+   mask.push_back({g.id,i+1,false});
+   for(unsigned j=0;j<i;++j){for(auto stream:g.streams)Need(std::ranges::find((*resources)[j].streams,stream)==(*resources)[j].streams.end(),"actual distinct resident streams");}
+  }
+  const auto render=[&](const Scene& scene,const CameraPlacement& observation,unsigned w,unsigned height,bool adopt){
+   renderer.SetCamera(observation);
+   if(!renderer.PublishOwnedBoundedTaggedPhysicalScene(scene,C::Base,{},mask,error))throw std::runtime_error(error);
+   auto r=renderer.SubmitOwnedBoundedTaggedPhysicalViewport(w,height,error);if(!r)throw std::runtime_error(error);
+   CheckTaggedPhysical(*r,scene,count,mask);
+   Need(r->width==w&&r->height==height&&r->frame==h.frame+1&&!renderer.SceneShadowsActive()&&!renderer.ActorShadowActive(),"actual true tagged 1x no shadow candidate");
+   const auto prior=renderer.CommittedOwnedBoundedTaggedPhysicalViewport();
+   Need(!renderer.PublishOwnedBoundedTaggedPresentation({},error)&&!renderer.SubmitOwnedBoundedTaggedViewport(w,height,error)&&
+        !renderer.PublishOwnedBoundedReviewedInspectionScene(scene,C::Base,{},error)&&!renderer.SubmitOwnedBoundedViewport(w,height,error),
+        "actual dry and ordinary entrypoints cannot alter pending physical tagged candidate");
+   Need(!renderer.AcknowledgeOwnedBoundedTaggedPhysicalFrame(h.frame+2,true)&&!renderer.AcknowledgeOwnedBoundedTaggedFrame(h.frame+1,true)&&
+        !renderer.AcknowledgeOwnedBoundedFrame(h.frame+1,true)&&!renderer.AcknowledgeOwnedTrioFrame(h.frame+1,true)&&
+        SameTagged(prior,renderer.CommittedOwnedBoundedTaggedPhysicalViewport()),"actual wrong token and dry/ordinary/trio acknowledgements refuse");
+   auto pixels=h.Copy(r->color,w,height,adopt);
+   if(adopt){auto committed=renderer.CommittedOwnedBoundedTaggedPhysicalViewport();Need(committed&&committed->physical==r->physical&&committed->reviewed_inspection==r->reviewed_inspection&&committed->revision==r->revision,"actual exact complete frame adopted");}
+   else Need(SameTagged(prior,renderer.CommittedOwnedBoundedTaggedPhysicalViewport()),"actual tagged physical prior frame retained");
+   return TaggedCapture{std::move(pixels),*r,observation};
+  };
+  wide=render(first,camera,W,H,true);
+  const auto held_frame=render(held,camera,W,H,true);
+  for(unsigned i=0;i<count;++i){
+   const auto observation=MarkerCamera(held,mask[i].id);
+   auto off=render(held,observation,W,H,true);
+   mask[i].reveal=true;auto on=render(held,observation,W,H,true);mask[i].reveal=false;
+   Need(off.receipt.hard_depth==on.receipt.hard_depth&&off.receipt.hard_framebuffer==on.receipt.hard_framebuffer&&
+        off.receipt.pose_revisions==on.receipt.pose_revisions,"actual stable same-pose per-owner hard resources");
+   close.emplace_back(std::move(off),std::move(on));
+  }
+  later=render(moved,camera,W,H,true);Need(Changes(wide.pixels,later.pixels)>=16,"actual moving physical scene changes pixels");
+  const auto prior=renderer.CommittedOwnedBoundedTaggedPhysicalViewport();
+  const auto aborted=render(moved,camera,RW,RH,false);
+  Need(SameTagged(prior,renderer.CommittedOwnedBoundedTaggedPhysicalViewport())&&h.Copy(prior->color,W,H,false)==later.pixels,"actual resized abort retains prior full pixels");
+  const auto resized=render(moved,camera,RW,RH,true);Need(resized.pixels==aborted.pixels,"actual resized exact replay");
+  const auto current=renderer.CommittedOwnedBoundedTaggedPhysicalViewport();
+  const auto refuse=[&](const Scene& scene,C channel,std::string_view mood,const std::vector<TaggedReveal>& reveals){
+   Need(!renderer.PublishOwnedBoundedTaggedPhysicalScene(scene,channel,mood,reveals,error),"actual invalid tagged physical candidate refused");
+   h.Advance(false);Need(SameTagged(current,renderer.CommittedOwnedBoundedTaggedPhysicalViewport())&&h.Copy(current->color,RW,RH,false)==resized.pixels,
+      "actual refusal preserves last exact pixels");
+  };
+  auto invalid=mask;invalid[0].id="absent";refuse(moved,C::Base,{},invalid);
+  invalid=mask;invalid.pop_back();refuse(moved,C::Base,{},invalid);
+  if(count>1){invalid=mask;invalid[1].owner_slot=invalid[0].owner_slot;refuse(moved,C::Base,{},invalid);}
+  refuse(moved,C::Paired,"sunny",mask);refuse(first,C::Base,{},mask);refuse(reopened,C::Base,{},mask);refuse(foreign,C::Base,{},mask);
+  Need(!renderer.CommittedOwnedBoundedTaggedViewport()&&!renderer.CommittedOwnedBoundedViewport(),"actual no dry/ordinary receipt leaked");
+ }
+ TaggedWide(wide);TaggedWide(later);
+ for(unsigned i=0;i<count;++i)TaggedProof(close[i].first,close[i].second,close[i].first.receipt.ids[i]);
+ {
+  SceneRenderer renderer;const auto f=bgfx::frame();
+  Need(renderer.InitializeOwnedBoundedTaggedPhysicalViewport(reopened,f,error),"actual new source-owned physical renderer");
+  TaggedHarness h{renderer,f};renderer.SetCamera(camera);
+  std::vector<TaggedReveal> mask;for(unsigned i=0;i<count;++i)mask.push_back({wide.receipt.ids[i],i+1,false});
+  Need(renderer.PublishOwnedBoundedTaggedPhysicalScene(reopened,C::Base,{},mask,error),"actual independent cold scene");
+  const auto r=renderer.SubmitOwnedBoundedTaggedPhysicalViewport(W,H,error);Need(r.has_value(),"actual cold candidate");
+  CheckTaggedPhysical(*r,reopened,count,mask);Need(h.Copy(r->color,W,H,true)==wide.pixels,"actual same exact source fresh actor epoch cold pixels");
+ }
+ std::cout<<"PhysicalTaggedActual count="<<count<<",directed_peer_pairs="<<count*(count-1)<<" | actual Base tagged physical 1x no shadows; no full signed/art/window admission\n";
+}
+
 }
 int main(int argc,char** argv)
 {
- if(argc!=4&&(argc!=5||std::string_view(argv[4])!="--shadows"))return 1;
+ if(argc!=4&&(argc!=5||std::string_view(argv[4])!="--shadows")&&(argc!=7||std::string_view(argv[4])!="--physical-tags"))return 1;
  bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
  if(!bgfx::init(init))return 3;
  bool okay=false;
- try{Need(bgfx::getRendererType()==init.type,"actual Vulkan");const auto count=std::stoul(argv[3]);Need(count>=1&&count<=4,"bounded exact count");if(argc==5)TestShadows(argv[1],argv[2],count);else Test(argv[1],argv[2],count);okay=true;}
+ try{Need(bgfx::getRendererType()==init.type,"actual Vulkan");const auto count=std::stoul(argv[3]);Need(count>=1&&count<=4,"bounded exact count");if(argc==7)TestPhysicalTags(argv[1],argv[2],count,argv[5],argv[6]);else if(argc==5)TestShadows(argv[1],argv[2],count);else Test(argv[1],argv[2],count);okay=true;}
  catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
  bgfx::shutdown();return okay?0:4;
 }
