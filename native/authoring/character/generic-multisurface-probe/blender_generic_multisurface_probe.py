@@ -67,6 +67,16 @@ def empty_images():
     for im in bpy.data.images:
         need(im.name=="Render Result" and im.type=="RENDER_RESULT" and im.source=="VIEWER" and not im.filepath and not im.packed_file and not im.packed_files and not im.has_data and tuple(im.size)==(0,0),"No image data allowed")
         own_props(im)
+def factory_empty_images():
+    # Exact observed Blender4.3.2 startup roles. Viewer is only permitted
+    # during fresh factory verification, never in captured source/stage.
+    need({im.name:im.users for im in bpy.data.images}=={"Render Result":1,"Viewer Node":0},
+         "Unexpected factory image inventory")
+    for im in bpy.data.images:
+        expected_type="RENDER_RESULT" if im.name=="Render Result" else "COMPOSITING"
+        need(im.type==expected_type and im.source=="VIEWER" and not im.filepath and not im.packed_file and
+             not im.packed_files and not im.has_data and tuple(im.size)==(0,0),"Unexpected factory image payload")
+        own_props(im);need(im.library is None and not getattr(im,"animation_data",None),"Unexpected linked/animated factory image")
 def no_content_except(allowed):
     # Blender factory UI datablocks remain non-exporting shell data. All
     # other ID collection types must be empty unless explicitly allowed.
@@ -78,6 +88,7 @@ def no_content_except(allowed):
         if key in ui:
             for q in seq:
                 if hasattr(q,"keys"):own_props(q)
+                need(q.library is None and not getattr(q,"animation_data",None),"Unexpected linked/animated UI shell datablock")
 def designed_vertices(i):
     x=(0,-1,1)[i];return ((x,0,2),(x+.25,0,2),(x,0,2.25))
 def factory_guard():
@@ -85,12 +96,20 @@ def factory_guard():
     need(not bpy.data.filepath and not bpy.data.use_autopack and not bpy.context.preferences.filepaths.use_scripts_auto_execute and len(bpy.data.scenes)==1 and
          set(bpy.data.objects)==set(scene.objects) and {o.name:o.type for o in bpy.data.objects}=={"Cube":"MESH","Camera":"CAMERA","Light":"LIGHT"},
          "Exact pristine factory object inventory required before deletion")
-    need({x.name for x in bpy.data.meshes}=={"Cube"} and {x.name for x in bpy.data.cameras}=={"Camera"} and {x.name for x in bpy.data.lights}=={"Light"} and
-         {x.name for x in bpy.data.collections}=={"Collection"} and {x.name for x in bpy.data.worlds}=={"World"} and
-         {x.name for x in bpy.data.materials}<={"Material"} and not bpy.data.libraries and not bpy.data.texts,"Unexpected factory datablock inventory")
-    no_content_except({"scenes","objects","meshes","cameras","lights","collections","worlds","materials","images"})
-    empty_images()
-    for q in [scene,*bpy.data.objects,*bpy.data.meshes,*bpy.data.cameras,*bpy.data.lights,*bpy.data.collections,*bpy.data.worlds,*bpy.data.materials]:
+    # Exact names and users from actual read-only Blender4.3.2 factory
+    # diagnostic; no generic allowance for caller-selected data.
+    inventory=((bpy.data.meshes,{"Cube":1}),(bpy.data.cameras,{"Camera":1}),
+        (bpy.data.lights,{"Light":1}),(bpy.data.collections,{"Collection":1}),
+        (bpy.data.worlds,{"World":1}),(bpy.data.materials,{"Material":1,"Dots Stroke":0}),
+        (bpy.data.linestyles,{"LineStyle":1}),(bpy.data.palettes,{"Palette":3}))
+    need(all({q.name:q.users for q in seq}==expected for seq,expected in inventory) and
+         {o.name:(o.users,o.data.name,tuple(c.name for c in o.users_collection)) for o in bpy.data.objects}==
+         {"Cube":(1,"Cube",("Collection",)),"Camera":(1,"Camera",("Collection",)),"Light":(1,"Light",("Collection",))} and
+         scene.name=="Scene" and scene.users==1 and scene.world==bpy.data.worlds["World"] and scene.camera==bpy.data.objects["Camera"] and
+         not bpy.data.libraries and not bpy.data.texts,"Unexpected factory datablock inventory/ownership")
+    no_content_except({"scenes","objects","meshes","cameras","lights","collections","worlds","materials","images","linestyles","palettes"})
+    factory_empty_images()
+    for q in [scene,*bpy.data.objects,*(q for seq,_ in inventory for q in seq)]:
         own_props(q);need(q.library is None and not getattr(q,"animation_data",None),"Unexpected linked or animated factory datablock")
     return scene
 def create(out_arg):
@@ -104,6 +123,13 @@ def create(out_arg):
     for world in list(bpy.data.worlds):
         need(world.users==0,"Unexpected factory world owner");bpy.data.worlds.remove(world)
     for collection in list(bpy.data.collections):bpy.data.collections.remove(collection,do_unlink=True)
+    # Only exact just-verified factory shell defaults; no scene content or
+    # externally loaded source was opened. Remove their known UI references.
+    bpy.data.images.remove(bpy.data.images["Viewer Node"],do_unlink=True)
+    bpy.data.linestyles.remove(bpy.data.linestyles["LineStyle"],do_unlink=True)
+    bpy.data.palettes.remove(bpy.data.palettes["Palette"],do_unlink=True)
+    need(not bpy.data.linestyles and not bpy.data.palettes,"Factory passive cleanup did not finish")
+    empty_images()
     for k,v in FLAGS.items():scene[k]=v
     data=bpy.data.armatures.new(RIG);rig=bpy.data.objects.new(RIG,data);scene.collection.objects.link(rig)
     bpy.context.view_layer.objects.active=rig;rig.select_set(True)
