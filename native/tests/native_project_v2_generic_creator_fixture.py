@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Review-only generic semantic closure tested against actual Blender witnesses."""
 import copy
+from contextlib import nullcontext
 import importlib.util
 import json
 import math
@@ -14,7 +15,7 @@ from native_project_v2_precision_fixture import sha, dump, inventory, call
 from native_project_v2_control_bake_fixture import verify_source, native_compare, GLB_SHA, NEUTRAL_PLAN, CLIPS
 
 
-def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None):
+def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None):
     if capture_dir is not None:
         from native_generic_creator_capture import validate_destination
         validate_destination(capture_dir,repo)
@@ -24,8 +25,14 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None):
     plan=json.loads(plan_path.read_bytes())
     spec=importlib.util.spec_from_file_location('native_stage',repo/'native/stage_native_project.py')
     stage=importlib.util.module_from_spec(spec);spec.loader.exec_module(stage)
-    with tempfile.TemporaryDirectory(prefix='fate-v2-generic-semantic-') as tmp:
-        base=Path(tmp).resolve();root=base/'source';root.mkdir()
+    # The scale-layer stale test retains its disposable local fixture even
+    # on an abnormal subprocess outcome; no automatic cleanup of live inputs.
+    scope=(nullcontext(tempfile.mkdtemp(prefix='fate-v2-generic-semantic-'))
+           if scale_exe is not None else tempfile.TemporaryDirectory(prefix='fate-v2-generic-semantic-'))
+    with scope as tmp:
+        base=Path(tmp).resolve()
+        if scale_exe is not None:print(f"Owned scale fixture retained for explicit cleanup: {base}",flush=True)
+        root=base/'source';root.mkdir()
         (root/'semantics').mkdir()
         shutil.copyfile(asset,root/'character.glb');shutil.copyfile(source,root/'motion.json')
         shutil.copyfile(plan_path,root/'semantics/rig-plan.json')
@@ -85,6 +92,9 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None):
         assert call(exe,project,reviewed)==receipt
         relocated=base/'relocated';shutil.copytree(root,relocated)
         assert call(exe,relocated/'project.json',reviewed)==receipt and inventory(relocated)==baseline
+        if scale_exe is not None:
+            from native_generic_display_scale_layer_fixture import check_scale_layer
+            check_scale_layer(repo,scale_exe,project,reviewed,receipt,rig,mapping,relocated,baseline)
         if owner_check:
             from native_project_v2_generic_owner_fixture import check_owner
             check_owner(exe,project,reviewed,receipt,rig,clip,bake,tracks,mapping,relocated,baseline)
@@ -250,7 +260,8 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None):
 
 if __name__=='__main__':
     args=sys.argv[3:]
-    assert args in ([],['--owner']) or (len(args) in (2,4) and args[0]=='--ui' and (len(args)==2 or args[2]=='--capture'))
+    assert args in ([],['--owner']) or (len(args)==2 and args[0]=='--scale-layer') or (len(args) in (2,4) and args[0]=='--ui' and (len(args)==2 or args[2]=='--capture'))
     main(*(Path(p).resolve() for p in sys.argv[1:3]),owner_check=args==['--owner'],
-        ui_exe=Path(args[1]).resolve() if len(args)>=2 else None,
-        capture_dir=Path(args[3]) if len(args)==4 else None)
+        ui_exe=Path(args[1]).resolve() if len(args)>=2 and args[0]=='--ui' else None,
+        capture_dir=Path(args[3]) if len(args)==4 else None,
+        scale_exe=Path(args[1]).resolve() if len(args)==2 and args[0]=='--scale-layer' else None)

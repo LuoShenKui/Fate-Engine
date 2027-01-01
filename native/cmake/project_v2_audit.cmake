@@ -28,7 +28,23 @@ if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
     add_executable(fate_native_project_v2_audit_test tests/native_project_v2_audit_test.cpp)
     target_link_libraries(fate_native_project_v2_audit_test PRIVATE fate_native_project)
     target_include_directories(fate_native_project_v2_audit_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+    # Optional authoring-only layer transaction. No normal project/player
+    # linkage or signed profile changes; existing V2 audit opt-in required.
+    add_library(fate_native_generic_display_scale_draft STATIC src/native_generic_display_scale_draft.cpp)
+    target_include_directories(fate_native_generic_display_scale_draft PUBLIC src)
+    target_include_directories(fate_native_generic_display_scale_draft SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+    target_link_libraries(fate_native_generic_display_scale_draft PRIVATE fate_native_project fate_native_character_motion picosha2)
+    add_executable(fate_native_generic_display_scale_draft_test tests/native_generic_display_scale_draft_test.cpp)
+    target_include_directories(fate_native_generic_display_scale_draft_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+    target_link_libraries(fate_native_generic_display_scale_draft_test PRIVATE fate_native_generic_display_scale_draft fate_native_project picosha2)
     if(Python3_Interpreter_FOUND)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            add_test(NAME fate_native_generic_display_scale_draft
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_generic_creator_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>
+                    --scale-layer $<TARGET_FILE:fate_native_generic_display_scale_draft_test>)
+            set_tests_properties(fate_native_generic_display_scale_draft PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+        endif()
         add_test(NAME fate_native_project_v2_generic_creator_audit
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_generic_creator_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>)
