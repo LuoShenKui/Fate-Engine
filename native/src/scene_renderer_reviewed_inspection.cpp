@@ -75,6 +75,7 @@ bool SceneRenderer::PublishOwnedTrioReviewedInspectionScene(std::shared_ptr<cons
     NativeOwnedGradeSelection channel,std::string_view mood,std::string& error)
 {
     const auto reject=[&](std::string why){RejectOwnedTrioLegacy();error=std::move(why);return false;};
+    if(owned_bounded_count_){error="Bounded reviewed route requires its distinct publication.";return false;}
     if(!owned_trio_reviewed_binding_||owned_trio_attempted_||owned_trio_failed_||owned_trio_batch_ready_||
         owned_trio_physical_poisoned_||!owned_trio_peers_[0]||!owned_trio_peers_[1])
         return reject("Reviewed inspection requires a fresh complete combined frame.");
@@ -89,6 +90,44 @@ bool SceneRenderer::PublishOwnedTrioReviewedInspectionScene(std::shared_ptr<cons
         if(!PublishOwnedTrioPhysicalPresentationImpl(candidate->Scene()->actors,error))return reject(error);
         doors_.swap(poses);
         ApplyPreparedTechnicalGrade(*candidate->Grade());
+        owned_trio_reviewed_prepared_=std::move(candidate);
+        return true;
+    }catch(const std::exception& e){return reject(e.what());}
+}
+
+bool SceneRenderer::InitializeOwnedBoundedReviewedInspectionViewport(
+    std::shared_ptr<const NativeCpuScenePresentation> snapshot,std::uint32_t completed_frame,std::string& error)
+{
+    if(scene_registration_||owned_trio_mode_){error="Bounded reviewed inspection requires a fresh renderer.";return false;}
+    try{
+        using Policy=NativeReviewedInspectionBinding::Policy;
+        auto binding=NativeReviewedInspectionBinding::Bind(snapshot,Policy::BoundedCpuGradeOnly1xNoShadows,error);
+        if(!binding)return false;
+        const auto count=binding->BoundedSlotIds().size();
+        if(count<1||count>4||binding->UsesExactSignedProfile()||!snapshot->world->doors.empty()||!snapshot->world->triggers.empty()){
+            error="Bounded reviewed route requires 1..4 real doorless grade-only owners.";return false;}
+        if(!InitializeOwnedTrioPhysicalViewport(snapshot->verified_owner->Geometry(),completed_frame)){
+            error="Bounded actual verified geometry initialization failed.";return false;}
+        owned_bounded_count_=static_cast<unsigned>(count);
+        owned_trio_reviewed_binding_=std::move(binding);
+        return BindOwnedTrioPhysicalActorsImpl(snapshot->actors,error);
+    }catch(const std::exception& e){owned_trio_physical_poisoned_=true;error=e.what();return false;}
+}
+bool SceneRenderer::PublishOwnedBoundedReviewedInspectionScene(std::shared_ptr<const NativeCpuScenePresentation> snapshot,
+    NativeOwnedGradeSelection channel,std::string_view mood,std::string& error)
+{
+    const auto reject=[&](std::string why){RejectOwnedTrioLegacy();error=std::move(why);return false;};
+    if(!owned_bounded_count_){error="Bounded reviewed route not initialized.";return false;}
+    if(!owned_trio_reviewed_binding_||owned_trio_attempted_||owned_trio_failed_||owned_trio_batch_ready_||
+        owned_trio_physical_poisoned_)return reject("Bounded reviewed inspection requires a fresh complete combined frame.");
+    try{
+        const auto prior=owned_bounded_front_?owned_bounded_front_->reviewed_inspection:NativeReviewedInspectionBinding::Prepared{};
+        auto candidate=owned_trio_reviewed_binding_->Prepare(std::move(snapshot),channel,mood,prior,error);
+        if(!candidate)return reject(error);
+        if(!candidate->Doors().empty()||!candidate->Grade()->Source()->Technical1xNoShadowCompatible())
+            return reject("Bounded prepared world or grade unsupported.");
+        if(!PublishOwnedTrioPhysicalPresentationImpl(candidate->Scene()->actors,error))return reject(error);
+        doors_.clear();ApplyPreparedTechnicalGrade(*candidate->Grade());
         owned_trio_reviewed_prepared_=std::move(candidate);
         return true;
     }catch(const std::exception& e){return reject(e.what());}

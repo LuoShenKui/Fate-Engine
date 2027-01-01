@@ -235,6 +235,34 @@ public:
         std::vector<std::uint16_t> streams,indices,textures;
     };
     std::optional<std::array<OwnedTrioResourceWitness,3>> InspectOwnedTrioResources() const;
+    // Explicit reviewed bounded1..4 route only. No dummy actors, no legacy
+    // trio receipt, no shadows, tagged hard-depth, stereo, 2x or window.
+    struct OwnedBoundedPhysicalEvidence {
+        std::shared_ptr<const NativeActorPhysicalPresentation> source;
+        std::vector<std::string> ids;
+        std::vector<std::uint64_t> exposure_ticks;
+        std::vector<CharacterGpu::OwnedPhysicalGarmentWitness> garment;
+        std::vector<CharacterGpu::PeerGarmentContact> peer_body; // i!=j, stable nested slot order
+    };
+    struct OwnedBoundedViewportReceipt {
+        bgfx::TextureHandle color=BGFX_INVALID_HANDLE;
+        std::uint16_t width{},height{};
+        std::uint64_t revision{};
+        std::uint32_t frame{};
+        std::shared_ptr<const OwnedBoundedPhysicalEvidence> physical;
+        NativeReviewedInspectionBinding::Ptr reviewed_binding;
+        NativeReviewedInspectionBinding::Prepared reviewed_inspection;
+        std::vector<std::array<float,3>> reviewed_owner_exposure;
+    };
+    bool InitializeOwnedBoundedReviewedInspectionViewport(std::shared_ptr<const NativeCpuScenePresentation>,
+        std::uint32_t completed_frame,std::string& error);
+    bool PublishOwnedBoundedReviewedInspectionScene(std::shared_ptr<const NativeCpuScenePresentation>,
+        NativeOwnedGradeSelection,std::string_view,std::string& error);
+    std::optional<OwnedBoundedViewportReceipt> SubmitOwnedBoundedViewport(std::uint16_t width,std::uint16_t height,std::string& error);
+    bool AcknowledgeOwnedBoundedFrame(std::uint32_t frame,bool adopt);
+    std::optional<OwnedBoundedViewportReceipt> CommittedOwnedBoundedViewport() const {return owned_bounded_front_;}
+    std::optional<std::vector<OwnedTrioResourceWitness>> InspectOwnedBoundedResources() const;
+
     struct OwnedTrioTargetWitness
     {
         std::array<std::uint16_t,2> color,framebuffer;
@@ -484,6 +512,7 @@ private:
     bool BindOwnedTrioPhysicalActorsImpl(std::shared_ptr<const NativeActorPhysicalPresentation>,std::string&);
     bool PublishOwnedTrioPhysicalPresentationImpl(std::shared_ptr<const NativeActorPhysicalPresentation>,std::string&);
     void ResetOwnedTrioViews();
+    bool AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt);
     bgfx::TextureHandle SubmitViewportRoute(SceneViewportTarget& target,std::uint32_t width,std::uint32_t height,
         bool supersample_preview,std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations,
         bool runtime_request,bool window_raster);
@@ -519,7 +548,8 @@ private:
     bool Draw(bgfx::ViewId view, int width, int height, bool has_stencil = false,bool hard_depth_only = false,
         bgfx::TextureHandle hard_depth = BGFX_INVALID_HANDLE,float outline_raster_scale = 1.F,
         const CharacterGpu::CameraGeometry* geometry = nullptr, bool include_actor_bangs = false,
-        const PairDrawContext* pair = nullptr,const TrioDrawContext* trio=nullptr) const;
+        const PairDrawContext* pair = nullptr,const TrioDrawContext* trio=nullptr,
+        std::span<const ActorDrawContext> bounded={}) const;
     std::optional<TrioStereoPixels> CaptureTrioDiagnosticFrame(std::span<const TrioActorSubmission> peers,
         std::uint16_t width,std::uint16_t height,bool primary_reveal,bool stereo,std::string& error);
     void ViewMatrices(int width, int height, bool perspective, float* view, float* projection) const;
@@ -698,9 +728,14 @@ private:
     std::uint32_t owned_trio_last_frame_{};
     std::uint64_t owned_trio_revision_{};
     unsigned owned_trio_front_{},owned_trio_pending_index_{};
-    std::array<std::unique_ptr<CharacterGpu>,2> owned_trio_peers_;
-    std::array<std::string,2> owned_trio_ids_;
+    std::array<std::unique_ptr<CharacterGpu>,3> owned_trio_peers_;
+    std::array<std::string,3> owned_trio_ids_;
     std::array<ActorDrawContext,3> owned_trio_batch_{};
+    unsigned owned_bounded_count_{};
+    std::array<ActorDrawContext,4> owned_bounded_batch_{};
+    std::shared_ptr<const OwnedBoundedPhysicalEvidence> owned_bounded_physical_prepared_;
+    std::optional<OwnedBoundedViewportReceipt> owned_bounded_front_,owned_bounded_pending_;
+
     std::array<SceneViewportTarget,2> owned_trio_colors_;
     SceneViewportTarget owned_trio_supersample_raster_;
     std::optional<OwnedTrioRasterWitness> owned_trio_pending_raster_;
