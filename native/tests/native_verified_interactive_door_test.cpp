@@ -16,6 +16,7 @@ using Event=NativeActorCpuScheduler::PlayerDoorOutcome;
 using V=std::array<float,3>;
 void Need(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 bool Rust(const Event& e,std::string_view name,std::string_view suffix={}){
+ if(e.outcome!=O::RustReply||!e.rust_reply.is_object())return false;
  const auto& event=e.rust_reply.at("event");const auto payload=event.at("payload").get<std::string>();
  return e.outcome==O::RustReply&&event.at("event").get<std::string>()==name&&(suffix.empty()||payload.ends_with(suffix));
 }
@@ -109,6 +110,11 @@ void NearestProof(const std::shared_ptr<const NativeVerifiedPhysicalScene>& owne
   Need(!session->QueueNearestPlayerDoor(old,seq+1,intent,error),"duplicate pending request no sequence consumed");
   auto result=step(move_on_tick?1.F:0.F,0.F);Need(result.completed.size()==1&&result.completed[0].player_door,"actual single next-fixed-tick Rust/host outcome");
   const auto actual=*result.completed[0].player_door;
+  const auto f=feet();const auto& row=scene()->world->doors[chosen->recipe_index];const auto candidate=PoseFromDoorHinge(row.hinge,!old->world->doors[chosen->recipe_index].open);
+  std::cout<<"Nearest actual diagnostic id="<<actual.id<<",intent="<<static_cast<int>(actual.intent)<<",outcome="<<static_cast<int>(actual.outcome)
+    <<",selected_distance="<<chosen->distance_m<<",actual_distance="<<actual.distance_m<<",feet="<<f[0]<<','<<f[1]<<','<<f[2]
+    <<",hinge="<<row.hinge[0]<<','<<row.hinge[1]<<','<<row.hinge[2]<<",candidate="<<candidate.center[0]<<','<<candidate.center[1]<<','<<candidate.center[2]
+    <<",candidate_yaw="<<candidate.yaw<<",reply="<<actual.rust_reply.dump()<<std::endl;
   Need(actual.id==chosen->id&&actual.door==chosen->recipe_index&&actual.sequence==seq&&actual.intent==intent,"actual queued stable ID and sequence preserved");
   if(move_on_tick){
    const auto f=feet();const auto& row=scene()->world->doors[chosen->recipe_index];
@@ -129,6 +135,20 @@ void NearestProof(const std::shared_ptr<const NativeVerifiedPhysicalScene>& owne
  Need(feet()[0]>begin[0]+1.8F&&feet()[0]>=4.9F,"actual lateral travel toward signed other Door");
  for(unsigned i=0;i<90&&feet()[2]<1.35F;++i)step(0,1);
  Need(feet()[2]>=1.35F&&feet()[2]<1.5F&&nearest().id=="shop-west"&&nearest().distance_m<=1.5F,"actual movement switches nearest signed ID and enters range");
+ // The original actual x4.931,z1.375 approach overlaps the
+ // candidate OPEN slab (x4.5,z .90..2.40); preserve that observed
+ // refusal as an explicit physical negative, not a failed Rust parse.
+ const auto blocked_open=command(I::Interact);
+ Need(blocked_open.id=="shop-west"&&blocked_open.outcome==O::BlockedByActor&&blocked_open.rust_reply.is_null()&&
+    blocked_open.distance_m<=1.5F&&*scene()->world==*initial,
+    "actual original nearest approach blocks open, no Rust mutation or collider change");
+ // Move laterally in actual fixed steps to the closed panel's center
+ // line, clear of the opened slab; the signed layout and range are
+ // unchanged. No teleport or altered narrow-phase threshold.
+ const auto blocked_feet=feet();
+ for(unsigned i=0;i<30&&feet()[0]<5.25F;++i)step(1,0);
+ Need(feet()[0]>=5.25F&&feet()[0]>blocked_feet[0]+.25F&&feet()[2]>=1.35F&&feet()[2]<1.5F&&
+    nearest().id=="shop-west"&&nearest().distance_m<=1.5F,"actual fixed-step lateral clearance, nearest second Door stays in range");
  const auto other_open=command(I::Interact);
  Need(other_open.id=="shop-west"&&Rust(other_open,"OnUsed","state=Open")&&scene()->world->doors[1].open&&scene()->world->doors[0]==initial->doors[0],"actual nearest second Door opens, first unchanged");
  const auto other_close=command(I::Interact);
@@ -137,7 +157,7 @@ void NearestProof(const std::shared_ptr<const NativeVerifiedPhysicalScene>& owne
  Need(JPH::Factory::sInstance==nullptr,"actual private Jolt teardown");
  session=Session::OpenInteractiveBasicDoor(owner,error);if(!session)throw std::runtime_error(error);step();
  Need(!session->NearestPlayerDoor(last)&&!session->QueueNearestPlayerDoor(last,1,I::Interact,error)&&nearest().id=="entry-east","same signed source foreign actor epoch refused; cold nearest reset");
- std::cout<<"Nearest actual switched entry-east -> shop-west, locked/remote refusal, real open/close and foreign epoch; no OS/window claim\n";
+ std::cout<<"Nearest actual switched entry-east -> shop-west, locked/remote refusal, real blocked-open/clearance/open/close and foreign epoch; no OS/window claim\n";
 }
 
 void ActualCandidatePeer(const NativeVerifiedPhysicalScene& owner){
