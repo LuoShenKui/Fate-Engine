@@ -1,4 +1,5 @@
 #include "native_reviewed_player.h"
+#include "native_reviewed_package.h"
 #include "native_reviewed_classic_causal_result.h"
 #include "native_verified_physical_cpu_session.h"
 #include "native_window.h"
@@ -734,7 +735,7 @@ void VerifyExactClassicMask(const Scene& scene,std::string_view target)
  std::cout<<"ReviewedPlayerMask diagnostic only; strict signed direct failure remains\n";
 }
 
-void VerifyExactClassicMoods(const std::array<Scene,2>& scenes,std::string_view target,RC::Observation* witness=nullptr)
+void VerifyExactClassicMoods(const std::array<Scene,2>& scenes,std::string_view target,RC::Observation* witness=nullptr,const NativeReviewedPackageOrigin* package=nullptr)
 {
  // Strict Base proof on both real signed closed/open snapshots; it must
  // pass independently before all moods on the retained closed snapshot.
@@ -815,10 +816,16 @@ void VerifyExactClassicMoods(const std::array<Scene,2>& scenes,std::string_view 
    if(cast.mask){const auto& m=cast.mask->role[i%3];row["restored"]=m.restored;row["restored_marginal"]=m.marginal;}
    rows.push_back(std::move(row));
   }
-  const Json result={{"kind","fate.reviewed.classic.causal-correctness"},{"project_sha256",receipt->ProjectSha()},{"recipe_sha256",receipt->RecipeSha()},
+  Json result={{"kind","fate.reviewed.classic.causal-correctness"},{"project_sha256",receipt->ProjectSha()},{"recipe_sha256",receipt->RecipeSha()},
    {"scene_runtime_sha256",receipt->SceneRuntimeSha()},{"preset_sha256",receipt->PresetSha()},{"ramp_sha256",receipt->RampSha()},
    {"strict_direct_visibility",receipt->StrictDirectVisibility()},{"causal_correctness",receipt->CausalRenderCorrectness()},
    {"direct",direct},{"proved_static_masked",masked},{"roles",std::move(rows)},{"production_admitted",false},{"render_admitted",scenes[0]->verified_owner->RenderAdmissionAllowed()}};
+  if(package){
+   Need(package->Owner()==scenes[0]->verified_owner&&package->Owner()==scenes[1]->verified_owner,"actual package retains the exact verified owner throughout causal receipt");
+   result["package"]={{"purpose","private-owner-reviewed-v2-not-for-redistribution"},{"manifest_sha256",package->ManifestSha()},
+     {"player_sha256",package->PlayerSha()},{"kernel_sha256",package->KernelSha()},{"files",package->Files()},
+     {"consumed_project_files",package->ConsumedProjectFiles()},{"closure_preflight_verified",true}};
+  }
   std::cout<<"ReviewedClassicCausalReceipt "<<result.dump()<<'\n';
  }
 
@@ -949,11 +956,12 @@ struct Smoke {
  }
 };
 }
-int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interactive,std::string_view target,bool smoke,bool headless,bool supersample,bool static_world,bool actor_cast,bool exact_classic,bool mask_diagnostic,bool causal_correctness)
+static int RunReviewedNativePlayerImpl(const char* path,std::string_view sha,bool interactive,std::string_view target,bool smoke,bool headless,bool supersample,bool static_world,bool actor_cast,bool exact_classic,bool mask_diagnostic,bool causal_correctness,const NativeReviewedPackageOrigin* package)
 {
  try{
   Need(GetRequestedRenderer()==bgfx::RendererType::Vulkan&&(!headless||smoke)&&(!supersample||(headless&&smoke&&interactive))&&(!static_world||supersample)&&(!actor_cast||static_world)&&(!exact_classic||actor_cast)&&(!mask_diagnostic||exact_classic)&&(!causal_correctness||(exact_classic&&!mask_diagnostic)),"Reviewed Player requires Vulkan; offscreen is explicit acceptance only.");
-  std::string error;auto owner=OpenReviewedPhysicalSceneV2(path,sha,error);
+  Need(!package||(causal_correctness&&headless&&interactive&&target=="interactive-door"),"reviewed package only supports exact headless causal Player mode");
+  std::string error;auto owner=package?package->Owner():OpenReviewedPhysicalSceneV2(path,sha,error);
   if(!owner)throw std::runtime_error(error);
   Need(!owner->RenderAdmissionAllowed(),"Full signed render admission is not this diagnostic.");
   if(causal_correctness)Need(owner->ReviewedProjectSha256()==RC::project_sha,"exact known reviewed B4 causal source required");
@@ -1132,9 +1140,18 @@ int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interacti
     <<",builds="<<caster.builds[0]<<','<<caster.builds[1]<<','<<caster.builds[2]<<'\n';
   }
   } // previous exclusive renderer destroyed before independent comparison
-  if(exact_classic)VerifyExactClassicMoods(causal_scenes,target,witness);
+  if(exact_classic)VerifyExactClassicMoods(causal_scenes,target,witness,package);
   else if(actor_cast)(void)VerifyActorCastCausality(causal_scenes,target);
   else if(static_world)VerifyStaticCausality(causal_scenes,target);
   return EXIT_SUCCESS;
  }catch(const std::exception& e){std::cerr<<"Reviewed Player: "<<e.what()<<'\n';return EXIT_FAILURE;}
+}
+
+int RunReviewedNativePlayer(const char* path,std::string_view sha,bool interactive,std::string_view target,bool smoke,bool headless,bool supersample,bool static_world,bool actor_cast,bool exact_classic,bool mask_diagnostic,bool causal_correctness)
+{
+ return RunReviewedNativePlayerImpl(path,sha,interactive,target,smoke,headless,supersample,static_world,actor_cast,exact_classic,mask_diagnostic,causal_correctness,nullptr);
+}
+int RunReviewedNativePlayerCausalPackage(const NativeReviewedPackageOrigin& package)
+{
+ return RunReviewedNativePlayerImpl(nullptr,package.Owner()->ReviewedProjectSha256(),true,"interactive-door",true,true,true,true,true,true,false,true,&package);
 }

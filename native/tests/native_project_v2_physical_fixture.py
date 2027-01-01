@@ -85,7 +85,7 @@ def stage_basic_door(repo,root,original,original_recipe,doc,project,interactive=
     dump(project,variant)
     return recipe,lock,raw_recipe,raw_lock,door,variant
 
-def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False):
+def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -142,7 +142,7 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
                 try:
                     if player_package:
                         from test_reviewed_package import check
-                        check(repo,exe,project,selected_sha)
+                        check(repo,exe,project,selected_sha,causal=package_causal)
                         assert inventory(root)==selected_inventory and inventory(source.parent)==original_inventory,"private package unexpectedly wrote staged or original signed closure"
                         return
                     args=[str(exe),str(project),selected_sha]
@@ -371,7 +371,8 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
 if __name__=="__main__":
     argv=sys.argv[1:]
     basic_door=argv[-1:]==["--basic-door-session"]
-    player_package=argv[-1:]==["--reviewed-package"]
+    package_causal=argv[-1:]==["--reviewed-package-causal"]
+    player_package=package_causal or argv[-1:]==["--reviewed-package"]
     player_mask=argv[-1:]==["--interactive-player-exact-classic-mask-diagnostic"]
     player_causal=argv[-1:]==["--interactive-player-exact-classic-causal"]
     player_exact=player_causal or player_mask or argv[-1:]==["--interactive-player-exact-classic"]
@@ -384,4 +385,4 @@ if __name__=="__main__":
     interactive=player_package or player_causal or player_mask or interactive_viewport or argv[-1:] in (["--interactive-door-session"],["--interactive-player-window"],["--interactive-player-headless"],["--interactive-player-headless-2x"],["--interactive-player-headless-2x-static"],["--interactive-player-headless-2x-cast"],["--interactive-player-exact-classic"])
     session_only=interactive or basic_door or player_window or player_headless or argv[-1:]==["--session-only"]
     if session_only:argv=argv[:-1]
-    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal)
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal)

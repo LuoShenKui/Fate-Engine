@@ -1,4 +1,4 @@
-"""Called by existing exact signed B4 fixture; actual native Player, no renderer."""
+"""Called by existing exact signed B4 fixture; actual native Player, CPU or explicit exact causal graphics."""
 import hashlib
 import importlib.util
 import json
@@ -6,8 +6,9 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 
-def check(repo,exe,project,reviewed):
+def check(repo,exe,project,reviewed,causal=False):
     loader=importlib.util.spec_from_file_location("private_review_stage",repo/"native/stage_reviewed_package.py")
     stage=importlib.util.module_from_spec(loader);loader.loader.exec_module(stage)
     legacy_loader=importlib.util.spec_from_file_location("existing_native_stage",repo/"native/stage_native_project.py")
@@ -49,6 +50,58 @@ def check(repo,exe,project,reviewed):
                 return {p.relative_to(package).as_posix():file_sha(p) for p in package.rglob("*") if p.is_file()}
             baseline=inventory()
             stage.verify_private_tree(package,doc["files"],manifest_sha)
+            if causal:
+                mode="--smoke-reviewed-package-exact-classic-causal"
+                def graphics(ms=manifest_sha,ps=reviewed,want=None):
+                    r=subprocess.run([str(player),mode,ms,ps],cwd=unrelated,env=env,capture_output=True,text=True,timeout=1000)
+                    if want:
+                        assert r.returncode!=0 and want in r.stdout+r.stderr and "ReviewedPlayerOffscreen tick=" not in r.stdout and "Reviewed Player source " not in r.stdout,(want,r.returncode,r.stdout,r.stderr)
+                        assert "ReviewedClassicCausalReceipt " not in r.stdout and "ReviewedPackageCausalCompleted " not in r.stdout
+                        return
+                    print(r.stdout,end="");print(r.stderr,end="",file=sys.stderr)
+                    assert r.returncode==0,(r.returncode,r.stderr)
+                    def record(prefix):
+                        lines=[line.removeprefix(prefix) for line in r.stdout.splitlines() if line.startswith(prefix)]
+                        assert len(lines)==1
+                        return json.loads(lines[0])
+                    receipt=record("ReviewedClassicCausalReceipt ")
+                    completed=record("ReviewedPackageCausalCompleted ")
+                    assert receipt["kind"]=="fate.reviewed.classic.causal-correctness" and receipt["project_sha256"]==reviewed
+                    assert receipt["strict_direct_visibility"] is False and receipt["causal_correctness"] is True and receipt["direct"]==14 and receipt["proved_static_masked"]==4
+                    assert len(receipt["roles"])==18 and sum(row["state"]=="DirectVisible" for row in receipt["roles"])==14
+                    assert {(row["frame"],row["role"]) for row in receipt["roles"] if row["state"]=="ProvedStaticMasked"}=={
+                        ("sunset-backlight","beta"),("sunset-backlight","primary"),("extreme-dramatic","alpha"),("extreme-dramatic","primary")}
+                    assert receipt["production_admitted"] is False and receipt["render_admitted"] is False
+                    origin={"purpose":"private-owner-reviewed-v2-not-for-redistribution","manifest_sha256":manifest_sha,
+                        "player_sha256":doc["files"]["bin/fate_native_player"],"kernel_sha256":doc["files"]["bin/fate_world_kernel"],
+                        "files":len(doc["files"]),"consumed_project_files":len(doc["files"])-2}
+                    assert receipt["package"]=={**origin,"closure_preflight_verified":True}
+                    assert completed=={**origin,"kind":"fate.reviewed.package.causal-completed","project_sha256":reviewed,
+                                       "package_bytes_unchanged":True,"production_admitted":False,"render_admitted":False}
+                    assert r.stdout.count("ReviewedPlayer2xResolve tick=")==27 and r.stdout.count("ReviewedPlayerDoor tick=")==6
+                    assert r.stdout.count("ReviewedPlayerMask restored ")==4 and r.stdout.count("ReviewedPlayerMask original replay exact ")==2
+                    assert r.stdout.count("direct_all_roles=1")==2 and r.stdout.count("direct_all_roles=0")==2
+                    return receipt
+                graphics("0"*64,want="manifest digest mismatch")
+                graphics(ps="0"*64,want="schema or reviewed Project mismatch")
+                victim=package/doc["project"];original=victim.read_bytes()
+                victim.write_bytes(original+b" ");graphics(want="file digest mismatch");victim.write_bytes(original)
+                kernel_path=package/"bin/fate_world_kernel";moved=work/"kernel";kernel_path.rename(moved)
+                kernel_path.write_bytes(b"corrupt kernel");graphics(want="file digest mismatch");kernel_path.unlink();moved.rename(kernel_path)
+                # External pins may be recomputed on a modified descriptor,
+                # but this is not the exact known causal source. Use a legal
+                # change of JSON whitespace only, not a different scene.
+                other=original+b" ";other_sha=sha(other);victim.write_bytes(other)
+                fresh=json.loads(raw);fresh["project_sha256"]=other_sha;fresh["files"][doc["project"]]=other_sha
+                altered=json.dumps(fresh).encode();marker.write_bytes(altered)
+                graphics(sha(altered),ps=other_sha,want="requires exact known reviewed B4 source")
+                victim.write_bytes(original);marker.write_bytes(raw)
+                assert inventory()==baseline
+                receipt=graphics()
+                stage.verify_private_tree(package,doc["files"],manifest_sha);assert inventory()==baseline
+                print(json.dumps({"private_reviewed_package_causal":True,"source_path_hidden":True,"manifest_sha256":manifest_sha,
+                                  "strict_direct_visibility":False,"causal_correctness":True,"receipt":receipt,"production_admitted":False},sort_keys=True))
+                return
             def run(ms=manifest_sha,ps=reviewed,want=None,mode="--check-reviewed-package"):
                 cmd=[str(player),mode,ms,ps] if mode=="--check-reviewed-package" else [str(player),mode]
                 r=subprocess.run(cmd,cwd=unrelated,env=env,capture_output=True,text=True,timeout=90)

@@ -1,4 +1,6 @@
 #include "native_reviewed_package.h"
+#include "native_reviewed_player.h"
+#include "native_reviewed_classic_causal_result.h"
 #include "native_verified_physical_cpu_session.h"
 #include "native_project.h"
 #include <SDL3/SDL.h>
@@ -68,7 +70,7 @@ void ExactTree(const Path& root,const Inventory& expected){
  Need(files.size()==expected.size()+1&&files.contains("reviewed-package.json"),"reviewed package missing entry");
 }
 }
-int CheckReviewedPackage(std::string_view manifest_sha,std::string_view project_sha)
+int CheckReviewedPackage(std::string_view manifest_sha,std::string_view project_sha,bool causal_graphics)
 {
  try{
   Need(Digest(manifest_sha)&&Digest(project_sha),"reviewed package requires externally pinned manifest and Project SHA256");
@@ -95,13 +97,16 @@ int CheckReviewedPackage(std::string_view manifest_sha,std::string_view project_
   // Player/kernel. Hash pins are byte identity, not publisher signatures,
   // sandboxing, or a lock against hostile concurrent writes. This is
   // package preflight before the immutable native owner/session opens.
+  const auto verify_payload=[&]{
   ExactTree(root,expected);
+  Need(Hash(Read(root/"reviewed-package.json",MiB))==manifest_sha,"reviewed package manifest digest mismatch");
   std::size_t total=0;
   for(const auto& [name,sha]:expected){
    const bool payload=name.starts_with("project/");std::size_t bytes=0;
    Need(HashFile(root/std::filesystem::u8path(name),payload?(name==project?MiB:ProjectLimit):BinaryLimit,bytes)==sha,"reviewed package file digest mismatch");
    if(payload){Need(bytes<=ClosureLimit+MiB-total,"reviewed package closure budget");total+=bytes;}
   }
+  };verify_payload();
   const auto input=Text(root/std::filesystem::u8path(project));
   std::string error;const auto owner=OpenReviewedPhysicalSceneV2(input.c_str(),project_sha,error);
   if(!owner)throw std::runtime_error(error);
@@ -118,6 +123,21 @@ int CheckReviewedPackage(std::string_view manifest_sha,std::string_view project_
   for(auto i=audit.at("dependency_sha256").begin();i!=audit.at("dependency_sha256").end();++i)consumed.emplace("project/"+i.key(),i.value().get<std::string>());
   auto packaged=expected;packaged.erase("bin/fate_native_player");packaged.erase("bin/fate_world_kernel");
   Need(consumed==packaged,"reviewed package unconsumed or missing input");
+  if(causal_graphics){
+   Need(owner->ReviewedProjectSha256()==fate::npr::reviewed_classic::project_sha,"reviewed package causal mode requires exact known reviewed B4 source");
+   const NativeReviewedPackageOrigin origin(owner,std::string(manifest_sha),expected.at("bin/fate_native_player"),expected.at("bin/fate_world_kernel"),expected.size(),consumed.size());
+   // Same actual owner enters the shared host directly, no second decode,
+   // alternate source path or CPU pre-smoke. Keep all GPU admission false.
+   const auto result=RunReviewedNativePlayerCausalPackage(origin);
+   if(result!=EXIT_SUCCESS)return result;
+   verify_payload(); // exact same manifest/closure/binary bytes after actual host
+   std::cout<<"ReviewedPackageCausalCompleted "<<Json{{"kind","fate.reviewed.package.causal-completed"},
+      {"purpose","private-owner-reviewed-v2-not-for-redistribution"},{"manifest_sha256",origin.ManifestSha()},
+      {"project_sha256",owner->ReviewedProjectSha256()},{"player_sha256",origin.PlayerSha()},{"kernel_sha256",origin.KernelSha()},
+      {"files",origin.Files()},{"consumed_project_files",origin.ConsumedProjectFiles()},
+      {"package_bytes_unchanged",true},{"production_admitted",false},{"render_admitted",owner->RenderAdmissionAllowed()}}.dump()<<'\n';
+   return EXIT_SUCCESS;
+  }
   const auto session=NativeVerifiedPhysicalCpuSession::OpenInteractiveBasicDoor(owner,error);
   if(!session)throw std::runtime_error(error);
   const auto first=session->Advance(PhysicsWorld::fixed_step,0,0,false,error);
