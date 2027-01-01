@@ -1,0 +1,588 @@
+{
+  "schema": "fate.actual-cc0-standard-adult-anatomy-base-candidate-v0.v1",
+  "scope": "User-directed standard anatomy first. Actual lawful official upstream neutral adult anatomical mesh as temporary Fate authoring base candidate. No VRoid, no claim Fate authored upstream geometry, no cosmetic style, hair, makeup, rig, identity morph, signed asset, product/art acceptance.",
+  "provenance": {
+    "id": "CC0-1.0",
+    "source_title": "Blender Studio/community Human Base Meshes v1.4.1",
+    "official_asset_index": "https://www.blender.org/download/demo-files/",
+    "official_archive": "https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip",
+    "upstream_archive_sha256": "811f43accbb31a88266d932f8f5563b2d13586fca0ba2693aad1f5fe582b3515",
+    "upstream_blend_sha256": "3c121505651140ceb4d69fd1d8923f7788ffadd81672f5be14845a5f2c75c137",
+    "source_adult_mesh_digest": "993306f67641f3a0ec6c78c43dba95aa6e0fa9857961c7d0ff03001253dae1fc",
+    "not_fate_original_sculpt": true,
+    "authors": "Blender Studio and community contributors",
+    "license_provenance_url": "https://projects.blender.org/blender/blender/commit/4c4293010c2e21122b54681cd22556b727efbb11"
+  },
+  "actual_existing_derivative_sha256": "d3e8356f835729c653bde32beae2f1f12648ee72374af5d56cdbd50aa2249c58",
+  "actual_existing_derivative_receipt_sha256": "1bafdc6af31401f2d7ec02f71fe1d4dfe87a4c8490457863bdc997c155697172",
+  "actual_candidate_workfile_sha256": "ed8691a698ff36013a35dcd01ef8a6174b587f7129de3f5cc92d5c99207b97c7",
+  "actual_blender_version": "4.3.2",
+  "actual_executed_source_v3_sha256": "ac918e15bebd3f515e841202a18689d9cdcb6b1ff361708d75a89c1e89c42fc3",
+  "actual_save_exit": 0,
+  "actual_independent_cold_render_exit": 0,
+  "actual_save_log_sha256": "38b675e07ef616b2215a3821f1799a4701705ac7cac417d1d866bfd9798c1188",
+  "actual_cold_render_log_sha256": "3edf9ab383da79452cd077651354f885a9c3c2418804fc4960957918a2a9c921",
+  "actual_base_source_receipt_sha256": "5dc7d33f274278c37bd8407deb7bd6db31c37990d6c8a2767059f83f5d1a7523",
+  "actual_independent_cold_receipt_sha256": "08f25cc41356e06b9c1bc73403259f0bad6ad510d4f78d1ce0526d08d6aa86ac",
+  "actual_review_receipt_sha256": "9bb022487b33325749e77c9ba1a94982bfe06e33832dd74ff8df36a4412cb248",
+  "actual_base_geometry": {
+    "raw_geometry_unchanged": true,
+    "multires3_unchanged": true,
+    "existing_head_cameras_unchanged": true,
+    "cold_exact_raw_geometry_uv_world_and_cameras": true,
+    "body_height_m": 1.639319896697998,
+    "heads_per_body_height": 7.593984281466886,
+    "actual_source_anatomical_section_metrics": {
+      "height_m": 1.6393198643345386,
+      "head_height_m": 0.21587085723876953,
+      "crown_to_menton_normalization": "actual crown and explicit selected centerline chin region (manual band, not semantic source landmark)",
+      "eye_centers_height_over_head_height": 0.5047772986918894,
+      "eye_center_spacing_over_head_height": 0.30453879974583437,
+      "eye_diameter_over_head_height": [
+        0.11116881670878302,
+        0.1111985505749767
+      ],
+      "nose_tip_height_over_head_height": 0.3564214934815358,
+      "sections": {
+        "cranium_70pct": {
+          "width_over_head_height": 0.6986936357722535,
+          "depth_over_head_height": 0.8422817717145924
+        },
+        "eye_50pct": {
+          "width_over_head_height": 0.7632905377346404,
+          "depth_over_head_height": 0.8773044695436855
+        },
+        "jaw_15pct": {
+          "width_over_head_height": 0.5389759904984163,
+          "depth_over_head_height": 0.7727435386565801
+        },
+        "neck_minus_8pct": {
+          "width_over_head_height": 0.5011212929134067,
+          "depth_over_head_height": 0.5276545146328587
+        },
+        "shoulder_minus_30pct": {
+          "width_over_head_height": 1.467282047827105,
+          "depth_over_head_height": 0.570295467309383
+        }
+      }
+    },
+    "mesh_state": {
+      "Fate_Artist_CC0_Adult_ConnectedBody_Draft": {
+        "actual_raw_geometry_sha256": "993306f67641f3a0ec6c78c43dba95aa6e0fa9857961c7d0ff03001253dae1fc",
+        "vertices": 10582,
+        "polygons": 10590,
+        "quads": 10570,
+        "triangles_after_tessellation": 21160,
+        "connected_vertices": 10582,
+        "boundary_or_nonmanifold_edge_count": 0,
+        "minimum_actual_raw_triangle_area_m2": 2.4930966491427038e-08,
+        "raw_nonadjacent_BVH_candidate_pairs": 131,
+        "raw_pair_test_note": "Inherited source diagnostic; not continuous collision or production admission; no geometry repair performed.",
+        "matrix_world": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            -0.002014192519709468
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "parent": null,
+        "modifiers": [
+          {
+            "name": "Multires",
+            "type": "MULTIRES",
+            "levels": 3,
+            "render_levels": 3,
+            "total_levels": 3,
+            "show_viewport": true,
+            "show_render": true
+          }
+        ],
+        "uv_layers": [
+          [
+            "UVMap",
+            "dc30037c7833fa4976ce245f457f5a78ed933251b5034086c457f11aaec9b6f9"
+          ]
+        ],
+        "shape_key_count": 0,
+        "named_vertex_group_count": 0,
+        "material_count": 0,
+        "world_bounds": [
+          [
+            -0.42114949226379395,
+            -0.16739968955516815,
+            0.0
+          ],
+          [
+            0.4210834503173828,
+            0.11519335210323334,
+            1.639319896697998
+          ]
+        ]
+      },
+      "Fate_Artist_CC0_Eye_L_Draft": {
+        "actual_raw_geometry_sha256": "2b4eccc6bde103ad5cfc936bd9c7af0547a4df5a22c2c87503813bbe2a57481e",
+        "vertices": 546,
+        "polygons": 544,
+        "quads": 544,
+        "triangles_after_tessellation": 1088,
+        "connected_vertices": 546,
+        "boundary_or_nonmanifold_edge_count": 0,
+        "minimum_actual_raw_triangle_area_m2": 1.2086106618239276e-07,
+        "raw_nonadjacent_BVH_candidate_pairs": 0,
+        "raw_pair_test_note": "Inherited source diagnostic; not continuous collision or production admission; no geometry repair performed.",
+        "matrix_world": [
+          [
+            0.8616507053375244,
+            0.0,
+            0.0,
+            0.03288137912750244
+          ],
+          [
+            0.0,
+            0.8616507053375244,
+            0.0,
+            -0.1216067522764206
+          ],
+          [
+            0.0,
+            0.0,
+            0.8616507053375244,
+            1.5324268341064453
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "parent": "Fate_Artist_CC0_Adult_ConnectedBody_Draft",
+        "modifiers": [],
+        "uv_layers": [
+          [
+            "UVMap",
+            "c1ead009a9e98bbac8392065f521e852e2446834be3dbb09c93188b6b70e8945"
+          ]
+        ],
+        "shape_key_count": 0,
+        "named_vertex_group_count": 0,
+        "material_count": 0,
+        "world_bounds": [
+          [
+            0.020860224962234497,
+            -0.13354866206645966,
+            1.5204046964645386
+          ],
+          [
+            0.044858332723379135,
+            -0.10965269058942795,
+            1.5444271564483643
+          ]
+        ]
+      },
+      "Fate_Artist_CC0_Eye_R_Draft": {
+        "actual_raw_geometry_sha256": "4b252b0adc5aa65552aeb9b089c64d71a33f718cf3c7731b12d1c69017849cf6",
+        "vertices": 546,
+        "polygons": 544,
+        "quads": 544,
+        "triangles_after_tessellation": 1088,
+        "connected_vertices": 546,
+        "boundary_or_nonmanifold_edge_count": 0,
+        "minimum_actual_raw_triangle_area_m2": 1.2060837528405112e-07,
+        "raw_nonadjacent_BVH_candidate_pairs": 0,
+        "raw_pair_test_note": "Inherited source diagnostic; not continuous collision or production admission; no geometry repair performed.",
+        "matrix_world": [
+          [
+            0.8616505861282349,
+            0.0,
+            0.0,
+            -0.03282523155212402
+          ],
+          [
+            0.0,
+            0.8616505861282349,
+            0.0,
+            -0.12019778788089752
+          ],
+          [
+            0.0,
+            0.0,
+            0.8616505861282349,
+            1.5324243307113647
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "parent": "Fate_Artist_CC0_Adult_ConnectedBody_Draft",
+        "modifiers": [],
+        "uv_layers": [
+          [
+            "UVMap",
+            "c1ead009a9e98bbac8392065f521e852e2446834be3dbb09c93188b6b70e8945"
+          ]
+        ],
+        "shape_key_count": 0,
+        "named_vertex_group_count": 0,
+        "material_count": 0,
+        "world_bounds": [
+          [
+            -0.04488376900553703,
+            -0.13337214291095734,
+            1.52040433883667
+          ],
+          [
+            -0.020879242569208145,
+            -0.10945476591587067,
+            1.5444267988204956
+          ]
+        ]
+      }
+    }
+  },
+  "raw_source_overlap_caveat": "Actual raw body has 131 nonadjacent BVH candidate triangle pairs inherited from untouched exact anatomical source. Closed manifold connectivity and positive triangle area do not mean collision-free. Eyes independently have zero own-body self candidate pairs; eye/body contact, actual deformation and native rig/skin tests remain separate, no contact gate waived.",
+  "actual_head_and_silhouette_views": {
+    "actual_review_multires_level": 2,
+    "saved_upstream_multires_level": 3,
+    "full_body_surface_detail_rendered": false,
+    "all_actual_frames_hash_verified": true,
+    "frames": [
+      {
+        "scope": "head-and-shoulders",
+        "display_mode": "neutral_clay_head",
+        "view": "front",
+        "angle": 0,
+        "file": "head-and-shoulders-front.png",
+        "sha256": "16ad6917baede233f1ed615efc56f347186cfd8c54ce07308ac233a003a9f2c9",
+        "camera": {
+          "matrix_world": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              -1.6292068494294654e-07,
+              -1.0,
+              -1.38606595993042
+            ],
+            [
+              0.0,
+              1.0,
+              -1.6292068494294654e-07,
+              1.5313844680786133
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 0.3993610739707947,
+          "type": "ORTHO"
+        }
+      },
+      {
+        "scope": "head-and-shoulders",
+        "display_mode": "neutral_clay_head",
+        "view": "quarter",
+        "angle": 45,
+        "file": "head-and-shoulders-quarter.png",
+        "sha256": "0eb4d6e49b621a4884efb252e6a72ff456b0d9fb04e8c491f773e7b19fdcbb42",
+        "camera": {
+          "matrix_world": [
+            [
+              0.7071067690849304,
+              -2.4158891775982738e-08,
+              0.7071067690849304,
+              0.919238805770874
+            ],
+            [
+              0.7071067690849304,
+              -8.597613287975037e-08,
+              -0.7071067690849304,
+              -1.0053048133850098
+            ],
+            [
+              7.787722466900959e-08,
+              1.0,
+              -4.371138828673793e-08,
+              1.5313844680786133
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 0.3993610739707947,
+          "type": "ORTHO"
+        }
+      },
+      {
+        "scope": "head-and-shoulders",
+        "display_mode": "neutral_clay_head",
+        "view": "profile",
+        "angle": 90,
+        "file": "head-and-shoulders-profile.png",
+        "sha256": "c4afde785f3c8eec2fcab206fe22230ffd9568f07ca0657596a15318149c87d4",
+        "camera": {
+          "matrix_world": [
+            [
+              -4.371138828673793e-08,
+              4.371138828673793e-08,
+              1.0,
+              1.2999999523162842
+            ],
+            [
+              1.0,
+              1.910685676922942e-15,
+              4.371138828673793e-08,
+              -0.08606599271297455
+            ],
+            [
+              0.0,
+              1.0,
+              -4.371138828673793e-08,
+              1.5313844680786133
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 0.3993610739707947,
+          "type": "ORTHO"
+        }
+      },
+      {
+        "scope": "head-and-shoulders",
+        "display_mode": "neutral_clay_head",
+        "view": "rear",
+        "angle": 180,
+        "file": "head-and-shoulders-rear.png",
+        "sha256": "4678275b236d57662745369aab47d461862165d4537d06586befd759082e6e90",
+        "camera": {
+          "matrix_world": [
+            [
+              -1.0,
+              1.5099580252808664e-07,
+              -1.1399865765455465e-14,
+              1.5920407760118202e-16
+            ],
+            [
+              0.0,
+              7.549790126404332e-08,
+              1.0,
+              1.2139339447021484
+            ],
+            [
+              1.5099580252808664e-07,
+              1.0,
+              -7.549790126404332e-08,
+              1.5313844680786133
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 0.3993610739707947,
+          "type": "ORTHO"
+        }
+      },
+      {
+        "scope": "full-standard-anatomy-silhouette",
+        "display_mode": "flat_opaque_full_body_silhouette_no_anatomical_surface_detail",
+        "view": "front",
+        "angle": 0,
+        "file": "full-standard-anatomy-silhouette-front.png",
+        "sha256": "32523a215f0f178344717c7835426ea3bf8b417983680fdb53d0aac95ea9dc89",
+        "camera": {
+          "matrix_world": [
+            [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              -1.6292068494294654e-07,
+              -1.0,
+              -3.0261032581329346
+            ],
+            [
+              0.0,
+              1.0,
+              -1.6292068494294654e-07,
+              0.819659948348999
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 1.8360382318496704,
+          "type": "ORTHO"
+        }
+      },
+      {
+        "scope": "full-standard-anatomy-silhouette",
+        "display_mode": "flat_opaque_full_body_silhouette_no_anatomical_surface_detail",
+        "view": "quarter",
+        "angle": 45,
+        "file": "full-standard-anatomy-silhouette-quarter.png",
+        "sha256": "66bad0efbaad343b15b0932821cbb90c9ffe8ebe8a03be1c1fd6fcdcf2d50b85",
+        "camera": {
+          "matrix_world": [
+            [
+              0.7071068286895752,
+              -7.450235983696984e-08,
+              0.7071067690849304,
+              2.1213202476501465
+            ],
+            [
+              0.7071067690849304,
+              -1.3631958495352592e-07,
+              -0.7071068286895752,
+              -2.147423505783081
+            ],
+            [
+              1.490736281084537e-07,
+              1.0,
+              -4.371138828673793e-08,
+              0.819659948348999
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 1.8360382318496704,
+          "type": "ORTHO"
+        }
+      },
+      {
+        "scope": "full-standard-anatomy-silhouette",
+        "display_mode": "flat_opaque_full_body_silhouette_no_anatomical_surface_detail",
+        "view": "profile",
+        "angle": 90,
+        "file": "full-standard-anatomy-silhouette-profile.png",
+        "sha256": "cf3dc9c90bf23a01ce6de279c7b977746a8d73d0aa9132672d503a7e27dfab49",
+        "camera": {
+          "matrix_world": [
+            [
+              -4.371138828673793e-08,
+              4.371138828673793e-08,
+              1.0,
+              3.0
+            ],
+            [
+              1.0,
+              1.910685676922942e-15,
+              4.371138828673793e-08,
+              -0.026103168725967407
+            ],
+            [
+              0.0,
+              1.0,
+              -4.371138828673793e-08,
+              0.819659948348999
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 1.8360382318496704,
+          "type": "ORTHO"
+        }
+      },
+      {
+        "scope": "full-standard-anatomy-silhouette",
+        "display_mode": "flat_opaque_full_body_silhouette_no_anatomical_surface_detail",
+        "view": "rear",
+        "angle": 180,
+        "file": "full-standard-anatomy-silhouette-rear.png",
+        "sha256": "479a4ce5ca37570010d29e4dcdc5ae6a31053b5fbedd418ed03c77d5b57715f9",
+        "camera": {
+          "matrix_world": [
+            [
+              -1.0,
+              1.5099580252808664e-07,
+              -1.1399865765455465e-14,
+              3.6739402930577075e-16
+            ],
+            [
+              0.0,
+              7.549790126404332e-08,
+              1.0,
+              2.9738967418670654
+            ],
+            [
+              1.5099580252808664e-07,
+              1.0,
+              -7.549790126404332e-08,
+              0.819659948348999
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "ortho_scale": 1.8360382318496704,
+          "type": "ORTHO"
+        }
+      }
+    ],
+    "head_neutral_clay_sheet_sha256": "18940a7d2299c44f2609bf30a9c3ea0876cbf984bd640ec835d0270be2bde703",
+    "flat_full_body_silhouette_sheet_sha256": "7290f9b54a4b639e078b80c6d3a7364f496ad366dcda12b0ff7022146571bf37"
+  },
+  "visual_observation": "Actual neutral head rendered front/quarter/profile/rear: coherent adult skull/orbit/nose/lips/mandible/throat/nape/shoulder continuum. Actual full-body flat silhouette A-pose and roughly 7.59 heads tall is naturally proportioned, feet grounded. Source clinical anatomy, not mature anime design; inherited subtle faceting/shoulder surface variation visible. Standard anatomy baseline direction reviewed positively for further work only; no final art or native asset acceptance.",
+  "base_geometry_direction_for_further_work": true,
+  "base_geometry_final_acceptance": false,
+  "artist_acceptance": false,
+  "native_rig_bound": false,
+  "native_export_or_stage": false,
+  "source_asset_published": false,
+  "user_reference_included": false
+}
