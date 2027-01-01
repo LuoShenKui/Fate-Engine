@@ -133,6 +133,10 @@ bool NativeOwnedFidelityGradeSource::Technical1xActorCastCompatible()const{
         !profile_.runtime_supersample&&((style&&style->actor_cast&&style->strength>0.F)||
         std::ranges::any_of(profile_.scene_moods,[](const auto& m){return m.shadows.actor_cast&&m.shadows.strength>0.F;}));
 }
+bool NativeOwnedFidelityGradeSource::Technical1xWorldAndActorShadowCompatible()const{
+    const auto effective=profile_.EffectiveSceneShadows();
+    return Technical1xActorCastCompatible()&&effective&&effective->strength>0.F&&effective->actor_cast;
+}
 bool NativeOwnedFidelityGradeSource::Technical2xActorCastCompatible()const{
     const auto style=profile_.EffectiveSceneShadows();
     return profile_.signed_preset_sha256.empty()&&profile_.signed_ramp_sha256.empty()&&profile_.viewport_samples==1&&

@@ -17,6 +17,7 @@ public:
     bool Technical2xWorldAndActorShadowCompatible()const;
     bool Technical1xStaticShadowCompatible()const;
     bool Technical1xActorCastCompatible()const;
+    bool Technical1xWorldAndActorShadowCompatible()const;
     bool Technical2xActorCastCompatible()const;
     // Requires the private verified-owner alias, not a public Copy carrying
     // identical signed strings.

@@ -22,7 +22,10 @@ public:
         InteractiveBasicDoorExactSelectedClassic2xValidation,
         // Distinct bounded CPU owner, 1..4 actual active roles, doorless
         // unsigned partial grade only; no tagged hard depth or casting.
-        BoundedCpuGradeOnly1xNoShadows
+        BoundedCpuGradeOnly1xNoShadows,
+        // Distinct actual bounded owner, Base only, unsigned 1x world and
+        // every active actor cast. Still no tagged hard depth or full Fidelity.
+        BoundedCpuGradeOnly1xWorldAndActorShadows
     };
     struct Omission {
         std::string selected_id,preset_sha256,ramp_sha256;
