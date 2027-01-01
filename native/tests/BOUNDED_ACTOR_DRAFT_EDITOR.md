@@ -101,3 +101,27 @@ geometry revision, file bytes/mtimes, no Play request and cold Open remain
 checked. Existing Create UI and audit-OFF real menu absence also remain
 registered; OFF now checks both draft actions absent. No new production
 feature, OS window, launch or art claim.
+
+### First integrated Edit operator result and bounded test-driver correction
+
+Exact 68a5a98 ON build succeeded. Existing Create (28.32s) and reviewed
+roster (9.76s) UI tests passed; Edit failed in 27.34s during the distinct
+fixture new peer's source template/sole interaction. The earlier exact
+negative Edit invocation passed. Raw verbose log SHA256
+`c8faf16e0a77ec859b897d5c6577cea2fb59ddd376bb0cdc603de51d03717589`
+records repeated `Cannot locate Inspected sole material` then the combined
+new-peer step failure. No new candidate was accepted by that failed test.
+
+The existing test driver's locator resolves only visible ImGui items (the
+pinned ImGui ItemAdd clips before DebugLocateItem), yet it used at most 12
+wheel attempts regardless of the genuinely taller Edit rows. Correct the
+test-only traversal to observe the child scroll position/range, reset via
+actual SDL wheel, sweep overlapping half-wheel steps to the real bottom
+with explicit progress/maximum-step failures, and independently verify the
+actual selected template preview before sole selection. Separate the ID,
+template and sole failure diagnostics. The raw log did not independently
+capture the exact scroll offset or prove that a click changed the selected
+template: this correction removes those concrete blind spots, not a claim
+that the production UI caused the failure or that the next run passed.
+No product UI, source fixture, acceptance conditions or data/closure gate
+is weakened. Corrected actual test remains pending.

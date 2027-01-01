@@ -173,7 +173,8 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
             };
             const auto wheel=[&](float delta){
                 auto* w=child();if(!w)return false;
-                if(!mouse(SDL_EVENT_MOUSE_MOTION,{w->Pos.x+w->Size.x-25,w->Pos.y+35}))return false;
+                const auto inner=w->InnerRect;
+                if(!mouse(SDL_EVENT_MOUSE_MOTION,{inner.Max.x-12.F,inner.Min.y+20.F}))return false;
                 SDL_Event e{};e.type=SDL_EVENT_MOUSE_WHEEL;e.wheel.windowID=1;e.wheel.y=delta;
                 return QueueEditorInput(e,1)&&draw()&&draw();
             };
@@ -181,13 +182,45 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
             const auto row_item=[&](int row,const char* label,bool checkbox=false,int component=-1){
                 // Actual ID stack for PushID(row), InputScalarN PushID(label),
                 // PushID(component), InputScalar(""). No widget state edits.
-                for(unsigned attempt=0;attempt<12;++attempt){
+                const auto locate=[&](){
                     auto* w=child();if(!w)return false;
                     auto id=ImHashStr(label,0,int_id(w->ID,row));
                     if(component>=0)id=ImHashStr("",0,int_id(id,component));
-                    if(item_id(w,id,label,checkbox))return true;
-                    if(!wheel(attempt==0?8.F:-1.F))return false;
+                    return item_id(w,id,label,checkbox);
+                };
+                if(locate())return true;
+                // The Edit row is taller than the old Create row (template,
+                // provenance and extra confirmation). A fixed 12-attempt
+                // scroll may end before a later peer's sole control. Traverse
+                // the actual visible child's measured scroll range instead.
+                // ImGui's pinned wheel step is trunc(min(5*FontRefSize,
+                // .67*InnerRect height)); use half notches to sample overlap.
+                auto* w=child();if(!w)return false;
+                const float unit=std::floor(std::min(5.F*w->FontRefSize,.67F*w->InnerRect.GetHeight()));
+                if(!(unit>=1.F&&std::isfinite(unit)&&std::isfinite(w->ScrollMax.y)))return false;
+                if(w->Scroll.y>1.F){
+                    const auto reset=std::ceil(w->ScrollMax.y/unit)+2.F;
+                    if(!wheel(reset))return false;
+                    w=child();if(!w||w->Scroll.y>1.F){
+                        std::cerr<<"Roster scroll reset refused row "<<row<<" "<<label
+                                 <<", actual scroll="<<(w?w->Scroll.y:-1.F)<<'\n';return false;
+                    }
                 }
+                constexpr unsigned max_scroll_steps=128;
+                for(unsigned attempt=0;attempt<max_scroll_steps;++attempt){
+                    if(locate())return true;
+                    w=child();if(!w)return false;
+                    const float before=w->Scroll.y;
+                    if(before>=w->ScrollMax.y-1.F)break;
+                    if(!wheel(-.5F))return false;
+                    w=child();if(!w||w->Scroll.y<=before){
+                        std::cerr<<"Actual SDL roster scroll did not advance row "<<row<<" "<<label
+                                 <<", before="<<before<<", after="<<(w?w->Scroll.y:-1.F)<<'\n';return false;
+                    }
+                }
+                w=child();
+                std::cerr<<"Exhausted actual roster scroll row "<<row<<" "<<label<<", actual scroll="
+                         <<(w?w->Scroll.y:-1.F)<<" max="<<(w?w->ScrollMax.y:-1.F)<<'\n';
                 return false;
             };
             const auto enter_row=[&](int row,const char* label,const char* value,int component=-1){
@@ -203,7 +236,19 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
             const auto choose_template=[&](int row,const char* id){
                 if(!row_item(row,"Existing source template")||!draw(true)||!says(id))return false;
                 const auto& stack=ImGui::GetCurrentContext()->OpenPopupStack;
-                return stack.size()>=2&&stack.back().Window&&item(stack.back().Window,id)&&draw(true);
+                if(stack.size()<2||!stack.back().Window||!item(stack.back().Window,id)||!draw(true))return false;
+                // A submitted SDL click is not itself proof that the combo
+                // changed. Check the actual per-row rendered preview of the
+                // chosen source template before attempting the dependent sole.
+                const auto log=VisibleText(drawn),header="Routedpeer"+std::to_string(row+1);
+                const auto pos=log.find(header);const auto preview="{"+std::string(id)+"}Existingsourcetemplate";
+                if(pos!=std::string::npos){
+                    const auto end=log.find("Routedpeer",pos+header.size());
+                    if(log.substr(pos,end==std::string::npos?end:end-pos).find(preview)!=std::string::npos&&
+                       ImGui::GetCurrentContext()->OpenPopupStack.size()==1)return true;
+                }
+                std::cerr<<"Actual source template preview or popup close not observed for row "<<row<<" id="<<id<<'\n';
+                return false;
             };
             const auto unchanged_session=[&](){
                 return edit->ProjectFile()==path&&workspace.Session().ProjectFile()==path&&
@@ -324,7 +369,9 @@ bool TestUi(const char* input,const fs::path& recipe,std::string_view mode,
                     Need(row_item(1,"Remove peer")&&draw(true)&&says("Actor count: 3 (one player + 2 routed peers)")&&
                          button("Add routed peer")&&draw(true)&&says("Actor count: 4 (one player + 3 routed peers)"),
                          "Actual remove unused row and add new peer.");
-                    Need(enter_row(2,"Stable peer ID","delta")&&choose_template(2,"primary")&&choose_sole(2),"Actual new peer source template and sole.");
+                    Need(enter_row(2,"Stable peer ID","delta"),"Actual new peer stable ID.");
+                    Need(choose_template(2,"primary"),"Actual new peer selected source template preview.");
+                    Need(choose_sole(2),"Actual new peer inspected sole selection.");
                     const char* start[]={"-4","-0.1","1.4"},*goal[]={"-6.6","-0.1","1.4"};
                     for(int k=0;k<3;++k)Need(enter_row(2,"World start XYZ (m)",start[k],k),"Actual new peer start coordinate.");
                     for(int k=0;k<3;++k)Need(enter_row(2,"World goal XYZ (m)",goal[k],k),"Actual new peer goal coordinate.");
