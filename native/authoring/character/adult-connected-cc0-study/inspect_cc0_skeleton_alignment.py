@@ -50,11 +50,16 @@ def raw_uv(o):return {u.name:digest([list(v.uv) for v in u.data]) for u in o.dat
 def finite(v):return all(math.isfinite(float(x)) for x in v)
 def append(path,select):
     with bpy.data.libraries.load(str(path),link=False) as (src,dst):
-        names=list(src.objects);chosen=select(names)
+        names=list(src.objects);chosen=tuple(select(names))
         need(len(chosen)==len(set(chosen)) and set(chosen)<=set(names) and not src.armatures,"Exact selected source inventory/no rigs")
-        dst.objects=chosen
-    result={o.name:o for o in dst.objects if o}
-    need(set(result)==set(chosen),"Exact selected object names after append")
+        # Blender mutates the assigned destination list into Object refs
+        # on context exit. Preserve the independent requested source names.
+        dst.objects=list(chosen)
+    returned=tuple(dst.objects)
+    need(len(returned)==len(chosen) and all(o is not None and o.name==n and bpy.data.objects.get(n)==o for n,o in zip(chosen,returned)),
+         "Exact requested source name and returned Object identity after append")
+    result=dict(zip(chosen,returned))
+    need(len(result)==len(chosen) and len(set(result.values()))==len(chosen),"Exact distinct selected source objects")
     scene=bpy.context.scene
     for o in result.values():
         need(o.type=="MESH" and o.library is None and o.data.library is None and not o.animation_data and not o.data.animation_data and not o.constraints and not o.vertex_groups and
