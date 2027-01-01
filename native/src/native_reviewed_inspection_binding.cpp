@@ -38,7 +38,8 @@ bool TaggedPhysicalAsset(const SkinnedCharacter& asset)
 std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(const NativeCpuScenePresentation& scene,Policy policy,std::string& error)
 {
     const auto fail=[&](std::string why)->std::optional<std::vector<DoorPose>>{error=std::move(why);return {};};
-    const bool tagged=policy==Policy::BoundedCpuTaggedGradeOnly1xNoShadows||policy==Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows;
+    const bool tagged_2x=policy==Policy::BoundedCpuTaggedGradeOnly2xWorldAndActorShadows;
+    const bool tagged=tagged_2x||policy==Policy::BoundedCpuTaggedGradeOnly1xNoShadows||policy==Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows;
     const bool bounded=tagged||policy==Policy::BoundedCpuGradeOnly1xNoShadows||policy==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows;
     const bool dynamic=policy==Policy::InteractiveBasicDoorGradeOnly1xNoShadows||
         policy==Policy::InteractiveBasicDoorGradeOnly2xNoShadows||
@@ -142,11 +143,12 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
     std::shared_ptr<const NativeCpuScenePresentation> scene,Policy policy,std::string& error)
 {
     try{
-        const bool tagged=policy==Policy::BoundedCpuTaggedGradeOnly1xNoShadows||policy==Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows;
+        const bool tagged_2x=policy==Policy::BoundedCpuTaggedGradeOnly2xWorldAndActorShadows;
+        const bool tagged=tagged_2x||policy==Policy::BoundedCpuTaggedGradeOnly1xNoShadows||policy==Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows;
         const bool bounded=tagged||policy==Policy::BoundedCpuGradeOnly1xNoShadows||policy==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows;
         const bool exact=policy==Policy::InteractiveBasicDoorExactSelectedClassic2xValidation;
         const bool bounded_cast=policy==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows||policy==Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows;
-        const bool actor_cast=bounded_cast||exact||policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
+        const bool actor_cast=tagged_2x||bounded_cast||exact||policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
         const bool static_world=actor_cast||policy==Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows;
         const bool supersample=(!bounded_cast&&static_world)||policy==Policy::InteractiveBasicDoorGradeOnly2xNoShadows;
         if((policy!=Policy::GradeOnly1xNoShadows&&policy!=Policy::InteractiveBasicDoorGradeOnly1xNoShadows&&!bounded&&!supersample)||!scene){
@@ -157,17 +159,17 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
             error="Verified selected Fidelity identity absent.";return {};
         }
         if(supersample&&(!original.runtime_supersample||original.viewport_samples!=1)){
-            error="Reviewed interactive 2x requires original signed runtime supersample and single sample.";return {};
+            error=tagged_2x?"Bounded tagged physical 2x requires original signed runtime supersample and single sample.":"Reviewed interactive 2x requires original signed runtime supersample and single sample.";return {};
         }
         if(bounded_cast&&original.viewport_samples!=1){
             error="Bounded 1x casting requires the original signed single-sample profile.";return {};
         }
         const auto effective=original.EffectiveSceneShadows();
         if(static_world&&(!effective||effective->strength<=0.F)){
-            error=bounded_cast?"Bounded 1x casting requires positive signed base shadow request.":"Reviewed interactive static-world 2x requires positive signed base shadow request.";return {};
+            error=tagged_2x?"Bounded tagged physical 2x requires positive signed base shadow request.":bounded_cast?"Bounded 1x casting requires positive signed base shadow request.":"Reviewed interactive static-world 2x requires positive signed base shadow request.";return {};
         }
         if(actor_cast&&(!effective||!effective->actor_cast)){
-            error=bounded_cast?"Bounded 1x casting requires positive signed base actor cast.":"Reviewed interactive world/actor shadow 2x requires positive signed base actor cast.";return {};
+            error=tagged_2x?"Bounded tagged physical 2x requires positive signed base actor cast.":bounded_cast?"Bounded 1x casting requires positive signed base actor cast.":"Reviewed interactive world/actor shadow 2x requires positive signed base actor cast.";return {};
         }
         Omission omitted;omitted.selected_id=original.id;omitted.preset_sha256=original.signed_preset_sha256;omitted.ramp_sha256=original.signed_ramp_sha256;
         omitted.runtime_supersample=original.runtime_supersample&&!supersample;omitted.msaa=original.viewport_samples!=1;
@@ -177,6 +179,10 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
         };
         if(const auto s=original.EffectiveSceneShadows())record("base",*s);
         for(const auto& m:original.scene_moods)record(m.id,m.shadows);
+        if(tagged_2x&&(omitted.runtime_supersample||omitted.msaa||omitted.static_shadows||omitted.actor_cast||
+            !omitted.shadow_channels.empty()||!omitted.actor_cast_channels.empty())){
+            error="Bounded tagged physical 2x requires all requested shadow/supersample channels preserved.";return {};
+        }
         if(exact){
             // Only this verified binding can call the private alias issuer.
             // No signed relabelled Copy: the profile really lives inside the
@@ -194,7 +200,7 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
         // Preserve effective actor key BEFORE removing scene shadow state;
         // otherwise the old fallback from IndependentActorKeyLight changes.
         diagnostic.actor_key_light=original.IndependentActorKeyLight();
-        diagnostic.id=tagged&&bounded_cast?"reviewed-bounded-tagged-world-actor-shadows-1x":tagged?"reviewed-bounded-tagged-inspection-grade-only-1x":bounded_cast?"reviewed-bounded-inspection-world-actor-shadows-1x":bounded?"reviewed-bounded-inspection-grade-only":actor_cast?"reviewed-inspection-world-actor-shadows-2x":
+        diagnostic.id=tagged_2x?"reviewed-bounded-tagged-world-actor-shadows-2x":tagged&&bounded_cast?"reviewed-bounded-tagged-world-actor-shadows-1x":tagged?"reviewed-bounded-tagged-inspection-grade-only-1x":bounded_cast?"reviewed-bounded-inspection-world-actor-shadows-1x":bounded?"reviewed-bounded-inspection-grade-only":actor_cast?"reviewed-inspection-world-actor-shadows-2x":
             static_world?"reviewed-inspection-static-world-2x":
             supersample?"reviewed-inspection-grade-only-2x":"reviewed-inspection-grade-only";
         diagnostic.label="Unsigned reviewed-source inspection";
@@ -249,7 +255,8 @@ NativeReviewedInspectionBinding::Prepared NativeReviewedInspectionBinding::Prepa
         }
         auto doors=Validate(*scene,policy_,error);
         if(!doors)return {};
-        if((policy_==Policy::BoundedCpuTaggedGradeOnly1xNoShadows||policy_==Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows)&&(channel!=NativeOwnedGradeSelection::Base||!mood.empty())){
+        if((policy_==Policy::BoundedCpuTaggedGradeOnly1xNoShadows||policy_==Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows||
+            policy_==Policy::BoundedCpuTaggedGradeOnly2xWorldAndActorShadows)&&(channel!=NativeOwnedGradeSelection::Base||!mood.empty())){
             error="Bounded tagged physical inspection currently admits Base only.";return {};
         }
         if(policy_==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows&&
@@ -258,7 +265,7 @@ NativeReviewedInspectionBinding::Prepared NativeReviewedInspectionBinding::Prepa
         }
         if((policy_==Policy::GradeOnly1xNoShadows||policy_==Policy::BoundedCpuGradeOnly1xNoShadows||
             policy_==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows||policy_==Policy::BoundedCpuTaggedGradeOnly1xNoShadows||
-            policy_==Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows)&&*scene->world!=*bound_->world){error="Verified basic Door world changed from bound static state.";return {};}
+            policy_==Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows||policy_==Policy::BoundedCpuTaggedGradeOnly2xWorldAndActorShadows)&&*scene->world!=*bound_->world){error="Verified basic Door world changed from bound static state.";return {};}
         auto plan=NativeOwnedFidelityGradePlan::Resolve(grade_,channel,mood,prior?prior->grade_:nullptr,error);
         if(!plan)return {};
         error.clear();return Prepared(new Candidate(std::move(scene),std::move(plan),std::move(*doors)));

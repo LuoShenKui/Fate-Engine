@@ -362,6 +362,22 @@ public:
         std::vector<std::uint16_t> actor_cast_depth;
         std::vector<OwnedBoundedShadowFit> actor_cast_fit;
     };
+    enum class OwnedBoundedTaggedAttachmentRole {Front,LogicalScratch,Raster,Hard0,Hard1,Hard2,Hard3,StaticShadow,Caster0,Caster1,Caster2,Caster3};
+    struct OwnedBoundedTaggedAttachmentWitness {
+        OwnedBoundedTaggedAttachmentRole role{};
+        std::uint16_t framebuffer{},color{},depth{},width{},height{};
+        bgfx::TextureFormat::Enum color_format{},depth_format{};
+        unsigned samples{};
+    };
+    // Borrowed raw producer handle only while this exact candidate is queued;
+    // no raw borrow survives actual caller acknowledgement or target reuse.
+    struct OwnedBoundedTaggedRasterWitness {
+        std::uint32_t frame{};
+        std::uint16_t width{},height{};
+        bgfx::TextureHandle color=BGFX_INVALID_HANDLE;
+        std::array<OwnedBoundedTaggedAttachmentWitness,12> attachments{};
+        unsigned count{};
+    };
     struct OwnedBoundedTaggedPhysicalViewportReceipt : OwnedBoundedTaggedViewportReceipt {
         std::shared_ptr<const OwnedBoundedPhysicalEvidence> physical;
         NativeReviewedInspectionBinding::Ptr reviewed_binding;
@@ -370,7 +386,14 @@ public:
         // Only the explicit combined Base policy supplies actual shadow
         // evidence. Historical map IDs never grant a future sampling borrow.
         std::optional<OwnedBoundedTaggedShadowWitness> shadows;
+        bool supersample_active{};
+        std::uint16_t raster_width{},raster_height{};
     };
+    bool InitializeOwnedBoundedTaggedPhysicalShadowSupersampleViewport(std::shared_ptr<const NativeCpuScenePresentation>,
+        std::uint32_t completed_frame,std::string& error);
+    std::optional<OwnedBoundedTaggedRasterWitness> InspectPendingOwnedBoundedTaggedRaster() const {
+        return owned_tagged_physical_pending_&&!owned_trio_failed_?owned_bounded_tagged_pending_raster_:std::nullopt;
+    }
     bool InitializeOwnedBoundedTaggedPhysicalShadowViewport(std::shared_ptr<const NativeCpuScenePresentation>,
         std::uint32_t completed_frame,std::string& error);
     bool InitializeOwnedBoundedTaggedPhysicalViewport(std::shared_ptr<const NativeCpuScenePresentation>,
@@ -635,6 +658,8 @@ private:
     bool PublishOwnedTrioPhysicalPresentationImpl(std::shared_ptr<const NativeActorPhysicalPresentation>,std::string&);
     void ResetOwnedTrioViews();
     bool AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt);
+    bool InitializeOwnedBoundedTaggedPhysicalShadowViewportImpl(std::shared_ptr<const NativeCpuScenePresentation>,
+        std::uint32_t completed_frame,std::string& error,bool doubled);
     std::optional<OwnedBoundedTaggedViewportReceipt> QueueOwnedBoundedTaggedViewport(
         std::uint16_t width,std::uint16_t height,std::string& error,OwnedBoundedTaggedShadowWitness* shadows=nullptr);
 
@@ -864,6 +889,7 @@ private:
     bool owned_bounded_tagged_mode_=false;
     bool owned_bounded_tagged_physical_mode_=false;
     std::optional<OwnedBoundedTaggedPhysicalViewportReceipt> owned_tagged_physical_front_,owned_tagged_physical_pending_;
+    std::optional<OwnedBoundedTaggedRasterWitness> owned_bounded_tagged_pending_raster_;
     std::optional<OwnedBoundedTaggedViewportReceipt> owned_tagged_front_,owned_tagged_pending_;
     SceneViewportTarget owned_tagged_fourth_depth_;
 

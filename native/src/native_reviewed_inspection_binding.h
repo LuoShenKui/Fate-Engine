@@ -31,7 +31,11 @@ public:
         BoundedCpuTaggedGradeOnly1xNoShadows,
         // Explicit combined Base-only tagged physical + world/all actor cast,
         // still unsigned 1x diagnostic, not full Fidelity or product.
-        BoundedCpuTaggedGradeOnly1xWorldAndActorShadows
+        BoundedCpuTaggedGradeOnly1xWorldAndActorShadows,
+        // Same verified physical source and active tags, actual requested 2x
+        // plus world/all actor casting. Unsigned Base-only diagnostic, not
+        // full signed Fidelity or a window/export route.
+        BoundedCpuTaggedGradeOnly2xWorldAndActorShadows
     };
     struct Omission {
         std::string selected_id,preset_sha256,ramp_sha256;

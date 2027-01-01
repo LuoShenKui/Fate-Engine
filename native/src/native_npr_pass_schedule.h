@@ -237,6 +237,27 @@ static_assert(!BuildOwnedBoundedTaggedCastPassOrder(33,4).valid&&
 // Strict owned 2x route. View28 was unused by the existing owned
 // viewport; move it before the existing caller copy/UI consumers.
 inline constexpr NativeViewId owned_trio_resolve=28;
+// Same complete combined route; view28 is moved, not added. Four owners
+// still require 34 view IDs (fourth cast32, fourth hard33).
+constexpr OwnedBoundedTaggedCastPassOrder BuildOwnedBoundedTaggedCastSupersamplePassOrder(unsigned max_views,unsigned owners)
+{
+    const auto prior=BuildOwnedBoundedTaggedCastPassOrder(max_views,owners);
+    OwnedBoundedTaggedCastPassOrder out;
+    if(!prior.valid)return out;
+    for(unsigned i=0;i<prior.count;++i){
+        const auto id=prior.ids[i];if(id==owned_trio_resolve)continue;
+        out.ids[out.count++]=id;
+        if(id==viewport_color)out.ids[out.count++]=owned_trio_resolve;
+    }
+    out.valid=out.count==prior.count;return out;
+}
+static_assert(!BuildOwnedBoundedTaggedCastSupersamplePassOrder(33,4).valid&&
+    Before(BuildOwnedBoundedTaggedCastSupersamplePassOrder(34,4),32,33)&&
+    Before(BuildOwnedBoundedTaggedCastSupersamplePassOrder(34,4),33,viewport_color)&&
+    Before(BuildOwnedBoundedTaggedCastSupersamplePassOrder(34,4),viewport_color,owned_trio_resolve)&&
+    Before(BuildOwnedBoundedTaggedCastSupersamplePassOrder(34,4),owned_trio_resolve,viewport_resolve)&&
+    Before(BuildOwnedBoundedTaggedCastSupersamplePassOrder(34,4),owned_trio_resolve,comparison_ui));
+
 constexpr NativePassOrder BuildOwnedTrioSupersamplePassOrder(unsigned max_views)
 {
     const auto prior=BuildOwnedTrioCastPassOrder(max_views);NativePassOrder out;

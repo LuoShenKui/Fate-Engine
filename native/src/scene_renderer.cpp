@@ -1660,6 +1660,11 @@ std::optional<SceneRenderer::OwnedBoundedTaggedPhysicalViewportReceipt> SceneRen
         }
         auto raster=QueueOwnedBoundedTaggedViewport(width,height,error,receipt.shadows?&*receipt.shadows:nullptr);if(!raster)return {};
         static_cast<OwnedBoundedTaggedViewportReceipt&>(receipt)=std::move(*raster);
+        receipt.supersample_active=owned_trio_supersample_mode_;
+        if(receipt.supersample_active&&!owned_bounded_tagged_pending_raster_)
+            return reject("Missing actual bounded tagged 2x queued raster witness.");
+        receipt.raster_width=receipt.supersample_active?owned_bounded_tagged_pending_raster_->width:width;
+        receipt.raster_height=receipt.supersample_active?owned_bounded_tagged_pending_raster_->height:height;
         owned_tagged_physical_pending_=std::move(receipt);return owned_tagged_physical_pending_;
     }catch(const std::exception& e){return reject(e.what());}
 }
@@ -1679,11 +1684,14 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::Q
         const auto* caps=bgfx::getCaps();
         const bool physical=owned_bounded_tagged_physical_mode_;
         const bool shadows=physical&&owned_bounded_shadow_mode_;
+        const bool doubled=owned_trio_supersample_mode_;
+        if(doubled&&!shadows)return reject("Strict bounded tagged 2x requires explicit physical combined route.");
         if(shadows!=bool(shadow_witness))return reject("Combined tagged shadow receipt route mismatch.");
         if(physical){
             if(!owned_trio_reviewed_binding_||!owned_trio_reviewed_prepared_||!owned_bounded_physical_prepared_||
                 owned_trio_reviewed_prepared_->Scene()->actors!=owned_bounded_physical_prepared_->source||
-                (shadows?(!owned_trio_reviewed_prepared_->Grade()->Source()->Technical1xWorldAndActorShadowCompatible()||
+                (shadows?(!(doubled?owned_trio_reviewed_prepared_->Grade()->Source()->Technical2xWorldAndActorShadowCompatible():
+                    owned_trio_reviewed_prepared_->Grade()->Source()->Technical1xWorldAndActorShadowCompatible())||
                     !scene_shadow_style_||scene_shadow_style_!=owned_trio_reviewed_prepared_->Grade()->SceneGrade().shadows||
                     scene_shadow_style_->strength<=0.F||!scene_shadow_style_->actor_cast):
                     !owned_trio_reviewed_prepared_->Grade()->Source()->Technical1xNoShadowCompatible())||
@@ -1694,15 +1702,20 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::Q
         if(!caps||trio_exclusive_owner!=this||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||
             caps->limits.maxTextureSamplers<(shadows?fate::npr::OwnedBoundedTaggedCastSamplerCount(owned_bounded_count_):5U)||!bgfx::isValid(program_)||!width||!height||
             width>caps->limits.maxTextureSize||height>caps->limits.maxTextureSize||std::uint64_t(width)*height>1280ULL*800||
-            viewport_samples_!=1U||runtime_supersample_||owned_trio_supersample_mode_||owned_trio_window_enabled_||
+            viewport_samples_!=1U||runtime_supersample_||owned_trio_window_enabled_||
             owned_trio_physical_mode_!=physical||bool(owned_trio_reviewed_binding_)!=physical||owned_trio_technical_grade_source_||
             owned_trio_static_shadow_mode_!=shadows||owned_trio_cast_mode_!=shadows||bool(scene_shadow_style_)!=shadows||scene_shadow_active_||
             actor_shadow_active_||peer_shadow_active_||owned_dynamic_shadow_layout_||motion_smear_||ribbon_size_||
             camera_.stereo||!camera_.follow||plain_character_presentation_||!anime_enabled_||!profile_||
             !character_face_layers_enabled_||!character_transparency_enabled_)
             return reject("Bounded tagged unsupported disabled layers, shadows, controls or raster.");
+        const auto dimensions=doubled?fate::npr::OwnedTrioSupersampleRasterSize(width,height,caps->limits.maxTextureSize,viewport_samples_):
+            fate::npr::OwnedTrioRasterSize{width,height,true};
+        if(!dimensions.valid)return reject("Bounded tagged strict 2x dimensions unavailable; no fallback.");
+        const auto raster_width=dimensions.width,raster_height=dimensions.height;
         const auto order=fate::npr::BuildOwnedBoundedTaggedPassOrder(caps->limits.maxViews,owned_bounded_count_);
-        const auto combined_order=fate::npr::BuildOwnedBoundedTaggedCastPassOrder(caps->limits.maxViews,owned_bounded_count_);
+        const auto combined_order=doubled?fate::npr::BuildOwnedBoundedTaggedCastSupersamplePassOrder(caps->limits.maxViews,owned_bounded_count_):
+            fate::npr::BuildOwnedBoundedTaggedCastPassOrder(caps->limits.maxViews,owned_bounded_count_);
         if(shadows?!combined_order.valid:!order.valid)return reject("Bounded tagged exclusive pass schedule unavailable.");
         const auto bounded=[](const auto& v,float limit){return std::ranges::all_of(v,[&](float x){return std::isfinite(x)&&std::abs(x)<=limit;});};
         if(!bounded(camera_.eye,128.F)||!bounded(camera_.target,128.F)||!bounded(light_direction_,1.F)||
@@ -1716,7 +1729,7 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::Q
         if(!std::isfinite(distance)||distance<.3F||distance>120.F||std::hypot(forward[0],forward[2])<1e-4F)
             return reject("Bounded tagged degenerate camera.");
         std::array<float,16> view{},projection{};
-        ViewMatrices(width,height,true,view.data(),projection.data());
+        ViewMatrices(raster_width,raster_height,true,view.data(),projection.data());
         if(!bounded(view,1e6F)||!bounded(projection,1e6F))return reject("Bounded tagged invalid view/projection.");
         auto prepared=owned_bounded_batch_;auto actors=std::span(prepared).first(owned_bounded_count_);
         for(unsigned i=0;i<actors.size();++i){
@@ -1738,35 +1751,51 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::Q
             (owned_tagged_front_?&*owned_tagged_front_:nullptr);
         const unsigned back=prior?1U-owned_trio_front_:0U;
         auto& target=owned_trio_colors_[back];
-        if(!target.Resize(width,height,true,1)||!target.HasStencil()||target.Samples()!=1)
-            return reject("Bounded tagged scratch stencil unavailable.");
-        std::array<const SceneViewportTarget*,11> seen{};unsigned used=0;
-        const auto distinct=[&](const SceneViewportTarget& t){
+        if(!target.Resize(width,height,!doubled,1)||target.HasStencil()==doubled||target.Samples()!=1)
+            return reject("Bounded tagged logical scratch format unavailable.");
+        auto& raster=doubled?owned_trio_supersample_raster_:target;
+        if(doubled&&(!raster.Resize(raster_width,raster_height,true,1)||!raster.HasStencil()))
+            return reject("Bounded tagged strict 2x raster stencil unavailable.");
+        using Role=OwnedBoundedTaggedAttachmentRole;
+        OwnedBoundedTaggedRasterWitness raster_witness;
+        raster_witness.frame=owned_trio_last_frame_+1U;raster_witness.width=raster_width;
+        raster_witness.height=raster_height;raster_witness.color=raster.Color();
+        std::array<const SceneViewportTarget*,12> seen{};unsigned used=0;
+        const auto distinct=[&](const SceneViewportTarget& t,Role role,unsigned w,unsigned h,bool stencil){
             if(used>=seen.size()||!bgfx::isValid(t.Framebuffer())||!bgfx::isValid(t.Color())||
                 !bgfx::isValid(t.DepthAttachment())||t.Color().idx==t.DepthAttachment().idx||
-                t.ColorFormat()!=bgfx::TextureFormat::RGBA8||t.Samples()!=1)return false;
+                t.ColorFormat()!=bgfx::TextureFormat::RGBA8||t.Samples()!=1||
+                (doubled&&(t.Width()!=w||t.Height()!=h||t.HasStencil()!=stencil||
+                    (stencil?(t.DepthFormat()!=bgfx::TextureFormat::D32FS8&&t.DepthFormat()!=bgfx::TextureFormat::D24S8):
+                    t.DepthFormat()!=bgfx::TextureFormat::D32F))))return false;
             for(unsigned i=0;i<used;++i){
                 const auto& a=*seen[i];
                 if(a.Framebuffer().idx==t.Framebuffer().idx||a.Color().idx==t.Color().idx||
                     a.Color().idx==t.DepthAttachment().idx||a.DepthAttachment().idx==t.Color().idx||
                     a.DepthAttachment().idx==t.DepthAttachment().idx)return false;
             }
+            if(doubled){
+                raster_witness.attachments[raster_witness.count++]={role,t.Framebuffer().idx,t.Color().idx,t.DepthAttachment().idx,
+                    t.Width(),t.Height(),t.ColorFormat(),t.DepthFormat(),t.Samples()};
+            }
             seen[used++]=&t;return true;
         };
         if(prior){
             const auto& front=owned_trio_colors_[owned_trio_front_];
             if(front.Color().idx!=prior->color.idx||front.Width()!=prior->width||
-                front.Height()!=prior->height||!front.HasStencil()||!distinct(front))
+                front.Height()!=prior->height||front.HasStencil()==doubled||!distinct(front,Role::Front,prior->width,prior->height,!doubled))
                 return reject("Bounded tagged previous color unavailable.");
         }
-        if(!distinct(target)||(target.DepthFormat()!=bgfx::TextureFormat::D32FS8&&target.DepthFormat()!=bgfx::TextureFormat::D24S8))
+        if(!distinct(target,Role::LogicalScratch,width,height,!doubled)||
+            (!doubled&&(target.DepthFormat()!=bgfx::TextureFormat::D32FS8&&target.DepthFormat()!=bgfx::TextureFormat::D24S8)))
             return reject("Bounded tagged scratch/stencil alias.");
+        if(doubled&&!distinct(raster,Role::Raster,raster_width,raster_height,true))return reject("Bounded tagged strict 2x raster attachment alias.");
         const std::array<SceneViewportTarget*,4> hard{&owned_trio_depth_[0],&owned_trio_depth_[1],&owned_trio_depth_[2],&owned_tagged_fourth_depth_};
         for(unsigned i=0;i<actors.size();++i){
             auto& t=*hard[i];
-            if(!t.Resize(width,height)||t.Width()!=width||t.Height()!=height||t.HasStencil()||
+            if(!t.Resize(raster_width,raster_height)||t.Width()!=raster_width||t.Height()!=raster_height||t.HasStencil()||
                 t.DepthFormat()!=bgfx::TextureFormat::D32F||!bgfx::isValid(t.SampledDepth())||
-                t.SampledDepth().idx!=t.DepthAttachment().idx||!distinct(t))
+                t.SampledDepth().idx!=t.DepthAttachment().idx||!distinct(t,static_cast<Role>(static_cast<unsigned>(Role::Hard0)+i),raster_width,raster_height,false))
                 return reject("Bounded tagged actual owner hard depth unavailable or aliased.");
             actors[i].hard_depth=t.SampledDepth();
         }
@@ -1782,11 +1811,11 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::Q
                 shadow_witness->actor_cast_build_count.size()!=owned_bounded_count_||
                 shadow_witness->actor_cast_depth.size()!=owned_bounded_count_||
                 shadow_witness->actor_cast_fit.size()!=owned_bounded_count_)return reject("Combined shadow receipt capacity mismatch.");
-            const auto map=[&](const SceneViewportTarget& t,unsigned size){
+            const auto map=[&](const SceneViewportTarget& t,unsigned size,Role role){
                 return t.Width()==size&&t.Height()==size&&!t.HasStencil()&&t.DepthFormat()==bgfx::TextureFormat::D32F&&
-                    bgfx::isValid(t.SampledDepth())&&t.SampledDepth().idx==t.DepthAttachment().idx&&distinct(t);
+                    bgfx::isValid(t.SampledDepth())&&t.SampledDepth().idx==t.DepthAttachment().idx&&distinct(t,role,size,size,false);
             };
-            if(!scene_shadow_bounds_||!map(scene_shadow_target_,2048)||
+            if(!scene_shadow_bounds_||!map(scene_shadow_target_,2048,Role::StaticShadow)||
                 !bgfx::isValid(owned_bounded_count_==4?quad_shadow_flat_program_:owned_bounded_count_==3?trio_shadow_flat_program_:scene_shadow_flat_program_)||
                 !bgfx::isValid(owned_bounded_count_==4?quad_shadow_texture_program_:owned_bounded_count_==3?trio_shadow_texture_program_:scene_shadow_texture_program_))
                 return reject("Combined actual static or receiver attachment unavailable/aliased.");
@@ -1794,7 +1823,7 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::Q
                 static_plan=PrepareStaticSceneShadow();if(!static_plan)return reject("Combined actual static fit failed.");
             }else if(!static_shadow_builds_)return reject("Combined completed static cache missing.");
             for(unsigned i=0;i<owned_bounded_count_;++i){
-                if(!map(owned_caster_targets_[i],512))return reject("Combined actual caster attachment unavailable/aliased.");
+                if(!map(owned_caster_targets_[i],512,static_cast<Role>(static_cast<unsigned>(Role::Caster0)+i)))return reject("Combined actual caster attachment unavailable/aliased.");
                 auto candidate=PrepareOwnedCaster(actors[i],i);
                 if(!candidate)return reject("Combined actual caster pose fit failed.",true);
                 if(owned_caster_cached_[i]!=candidate->key)caster_plans[i]=std::move(candidate);
@@ -1809,6 +1838,11 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::Q
             receipt.ids.emplace_back(i?owned_trio_ids_[i-1]:"primary");
             receipt.pose_revisions.push_back(actors[i].actor->PoseRevision());receipt.reveal.push_back(actors[i].reveal);
             receipt.hard_depth.push_back(hard[i]->SampledDepth().idx);receipt.hard_framebuffer.push_back(hard[i]->Framebuffer().idx);
+        }
+        std::optional<SceneFullscreenPlan> resolve_plan;
+        if(doubled){
+            resolve_plan=PrepareSceneResolve(raster.Color(),width,height);
+            if(!resolve_plan)return reject("Bounded tagged strict 2x resolve transient budget unavailable.");
         }
         owned_trio_queued_=true;eye_overlay_submission_failed_=false;
         if(shadows){
@@ -1827,17 +1861,17 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::Q
         }else bgfx::setViewOrder(0,order.count,order.ids.data());
         const auto setup=[&](bgfx::ViewId id,SceneViewportTarget& t,bool color){
             bgfx::setViewMode(id,bgfx::ViewMode::Sequential);bgfx::setViewFrameBuffer(id,t.Framebuffer());
-            bgfx::setViewRect(id,0,0,width,height);
+            bgfx::setViewRect(id,0,0,raster_width,raster_height);
             bgfx::setViewClear(id,color?(BGFX_CLEAR_COLOR|BGFX_CLEAR_DEPTH|BGFX_CLEAR_STENCIL):BGFX_CLEAR_DEPTH,scene_clear_color,1.F,0);
             bgfx::touch(id);
         };
         for(unsigned i=0;i<actors.size();++i){
             const auto id=shadows?fate::npr::owned_bounded_tagged_cast_depth[i]:fate::npr::owned_bounded_tagged_depth[i];setup(id,*hard[i],false);
-            if(!Draw(id,width,height,false,true,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,nullptr,actors,i+1))
+            if(!Draw(id,raster_width,raster_height,false,true,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,nullptr,actors,i+1))
                 return reject("Bounded tagged hard map submission failed.",true);
         }
-        setup(viewport_view,target,true);
-        if(!Draw(viewport_view,width,height,true,false,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,nullptr,actors,0)||
+        setup(viewport_view,raster,true);
+        if(!Draw(viewport_view,raster_width,raster_height,true,false,BGFX_INVALID_HANDLE,doubled?2.F:1.F,nullptr,false,nullptr,nullptr,actors,0)||
             eye_overlay_submission_failed_)return reject("Bounded tagged actual color submission failed.",true);
         if(shadows){
             auto& r=*shadow_witness;
@@ -1853,6 +1887,11 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::Q
                 r.actor_cast_depth[i]=owned_caster_targets_[i].SampledDepth().idx;
                 r.actor_cast_fit[i]=fit(owned_caster_targets_[i],owned_caster_transform_[i],owned_caster_bias_[i],owned_caster_builds_[i]);
             }
+        }
+        if(doubled){
+            owned_trio_resolve_queued_=true;
+            QueueSceneResolve(raster.Color(),target.Framebuffer(),fate::npr::owned_trio_resolve,*resolve_plan);
+            owned_bounded_tagged_pending_raster_=raster_witness;
         }
         owned_trio_pending_index_=back;return receipt;
     }catch(const std::exception& e){return reject(e.what(),true);}
@@ -2152,7 +2191,7 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
             for(unsigned i=0;i<owned_bounded_count_;++i)if(owned_caster_pending_[i])owned_caster_cached_[i]=owned_caster_pending_[i];
         }
     }
-    owned_tagged_physical_pending_.reset();
+    owned_tagged_physical_pending_.reset();owned_bounded_tagged_pending_raster_.reset();
     owned_tagged_pending_.reset();
     owned_bounded_pending_.reset();owned_bounded_pending_window_ticket_.reset();owned_bounded_physical_prepared_.reset();
     owned_trio_pending_receipt_.reset();owned_trio_physical_prepared_.reset();owned_trio_technical_prepared_.reset();

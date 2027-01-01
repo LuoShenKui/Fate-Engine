@@ -114,5 +114,28 @@ int main()
         if(owners<4){const auto old=BuildOwnedBoundedCastPassOrder(cap,owners);for(unsigned i=0;i<old.count;++i)if(old.ids[i]!=order.ids[i])return 41;}
     }
     if(OwnedBoundedTaggedCastSamplerCount(0)||OwnedBoundedTaggedCastSamplerCount(5))return 42;
+    for(unsigned cap=0;cap<=256;++cap)for(unsigned owners=0;owners<=5;++owners){
+        const auto order=BuildOwnedBoundedTaggedCastSupersamplePassOrder(cap,owners);
+        const bool valid=owners>=1&&owners<=4&&cap>=(owners==4?34U:32U);
+        if(order.valid!=valid)return 43;
+        if(!valid)continue;
+        const auto expected=owners==4?34U:32U;
+        if(order.count!=expected)return 44;
+        std::array<bool,owned_bounded_tagged_cast_view_limit> seen{};
+        for(unsigned i=0;i<order.count;++i){const auto id=order.ids[i];if(id>=expected||seen[id])return 45;seen[id]=true;}
+        for(unsigned i=0;i<owners;++i){
+            if(!Before(order,scene_shadow,owned_bounded_cast_views[i]))return 46;
+            for(unsigned j=0;j<owners;++j)
+                if(!Before(order,owned_bounded_cast_views[i],owned_bounded_tagged_cast_depth[j])||
+                   !Before(order,owned_bounded_tagged_cast_depth[j],viewport_color))return 47;
+        }
+        if(!Before(order,viewport_color,owned_trio_resolve)||!Before(order,owned_trio_resolve,viewport_resolve)||
+           !Before(order,owned_trio_resolve,comparison_ui))return 48;
+        const auto old=BuildOwnedBoundedTaggedCastPassOrder(cap,owners);
+        unsigned j=0;for(unsigned i=0;i<order.count;++i)if(order.ids[i]!=owned_trio_resolve){
+            while(j<old.count&&old.ids[j]==owned_trio_resolve)++j;
+            if(j>=old.count||old.ids[j++]!=order.ids[i])return 49;
+        }
+    }
     std::cout<<"Native pass order: distinct runtime raster/viewport slots, shadow/UI/owned stereo/depth dependencies and cap permutations passed.\n";
 }

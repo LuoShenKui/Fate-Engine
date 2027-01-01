@@ -519,7 +519,108 @@ struct TaggedHarness {
   while(!fate::npr::TrioReadbackFrameReached(frame,ready));Need(ack,"actual physical tagged readback drain");return pixels;
  }
 };
-struct TaggedCapture {Image pixels;TaggedReceipt receipt;CameraPlacement observation;};
+struct TaggedCapture {
+ Image pixels;TaggedReceipt receipt;CameraPlacement observation;Image logical;
+ unsigned RawWidth()const{return receipt.supersample_active?receipt.raster_width:receipt.width;}
+ unsigned RawHeight()const{return receipt.supersample_active?receipt.raster_height:receipt.height;}
+ const Image& Logical()const{return receipt.supersample_active?logical:pixels;}
+};
+using TaggedRaster=SceneRenderer::OwnedBoundedTaggedRasterWitness;
+using TaggedRole=SceneRenderer::OwnedBoundedTaggedAttachmentRole;
+void CheckTaggedRaster(const TaggedReceipt& r,const TaggedRaster& raw,const std::optional<TaggedReceipt>& front)
+{
+ const unsigned n=r.ids.size();
+ Need(r.supersample_active&&r.raster_width==2*r.width&&r.raster_height==2*r.height&&
+      raw.frame==r.frame&&raw.width==r.raster_width&&raw.height==r.raster_height&&raw.color.idx!=r.color.idx&&
+      raw.count==3+2*n+unsigned(bool(front))&&r.shadows,"actual 2x raw/logical and exact counted active attachment roles");
+ std::array<bool,12> roles{};std::vector<unsigned> fbs,tex;
+ for(unsigned i=0;i<raw.count;++i){
+  const auto& a=raw.attachments[i];const auto role=unsigned(a.role);
+  Need(role<roles.size()&&!roles[role]&&a.samples==1&&a.color_format==bgfx::TextureFormat::RGBA8&&
+       a.framebuffer!=bgfx::kInvalidHandle&&a.color!=bgfx::kInvalidHandle&&a.depth!=bgfx::kInvalidHandle&&a.color!=a.depth&&
+       std::ranges::find(fbs,a.framebuffer)==fbs.end()&&std::ranges::find(tex,a.color)==tex.end()&&
+       std::ranges::find(tex,a.depth)==tex.end(),"actual distinct all framebuffer and color/depth attachments");
+  roles[role]=true;fbs.push_back(a.framebuffer);tex.push_back(a.color);tex.push_back(a.depth);
+  const bgfx::FrameBufferHandle fb{a.framebuffer};
+  Need(bgfx::getTexture(fb,0).idx==a.color&&bgfx::getTexture(fb,1).idx==a.depth,"actual attachment handle witness");
+  if(a.role==TaggedRole::Raster)Need(a.color==raw.color.idx&&a.width==raw.width&&a.height==raw.height&&
+      (a.depth_format==bgfx::TextureFormat::D32FS8||a.depth_format==bgfx::TextureFormat::D24S8),"actual raw single sample stencil");
+  else {
+   Need(a.depth_format==bgfx::TextureFormat::D32F,"actual nonstencil D32F attachment");
+   if(a.role==TaggedRole::Front)Need(front&&a.color==front->color.idx&&a.width==front->width&&a.height==front->height,"actual independent prior logical front");
+   else if(a.role==TaggedRole::LogicalScratch)Need(a.color==r.color.idx&&a.width==r.width&&a.height==r.height,"actual logical scratch");
+   else if(a.role==TaggedRole::StaticShadow)Need(a.depth==r.shadows->static_shadow_depth&&a.width==2048&&a.height==2048,"actual same-size static shadow");
+   else if(role>=unsigned(TaggedRole::Hard0)&&role<=unsigned(TaggedRole::Hard3)){
+    const auto slot=role-unsigned(TaggedRole::Hard0);
+    Need(slot<n&&a.depth==r.hard_depth[slot]&&a.framebuffer==r.hard_framebuffer[slot]&&a.width==raw.width&&a.height==raw.height,
+         "actual owned 2x sampled hard map");
+   }else{
+    const auto slot=role-unsigned(TaggedRole::Caster0);
+    Need(slot<n&&a.depth==r.shadows->actor_cast_depth[slot]&&a.width==512&&a.height==512,"actual unchanged local caster map");
+   }
+  }
+ }
+ Need(roles[unsigned(TaggedRole::Front)]==bool(front)&&roles[unsigned(TaggedRole::LogicalScratch)]&&
+      roles[unsigned(TaggedRole::Raster)]&&roles[unsigned(TaggedRole::StaticShadow)],"actual all active primary attachment roles");
+ for(unsigned i=0;i<4;++i)Need(roles[unsigned(TaggedRole::Hard0)+i]==(i<n)&&roles[unsigned(TaggedRole::Caster0)+i]==(i<n),
+     "actual active hard/cast maps, no dummy");
+ std::cout<<"CombinedTagged2xAttachments count="<<n<<",fb="<<fbs.size()<<",textures="<<tex.size()<<'\n';
+}
+std::pair<Image,Image> CopyTaggedBoth(TaggedHarness& h,const TaggedReceipt& r,const TaggedRaster& raw,bool adopt)
+{
+ struct Targets{bgfx::TextureHandle low,high;~Targets(){if(bgfx::isValid(low))bgfx::destroy(low);if(bgfx::isValid(high))bgfx::destroy(high);
+     bgfx::resetView(fate::npr::viewport_resolve);}} reads{
+     bgfx::createTexture2D(r.width,r.height,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK),
+     bgfx::createTexture2D(raw.width,raw.height,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK)};
+ Need(bgfx::isValid(reads.low)&&bgfx::isValid(reads.high)&&reads.low.idx!=reads.high.idx&&r.frame==raw.frame,
+      "actual same queued frame distinct readback destinations");
+ Image low(std::size_t(r.width)*r.height),high(std::size_t(raw.width)*raw.height);
+ bgfx::blit(fate::npr::viewport_resolve,{.handle=reads.low},{.handle=r.color});
+ bgfx::blit(fate::npr::viewport_resolve,{.handle=reads.high},{.handle=raw.color});
+ const auto first=bgfx::frame();bool ack=h.renderer.AcknowledgeOwnedBoundedTaggedPhysicalFrame(first,adopt)&&first==h.frame+1;h.frame=first;
+ const auto l=bgfx::read({.handle=reads.low},low.data()),q=bgfx::read({.handle=reads.high},high.data());
+ // A rejected read queues nothing. Drain any other actual pending read
+ // before releasing buffers, even if acknowledgement/one read failed.
+ do{const auto f=bgfx::frame();const bool accepted=h.renderer.AcknowledgeOwnedBoundedTaggedPhysicalFrame(f,false);
+  ack&=accepted&&f==h.frame+1;h.frame=f;
+ }while((l!=UINT32_MAX&&!fate::npr::TrioReadbackFrameReached(h.frame,l))||
+        (q!=UINT32_MAX&&!fate::npr::TrioReadbackFrameReached(h.frame,q)));
+ Need(ack&&l!=UINT32_MAX&&q!=UINT32_MAX&&!h.renderer.InspectPendingOwnedBoundedTaggedRaster(),
+      "actual dual readback completed, raw borrow revoked");
+ return {std::move(high),std::move(low)};
+}
+void TaggedResolveOracle(const TaggedCapture& c)
+{
+ const unsigned w=c.receipt.width,h=c.receipt.height,rw=c.RawWidth();
+ Need(c.receipt.supersample_active&&rw==2*w&&c.RawHeight()==2*h&&
+      c.pixels.size()==std::size_t(rw)*c.RawHeight()&&c.logical.size()==std::size_t(w)*h,"actual doubled RGBA8 source and logical target");
+ unsigned mixed=0,max_error=0;std::array<unsigned,4> bad{};
+ for(unsigned y=0;y<h;++y)for(unsigned x=0;x<w;++x){
+  const auto k=std::size_t(y*2)*rw+x*2;const auto& a=c.pixels[k];const auto& b=c.pixels[k+1];
+  const auto& d=c.pixels[k+rw];const auto& e=c.pixels[k+rw+1];const auto& logical=c.logical[std::size_t(y)*w+x];
+  mixed+=a!=b||a!=d||a!=e;
+  for(unsigned ch=0;ch<4;++ch){
+   const auto expected=(unsigned(a[ch])+b[ch]+d[ch]+e[ch]+2U)/4U;
+   const auto delta=unsigned(std::abs(int(expected)-int(logical[ch])));max_error=std::max(max_error,delta);bad[ch]+=delta>1;
+  }
+ }
+ std::cout<<"CombinedTagged2xResolve mixed="<<mixed<<",max_error="<<max_error<<",bad="<<bad[0]<<'/'<<bad[1]<<'/'<<bad[2]<<'/'<<bad[3]<<'\n';
+ Need(mixed>=16&&std::ranges::all_of(bad,[](auto v){return v==0;}),"actual independent four raw linear RGBA taps per logical pixel");
+}
+void TaggedLogicalReveal(const TaggedCapture& off,const TaggedCapture& on,bool close=true)
+{
+ const unsigned w=off.receipt.width,h=off.receipt.height,rw=off.RawWidth();
+ Need(off.receipt.supersample_active&&on.receipt.supersample_active&&off.logical.size()==on.logical.size(),"actual matched logical reveal pair");
+ unsigned changed=0,full_cells=0,outside=0,alpha=0;
+ for(unsigned y=0;y<h;++y)for(unsigned x=0;x<w;++x){const auto k=std::size_t(2*y)*rw+2*x,p=std::size_t(y)*w+x;
+  const unsigned n=unsigned(off.pixels[k]!=on.pixels[k])+unsigned(off.pixels[k+1]!=on.pixels[k+1])+
+    unsigned(off.pixels[k+rw]!=on.pixels[k+rw])+unsigned(off.pixels[k+rw+1]!=on.pixels[k+rw+1]);
+  const bool delta=off.logical[p]!=on.logical[p];changed+=delta;full_cells+=n==4&&delta;outside+=delta&&!n;alpha+=off.logical[p][3]!=on.logical[p][3];
+ }
+ std::cout<<"CombinedTagged2xLogicalReveal changed="<<changed<<",full_cells="<<full_cells<<",outside="<<outside<<",alpha="<<alpha<<'\n';
+ Need(changed>=16&&full_cells>=(close?16U:1U)&&outside==0&&alpha==0,"actual logical reveal positive, no unsupported raw cells or alpha change");
+}
+
 V3 WorldPoint(V3 p,const NativeActorPhysicalPresentation::ActorReceipt& r){
  // Exact same pinned bx model transform as CharacterGpu::Submit; its yaw
  // maps +Z to (-sin(yaw),0,cos(yaw)), not the mirrored old test formula.
@@ -685,10 +786,12 @@ TaggedLegacyImage TaggedLegacy(const TaggedCapture& reference,std::string_view i
  renderer.SetCamera(reference.observation);renderer.ApplyFidelity(grade);
  Need(renderer.ApplyActorMood(grade,{})&&renderer.ApplySceneMood(grade,{}),"actual independent exact Base grade");
  renderer.SetCharacterFaceLayersEnabled(reveal);
- const auto w=reference.receipt.width,h=reference.receipt.height;
+ const auto w=reference.RawWidth(),h=reference.RawHeight();
  std::optional<std::array<float,2>> stripe;
  if(!id.empty())stripe=renderer.ProjectViewport(w,h,Center(MarkerPoints(scene,id,"Trio.OwnBlock")));
- const auto color=renderer.SubmitViewport(target,w,h,false);
+ const auto color=reference.receipt.supersample_active?
+     renderer.SubmitViewport(target,reference.receipt.width,reference.receipt.height,true,nullptr,true):
+     renderer.SubmitViewport(target,w,h,false);
  Need(bgfx::isValid(color)&&target.Width()==w&&target.Height()==h&&target.Samples()==1&&renderer.SceneShadowsActive()==static_world&&renderer.ActorShadowActive()==actor_cast&&
       renderer.StaticShadowBuildCount()==unsigned(static_world)&&renderer.ActorShadowBuildCount()==unsigned(actor_cast),"actual legacy 1x explicitly selected shadow mode");
  auto read=bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
@@ -704,7 +807,7 @@ std::size_t TaggedProof(const TaggedCapture& zero,const TaggedCapture& reveal,st
                         const StripeCoverage* coverage=nullptr,bool historical_coverage_failure=false)
 {
  Need(zero.receipt.reviewed_inspection->Scene()==reveal.receipt.reviewed_inspection->Scene()&&zero.receipt.width==reveal.receipt.width&&
-      zero.receipt.height==reveal.receipt.height&&zero.observation.eye==reveal.observation.eye&&zero.observation.target==reveal.observation.target,
+      zero.receipt.height==reveal.receipt.height&&zero.RawWidth()==reveal.RawWidth()&&zero.RawHeight()==reveal.RawHeight()&&zero.observation.eye==reveal.observation.eye&&zero.observation.target==reveal.observation.target,
       "actual same signed CPU tick and same close inspection");
  const auto off=TaggedLegacy(zero,id,false,false,shadows,shadows),on=TaggedLegacy(zero,id,true,false,shadows,shadows),swapped=TaggedLegacy(zero,id,false,true,shadows,shadows);
  if(shadows){
@@ -719,7 +822,7 @@ std::size_t TaggedProof(const TaggedCapture& zero,const TaggedCapture& reveal,st
        SameFit(f.actor_cast_fit[i],*swapped.fit->actor_map),"actual same-camera reveal and independent static/caster fit equality");
  }
  Need(off.stripe&&on.stripe==off.stripe&&off.pixels.size()==zero.pixels.size(),"actual same projected stripe and dimensions");
- const auto w=zero.receipt.width,h=zero.receipt.height;
+ const auto w=zero.RawWidth(),h=zero.RawHeight();
  const int x=int((*off.stripe)[0]*w),y=int((bgfx::getCaps()->originBottomLeft?1.F-(*off.stripe)[1]:(*off.stripe)[1])*h);
  Need(x>2&&x<int(w)-2&&y>2&&y<int(h)-2,"actual stripe in camera frame");
  std::size_t visible=0,legacy_visible=0,left=0,right=0,rank=0,alpha=0,mismatch=0,rank_mismatch=0,stripe_mismatch=0;
@@ -774,19 +877,20 @@ void TaggedWide(const TaggedCapture& capture)
 }
 bool SameTagged(const std::optional<TaggedReceipt>& a,const std::optional<TaggedReceipt>& b){
  return bool(a)==bool(b)&&(!a||(a->color.idx==b->color.idx&&a->revision==b->revision&&a->frame==b->frame&&a->width==b->width&&a->height==b->height&&
-  a->physical==b->physical&&a->reviewed_inspection==b->reviewed_inspection&&a->pose_revisions==b->pose_revisions&&a->reveal==b->reveal));
+  a->physical==b->physical&&a->reviewed_inspection==b->reviewed_inspection&&a->pose_revisions==b->pose_revisions&&a->reveal==b->reveal&&
+  a->supersample_active==b->supersample_active&&a->raster_width==b->raster_width&&a->raster_height==b->raster_height));
 }
 void CheckTaggedPhysical(const TaggedReceipt& r,const Scene& scene,unsigned count,const std::vector<TaggedReveal>& mask,bool shadows=false)
 {
  Need(r.physical&&r.physical->source==scene->actors&&r.reviewed_binding&&r.reviewed_inspection&&r.reviewed_inspection->Scene()==scene&&
-      r.reviewed_binding->BoundPolicy()==(shadows?B::Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows:B::Policy::BoundedCpuTaggedGradeOnly1xNoShadows)&&
+      r.reviewed_binding->BoundPolicy()==(r.supersample_active?B::Policy::BoundedCpuTaggedGradeOnly2xWorldAndActorShadows:shadows?B::Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows:B::Policy::BoundedCpuTaggedGradeOnly1xNoShadows)&&
       !r.reviewed_binding->UsesExactSignedProfile()&&bool(r.shadows)==shadows&&
-      (shadows?r.reviewed_inspection->Grade()->Source()->Technical1xWorldAndActorShadowCompatible():
+      (r.supersample_active?r.reviewed_inspection->Grade()->Source()->Technical2xWorldAndActorShadowCompatible():shadows?r.reviewed_inspection->Grade()->Source()->Technical1xWorldAndActorShadowCompatible():
         r.reviewed_inspection->Grade()->Source()->Technical1xNoShadowCompatible())&&r.reviewed_inspection->Grade()->ActorGrade().mood.empty()&&
       r.reviewed_inspection->Grade()->SceneGrade().mood.empty(),"actual exact sealed scene and Base-only tagged grade");
  const auto& source=scene->verified_owner->SelectedFidelity();const auto& omitted=r.reviewed_binding->Omitted();
  Need(omitted.selected_id==source.id&&omitted.preset_sha256==source.signed_preset_sha256&&omitted.ramp_sha256==source.signed_ramp_sha256&&
-      omitted.runtime_supersample==source.runtime_supersample&&omitted.msaa==(source.viewport_samples!=1)&&
+      omitted.runtime_supersample==(source.runtime_supersample&&!r.supersample_active)&&(!r.supersample_active||(source.runtime_supersample&&shadows))&&omitted.msaa==(source.viewport_samples!=1)&&
       omitted.static_shadows==!shadows&&omitted.actor_cast==!shadows,
       "actual exact source identity and explicit omitted rendering features");
  if(shadows){
@@ -984,10 +1088,51 @@ std::size_t CombinedWorldProof(const TaggedCapture& c,bool all_roles,const Tagge
     for(unsigned ch=0;ch<3;++ch)without[ch]=std::min(without[ch],casts[j].pixels[k][ch]);
    marginal[i]+=without!=expected;}
  }
- if(all_roles)for(unsigned i=0;i<n;++i)for(unsigned y=1;y<r.height-1;++y)for(unsigned x=1;x<r.width-1;++x){
+ // Independently reconstruct *logical* world receiver cells from four
+ // raw taps, all outside every actor (including the selected reveal-on).
+ // The actual GPU resolve is not itself the baseline or expected image.
+ if(r.supersample_active){
+  const unsigned lw=r.width,lh=r.height,rw=c.RawWidth();
+  Need(rw==2*lw&&c.RawHeight()==2*lh&&c.logical.size()==std::size_t(lw)*lh,
+       "actual independent logical world domain dimensions");
+  std::size_t cells=0,expected_dark=0,actual_dark=0,logical_bad=0,brightened=0,logical_alpha=0;
+  for(unsigned y=0;y<lh;++y)for(unsigned x=0;x<lw;++x){
+   const std::size_t k=std::size_t(2*y)*rw+2*x;
+   const std::array<std::size_t,4> taps{k,k+1,k+rw,k+rw+1};
+   if(std::ranges::any_of(taps,[&](auto q){return used[q];}))continue;
+   ++cells;
+   std::array<unsigned,4> baseline{},expected{};
+   for(auto q:taps){
+    const auto w=world.pixels[q];auto e=w;
+    for(const auto& cast:casts)for(unsigned ch=0;ch<3;++ch)e[ch]=std::min(e[ch],cast.pixels[q][ch]);
+    for(unsigned ch=0;ch<4;++ch){baseline[ch]+=w[ch];expected[ch]+=e[ch];}
+   }
+   const auto& actual=c.logical[std::size_t(y)*lw+x];
+   bool expected_positive=false,actual_positive=false;
+   for(unsigned ch=0;ch<4;++ch){
+    const unsigned base=(baseline[ch]+2)/4,exp=(expected[ch]+2)/4;
+    const unsigned value=actual[ch];logical_bad+=std::abs(int(value)-int(exp))>1;
+    if(ch<3){
+     // A confirmed actual darkening must exceed the one-LSB resolve
+     // roundoff contract and independently be predicted by raw controls.
+     expected_positive|=exp+1<base;
+     actual_positive|=exp+1<base&&value+1<base;
+     brightened+=value>base+1;
+    }else logical_alpha+=exp!=base||std::abs(int(value)-int(base))>1;
+   }
+   expected_dark+=expected_positive;actual_dark+=actual_positive;
+  }
+  std::cout<<"CombinedTagged2xLogicalWorld tick="<<scene->tick<<",count="<<n<<",wide="<<all_roles
+      <<",cells="<<cells<<",expected_dark="<<expected_dark<<",actual_dark="<<actual_dark
+      <<",mismatch="<<logical_bad<<",brightened="<<brightened<<",alpha="<<logical_alpha<<'\n';
+  Need(cells>100&&logical_bad==0&&brightened==0&&logical_alpha==0&&
+       expected_dark>=16&&actual_dark>=16,
+       "actual independent four-tap logical world cast positive, no unrelated actor or alpha contribution");
+ }
+ if(all_roles)for(unsigned i=0;i<n;++i)for(unsigned y=1;y<c.RawHeight()-1;++y)for(unsigned x=1;x<c.RawWidth()-1;++x){
   bool inside=true;for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx)
-   inside&=support[i][std::size_t(int(y)+dy)*r.width+std::size_t(int(x)+dx)];
-  if(inside){++core[i];same[i]+=c.pixels[std::size_t(y)*r.width+x]==casts[i].pixels[std::size_t(y)*r.width+x];}
+   inside&=support[i][std::size_t(int(y)+dy)*c.RawWidth()+std::size_t(int(x)+dx)];
+  if(inside){++core[i];same[i]+=c.pixels[std::size_t(y)*c.RawWidth()+x]==casts[i].pixels[std::size_t(y)*c.RawWidth()+x];}
  }
  std::cout<<"CombinedTaggedWorld tick="<<scene->tick<<",count="<<n<<",wide="<<all_roles<<",outside="<<outside
     <<",static="<<static_delta<<",cast_union="<<cast_union<<",mismatch="<<mismatch<<",alpha="<<alpha
@@ -1020,7 +1165,50 @@ CameraPlacement CombinedObservation(const Scene& scene,std::string_view id)
  Need(facing>=.2F,"actual simultaneous observation posed front");
  return observation;
 }
-void TestCombinedPhysicalTags(const char* path,const char* sha,unsigned count,const char* untagged_path,const char* untagged_sha)
+// Same pinned bgfx real bounded handle/capacity exhaustion previously
+// accepted in D1; no artificial renderer flag or skipped resolve.
+void ExhaustTaggedResolve(SceneRenderer& r,TaggedHarness& h,const Scene& scene,
+    const std::vector<TaggedReveal>& mask,const TaggedCapture& accepted,std::string& error)
+{
+ bgfx::VertexLayout layout;layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
+    .add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float).end();
+ struct Handles{std::vector<bgfx::VertexBufferHandle> all;~Handles(){for(auto x:all)bgfx::destroy(x);}};
+ const auto front=r.CommittedOwnedBoundedTaggedPhysicalViewport();Need(front.has_value(),"actual accepted prior logical front");
+ {
+  Handles occupied;const std::array<float,5> point{};
+  const auto cap=bgfx::getCaps()->limits.maxVertexBuffers;Need(cap>0&&cap<=8192,"bounded actual backend handles");
+  occupied.all.reserve(cap);
+  for(unsigned i=0;i<cap;++i){const auto x=bgfx::createVertexBuffer(bgfx::copy(point.data(),sizeof(point)),layout);
+   if(!bgfx::isValid(x))break;occupied.all.push_back(x);}
+  Need(!occupied.all.empty()&&occupied.all.size()<cap,"actual backend handle cap occupied");
+  const auto stride=layout.getStride();const auto minimum=bgfx::getCaps()->limits.minTransientVbSize;
+  Need(stride==sizeof(point)&&minimum>0&&minimum<=8U*1024U*1024U,"actual resolve stride and minimum transient bytes");
+  constexpr std::uint32_t max_vertices=65536;
+  std::uint64_t bytes=0;unsigned chunks=0;
+  while(bgfx::getAvailTransientVertexBuffer(1,layout)){
+   std::uint32_t n=max_vertices;
+   if(bgfx::getAvailTransientVertexBuffer(n,layout)!=n){std::uint32_t low=1,high=n-1;
+    while(low<high){const auto mid=low+(high-low+1)/2;if(bgfx::getAvailTransientVertexBuffer(mid,layout)==mid)low=mid;else high=mid-1;}n=low;}
+   const auto size=std::uint64_t(n)*stride;
+   Need(n>0&&n<=max_vertices&&bytes+size<=2ULL*minimum&&chunks<32&&bgfx::getAvailTransientVertexBuffer(n,layout)==n,
+        "actual bounded remaining transient chunk");
+   bgfx::TransientVertexBuffer drain{};bgfx::allocTransientVertexBuffer(&drain,n,layout);
+   Need(drain.data&&bgfx::isValid(drain.handle)&&drain.size==size,"actual bounded transient reservation");bytes+=size;++chunks;
+  }
+  Need(bytes>0&&chunks>0&&bgfx::getAvailTransientVertexBuffer(1,layout)==0&&bgfx::getAvailTransientVertexBuffer(6,layout)==0,
+       "actual capacity exhausted for one and six resolve vertices");
+  Need(r.PublishOwnedBoundedTaggedPhysicalScene(scene,C::Base,{},mask,error)&&
+       !r.SubmitOwnedBoundedTaggedPhysicalViewport(front->width,front->height,error)&&
+       error.find("resolve transient budget")!=std::string::npos&&!r.InspectPendingOwnedBoundedTaggedRaster()&&
+       SameTagged(front,r.CommittedOwnedBoundedTaggedPhysicalViewport()),"actual resolve exhaustion before queue and prior logical front");
+  std::cout<<"CombinedTagged2xExhaustion handles="<<occupied.all.size()<<",bytes="<<bytes<<",chunks="<<chunks<<",remaining=0"<<'\n';
+  h.Advance(false);
+ }
+ h.Advance(false);
+ Need(SameTagged(front,r.CommittedOwnedBoundedTaggedPhysicalViewport())&&
+      h.Copy(front->color,front->width,front->height,false)==accepted.Logical(),"actual exhausted logical front byte-exact");
+}
+void TestCombinedPhysicalTags(const char* path,const char* sha,unsigned count,const char* untagged_path,const char* untagged_sha,bool doubled=false)
 {
  std::string error;auto owner=OpenReviewedBoundedPhysicalSceneV2(path,sha,error);if(!owner)throw std::runtime_error(error);
  const auto original=OpenReviewedBoundedPhysicalSceneV2(untagged_path,untagged_sha,error);
@@ -1032,40 +1220,55 @@ void TestCombinedPhysicalTags(const char* path,const char* sha,unsigned count,co
  session.reset();Need(first->actors->actors.size()==count&&held&&moved,"actual complete physical snapshot count");
  {
   SceneRenderer r;const auto frame=bgfx::frame();
-  Need(!r.InitializeOwnedBoundedTaggedPhysicalShadowViewport(untagged,frame,error)&&
-      !r.InitializeOwnedTrioReviewedInspectionViewport(first,B::Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows,frame,error),
+  Need(!(doubled?r.InitializeOwnedBoundedTaggedPhysicalShadowSupersampleViewport(untagged,frame,error):
+        r.InitializeOwnedBoundedTaggedPhysicalShadowViewport(untagged,frame,error))&&
+      !r.InitializeOwnedTrioReviewedInspectionViewport(first,doubled?B::Policy::BoundedCpuTaggedGradeOnly2xWorldAndActorShadows:
+        B::Policy::BoundedCpuTaggedGradeOnly1xWorldAndActorShadows,frame,error),
       "actual untagged and old trio route refuse combined tagged shadow");
  }
- constexpr unsigned CW=1280,CH=720; // same 16:9 camera, actual larger logical 1x, not 2x
+ constexpr unsigned CW=1280,CH=720; // same 16:9 raw raster; logical is 640x360 only in explicit 2x
  TaggedCapture wide,later,combined_off,combined_on,historical_off,historical_on;
  StripeCoverage historical_coverage,combined_coverage;
  std::vector<std::pair<TaggedCapture,TaggedCapture>> close;
  {
   SceneRenderer r;const auto frame=bgfx::frame();
-  if(!r.InitializeOwnedBoundedTaggedPhysicalShadowViewport(first,frame,error))throw std::runtime_error(error);
+  if(!(doubled?r.InitializeOwnedBoundedTaggedPhysicalShadowSupersampleViewport(first,frame,error):
+        r.InitializeOwnedBoundedTaggedPhysicalShadowViewport(first,frame,error)))throw std::runtime_error(error);
+  Need(!r.EnableOwnedBoundedReviewedWindowPresentation(error)&&!r.InspectPendingOwnedBoundedTaggedRaster(),
+       "actual combined route cannot open bounded window or expose nonexistent raw");
   TaggedHarness h{r,frame};const auto resources=r.InspectOwnedBoundedTaggedPhysicalResources();
   Need(resources&&resources->size()==count&&!r.InspectOwnedBoundedTaggedResources()&&!r.InspectOwnedBoundedResources(),"actual distinct combined physical active count");
   std::vector<TaggedReveal> mask;for(unsigned i=0;i<count;++i)mask.push_back({(*resources)[i].id,i+1,false});
   const auto render=[&](const Scene& scene,const CameraPlacement& observation,bool adopt,unsigned w=W,unsigned height=H){
    r.SetCamera(observation);
    if(!r.PublishOwnedBoundedTaggedPhysicalScene(scene,C::Base,{},mask,error))throw std::runtime_error(error);
-   auto receipt=r.SubmitOwnedBoundedTaggedPhysicalViewport(w,height,error);if(!receipt)throw std::runtime_error(error);
+   auto receipt=r.SubmitOwnedBoundedTaggedPhysicalViewport(doubled?w/2:w,doubled?height/2:height,error);if(!receipt)throw std::runtime_error(error);
    CheckTaggedPhysical(*receipt,scene,count,mask,true);
    const auto before=r.CommittedOwnedBoundedTaggedPhysicalViewport();
    Need(!r.AcknowledgeOwnedBoundedTaggedPhysicalFrame(h.frame+2,true)&&!r.AcknowledgeOwnedBoundedTaggedFrame(h.frame+1,true)&&
        !r.AcknowledgeOwnedBoundedFrame(h.frame+1,true)&&!r.AcknowledgeOwnedTrioFrame(h.frame+1,true)&&
        SameTagged(before,r.CommittedOwnedBoundedTaggedPhysicalViewport()),"actual wrong and partial route acknowledgements refuse");
-   const auto pixels=h.Copy(receipt->color,w,height,adopt);
+   Image pixels,logical;
+   if(doubled){
+    const auto raw=r.InspectPendingOwnedBoundedTaggedRaster();Need(raw.has_value(),"actual pending 2x raster only");
+    CheckTaggedRaster(*receipt,*raw,before);
+    auto copied=CopyTaggedBoth(h,*receipt,*raw,adopt);pixels=std::move(copied.first);logical=std::move(copied.second);
+   }else{
+    Need(!receipt->supersample_active&&!r.InspectPendingOwnedBoundedTaggedRaster(),"actual old 1x no borrowed 2x witness");
+    pixels=h.Copy(receipt->color,w,height,adopt);
+   }
    if(adopt){const auto current=r.CommittedOwnedBoundedTaggedPhysicalViewport();Need(current&&current->revision==receipt->revision&&
       current->physical==receipt->physical&&current->shadows.has_value(),"actual accepted combined frame");}
    else Need(SameTagged(before,r.CommittedOwnedBoundedTaggedPhysicalViewport()),"actual combined abort retains prior front");
-   return TaggedCapture{pixels,*receipt,observation};
+   TaggedCapture capture{std::move(pixels),*receipt,observation,std::move(logical)};
+   if(doubled)TaggedResolveOracle(capture);
+   return capture;
   };
   wide=render(first,camera,true);const auto& init=*wide.receipt.shadows;
   Need(init.static_shadow_rebuilt&&init.static_shadow_build_count==1&&
       std::ranges::all_of(init.actor_cast_rebuilt,[](bool v){return v;}),"actual first static and all active caster builds");
   const auto repeat=render(first,camera,true);
-  Need(repeat.pixels==wide.pixels&&!repeat.receipt.shadows->static_shadow_rebuilt&&
+  Need(repeat.pixels==wide.pixels&&repeat.Logical()==wide.Logical()&&!repeat.receipt.shadows->static_shadow_rebuilt&&
       std::ranges::none_of(repeat.receipt.shadows->actor_cast_rebuilt,[](bool v){return v;})&&
       repeat.receipt.shadows->actor_cast_build_count==init.actor_cast_build_count,"actual same source same pose shadow cache");
   auto held_wide=render(held,camera,true);
@@ -1082,22 +1285,22 @@ void TestCombinedPhysicalTags(const char* path,const char* sha,unsigned count,co
   }
   const auto both=CombinedObservation(held,mask[0].id);
   r.SetCamera(both);
-  if(count==1){
+  if(count==1&&!doubled){
    historical_coverage=ProjectStripeCoverage(r,held,mask[0].id,W,H);
    Need(historical_coverage.covered==6,"historical 960x540 exact geometry coverage negative");
    historical_off=render(held,both,true);mask[0].reveal=true;
    historical_on=render(held,both,true);mask[0].reveal=false;
   }
   combined_coverage=ProjectStripeCoverage(r,held,mask[0].id,CW,CH);
-  Need(combined_coverage.covered==9,"actual all nine exact projected stripe pixel centers have positive exterior margin before larger 1x raster");
+  Need(combined_coverage.covered==9,"actual all nine exact projected stripe pixel centers have positive exterior margin before fixed raw raster");
   combined_off=render(held,both,true,CW,CH);mask[0].reveal=true;
   combined_on=render(held,both,true,CW,CH);mask[0].reveal=false;
   const auto prior=r.CommittedOwnedBoundedTaggedPhysicalViewport();
   const auto aborted=render(moved,camera,false);Need(aborted.receipt.shadows->actor_cast_rebuilt[0]&&
-      SameTagged(prior,r.CommittedOwnedBoundedTaggedPhysicalViewport())&&h.Copy(prior->color,CW,CH,false)==combined_on.pixels,
+      SameTagged(prior,r.CommittedOwnedBoundedTaggedPhysicalViewport())&&h.Copy(prior->color,prior->width,prior->height,false)==combined_on.Logical(),
       "actual changed pose overwrites candidate caster only; abort preserves old full color");
   later=render(moved,camera,true);
-  Need(later.pixels==aborted.pixels&&later.receipt.shadows->static_shadow_build_count==1&&
+  Need(later.pixels==aborted.pixels&&later.Logical()==aborted.Logical()&&later.receipt.shadows->static_shadow_build_count==1&&
       !later.receipt.shadows->static_shadow_rebuilt&&!aborted.receipt.shadows->static_shadow_rebuilt,
       "actual aborted replay exact pixels and immutable static map retained");
   const auto& old_cast=*aborted.receipt.shadows;const auto& replay_cast=*later.receipt.shadows;
@@ -1107,31 +1310,49 @@ void TestCombinedPhysicalTags(const char* path,const char* sha,unsigned count,co
         replay_cast.actor_cast_build_count[i]==old_cast.actor_cast_build_count[i]+(written?1:0),
         "actual each overwritten caster rebuilt exactly once; unwritten caster unchanged");
   }
+  if(doubled){
+   const auto prior=r.CommittedOwnedBoundedTaggedPhysicalViewport();Need(prior.has_value(),"actual prior logical front");
+   Need(r.PublishOwnedBoundedTaggedPhysicalScene(moved,C::Base,{},mask,error)&&
+        !r.SubmitOwnedBoundedTaggedPhysicalViewport(1281,800,error)&&!r.InspectPendingOwnedBoundedTaggedRaster()&&
+        SameTagged(prior,r.CommittedOwnedBoundedTaggedPhysicalViewport()),"actual oversized strict 2x refuses, never 1x fallback");
+   h.Advance(false);
+   Need(h.Copy(prior->color,prior->width,prior->height,false)==later.Logical(),"actual oversized refusal preserves exact prior logical pixels");
+   if(count==4){
+    ExhaustTaggedResolve(r,h,moved,mask,later,error);
+    const auto recovered=render(moved,camera,true);
+    Need(recovered.pixels==later.pixels&&recovered.Logical()==later.Logical()&&
+         !recovered.receipt.shadows->static_shadow_rebuilt&&
+         std::ranges::none_of(recovered.receipt.shadows->actor_cast_rebuilt,[](bool v){return v;}),
+         "actual same exact raw/logical recovery without overwriting unchanged caster cache");
+   }
+  }
   const auto current=r.CommittedOwnedBoundedTaggedPhysicalViewport();
   Need(!r.PublishOwnedBoundedTaggedPhysicalScene(moved,C::Paired,"sunny",mask,error),"actual combined Base-only mood refusal");
-  h.Advance(false);Need(SameTagged(current,r.CommittedOwnedBoundedTaggedPhysicalViewport())&&h.Copy(current->color,W,H,false)==later.pixels,
+  h.Advance(false);Need(SameTagged(current,r.CommittedOwnedBoundedTaggedPhysicalViewport())&&h.Copy(current->color,current->width,current->height,false)==later.Logical(),
       "actual invalid combined grade retains full front");
  }
  CombinedWorldProof(wide,true);CombinedWorldProof(later,true);
- for(unsigned i=0;i<count;++i)TaggedProof(close[i].first,close[i].second,close[i].first.receipt.ids[i],true);
+ for(unsigned i=0;i<count;++i){TaggedProof(close[i].first,close[i].second,close[i].first.receipt.ids[i],true);
+  if(doubled)TaggedLogicalReveal(close[i].first,close[i].second);}
  // Same actual accepted frame, exact same tick/camera/geometry. The
  // independently proven selected reveal support and cast receiver world
  // region are disjoint (world oracle excludes every actor support).
- if(count==1)TaggedProof(historical_off,historical_on,historical_on.receipt.ids[0],true,&historical_coverage,true);
+ if(count==1&&!doubled)TaggedProof(historical_off,historical_on,historical_on.receipt.ids[0],true,&historical_coverage,true);
  const auto marker=TaggedProof(combined_off,combined_on,combined_on.receipt.ids[0],true,&combined_coverage);
  const auto cast=CombinedWorldProof(combined_on,false,&combined_off);
+ if(doubled)TaggedLogicalReveal(combined_off,combined_on,false);
  Need(marker>=16&&cast>=16,"actual simultaneous same-frame reveal and world cast positive");
- std::cout<<"CombinedTaggedSimultaneous count="<<count<<",tick="<<held->tick<<",reveal="<<marker<<",world_cast="<<cast<<" | unsigned Base 1x only\n";
+ std::cout<<"CombinedTaggedSimultaneous count="<<count<<",tick="<<held->tick<<",reveal="<<marker<<",world_cast="<<cast<<" | unsigned Base "<<(doubled?"2x":"1x")<<" only\n";
 }
 
 }
 int main(int argc,char** argv)
 {
- if(argc!=4&&(argc!=5||std::string_view(argv[4])!="--shadows")&&(argc!=7||(std::string_view(argv[4])!="--physical-tags"&&std::string_view(argv[4])!="--physical-tag-shadows")))return 1;
+ if(argc!=4&&(argc!=5||std::string_view(argv[4])!="--shadows")&&(argc!=7||(std::string_view(argv[4])!="--physical-tags"&&std::string_view(argv[4])!="--physical-tag-shadows"&&std::string_view(argv[4])!="--physical-tag-shadows-2x")))return 1;
  bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
  if(!bgfx::init(init))return 3;
  bool okay=false;
- try{Need(bgfx::getRendererType()==init.type,"actual Vulkan");const auto count=std::stoul(argv[3]);Need(count>=1&&count<=4,"bounded exact count");if(argc==7){if(std::string_view(argv[4])=="--physical-tag-shadows")TestCombinedPhysicalTags(argv[1],argv[2],count,argv[5],argv[6]);else TestPhysicalTags(argv[1],argv[2],count,argv[5],argv[6]);}else if(argc==5)TestShadows(argv[1],argv[2],count);else Test(argv[1],argv[2],count);okay=true;}
+ try{Need(bgfx::getRendererType()==init.type,"actual Vulkan");const auto count=std::stoul(argv[3]);Need(count>=1&&count<=4,"bounded exact count");if(argc==7){if(std::string_view(argv[4])=="--physical-tag-shadows"||std::string_view(argv[4])=="--physical-tag-shadows-2x")TestCombinedPhysicalTags(argv[1],argv[2],count,argv[5],argv[6],std::string_view(argv[4])=="--physical-tag-shadows-2x");else TestPhysicalTags(argv[1],argv[2],count,argv[5],argv[6]);}else if(argc==5)TestShadows(argv[1],argv[2],count);else Test(argv[1],argv[2],count);okay=true;}
  catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
  bgfx::shutdown();return okay?0:4;
 }
