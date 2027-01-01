@@ -11,12 +11,58 @@
 #include <fstream>
 #include <filesystem>
 #include <tuple>
+#include <bit>
+#include <iomanip>
+#include <limits>
 #include <stdexcept>
 
 namespace {
 void Need(bool ok,std::string_view why){if(!ok)throw std::runtime_error(std::string(why));}
 using Pixels=std::vector<std::uint32_t>;
-bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* relocated,const char* foreign,const char* foreign_sha)
+struct AcceptedCapture
+{
+    int key{};
+    float seconds{};
+    unsigned width{},height{},covered{},matched{},foreground{};
+    bool origin_bottom_left{};
+    std::array<float,3> eye{},target{};
+    std::array<float,4> panel_rect{};
+    std::vector<CharacterMatrix> actual_pose;
+    Pixels stage,composite;
+};
+// Test-only destination is a fresh isolated staging directory owned by this
+// invocation. Never emit pixels before Test completes all its SDL gates.
+void WriteAcceptedCapture(const std::filesystem::path& output,const std::vector<AcceptedCapture>& frames)
+{
+    Need(std::endian::native==std::endian::little,"capture requires little-endian RGBA8 readback");
+    Need(frames.size()==2&&frames[0].key==-1&&frames[1].key==0,"exact approved capture inventory");
+    Need(output.is_absolute()&&std::filesystem::canonical(output.parent_path())==output.parent_path()&&
+         output.filename()!="."&&output.filename()!=".."&&std::filesystem::create_directory(output),
+         "capture needs a fresh absolute staging directory");
+    const auto bytes=[](const auto& file,const void* data,std::size_t size){
+        std::ofstream out(file,std::ios::binary|std::ios::out);
+        out.write(static_cast<const char*>(data),static_cast<std::streamsize>(size));out.close();
+        Need(bool(out),"capture raw write failed");
+    };
+    std::ofstream info(output/"frames.tsv");
+    info<<std::setprecision(std::numeric_limits<float>::max_digits10);
+    for(unsigned i=0;i<frames.size();++i){
+        const auto& f=frames[i];const std::string name=i==0?"bind-front":"key1-oblique";
+        Need(f.stage.size()==std::size_t(f.width)*f.height&&f.composite.size()==1440U*900U&&f.actual_pose.size()==20,
+             "capture actual stage/composite/pose size mismatch");
+        bytes(output/(name+"-stage.rgba"),f.stage.data(),f.stage.size()*4);
+        bytes(output/(name+"-gui.rgba"),f.composite.data(),f.composite.size()*4);
+        bytes(output/(name+"-pose.f32le"),f.actual_pose.data(),f.actual_pose.size()*sizeof(CharacterMatrix));
+        info<<name<<'\t'<<f.key<<'\t'<<f.seconds<<'\t'<<f.width<<'\t'<<f.height
+            <<'\t'<<f.origin_bottom_left<<'\t'<<f.covered<<'\t'<<f.matched<<'\t'<<f.foreground;
+        for(float x:f.eye)info<<'\t'<<x;
+        for(float x:f.target)info<<'\t'<<x;
+        for(float x:f.panel_rect)info<<'\t'<<x;
+        info<<'\n';
+    }
+    info.close();Need(bool(info),"capture metadata write failed");
+}
+bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* relocated,const char* foreign,const char* foreign_sha,std::vector<AcceptedCapture>* capture)
 {
     std::string error;auto edit=NativeEditSession::Open(ordinary,error);Need(bool(edit),error);
     auto reference=OpenReviewedGenericCreatorV2(reviewed,sha,error);Need(bool(reference),error);
@@ -121,7 +167,7 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
             Need(uv&&(*uv)[0]>0&&(*uv)[0]<1&&(*uv)[1]>0&&(*uv)[1]<1,"actual matrix fit clipped a skin vertex");
         }
     };
-    const auto read=[&](bool verify_composite=false){
+    const auto read=[&](bool verify_composite=false,bool retain=false){
         const auto& s=state();const auto w=s.Target().Width(),h=s.Target().Height();
         auto tex=bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_READ_BACK|BGFX_TEXTURE_BLIT_DST);
         Need(bgfx::isValid(tex),"actual stage readback allocation");
@@ -163,6 +209,15 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
                     matched+=same;
                 }
             Need(covered>50&&matched*100U>=covered*95U,"actual GUI composite differs from stage transfer/orientation");
+            if(retain&&capture){
+                const auto& camera=s.Renderer()->CurrentCamera();const auto key=s.SelectedKey();
+                const auto pose=s.Renderer()->SnapshotCharacterPublishedPose();Need(pose.has_value(),"capture actual pose not published");
+                AcceptedCapture f;f.key=key;f.seconds=key<0?0.F:s.Owner()->Keys()[static_cast<std::size_t>(key)].seconds;
+                f.width=w;f.height=h;f.covered=covered;f.matched=matched;f.foreground=count;
+                f.origin_bottom_left=bgfx::getCaps()->originBottomLeft;f.eye=camera.eye;f.target=camera.target;
+                f.panel_rect={panel_lo.x,panel_lo.y,panel_hi.x,panel_hi.y};f.actual_pose=*pose;
+                f.stage=out;f.composite=std::move(composed);capture->push_back(std::move(f));
+            }
         }
         return out;
     };
@@ -180,7 +235,7 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
     Need(request(reviewed,sha)&&draw()&&draw(true),"actual reviewed inspection action");
     Need(logged.find("Deform bones: 18 | Semantic groups: 7")!=std::string::npos&&logged.find("TailAccent")!=std::string::npos&&
         logged.find("wing-a | wing | root WingA")!=std::string::npos&&logged.find("No production admission")!=std::string::npos,"actual semantic hierarchy/read-only text");
-    selected(-1);auto bind=read(true);
+    selected(-1);auto bind=read(true,capture!=nullptr);
     // Real SDL shortcuts used by the ordinary editor. The private
     // inspection Draw must never process them. Play is a menu/button,
     // not a keyboard shortcut in this baseline; assert no ordinary Run
@@ -205,7 +260,7 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
     Need(click_item(stage(),"Key 3")&&draw(),"actual authored midpoint-key click");selected(2);auto mid=read();Need(diff(bind,mid)>20,"actual authored motion did not change stage pixels");
     Need(click_item(stage(),"Key 5")&&draw(),"actual loop key click");selected(4);auto end=read();
     Need(click_item(stage(),"Key 1")&&draw(),"actual first key click");selected(0);Need(diff(end,read())==0,"exact authored loop return in matched render");
-    Need(click_item(stage(),"45 degrees")&&draw(),"actual 45 degree view");auto oblique=read(true);Need(diff(end,oblique)>20,"actual camera view unchanged");
+    Need(click_item(stage(),"45 degrees")&&draw(),"actual 45 degree view");auto oblique=read(true,capture!=nullptr);Need(diff(end,oblique)>20,"actual camera view unchanged");
     Need(click_item(stage(),"+X")&&draw(),"actual side view");Need(diff(oblique,read())>20,"actual side view unchanged");
     Need(click_item(stage(),"-Z")&&draw(),"actual rear view");selected(0);(void)read();
     const auto eye=state().Renderer()->CurrentCamera().eye;
@@ -242,9 +297,21 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
 }
 int main(int argc,char** argv)
 {
-    if(argc!=7)return 1;
+    if(argc!=7&&argc!=8)return 1;
+    std::vector<AcceptedCapture> capture;
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
     if(!bgfx::init(init))return 2;bool ok=false;
-    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],argv[4],argv[5],argv[6]);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
-    bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();return ok?0:3;
+    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],argv[4],argv[5],argv[6],argc==8?&capture:nullptr);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
+    bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();
+    if(ok&&argc==8){
+        try{
+            const auto output=std::filesystem::u8path(argv[7]);
+            const auto review=std::filesystem::canonical(std::filesystem::u8path(argv[2]));
+            Need(output.parent_path()==review.parent_path().parent_path()&&output.filename()=="accepted-capture",
+                "capture staging must be the fixture's fresh sibling");
+            WriteAcceptedCapture(output,capture);
+        }
+        catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 4;}
+    }
+    return ok?0:3;
 }

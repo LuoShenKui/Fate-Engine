@@ -14,7 +14,10 @@ from native_project_v2_precision_fixture import sha, dump, inventory, call
 from native_project_v2_control_bake_fixture import verify_source, native_compare, GLB_SHA, NEUTRAL_PLAN, CLIPS
 
 
-def main(repo,exe,owner_check=False,ui_exe=None):
+def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None):
+    if capture_dir is not None:
+        from native_generic_creator_capture import validate_destination
+        validate_destination(capture_dir,repo)
     asset,rig,mapping,sources=verify_source(repo)
     source,clip,bake,prior,tracks,_=sources['wing-a']
     plan_path=asset.with_name('plan.json');assert sha(plan_path)==NEUTRAL_PLAN
@@ -106,8 +109,10 @@ def main(repo,exe,owner_check=False,ui_exe=None):
             foreign_doc=copy.deepcopy(doc);foreign_doc['dependency_sha256']['semantics/rig-plan.json']=sha(fp)
             foreign_doc['dependency_sha256']['semantics/rig-semantics.json']=sha(fw);foreign_doc['character']['rig_semantics']['sha256']=sha(fw);dump(fd,foreign_doc)
             foreign_before=inventory(foreign)
-            run=subprocess.run([str(ui_exe),str(ordinary),str(project),reviewed,str(relocated/'project.json'),str(fd),sha(fd)],
-                capture_output=True,text=True,timeout=120)
+            command=[str(ui_exe),str(ordinary),str(project),reviewed,str(relocated/'project.json'),str(fd),sha(fd)]
+            staged_capture=base/'accepted-capture'
+            if capture_dir is not None:command.append(str(staged_capture))
+            run=subprocess.run(command,capture_output=True,text=True,timeout=120)
             assert inventory(foreign)==foreign_before
             print(run.stdout)
             assert run.returncode==0,(run.returncode,run.stdout,run.stderr)
@@ -231,6 +236,9 @@ def main(repo,exe,owner_check=False,ui_exe=None):
         else:raise AssertionError('V2 generic project staged')
         assert not output.exists();negatives.append('ordinary stage refusal before output')
         assert inventory(root)==baseline and call(exe,project,reviewed)==receipt
+        if capture_dir is not None:
+            from native_generic_creator_capture import publish_capture
+            publish_capture(staged_capture,capture_dir,receipt,rig,run.stdout)
         print(json.dumps({'test':'actual generic rig semantic sidecar and authored precision review-only',
             'project_sha256':reviewed,'dependencies':deps,'negative_cases':negatives,'semantic_counts':{'nodes':20,'bones':18,'groups':7},
             'measurement':measurements,'native_key_samples':5,'native_midpoint_samples':0,'base_skin_only':True,
@@ -239,6 +247,7 @@ def main(repo,exe,owner_check=False,ui_exe=None):
 
 if __name__=='__main__':
     args=sys.argv[3:]
-    assert args in ([],['--owner']) or (len(args)==2 and args[0]=='--ui')
+    assert args in ([],['--owner']) or (len(args) in (2,4) and args[0]=='--ui' and (len(args)==2 or args[2]=='--capture'))
     main(*(Path(p).resolve() for p in sys.argv[1:3]),owner_check=args==['--owner'],
-        ui_exe=Path(args[1]).resolve() if len(args)==2 else None)
+        ui_exe=Path(args[1]).resolve() if len(args)>=2 else None,
+        capture_dir=Path(args[3]) if len(args)==4 else None)
