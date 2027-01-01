@@ -65,6 +65,26 @@ if(FATE_NATIVE_BUILD_EDITOR_REVIEWED_ACTOR_ROSTER)
     endif()
     target_compile_definitions(fate_native_editor_workspace PRIVATE FATE_NATIVE_EDITOR_REVIEWED_ACTOR_ROSTER=1)
 endif()
+# Real offscreen controls, also negative menu absence when this capability
+# is disabled in an explicitly selected V2 audit + editor test build.
+if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT AND FATE_NATIVE_TEST_VULKAN_OFFSCREEN AND Python3_Interpreter_FOUND)
+    add_executable(fate_native_reviewed_actor_roster_ui_test tests/native_reviewed_actor_roster_ui_test.cpp)
+    target_link_libraries(fate_native_reviewed_actor_roster_ui_test PRIVATE fate_native_editor_workspace fate_native_editor_input)
+    if(FATE_NATIVE_BUILD_EDITOR_REVIEWED_ACTOR_ROSTER)
+        if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
+            add_test(NAME fate_native_vulkan_reviewed_actor_roster_ui
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_actor_roster_ui_test>"
+                    "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --bounded-editor-roster-ui)
+            set_tests_properties(fate_native_vulkan_reviewed_actor_roster_ui PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
+        endif()
+    else()
+        add_test(NAME fate_native_vulkan_reviewed_actor_roster_default_off
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_reviewed_actor_roster_ui_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_actor_roster_ui_test>")
+        set_tests_properties(fate_native_vulkan_reviewed_actor_roster_default_off PROPERTIES TIMEOUT 120 LABELS graphics RUN_SERIAL TRUE)
+    endif()
+endif()
 option(FATE_NATIVE_BUILD_GENERIC_CREATOR_INSPECTION "Build optional read-only reviewed generic rig Creator inspection" OFF)
 if(FATE_NATIVE_BUILD_GENERIC_CREATOR_INSPECTION)
     if(NOT FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)

@@ -85,7 +85,7 @@ def stage_basic_door(repo,root,original,original_recipe,doc,project,interactive=
     dump(project,variant)
     return recipe,lock,raw_recipe,raw_lock,door,variant
 
-def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False,nearest_door=False,bounded_cpu=False,bounded_viewport=False,bounded_shadow_viewport=False,bounded_tagged_cpu=False,bounded_tagged_viewport=False,bounded_player=False,bounded_player_window=False,bounded_tagged_shadow_viewport=False,bounded_editor_roster=False):
+def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False,nearest_door=False,bounded_cpu=False,bounded_viewport=False,bounded_shadow_viewport=False,bounded_tagged_cpu=False,bounded_tagged_viewport=False,bounded_player=False,bounded_player_window=False,bounded_tagged_shadow_viewport=False,bounded_editor_roster=False,bounded_editor_roster_ui=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -122,7 +122,7 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
             for i,start in (("beta",[-8,-.1,-1.4]),("alpha",[-4,-.1,1.4]))]
         doc["dependency_sha256"]={name.as_posix():digest for name,digest in collector.inputs.items() if name!=entry}
         project=root/"physical-v2.audit.json";dump(project,doc);reviewed=sha(project);baseline=inventory(root)
-        if bounded_cpu or bounded_viewport or bounded_player or bounded_editor_roster:
+        if bounded_cpu or bounded_viewport or bounded_player or bounded_editor_roster or bounded_editor_roster_ui:
             # Same private original byte closure, explicit new profile and
             # separately reviewed exact descriptor for each actual count.
             # No in-memory Project mutation or fake actors.
@@ -132,6 +132,18 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
             beta=next(e for e in doc["additional_actors"] if e["id"]=="beta")
             gamma={"id":"gamma","support_sole_material":"Fate_BaseBody_Neutral","character":character(False,[7,-.1,-1.4])}
             gamma["character"]["placement"]["goal_meters"]=[7,-.1,1.2]
+            if bounded_editor_roster_ui:
+                from native_reviewed_actor_roster_ui_fixture import run_ui
+                candidates=[]
+                for index,peers in enumerate(([],[alpha],[beta,alpha],[gamma,beta,alpha]),1):
+                    bounded["additional_actors"]=peers
+                    candidate=root/f"roster-{index}.project.json";dump(candidate,bounded)
+                    candidates.append((candidate,sha(candidate)))
+                before=inventory(root)
+                run_ui(repo,exe,candidates,root/original["recipe"],bounded["fidelity"]["default"])
+                assert inventory(root)==before and inventory(source.parent)==original_inventory
+                print("Actual roster UI external candidate and original input inventories unchanged")
+                return
             if bounded_editor_roster:
                 dump(project,old_trio)
                 run(exe,"editor-roster",project,sha(project),"Verified bounded CPU owner requires")
@@ -569,6 +581,7 @@ if __name__=="__main__":
     bounded_player_window=argv[-1:]==["--bounded-player-window"]
     bounded_player=bounded_player_window or argv[-1:]==["--bounded-player-headless"]
     bounded_editor_roster=argv[-1:]==["--bounded-editor-roster"]
-    session_only=bounded_editor_roster or bounded_player or bounded_viewport or bounded_cpu or interactive or basic_door or player_window or player_headless or argv[-1:]==["--session-only"]
+    bounded_editor_roster_ui=argv[-1:]==["--bounded-editor-roster-ui"]
+    session_only=bounded_editor_roster_ui or bounded_editor_roster or bounded_player or bounded_viewport or bounded_cpu or interactive or basic_door or player_window or player_headless or argv[-1:]==["--session-only"]
     if session_only:argv=argv[:-1]
-    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal,nearest_door=nearest_door,bounded_cpu=bounded_cpu,bounded_viewport=bounded_viewport,bounded_shadow_viewport=bounded_shadow_viewport,bounded_tagged_cpu=bounded_tagged_cpu,bounded_tagged_viewport=bounded_tagged_viewport,bounded_player=bounded_player,bounded_player_window=bounded_player_window,bounded_tagged_shadow_viewport=bounded_tagged_shadow_viewport,bounded_editor_roster=bounded_editor_roster)
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal,nearest_door=nearest_door,bounded_cpu=bounded_cpu,bounded_viewport=bounded_viewport,bounded_shadow_viewport=bounded_shadow_viewport,bounded_tagged_cpu=bounded_tagged_cpu,bounded_tagged_viewport=bounded_tagged_viewport,bounded_player=bounded_player,bounded_player_window=bounded_player_window,bounded_tagged_shadow_viewport=bounded_tagged_shadow_viewport,bounded_editor_roster=bounded_editor_roster,bounded_editor_roster_ui=bounded_editor_roster_ui)
