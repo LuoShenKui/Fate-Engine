@@ -98,6 +98,40 @@ public:
         NativeReviewedInspectionBinding::Policy,std::uint32_t completed_frame,std::string& error);
     bool PublishOwnedTrioReviewedInspectionScene(std::shared_ptr<const NativeCpuScenePresentation>,
         NativeOwnedGradeSelection,std::string_view mood,std::string& error);
+    // Explicit reviewed 1x host presentation, not full signed Fidelity.
+    // Only an actually acknowledged old front can issue an opaque ticket.
+    class OwnedTrioWindowTicket final
+    {
+    public:
+        std::uint64_t Revision()const{return revision_;}
+        std::uint32_t SourceFrame()const{return source_frame_;}
+        std::uint16_t Width()const{return width_;}
+        std::uint16_t Height()const{return height_;}
+        OwnedTrioWindowTicket(const OwnedTrioWindowTicket&)=delete;
+        OwnedTrioWindowTicket& operator=(const OwnedTrioWindowTicket&)=delete;
+    private:
+        friend class SceneRenderer;
+        OwnedTrioWindowTicket(std::uint64_t revision,std::uint32_t source_frame,std::uint16_t width,std::uint16_t height)
+            :revision_(revision),source_frame_(source_frame),width_(width),height_(height){}
+        const std::uint64_t revision_;
+        const std::uint32_t source_frame_;
+        const std::uint16_t width_,height_;
+    };
+    using OwnedTrioWindowTicketPtr=std::shared_ptr<const OwnedTrioWindowTicket>;
+    struct OwnedTrioWindowReceipt
+    {
+        std::uint64_t revision{};
+        std::uint32_t source_frame{},present_frame{};
+        std::uint16_t width{},height{};
+    };
+    // Trusted actual host initializes the linear/sRGB native swapchain
+    // using NativeWindowPresentation::LinearScene. No fallback scaling,
+    // no raw texture, and no pending candidate reaches this compositor.
+    bool EnableOwnedTrioReviewedWindowPresentation(std::string& error);
+    OwnedTrioWindowTicketPtr CommittedOwnedTrioWindowTicket()const{return owned_trio_committed_window_ticket_;}
+    std::optional<OwnedTrioWindowReceipt> SubmitOwnedTrioCommittedWindow(const OwnedTrioWindowTicketPtr&,
+        std::uint16_t width,std::uint16_t height,std::string& error);
+    std::optional<OwnedTrioWindowReceipt> LastAcknowledgedOwnedTrioWindow()const{return owned_trio_acknowledged_window_;}
     bool OwnedTrioPhysicalPoisoned() const {return owned_trio_physical_poisoned_;}
     struct OwnedTrioPeerAsset
     {
@@ -461,9 +495,10 @@ private:
     void ViewMatrices(int width, int height, bool perspective, float* view, float* projection) const;
     bool EnsureBoxMesh();
     bool SupportsRuntimeSupersampling() const;
-    struct SceneResolvePlan {bgfx::TransientVertexBuffer buffer{};std::array<float,16> projection{};std::uint16_t width{},height{};};
-    std::optional<SceneResolvePlan> PrepareSceneResolve(bgfx::TextureHandle source,std::uint16_t width,std::uint16_t height) const;
-    void QueueSceneResolve(bgfx::TextureHandle source,bgfx::FrameBufferHandle output,bgfx::ViewId output_view,const SceneResolvePlan&);
+    struct SceneFullscreenPlan {bgfx::TransientVertexBuffer buffer{};std::array<float,16> projection{};std::uint16_t width{},height{};};
+    std::optional<SceneFullscreenPlan> PrepareSceneFullscreen(std::uint16_t width,std::uint16_t height) const;
+    std::optional<SceneFullscreenPlan> PrepareSceneResolve(bgfx::TextureHandle source,std::uint16_t width,std::uint16_t height) const;
+    void QueueSceneResolve(bgfx::TextureHandle source,bgfx::FrameBufferHandle output,bgfx::ViewId output_view,const SceneFullscreenPlan&);
     bool InitializeOwnedTrioTechnicalCasterImpl(std::shared_ptr<const NativeCpuScenePresentation>,
         const NativeFidelityProfile&,std::uint32_t completed_frame,std::string& error,bool supersample);
     bool ResolveScene(bgfx::TextureHandle source,bgfx::FrameBufferHandle output,
@@ -642,6 +677,10 @@ private:
     bool owned_trio_supersample_mode_=false,owned_trio_resolve_queued_=false,owned_trio_supersample_tagged_diagnostic_=false;
     std::array<SceneViewportTarget,3> owned_trio_depth_;
     std::optional<OwnedTrioViewportReceipt> owned_trio_front_receipt_,owned_trio_pending_receipt_;
+    bool owned_trio_window_enabled_=false,owned_trio_window_queued_=false;
+    bgfx::ProgramHandle owned_trio_window_program_=BGFX_INVALID_HANDLE;
+    OwnedTrioWindowTicketPtr owned_trio_committed_window_ticket_,owned_trio_pending_window_ticket_;
+    std::optional<OwnedTrioWindowReceipt> owned_trio_pending_window_,owned_trio_acknowledged_window_;
     bool owned_trio_physical_mode_=false,owned_trio_physical_poisoned_=false;
     bool owned_trio_technical_scene_mode_=false;
     NativeOwnedFidelityGradeSource::Ptr owned_trio_technical_grade_source_;

@@ -1,6 +1,7 @@
 #pragma once
 #include "native_verified_physical_scene.h"
 #include "native_actor_cpu_scheduler.h"
+#include "player_camera.h"
 
 // Bounded reviewed doorless or explicit basic-Door CPU session. Single exclusive game thread;
 // no renderer, jump, checkpoints, editor, audio, staging or signing API.
@@ -28,6 +29,11 @@ public:
     // Validate before input mutation. Pause freezes input/debt; failed
     // consumed ticks poison the session and preserve last complete publication.
     NativeActorCpuScheduler::UpdateResult Advance(double seconds,float x,float z,bool paused,std::string& error);
+    // Read-only actual source camera + current completed physical world.
+    // Never expose a mutable PhysicsWorld, even to the native Player host.
+    PlayerCamera CreateReviewedCamera() const;
+    std::optional<CameraPlacement> PlaceReviewedCamera(const PlayerCamera&,
+        const std::shared_ptr<const NativeCpuScenePresentation>& expected) const;
     bool Poisoned() const;
     double FractionalTickDebt() const;
     std::shared_ptr<const NativeDoorTriggerWorldTable> InitialWorldTable() const;

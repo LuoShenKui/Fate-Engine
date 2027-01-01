@@ -1155,7 +1155,7 @@ if(FATE_NATIVE_SHADER_PROFILE)
     set(FATE_NATIVE_METAL_PROBE_DIR "${CMAKE_CURRENT_BINARY_DIR}/shader-probe/metal")
     include(native_shader_headers.cmake)
     set(FATE_NATIVE_GEOMETRY_HEADERS)
-    foreach(shader IN ITEMS vs_geometry fs_geometry vs_static_texture fs_static_texture vs_scene_shadow_depth fs_scene_shadow_depth vs_scene_shadow_flat fs_scene_shadow_flat vs_scene_shadow_texture fs_scene_shadow_texture vs_outline fs_outline vs_motion_smear fs_motion_smear vs_sprint_ribbon fs_sprint_ribbon vs_scene_resolve fs_scene_resolve)
+    foreach(shader IN ITEMS vs_geometry fs_geometry vs_static_texture fs_static_texture vs_scene_shadow_depth fs_scene_shadow_depth vs_scene_shadow_flat fs_scene_shadow_flat vs_scene_shadow_texture fs_scene_shadow_texture vs_outline fs_outline vs_motion_smear fs_motion_smear vs_sprint_ribbon fs_sprint_ribbon vs_scene_resolve fs_scene_resolve fs_scene_present)
         fate_native_shader_header(output "${shader}" "${FATE_NATIVE_SHADER_SOURCE_DIR}/${shader}.sc"
             "${FATE_NATIVE_SHADER_VARYING}" INCLUDE_DIRS "${FATE_SHARED_RAMP_DIR}" "${FATE_NATIVE_SHADER_SOURCE_DIR}"
             DEPENDS "${FATE_SHARED_RAMP_DIR}/FateRamp.hlsl" "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl"
@@ -2047,7 +2047,7 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
         message(FATAL_ERROR "Verified physical CPU session requires the existing Project v2 audit decoder")
     endif()
     add_library(fate_native_verified_physical_cpu_session STATIC src/native_verified_physical_cpu_session.cpp
-        src/physics_world.cpp src/world_kernel.cpp src/app_paths.cpp)
+        src/physics_world.cpp src/world_kernel.cpp src/app_paths.cpp src/player_camera.cpp)
     target_link_libraries(fate_native_verified_physical_cpu_session PUBLIC fate_native_actor_cpu_scheduler
         PRIVATE fate_native_project fate_native_navigation fate_native_character_motion fate_native_garment_contacts Jolt bimg_decode bimg bx SDL3::SDL3 picosha2)
     # Optional pure source/epoch/diagnostic grade binding, no renderer, Jolt
@@ -2056,7 +2056,7 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
     target_link_libraries(fate_native_reviewed_inspection_binding PUBLIC fate_native_project)
     # Default renderer remains independent of optional reviewed source
     # decoding and the physical CPU session/Jolt/WorldKernel.
-    target_sources(fate_native_scene_renderer PRIVATE src/scene_renderer_reviewed_inspection.cpp)
+    target_sources(fate_native_scene_renderer PRIVATE src/scene_renderer_reviewed_inspection.cpp src/scene_renderer_reviewed_window.cpp)
     target_link_libraries(fate_native_scene_renderer PRIVATE fate_native_reviewed_inspection_binding)
     add_executable(fate_native_verified_physical_cpu_session_test tests/native_verified_physical_cpu_session_test.cpp)
     target_link_libraries(fate_native_verified_physical_cpu_session_test PRIVATE fate_native_verified_physical_cpu_session fate_native_reviewed_inspection_binding)
@@ -2067,7 +2067,19 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
     add_executable(fate_native_reviewed_inspection_viewport_test tests/native_reviewed_inspection_viewport_test.cpp)
     target_link_libraries(fate_native_reviewed_inspection_viewport_test PRIVATE fate_native_scene_renderer fate_native_verified_physical_cpu_session)
     add_dependencies(fate_native_reviewed_inspection_viewport_test fate_world_kernel_build)
+    if(FATE_NATIVE_SHADER_PROFILE)
+        add_executable(fate_native_reviewed_window_present_test tests/native_reviewed_window_present_test.cpp src/native_window.cpp)
+        target_link_libraries(fate_native_reviewed_window_present_test PRIVATE fate_native_scene_renderer fate_native_verified_physical_cpu_session SDL3::SDL3)
+        add_dependencies(fate_native_reviewed_window_present_test fate_world_kernel_build)
+    endif()
     if(Python3_Interpreter_FOUND AND FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
+        if(TARGET fate_native_reviewed_window_present_test)
+            add_test(NAME fate_native_vulkan_reviewed_window_present
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_reviewed_window_present_test>"
+                    "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-door-viewport)
+            set_tests_properties(fate_native_vulkan_reviewed_window_present PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
+        endif()
         add_test(NAME fate_native_project_v2_physical_cpu_session
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_physical_cpu_session_test>"

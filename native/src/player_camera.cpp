@@ -62,6 +62,17 @@ void PlayerCamera::HandleEvent(const SDL_Event& event)
     }
 }
 
+std::array<float,2> PlayerCamera::ReviewedHorizontalInput(float strafe,float forward) const
+{
+    if(!std::isfinite(strafe)||!std::isfinite(forward)||std::abs(strafe)>1.F||std::abs(forward)>1.F)return {};
+    const auto yaw=follow_?yaw_:0.F;
+    std::array<float,2> v{strafe*std::cos(yaw)+forward*std::sin(yaw),forward*std::cos(yaw)-strafe*std::sin(yaw)};
+    const auto length=std::hypot(v[0],v[1]);
+    if(!std::isfinite(length))return {};
+    if(length>1.F){const auto scale=std::nextafter(1.F,0.F)/length;v[0]*=scale;v[1]*=scale;}
+    return v;
+}
+
 void PlayerCamera::ApplyMovement(PhysicsWorld& physics, bool jump) const
 {
     const bool* keys = SDL_GetKeyboardState(nullptr);

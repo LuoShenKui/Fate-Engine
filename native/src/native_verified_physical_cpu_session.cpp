@@ -3,6 +3,7 @@
 #include <Jolt/Core/Factory.h>
 #include <algorithm>
 #include <cmath>
+#include <cmath>
 #include <stdexcept>
 
 struct NativeVerifiedPhysicalCpuSession::Impl
@@ -111,6 +112,17 @@ bool NativeVerifiedPhysicalCpuSession::BasicDoorCollidersMatch() const
         impl_->physics.DoorCount()==table->doors.size()&&std::ranges::all_of(table->doors,[&](const auto& door){
             return impl_->physics.DoorPoseMatches({door.center,door.yaw},door.door_index);
         });
+}
+PlayerCamera NativeVerifiedPhysicalCpuSession::CreateReviewedCamera() const
+{return PlayerCamera(impl_->owner->project_->follow_camera);}
+std::optional<CameraPlacement> NativeVerifiedPhysicalCpuSession::PlaceReviewedCamera(const PlayerCamera& camera,
+    const std::shared_ptr<const NativeCpuScenePresentation>& expected) const
+{
+    if(Poisoned()||!expected||expected!=LastCompleteScene()||impl_->physics.CompletedPresentationTick()!=expected->tick)return {};
+    const auto placement=camera.Place(impl_->physics);
+    const auto finite=[](const auto& v){return std::ranges::all_of(v,[](float x){return std::isfinite(x)&&std::abs(x)<=128.F;});};
+    if(!placement.follow||placement.stereo||!finite(placement.eye)||!finite(placement.target))return {};
+    return placement;
 }
 bool NativeVerifiedPhysicalCpuSession::Poisoned() const{return impl_->scheduler.Poisoned();}
 double NativeVerifiedPhysicalCpuSession::FractionalTickDebt() const{return impl_->scheduler.FractionalTickDebt();}

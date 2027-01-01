@@ -35,6 +35,33 @@ if(TARGET fate_native_editor_workspace)
     endif()
 endif()
 
+# Explicit diagnostic host only, on the actual native Player target.
+# Does not change the V1, portable bundle, editor or packaging entry points.
+option(FATE_NATIVE_BUILD_REVIEWED_PLAYER "Enable reviewed 1x diagnostic Player window entry" OFF)
+if(FATE_NATIVE_BUILD_REVIEWED_PLAYER)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT FATE_NATIVE_SHADER_PROFILE STREQUAL "spirv")
+        message(FATAL_ERROR "Reviewed Player diagnostic requires Linux Vulkan shader configuration")
+    endif()
+    if(NOT FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION OR NOT TARGET fate_native_reviewed_inspection_binding)
+        message(FATAL_ERROR "Reviewed Player requires actual reviewed V2 physical session and inspection binding")
+    endif()
+    target_sources(fate_native_player PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/native_reviewed_player.cpp")
+    target_compile_definitions(fate_native_player PRIVATE FATE_NATIVE_REVIEWED_PLAYER)
+    target_link_libraries(fate_native_player PRIVATE fate_native_verified_physical_cpu_session fate_native_reviewed_inspection_binding)
+    if(Python3_Interpreter_FOUND AND FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
+        add_test(NAME fate_native_vulkan_reviewed_player_window
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_player>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --player-window)
+        add_test(NAME fate_native_vulkan_reviewed_interactive_player_window
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_player>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-player-window)
+        set_tests_properties(fate_native_vulkan_reviewed_player_window fate_native_vulkan_reviewed_interactive_player_window
+            PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
+    endif()
+endif()
+
 # Existing conservative target closure guard, including generator expressions.
 fate_link_target_closure(fate_native_player player_dependencies)
 foreach(forbidden fate_native_authoring fate_native_editor_workspace fate_native_motion_audition fate_native_transition_preview fate_native_editor_input

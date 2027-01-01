@@ -22,6 +22,9 @@ class PlayerCamera
 public:
     explicit PlayerCamera(std::optional<FollowCameraSettings> settings=std::nullopt);
     void HandleEvent(const SDL_Event& event);
+    // Explicit reviewed host: read-only camera-relative horizontal input,
+    // bounded to the new scheduler's unit disk. Legacy movement unchanged.
+    std::array<float,2> ReviewedHorizontalInput(float strafe,float forward) const;
     void ApplyMovement(PhysicsWorld& physics, bool jump) const;
     bool FaceInspection() const { return face_inspection_; }
     // Fixed lenses for the dedicated headless street review. The player camera

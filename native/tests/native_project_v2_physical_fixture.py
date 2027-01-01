@@ -84,7 +84,7 @@ def stage_basic_door(repo,root,original,original_recipe,doc,project,interactive=
     dump(project,variant)
     return recipe,lock,raw_recipe,raw_lock,door,variant
 
-def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False):
+def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -121,6 +121,13 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
             for i,start in (("beta",[-8,-.1,-1.4]),("alpha",[-4,-.1,1.4]))]
         doc["dependency_sha256"]={name.as_posix():digest for name,digest in collector.inputs.items() if name!=entry}
         project=root/"physical-v2.audit.json";dump(project,doc);reviewed=sha(project);baseline=inventory(root)
+        def player_args(project,expected,mode):
+            args=[str(exe),"--smoke-reviewed-play",str(project),expected,mode]
+            if mode=="interactive-basic-door":args.append("interactive-door")
+            return args
+        def player_negative(args,text):
+            result=subprocess.run(args,capture_output=True,text=True,timeout=45)
+            assert result.returncode!=0 and text in result.stdout+result.stderr,(result.returncode,result.stdout,result.stderr)
         if session_only:
             if basic_door or interactive:
                 recipe,lock,raw_recipe,raw_lock,door,variant=stage_basic_door(repo,root,original,original_recipe,doc,project,interactive)
@@ -130,9 +137,14 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
                     args=[str(exe),str(project),selected_sha]
                     if not interactive:args.extend(["--basic-door",reviewed])
                     if interactive_viewport:args.append("--interactive-door")
-                    actual=subprocess.run(args,capture_output=True,text=True,timeout=480 if interactive_viewport else 180)
+                    if player_window:
+                        args=player_args(project,selected_sha,"interactive-basic-door")
+                        player_negative(player_args(project,"0"*64,"interactive-basic-door"),"reviewed Project digest mismatch")
+                        player_negative(player_args(project,selected_sha,"doorless"),"doorless player-plus-two-routes")
+                        player_negative(args[:-1]+["absent-door"],"explicit existing signed Door ID")
+                    actual=subprocess.run(args,capture_output=True,text=True,timeout=480 if interactive_viewport or player_window else 180)
                     assert inventory(root)==selected_inventory,"basic Door session unexpectedly wrote reviewed closure"
-                    if interactive and not interactive_viewport and actual.returncode==0:
+                    if interactive and not interactive_viewport and not player_window and actual.returncode==0:
                         # Independently reviewed hazardous initial poses, not
                         # in-memory actor/Project changes. Player then peer.
                         positive_recipe=recipe.read_bytes();positive_doc=project.read_bytes()
@@ -152,13 +164,23 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
                     recipe.write_bytes(raw_recipe);lock.write_bytes(raw_lock);door.unlink();(root/"door").rmdir();dump(project,doc)
             else:
                 selected_sha=reviewed
-                actual=subprocess.run([str(exe),str(project),reviewed],capture_output=True,text=True,timeout=180)
+                if player_window:
+                    args=player_args(project,reviewed,"doorless")
+                    player_negative(player_args(project,"0"*64,"doorless"),"reviewed Project digest mismatch")
+                    player_negative(player_args(project,reviewed,"interactive-basic-door"),"requires only reviewed basic Door")
+                    player_negative([str(exe),"--view-project",str(project)],"Fate Project")
+                    actual=subprocess.run(args,capture_output=True,text=True,timeout=480)
+                else:actual=subprocess.run([str(exe),str(project),reviewed],capture_output=True,text=True,timeout=180)
             assert inventory(root)==baseline and inventory(source.parent)==original_inventory,"session unexpectedly wrote source"
             print(actual.stdout,end="");print(actual.stderr,end="",file=sys.stderr)
             assert actual.returncode==0,(actual.returncode,actual.stderr)
+            if player_window:
+                assert "ReviewedPlayer actual SDL/Vulkan window acknowledgements=" in actual.stdout
+                if interactive:assert actual.stdout.count("ReviewedPlayerDoor tick=")==6
+
             print(json.dumps({"profile":"humanoid-routed-physical","project_sha256":selected_sha,
                 "source_project_sha256":PIN,"copy_bytes":copied_bytes,"source_unchanged":True,
-                "basic_door_initial_state_only":basic_door,"interactive_basic_door":interactive,"actual_cpu_session":True,"render_admitted":False,**({"interactive_diagnostic_viewport":True} if interactive_viewport else {})},sort_keys=True))
+                "basic_door_initial_state_only":basic_door,"interactive_basic_door":interactive,"actual_cpu_session":True,"render_admitted":False,**({"interactive_diagnostic_viewport":True} if interactive_viewport else {}),**({"reviewed_player_window":True} if player_window else {})},sort_keys=True))
             return
         receipt=run(exe,"audit",project,reviewed)
         assert receipt["profile"]=="humanoid-routed-physical" and receipt["project_sha256"]==reviewed
@@ -306,8 +328,9 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
 if __name__=="__main__":
     argv=sys.argv[1:]
     basic_door=argv[-1:]==["--basic-door-session"]
+    player_window=argv[-1:] in (["--player-window"],["--interactive-player-window"])
     interactive_viewport=argv[-1:]==["--interactive-door-viewport"]
-    interactive=interactive_viewport or argv[-1:]==["--interactive-door-session"]
-    session_only=interactive or basic_door or argv[-1:]==["--session-only"]
+    interactive=interactive_viewport or argv[-1:] in (["--interactive-door-session"],["--interactive-player-window"])
+    session_only=interactive or basic_door or player_window or argv[-1:]==["--session-only"]
     if session_only:argv=argv[:-1]
-    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport)
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window)

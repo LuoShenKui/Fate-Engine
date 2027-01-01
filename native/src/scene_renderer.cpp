@@ -129,7 +129,7 @@ SceneRenderer::~SceneRenderer()
 {
     // Owned caller must advance and acknowledge any queued producer before
     // destruction. Never secretly advance the graphics frame here.
-    if(owned_trio_mode_&&owned_trio_queued_)std::terminate();
+    if(owned_trio_mode_&&(owned_trio_queued_||owned_trio_window_queued_))std::terminate();
     if (bgfx::isValid(pair_primary_depth_.Framebuffer())) bgfx::resetView(13);
     if (bgfx::isValid(pair_secondary_depth_.Framebuffer())) bgfx::resetView(14);
     if (pair_view_submitted_) bgfx::resetView(actor_pair_scene_view);
@@ -178,6 +178,7 @@ SceneRenderer::~SceneRenderer()
     if(window_raster_submitted_&&!bgfx::isValid(scene_shadow_target_.Framebuffer()))
         bgfx::setViewOrder(0,static_cast<std::uint16_t>(std::min<unsigned>(bgfx::getCaps()->limits.maxViews,fate::npr::native_view_limit)),nullptr);
     if (bgfx::isValid(scene_resolve_program_)) bgfx::destroy(scene_resolve_program_);
+    if (bgfx::isValid(owned_trio_window_program_)) bgfx::destroy(owned_trio_window_program_);
     if (bgfx::isValid(scene_resolve_sampler_)) bgfx::destroy(scene_resolve_sampler_);
     if (bgfx::isValid(scene_resolve_size_)) bgfx::destroy(scene_resolve_size_);
     if (bgfx::isValid(readback_)) bgfx::destroy(readback_);
@@ -1303,7 +1304,7 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
     // Reserve the resolve stream first. Geometry allocation checks its
     // actual remaining transient bytes (layouts/alignment included) before
     // any bgfx submissions; failure consumes only this frame's scratch.
-    std::optional<SceneResolvePlan> resolve_plan;
+    std::optional<SceneFullscreenPlan> resolve_plan;
     if(doubled){resolve_plan=PrepareSceneResolve(raster.Color(),width,height);
         if(!resolve_plan)return reject("Owned strict 2x resolve transient budget unavailable.");}
     if(!CharacterGpu::MaterializeCameraGeometry(plans,geometry))
@@ -1313,6 +1314,14 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
         auto& a=context.actors[i];a.geometry=&geometry[i];
         if(!a.actor->CanOrderEyeOverlays(a.position,a.yaw,camera_.eye,forward,a.geometry))
             return geometry_failure("Owned trio actor-local eye rank preparation failed.");
+    }
+    // Allocate a private candidate ticket before queue: acknowledgement
+    // never allocates and an aborted candidate is never exposed to the host.
+    OwnedTrioWindowTicketPtr candidate_ticket;
+    if(owned_trio_window_enabled_){
+        if(doubled||!owned_trio_reviewed_prepared_||!owned_trio_reviewed_binding_)
+            return reject("Reviewed 1x window requires exact reviewed scene candidate.");
+        candidate_ticket=OwnedTrioWindowTicketPtr(new OwnedTrioWindowTicket(owned_trio_revision_+1,owned_trio_last_frame_+1U,width,height));
     }
     // Frame producer: no bgfx::frame/readTexture, no secondary scene route.
     // Even partial queue remains owned through explicit caller acknowledgement.
@@ -1391,6 +1400,7 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
         r.technical_actor_cast_rebuilt=owned_caster_rebuilt_;r.technical_actor_cast_build_count=owned_caster_builds_;
         for(unsigned i=0;i<3;++i)r.technical_actor_cast_depth[i]=owned_caster_targets_[i].SampledDepth().idx;
     }
+    owned_trio_pending_window_ticket_=std::move(candidate_ticket);
     return owned_trio_pending_receipt_;
     }
     catch(const std::exception& ex){return geometry_failure(std::string("Owned trio preparation failed: ")+ex.what());}
@@ -1409,11 +1419,21 @@ bool SceneRenderer::AcknowledgeOwnedTrioFrame(std::uint32_t frame,bool adopt)
 {
     if(!owned_trio_mode_||frame!=owned_trio_last_frame_+1U)return false;
     if(owned_trio_queued_)ResetOwnedTrioViews();
-    if(adopt&&!owned_trio_failed_&&!owned_trio_physical_poisoned_&&owned_trio_pending_receipt_)
+    if(owned_trio_window_queued_){
+        // Window already consumed only the old committed front. Its actual
+        // completion is independent of candidate approval or failure.
+        bgfx::resetView(fate::npr::viewport_resolve);
+        if(!owned_trio_queued_)bgfx::setViewOrder(0,fate::npr::native_view_limit,nullptr);
+        owned_trio_acknowledged_window_=owned_trio_pending_window_;
+    }
+    owned_trio_pending_window_.reset();owned_trio_window_queued_=false;
+    if(adopt&&!owned_trio_failed_&&!owned_trio_physical_poisoned_&&owned_trio_pending_receipt_&&
+        (!owned_trio_window_enabled_||owned_trio_pending_window_ticket_))
     {
         owned_trio_front_=owned_trio_pending_index_;
         owned_trio_front_receipt_=owned_trio_pending_receipt_;
         owned_trio_revision_=owned_trio_front_receipt_->revision;
+        if(owned_trio_window_enabled_)owned_trio_committed_window_ticket_=owned_trio_pending_window_ticket_;
         if(owned_trio_static_shadow_pending_direction_)
             scene_shadow_cached_direction_=owned_trio_static_shadow_pending_direction_;
         for(unsigned i=0;i<3;++i)if(owned_caster_pending_[i])owned_caster_cached_[i]=owned_caster_pending_[i];
@@ -1423,7 +1443,7 @@ bool SceneRenderer::AcknowledgeOwnedTrioFrame(std::uint32_t frame,bool adopt)
     owned_trio_reviewed_prepared_.reset();
     owned_trio_static_shadow_pending_direction_.reset();owned_trio_static_shadow_rebuilt_=false;
     owned_caster_pending_={};owned_caster_rebuilt_={};
-    owned_trio_pending_raster_.reset();owned_trio_resolve_queued_=false;
+    owned_trio_pending_raster_.reset();owned_trio_resolve_queued_=false;owned_trio_pending_window_ticket_.reset();
     owned_trio_attempted_=owned_trio_queued_=owned_trio_failed_=owned_trio_batch_ready_=false;
     eye_overlay_submission_failed_=false;
     owned_trio_last_frame_=current_frame_=frame;
@@ -2416,12 +2436,17 @@ bool SceneRenderer::SubmitStereoInspectionWindow(int width,int height,const Came
     return true;
 }
 
-std::optional<SceneRenderer::SceneResolvePlan> SceneRenderer::PrepareSceneResolve(bgfx::TextureHandle source,
+std::optional<SceneRenderer::SceneFullscreenPlan> SceneRenderer::PrepareSceneResolve(bgfx::TextureHandle source,
     std::uint16_t width,std::uint16_t height) const
 {
-    if (!width || !height || !bgfx::isValid(source) || !bgfx::isValid(scene_resolve_program_) ||
-        !bgfx::isValid(scene_resolve_sampler_) || !bgfx::isValid(scene_resolve_size_) ||
-        bgfx::getRendererType()!=bgfx::RendererType::Vulkan || !bgfx::getCaps()) return std::nullopt;
+    if (!bgfx::isValid(source) || !bgfx::isValid(scene_resolve_program_) ||
+        !bgfx::isValid(scene_resolve_sampler_) || !bgfx::isValid(scene_resolve_size_)) return std::nullopt;
+    return PrepareSceneFullscreen(width,height);
+}
+std::optional<SceneRenderer::SceneFullscreenPlan> SceneRenderer::PrepareSceneFullscreen(
+    std::uint16_t width,std::uint16_t height) const
+{
+    if(!width||!height||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||!bgfx::getCaps())return std::nullopt;
     // Same top-left orthographic convention as the existing editor image.
     struct Vertex { float x,y,z,u,v; };
     const float w=width,h=height;
@@ -2433,7 +2458,7 @@ std::optional<SceneRenderer::SceneResolvePlan> SceneRenderer::PrepareSceneResolv
     layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
         .add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float).end();
     if (layout.getStride()!=sizeof(Vertex)||bgfx::getAvailTransientVertexBuffer(6,layout)<6) return std::nullopt;
-    SceneResolvePlan plan;plan.width=width;plan.height=height;
+    SceneFullscreenPlan plan;plan.width=width;plan.height=height;
     bgfx::allocTransientVertexBuffer(&plan.buffer,6,layout);
     if(!plan.buffer.data||!bgfx::isValid(plan.buffer.handle)||plan.buffer.size!=sizeof(verts))return std::nullopt;
     std::copy_n(reinterpret_cast<const std::uint8_t*>(verts),sizeof(verts),plan.buffer.data);
@@ -2441,7 +2466,7 @@ std::optional<SceneRenderer::SceneResolvePlan> SceneRenderer::PrepareSceneResolv
     return plan;
 }
 void SceneRenderer::QueueSceneResolve(bgfx::TextureHandle source,bgfx::FrameBufferHandle output,bgfx::ViewId output_view,
-    const SceneResolvePlan& plan)
+    const SceneFullscreenPlan& plan)
 {
     const auto width=plan.width,height=plan.height;
     const float w=width,h=height;

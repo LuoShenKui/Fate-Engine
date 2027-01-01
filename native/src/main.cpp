@@ -2,6 +2,9 @@
 #include "native_bundle.h"
 #include "native_bundle_receipt.h"
 #include "native_session.h"
+#ifdef FATE_NATIVE_REVIEWED_PLAYER
+#include "native_reviewed_player.h"
+#endif
 #ifndef FATE_NATIVE_PLAYER
 #include "look_capture.h"
 #endif
@@ -30,6 +33,17 @@ int Run(int argc, char** argv, Receipt* receipt)
 {
     std::string_view mode = argc > 1 ? argv[1] : "";
 #ifdef FATE_NATIVE_PLAYER
+#ifdef FATE_NATIVE_REVIEWED_PLAYER
+    if(mode=="--reviewed-play"||mode=="--smoke-reviewed-play")
+    {
+        if(!receipt&&((argc==5&&std::string_view(argv[4])=="doorless")||
+                      (argc==6&&std::string_view(argv[4])=="interactive-basic-door")))
+            return RunReviewedNativePlayer(argv[2],argv[3],argc==6,argc==6?argv[5]:"",
+                mode=="--smoke-reviewed-play");
+        std::cerr<<"Reviewed Player requires PROJECT REVIEWED_SHA doorless | interactive-basic-door DOOR_ID.\n";
+        return EXIT_FAILURE;
+    }
+#endif
     // The shipped entry supports signed Projects and portable bundles only.
     // No editor, asset look capture, arbitrary GLB or authoring CLI path.
     const bool bundle_mode=argc==2&&(mode=="--check-bundle"||mode=="--smoke-bundle"||mode=="--smoke-bundle-headless");
