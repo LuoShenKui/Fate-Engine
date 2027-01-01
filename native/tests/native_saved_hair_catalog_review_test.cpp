@@ -1,4 +1,5 @@
 #include "native_edit_session.h"
+#include "editor_saved_project_fork.h"
 #include "native_project_files.h"
 #include <algorithm>
 #include <filesystem>
@@ -52,8 +53,22 @@ int main(int argc,char** argv)
             Need(argc==5,"Expected reviewed fork destination and exact prior review token.");
             const auto dest=fs::absolute(fs::u8path(argv[3]));
             const auto pending=fs::path(dest).concat(".fate-fork-pending");
-            const auto reviewed=edit->ReviewSavedHairCatalogClosure(error,argv[4]);
-            Need(bool(reviewed),"Actual exact prior catalog review required: "+error);
+            // The same action helper as the File modal; no inferred catalog
+            // inclusion or replacement of the active editor.
+            Need(!ReviewSavedHairCatalogForFork(*edit,false,false,error)&&error.find("Explicitly select")!=std::string::npos,
+                 "Hair review without explicit inclusion did not refuse.");
+            Need(!ReviewSavedHairCatalogForFork(*edit,true,true,error)&&error.find("active editor operation")!=std::string::npos,
+                 "Busy editor hair review did not refuse.");
+            const auto reviewed=ReviewSavedHairCatalogForFork(*edit,true,false,error);
+            Need(reviewed&&reviewed->review_sha256==argv[4],"Actual exact prior catalog review required: "+error);
+            Need(!PrepareSavedProjectFork(*edit,dest,true,false,error)&&error.find("editor-only asset catalog")!=std::string::npos&&
+                 !fs::exists(dest)&&!fs::exists(pending),"Default editor bound-only action included a hair catalog.");
+            Need(!PrepareSavedProjectForkWithReviewedHairCatalog(*edit,dest,false,true,false,&*reviewed,error)&&
+                 error.find("Explicitly select")!=std::string::npos&&!fs::exists(dest),"Unselected optional hair scope was inferred.");
+            Need(!PrepareSavedProjectForkWithReviewedHairCatalog(*edit,dest,true,false,false,&*reviewed,error)&&
+                 error.find("acknowledge")!=std::string::npos&&!fs::exists(dest),"Optional hair acknowledgement was bypassed.");
+            Need(!PrepareSavedProjectForkWithReviewedHairCatalog(*edit,dest,true,true,false,nullptr,error)&&
+                 error.find("Review the actual complete")!=std::string::npos&&!fs::exists(dest),"Missing typed catalog review was bypassed.");
             const auto controls=edit->CharacterIdentityControls(error);
             Need(bool(controls),"Actual source identity required.");
             const auto refuse=[&](const NativeEditSession::SavedHairCatalogReview& r,std::string_view reason){
@@ -63,7 +78,11 @@ int main(int argc,char** argv)
                      !fs::exists(dest)&&!fs::exists(pending),"Incorrect reviewed fork refusal: "+error);
             };
             auto altered=*reviewed;altered.review_sha256=std::string(64,'0');
-            refuse(altered,"Hair catalog review closure changed");
+            Need(!PrepareSavedProjectForkWithReviewedHairCatalog(*edit,dest,true,true,false,&altered,error)&&
+                 error.find("Hair catalog review closure changed")!=std::string::npos&&
+                 !fs::exists(dest)&&!fs::exists(pending),"Editor optional hair fork accepted stale review token.");
+            // Keep the remaining direct API negatives and test typed action
+            // through the same real source-hidden success path below.
             altered=*reviewed;altered.dependencies.pop_back();
             refuse(altered,"Complete typed reviewed hair catalog closure differs");
             fs::create_directory(dest);Write(dest/"sentinel","keep");
@@ -92,7 +111,7 @@ int main(int argc,char** argv)
                 const auto f=inactive/"character.asset.json";Restore restore{f,ReadNativeSourceFile(f)};
                 Write(f,restore.bytes+"\n ");refuse(*reviewed,"Hair catalog review closure changed");
             }
-            const auto fork=edit->ForkSavedProjectRevisionWithReviewedHairCatalog(dest,*reviewed,error);
+            const auto fork=PrepareSavedProjectForkWithReviewedHairCatalog(*edit,dest,true,true,false,&*reviewed,error);
             Need(fork&&fork->ProjectFile()==dest/path.filename()&&!fork->IsDirty()&&
                  fork->CharacterIdentityControls(error)==controls&&
                  fork->Project().character_runtime_sha256==edit->Project().character_runtime_sha256&&

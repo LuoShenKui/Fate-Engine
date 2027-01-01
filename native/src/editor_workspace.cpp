@@ -2096,13 +2096,14 @@ bool EditorWorkspace::DrawSavedProjectFork(bool show_button,bool requested)
     };
     if(available&&(pressed||requested)){
         fork_project_directory_.fill(0);fork_project_error_.clear();fork_project_created_.clear();
-        fork_project_acknowledged_=false;fork_project_browser_={};fork_project_browse_selection_.clear();
+        fork_project_acknowledged_=false;fork_project_include_hair_=false;fork_project_hair_review_.reset();
+        fork_project_browser_={};fork_project_browse_selection_.clear();
         fill(suggested(edit_.ProjectFolder().parent_path()));
         ImGui::OpenPopup("Fork Saved Project Revision");
     }
     if(!ImGui::BeginPopupModal("Fork Saved Project Revision",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return false;
     ImGui::TextWrapped("Create an independent editable copy of the saved bound Project revision in a new sibling folder. Save and reopen the source before forking. The original project stays open.");
-    ImGui::TextWrapped("Only dependencies actually consumed by the native editor are copied. Unbound assets, editor-only catalogs, local drafts, selections and Undo history are not copied. This is not a whole-folder backup or a standalone game export.");
+    ImGui::TextWrapped("By default only the saved bound dependencies are considered; an editor catalog requires separate explicit inclusion and review. Unbound assets, local drafts, selections and Undo history are not copied. This is not a whole-folder backup or a standalone game export.");
     if(!fork_project_created_.empty()){
         ImGui::Separator();
         ImGui::TextWrapped("Verified editable fork created. Original workspace and local drafts remain open. After resolving any drafts, use File > Open Project with this exact Project descriptor path.");
@@ -2123,22 +2124,59 @@ bool EditorWorkspace::DrawSavedProjectFork(bool show_button,bool requested)
         if(ImGui::Button("Use browsed parent"))fill(suggested(fork_project_browser_.directory));
         ImGui::EndDisabled();
     }
-    ImGui::Checkbox("I understand only saved bound assets are copied; current local drafts stay in the original.",
+    ImGui::BeginDisabled(!available);
+    if(ImGui::Checkbox("Include reviewed hair catalog##ForkHairCatalog",&fork_project_include_hair_)){
+        // Explicit scope change revokes any prior review and acknowledgement.
+        fork_project_hair_review_.reset();fork_project_acknowledged_=false;fork_project_error_.clear();
+    }
+    ImGui::EndDisabled();
+    if(fork_project_include_hair_){
+        ImGui::TextWrapped("Optional: include the saved original direct hair catalog and every actual reviewed member dependency, including inactive variants. Other editor catalogs and unbound assets are excluded; unsupported catalog combinations are refused. Review does not change this Project, select hair or sign assets.");
+        ImGui::BeginDisabled(!available);
+        if(ImGui::Button("Review complete hair catalog")){
+            fork_project_acknowledged_=false;fork_project_hair_review_.reset();
+            try {
+                fork_project_hair_review_=ReviewSavedHairCatalogForFork(edit_,fork_project_include_hair_,
+                    SavedProjectForkBusy(),fork_project_error_);
+            }catch(const std::exception& e){fork_project_error_=e.what();}
+        }
+        ImGui::EndDisabled();
+        if(fork_project_hair_review_){
+            const auto& r=*fork_project_hair_review_;
+            ImGui::Text("Verified hair members: %zu; complete bound + catalog files: %zu",r.members.size(),r.dependencies.size());
+            ImGui::TextWrapped("Exact review: %s",r.review_sha256.c_str());
+            ImGui::TextWrapped("Creation will independently rederive this exact complete review. Changes require a new explicit review.");
+        }else ImGui::TextWrapped("Review required before creation with this optional catalog.");
+    }else ImGui::TextWrapped("Bound-only scope: no editor-only catalog or unbound asset library is copied.");
+    ImGui::Checkbox(fork_project_include_hair_?
+        "I understand saved bound assets and this exact reviewed hair catalog are copied; local drafts stay in the original.##ForkScopeAcknowledgement":
+        "I understand only saved bound assets are copied; current local drafts stay in the original.##ForkScopeAcknowledgement",
         &fork_project_acknowledged_);
     if(!blocked.empty())ImGui::TextWrapped("%s",blocked.c_str());
-    ImGui::BeginDisabled(!available||!fork_project_acknowledged_||!fork_project_directory_[0]);
+    ImGui::BeginDisabled(!available||!fork_project_acknowledged_||!fork_project_directory_[0]||
+                         (fork_project_include_hair_&&!fork_project_hair_review_));
     if(ImGui::Button("Create verified fork")){
         try {
-            auto next=PrepareSavedProjectFork(edit_,std::filesystem::u8path(fork_project_directory_.data()),
-                fork_project_acknowledged_,SavedProjectForkBusy(),fork_project_error_);
+            const auto destination=std::filesystem::u8path(fork_project_directory_.data());
+            auto next=fork_project_include_hair_?
+                PrepareSavedProjectForkWithReviewedHairCatalog(edit_,destination,true,fork_project_acknowledged_,
+                    SavedProjectForkBusy(),fork_project_hair_review_?&*fork_project_hair_review_:nullptr,fork_project_error_):
+                PrepareSavedProjectFork(edit_,destination,fork_project_acknowledged_,SavedProjectForkBusy(),fork_project_error_);
             if(next){
                 const auto bytes=next->ProjectFile().u8string();
                 fork_project_created_=std::string(bytes.begin(),bytes.end());
                 fork_project_error_.clear();
                 // Destroy the independently verified, unopened destination
                 // session. Opening it in the editor is a later explicit choice.
+            }else if(fork_project_include_hair_){
+                // Any refusal (including a retained published partial outcome)
+                // requires explicit re-review before another attempt.
+                fork_project_hair_review_.reset();fork_project_acknowledged_=false;
             }
-        }catch(const std::exception& e){fork_project_error_=e.what();}
+        }catch(const std::exception& e){
+            fork_project_error_=e.what();
+            if(fork_project_include_hair_){fork_project_hair_review_.reset();fork_project_acknowledged_=false;}
+        }
     }
     ImGui::EndDisabled();
     ImGui::SameLine();if(ImGui::Button("Cancel"))ImGui::CloseCurrentPopup();

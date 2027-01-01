@@ -26,3 +26,35 @@ inline std::optional<NativeEditSession> PrepareSavedProjectFork(const NativeEdit
     }
     return source.ForkSavedProjectRevision(destination,error);
 }
+
+
+// Optional direct catalog path, never inferred from a descriptor or used
+// as fallback for the default bound-only action.
+inline std::optional<NativeEditSession::SavedHairCatalogReview> ReviewSavedHairCatalogForFork(
+    const NativeEditSession& source,bool include_explicitly,bool busy,std::string& error)
+{
+    error=SavedProjectForkBlockReason(source,busy);
+    if(!error.empty())return std::nullopt;
+    if(!include_explicitly){
+        error="Explicitly select Include reviewed hair catalog before reviewing.";
+        return std::nullopt;
+    }
+    return source.ReviewSavedHairCatalogClosure(error);
+}
+inline std::optional<NativeEditSession> PrepareSavedProjectForkWithReviewedHairCatalog(
+    const NativeEditSession& source,const std::filesystem::path& destination,
+    bool include_explicitly,bool acknowledged_saved_only,bool busy,
+    const NativeEditSession::SavedHairCatalogReview* reviewed,std::string& error)
+{
+    error=SavedProjectForkBlockReason(source,busy);
+    if(!error.empty())return std::nullopt;
+    if(!include_explicitly||!acknowledged_saved_only){
+        error="Explicitly select and acknowledge the reviewed hair catalog fork scope.";
+        return std::nullopt;
+    }
+    if(!reviewed){
+        error="Review the actual complete hair catalog closure before creating this fork.";
+        return std::nullopt;
+    }
+    return source.ForkSavedProjectRevisionWithReviewedHairCatalog(destination,*reviewed,error);
+}

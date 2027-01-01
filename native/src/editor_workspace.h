@@ -256,6 +256,8 @@ private:
     std::array<char,4096> fork_project_directory_{};
     std::string fork_project_error_,fork_project_created_;
     bool fork_project_acknowledged_=false;
+    bool fork_project_include_hair_=false;
+    std::optional<NativeEditSession::SavedHairCatalogReview> fork_project_hair_review_;
     std::array<char,1024> environment_manifest_{};
     std::vector<std::string> environment_choices_;
     std::array<char,1024> new_project_directory_{};

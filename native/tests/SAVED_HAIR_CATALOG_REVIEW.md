@@ -112,3 +112,34 @@ content-addressed identity profiles change; the original private source
 inventory and all unchanged fork closure bytes remain exact.
 These are source-level tests pending the next actual native build.
 No production/visual acceptance or GUI wiring is claimed.
+
+## Optional File-modal action (create-only, source wiring)
+
+The existing File > Fork Saved Project Revision... modal now offers a
+separate **Include reviewed hair catalog** checkbox, disabled/off by
+default for every new modal invocation. The normal bound-only helper and
+its refusal behavior remain unchanged. Selecting or deselecting the
+optional scope clears any previous review and acknowledgement. The user
+must explicitly run the read-only full catalog review. Only after a typed
+verified receipt is returned does the modal show actual member count,
+complete bound-plus-catalog dependency count and exact review digest, and
+permit the optional create action with an explicit saved-only scope
+acknowledgement. Creation passes that exact typed receipt to the actual
+reviewed fork API, which independently rederives the token and complete
+closure. A refusal, including a retained destination after final validation
+failure, is not success and requires a new explicit review before retry.
+Unsupported other catalogs are refused rather than silently omitted.
+
+The action is intentionally create-only: the active original workspace,
+all local drafts and Undo/selection state stay intact on success and
+failure. Only a verified independent Project descriptor path is reported;
+the user separately chooses Open Project. No automatic catalog inclusion,
+hair selection, source mutation or signing occurs.
+
+The existing real owner-private headless fixture now also calls the exact
+CPU action helpers for the default bound-only refusal, explicit include
+and acknowledgement, missing typed review, busy review, stale review
+token and successful typed optional fork, followed by the same source-hidden
+real catalog selections and Save/Reopen. Existing direct API negative
+cases remain. This GUI/action patch is **source-only** until actual
+compile and execution; no native display or GUI acceptance is claimed.
