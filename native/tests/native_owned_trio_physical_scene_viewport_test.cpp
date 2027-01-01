@@ -94,7 +94,7 @@ struct CpuFixture
 {
     NativeProject project;NavigationMesh mesh;PhysicsWorld physics;NativeActorMotionRegistry motion;
     NativeActorSimulationRegistry sim;NativeActorCpuFrameCoordinator coordinator;NativeActorCpuScheduler scheduler;
-    CpuFixture(const NativeProject& source,const NativeProject& bricks,bool locked,float beta_z=-1.4F,const CastVisibilityLayout* layout=nullptr):
+    CpuFixture(const NativeProject& source,const NativeProject& bricks,bool locked,float beta_z=-1.4F,const CastVisibilityLayout* layout=nullptr,const SceneGeometry* receiver_fixture=nullptr):
         project(source),sim(physics),coordinator(project,physics,motion,sim),scheduler(project,physics,coordinator,true)
     {
         Need(project.character&&project.bricks.empty()&&project.additional_actors.empty()&&bricks.bricks.size()==3&&
@@ -102,6 +102,12 @@ struct CpuFixture
             "real signed original actor/environment and independent signed Brick configuration");
         // Same explicit technical composition as actual CPU scheduler test.
         // Preserve all source scene geometry and static placements; no signed V2 claim.
+        if(receiver_fixture){
+            // New explicitly unsigned technical geometry, before Jolt, Recast,
+            // and immutable technical owner creation. No verified owner issued.
+            project.geometry=*receiver_fixture;
+            project.static_instances.clear();project.static_triangle_starts.clear();project.static_box_fits.clear();
+        }
         project.bricks=bricks.bricks;project.player_spawn=bricks.player_spawn;
         if(layout&&layout->primary)project.player_spawn=*layout->primary;
         (*project.player_spawn)[1]=-.10F;
@@ -1167,6 +1173,197 @@ void VerifyCastMorphReject(const NativeProject& source,const NativeProject& bric
         error.find("camera-dependent caster geometry")!=std::string::npos&&!renderer.CommittedOwnedTrioViewport(),
         "actual genuine coordinator snapshot with authored caster morph refused before submission");
 }
+// Controlled opaque receiver experiment, deliberately not original street or
+// signed Fidelity. The real actors/cloth and authoritative Door/Trigger setup
+// are unchanged; the technical scheduler seals this new geometry before use.
+constexpr StaticCollisionBox receiver_floor{{0.F,-.25F,0.F},{12.F,.1F,9.F}};
+constexpr StaticCollisionBox receiver_blocker{{6.F,3.2F,2.2F},{.9F,.15F,.85F}};
+constexpr StaticCollisionBox receiver_anchor{{-11.F,1.6F,-8.F},{.2F,1.75F,.2F}};
+constexpr V receiver_light{.5F,.75F,.5F};
+const CameraPlacement receiver_camera{{10.F,2.5F,12.F},{-1.F,.8F,0.F},true};
+std::size_t AppendReceiverBox(SceneGeometry& g,const StaticCollisionBox& box,V color)
+{
+    const auto b=BuildStaticCollisionBoxGeometry(box,{0,0,0},0.F,1.F);
+    const auto start=g.triangles.size();
+    Need(b&&AppendTranslatedStaticGeometry(g,*b,{0,0,0}),"actual controlled opaque box geometry");
+    g.color_ranges.push_back({start,g.triangles.size(),color,1.F,false});
+    return start;
+}
+bool ReceiverRayBox(V from,V direction,const StaticCollisionBox& box,float max_t)
+{
+    float lo=.001F,hi=max_t;
+    for(unsigned i=0;i<3;++i){
+        const float a=box.center[i]-box.half_extents[i],b=box.center[i]+box.half_extents[i];
+        if(std::abs(direction[i])<1.e-6F){if(from[i]<a||from[i]>b)return false;continue;}
+        float x=(a-from[i])/direction[i],y=(b-from[i])/direction[i];
+        if(x>y)std::swap(x,y);lo=std::max(lo,x);hi=std::min(hi,y);
+        if(lo>hi)return false;
+    }
+    return true;
+}
+V ReceiverDifference(V a,V b){for(unsigned i=0;i<3;++i)a[i]-=b[i];return a;}
+float ReceiverDot(V a,V b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+V ReceiverUnit(V a){const float n=std::sqrt(ReceiverDot(a,a));Need(n>0,"nonzero analytic direction");for(float& x:a)x/=n;return a;}
+void ReceiverPreflight(const Snapshot& scene)
+{
+    // Sample only the lit broad side, away from edges, of the real current
+    // canonical Door. Analytic ray hits are a fixture precondition, not the
+    // pixel proof; actual independent raster below must still pass.
+    const auto& d=scene->world->doors[1];const V forward=ReceiverUnit(ReceiverDifference(receiver_camera.target,receiver_camera.eye));
+    const V right=ReceiverUnit({forward[2],0,-forward[0]});
+    const V up{forward[1]*right[2],forward[2]*right[0]-forward[0]*right[2],-forward[1]*right[0]};
+    const float t=std::tan(55.F*3.14159265358979323846F/360.F);
+    unsigned clear=0,lit=0,blocked=0;
+    for(float a:{-.6F,-.3F,0.F,.3F,.6F})for(float b:{-.6F,-.3F,0.F,.3F,.6F}){
+        V p=d.center;
+        p[1]+=b;if(d.open){p[0]+=door_half_size[2]+.002F;p[2]+=a;}
+        else{p[0]+=a;p[2]+=door_half_size[2]+.002F;}
+        const V eye_delta=ReceiverDifference(receiver_camera.eye,p);
+        const auto v=ReceiverDifference(p,receiver_camera.eye);
+        const float depth=ReceiverDot(v,forward);
+        if(depth<=0||std::abs(ReceiverDot(v,right))>=depth*t*float(W)/H||std::abs(ReceiverDot(v,up))>=depth*t||
+            (d.open?eye_delta[0]:eye_delta[2])<=0)continue;
+        if(ReceiverRayBox(p,eye_delta,receiver_floor,1.F)||ReceiverRayBox(p,eye_delta,receiver_blocker,1.F)||
+            ReceiverRayBox(p,eye_delta,receiver_anchor,1.F))continue;
+        ++clear;
+        if(ReceiverRayBox(p,receiver_light,receiver_blocker,100.F))++blocked;else ++lit;
+    }
+    std::cout<<"ControlledReceiver analytic tick="<<scene->tick<<" open="<<d.open<<" visible="<<clear
+        <<" blocker="<<blocked<<" unblocked="<<lit<<'\n';
+    Need(clear>=16&&blocked>=4&&lit>=1,"analytic visible broad Door with both blocked and directly lit samples");
+}
+void VerifyControlledDoorReceiver(const NativeProject& source,const NativeProject& bricks)
+{
+    SceneGeometry geometry;
+    AppendReceiverBox(geometry,receiver_floor,{.55F,.55F,.55F});
+    const auto blocker=AppendReceiverBox(geometry,receiver_blocker,{.34F,.42F,.5F});
+    const auto blocker_end=geometry.triangles.size();
+    AppendReceiverBox(geometry,receiver_anchor,{.34F,.42F,.5F});
+    auto p=*source.SelectedFidelity();
+    // Real original character material/ramp, with deliberately authored
+    // independent experiment lighting (not the original signed Classic).
+    p.id="controlled-door-receiver";p.label="Unsigned controlled static receiver";
+    p.signed_preset_sha256.clear();p.signed_ramp_sha256.clear();p.runtime_supersample=false;p.viewport_samples=1;
+    p.actor_key_light=p.IndependentActorKeyLight();p.scene_key_light_override=receiver_light;
+    p.scene_shadows=NativeSceneShadowStyle{.8F,1.F,{.45F,.52F,.60F},false};p.scene_shadow_override.reset();
+    p.outlines=false;p.scene_moods.clear();p.actor_moods.clear();
+    // Wood and Stone must have identical authored ramp; independent baked
+    // Door geometry then has no semantic/material approximation.
+    const auto& wood=p.ramp.ForMaterial("Wood");const auto& stone=p.ramp.ForMaterial("Stone");
+    Need(wood.colors==stone.colors&&wood.stops==stone.stops&&wood.count==stone.count&&wood.antialias==stone.antialias,
+        "actual identical resolved Wood/Stone ramps, preserve all original overrides");
+    CpuFixture cpu(source,bricks,false,-1.4F,nullptr,&geometry);
+    auto opened=cpu.Step(1);auto closed=cpu.Step(37);
+    Need(opened->world->doors.size()==2&&closed->world->doors.size()==2&&opened->world->doors[1].open&&
+        !closed->world->doors[1].open&&opened->technical_owner==closed->technical_owner&&
+        !opened->verified_owner&&!closed->verified_owner,"actual same technical owner and real open/closed Jolt Door");
+    CheckFrozenGeometry(geometry,*opened->technical_owner->geometry);
+    ReceiverPreflight(opened);ReceiverPreflight(closed);
+    const std::array<Snapshot,2> scenes{opened,closed};
+    struct Frame {Image pixels;std::optional<std::array<float,6>> bounds;};
+    const auto capture=[&](bool dynamic){
+        SceneRenderer renderer;Harness h{renderer,bgfx::frame()};std::string error;
+        Need(renderer.InitializeOwnedTrioTechnicalStaticShadowViewport(opened,p,h.frame,error),"actual unsigned static-only renderer");
+        if(dynamic)Need(renderer.EnableOwnedDynamicWorldShadows(error),"actual explicit dynamic shadow opt-in");
+        renderer.SetCamera(receiver_camera);
+        std::array<Frame,2> frames;
+        for(unsigned i=0;i<2;++i){
+            Need(renderer.PublishOwnedTrioTechnicalGradedScene(scenes[i],NativeOwnedGradeSelection::Base,{},error),"actual technical grade and sealed pose");
+            const auto r=renderer.SubmitOwnedTrioViewport(W,H,error);
+            Need(r&&r->technical_scene==scenes[i]&&r->physical&&r->physical->source==scenes[i]->actors&&
+                r->technical_static_shadow_active&&!r->technical_actor_cast_active&&!r->technical_supersample_active&&
+                r->dynamic_world_shadow_active==dynamic&&r->technical_static_shadow_rebuilt==(dynamic||i==0)&&
+                r->technical_static_shadow_build_count==(dynamic?i+1:1),"actual world pose cache and physical receipt");
+            for(const auto& c:r->physical->garment)Need(c.final_positions&&!c.solver.remaining_pairs&&!c.measured_signed_pairs&&!c.measured_full_body_pairs,"actual final garment contact");
+            for(const auto& pair:r->physical->peer_body)Need(pair.body_triangles&&!pair.pairs,"actual peer body");
+            frames[i]={h.Copy(r->color,true),r->dynamic_world_shadow_fit};
+        }
+        return frames;
+    };
+    const auto old=capture(false),actual=capture(true);
+    // Each legacy capture uses separately allocated real static geometry,
+    // canonical Door raster or baked independent world triangles, same
+    // camera and actual scene-light profile. No renderer-owned handles.
+    const auto legacy=[&](const Snapshot& scene,const SceneGeometry& g,bool doors,bool shadow){
+        SceneViewportTarget target;SceneRenderer r;auto profile=p;
+        if(!shadow)profile.scene_shadows.reset();
+        Need(r.Initialize(g,false),"actual independent receiver world");
+        if(doors)for(const auto& d:scene->world->doors)Need(r.SetDoorPose({d.center,d.yaw},d.door_index),"actual legacy Door state");
+        r.SetCamera(receiver_camera);r.ApplyFidelity(profile);
+        const auto color=r.SubmitViewport(target,W,H,false,nullptr,false);
+        Need(bgfx::isValid(color)&&target.Width()==W&&target.Height()==H&&r.SceneShadowsActive()==shadow&&!r.ActorShadowActive(),"actual independent single sample world");
+        auto read=bgfx::createTexture2D(W,H,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+        Need(bgfx::isValid(read),"actual independent copy target");
+        bgfx::blit(fate::npr::viewport_resolve,{.handle=read},{.handle=color});auto f=bgfx::frame();
+        Image image(std::size_t(W)*H);const auto ready=bgfx::read({.handle=read},image.data());
+        Need(ready!=UINT32_MAX,"actual independent readback");
+        do{f=bgfx::frame();}while(!fate::npr::TrioReadbackFrameReached(f,ready));
+        bgfx::destroy(read);bgfx::resetView(fate::npr::viewport_resolve);
+        auto fit=r.InspectLegacyShadowFit();
+        Need(!shadow||(fit&&fit->static_map.build_count==1),"actual independent completed shadow fit");
+        return std::pair{std::move(image),fit};
+    };
+    const auto digest=[](const Image& im){
+        std::uint64_t h=14695981039346656037ULL;
+        for(const auto& pixel:im)for(auto c:pixel){h^=c;h*=1099511628211ULL;}
+        return h;
+    };
+    for(unsigned i=0;i<2;++i){
+        const auto& scene=scenes[i];auto baked=geometry;
+        for(const auto& d:scene->world->doors){
+            const auto box=BuildStaticCollisionBoxGeometry({{0,0,0},door_half_size},d.center,d.open?90.F:0.F,1.F);
+            const auto first=baked.triangles.size();Need(box&&AppendTranslatedStaticGeometry(baked,*box,{0,0,0}),"independent baked canonical Door");
+            baked.color_ranges.push_back({first,baked.triangles.size(),{.875F,.5F,.125F},1.F,false});
+        }
+        auto no_blocker=baked;no_blocker.no_scene_shadow.push_back({blocker,blocker_end});
+        const auto [old_world,old_fit]=legacy(scene,geometry,true,true);
+        const auto [old_bare,old_bare_fit]=legacy(scene,geometry,true,false);
+        const auto [bare,bare_fit]=legacy(scene,geometry,false,false);
+        const auto [baked_cast,baked_fit]=legacy(scene,baked,false,true);
+        const auto [baked_bare,baked_bare_fit]=legacy(scene,baked,false,false);
+        const auto [without_blocker,without_fit]=legacy(scene,no_blocker,false,true);
+        Need(actual[i].bounds&&old_fit&&baked_fit&&without_fit&&old_fit->static_bounds==*actual[i].bounds&&
+            *old_fit==*baked_fit&&*baked_fit==*without_fit,"actual exact static fit and same-fit blocker-only intervention");
+        const auto n=bare.size();std::vector<bool> door(n),surface(n),actor(n);
+        for(std::size_t k=0;k<n;++k){door[k]=old_bare[k]!=bare[k];surface[k]=baked_bare[k]!=bare[k];actor[k]=old[i].pixels[k]!=old_world[k];}
+        const auto near=[](Pixel a,Pixel b){for(unsigned c=0;c<4;++c)if(std::abs(int(a[c])-int(b[c]))>1)return false;return true;};
+        unsigned core=0,baseline=0,expected=0,match=0,unexpected=0,bright=0,blocker_positive=0,blocker_match=0,
+            outside=0,world_changed=0,world_bad=0,actor_core=0,actor_bad=0,alpha_bad=0;
+        for(unsigned y=2;y<H-2;++y)for(unsigned x=2;x<W-2;++x){
+            const auto k=std::size_t(y)*W+x;bool near_door=false,near_actor=false,inner=true,actor_inner=true;
+            for(int dy=-2;dy<=2;++dy)for(int dx=-2;dx<=2;++dx){
+                const auto q=std::size_t(int(y)+dy)*W+std::size_t(int(x)+dx);
+                near_door|=door[q];near_actor|=actor[q];inner&=door[q]&&surface[q];actor_inner&=actor[q];
+            }
+            const auto a=actual[i].pixels[k],o=old[i].pixels[k];
+            if(!near_door&&!near_actor){++outside;world_changed+=baked_cast[k]!=old_world[k];world_bad+=a!=baked_cast[k];}
+            if(actor_inner&&!near_door){++actor_core;actor_bad+=a!=o;}
+            if(inner&&!near_actor){
+                ++core;baseline+=!near(o,baked_bare[k]);const bool e=baked_cast[k]!=baked_bare[k],obs=a!=o;
+                expected+=e;match+=e&&obs&&near(a,baked_cast[k]);unexpected+=!e&&obs;
+                bool darker=false,brighter=false;
+                for(unsigned c=0;c<3;++c){darker|=baked_cast[k][c]<without_blocker[k][c];brighter|=baked_cast[k][c]>without_blocker[k][c];}
+                const bool causal=e&&darker&&!brighter;
+                blocker_positive+=causal;blocker_match+=causal&&obs&&near(a,baked_cast[k]);
+                for(unsigned c=0;c<3;++c)if(a[c]>o[c]){++bright;break;}
+            }
+        }
+        for(std::size_t k=0;k<n;++k)alpha_bad+=actual[i].pixels[k][3]!=old[i].pixels[k][3];
+        std::cout<<"ControlledReceiver actual tick="<<scene->tick<<" open="<<scene->world->doors[1].open
+            <<" core="<<core<<" baseline_bad="<<baseline<<" expected="<<expected<<" matched="<<match
+            <<" blocker_expected="<<blocker_positive<<" blocker_matched="<<blocker_match<<" unexpected="<<unexpected<<" brightened="<<bright
+            <<" world_outside="<<outside<<" world_cast="<<world_changed<<" world_bad="<<world_bad
+            <<" actor_core="<<actor_core<<" actor_bad="<<actor_bad<<" alpha_bad="<<alpha_bad<<'\n';
+        std::cout<<"ControlledReceiver actual raw rgba8 FNV64 tick="<<scene->tick<<" old="<<digest(old[i].pixels)
+            <<" actual="<<digest(actual[i].pixels)<<" baked="<<digest(baked_cast)<<" baked_bare="<<digest(baked_bare)
+            <<" blocker_cast_off="<<digest(without_blocker)<<'\n';
+        Need(core>=16&&baseline==0&&expected>=16&&match*100>=expected*99&&blocker_positive>=16&&
+            blocker_match*100>=blocker_positive*99&&!unexpected&&!bright,"actual independently enumerated opaque blocker Door receiving >=16/99%");
+        Need(outside>100&&world_changed>=16&&!world_bad&&actor_core>=16&&!actor_bad&&!alpha_bad,
+            "actual world caster and unchanged actor/alpha independent gates");
+    }
+    std::cout<<"Controlled unsigned 1x physical Door shadow receiving experiment only; original signed street failures retained\n";
+}
 // Optional evidence only, after every original acceptance gate passed.
 void CaptureAccepted(const std::filesystem::path& folder,const std::array<Captured,2>& open)
 {
@@ -1205,6 +1402,7 @@ int main(int argc,char** argv)
         Need(bgfx::getRendererType()==init.type,"actual Vulkan");
         if(grade_capture){const std::filesystem::path destination(argv[5]);VerifyGrade(*source,*bricks,&destination);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--grade"){VerifyGrade(*source,*bricks);ok=true;}
+        else if(argc==4&&std::string_view(argv[3])=="--controlled-door-receiver"){VerifyControlledDoorReceiver(*source,*bricks);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--static-shadow"){VerifyGrade(*source,*bricks,nullptr,true);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--actor-cast"){VerifyCast(*source,*bricks);VerifyCastMorphReject(*source,*bricks);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--actor-cast-visibility"){VerifyCastVisibilityDiagnostic(*source,*bricks);ok=true;}

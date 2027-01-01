@@ -2177,6 +2177,11 @@ if(TARGET fate_native_scene_renderer)
             "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>" "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>"
             "${CMAKE_CURRENT_SOURCE_DIR}/.." --scheduler "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --static-shadow)
         set_tests_properties(fate_native_vulkan_owned_trio_technical_static_shadow PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
+        add_test(NAME fate_native_vulkan_controlled_door_shadow_receiver
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_trigger_zone_compose_test.py"
+            "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>" "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>"
+            "${CMAKE_CURRENT_SOURCE_DIR}/.." --scheduler "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --controlled-door-receiver)
+        set_tests_properties(fate_native_vulkan_controlled_door_shadow_receiver PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
         add_test(NAME fate_native_vulkan_owned_trio_technical_actor_cast
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_trigger_zone_compose_test.py"
             "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>" "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>"
