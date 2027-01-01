@@ -306,6 +306,30 @@ public:
     bool AcknowledgeOwnedBoundedTaggedFrame(std::uint32_t frame,bool adopt);
     std::optional<OwnedBoundedTaggedViewportReceipt> CommittedOwnedBoundedTaggedViewport()const{return owned_tagged_front_;}
     std::optional<std::vector<OwnedTrioResourceWitness>> InspectOwnedBoundedTaggedResources()const;
+    // Separate actual verified bounded CPU physical source + tagged GPU
+    // route. Inherited raster fields are queued historical witnesses only;
+    // the physical evidence/grade identify the exact sealed source epoch.
+    struct OwnedBoundedTaggedReveal {
+        std::string_view id;
+        unsigned owner_slot{};
+        bool reveal{};
+    };
+    struct OwnedBoundedTaggedPhysicalViewportReceipt : OwnedBoundedTaggedViewportReceipt {
+        std::shared_ptr<const OwnedBoundedPhysicalEvidence> physical;
+        NativeReviewedInspectionBinding::Ptr reviewed_binding;
+        NativeReviewedInspectionBinding::Prepared reviewed_inspection;
+        std::vector<std::array<float,3>> reviewed_owner_exposure;
+    };
+    bool InitializeOwnedBoundedTaggedPhysicalViewport(std::shared_ptr<const NativeCpuScenePresentation>,
+        std::uint32_t completed_frame,std::string& error);
+    bool PublishOwnedBoundedTaggedPhysicalScene(std::shared_ptr<const NativeCpuScenePresentation>,
+        NativeOwnedGradeSelection,std::string_view,std::span<const OwnedBoundedTaggedReveal>,std::string& error);
+    std::optional<OwnedBoundedTaggedPhysicalViewportReceipt> SubmitOwnedBoundedTaggedPhysicalViewport(
+        std::uint16_t width,std::uint16_t height,std::string& error);
+    bool AcknowledgeOwnedBoundedTaggedPhysicalFrame(std::uint32_t frame,bool adopt);
+    std::optional<OwnedBoundedTaggedPhysicalViewportReceipt> CommittedOwnedBoundedTaggedPhysicalViewport()const{return owned_tagged_physical_front_;}
+    std::optional<std::vector<OwnedTrioResourceWitness>> InspectOwnedBoundedTaggedPhysicalResources()const;
+
 
 
     struct OwnedTrioTargetWitness
@@ -558,6 +582,9 @@ private:
     bool PublishOwnedTrioPhysicalPresentationImpl(std::shared_ptr<const NativeActorPhysicalPresentation>,std::string&);
     void ResetOwnedTrioViews();
     bool AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt);
+    std::optional<OwnedBoundedTaggedViewportReceipt> QueueOwnedBoundedTaggedViewport(
+        std::uint16_t width,std::uint16_t height,std::string& error);
+
     std::optional<std::vector<OwnedTrioResourceWitness>> InspectOwnedBoundedResourcesImpl()const;
     bgfx::TextureHandle SubmitViewportRoute(SceneViewportTarget& target,std::uint32_t width,std::uint32_t height,
         bool supersample_preview,std::vector<CharacterGpu::CameraMorphEvaluation>* evaluations,
@@ -782,6 +809,8 @@ private:
     unsigned owned_bounded_count_{};
     bool owned_bounded_shadow_mode_=false;
     bool owned_bounded_tagged_mode_=false;
+    bool owned_bounded_tagged_physical_mode_=false;
+    std::optional<OwnedBoundedTaggedPhysicalViewportReceipt> owned_tagged_physical_front_,owned_tagged_physical_pending_;
     std::optional<OwnedBoundedTaggedViewportReceipt> owned_tagged_front_,owned_tagged_pending_;
     SceneViewportTarget owned_tagged_fourth_depth_;
 

@@ -796,6 +796,18 @@ bool SceneRenderer::BindOwnedTrioPhysicalActorsImpl(std::shared_ptr<const Native
         const unsigned count=owned_bounded_count_?owned_bounded_count_:3U;
         const auto rows=ValidatePhysicalRows(*snapshot,count);
         if(!rows)return fail("Physical trio signed cohort/cloth preflight failed.");
+        if(owned_bounded_tagged_physical_mode_){
+            // Binding already verifies the actual assigned source roles and
+            // ranks. Retain exact sealed immutable asset pointers for the
+            // same tagged raster core as the separate dry diagnostic.
+            for(unsigned i=0;i<count;++i){
+                const auto& asset=rows->owner[i]->asset;
+                if(!asset||std::ranges::any_of(asset->primitives,[](const auto& p){return !p.camera_morphs.empty();})||
+                    std::ranges::any_of(asset->materials,[](const auto& m){return m.camera_correction.has_value();}))
+                    return fail("Bounded tagged physical authored camera geometry unsupported.");
+                owned_tagged_assets_[i]=asset;
+            }
+        }
         std::array<std::unique_ptr<CharacterGpu>,3> pending;
         std::array<std::string,3> ids;
         for(unsigned i=0;i+1<count;++i)
@@ -813,9 +825,12 @@ bool SceneRenderer::BindOwnedTrioPhysicalActorsImpl(std::shared_ptr<const Native
         // whole fresh physical renderer. No prior committed front exists.
         if(!character_.Initialize(*rows->owner[0]->asset))return fail("Physical primary GPU initialization failed.");
         if(owned_bounded_count_){
-            const auto unsupported=[](const CharacterGpu& g){return g.HasFaceLayers()||g.HasAuthoredCameraMorph()||g.HasEyeOverlayStacks();};
+            const auto unsupported=[&](const CharacterGpu& g){
+                return g.HasAuthoredCameraMorph()||(owned_bounded_tagged_physical_mode_?
+                    (!g.HasFaceLayers()||!g.HasEyeOverlayStacks()):(g.HasFaceLayers()||g.HasEyeOverlayStacks()));
+            };
             if(unsupported(character_)||std::ranges::any_of(pending,[&](const auto& g){return g&&unsupported(*g);}))
-                return fail("Bounded renderer refuses actual tagged, ranked or authored camera geometry.");
+                return fail("Bounded renderer actual tagged/ranked state differs from selected route or authored camera geometry unsupported.");
         }
         draw_character_=true;character_represents_player_=true;
         owned_trio_peers_=std::move(pending);owned_trio_ids_=std::move(ids);
@@ -1572,7 +1587,7 @@ bool SceneRenderer::PublishOwnedBoundedTaggedPresentation(std::span<const OwnedT
         error=std::move(why);owned_trio_batch_ready_=false;owned_trio_failed_=true;
         if(poison)owned_trio_physical_poisoned_=true;return false;
     };
-    if(!owned_bounded_tagged_mode_){error="Bounded tagged route not initialized.";return false;}
+    if(!owned_bounded_tagged_mode_||owned_bounded_tagged_physical_mode_){error="Dry bounded tagged route not initialized.";return false;}
     if(owned_trio_attempted_||owned_trio_failed_||owned_trio_physical_poisoned_||owned_trio_batch_ready_||
         !draw_character_||poses.size()!=owned_bounded_count_)return reject("Bounded tagged requires one complete active pose batch.");
     try{
@@ -1609,6 +1624,43 @@ bool SceneRenderer::PublishOwnedBoundedTaggedPresentation(std::span<const OwnedT
 std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::SubmitOwnedBoundedTaggedViewport(
     std::uint16_t width,std::uint16_t height,std::string& error)
 {
+    if(!owned_bounded_tagged_mode_||owned_bounded_tagged_physical_mode_){error="Dry bounded tagged route not initialized.";return {};}
+    try{
+        auto receipt=QueueOwnedBoundedTaggedViewport(width,height,error);if(!receipt)return {};
+        owned_tagged_pending_=std::move(*receipt);return owned_tagged_pending_;
+    }catch(const std::exception& e){RejectOwnedTrioLegacy();error=e.what();return {};}
+}
+std::optional<SceneRenderer::OwnedBoundedTaggedPhysicalViewportReceipt> SceneRenderer::SubmitOwnedBoundedTaggedPhysicalViewport(
+    std::uint16_t width,std::uint16_t height,std::string& error)
+{
+    if(!owned_bounded_tagged_physical_mode_){error="Physical bounded tagged route not initialized.";return {};}
+    const auto reject=[&](std::string why)->std::optional<OwnedBoundedTaggedPhysicalViewportReceipt>{
+        RejectOwnedTrioLegacy();error=std::move(why);return {};
+    };
+    if(!owned_trio_reviewed_binding_||!owned_trio_reviewed_prepared_||!owned_bounded_physical_prepared_||
+        owned_trio_reviewed_prepared_->Scene()->actors!=owned_bounded_physical_prepared_->source)
+        return reject("Physical bounded tagged complete same-epoch source not prepared.");
+    try{
+        OwnedBoundedTaggedPhysicalViewportReceipt receipt;
+        receipt.physical=owned_bounded_physical_prepared_;
+        receipt.reviewed_binding=owned_trio_reviewed_binding_;receipt.reviewed_inspection=owned_trio_reviewed_prepared_;
+        receipt.reviewed_owner_exposure.reserve(owned_bounded_count_);
+        for(unsigned i=0;i<owned_bounded_count_;++i){
+            const auto& a=owned_bounded_batch_[i];
+            if(!a.actor)return reject("Physical bounded tagged missing actual resident owner.");
+            receipt.reviewed_owner_exposure.push_back(a.actor->Exposure());
+        }
+        // All extra evidence allocations precede the shared actual queue.
+        // Move the raster receipt into its distinct physical pending owner;
+        // dry and ordinary reviewed front accessors never expose it.
+        auto raster=QueueOwnedBoundedTaggedViewport(width,height,error);if(!raster)return {};
+        static_cast<OwnedBoundedTaggedViewportReceipt&>(receipt)=std::move(*raster);
+        owned_tagged_physical_pending_=std::move(receipt);return owned_tagged_physical_pending_;
+    }catch(const std::exception& e){return reject(e.what());}
+}
+std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::QueueOwnedBoundedTaggedViewport(
+    std::uint16_t width,std::uint16_t height,std::string& error)
+{
     error.clear();
     const auto reject=[&](std::string why,bool poison=false)->std::optional<OwnedBoundedTaggedViewportReceipt>{
         error=std::move(why);owned_trio_batch_ready_=false;owned_trio_failed_=true;
@@ -1620,11 +1672,20 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::S
     owned_trio_attempted_=true;
     try{
         const auto* caps=bgfx::getCaps();
+        const bool physical=owned_bounded_tagged_physical_mode_;
+        if(physical){
+            if(!owned_trio_reviewed_binding_||!owned_trio_reviewed_prepared_||!owned_bounded_physical_prepared_||
+                owned_trio_reviewed_prepared_->Scene()->actors!=owned_bounded_physical_prepared_->source||
+                !owned_trio_reviewed_prepared_->Grade()->Source()->Technical1xNoShadowCompatible()||
+                !owned_trio_reviewed_prepared_->Grade()->ActorGrade().mood.empty()||!owned_trio_reviewed_prepared_->Grade()->SceneGrade().mood.empty()||
+                profile_!=&owned_trio_reviewed_prepared_->Grade()->Source()->Profile().ramp||!doors_.empty())
+                return reject("Physical bounded tagged exact Base source/grade mismatch.");
+        }
         if(!caps||trio_exclusive_owner!=this||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||
             caps->limits.maxTextureSamplers<5||!bgfx::isValid(program_)||!width||!height||
             width>caps->limits.maxTextureSize||height>caps->limits.maxTextureSize||std::uint64_t(width)*height>1280ULL*800||
             viewport_samples_!=1U||runtime_supersample_||owned_trio_supersample_mode_||owned_trio_window_enabled_||
-            owned_trio_physical_mode_||owned_trio_reviewed_binding_||owned_trio_technical_grade_source_||
+            owned_trio_physical_mode_!=physical||bool(owned_trio_reviewed_binding_)!=physical||owned_trio_technical_grade_source_||
             owned_trio_static_shadow_mode_||owned_trio_cast_mode_||scene_shadow_style_||scene_shadow_active_||
             actor_shadow_active_||peer_shadow_active_||owned_dynamic_shadow_layout_||motion_smear_||ribbon_size_||
             camera_.stereo||!camera_.follow||plain_character_presentation_||!anime_enabled_||!profile_||
@@ -1661,7 +1722,10 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::S
         }
         // Complete typed target preflight. Sample only own D32F map, never
         // stencil/color attachments or current frame producer alias.
-        const unsigned back=owned_tagged_front_?1U-owned_trio_front_:0U;
+        const OwnedBoundedTaggedViewportReceipt* prior=physical?
+            (owned_tagged_physical_front_?static_cast<const OwnedBoundedTaggedViewportReceipt*>(&*owned_tagged_physical_front_):nullptr):
+            (owned_tagged_front_?&*owned_tagged_front_:nullptr);
+        const unsigned back=prior?1U-owned_trio_front_:0U;
         auto& target=owned_trio_colors_[back];
         if(!target.Resize(width,height,true,1)||!target.HasStencil()||target.Samples()!=1)
             return reject("Bounded tagged scratch stencil unavailable.");
@@ -1678,10 +1742,10 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::S
             }
             seen[used++]=&t;return true;
         };
-        if(owned_tagged_front_){
+        if(prior){
             const auto& front=owned_trio_colors_[owned_trio_front_];
-            if(front.Color().idx!=owned_tagged_front_->color.idx||front.Width()!=owned_tagged_front_->width||
-                front.Height()!=owned_tagged_front_->height||!front.HasStencil()||!distinct(front))
+            if(front.Color().idx!=prior->color.idx||front.Width()!=prior->width||
+                front.Height()!=prior->height||!front.HasStencil()||!distinct(front))
                 return reject("Bounded tagged previous color unavailable.");
         }
         if(!distinct(target)||(target.DepthFormat()!=bgfx::TextureFormat::D32FS8&&target.DepthFormat()!=bgfx::TextureFormat::D24S8))
@@ -1704,7 +1768,7 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::S
             receipt.pose_revisions.push_back(actors[i].actor->PoseRevision());receipt.reveal.push_back(actors[i].reveal);
             receipt.hard_depth.push_back(hard[i]->SampledDepth().idx);receipt.hard_framebuffer.push_back(hard[i]->Framebuffer().idx);
         }
-        owned_tagged_pending_=std::move(receipt);owned_trio_queued_=true;eye_overlay_submission_failed_=false;
+        owned_trio_queued_=true;eye_overlay_submission_failed_=false;
         bgfx::setViewOrder(0,order.count,order.ids.data());
         const auto setup=[&](bgfx::ViewId id,SceneViewportTarget& t,bool color){
             bgfx::setViewMode(id,bgfx::ViewMode::Sequential);bgfx::setViewFrameBuffer(id,t.Framebuffer());
@@ -1720,7 +1784,7 @@ std::optional<SceneRenderer::OwnedBoundedTaggedViewportReceipt> SceneRenderer::S
         setup(viewport_view,target,true);
         if(!Draw(viewport_view,width,height,true,false,BGFX_INVALID_HANDLE,1.F,nullptr,false,nullptr,nullptr,actors,0)||
             eye_overlay_submission_failed_)return reject("Bounded tagged actual color submission failed.",true);
-        owned_trio_pending_index_=back;return owned_tagged_pending_;
+        owned_trio_pending_index_=back;return receipt;
     }catch(const std::exception& e){return reject(e.what(),true);}
 }
 
@@ -1907,7 +1971,12 @@ std::optional<std::vector<SceneRenderer::OwnedTrioResourceWitness>> SceneRendere
 }
 std::optional<std::vector<SceneRenderer::OwnedTrioResourceWitness>> SceneRenderer::InspectOwnedBoundedTaggedResources()const
 {
-    if(!owned_bounded_tagged_mode_)return {};
+    if(!owned_bounded_tagged_mode_||owned_bounded_tagged_physical_mode_)return {};
+    return InspectOwnedBoundedResourcesImpl();
+}
+std::optional<std::vector<SceneRenderer::OwnedTrioResourceWitness>> SceneRenderer::InspectOwnedBoundedTaggedPhysicalResources()const
+{
+    if(!owned_bounded_tagged_physical_mode_)return {};
     return InspectOwnedBoundedResourcesImpl();
 }
 std::optional<std::vector<SceneRenderer::OwnedTrioResourceWitness>> SceneRenderer::InspectOwnedBoundedResourcesImpl()const
@@ -1945,7 +2014,11 @@ bool SceneRenderer::AcknowledgeOwnedBoundedFrame(std::uint32_t frame,bool adopt)
 }
 bool SceneRenderer::AcknowledgeOwnedBoundedTaggedFrame(std::uint32_t frame,bool adopt)
 {
-    return owned_bounded_tagged_mode_&&AcknowledgeOwnedFrameImpl(frame,adopt);
+    return owned_bounded_tagged_mode_&&!owned_bounded_tagged_physical_mode_&&AcknowledgeOwnedFrameImpl(frame,adopt);
+}
+bool SceneRenderer::AcknowledgeOwnedBoundedTaggedPhysicalFrame(std::uint32_t frame,bool adopt)
+{
+    return owned_bounded_tagged_physical_mode_&&AcknowledgeOwnedFrameImpl(frame,adopt);
 }
 bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
 {
@@ -1985,6 +2058,11 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
         owned_trio_front_=owned_trio_pending_index_;owned_tagged_front_=std::move(owned_tagged_pending_);
         owned_trio_revision_=owned_tagged_front_->revision;
     }
+    if(adopt&&owned_bounded_tagged_physical_mode_&&!owned_trio_failed_&&!owned_trio_physical_poisoned_&&owned_tagged_physical_pending_){
+        owned_trio_front_=owned_trio_pending_index_;owned_tagged_physical_front_=std::move(owned_tagged_physical_pending_);
+        owned_trio_revision_=owned_tagged_physical_front_->revision;
+    }
+    owned_tagged_physical_pending_.reset();
     owned_tagged_pending_.reset();
     owned_bounded_pending_.reset();owned_bounded_physical_prepared_.reset();
     owned_trio_pending_receipt_.reset();owned_trio_physical_prepared_.reset();owned_trio_technical_prepared_.reset();

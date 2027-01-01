@@ -146,7 +146,7 @@ bool SceneRenderer::PublishOwnedBoundedReviewedInspectionScene(std::shared_ptr<c
     NativeOwnedGradeSelection channel,std::string_view mood,std::string& error)
 {
     const auto reject=[&](std::string why){RejectOwnedTrioLegacy();error=std::move(why);return false;};
-    if(!owned_bounded_count_){error="Bounded reviewed route not initialized.";return false;}
+    if(!owned_bounded_count_||owned_bounded_tagged_mode_){error="Bounded reviewed route not initialized.";return false;}
     if(!owned_trio_reviewed_binding_||owned_trio_attempted_||owned_trio_failed_||owned_trio_batch_ready_||
         owned_trio_physical_poisoned_)return reject("Bounded reviewed inspection requires a fresh complete combined frame.");
     try{
@@ -160,6 +160,60 @@ bool SceneRenderer::PublishOwnedBoundedReviewedInspectionScene(std::shared_ptr<c
                 !candidate->Grade()->Source()->Technical1xNoShadowCompatible()))
             return reject("Bounded prepared world or grade unsupported.");
         if(!PublishOwnedTrioPhysicalPresentationImpl(candidate->Scene()->actors,error))return reject(error);
+        doors_.clear();ApplyPreparedTechnicalGrade(*candidate->Grade());
+        owned_trio_reviewed_prepared_=std::move(candidate);
+        return true;
+    }catch(const std::exception& e){return reject(e.what());}
+}
+
+bool SceneRenderer::InitializeOwnedBoundedTaggedPhysicalViewport(
+    std::shared_ptr<const NativeCpuScenePresentation> snapshot,std::uint32_t completed_frame,std::string& error)
+{
+    if(scene_registration_||owned_trio_mode_){error="Physical bounded tagged route requires a fresh renderer.";return false;}
+    try{
+        using Policy=NativeReviewedInspectionBinding::Policy;
+        auto binding=NativeReviewedInspectionBinding::Bind(snapshot,Policy::BoundedCpuTaggedGradeOnly1xNoShadows,error);
+        if(!binding)return false;
+        const auto count=binding->BoundedSlotIds().size();const auto* caps=bgfx::getCaps();
+        if(count<1||count>4||binding->UsesExactSignedProfile()||!snapshot->world->doors.empty()||!snapshot->world->triggers.empty()||
+            !caps||bgfx::getRendererType()!=bgfx::RendererType::Vulkan||caps->limits.maxTextureSamplers<5||
+            !fate::npr::BuildOwnedBoundedTaggedPassOrder(caps->limits.maxViews,count).valid){
+            error="Physical bounded tagged requires actual doorless 1..4 owned active source and backend.";return false;}
+        if(!InitializeOwnedTrioPhysicalViewport(snapshot->verified_owner->Geometry(),completed_frame)){
+            error="Physical bounded tagged actual verified geometry initialization failed.";return false;}
+        owned_bounded_count_=static_cast<unsigned>(count);owned_bounded_tagged_mode_=owned_bounded_tagged_physical_mode_=true;
+        owned_trio_reviewed_binding_=std::move(binding);
+        return BindOwnedTrioPhysicalActorsImpl(snapshot->actors,error);
+    }catch(const std::exception& e){owned_trio_physical_poisoned_=true;error=e.what();return false;}
+}
+bool SceneRenderer::PublishOwnedBoundedTaggedPhysicalScene(std::shared_ptr<const NativeCpuScenePresentation> snapshot,
+    NativeOwnedGradeSelection channel,std::string_view mood,std::span<const OwnedBoundedTaggedReveal> reveals,std::string& error)
+{
+    const auto reject=[&](std::string why){RejectOwnedTrioLegacy();error=std::move(why);return false;};
+    if(!owned_bounded_tagged_physical_mode_){error="Physical bounded tagged route not initialized.";return false;}
+    if(!owned_trio_reviewed_binding_||owned_trio_attempted_||owned_trio_failed_||owned_trio_batch_ready_||
+        owned_trio_physical_poisoned_||reveals.size()!=owned_bounded_count_||
+        channel!=NativeOwnedGradeSelection::Base||!mood.empty())return reject("Physical bounded tagged requires complete Base frame/reveal set.");
+    try{
+        const auto& slots=owned_trio_reviewed_binding_->BoundedSlotIds();
+        if(slots.size()!=owned_bounded_count_)return reject("Physical bounded tagged immutable slot count mismatch.");
+        std::array<std::optional<bool>,4> selected;
+        for(const auto& row:reveals){
+            if(!row.owner_slot||row.owner_slot>owned_bounded_count_||selected[row.owner_slot-1].has_value()||
+                row.id!=slots[row.owner_slot-1])return reject("Physical bounded tagged unknown or duplicated reveal owner.");
+            selected[row.owner_slot-1]=row.reveal;
+        }
+        for(unsigned i=0;i<owned_bounded_count_;++i)if(!selected[i].has_value())
+            return reject("Physical bounded tagged missing reveal owner.");
+        const auto prior=owned_tagged_physical_front_?owned_tagged_physical_front_->reviewed_inspection:NativeReviewedInspectionBinding::Prepared{};
+        auto candidate=owned_trio_reviewed_binding_->Prepare(std::move(snapshot),channel,mood,prior,error);
+        if(!candidate)return reject(error);
+        if(!candidate->Doors().empty()||!candidate->Grade()->Source()->Technical1xNoShadowCompatible())
+            return reject("Physical bounded tagged prepared world or grade unsupported.");
+        // Exact full held physical pose/cloth/face and directed peer contact
+        // evidence published by the same existing reviewed physical path.
+        if(!PublishOwnedTrioPhysicalPresentationImpl(candidate->Scene()->actors,error))return reject(error);
+        for(unsigned i=0;i<owned_bounded_count_;++i)owned_bounded_batch_[i].reveal=*selected[i];
         doors_.clear();ApplyPreparedTechnicalGrade(*candidate->Grade());
         owned_trio_reviewed_prepared_=std::move(candidate);
         return true;
