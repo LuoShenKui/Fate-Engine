@@ -16,6 +16,7 @@
 #include <algorithm>
 
 class EditorGenericCreatorInspection;
+class EditorLocalDraftPreview;
 
 class EditorWorkspace
 {
@@ -52,13 +53,13 @@ public:
     bool RestorePresentation(const PresentationState& state);
     void RestoreDockState(const EditorDockState& state);
     void Draw();
-    bool MayClose() const { return !export_.Running() && (!edit_.IsDirty() || discard_); }
+    bool MayClose() const { return !local_draft_check_busy_ && !export_.Running() && (!edit_.IsDirty() || discard_); }
     void RequestClose() { close_requested_ = true; }
-    bool PlayRequested() const { return !generic_creator_active_ && play_; }
+    bool PlayRequested() const { return !local_draft_check_busy_ && !generic_creator_active_ && play_; }
     const EditorGenericCreatorInspection* GenericCreatorInspection()const noexcept{return generic_creator_.get();}
     bool CanPlay() const
     {
-        return !generic_creator_active_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
+        return !local_draft_check_busy_ && !generic_creator_active_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
@@ -117,6 +118,11 @@ private:
     std::array<char,4096> bounded_draft_source_path_{};
     std::optional<NativeBoundedActorDraftSession> bounded_draft_session_;
     std::optional<BoundedDraftResult> bounded_draft_created_;
+    // Unconditional member layout for all EditorWorkspace consumers; only
+    // the optional Linux host configuration constructs this controller.
+    std::shared_ptr<EditorLocalDraftPreview> local_draft_check_;
+    std::string local_draft_check_status_;
+    bool local_draft_check_busy_{};
     bool DrawReviewedActorRoster(bool show_button,bool requested);
     std::array<char,1024> reviewed_roster_path_{};
     std::array<char,129> reviewed_roster_sha_{};

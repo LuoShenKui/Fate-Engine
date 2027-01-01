@@ -5,6 +5,9 @@
 #include "native_character_identity.h"
 #include "editor_workspace.h"
 #include "editor_saved_project_fork.h"
+#ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_CHECK
+#include "editor_local_draft_preview.h"
+#endif
 #ifdef FATE_NATIVE_EDITOR_BOUNDED_ACTOR_DRAFT
 #include "editor_bounded_actor_draft.h"
 #endif
@@ -2076,7 +2079,7 @@ void EditorWorkspace::DrawOpenProject(bool show_button,bool requested)
 
 bool EditorWorkspace::SavedProjectForkBusy() const
 {
-    return drag_.has_value()||export_.Running()||play_||close_requested_||discard_||
+    return local_draft_check_busy_||drag_.has_value()||export_.Running()||play_||close_requested_||discard_||
            creator_open_||generic_creator_active_||motion_audition_.has_value()||
            motion_audition_popup_open_||preview_playing_||(orbit_&&orbit_->grabbed_panel.has_value());
 }
@@ -2212,6 +2215,7 @@ bool EditorWorkspace::DrawBoundedActorDraft(bool show_button,bool create_request
         bounded_draft_directory_.fill(0);bounded_draft_peers_.clear();bounded_draft_sole_choices_.clear();
         bounded_draft_error_.clear();bounded_draft_sole_error_.clear();bounded_draft_acknowledged_=false;
         bounded_draft_created_.reset();
+        local_draft_check_status_.clear();
         if(!start_edit){
             auto name=edit_.ProjectFolder().filename();name+=".bounded-draft";
             const auto destination=(edit_.ProjectFolder().parent_path()/name).u8string();
@@ -2278,7 +2282,21 @@ bool EditorWorkspace::DrawBoundedActorDraft(bool show_button,bool create_request
         if(ImGui::Button("Copy candidate path"))ImGui::SetClipboardText(path.c_str());
         ImGui::SameLine();
         if(ImGui::Button("Copy unreviewed fingerprint"))ImGui::SetClipboardText(d.candidate_sha256.c_str());
-        if(ImGui::Button("Close draft")){bounded_draft_created_.reset();bounded_draft_session_.reset();ImGui::CloseCurrentPopup();}
+#ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_CHECK
+        ImGui::TextWrapped("Optional finite offscreen check of this exact saved fingerprint. No preview window, review, signing or Play.");
+        ImGui::BeginDisabled(local_draft_check_busy_||SavedProjectForkBusy()||edit_.IsDirty());
+        if(ImGui::Button("Run Offscreen Local Draft Preview Check")){
+            if(!local_draft_check_)local_draft_check_=std::make_shared<EditorLocalDraftPreview>();
+            local_draft_check_busy_=local_draft_check_->Start(d.project,d.candidate_sha256,d.actor_ids.size(),local_draft_check_status_);
+        }
+        ImGui::EndDisabled();
+        if(local_draft_check_busy_&&ImGui::Button("Discard result (wait for orderly shutdown)"))
+            local_draft_check_->DiscardResult(local_draft_check_status_);
+        if(!local_draft_check_status_.empty())ImGui::TextWrapped("%s",local_draft_check_status_.c_str());
+#endif
+        ImGui::BeginDisabled(local_draft_check_busy_);
+        if(ImGui::Button("Close draft")){bounded_draft_created_.reset();bounded_draft_session_.reset();local_draft_check_status_.clear();ImGui::CloseCurrentPopup();}
+        ImGui::EndDisabled();
         ImGui::EndPopup();return true;
     }
     const auto& p=edit_.Project();
@@ -6375,6 +6393,21 @@ void EditorWorkspace::ConfigureWorkspaceDock(unsigned int dock)
 void EditorWorkspace::Draw()
 {
     export_.Poll(export_status_);
+#ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_CHECK
+    if(local_draft_check_busy_){
+        // The existing result modal exclusively owns input until the finite
+        // restricted child has exited. Preserve ordinary editor and all form
+        // state: no menu commands, shortcuts, stage updates or implicit Play.
+        if(close_requested_){local_draft_check_->DiscardResult(local_draft_check_status_);close_requested_=false;}
+        local_draft_check_->Poll(local_draft_check_status_);
+        local_draft_check_busy_=local_draft_check_->Running();
+        ImGui::DockSpaceOverViewport(0,nullptr,ImGuiDockNodeFlags_KeepAliveOnly);
+        ImGui::Begin("Fate Scene");
+        DrawBoundedActorDraft(false,false,false);
+        ImGui::End();
+        return;
+    }
+#endif
 #ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
     if(generic_creator_active_){
         if(generic_creator_->DrawInspection()){
