@@ -71,5 +71,5 @@ with tempfile.TemporaryDirectory(prefix="fate-v2-scope-") as d:
             assert prefix+"=1" in e.get("command"," ".join(e.get("arguments",[])))
         tests=json.loads(invoke([ctest,"--test-dir",str(build),"--show-only=json-v1"]))["tests"]
         names={t["name"] for t in tests}
-        assert names==({"fate_native_project_v2_audit","fate_native_project_v2_precision_clip_audit","fate_native_project_v2_dcc_precision_audit","fate_native_project_v2_control_bake_precision_audit","fate_native_project_v2_physical_closure_audit","fate_native_project_v2_generic_creator_audit"} if on else set()),(tag,names)
+        assert names==({"fate_native_project_v2_audit","fate_native_project_v2_precision_clip_audit","fate_native_project_v2_dcc_precision_audit","fate_native_project_v2_control_bake_precision_audit","fate_native_project_v2_physical_closure_audit","fate_native_project_v2_generic_creator_audit","fate_native_project_v2_generic_creator_owner"} if on else set()),(tag,names)
         print(f"{tag}: private compile switch only loader={on}; audit TU and test only opt-in={on}")

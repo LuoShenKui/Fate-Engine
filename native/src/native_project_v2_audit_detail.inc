@@ -370,7 +370,33 @@ void V2PrecisionMaterial(const json& j)
         V2Need(slot.at("semantic")=="Generic","V2 precision requires generic material slots");
     }
 }
-json V2PrecisionReceipt(const NativeProject& p,const json& doc,std::string_view reviewed_sha)
+using V2PrecisionStreams=std::set<std::pair<std::uint32_t,std::uint32_t>>;
+NativeReviewedGenericFrame V2CapturePrecisionFrame(const SkinnedCharacter& c,
+    std::span<const CharacterMatrix> world,const V2PrecisionStreams& streams,float seconds)
+{
+    V2Need(world.size()==c.node_names.size(),"V2 precision actual pose node mismatch");
+    const auto finite=[](const auto& a){return std::ranges::all_of(a,[](float x){return std::isfinite(x);});};
+    NativeReviewedGenericFrame out;out.seconds=seconds;
+    for(const auto& m:world){V2Need(finite(m),"V2 precision nonfinite pose");out.pose.push_back(m);}
+    for(const auto& [stream,skin]:streams){
+        NativeReviewedGenericFrame::Stream row;row.stream=stream;row.skin=skin;
+        for(const auto& v:c.vertex_streams.at(stream)){
+            const auto x=SkinPosition(v,c.skins.at(skin),world);
+            V2Need(x.has_value()&&finite(*x),"V2 precision actual skin sample refused");
+            row.positions.push_back(*x);
+        }
+        out.skin.push_back(std::move(row));
+    }
+    return out;
+}
+json V2PrecisionFrameJson(const NativeReviewedGenericFrame& frame)
+{
+    json skin=json::array();
+    for(const auto& row:frame.skin)skin.push_back({{"stream",row.stream},{"skin",row.skin},{"positions",row.positions}});
+    return {{"seconds",frame.seconds},{"pose",frame.pose},{"skin",std::move(skin)}};
+}
+json V2PrecisionReceipt(const NativeProject& p,const json& doc,std::string_view reviewed_sha,
+    std::vector<NativeReviewedGenericFrame>* retained=nullptr)
 {
     const auto& j=doc.at("character");
     V2Need(p.character&&p.character_motion&&!p.character_binds_player&&!p.player_spawn&&!p.character_route_goal&&
@@ -388,7 +414,7 @@ json V2PrecisionReceipt(const NativeProject& p,const json& doc,std::string_view 
         "V2 precision decoded binding digest mismatch");
     // Bounded, explicit audited sample receipt only; no playable Project,
     // unbounded pose stream or native renderer state escapes this function.
-    std::set<std::pair<std::uint32_t,std::uint32_t>> streams;
+    V2PrecisionStreams streams;
     std::size_t points=0;
     for(const auto& primitive:c.primitives){
         const auto stream=static_cast<std::uint32_t>(primitive.vertex_stream),skin=static_cast<std::uint32_t>(primitive.skin);
@@ -402,25 +428,13 @@ json V2PrecisionReceipt(const NativeProject& p,const json& doc,std::string_view 
     NativeCharacterMotion sampler;
     V2Need(sampler.Initialize(c,*p.character_motion,NativeClipSamplingMode::AuthoredPrecision),
         "V2 authored precision rest/rig/clip initialization refused");
-    const auto finite=[](const auto& a){return std::ranges::all_of(a,[](float x){return std::isfinite(x);});};
     json frames=json::array();
     for(float phase:{0.F,.25F,.5F,.75F,1.F}){
         const float t=phase*p.character_motion->duration_seconds;
         V2Need(sampler.SampleLoop(t),"V2 authored precision sample refused");
-        const auto world=sampler.WorldPose();
-        V2Need(world.size()==c.node_names.size(),"V2 precision actual pose node mismatch");
-        json pose=json::array(),skinned=json::array();
-        for(const auto& m:world){V2Need(finite(m),"V2 precision nonfinite pose");pose.push_back(m);}
-        for(const auto& [stream,skin]:streams){
-            json positions=json::array();
-            for(const auto& v:c.vertex_streams[stream]){
-                const auto x=SkinPosition(v,c.skins[skin],world);
-                V2Need(x.has_value()&&finite(*x),"V2 precision actual skin sample refused");
-                positions.push_back(*x);
-            }
-            skinned.push_back({{"stream",stream},{"skin",skin},{"positions",positions}});
-        }
-        frames.push_back({{"seconds",t},{"pose",pose},{"skin",skinned}});
+        auto frame=V2CapturePrecisionFrame(c,sampler.WorldPose(),streams,t);
+        frames.push_back(V2PrecisionFrameJson(frame));
+        if(retained)retained->push_back(std::move(frame));
     }
     json tracks=json::array();for(const auto& t:p.character_motion->tracks)tracks.push_back(c.node_names.at(t.node));
     return json{{"kind","fate.project.v2.read_only_audit"},{"profile","authored-precision-scene-clip"},

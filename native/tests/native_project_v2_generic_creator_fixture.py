@@ -3,6 +3,7 @@
 import copy
 import importlib.util
 import json
+import math
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,7 +14,7 @@ from native_project_v2_precision_fixture import sha, dump, inventory, call
 from native_project_v2_control_bake_fixture import verify_source, native_compare, GLB_SHA, NEUTRAL_PLAN, CLIPS
 
 
-def main(repo,exe):
+def main(repo,exe,owner_check=False):
     asset,rig,mapping,sources=verify_source(repo)
     source,clip,bake,prior,tracks,_=sources['wing-a']
     plan_path=asset.with_name('plan.json');assert sha(plan_path)==NEUTRAL_PLAN
@@ -81,6 +82,9 @@ def main(repo,exe):
         assert call(exe,project,reviewed)==receipt
         relocated=base/'relocated';shutil.copytree(root,relocated)
         assert call(exe,relocated/'project.json',reviewed)==receipt and inventory(relocated)==baseline
+        if owner_check:
+            from native_project_v2_generic_owner_fixture import check_owner
+            check_owner(exe,project,reviewed,receipt,rig,clip,bake,tracks,mapping,relocated,baseline)
         negatives=[]
         def restore():
             for n,data in originals.items():
@@ -206,4 +210,4 @@ def main(repo,exe):
             'cold_and_relocated_exact':True,'inputs_unchanged':True,'creator_admitted':False,'production_admitted':False},sort_keys=True))
 
 
-if __name__=='__main__':main(*(Path(p).resolve() for p in sys.argv[1:]))
+if __name__=='__main__':main(*(Path(p).resolve() for p in sys.argv[1:3]),owner_check=sys.argv[3:]==['--owner'])

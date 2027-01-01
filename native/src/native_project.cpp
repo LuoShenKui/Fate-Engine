@@ -22,6 +22,7 @@
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
 #include "native_project_v2_audit.h"
 #include "native_generic_rig_semantics.h"
+#include "native_verified_generic_creator.h"
 #include "native_verified_physical_scene.h"
 #include "native_owned_physical_garment_contract.h"
 #include "navigation_mesh.h"
@@ -3120,7 +3121,7 @@ struct ReviewedV2Decode
 // read-only owner. The outer reviewed descriptor and every consumed byte
 // follow the same strict checks; no second parsing or mutable input escape.
 std::optional<ReviewedV2Decode> DecodeReviewedV2(const char* input,std::string_view reviewed_sha,
-    std::string& error,bool physical_only=false)
+    std::string& error,std::optional<V2AuditProfile> required={})
 {
     V2Need(V2Digest(reviewed_sha),"V2 requires exact reviewed Project SHA256");
     const auto file=std::filesystem::absolute(std::filesystem::u8path(input)).lexically_normal();
@@ -3129,8 +3130,9 @@ std::optional<ReviewedV2Decode> DecodeReviewedV2(const char* input,std::string_v
     const auto project_bytes=V2ReadBounded(file,1024U*1024U);
     V2Need(V2Hash(project_bytes)==reviewed_sha,"V2 reviewed Project digest mismatch");
     auto doc=V2Strict(project_bytes);const auto profile=V2Schema(doc);
-    if(physical_only)V2Need(profile==V2AuditProfile::HumanoidRoutedPhysical,
-        "Verified physical scene owner requires humanoid-routed-physical profile");
+    if(required)V2Need(profile==*required,*required==V2AuditProfile::HumanoidRoutedPhysical?
+        "Verified physical scene owner requires humanoid-routed-physical profile":
+        "Verified generic creator owner requires generic-rig-creator-preview profile");
     V2Closure gate(file.parent_path(),file,doc.at("dependency_sha256"));
     auto project=LoadNativeProjectImpl(input,error,nullptr,&gate,false,&project_bytes,nullptr,true);
     if(!project)return std::nullopt;
@@ -3215,11 +3217,73 @@ std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedPhysicalSceneV2(c
     std::string_view reviewed_sha,std::string& error)
 {
     try{
-        auto decoded=DecodeReviewedV2(input,reviewed_sha,error,true);
+        auto decoded=DecodeReviewedV2(input,reviewed_sha,error,V2AuditProfile::HumanoidRoutedPhysical);
         if(!decoded)return {};
         auto receipt=ReviewedPhysicalReceipt(*decoded,reviewed_sha).dump();
         auto owner=std::shared_ptr<const NativeVerifiedPhysicalScene>(new NativeVerifiedPhysicalScene(
             std::move(decoded->project),std::string(reviewed_sha),std::move(receipt)));
+        error.clear();return owner;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+std::optional<double> NativeGenericInspectionBounds::FitDistance(double aspect)const noexcept
+{
+    if(!std::isfinite(aspect)||aspect<=0||!std::isfinite(radius)||radius<=0||
+       !std::ranges::all_of(center,[](double x){return std::isfinite(x);}))return {};
+    constexpr double half=55.0*3.14159265358979323846/360.0;
+    const double angle=std::min(half,std::atan(std::tan(half)*aspect));
+    const double distance=std::max(1.10*radius/std::sin(angle),radius+.06);
+    if(!std::isfinite(distance)||distance-radius<=.05||distance+radius>=120.)return {};
+    return distance;
+}
+NativeVerifiedGenericCreator::NativeVerifiedGenericCreator(std::shared_ptr<const SkinnedCharacter> asset,
+    NativeGenericRigSemantics semantic,Provenance source,NativeReviewedGenericFrame bind,
+    std::vector<NativeReviewedGenericFrame> keys,NativeGenericInspectionBounds bounds)
+    :asset_(std::move(asset)),semantics_(std::move(semantic)),source_(std::move(source)),
+     bind_(std::move(bind)),keys_(std::move(keys)),bounds_(bounds){}
+std::shared_ptr<const NativeVerifiedGenericCreator> OpenReviewedGenericCreatorV2(const char* input,
+    std::string_view reviewed_sha,std::string& error)
+{
+    try{
+        auto decoded=DecodeReviewedV2(input,reviewed_sha,error,V2AuditProfile::GenericRigCreatorPreview);
+        if(!decoded)return {};
+        auto& p=decoded->project;auto& g=decoded->generic.value();
+        std::vector<NativeReviewedGenericFrame> keys;keys.reserve(5);
+        // Same actual source/pose/skin gates as the existing precision audit.
+        // The typed records are filled at capture time, never from JSON.
+        (void)V2PrecisionReceipt(p,decoded->doc,reviewed_sha,&keys);
+        V2Need(keys.size()==5,"V2 generic creator exact key inventory");
+        auto asset=p.character;
+        V2PrecisionStreams streams;
+        for(const auto& row:keys.front().skin)streams.emplace(row.stream,row.skin);
+        auto bind=V2CapturePrecisionFrame(*asset,asset->bind_world,streams,0.F);
+        NativeGenericInspectionBounds bounds;
+        std::array<double,3> low,high;low.fill(std::numeric_limits<double>::infinity());high.fill(-std::numeric_limits<double>::infinity());
+        const auto each=[&](auto&& action){
+            const auto run=[&](const auto& frame){for(const auto& row:frame.skin)for(const auto& point:row.positions)action(point);};
+            run(bind);for(const auto& frame:keys)run(frame);
+        };
+        each([&](const auto& x){for(unsigned i=0;i<3;++i){low[i]=std::min(low[i],double(x[i]));high[i]=std::max(high[i],double(x[i]));}});
+        for(unsigned i=0;i<3;++i)bounds.center[i]=std::midpoint(low[i],high[i]);
+        each([&](const auto& x){bounds.radius=std::max(bounds.radius,std::hypot(
+            x[0]-bounds.center[0],x[1]-bounds.center[1],x[2]-bounds.center[2]));});
+        V2Need(bounds.FitDistance(1.).has_value(),"V2 generic creator bounds cannot fit inspection projection");
+        // Camera uses float world coordinates; avoid catastrophic precision
+        // loss on model-space centers far away from their actual size.
+        for(double x:bounds.center)V2Need(std::abs(x)<=10000.&&
+            std::abs(double(float(x))-x)<=bounds.radius*1e-4,"V2 generic creator unrepresentable camera center");
+        NativeVerifiedGenericCreator::Provenance source;
+        const auto& j=decoded->doc.at("character");
+        source.project_sha256=std::string(reviewed_sha);source.manifest_sha256=j.at("asset_manifest_sha256").get<std::string>();
+        source.glb_sha256=p.character_runtime_sha256;source.material_sha256=p.character_material_sha256;source.motion_sha256=p.character_motion_sha256;
+        source.wrapper_sha256=g.wrapper_sha;source.plan_sha256=g.plan_sha;source.scene_sha256=p.scene_runtime_sha256;source.recipe_sha256=p.recipe_sha256;
+        source.dependency_sha256=std::move(decoded->seen);
+        for(const auto& t:p.character_motion->tracks){
+            const auto it=std::ranges::find_if(g.semantic.bones,[&](const auto& b){return b.node==t.node;});
+            V2Need(it!=g.semantic.bones.end(),"V2 generic creator nondeform clip target");
+            source.motion_track_bone_ids.push_back(it->id);
+        }
+        auto owner=std::shared_ptr<const NativeVerifiedGenericCreator>(new NativeVerifiedGenericCreator(
+            std::move(asset),std::move(g.semantic),std::move(source),std::move(bind),std::move(keys),bounds));
         error.clear();return owner;
     }catch(const std::exception& e){error=e.what();return {};}
 }
