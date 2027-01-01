@@ -1,0 +1,196 @@
+#include "native_local_draft_preview_host.h"
+#include "native_bounded_actor_draft.h"
+#include "native_local_draft_cpu_preview.h"
+#include "native_verified_physical_cpu_session.h"
+#include "native_window.h"
+#include "scene_renderer.h"
+#include <Jolt/Core/Factory.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <stdexcept>
+namespace {
+using Preview=NativeLocalDraftCpuPreview;
+using Receipt=SceneRenderer::LocalDraftViewportReceipt;
+using Image=std::vector<SceneRenderer::TrioPixel>;
+void Need(bool ok,std::string_view why){if(!ok)throw std::runtime_error(std::string(why));}
+struct GraphicsLifetime {
+ bool initialized=false;
+ ~GraphicsLifetime(){if(initialized)bgfx::shutdown();}
+};
+struct FrameDrain {
+ SceneRenderer& renderer;std::uint32_t& frame;bool completed=false;
+ bool Complete(bool adopt){
+  if(completed)return false;
+  const auto next=bgfx::frame();const bool ordered=next==frame+1U;
+  const bool accepted=renderer.AcknowledgeOwnedLocalDraftFrame(next,adopt);
+  frame=next;completed=true;return ordered&&accepted;
+ }
+ ~FrameDrain(){if(!completed)(void)Complete(false);}
+};
+bool Same(const Receipt& a,const Receipt& b){
+ return a.SameEpoch(b)&&a.candidate_sha256==b.candidate_sha256&&a.selected_id==b.selected_id&&
+        a.tick==b.tick&&a.revision==b.revision&&a.frame==b.frame&&a.width==b.width&&a.height==b.height&&a.actors==b.actors&&
+        a.directed_peer_pairs==b.directed_peer_pairs;
+}
+bool Digest(std::string_view s){return s.size()==64&&std::ranges::all_of(s,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');});}
+}
+// Actual host-only access to the committed local target for the bounded
+// headless witness. Neither a raw GPU handle nor a scene/pose pointer is
+// exposed to UI, CLI, source files, Player or any public receipt.
+class NativeLocalDraftPreviewHost {
+ static Image Read(SceneRenderer& renderer,std::uint32_t& frame,const Receipt& expected)
+ {
+  const auto& internal=renderer.owned_bounded_front_;const auto& b=renderer.owned_local_draft_binding_;
+  const auto& scene=renderer.owned_local_draft_committed_;
+  const auto& public_front=renderer.CommittedOwnedLocalDraftViewport();
+  Need(b&&scene&&public_front&&Same(*public_front,expected)&&scene->local_draft_owner==b->source&&
+      !scene->verified_owner&&!scene->technical_owner&&scene->tick==expected.tick&&
+      internal&&internal->physical&&internal->physical->source==scene->actors&&!internal->reviewed_inspection&&!internal->reviewed_binding&&
+      internal->frame==expected.frame&&internal->revision==expected.revision&&internal->width==expected.width&&internal->height==expected.height,
+      "actual headless readback is exact committed local source/scene/frame");
+  const auto color=internal->color;
+  const auto read=bgfx::createTexture2D(expected.width,expected.height,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+  struct Cleanup{bgfx::TextureHandle handle;~Cleanup(){if(bgfx::isValid(handle))bgfx::destroy(handle);bgfx::resetView(fate::npr::viewport_resolve);}} cleanup{read};
+  Need(bgfx::isValid(color)&&bgfx::isValid(read)&&read.idx!=color.idx,"actual separate local committed readback");
+  Image pixels(std::size_t(expected.width)*expected.height);
+  bgfx::blit(fate::npr::viewport_resolve,{.handle=read},{.handle=color});
+  FrameDrain copy{renderer,frame};bool acknowledged=copy.Complete(false);
+  const auto ready=bgfx::read({.handle=read},pixels.data());
+  if(ready!=UINT32_MAX)do{FrameDrain idle{renderer,frame};acknowledged=idle.Complete(false)&&acknowledged;}
+  while(!fate::npr::TrioReadbackFrameReached(frame,ready));
+  Need(ready!=UINT32_MAX&&acknowledged,"actual local headless GPU readback fully drained");
+  const auto& after=renderer.CommittedOwnedLocalDraftViewport();
+  Need(after&&Same(*after,expected)&&renderer.owned_bounded_front_&&renderer.owned_bounded_front_->color.idx==color.idx,
+       "actual readback did not replace local adopted front");
+  unsigned nonuniform=0;
+  for(const auto& px:pixels)nonuniform+=!std::equal(px.begin(),px.begin()+3,pixels.front().begin());
+  Need(nonuniform>=16,"actual positive nonuniform local committed RGB");
+  std::cout<<"LocalDraftHostReadback tick="<<expected.tick<<",frame="<<expected.frame<<",revision="<<expected.revision
+      <<",size="<<expected.width<<'x'<<expected.height<<",nonuniform_rgb="<<nonuniform<<'\n';
+  return pixels;
+ }
+ static Receipt Submit(SceneRenderer& renderer,Preview& preview,PlayerCamera& camera,std::uint32_t& frame,
+                       unsigned w,unsigned h,std::string& error)
+ {
+  FrameDrain drain{renderer,frame};
+  const auto scene=preview.RetainedSceneForViewport();
+  const auto placement=preview.session_->PlaceReviewedCamera(camera,scene);
+  Need(placement.has_value(),"actual local follow camera from completed physical tick");
+  renderer.SetCamera(*placement);
+  if(!renderer.PublishOwnedLocalDraftViewport(preview,error))throw std::runtime_error(error);
+  auto receipt=renderer.SubmitOwnedLocalDraftViewport(w,h,error);
+  if(!receipt)throw std::runtime_error(error);
+  const auto& value=*preview.LastCompleteFrame();
+  Need(receipt->RequiresExternalReview()&&receipt->candidate_sha256==value.candidate_sha256&&receipt->tick==value.tick&&
+       receipt->actors.size()==value.actors.size()&&receipt->frame==frame+1U&&receipt->width==w&&receipt->height==h&&
+       receipt->directed_peer_pairs.size()==value.actors.size()*(value.actors.size()-1)&&
+       std::ranges::all_of(receipt->directed_peer_pairs,[](auto p){return p==0;}),
+       "actual local per-fixed-tick render receipt and all directed peer contacts");
+  for(const auto& a:receipt->actors){
+   const auto row=std::ranges::find(value.actors,a.id,&Preview::Actor::id);
+   Need(row!=value.actors.end()&&a.exposure_tick==row->exposure_tick&&a.final_garment_vertices==row->cloth_vertices&&
+        a.pose_revision>0&&a.signed_pairs==0&&a.full_body_pairs==0,"actual complete per-owner local pose/cloth evidence");
+  }
+  const auto before=renderer.CommittedOwnedLocalDraftViewport();
+  Need(!renderer.AcknowledgeOwnedBoundedFrame(frame+1U,true)&&!renderer.AcknowledgeOwnedTrioFrame(frame+1U,true)&&
+       !renderer.CommittedOwnedBoundedViewport()&&!renderer.CommittedOwnedTrioViewport()&&!renderer.CommittedOwnedBoundedTaggedPhysicalViewport()&&
+       (!before||(renderer.CommittedOwnedLocalDraftViewport()&&Same(*before,*renderer.CommittedOwnedLocalDraftViewport()))),
+       "actual wrong reviewed routes cannot adopt local candidate");
+  Need(drain.Complete(true),"actual local host frame acknowledgment");
+  const auto& committed=renderer.CommittedOwnedLocalDraftViewport();
+  Need(committed&&Same(*committed,*receipt)&&!renderer.CommittedOwnedBoundedWindowTicket()&&!renderer.LastAcknowledgedOwnedBoundedWindow()&&
+       !renderer.CommittedOwnedTrioWindowTicket()&&!renderer.LastAcknowledgedOwnedTrioWindow(),
+       "actual local committed candidate; no reviewed window authority");
+  return std::move(*receipt);
+ }
+public:
+ static int Run(const char* input,std::string_view expected)
+ {
+  bool booted=false;
+  try{
+   Need(input&&Digest(expected)&&GetRequestedRenderer()==bgfx::RendererType::Vulkan,
+        "Local draft headless requires exact local SHA256 and Vulkan editor build.");
+   const auto path=std::filesystem::u8path(input);
+   Need(path.is_absolute()&&path==path.lexically_normal()&&path.filename()=="bounded.draft.project.json"&&
+        std::filesystem::is_regular_file(std::filesystem::symlink_status(path))&&std::filesystem::canonical(path)==path,
+        "Local draft preview requires exact canonical saved bounded.draft.project.json, not arbitrary source.");
+   std::string error;auto draft=NativeBoundedActorDraftSession::Open(path,error);
+   if(!draft)throw std::runtime_error(error);
+   auto source=draft->PrepareLocalPreview(expected,error);
+   if(!source)throw std::runtime_error(error);
+   Need(source->RequiresExternalReview()&&source->CandidateSha256()==expected&&source->ActorCount()>=1&&source->ActorCount()<=4,
+        "actual unreviewed local immutable candidate");
+   auto preview=Preview::Open(source,error);if(!preview)throw std::runtime_error(error);
+   booted=true;
+   constexpr double dt=PhysicsWorld::fixed_step;
+   auto tick=preview->Advance(dt,0,0,false,error);
+   if(!tick.ok)throw std::runtime_error(error);
+   Need(tick.completed.size()==1,"actual local one boot tick");
+   Need(preview->LastCompleteFrame()&&preview->LastCompleteFrame()->tick==1,"actual local boot tick");
+   auto camera=preview->session_->CreateReviewedCamera();
+   Receipt resized;unsigned changes=0,nonuniform=0;
+   {
+   GraphicsLifetime graphics;bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
+   graphics.initialized=bgfx::init(init);Need(graphics.initialized&&bgfx::getRendererType()==init.type,"actual offscreen Vulkan init");
+   SceneRenderer renderer;auto frame=bgfx::frame();
+   if(!renderer.InitializeOwnedLocalDraftViewport(*preview,frame,error))throw std::runtime_error(error);
+   constexpr unsigned W=768,H=432,RW=640,RH=360;
+   const auto first=Submit(renderer,*preview,camera,frame,W,H,error);
+   const auto first_image=Read(renderer,frame,first);
+   const auto boot=*preview->LastCompleteFrame();
+   const auto paused=preview->Advance(4*dt,1,0,true,error);
+   Need(paused.ok&&paused.completed.empty()&&preview->LastCompleteFrame()->SameEpoch(boot)&&preview->LastCompleteFrame()->tick==boot.tick&&
+        preview->LastCompleteFrame()->actors==boot.actors,"actual pause preserves local tick and held pose/cloth");
+   const auto paused_frame=Submit(renderer,*preview,camera,frame,W,H,error);
+   Need(paused_frame.tick==first.tick&&paused_frame.SameEpoch(first)&&Read(renderer,frame,paused_frame)==first_image,
+        "actual paused local raster exact, no source replacement");
+   const auto primary=std::ranges::find(boot.actors,std::string("primary"),&Preview::Actor::id);
+   Need(primary!=boot.actors.end(),"actual local primary");
+   float travel=0.F;unsigned loops=0;
+   while(travel<.14F&&loops++<12){
+    const auto update=preview->Advance(4*dt,-1,0,false,error);
+    Need(update.ok&&update.completed.size()==4,"actual bounded moving fixed ticks");
+    const auto& next=*preview->LastCompleteFrame();
+    const auto actor=std::ranges::find(next.actors,std::string("primary"),&Preview::Actor::id);
+    Need(actor!=next.actors.end()&&next.SameEpoch(boot),"actual local move retains source epoch");
+    travel=std::hypot(actor->feet[0]-primary->feet[0],actor->feet[2]-primary->feet[2]);
+   }
+   Need(travel>=.14F&&loops<=12,"actual local primary moved along approved input");
+   const auto moved=Submit(renderer,*preview,camera,frame,W,H,error);const auto moved_image=Read(renderer,frame,moved);
+   Need(moved_image.size()==first_image.size(),"actual same-size local move raster");
+   for(std::size_t i=0;i<moved_image.size();++i)
+    changes+=!std::equal(moved_image[i].begin(),moved_image[i].begin()+3,first_image[i].begin());
+   Need(changes>=16&&moved.tick>first.tick&&moved.SameEpoch(first),"actual moved local committed RGB");
+   {
+    FrameDrain refused{renderer,frame};
+    if(!renderer.PublishOwnedLocalDraftViewport(*preview,error))throw std::runtime_error(error);
+    Need(!renderer.SubmitOwnedLocalDraftViewport(0,RH,error),"actual invalid local resize refused");
+    Need(refused.Complete(false),"actual refused local resize acknowledged");
+   }
+   Need(Read(renderer,frame,moved)==moved_image,"actual invalid resize retains committed local raster");
+   resized=Submit(renderer,*preview,camera,frame,RW,RH,error);const auto resized_image=Read(renderer,frame,resized);
+   for(const auto& px:resized_image)nonuniform+=!std::equal(px.begin(),px.begin()+3,resized_image.front().begin());
+   Need(resized.SameEpoch(first)&&resized.tick==moved.tick&&resized.width==RW&&resized.height==RH&&
+        resized.revision>moved.revision,"actual resized local front only after real acknowledgement");
+   } // Destroy renderer first, then actual bgfx owner, before CPU teardown.
+   preview.reset(); // Scheduler destroys/reaps its existing WorldKernel child.
+   Need(!JPH::Factory::sInstance,"actual local Jolt owner released after orderly shutdown");
+   // Bounded single final value line for a parent companion supervisor.
+   // It becomes a successful offscreen check only together with process exit0.
+   std::cout<<"LocalDraftHostReceipt {\"kind\":\"local_draft_preview\",\"mode\":\"headless\",\"local_sha256\":\""
+      <<source->CandidateSha256()<<"\",\"actors\":"<<source->ActorCount()<<",\"tick\":"<<resized.tick
+      <<",\"frame\":"<<resized.frame<<",\"revision\":"<<resized.revision<<",\"width\":"<<resized.width
+      <<",\"height\":"<<resized.height<<",\"nonuniform_rgb\":"<<nonuniform<<",\"moved_rgb\":"<<changes
+      <<",\"paused\":true,\"resized\":true,\"quit\":true,\"shutdown_complete\":true,\"requires_external_review\":true,\"reviewed\":false,\"production\":false,\"window\":false}\n";
+   return EXIT_SUCCESS;
+  }catch(const std::exception& e){
+   // Scope unwind already retired renderer/bgfx and local CPU/WorldKernel.
+   if(booted)std::cerr<<"LocalDraftHostErrorCleanup jolt_released="<<(!JPH::Factory::sInstance)<<'\n';
+   std::cerr<<"Local draft preview refused: "<<e.what()<<'\n';return EXIT_FAILURE;
+  }
+ }
+};
+int RunLocalDraftPreviewHeadless(const char* path,std::string_view expected_local_sha)
+{return NativeLocalDraftPreviewHost::Run(path,expected_local_sha);}

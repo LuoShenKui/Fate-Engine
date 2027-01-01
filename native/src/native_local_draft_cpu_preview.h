@@ -43,6 +43,7 @@ public:
     bool Poisoned()const;
 private:
     friend class SceneRenderer;
+    friend class NativeLocalDraftPreviewHost;
     // Private renderer bridge to the actual immutable scheduler scene;
     // never derived from editable value diagnostics.
     std::shared_ptr<const NativeCpuScenePresentation> RetainedSceneForViewport()const;

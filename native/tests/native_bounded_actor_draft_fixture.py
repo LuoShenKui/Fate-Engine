@@ -9,7 +9,7 @@ import sys
 import tempfile
 from native_project_v2_physical_fixture import PIN, sha, read, dump, inventory
 
-def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, preview_exe=None, gpu_preview=False):
+def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, preview_exe=None, gpu_preview=False, host_preview_exe=None):
     assert sha(source) == PIN
     original_inventory = inventory(source.parent)
     stage_spec = importlib.util.spec_from_file_location("native_stage", repo/"native/stage_native_project.py")
@@ -100,6 +100,161 @@ def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, prev
             assert set(audited["actors"])=={"primary","route-beta","gamma","delta"}
             assert inventory(revision)=={**expected,path.name:candidate} and inventory(root)==before and inventory(source.parent)==original_inventory
             print("Actual editor Edit unreviewed draft, exact source fields/Save As and pruned distinct template closure; independent reviewer, no launch")
+            return
+        if host_preview_exe:
+            import json,os,threading,time,signal
+            # Same installed Editor executable, actual child process, no
+            # reviewed opener, generic runtime or arbitrary binary lookup.
+            run("create",opened,dest,4)
+            candidate=dest/"bounded.draft.project.json"
+            generated=inventory(dest);edited=parent/"edited"
+            mode="--smoke-local-draft-preview-headless"
+            def identity(pid):
+                try:
+                    stat=(Path("/proc")/str(pid)/"stat").read_text()
+                    fields=stat[stat.rfind(")")+2:].split()
+                    return fields[19] # exact Linux process starttime, not PID reuse
+                except (FileNotFoundError,ProcessLookupError):
+                    return None
+            def invoke(*args):
+                # Actual same-editor child + direct world-kernel process
+                # observation, Linux only. Require normal exit and no live
+                # same-identity kernel even on the actual postboot refusal.
+                proc=subprocess.Popen([str(host_preview_exe),*map(str,args)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                                      text=True,start_new_session=True)
+                parent_start=identity(proc.pid)
+                output=[];issues=[];children=set()
+                def finish():
+                    try:output.append(proc.communicate(timeout=300))
+                    except BaseException as error:issues.append(error)
+                def kill_exact(pid,start):
+                    # Test-timeout cleanup only. The new group is owned by
+                    # this Popen. PID+starttime+group verified before signaling
+                    # via pidfd, including if the original host already exited.
+                    if start is None or identity(pid)!=start:return
+                    fd=None
+                    try:
+                        if os.getpgid(pid)!=proc.pid:return
+                        fd=os.pidfd_open(pid)
+                        if identity(pid)==start and os.getpgid(pid)==proc.pid:
+                            signal.pidfd_send_signal(fd,signal.SIGKILL)
+                    except (FileNotFoundError,ProcessLookupError):pass
+                    finally:
+                        if fd is not None:os.close(fd)
+                def cleanup_owned():
+                    for pid,start in children:kill_exact(pid,start)
+                    kill_exact(proc.pid,parent_start)
+                thread=threading.Thread(target=finish,daemon=True);thread.start()
+                deadline=time.monotonic()+305
+                while thread.is_alive() and time.monotonic()<deadline:
+                    ids=[]
+                    if parent_start is not None and identity(proc.pid)==parent_start:
+                        try:
+                            ids=(Path("/proc")/str(proc.pid)/"task"/str(proc.pid)/"children").read_text().split()
+                        except (FileNotFoundError,ProcessLookupError):pass
+                        if identity(proc.pid)!=parent_start:ids=[]
+                    for raw_pid in ids:
+                        pid=int(raw_pid);start=identity(pid)
+                        try:
+                            name=Path(os.readlink(f"/proc/{pid}/exe")).name
+                            same_group=os.getpgid(pid)==proc.pid
+                        except (FileNotFoundError,ProcessLookupError):continue
+                        if start is not None and identity(pid)==start and same_group and name=="fate_world_kernel":
+                            children.add((pid,start))
+                    time.sleep(.002)
+                if thread.is_alive() or issues:
+                    cleanup_owned()
+                    thread.join(timeout=5)
+                    if not thread.is_alive():
+                        try:proc.communicate(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            # An unobserved descendant may still own a pipe.
+                            # Do not wait forever or signal an unknown group.
+                            for pipe in (proc.stdout,proc.stderr):
+                                if pipe is not None:pipe.close()
+                            try:proc.wait(timeout=5)
+                            except subprocess.TimeoutExpired:pass
+                    raise AssertionError("actual editor child timed out; bounded cleanup of verified owned processes attempted")
+                thread.join(timeout=1)
+                assert not thread.is_alive() and len(output)==1,"actual editor child communication did not finish"
+                survivors=[(pid,start) for pid,start in children if identity(pid)==start]
+                if survivors:
+                    # A child can survive even when all inherited pipes have
+                    # closed. Clean verified owned identities only, then
+                    # still fail the normal orderly-reap acceptance.
+                    for pid,start in survivors:kill_exact(pid,start)
+                    deadline=time.monotonic()+5
+                    while time.monotonic()<deadline and any(identity(pid)==start for pid,start in survivors):
+                        time.sleep(.01)
+                    raise AssertionError("actual local host left its exact world-kernel child alive; bounded verified cleanup attempted")
+                result=subprocess.CompletedProcess(proc.args,proc.returncode,*output[0])
+                result.kernels=children
+                print(f"LocalDraftHostKernelReap observed={len(children)},retained=0")
+                return result
+            def refused(*args,postboot=False):
+                result=invoke(*args)
+                assert result.returncode!=0 and "LocalDraftHostReceipt " not in result.stdout,(result.returncode,result.stdout,result.stderr)
+                if postboot:
+                    assert len(result.kernels)==1 and "LocalDraftHostErrorCleanup jolt_released=1" in result.stderr,result.stderr
+                else:
+                    assert not result.kernels and "LocalDraftHostErrorCleanup " not in result.stderr,result.stderr
+                return result
+            refused(mode)
+            refused(mode,opened,sha(opened)) # regular saved V1 is never a local draft
+            for n in range(1,5):
+                run("edit",candidate,edited,n)
+                path=edited/"bounded.draft.project.json";fingerprint=sha(path)
+                before_preview=inventory(edited)
+                times={q.relative_to(edited):q.stat().st_mtime_ns for q in edited.rglob("*") if q.is_file()}
+                result=invoke(mode,path,fingerprint)
+                print(result.stdout+result.stderr,end="")
+                assert result.returncode==0 and len(result.kernels)==1,result.returncode
+                rows=[line.removeprefix("LocalDraftHostReceipt ") for line in result.stdout.splitlines() if line.startswith("LocalDraftHostReceipt ")]
+                assert len(rows)==1 and len(rows[0])<2048
+                receipt=json.loads(rows[0])
+                assert set(receipt)=={"kind","mode","local_sha256","actors","tick","frame","revision","width","height",
+                    "nonuniform_rgb","moved_rgb","paused","resized","quit","shutdown_complete","requires_external_review","reviewed","production","window"}
+                assert receipt["kind"]=="local_draft_preview" and receipt["mode"]=="headless" and receipt["local_sha256"]==fingerprint
+                assert receipt["actors"]==n and 1<receipt["tick"]<=49 and receipt["frame"]>0 and receipt["revision"]>=4
+                assert (receipt["width"],receipt["height"])==(640,360) and 16<=receipt["nonuniform_rgb"]<=640*360 and 16<=receipt["moved_rgb"]<=768*432
+                assert all(receipt[key] is True for key in ("paused","resized","quit","shutdown_complete","requires_external_review"))
+                assert all(receipt[key] is False for key in ("reviewed","production","window"))
+                if n==4:
+                    refused(mode,path,"0"*64)
+                    # Mutate only a guarded disposable local Recipe. Restore
+                    # its exact bytes/time, never follow links or overwrite a
+                    # replacement; the saved descriptor fingerprint stays.
+                    assert parent.parent==Path(tempfile.gettempdir()).resolve() and parent.name.startswith("fate-native-bounded-draft-")
+                    dep=edited/read(path)["recipe"]
+                    assert dep==edited/"n129-selected-upper-front34.recipe.json" and dep.is_file() and not dep.is_symlink()
+                    stamp=dep.stat();raw=dep.read_bytes();changed=raw.replace(b" ",b"\t",1)
+                    assert stamp.st_nlink==1 and dep.resolve(strict=True)==dep and stamp.st_size==5391 and sha(dep)=="793d58c88d251579081b24e7e5e4e7166a4a7b8e0ef1e0ccb27fbec48f36a027"
+                    assert changed!=raw and len(changed)==len(raw)
+                    dep.write_bytes(changed)
+                    try:refused(mode,path,fingerprint)
+                    finally:
+                        assert dep.is_file() and not dep.is_symlink() and dep.resolve(strict=True)==dep and dep.stat().st_nlink==1
+                        assert (dep.stat().st_dev,dep.stat().st_ino)==(stamp.st_dev,stamp.st_ino) and dep.read_bytes()==changed
+                        dep.write_bytes(raw);os.utime(dep,ns=(stamp.st_atime_ns,stamp.st_mtime_ns),follow_symlinks=False)
+                assert inventory(edited)==before_preview and inventory(dest)==generated and inventory(root)==before
+                assert times=={q.relative_to(edited):q.stat().st_mtime_ns for q in edited.rglob("*") if q.is_file()}
+                if n==4:
+                    # Distinct real technical tagged asset with exact supported
+                    # CPU garment/rig; local Base1x GPU correctly refuses tags
+                    # AFTER the real CPU/WorldKernel has opened and ticked.
+                    from bounded_tagged_fixture import stage_variants
+                    late=parent/"unsupported-tagged-local";shutil.copytree(edited,late)
+                    late_path=late/"bounded.draft.project.json";doc=read(late_path)
+                    _,variants=stage_variants(late,doc["character"],("alpha",),sha,dump)
+                    binding,new_deps=variants["alpha"]
+                    doc["additional_actors"][0]["character"].update(binding);doc["dependency_sha256"].update(new_deps)
+                    dump(late_path,doc);late_inventory=inventory(late)
+                    failure=refused(mode,late_path,sha(late_path),postboot=True)
+                    assert "Local draft Base 1x viewport refuses authored face layers" in failure.stderr,failure.stderr
+                    assert inventory(late)==late_inventory
+                    shutil.rmtree(late)
+                shutil.rmtree(edited)
+            assert inventory(source.parent)==original_inventory
             return
         if preview_exe:
             # Actual creation then editing using separate authoring process;
@@ -333,5 +488,5 @@ def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, prev
 
 if __name__ == "__main__":
     args=sys.argv[1:]
-    assert len(args)==3 or (len(args)==4 and args[3]=="--edit") or (len(args)==5 and args[3] in ("--ui","--edit-ui","--preview","--gpu-preview"))
-    main(*(Path(a).resolve() for a in args[:3]),ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--ui" else None,edit_only=len(args)==4,edit_ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--edit-ui" else None,preview_exe=Path(args[4]).resolve() if len(args)==5 and args[3] in ("--preview","--gpu-preview") else None,gpu_preview=len(args)==5 and args[3]=="--gpu-preview")
+    assert len(args)==3 or (len(args)==4 and args[3]=="--edit") or (len(args)==5 and args[3] in ("--ui","--edit-ui","--preview","--gpu-preview","--host-preview"))
+    main(*(Path(a).resolve() for a in args[:3]),ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--ui" else None,edit_only=len(args)==4,edit_ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--edit-ui" else None,preview_exe=Path(args[4]).resolve() if len(args)==5 and args[3] in ("--preview","--gpu-preview") else None,gpu_preview=len(args)==5 and args[3]=="--gpu-preview",host_preview_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--host-preview" else None)

@@ -22,6 +22,9 @@
 
 #ifdef FATE_NATIVE_EDITOR
 #include "editor_play.h"
+#ifdef FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST
+#include "native_local_draft_preview_host.h"
+#endif
 #include "native_presented_body_skin_audit.h"
 #include "native_reviewed_sole_trace.h"
 int RunNativeEditor(const char* path);
@@ -82,6 +85,13 @@ int Run(int argc, char** argv, Receipt* receipt)
         return EXIT_FAILURE;
     }
 #else
+    if(mode=="--smoke-local-draft-preview-headless"){
+#ifdef FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST
+        if(!receipt&&argc==4)return RunLocalDraftPreviewHeadless(argv[2],argv[3]);
+#endif
+        std::cerr<<"Editor local draft offscreen preview requires its enabled host, canonical saved candidate and LOCAL_SHA.\n";
+        return EXIT_FAILURE;
+    }
     if ((mode == "--edit-project" && argc == 3) || (mode == "--editor" && argc == 2))
     {
 #ifdef FATE_NATIVE_EDITOR
