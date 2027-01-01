@@ -2084,6 +2084,11 @@ if(TARGET fate_native_scene_renderer)
             "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>" "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>"
             "${CMAKE_CURRENT_SOURCE_DIR}/.." --scheduler "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --grade)
         set_tests_properties(fate_native_vulkan_owned_trio_technical_grade PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
+        add_test(NAME fate_native_vulkan_owned_trio_technical_static_shadow
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_trigger_zone_compose_test.py"
+            "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>" "$<TARGET_FILE:fate_native_owned_trio_physical_scene_viewport_test>"
+            "${CMAKE_CURRENT_SOURCE_DIR}/.." --scheduler "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --static-shadow)
+        set_tests_properties(fate_native_vulkan_owned_trio_technical_static_shadow PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
     endif()
 
     if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)

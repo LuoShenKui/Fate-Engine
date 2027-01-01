@@ -71,6 +71,12 @@ bool NativeOwnedFidelityGradeSource::Technical1xNoShadowCompatible()const{
       !profile_.runtime_supersample&&NoShadow(profile_.EffectiveSceneShadows())&&
       std::ranges::all_of(profile_.scene_moods,[](const auto& m){return NoShadow(m.shadows);});
 }
+bool NativeOwnedFidelityGradeSource::Technical1xStaticShadowCompatible()const{
+    const auto style=profile_.EffectiveSceneShadows();
+    return profile_.signed_preset_sha256.empty()&&profile_.signed_ramp_sha256.empty()&&profile_.viewport_samples==1&&
+        !profile_.runtime_supersample&&(!style||!style->actor_cast)&&
+        std::ranges::all_of(profile_.scene_moods,[](const auto& m){return !m.shadows.actor_cast;});
+}
 NativeOwnedFidelityGradePlan::Ptr NativeOwnedFidelityGradePlan::Resolve(NativeOwnedFidelityGradeSource::Ptr source,
  NativeOwnedGradeSelection channel,std::string_view mood,Ptr prior,std::string& error){
     if(!source||(prior&&prior->Source()!=source)||(channel!=NativeOwnedGradeSelection::Base&&channel!=NativeOwnedGradeSelection::ActorOnly&&

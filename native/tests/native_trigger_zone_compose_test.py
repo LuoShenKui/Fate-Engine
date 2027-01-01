@@ -15,11 +15,12 @@ capture = Path(sys.argv[7]).absolute() if len(sys.argv) == 8 and sys.argv[6] == 
 grade = len(sys.argv) in (7,9) and sys.argv[6] == "--grade" and scheduler_fixture is not None
 grade_capture = Path(sys.argv[8]).absolute() if len(sys.argv) == 9 and grade and sys.argv[7] == "--capture" else None
 if len(sys.argv) == 9 and grade_capture is None: raise ValueError("expected --scheduler SOURCE --grade --capture NEW_DIRECTORY")
-if len(sys.argv) == 7 and not grade: raise ValueError("expected --scheduler SOURCE --grade")
+static_shadow = len(sys.argv) == 7 and sys.argv[6] == "--static-shadow" and scheduler_fixture is not None
+if len(sys.argv) == 7 and not (grade or static_shadow): raise ValueError("expected --scheduler SOURCE --grade")
 if len(sys.argv) == 8 and capture is None: raise ValueError("expected --scheduler SOURCE --capture NEW_DIRECTORY")
 
 def invoke(*args):
-    result=subprocess.run(args, capture_output=True, text=True, timeout=300 if grade else 90)
+    result=subprocess.run(args, capture_output=True, text=True, timeout=300 if grade or static_shadow else 90)
     print(result.stdout+result.stderr, end="")
     assert result.returncode==0,(args,result.returncode,result.stdout,result.stderr)
     return result.stdout
@@ -60,7 +61,7 @@ with tempfile.TemporaryDirectory(prefix="fate-trigger-compose-") as name:
         ]
         authored["params"]={"event_links":[{"from":"zone_ui","to":"side_door","event":edge,"action":"Interact"} for edge in ("OnEnter","OnLeave")]}
         recipe.write_text(json.dumps(authored))
-        invoke(test,scheduler_fixture,project,*(["--grade","--capture",grade_capture] if grade_capture is not None else [capture] if capture is not None else ["--grade"] if grade else []))
+        invoke(test,scheduler_fixture,project,*(["--grade","--capture",grade_capture] if grade_capture is not None else [capture] if capture is not None else ["--grade"] if grade else ["--static-shadow"] if static_shadow else []))
         sys.exit(0)
     authored["steps"] += [
         {"brick":"trigger_zone","instance_id":"zone_a","position_meters":[5.25,.5,.95],"half_extents_meters":[.4,1,.35],"params":{}},

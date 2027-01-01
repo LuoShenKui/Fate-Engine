@@ -40,6 +40,17 @@ void Verify(const NativeFidelityProfile& p){
     auto d=p;d.signed_preset_sha256.clear();d.signed_ramp_sha256.clear();d.runtime_supersample=false;d.scene_shadows.reset();d.scene_shadow_override.reset();
     for(auto& m:d.scene_moods){m.shadows.strength=0.F;m.shadows.actor_cast=false;}
     auto ds=S::Copy(d,error);Need(ds&&ds->Technical1xNoShadowCompatible(),"explicit unsigned diagnostic only");
+    auto static_only=d;static_only.scene_shadows=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},false};
+    auto ss=S::Copy(static_only,error);
+    Need(ss&&ss->Technical1xStaticShadowCompatible()&&!ss->Technical1xNoShadowCompatible()&&
+        !source->Technical1xStaticShadowCompatible(),"separate static-only diagnostic, signed full refused");
+    for(int i=0;i<5;++i){auto bad=static_only;switch(i){
+        case 0:bad.scene_shadows->actor_cast=true;break;
+        case 1:bad.scene_moods.back().shadows.actor_cast=true;break;
+        case 2:bad.runtime_supersample=true;break;case 3:bad.signed_ramp_sha256=p.signed_ramp_sha256;break;
+        case 4:bad.viewport_samples=4;break;}
+        auto x=S::Copy(bad,error);Need(x&&!x->Technical1xStaticShadowCompatible(),"static-only unsupported catalog denied");}
+
     auto o=d;o.actor_key_light=V{0,0,1};o.actor_key_space=ActorKeySpace::Actor;o.scene_key_light_override=V{0,1,0};
     o.scene_shadow_override=NativeSceneShadowStyle{0,.25F,{.7F,.8F,.9F},false};o.face_key=NativeFaceKey{V{1,0,0},ActorKeySpace::World,V{.8F,.7F,.6F}};
     o.actor_exposure_linear={.1F,.2F,.3F};o.actor_moods[0].exposure_linear={0,.5F,1};

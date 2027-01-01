@@ -164,6 +164,13 @@ Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::
     if(grade){renderer.ApplyFidelity(*grade);Need(renderer.ApplyActorMood(*grade,am)&&renderer.ApplySceneMood(*grade,sm),"independent legacy grade");}
     else{renderer.SetAnimeProfile(&ramp);renderer.SetAnimeEnabled(true);renderer.SetOutlineEnabled(true);}
     const auto color=renderer.SubmitViewport(out,W,H);
+    if(grade){
+        const auto selected=std::ranges::find(grade->scene_moods,sm,&NativeSceneMood::id);
+        const auto shadow=selected==grade->scene_moods.end()?grade->EffectiveSceneShadows():std::optional{selected->shadows};
+        const bool active=shadow&&shadow->strength>0.F;
+        Need(renderer.SceneShadowsActive()==active&&(!active||renderer.StaticShadowBuildCount()>0)&&
+            !renderer.ActorShadowActive(),"independent legacy exact static-only shadow active without fallback");
+    }
     constexpr bgfx::ViewId copy=fate::npr::viewport_resolve;
     auto read=bgfx::createTexture2D(W,H,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
     Need(bgfx::isValid(color)&&bgfx::isValid(read),"independent actual original scene image");
@@ -333,15 +340,23 @@ void CaptureAcceptedGrades(const std::filesystem::path& folder,const Snapshot& s
     receipt<<"]}\n";receipt.close();Need(bool(receipt),"write accepted grade metadata");
 }
 
-void VerifyGrade(const NativeProject& source,const NativeProject& bricks,const std::filesystem::path* capture=nullptr)
+void VerifyGrade(const NativeProject& source,const NativeProject& bricks,const std::filesystem::path* capture=nullptr,bool static_only=false)
 {
     using C=NativeOwnedGradeSelection;
     auto p=*source.SelectedFidelity();
     Need(p.id=="classic-cel"&&p.actor_moods.size()==4&&p.scene_moods.size()==4&&p.runtime_supersample&&
         p.EffectiveSceneShadows()&&p.EffectiveSceneShadows()->actor_cast,"actual original full Classic unsupported");
     p.id="technical-grade-only";p.label="Unsigned grade diagnostic";p.signed_preset_sha256.clear();p.signed_ramp_sha256.clear();
-    p.runtime_supersample=false;p.scene_shadows.reset();p.scene_shadow_override.reset();
-    for(auto& m:p.scene_moods){m.shadows.strength=0.F;m.shadows.actor_cast=false;}
+    p.runtime_supersample=false;
+    if(static_only){
+        p.id="technical-static-shadow-only";p.label="Unsigned static-only grade diagnostic";
+        if(p.scene_shadows)p.scene_shadows->actor_cast=false;
+        if(p.scene_shadow_override)p.scene_shadow_override->actor_cast=false;
+        for(auto& m:p.scene_moods)m.shadows.actor_cast=false;
+    }else{
+        p.scene_shadows.reset();p.scene_shadow_override.reset();
+        for(auto& m:p.scene_moods){m.shadows.strength=0.F;m.shadows.actor_cast=false;}
+    }
     const std::array<std::string,4> ids{p.actor_moods[0].id,p.actor_moods[1].id,p.actor_moods[2].id,p.actor_moods[3].id};
     NativeActorMood zero{"zero-exposure-diagnostic","Zero exposure diagnostic",*p.IndependentActorKeyLight(),p.actor_key_space,
         p.actor_shadow_tint_linear.value_or(V{1,1,1}),p.face_key,{0,0,0}};
@@ -352,8 +367,19 @@ void VerifyGrade(const NativeProject& source,const NativeProject& bricks,const s
         auto initial=bgfx::frame();SceneRenderer renderer;Harness h{renderer,initial};std::string error;
         Need(!renderer.InitializeOwnedTrioTechnicalGradeViewport(snapshot,*source.SelectedFidelity(),initial,error)&&
             !renderer.CommittedOwnedTrioViewport(),"actual full signed Classic refused before initialization");
-        Need(renderer.InitializeOwnedTrioTechnicalGradeViewport(snapshot,p,initial,error),"explicit unsigned 1x/no-shadow diagnostic");
+        if(static_only){
+            Need(!renderer.InitializeOwnedTrioTechnicalStaticShadowViewport(snapshot,*source.SelectedFidelity(),initial,error)&&
+                !renderer.InitializeOwnedTrioTechnicalGradeViewport(snapshot,p,initial,error),
+                "signed full and static shadow on A refused before initialization");
+            auto bad=p;bad.scene_moods.back().shadows.actor_cast=true;
+            Need(!renderer.InitializeOwnedTrioTechnicalStaticShadowViewport(snapshot,bad,initial,error),"dormant mood cast blocks before initialization");
+            Need(renderer.InitializeOwnedTrioTechnicalStaticShadowViewport(snapshot,p,initial,error),"actual unsigned static-only diagnostic");
+        }else Need(renderer.InitializeOwnedTrioTechnicalGradeViewport(snapshot,p,initial,error),"explicit unsigned 1x/no-shadow diagnostic");
         renderer.SetCamera(camera);
+        std::optional<V> cached;
+        std::uint64_t builds=0;
+        std::optional<std::uint16_t> map_id;
+        unsigned map_rebuilds=0,map_hits=0,map_aborts=0;
         const auto capture=[&](C channel,std::string_view mood,std::string a,std::string s,bool adopt=true){
             Need(renderer.PublishOwnedTrioTechnicalGradedScene(snapshot,channel,mood,error),"complete actual immutable grade publication");
             auto r=renderer.SubmitOwnedTrioViewport(W,H,error);
@@ -361,6 +387,19 @@ void VerifyGrade(const NativeProject& source,const NativeProject& bricks,const s
             Need(r&&r->technical_scene==snapshot&&r->technical_grade&&r->physical&&r->physical->source==snapshot->actors,"coherent grade and physical source");
             for(const auto& rgb:r->technical_owner_exposure)Need(rgb==r->technical_grade->ActorGrade().exposure,"actual all3 independent GPU exposures exact");
             Need(r->technical_grade->ActorGrade().mood==a&&r->technical_grade->SceneGrade().mood==s,"exact grade channels");
+            if(static_only){
+                const auto& scene=r->technical_grade->SceneGrade();
+                const bool active=scene.shadows&&scene.shadows->strength>0.F;
+                const bool rebuild=active&&cached!=scene.key;
+                builds+=rebuild;map_rebuilds+=rebuild;map_hits+=active&&!rebuild;map_aborts+=rebuild&&!adopt;
+                if(!map_id)map_id=r->technical_static_shadow_depth;
+                Need(active&&r->technical_static_shadow_active==active&&r->technical_static_shadow_rebuilt==rebuild&&
+                    r->technical_static_shadow_depth==*map_id&&*map_id!=bgfx::kInvalidHandle&&
+                    r->technical_static_shadow_build_count==builds&&renderer.StaticShadowBuildCount()==builds&&
+                    !renderer.ActorShadowActive()&&renderer.PeerShadowBuildCount()==0&&renderer.ActorShadowBuildCount()==0,
+                    "actual static map/cache identity and expected directional build, no actor cast");
+                if(rebuild){if(adopt)cached=scene.key;else cached.reset();}
+            }
             auto frame=GradeFrame{h.Copy(r->color,adopt),r->technical_grade,std::move(a),std::move(s)};
             if(adopt)Need(renderer.CommittedOwnedTrioViewport()->technical_grade==frame.plan,"accepted grade same actual frame");
             return frame;
@@ -389,11 +428,25 @@ void VerifyGrade(const NativeProject& source,const NativeProject& bricks,const s
         Need(h.Copy(accepted->color,true)==f[1][0].pixels&&renderer.CommittedOwnedTrioViewport()->technical_grade==accepted->technical_grade,
             "legacy refusal retains accepted image and plan through real ack");
         Need(capture(C::Paired,ids[2],ids[2],ids[2]).pixels==f[2][1].pixels,"clean grade recovery after explicit acknowledgement");
+        if(static_only){
+            Need(map_rebuilds>1&&map_hits>0&&map_aborts>0,"actual static map build, reuse, aborted overwrite and recovery witnessed");
+            std::cout<<"StaticShadow map="<<*map_id<<" builds="<<map_rebuilds<<" hits="<<map_hits<<" discarded rebuild="<<map_aborts<<'\n';
+        }
     }
     auto b=CheckGrade(snapshot,p,base);
+    auto unshadowed=p;unshadowed.scene_shadows.reset();unshadowed.scene_shadow_override.reset();
+    for(auto& m:unshadowed.scene_moods){m.shadows.strength=0.F;m.shadows.actor_cast=false;}
+    if(static_only)Need(Changes(b.world,Legacy(snapshot,p.ramp,nullptr,camera,&unshadowed))>=16,
+        "positive actual original full-scene static cast/receiver pixels");
     for(unsigned i=0;i<4;++i){
         auto a=CheckGrade(snapshot,p,f[i][0]),paired=CheckGrade(snapshot,p,f[i][1]),w=CheckGrade(snapshot,p,f[i][2]);
         Need(a.world==b.world&&paired.world==w.world&&Changes(w.world,b.world)>=16,"actual independent world tone changed only by scene mood");
+        if(static_only){
+            auto plain=Legacy(snapshot,p.ramp,nullptr,camera,&unshadowed,{},ids[i]);
+            const auto shadow_pixels=Changes(w.world,plain);
+            Need(shadow_pixels>=16,"positive independent static shadow contribution each exact paired mood");
+            std::cout<<"StaticShadow mood="<<ids[i]<<" effect pixels="<<shadow_pixels<<'\n';
+        }
         for(unsigned slot=0;slot<3;++slot){
             const auto& mask=b.support[slot];unsigned core=0,changed=0,scene_same=0,paired_same=0;
             for(unsigned y=1;y<H-1;++y)for(unsigned x=1;x<W-1;++x){
@@ -410,7 +463,7 @@ void VerifyGrade(const NativeProject& source,const NativeProject& bricks,const s
     for(const auto& m:b.support){unsigned black=0;for(std::size_t k=0;k<m.size();++k)if(m[k]&&z.pixels[k]!=base.pixels[k]&&
         z.pixels[k][0]==0&&z.pixels[k][1]==0&&z.pixels[k][2]==0)++black;Need(black>=16,"each actual owner zero RGB exposure positive");}
     std::cout<<"Unsigned technical grade only; full signed Classic not admitted\n";
-    if(capture)CaptureAcceptedGrades(*capture,snapshot,ids,f);
+    if(capture){Need(!static_only,"grade capture is the previous no-shadow mode only");CaptureAcceptedGrades(*capture,snapshot,ids,f);}
 }
 // Optional evidence only, after every original acceptance gate passed.
 void CaptureAccepted(const std::filesystem::path& folder,const std::array<Captured,2>& open)
@@ -450,6 +503,7 @@ int main(int argc,char** argv)
         Need(bgfx::getRendererType()==init.type,"actual Vulkan");
         if(grade_capture){const std::filesystem::path destination(argv[5]);VerifyGrade(*source,*bricks,&destination);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--grade"){VerifyGrade(*source,*bricks);ok=true;}
+        else if(argc==4&&std::string_view(argv[3])=="--static-shadow"){VerifyGrade(*source,*bricks,nullptr,true);ok=true;}
         else{
         const auto open=Scenario(*source,*bricks,false),locked=Scenario(*source,*bricks,true);
         const auto& ramp=source->SelectedFidelity()->ramp;

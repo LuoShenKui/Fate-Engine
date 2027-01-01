@@ -11,6 +11,7 @@ public:
     static Ptr Copy(const NativeFidelityProfile&,std::string&);
     const NativeFidelityProfile& Profile() const{return profile_;}
     bool Technical1xNoShadowCompatible()const;
+    bool Technical1xStaticShadowCompatible()const;
 private:
     NativeOwnedFidelityGradeSource(const NativeOwnedFidelityGradeSource&)=delete;
     explicit NativeOwnedFidelityGradeSource(const NativeFidelityProfile& p):profile_(p){}

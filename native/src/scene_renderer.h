@@ -78,6 +78,9 @@ public:
     // Explicit unsigned grade-only diagnostic, never selected Fidelity admission.
     bool InitializeOwnedTrioTechnicalGradeViewport(std::shared_ptr<const NativeCpuScenePresentation>,
         const NativeFidelityProfile&,std::uint32_t completed_frame,std::string& error);
+    // Explicit unsigned static-only existing scene-shadow receiver diagnostic.
+    bool InitializeOwnedTrioTechnicalStaticShadowViewport(std::shared_ptr<const NativeCpuScenePresentation>,
+        const NativeFidelityProfile&,std::uint32_t completed_frame,std::string& error);
     bool PublishOwnedTrioTechnicalGradedScene(std::shared_ptr<const NativeCpuScenePresentation>,
         NativeOwnedGradeSelection,std::string_view mood,std::string& error);
     bool OwnedTrioPhysicalPoisoned() const {return owned_trio_physical_poisoned_;}
@@ -124,6 +127,9 @@ public:
         std::shared_ptr<const NativeCpuScenePresentation> technical_scene; // null for old modes
         NativeOwnedFidelityGradePlan::Ptr technical_grade;
         std::array<std::array<float,3>,3> technical_owner_exposure{};
+        bool technical_static_shadow_active{},technical_static_shadow_rebuilt{};
+        std::uint16_t technical_static_shadow_depth=bgfx::kInvalidHandle;
+        std::uint64_t technical_static_shadow_build_count{};
     };
     std::optional<OwnedTrioViewportReceipt> SubmitOwnedTrioViewport(std::uint16_t width,std::uint16_t height,std::string& error);
     // Trusted caller must acknowledge EACH real bgfx::frame() exactly once,
@@ -413,6 +419,13 @@ private:
     bool ResolveScene(bgfx::TextureHandle source,bgfx::FrameBufferHandle output,
         std::uint16_t width,std::uint16_t height,bgfx::ViewId output_view=resolve_view);
     void SubmitSceneShadow(const ActorPairSubmission* second=nullptr);
+    struct StaticSceneShadowPlan {
+        std::array<float,16> view{},projection{},transform{};
+        float bias{};
+    };
+    bool EnsureStaticSceneShadowResources();
+    std::optional<StaticSceneShadowPlan> PrepareStaticSceneShadow()const;
+    void QueueStaticSceneShadow(const StaticSceneShadowPlan&);
     void SubmitStaticSceneShadow();
     void SubmitActorShadow(const ActorPairSubmission* second=nullptr);
     void BindSceneShadow() const;
@@ -566,6 +579,8 @@ private:
     bool owned_trio_technical_scene_mode_=false;
     NativeOwnedFidelityGradeSource::Ptr owned_trio_technical_grade_source_;
     NativeOwnedFidelityGradePlan::Ptr owned_trio_technical_grade_prepared_;
+    bool owned_trio_static_shadow_mode_=false,owned_trio_static_shadow_rebuilt_=false;
+    std::optional<std::array<float,3>> owned_trio_static_shadow_pending_direction_;
     std::shared_ptr<const NativeCpuScenePresentation> owned_trio_technical_bound_,owned_trio_technical_latest_,owned_trio_technical_prepared_;
     std::shared_ptr<const NativeActorPhysicalPresentation> owned_trio_physical_latest_;
     std::shared_ptr<const OwnedTrioPhysicalEvidence> owned_trio_physical_prepared_;
