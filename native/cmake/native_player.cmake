@@ -45,10 +45,15 @@ if(FATE_NATIVE_BUILD_REVIEWED_PLAYER)
     if(NOT FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION OR NOT TARGET fate_native_reviewed_inspection_binding)
         message(FATAL_ERROR "Reviewed Player requires actual reviewed V2 physical session and inspection binding")
     endif()
-    target_sources(fate_native_player PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/native_reviewed_player.cpp")
+    target_sources(fate_native_player PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/native_reviewed_player.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/native_reviewed_package.cpp")
     target_compile_definitions(fate_native_player PRIVATE FATE_NATIVE_REVIEWED_PLAYER)
     target_link_libraries(fate_native_player PRIVATE fate_native_verified_physical_cpu_session fate_native_reviewed_inspection_binding)
     if(Python3_Interpreter_FOUND AND FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
+        add_test(NAME fate_native_reviewed_package_cpu
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_player>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --reviewed-package)
+        set_tests_properties(fate_native_reviewed_package_cpu PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
         add_test(NAME fate_native_vulkan_reviewed_player_window
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_player>"

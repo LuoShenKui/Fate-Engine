@@ -4,6 +4,7 @@
 #include "native_session.h"
 #ifdef FATE_NATIVE_REVIEWED_PLAYER
 #include "native_reviewed_player.h"
+#include "native_reviewed_package.h"
 #endif
 #ifndef FATE_NATIVE_PLAYER
 #include "look_capture.h"
@@ -34,6 +35,10 @@ int Run(int argc, char** argv, Receipt* receipt)
     std::string_view mode = argc > 1 ? argv[1] : "";
 #ifdef FATE_NATIVE_PLAYER
 #ifdef FATE_NATIVE_REVIEWED_PLAYER
+    if(mode=="--check-reviewed-package") {
+        if(!receipt&&argc==4)return CheckReviewedPackage(argv[2],argv[3]);
+        std::cerr<<"Reviewed package requires external MANIFEST_SHA PROJECT_SHA.\n";return EXIT_FAILURE;
+    }
     if(mode=="--reviewed-play"||mode=="--smoke-reviewed-play"||mode=="--smoke-reviewed-play-headless"||mode=="--smoke-reviewed-play-headless-2x"||mode=="--smoke-reviewed-play-headless-2x-static-world-shadow"||mode=="--smoke-reviewed-play-headless-2x-world-actor-shadows"||mode=="--smoke-reviewed-play-headless-exact-classic"||mode=="--smoke-reviewed-play-headless-exact-classic-mask-diagnostic")
     {
         const bool mask_diagnostic=mode=="--smoke-reviewed-play-headless-exact-classic-mask-diagnostic";
