@@ -1,17 +1,45 @@
 #include "native_reviewed_inspection_binding.h"
 #include "native_verified_physical_scene.h"
 #include "native_project.h"
+#include "native_eye_overlay_stack.h"
 #include <algorithm>
 #include <cmath>
 
 namespace {
 bool Bounded(const auto& v){return std::ranges::all_of(v,[](float x){return std::isfinite(x)&&std::abs(x)<=128.F;});}
 bool Digest(std::string_view s){return s.size()==64&&std::ranges::all_of(s,[](char c){return(c>='0'&&c<='9')||(c>='a'&&c<='f');});}
+bool TaggedPhysicalAsset(const SkinnedCharacter& asset)
+{
+    std::string error;
+    if(!fate::npr::ValidateEyeOverlayStackBindings(asset,error)||
+        std::ranges::any_of(asset.primitives,[](const auto& p){return !p.camera_morphs.empty();})||
+        std::ranges::any_of(asset.materials,[](const auto& m){return m.camera_correction.has_value();}))return false;
+    bool bangs=false,reveal=false;unsigned ranks=0;
+    for(std::size_t slot=0;slot<asset.materials.size();++slot){
+        const auto& m=asset.materials[slot];ranks+=m.eye_overlay_stack.has_value();
+        if(m.face_layer==FaceLayerRole::None)continue;
+        if(!CanUseCharacterFaceLayerRole(m,m.face_layer)||!m.base_texture||*m.base_texture>=asset.textures.size()||
+            asset.textures[*m.base_texture].image>=asset.images.size())return false;
+        bool assigned=false;
+        for(const auto& p:asset.primitives)if(p.material==slot){
+            if(p.vertex_stream>=asset.vertex_streams.size()||p.indices.empty()||p.indices.size()%3)return false;
+            const auto& vertices=asset.vertex_streams[p.vertex_stream];
+            if(!std::ranges::all_of(p.indices,[&](auto i){return i<vertices.size()&&vertices[i].uv0&&
+                std::ranges::all_of(*vertices[i].uv0,[](float v){return std::isfinite(v);});}))return false;
+            assigned=true;
+        }
+        if(!assigned)return false;
+        bangs|=m.face_layer==FaceLayerRole::BangsOccluder;reveal|=m.face_layer==FaceLayerRole::RevealLine;
+    }
+    return bangs&&reveal&&ranks>=2;
+}
+
 }
 std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(const NativeCpuScenePresentation& scene,Policy policy,std::string& error)
 {
     const auto fail=[&](std::string why)->std::optional<std::vector<DoorPose>>{error=std::move(why);return {};};
-    const bool bounded=policy==Policy::BoundedCpuGradeOnly1xNoShadows||policy==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows;
+    const bool tagged=policy==Policy::BoundedCpuTaggedGradeOnly1xNoShadows;
+    const bool bounded=tagged||policy==Policy::BoundedCpuGradeOnly1xNoShadows||policy==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows;
     const bool dynamic=policy==Policy::InteractiveBasicDoorGradeOnly1xNoShadows||
         policy==Policy::InteractiveBasicDoorGradeOnly2xNoShadows||
         policy==Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows||
@@ -52,7 +80,9 @@ std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(c
             return fail("Verified actual actor asset/locomotion/cloth ownership mismatch.");
         // First bounded GPU scope does not own hard-depth/reveal layers or
         // authored camera-dependent geometry. Refuse instead of omitting.
-        if(bounded&&(std::ranges::any_of(owner.asset->materials,[](const auto& material){
+        if(tagged&&!TaggedPhysicalAsset(*owner.asset))
+            return fail("Bounded tagged physical inspection requires legal assigned bangs/reveal/ranks on every active asset and no authored camera morph or correction.");
+        if(bounded&&!tagged&&(std::ranges::any_of(owner.asset->materials,[](const auto& material){
                 return material.face_layer!=FaceLayerRole::None||material.eye_overlay_stack.has_value();
             })||std::ranges::any_of(owner.asset->primitives,[](const auto& primitive){return !primitive.camera_morphs.empty();})))
             return fail("Bounded 1x inspection rejects authored face layers/eye overlay tags or camera morphs.");
@@ -112,7 +142,8 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
     std::shared_ptr<const NativeCpuScenePresentation> scene,Policy policy,std::string& error)
 {
     try{
-        const bool bounded=policy==Policy::BoundedCpuGradeOnly1xNoShadows||policy==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows;
+        const bool tagged=policy==Policy::BoundedCpuTaggedGradeOnly1xNoShadows;
+        const bool bounded=tagged||policy==Policy::BoundedCpuGradeOnly1xNoShadows||policy==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows;
         const bool exact=policy==Policy::InteractiveBasicDoorExactSelectedClassic2xValidation;
         const bool bounded_cast=policy==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows;
         const bool actor_cast=bounded_cast||exact||policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
@@ -163,7 +194,7 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
         // Preserve effective actor key BEFORE removing scene shadow state;
         // otherwise the old fallback from IndependentActorKeyLight changes.
         diagnostic.actor_key_light=original.IndependentActorKeyLight();
-        diagnostic.id=bounded_cast?"reviewed-bounded-inspection-world-actor-shadows-1x":bounded?"reviewed-bounded-inspection-grade-only":actor_cast?"reviewed-inspection-world-actor-shadows-2x":
+        diagnostic.id=tagged?"reviewed-bounded-tagged-inspection-grade-only-1x":bounded_cast?"reviewed-bounded-inspection-world-actor-shadows-1x":bounded?"reviewed-bounded-inspection-grade-only":actor_cast?"reviewed-inspection-world-actor-shadows-2x":
             static_world?"reviewed-inspection-static-world-2x":
             supersample?"reviewed-inspection-grade-only-2x":"reviewed-inspection-grade-only";
         diagnostic.label="Unsigned reviewed-source inspection";
@@ -218,12 +249,15 @@ NativeReviewedInspectionBinding::Prepared NativeReviewedInspectionBinding::Prepa
         }
         auto doors=Validate(*scene,policy_,error);
         if(!doors)return {};
+        if(policy_==Policy::BoundedCpuTaggedGradeOnly1xNoShadows&&(channel!=NativeOwnedGradeSelection::Base||!mood.empty())){
+            error="Bounded tagged physical inspection currently admits Base only.";return {};
+        }
         if(policy_==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows&&
             (channel!=NativeOwnedGradeSelection::Base||!mood.empty())){
             error="Bounded 1x casting currently admits Base only.";return {};
         }
         if((policy_==Policy::GradeOnly1xNoShadows||policy_==Policy::BoundedCpuGradeOnly1xNoShadows||
-            policy_==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows)&&*scene->world!=*bound_->world){error="Verified basic Door world changed from bound static state.";return {};}
+            policy_==Policy::BoundedCpuGradeOnly1xWorldAndActorShadows||policy_==Policy::BoundedCpuTaggedGradeOnly1xNoShadows)&&*scene->world!=*bound_->world){error="Verified basic Door world changed from bound static state.";return {};}
         auto plan=NativeOwnedFidelityGradePlan::Resolve(grade_,channel,mood,prior?prior->grade_:nullptr,error);
         if(!plan)return {};
         error.clear();return Prepared(new Candidate(std::move(scene),std::move(plan),std::move(*doors)));

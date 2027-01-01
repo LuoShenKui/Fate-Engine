@@ -121,7 +121,19 @@ void Exercise(const Owner& owner,const Owner& other,unsigned count,Frames* recor
    if(reference){
     Need(!B::Bind(scene,B::Policy::BoundedCpuGradeOnly1xNoShadows,error)&&
          !B::Bind(scene,B::Policy::BoundedCpuGradeOnly1xWorldAndActorShadows,error),"actual tagged source refuses existing untagged renderer grades");
+    inspection=B::Bind(scene,B::Policy::BoundedCpuTaggedGradeOnly1xNoShadows,error);
+    Need(inspection&&inspection->Bound()==scene&&inspection->BoundedSlotIds().size()==count&&!inspection->UsesExactSignedProfile(),
+         "actual tagged physical immutable binding, no signed render alias");
+    const auto& omitted=inspection->Omitted();const auto& source=owner->SelectedFidelity();
+    Need(omitted.selected_id==source.id&&omitted.preset_sha256==source.signed_preset_sha256&&
+         omitted.ramp_sha256==source.signed_ramp_sha256&&omitted.runtime_supersample==source.runtime_supersample&&
+         omitted.msaa==(source.viewport_samples!=1)&&omitted.static_shadows&&omitted.actor_cast,
+         "actual tagged grade explicitly retains source identity, omits only recorded nonexecuted features");
+    first_prepared=inspection->Prepare(scene,NativeOwnedGradeSelection::Base,{},nullptr,error);
+    Need(first_prepared&&first_prepared->Scene()==scene&&first_prepared->Grade()->Source()->Technical1xNoShadowCompatible()&&
+         !inspection->Prepare(scene,NativeOwnedGradeSelection::Paired,"sunny",nullptr,error),"actual tagged Base only and no shadows");prepared=first_prepared;
    }else{
+   Need(!B::Bind(scene,B::Policy::BoundedCpuTaggedGradeOnly1xNoShadows,error),"actual untagged owner refuses tagged grade");
    inspection=B::Bind(scene,B::Policy::BoundedCpuGradeOnly1xNoShadows,error);
    auto slots=ids;std::erase(slots,std::string("primary"));slots.insert(slots.begin(),"primary");
    Need(inspection&&inspection->BoundPolicy()==B::Policy::BoundedCpuGradeOnly1xNoShadows&&inspection->Bound()==scene&&
@@ -174,7 +186,7 @@ void Exercise(const Owner& owner,const Owner& other,unsigned count,Frames* recor
     Need(other_row.raw_cloth!=a->raw_cloth&&other_row.cloth_driver_pose!=a->cloth_driver_pose&&other_row.face!=a->face,"independent actual actor payloads, no dummy/shared display row");
   }
   Need(!inputs->inputs.Find("absent")&&!scene->actors->Find("absent"),"no synthesized unknown physical/pose row");
-  if(tick>1&&!reference){auto next=inspection->Prepare(scene,NativeOwnedGradeSelection::Base,{},prepared,error);Need(next&&next->Scene()==scene,"actual later bounded source/actor epoch");prepared=std::move(next);}
+  if(tick>1){auto next=inspection->Prepare(scene,NativeOwnedGradeSelection::Base,{},prepared,error);Need(next&&next->Scene()==scene,"actual later bounded source/actor epoch");prepared=std::move(next);}
   prior=scene;
  }
  for(unsigned i=0;i<count;++i){
@@ -193,7 +205,7 @@ void Exercise(const Owner& owner,const Owner& other,unsigned count,Frames* recor
            <<",moving="<<m.moving<<",published="<<m.published<<",support="<<m.support<<",max_cloth="<<m.max_cloth<<'\n';
  }
  const auto last=prior;
- if(!reference)Need(first_prepared->Scene()==first&&!inspection->Prepare(first,NativeOwnedGradeSelection::Base,{},prepared,error),"retained first and stale bounded preparation refusal");
+ Need(first_prepared->Scene()==first&&!inspection->Prepare(first,NativeOwnedGradeSelection::Base,{},prepared,error),"retained first and stale bounded preparation refusal");
  Need(session->Advance(dt,0,0,true,error).completed.empty()&&session->LastCompleteScene()==last,"actual paused no phantom row");
  session.reset();Need(!JPH::Factory::sInstance,"bounded actual teardown");
  session=Session::OpenBoundedDoorless(owner,error);if(!session)throw std::runtime_error(error);
@@ -201,7 +213,7 @@ void Exercise(const Owner& owner,const Owner& other,unsigned count,Frames* recor
  Need(fresh.ok&&fresh.completed.size()==1&&fresh.completed[0].scene->verified_owner==first->verified_owner&&
       fresh.completed[0].scene->actors->owners!=first->actors->owners&&fresh.completed[0].scene->actors->actors.size()==count,
       "same exact source reopened new independent actor session epoch");
- if(!reference)Need(!inspection->Prepare(fresh.completed[0].scene,NativeOwnedGradeSelection::Base,{},prepared,error),"same bounded source reopened foreign actor epoch refused");
+ Need(!inspection->Prepare(fresh.completed[0].scene,NativeOwnedGradeSelection::Base,{},prepared,error),"same bounded source reopened foreign actor epoch refused");
  session.reset();Need(!JPH::Factory::sInstance,"actual reopened teardown");
 }
 }
@@ -215,7 +227,8 @@ int main(int argc,char** argv){
    auto legacy=Session::Open(trio,error);if(!legacy)throw std::runtime_error(error);
    const auto tick=legacy->Advance(PhysicsWorld::fixed_step,0,0,false,error);
    Need(tick.ok&&tick.completed.size()==1&&!NativeReviewedInspectionBinding::Bind(tick.completed[0].scene,NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xNoShadows,error)&&
-        !NativeReviewedInspectionBinding::Bind(tick.completed[0].scene,NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xWorldAndActorShadows,error),"actual old signed trio cannot bind bounded policy");
+        !NativeReviewedInspectionBinding::Bind(tick.completed[0].scene,NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xWorldAndActorShadows,error)&&
+        !NativeReviewedInspectionBinding::Bind(tick.completed[0].scene,NativeReviewedInspectionBinding::Policy::BoundedCpuTaggedGradeOnly1xNoShadows,error),"actual old signed trio cannot bind bounded policy");
    return 0;
   }
   if(mode=="--reject-old-cardinality"){

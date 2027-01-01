@@ -8,7 +8,8 @@ bool SceneRenderer::InitializeOwnedTrioReviewedInspectionViewport(
     std::uint32_t completed_frame,std::string& error)
 {
     if(policy==NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xNoShadows||
-        policy==NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xWorldAndActorShadows){error="Bounded CPU owner requires distinct bounded viewport entry.";return false;}
+        policy==NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xWorldAndActorShadows||
+        policy==NativeReviewedInspectionBinding::Policy::BoundedCpuTaggedGradeOnly1xNoShadows){error="Bounded CPU owner requires distinct bounded viewport entry.";return false;}
     if(scene_registration_||owned_trio_mode_){error="Reviewed inspection requires a fresh renderer.";return false;}
     try{
         auto binding=NativeReviewedInspectionBinding::Bind(snapshot,policy,error);
