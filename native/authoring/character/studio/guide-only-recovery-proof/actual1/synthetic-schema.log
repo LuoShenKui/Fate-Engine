@@ -1,0 +1,1 @@
+{"synthetic_positive": true, "negative_count": 13, "negatives": ["approval", "axis", "degenerate frame", "missing path", "missing station", "nonfinite", "mirror", "order", "duplicate", "canthus", "historical arithmetic", "historical pin", "historical review"], "actual_blender": false, "private_data_in_fixture": false}
