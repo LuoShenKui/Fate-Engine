@@ -69,7 +69,12 @@ class SameRig(unittest.TestCase):
         def shifted(d,b):d['nodes'][0]['translation']=[.01,0,0]
         def wrong_skin(d,b):d['nodes'][0]['skin']=1
         def duplicate_joint(d,b):d['skins'][0]['joints']=[1,1]
-        def multi_parent(d,b):d['nodes'][0]['children']=[2]
+        def multi_parent(d,b):
+            # Keep role mesh metadata intact so existing geometry split
+            # verification passes and the actual graph guard is challenged.
+            ri=len(d['nodes'])-1
+            d['nodes'][ri]['children'].append(len(d['nodes']))
+            d['nodes'].append({'name':'SyntheticExtraParent','children':[2]})
         def moved_role_under_joint(d,b):
             d['nodes'][-1]['children'].remove(0);d['nodes'][1]['children'].append(0)
         for fn,msg in ((shifted,'identity mesh node'),(wrong_skin,'identity mesh node'),(duplicate_joint,'named skin palette'),(multi_parent,'parents'),(moved_role_under_joint,'Skinned mesh/skin frame')):
