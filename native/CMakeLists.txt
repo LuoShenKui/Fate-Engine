@@ -417,6 +417,7 @@ unset(FATE_TRIGGER_MANIFEST_SHA256)
 
 add_library(fate_native_project STATIC
     src/anime_ramp.cpp
+    src/native_owned_fidelity_grade.cpp
     src/native_project.cpp
     src/native_glb_motion.cpp
     src/native_skinned_character.cpp
@@ -2048,6 +2049,12 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
 endif()
 # Explicit physical owned viewport integration only. The default runtime
 # keeps its existing legacy one/two actor paths and dependencies.
+add_executable(fate_native_owned_fidelity_grade_test tests/native_owned_fidelity_grade_test.cpp)
+target_link_libraries(fate_native_owned_fidelity_grade_test PRIVATE fate_native_project)
+if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
+    add_test(NAME fate_native_owned_fidelity_grade COMMAND fate_native_owned_fidelity_grade_test
+        "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}")
+endif()
 if(TARGET fate_native_scene_renderer)
     add_executable(fate_native_owned_trio_physical_viewport_test tests/native_owned_trio_physical_viewport_test.cpp
         src/physics_world.cpp src/world_kernel.cpp src/app_paths.cpp)
