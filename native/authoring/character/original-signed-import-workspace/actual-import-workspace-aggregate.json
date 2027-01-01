@@ -1,0 +1,84 @@
+{
+  "kind": "actual_original_signed_character_private_editable_import_aggregate",
+  "blender": "4.3.2",
+  "source_original_glb_sha256": "f00f14308bc02bf7640dcd1cba3369457b0bbb964d5d88312bd5d15d785422f1",
+  "source_unchanged": true,
+  "create_exit": 0,
+  "independent_cold_exit": 0,
+  "actual_glb_mesh_owners": 53,
+  "actual_glb_named_bones": 38,
+  "actual_glb_morph_targets": 8,
+  "raw_accessor_vertices": 31400,
+  "raw_referenced_vertices": 22178,
+  "unreferenced_accessor_vertices": 9222,
+  "actual_vertices": 22178,
+  "actual_triangles": 30504,
+  "all_mesh_owners_oriented_corner_bijection": true,
+  "missing_raw_triangles": 0,
+  "ambiguous_raw_triangles": 0,
+  "unmatched_actual_triangles": 0,
+  "max_roundoff": {
+    "max_position_m": 4.215713701306386e-07,
+    "max_uv": 0.0,
+    "max_named_weight": 0.0,
+    "max_morph_delta_m": 5.960694688939714e-08
+  },
+  "roundoff_limit": 1e-06,
+  "material_slot_identity": true,
+  "head_actual_vertices": 2502,
+  "head_actual_triangles": 4952,
+  "body_raw_accessor_vertices": 9222,
+  "body_actual_referenced_vertices": 6982,
+  "body_actual_triangles": 4964,
+  "private_blend_sha256": "7e24c0adbddb92eadc8fb9e33cdf2972790f3ee2a2f2e038882db424e93cf848",
+  "private_create_receipt_sha256": "f44f1ca4b8924cdd167cd539ddf7ff11ad15b17c0c975edeb738d22c5926cc30",
+  "private_cold_receipt_sha256": "8be2248330990b638cd35dc8f422ae5067761bbe16847c436d1dc6a4eded5e03",
+  "cold_exact_imported_state_sha256": "776b95125a14c07849e3d1afb8df4ddc9f68b79b7473b01bb5a990ba8b10cea0",
+  "source_files_sha256": {
+    "diagnose_corner_bijection.py": "74f5231a0bdc95d0261d42a0192d71d610749ad26e2ada843e8c35c9d7407b81",
+    "prepare_original_art_workspace.py": "9306bbe613d30347c86efdb5dbce7ab413575b83b6cef9d5feac24ea1d6f6997"
+  },
+  "raw_log_sha256": {
+    "actual1/create.log": "7ceb80f8c036699fba191f07c1e4fb1cd9c14ef07b2ad0bc7785e2f2171cd989",
+    "actual1/diagnose.log": "35cda764e33d0b8a0c446efa395addfd2445ede786d4fdf91d3a2b8bdfdae792",
+    "actual1/diagnose-corrected-command.log": "03ff3e0390f852910c91a14e2cc4382a881ddacce41edc84c0d2e08a2a5c727c",
+    "actual2/create.log": "b4bc2aa56c507af11878b957dbbacca98987995cf400227a4682c19097a3ad99",
+    "actual2/diagnose-corners.log": "5f231a2f701574833278cbfa98f8faae43d4af2987aac3ba9a45caf38a1dd2ef",
+    "actual2/diagnose-bijection.log": "b6d93dc557403871d497548cbb29960f6b2e29c044a8ea25df2b07aaef9c1b04",
+    "actual3/create.log": "31bda2aba45d2534bf3db9241b81d31a41aa7abcbc9f0e9b0eaa4253bfce298b",
+    "actual4/create.log": "dac823fa5ea6e4b15641b7596974218d8b663b7843897f5042e4d034cc8a4c76",
+    "actual4/cold.log": "f71cb7c0641138b22dfbd7159c6967c964a934f9de759a4b0439e99c3a617539"
+  },
+  "private_coordinates_or_reference_included": false,
+  "workspace_art_modified": false,
+  "stageable": false,
+  "camera_calibrated": false,
+  "art_accepted": false,
+  "signed_output": false,
+  "historical_failures": [
+    {
+      "attempt": "create1",
+      "exit": 2,
+      "reason": "unexpected importer mesh identity; automatic Icosphere helper confirmed 42 vertices/80 faces, nonselected, no groups/modifiers, bone custom shape for all 38 named rig bones; disable_bone_shape supported"
+    },
+    {
+      "attempt": "diagnostic1 CLI",
+      "exit": 1,
+      "reason": "thread arg -t1 unrecognized; command typo only, corrected -t 1"
+    },
+    {
+      "attempt": "create2",
+      "exit": 2,
+      "reason": "raw accessor count included unreferenced BODY rows; strict occurrence proof was not yet established"
+    },
+    {
+      "attempt": "diagnostic2 exact floats",
+      "reason": "bit-exact float coordinate equality failed; explicit independent f32 import roundoff proof later verified all 53 owners with unique oriented correspondence and no attr/face loss"
+    },
+    {
+      "attempt": "create3",
+      "exit": 2,
+      "reason": "Blender isolated Python module discovery; corrected local source directory import only"
+    }
+  ]
+}
