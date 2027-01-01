@@ -58,6 +58,11 @@ with tempfile.TemporaryDirectory(prefix="fate-trigger-compose-") as name:
         # panel so the moving capsule can close it without intersecting.
         authored["player_spawn_meters"]=[5.25,.05,.88]
         authored["steps"][0]["position_meters"]=[1.,0,2.4]
+        if controlled_receiver:
+            # Dynamic world layout requires every actual authored Door to
+            # have a stable name. Only this new disposable technical fixture
+            # assigns the otherwise historical anonymous locked Door a name.
+            authored["steps"][0]["instance_id"]="receiver_anchor_door"
         authored["steps"] += [
             {"brick":"door","instance_id":"side_door","position_meters":[4.5,0,1.35],"params":{"locked":False}},
             {"brick":"trigger_zone","instance_id":"zone_ui","position_meters":[5.25,.5,1.25],"half_extents_meters":[.5,1,.55],"params":{"enabled":True}},

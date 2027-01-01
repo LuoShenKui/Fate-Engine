@@ -1,5 +1,6 @@
 // Explicit technical composition. No signed V2, or selected full Fidelity admission.
 #include "native_actor_cpu_scheduler.h"
+#include "native_dynamic_world_shadow.h"
 #include "navigation_mesh.h"
 #include "scene_renderer.h"
 #include "scene_geometry.h"
@@ -1258,13 +1259,22 @@ void VerifyControlledDoorReceiver(const NativeProject& source,const NativeProjec
         !closed->world->doors[1].open&&opened->technical_owner==closed->technical_owner&&
         !opened->verified_owner&&!closed->verified_owner,"actual same technical owner and real open/closed Jolt Door");
     CheckFrozenGeometry(geometry,*opened->technical_owner->geometry);
+    for(const auto& scene:{opened,closed})
+        Need(scene->world->doors[0].id=="receiver_anchor_door"&&scene->world->doors[1].id=="side_door"&&
+            scene->world->doors[0].door_index==0&&scene->world->doors[1].door_index==1&&
+            scene->world->doors[0].locked&&!scene->world->doors[0].open,"actual explicitly authored named Door identities");
+    const std::array<float,6> fit{-12.F,-.35F,-9.F,12.F,3.35F,9.F};
+    const auto layout=NativeDynamicWorldShadowLayout::Build(*opened->world,fit);
+    auto anonymous=*opened->world;anonymous.doors[0].id.clear();
+    Need(layout&&layout->Poses(*closed->world)&&!NativeDynamicWorldShadowLayout::Build(anonymous,fit)&&
+        !layout->Poses(anonymous),"actual named layout accepted; isolated anonymous copy still refused");
     ReceiverPreflight(opened);ReceiverPreflight(closed);
     const std::array<Snapshot,2> scenes{opened,closed};
     struct Frame {Image pixels;std::optional<std::array<float,6>> bounds;};
     const auto capture=[&](bool dynamic){
         SceneRenderer renderer;Harness h{renderer,bgfx::frame()};std::string error;
         Need(renderer.InitializeOwnedTrioTechnicalStaticShadowViewport(opened,p,h.frame,error),"actual unsigned static-only renderer");
-        if(dynamic)Need(renderer.EnableOwnedDynamicWorldShadows(error),"actual explicit dynamic shadow opt-in");
+        if(dynamic&&!renderer.EnableOwnedDynamicWorldShadows(error))throw std::runtime_error("actual explicit dynamic shadow opt-in: "+error);
         renderer.SetCamera(receiver_camera);
         std::array<Frame,2> frames;
         for(unsigned i=0;i<2;++i){
