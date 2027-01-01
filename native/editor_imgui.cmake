@@ -63,6 +63,24 @@ target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_editor_ren
 if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
     target_compile_definitions(fate_native_editor_workspace PRIVATE FATE_NATIVE_EDITOR_BOUNDED_ACTOR_DRAFT=1)
 endif()
+if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN AND Python3_Interpreter_FOUND)
+    add_executable(fate_native_bounded_actor_draft_ui_test tests/native_bounded_actor_draft_ui_test.cpp)
+    target_link_libraries(fate_native_bounded_actor_draft_ui_test PRIVATE fate_native_editor_workspace fate_native_editor_input picosha2)
+    if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
+        if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
+            add_test(NAME fate_native_vulkan_bounded_actor_draft_ui
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_bounded_actor_draft_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_bounded_actor_draft_test>"
+                    "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --ui "$<TARGET_FILE:fate_native_bounded_actor_draft_ui_test>")
+            set_tests_properties(fate_native_vulkan_bounded_actor_draft_ui PROPERTIES TIMEOUT 900 LABELS graphics RUN_SERIAL TRUE)
+        endif()
+    else()
+        add_test(NAME fate_native_vulkan_bounded_actor_draft_default_off
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_reviewed_actor_roster_ui_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_bounded_actor_draft_ui_test>")
+        set_tests_properties(fate_native_vulkan_bounded_actor_draft_default_off PROPERTIES TIMEOUT 120 LABELS graphics RUN_SERIAL TRUE)
+    endif()
+endif()
 option(FATE_NATIVE_BUILD_EDITOR_REVIEWED_ACTOR_ROSTER "Build optional read-only reviewed physical actor roster" OFF)
 if(FATE_NATIVE_BUILD_EDITOR_REVIEWED_ACTOR_ROSTER)
     if(NOT FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)

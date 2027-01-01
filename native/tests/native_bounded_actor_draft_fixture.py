@@ -9,7 +9,7 @@ import sys
 import tempfile
 from native_project_v2_physical_fixture import PIN, sha, read, dump, inventory
 
-def main(repo, exe, source):
+def main(repo, exe, source, ui_exe=None):
     assert sha(source) == PIN
     original_inventory = inventory(source.parent)
     stage_spec = importlib.util.spec_from_file_location("native_stage", repo/"native/stage_native_project.py")
@@ -37,10 +37,44 @@ def main(repo, exe, source):
             assert r.returncode == 0,(r.returncode,r.stdout,r.stderr)
             return r.stdout.strip()
         dest = parent/"candidate"
-        assert run("negatives",opened,dest)
-        assert inventory(root) == before and not dest.exists()
-        for n in range(1,5):
-            candidate, source_sha, count = run("create",opened,dest,n).split()
+        ui_receipts={}
+        if ui_exe:
+            mtimes={p.relative_to(root):p.stat().st_mtime_ns for p in root.rglob("*") if p.is_file()}
+            # Standalone mutation guard must refuse before renderer init, even
+            # if the alleged external Recipe contains the exact pinned bytes.
+            recipe_path=root/original["recipe"]
+            def refused(test_recipe):
+                prior=inventory(root)
+                r=subprocess.run([str(ui_exe),str(opened),str(test_recipe),"--create"],capture_output=True,text=True,timeout=20)
+                assert r.returncode==3 and "exact pinned source, Recipe and disposable sentinel" in r.stderr,r.stderr
+                assert inventory(root)==prior
+            wrong=parent/"wrong-recipe.json";shutil.copyfile(recipe_path,wrong)
+            wrong_bytes=wrong.read_bytes();refused(wrong);assert wrong.read_bytes()==wrong_bytes;wrong.unlink()
+            hard=parent/"recipe-hardlink";hard.hardlink_to(recipe_path)
+            try:refused(recipe_path)
+            finally:hard.unlink()
+            backup=parent/"recipe-backup";recipe_path.rename(backup);recipe_path.symlink_to(backup)
+            try:refused(recipe_path)
+            finally:recipe_path.unlink();backup.rename(recipe_path)
+            assert inventory(root)==before and mtimes=={p.relative_to(root):p.stat().st_mtime_ns for p in root.rglob("*") if p.is_file()}
+            result=subprocess.run([str(ui_exe),str(opened),str(root/original["recipe"]),"--create"],
+                                  capture_output=True,text=True,timeout=420)
+            print(result.stdout+result.stderr,end="")
+            assert result.returncode==0,result.returncode
+            for line in result.stdout.splitlines():
+                if line.startswith("DRAFT_UI_CANDIDATE "):
+                    _,n,digest,source_sha,count=line.split();assert int(n) not in ui_receipts;ui_receipts[int(n)]=(digest,source_sha,count)
+            assert set(ui_receipts)=={1,4}
+            assert inventory(root)==before and mtimes=={p.relative_to(root):p.stat().st_mtime_ns for p in root.rglob("*") if p.is_file()}
+        else:
+            assert run("negatives",opened,dest)
+            assert inventory(root) == before and not dest.exists()
+        for n in ((1,4) if ui_exe else range(1,5)):
+            if ui_exe:
+                dest=parent/("saved-v1.bounded-draft" if n==1 else "candidate-four")
+                candidate,source_sha,count=ui_receipts[n]
+            else:
+                candidate, source_sha, count = run("create",opened,dest,n).split()
             path = dest/"bounded.draft.project.json"
             # Candidate identity is not review. This separate test process
             # independently reads the authored bytes and explicitly authorizes them.
@@ -84,6 +118,10 @@ def main(repo, exe, source):
                 dep.write_bytes(original_bytes)
                 assert inventory(dest) == {**deps,path.name:independently_reviewed}
             shutil.rmtree(dest)
+        if ui_exe:
+            assert inventory(root)==before and inventory(source.parent)==original_inventory
+            print("Actual UI candidate path/fingerprint/closure and independent reviewed decoder exact; separate source unchanged.")
+            return
         # Actual permissive V1 parser may accept unknown/duplicate source
         # metadata; the conversion must not silently drop or reinterpret it.
         trial = copy.deepcopy(original);trial["future_draft_feature"] = True
@@ -99,4 +137,6 @@ def main(repo, exe, source):
     print("Actual clean V1 -> bounded unreviewed draft counts1–4, separate exact reviewed decoder, source/closure preserved; no runtime/production admission")
 
 if __name__ == "__main__":
-    main(*(Path(a).resolve() for a in sys.argv[1:]))
+    args=sys.argv[1:]
+    assert len(args)==3 or (len(args)==5 and args[3]=="--ui")
+    main(*(Path(a).resolve() for a in args[:3]),ui_exe=Path(args[4]).resolve() if len(args)==5 else None)

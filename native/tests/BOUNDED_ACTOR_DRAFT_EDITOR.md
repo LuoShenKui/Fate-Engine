@@ -25,3 +25,23 @@ separate roster review is populated, no ordinary Play or Open behavior
 changes. Local drafts, selection, undo history stay in the current editor.
 
 Source-only integration pending actual build and operator acceptance.
+
+## Actual operator regression (source, pending execution)
+
+`fate_native_vulkan_bounded_actor_draft_ui` uses the exact existing pinned
+physical V1 fixture, actual File menu and modal controls, SDL text entry for
+destination, stable IDs and every numeric start/goal component, actual
+checkbox confirmations and inspected sole selection, plus real scrolling.
+It exercises unacknowledged creation, an occupied sentinel destination,
+unconfirmed route, duplicate stable ID, a deliberately guarded stale opened Recipe
+challenge with restored bytes/mtime, and actual 1- and 4-actor creation.
+The native UI extracts its displayed UNREVIEWED fingerprint and candidate
+path; a separate fixture process verifies the exact destination inventory,
+descriptor content, every peer/route/sole, and uses the existing independent
+review-mode executable with a separately calculated content digest. No
+automatic review in editor. Original saved source bytes and mtimes,
+editor identity/selection/geometry and Play request remain unchanged; a
+cold ordinary Open follows. The mutation-enabled test requires the exact pinned descriptor and Recipe, canonical single-link files, known sentinel and dedicated temporary clone; OFF is read-only. With audit OFF the separate
+`fate_native_vulkan_bounded_actor_draft_default_off` actual File menu test
+verifies the action is absent. Offscreen Vulkan/ImGui/SDL control test, not
+OS window or live Player acceptance.
