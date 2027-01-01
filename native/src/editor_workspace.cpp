@@ -4,6 +4,7 @@
 #include "native_character_cloth.h"
 #include "native_character_identity.h"
 #include "editor_workspace.h"
+#include "editor_saved_project_fork.h"
 #ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
 #include "editor_generic_creator_inspection.h"
 #endif
@@ -2065,6 +2066,84 @@ void EditorWorkspace::DrawOpenProject(bool show_button,bool requested)
     if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
     if (!open_project_error_.empty()) ImGui::TextWrapped("%s",open_project_error_.c_str());
     ImGui::EndPopup();
+}
+
+bool EditorWorkspace::SavedProjectForkBusy() const
+{
+    return drag_.has_value()||export_.Running()||play_||close_requested_||discard_||
+           creator_open_||generic_creator_active_||motion_audition_.has_value()||
+           motion_audition_popup_open_||preview_playing_||(orbit_&&orbit_->grabbed_panel.has_value());
+}
+
+bool EditorWorkspace::DrawSavedProjectFork(bool show_button,bool requested)
+{
+    // Creation-only: do not replace, reset, reload or mutate the active
+    // workspace, even on a successful fork. Its private panel drafts remain.
+    const auto blocked=SavedProjectForkBlockReason(edit_,SavedProjectForkBusy());
+    const bool available=blocked.empty();
+    ImGui::BeginDisabled(!available);
+    const bool pressed=show_button&&ImGui::Button("Fork Saved Project Revision...");
+    ImGui::EndDisabled();
+    if(show_button&&!available&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s",blocked.c_str());
+    const auto fill=[&](const std::filesystem::path& path){
+        const auto bytes=path.u8string();
+        if(bytes.size()>=fork_project_directory_.size()){fork_project_error_="Path is too long.";return;}
+        fork_project_directory_.fill(0);std::ranges::copy(bytes,fork_project_directory_.begin());
+    };
+    const auto suggested=[&](const std::filesystem::path& parent){
+        auto name=edit_.ProjectFolder().filename();name+=".fork";return parent/name;
+    };
+    if(available&&(pressed||requested)){
+        fork_project_directory_.fill(0);fork_project_error_.clear();fork_project_created_.clear();
+        fork_project_acknowledged_=false;fork_project_browser_={};fork_project_browse_selection_.clear();
+        fill(suggested(edit_.ProjectFolder().parent_path()));
+        ImGui::OpenPopup("Fork Saved Project Revision");
+    }
+    if(!ImGui::BeginPopupModal("Fork Saved Project Revision",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return false;
+    ImGui::TextWrapped("Create an independent editable copy of the saved bound Project revision in a new sibling folder. Save and reopen the source before forking. The original project stays open.");
+    ImGui::TextWrapped("Only dependencies actually consumed by the native editor are copied. Unbound assets, editor-only catalogs, local drafts, selections and Undo history are not copied. This is not a whole-folder backup or a standalone game export.");
+    if(!fork_project_created_.empty()){
+        ImGui::Separator();
+        ImGui::TextWrapped("Verified editable fork created. Original workspace and local drafts remain open. After resolving any drafts, use File > Open Project with this exact Project descriptor path.");
+        ImGui::TextWrapped("%s",fork_project_created_.c_str());
+        if(ImGui::Button("Copy new Project path"))ImGui::SetClipboardText(fork_project_created_.c_str());
+        ImGui::SameLine();if(ImGui::Button("Close"))ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();return true;
+    }
+    ImGui::SetNextItemWidth(510.F);
+    ImGui::InputText("New sibling folder",fork_project_directory_.data(),fork_project_directory_.size());
+    if(ImGui::CollapsingHeader("Browse parent folders")){
+        if(fork_project_browser_.directory.empty()&&edit_.HasSource())
+            ReadImportDirectory(fork_project_browser_,edit_.ProjectFolder().parent_path(),false,true);
+        if(const auto selected=DrawImportDirectory(fork_project_browser_,fork_project_browse_selection_,false,true))
+            fork_project_browse_selection_=*selected;
+        ImGui::TextWrapped("The selected parent must be the source Project's existing parent. Choose it and edit the proposed new folder name above.");
+        ImGui::BeginDisabled(fork_project_browser_.directory.empty());
+        if(ImGui::Button("Use browsed parent"))fill(suggested(fork_project_browser_.directory));
+        ImGui::EndDisabled();
+    }
+    ImGui::Checkbox("I understand only saved bound assets are copied; current local drafts stay in the original.",
+        &fork_project_acknowledged_);
+    if(!blocked.empty())ImGui::TextWrapped("%s",blocked.c_str());
+    ImGui::BeginDisabled(!available||!fork_project_acknowledged_||!fork_project_directory_[0]);
+    if(ImGui::Button("Create verified fork")){
+        try {
+            auto next=PrepareSavedProjectFork(edit_,std::filesystem::u8path(fork_project_directory_.data()),
+                fork_project_acknowledged_,SavedProjectForkBusy(),fork_project_error_);
+            if(next){
+                const auto bytes=next->ProjectFile().u8string();
+                fork_project_created_=std::string(bytes.begin(),bytes.end());
+                fork_project_error_.clear();
+                // Destroy the independently verified, unopened destination
+                // session. Opening it in the editor is a later explicit choice.
+            }
+        }catch(const std::exception& e){fork_project_error_=e.what();}
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();if(ImGui::Button("Cancel"))ImGui::CloseCurrentPopup();
+    if(!fork_project_error_.empty())ImGui::TextWrapped("%s",fork_project_error_.c_str());
+    ImGui::EndPopup();return true;
 }
 
 void EditorWorkspace::RawAssetImport::SelectFile(const std::filesystem::path& path)
@@ -5948,7 +6027,7 @@ void EditorWorkspace::Draw()
     }
 #endif
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -5964,6 +6043,10 @@ void EditorWorkspace::Draw()
         {
             menu.new_project=ImGui::MenuItem("New Project...",nullptr,false,can_switch);
             menu.open_project=ImGui::MenuItem("Open Project...",nullptr,false,can_switch);
+            const auto fork_block=SavedProjectForkBlockReason(edit_,SavedProjectForkBusy());
+            menu.fork_project=ImGui::MenuItem("Fork Saved Project Revision...",nullptr,false,fork_block.empty());
+            if(!fork_block.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("%s",fork_block.c_str());
             menu.reload=ImGui::MenuItem("Reload from Disk","F8",false,can_switch && edit_.CanReload());
             ImGui::Separator();
             menu.save=ImGui::MenuItem("Save Recipe",save_hint,false,can_edit);
@@ -6022,6 +6105,10 @@ void EditorWorkspace::Draw()
         DrawNewProject(!use_menu,menu.new_project);
         if (!use_menu) toolbar_next(100.F);
         DrawOpenProject(!use_menu,menu.open_project);
+        if (!use_menu) toolbar_next(240.F);
+        if(edit_.HasSource()&&DrawSavedProjectFork(!use_menu,menu.fork_project)){
+            ImGui::End();return; // Modal owns input, not underlying editor shortcuts.
+        }
 #ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
         if(!generic_creator_)generic_creator_=std::make_shared<EditorGenericCreatorInspection>();
         if(!use_menu)toolbar_next(200.F);

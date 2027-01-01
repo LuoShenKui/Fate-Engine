@@ -92,6 +92,8 @@ private:
         std::vector<std::size_t> doors);
     void DrawNewProject(bool show_button,bool requested);
     void DrawOpenProject(bool show_button,bool requested);
+    bool SavedProjectForkBusy() const;
+    bool DrawSavedProjectFork(bool show_button,bool requested);
     void DrawFirstEnvironment();
     void DrawSceneAssetPicker();
     bool DrawStaticRevision(const NativeStaticInstance& instance);
@@ -249,6 +251,11 @@ private:
     std::filesystem::path project_browse_selection_;
     std::array<char,4096> open_project_path_{};
     std::string open_project_error_;
+    ImportDirectory fork_project_browser_;
+    std::filesystem::path fork_project_browse_selection_;
+    std::array<char,4096> fork_project_directory_{};
+    std::string fork_project_error_,fork_project_created_;
+    bool fork_project_acknowledged_=false;
     std::array<char,1024> environment_manifest_{};
     std::vector<std::string> environment_choices_;
     std::array<char,1024> new_project_directory_{};

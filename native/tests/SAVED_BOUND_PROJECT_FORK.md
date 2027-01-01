@@ -51,3 +51,32 @@ ownership via a no-throw boolean immediately after atomic publication, before
 any final reopen or allocation, and its path is never reassigned to the final
 directory. The partial-outcome branch is source-reviewed, not an executed
 concurrent-writer fault injection.
+
+## Editor File action — intentionally create-only
+
+`File > Fork Saved Project Revision...` (or the compact toolbar action)
+opens a modal for a new sibling folder with direct path entry and parent
+navigation. It explains bound assets only, not a full backup or game
+export. Acknowledgement confirms the saved-only scope; it never authorizes
+discarding local edits. Dirty Recipe, active presentation previews,
+active editor operation/drag/export/Play/audition/Creator and unsealed
+source are refused by the corresponding action/API gates.
+
+The editor deliberately **does not switch projects** after creating a
+verified fork. Independent panel-local authoring drafts do not currently
+have a complete common dirty registry, so an automatic switch risks
+silently discarding drafts that the Recipe dirty flag cannot represent.
+The exact active workspace/session, drafts, history and selection remain
+in place on failure **and success**. The modal reports the verified new
+Project descriptor and offers copying its exact path (a fork can retain a
+descriptor name other than fate.project.json). The artist separately resolves drafts
+and uses the existing explicit Open Project operation to open the new
+revision. A final post-publication validation failure remains the existing
+explicit retained-destination partial outcome, not success.
+
+The headless CTest uses the same CPU-only action helper as the modal to
+exercise acknowledgement, active-operation, actual dirty Recipe, actual
+wind and Fidelity preview refusals (no destination or preview loss), and
+then actual independently typed fork/save/reopen. GUI wiring is source
+only until a real native display test is executed. No new renderer,
+automatic switch, auto-signing or draft persistence is introduced.

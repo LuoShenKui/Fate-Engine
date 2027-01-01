@@ -1,4 +1,5 @@
 #include "native_edit_session.h"
+#include "editor_saved_project_fork.h"
 #include "native_project_files.h"
 #include <filesystem>
 #include <fstream>
@@ -68,7 +69,26 @@ int main(int argc,char** argv)
         Write(manifest,original_manifest);
         Need(!Exists(dest)&&!Exists(pending),"Refused fork left an output.");
 
-        auto fork=edit->ForkSavedProjectRevision(dest,error);
+        // Actual create-only editor action, same typed source as File modal.
+        Need(!PrepareSavedProjectFork(*edit,dest,false,false,error)&&error.find("Acknowledge")!=std::string::npos&&
+             !Exists(dest)&&!Exists(pending),"Unacknowledged editor fork did not refuse.");
+        Need(!PrepareSavedProjectFork(*edit,dest,true,true,error)&&error.find("active editor operation")!=std::string::npos&&
+             !Exists(dest)&&!Exists(pending),"Busy editor fork did not refuse.");
+        Need(edit->PreviewSceneWind({.5F,0.F,0.F})&&!edit->IsDirty(),"Actual transient wind preview missing.");
+        Need(!PrepareSavedProjectFork(*edit,dest,true,false,error)&&error.find("presentation previews")!=std::string::npos&&
+             edit->SceneWindPreview().has_value()&&!Exists(dest)&&!Exists(pending),
+             "Editor fork discarded or copied an active preview.");
+        edit->ResetSceneWindPreview();
+        Need(edit->PreviewFidelity(1)&&!edit->IsDirty()&&
+             !PrepareSavedProjectFork(*edit,dest,true,false,error)&&error.find("presentation previews")!=std::string::npos&&
+             !Exists(dest)&&!Exists(pending),"Editor fork silently copied a transient Fidelity preview.");
+        Need(edit->PreviewFidelity(0),"Restore fixture's exact saved Fidelity selection.");
+        Need(edit->SetSceneWind(std::array{.3F,0.F,0.F})&&edit->IsDirty()&&
+             !PrepareSavedProjectFork(*edit,dest,true,false,error)&&error.find("Save and reopen")!=std::string::npos&&
+             !Exists(dest)&&!Exists(pending)&&edit->Undo(&error)&&!edit->IsDirty(),"Editor fork dirty guard changed the source.");
+        // Return the independent typed destination but leave the original
+        // edit object in place, as the GUI does: no assignment or automatic Open.
+        auto fork=PrepareSavedProjectFork(*edit,dest,true,false,error);
         Need(bool(fork),"Actual saved bound revision fork: "+error);
         Need(fork->ProjectFolder()==dest&&fork->ProjectFile()==dest/source.filename()&& !fork->IsDirty()&&
              fork->Project().character_runtime_sha256==old.character_runtime_sha256&&
