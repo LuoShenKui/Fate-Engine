@@ -1,0 +1,106 @@
+{
+  "schema": "fate.connected-neutral-eyelid-actual-regression.v1",
+  "source_commit": "35f28f390827e81363ddded21d69862e27ecb3ee",
+  "blender_version": "4.3.2",
+  "actual_runner_exit_code": 0,
+  "synthetic_only": true,
+  "source_scripts_sha256": {
+    "authoring/character/fate_face_retopology_workbench.py": "16ae379c749ef35689a49bb8fcc141e294d340ff2678d0d1e371215dd3321484",
+    "authoring/character/fate_artist_eyelid_review.py": "e6c7660672c22fccf99e0488f41ffd73a1b7ebd060892524a10874e0f292f465",
+    "authoring/character/export_connected_skin_handoff.py": "2cdc4462ba8cfe0f90deaf320c8512f5e347e94459ade3c0f65ab9be11d4d08b",
+    "tests/test_connected_neutral_eyelid_review.py": "189606c73e1c82c9f01108c7f3f29a7fb57ec40c878edc2effa6b217d5296316",
+    "tests/test_artist_eyelid_review.py": "fbb2ab8f687c9a4ceeacb4db183501cea6552d7ca8647d159e137db56a67a92b"
+  },
+  "actual_receipt": {
+    "actual_source_sha256": "6da918729d0afb9ff2e1252a84ba035166e69bd6f03db89c620b2d1f62ebe8f6",
+    "actual_mapping_sha256": "0a6044b86f5d4e0ee3c28e9bf3cdad18802e43ad2d621ab664c894c14db22f2c",
+    "actual_connected_witness_sha256": "4b1309abe8fd6f6696e57f88d815357bfcb84f8e7e3fe988d40abd75a7518096",
+    "actual_retopo_receipt_sha256": "ae7c4a17ca733e24c1be4deb97234c3960522f369b7d2c199988b8961e4626c3",
+    "actual_blink_receipt_sha256": "ce568203a43cdfd2da04626d485a40c35ea831f32ffa83db315804df94d8f18f",
+    "independent_actual_neutral_lbs_samples": 9,
+    "negatives": [
+      "wrong_seam",
+      "dq",
+      "posed_rig",
+      "constrained_proxy",
+      "stale_connected_source",
+      "legacy_requires_explicit_profile",
+      "stale_final_retopo"
+    ],
+    "legacy_head_fixture_actual_pass": true,
+    "source_unchanged": true,
+    "synthetic_not_art": true,
+    "native_pose_motion_verified": false,
+    "artist_acceptance": false
+  },
+  "actual_test_receipt_sha256": "10113a3332c505594c3a7e593f9f162a49a61a7d753e7782903a51ae95cab19f",
+  "legacy": {
+    "positive": true,
+    "sample_count": 9,
+    "negative_count": 7,
+    "actual_receipt_sha256": "bdc8dd52e0a7cd5703e1b55df0703e1d51c033b723414211ff065b4e2311913c"
+  },
+  "connected_geometry": {
+    "vertices": 1138,
+    "triangles": 2260,
+    "explicit_cycles": 8,
+    "explicit_landmarks": 14,
+    "connected_manifold": true,
+    "semantic_boundary_complete": true,
+    "minimum_triangle_area_ratio": 0.5719323839562591,
+    "minimum_triangle_orientation_dot": 0.9999998807907104,
+    "minimum_signed_eyelid_proxy_clearance_m": 0.0023682975843257736,
+    "total_eyelid_proxy_crossings": 0,
+    "profile": "connected_skin_neutral",
+    "source_connected_witness_sha256": "4b1309abe8fd6f6696e57f88d815357bfcb84f8e7e3fe988d40abd75a7518096",
+    "source_connected_mapping_sha256": "0a6044b86f5d4e0ee3c28e9bf3cdad18802e43ad2d621ab664c894c14db22f2c",
+    "actual_neutral_lbs_max_position_error_m": 0.0,
+    "actual_rig_object": "SyntheticConnectedEyelidRig",
+    "native_rest_bind_verified": false,
+    "actual_head_neck_seam_edges": 116,
+    "actual_evaluated_sample_count": 9,
+    "actual_evaluated_max_position_error_m": 2.1073424255447017e-08,
+    "actual_static_proxy_world_witness": {
+      "L": {
+        "object": "Synthetic_EyeProxy_L",
+        "matrix_world_sha256": "5eca5e1cbe56acdf8d7677575a7c30829c25bccb2ba1c76edf8e9a66afbedb00",
+        "world_geometry_sha256": "2703312e80e878af92e9713c9d326df1e3749fe85c01b5a4811e07d82088847d"
+      },
+      "R": {
+        "object": "Synthetic_EyeProxy_R",
+        "matrix_world_sha256": "10c8336d350f90237b1e2aadc18ae623c9dba8dc8032b0436eecce4e9a38a1b6",
+        "world_geometry_sha256": "0b096d0cc5204ef8fd5318e3160bbe8325e3354f1cb74134bd5710af8d1c6816"
+      }
+    },
+    "actual_static_proxy_sample_count": 9,
+    "native_pose_motion_verified": false
+  },
+  "raw_log_sha256": {
+    "connected-blink.log": "2e8eb525b69dcb5f46f3fef803b66ff3f0fe927a568417bb2d087d3d30a1e381",
+    "connected-capture.log": "2e8eb525b69dcb5f46f3fef803b66ff3f0fe927a568417bb2d087d3d30a1e381",
+    "connected-fixture.log": "7a20b3eb42324d4ebe71c5c029e30e8b59c61c887b6dc3657946de4d9cd5e718",
+    "connected-retopo.log": "2e8eb525b69dcb5f46f3fef803b66ff3f0fe927a568417bb2d087d3d30a1e381",
+    "constrained-proxy-blink.log": "d148a7fc4999325002fae0c4ca3206a8b0ac0f7fdb2eeacf38ea3cbd8fe16709",
+    "constrained-proxy-retopo.log": "9b314b8968a35da4da06bb8487b937bcc29a3a2a129cd55e10701ebbe1103736",
+    "constrained_proxy-capture.log": "9b314b8968a35da4da06bb8487b937bcc29a3a2a129cd55e10701ebbe1103736",
+    "dq-capture.log": "7d589a5ee13b593751628df2ac01f5f4f9c4913ac40ce880e35cc43fefa2571a",
+    "dq-retopo-rejected.log": "59c2258f175a180f9a8a0293ec364aa18e7cae017554599633cf0e506e7c7c8c",
+    "legacy-profile.log": "3f397cc052fee9a129372f735ec10562435ece0247b3709ccfcbd5af96c64812",
+    "old-head-fixture.log": "d3a3a0148059f7a8d263808db12b4fdbc91ab66af5b4a3ad603d4c6f4f0f16ea",
+    "posed_rig-capture.log": "27e923b02db122b5df1349380b061fc8eeb939384cb0587834a9b052a394ab85",
+    "posed_rig-retopo-rejected.log": "8847a30088674c4a5ba866fa8e7991409d5d7a67469b6eca265369e55958c4a5",
+    "stale-connected.log": "57fc3f12e10fd21ab609af97cb4da485f131a346d4a0bc96616e17807f48e5ff",
+    "stale-retopo.log": "6a04f61902f71776ebffe3511d96ab222d71ef8a9b8b6d419016f7e885f5d220",
+    "wrong_seam-capture.log": "12769da02ee5b09d4d797a553d16f247c6af992918317b8ea70b75b525e7ec17",
+    "wrong_seam-retopo-rejected.log": "bab91136e10506fed4cbd3ee661dc41d22d15b8eb5190de2ef23f94e312c9458"
+  },
+  "not_verified": {
+    "continuous_animation_clearance": false,
+    "projected_iris_lid_coverage": false,
+    "native_rest_bind": false,
+    "native_pose_motion": false,
+    "native_export": false,
+    "signed_project": false,
+    "artist_acceptance": false
+  }
+}
