@@ -5,6 +5,7 @@ meet the unchanged source/corner/semantic seam-normal verifier or test fails.
 import argparse,copy,hashlib,json,subprocess,sys,re
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE))
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def need(x,m):
  if not x:raise AssertionError(m)
