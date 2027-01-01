@@ -50,7 +50,7 @@ def stage(root,b25,n130,physical):
         return dest
     finally:a.close()
 def run(exe,*args):
-    p=subprocess.run([str(exe),*map(str,args)],capture_output=True,text=True,timeout=120)
+    p=subprocess.run([str(exe),*map(str,args)],capture_output=True,text=True,timeout=300)
     print(p.stdout+p.stderr,end='');assert p.returncode==0,(args,p.returncode)
     return p.stdout
 def parsed(log):
@@ -122,4 +122,33 @@ def main(exe,b25,n130):
         assert tree(source)==baseline
         final,actual=parsed(run(exe,p,'review'));assert final==prior and actual==deps and tree(source)==baseline
         print('Read-only exact direct catalog closure, inactive payload/material/face/token/path/symlink/sibling negatives, unchanged source.')
+        fork=root/'reviewed-hair-fork'
+        # A valid ordinary Project carrying another editor-only catalog is
+        # still ineligible even for an explicit reviewed hair fork.
+        old=p.read_bytes()
+        try:
+            j=json.loads(old);j['editor_original_motion_catalog']={'path':'unconsumed.json','sha256':'0'*64};dump(p,j)
+            run(exe,p,'fork-refuse',fork,'Unsupported sibling editor catalog')
+        finally:p.write_bytes(old)
+        assert tree(source)==baseline
+        run(exe,p,'fork',fork,prior)
+        assert tree(source)==baseline and not (root/'reviewed-hair-fork.fate-fork-pending').exists()
+        fork_before=tree(fork)
+        assert {k:v for k,v in fork_before.items()if v[0]=='file'}==deps
+        assert not (fork/marker.name).exists()
+        # Independent source-hidden use: move only the disposable fixture,
+        # keep the verified catalog fork and use the normal selection API.
+        hidden=root/'original-source-hidden';source.rename(hidden)
+        assert not source.exists()and tree(hidden)==baseline
+        run(exe,fork/p.name,'select',prior)
+        assert tree(hidden)==baseline
+        after=tree(fork)
+        assert set(fork_before)<=set(after)
+        changed={k for k in fork_before if after[k]!=fork_before[k]}
+        assert changed=={p.name,'n129-selected-upper-front34.recipe.json'},changed
+        for name in set(after)-set(fork_before):
+            assert after[name][0]=='file'and name.startswith('character-identity-')and name.endswith('.json')
+            assert name=='character-identity-'+after[name][1]+'.json'
+        print('Reviewed hair catalog fork exact union closure and independent source-hidden pixie/ponytail/bob selection, original identity weights retained, local Recipe Save/Reopen.')
+
 if __name__=='__main__':main(*sys.argv[1:])

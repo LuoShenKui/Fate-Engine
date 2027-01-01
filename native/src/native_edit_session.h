@@ -445,6 +445,12 @@ public:
     // and report failure without returning an editable session.
     std::optional<NativeEditSession> ForkSavedProjectRevision(
         const std::filesystem::path& new_directory,std::string& error) const;
+    // Separate explicit fork of the saved bound revision and its single
+    // reviewed direct hair catalog. Requires the exact typed prior review;
+    // all inactive member dependencies are independently revalidated.
+    std::optional<NativeEditSession> ForkSavedProjectRevisionWithReviewedHairCatalog(
+        const std::filesystem::path& new_directory,const SavedHairCatalogReview& reviewed,
+        std::string& error) const;
 
     const NativeProject& Project() const { return project_; }
     std::optional<std::size_t> SelectedStep() const { return selected_; }
@@ -578,6 +584,9 @@ private:
     // Editor-only exact dependency closure from actual Open and the
     // replacement's proposed decoder. Never persisted or part of runtime schema.
     using OpenedRevisionSeal=std::map<std::string,std::pair<std::string,std::uintmax_t>>;
+    std::optional<NativeEditSession> ForkSavedProjectRevisionImpl(
+        const std::filesystem::path& new_directory,const SavedHairCatalogReview* reviewed,
+        std::string& error) const;
     std::optional<std::vector<HairCatalogReviewedMember>> CaptureReviewedHairCatalogMembers(
         NativeProjectFileAccess& gate,std::string& error) const;
     static std::optional<NativeProject> LoadOpenedProjectForRevision(const char* path,std::string& error,

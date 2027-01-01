@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <stdexcept>
 #include <string>
 
@@ -34,6 +35,109 @@ int main(int argc,char** argv)
             const auto bad=edit->ReviewSavedHairCatalogClosure(error,argc==5?argv[4]:"");
             Need(!bad&&error.find(argv[3])!=std::string::npos,"Expected specific catalog refusal: "+error);
             Need(ReadNativeSourceFile(path)==source&&!edit->IsDirty(),"Refusal changed opened source.");
+            return 0;
+        }
+        if(mode=="fork-refuse"){
+            Need(argc==5,"Expected fresh sibling path and unsupported catalog reason.");
+            NativeEditSession::SavedHairCatalogReview invalid;
+            invalid.review_sha256=std::string(64,'0');
+            const auto destination=fs::absolute(fs::u8path(argv[3]));
+            Need(!edit->ForkSavedProjectRevisionWithReviewedHairCatalog(destination,invalid,error)&&
+                 error.find(argv[4])!=std::string::npos&&!fs::exists(destination)&&
+                 !fs::exists(fs::path(destination).concat(".fate-fork-pending")),
+                 "Unsupported catalog fork did not refuse: "+error);
+            return 0;
+        }
+        if(mode=="fork"){
+            Need(argc==5,"Expected reviewed fork destination and exact prior review token.");
+            const auto dest=fs::absolute(fs::u8path(argv[3]));
+            const auto pending=fs::path(dest).concat(".fate-fork-pending");
+            const auto reviewed=edit->ReviewSavedHairCatalogClosure(error,argv[4]);
+            Need(bool(reviewed),"Actual exact prior catalog review required: "+error);
+            const auto controls=edit->CharacterIdentityControls(error);
+            Need(bool(controls),"Actual source identity required.");
+            const auto refuse=[&](const NativeEditSession::SavedHairCatalogReview& r,std::string_view reason){
+                error.clear();
+                Need(!edit->ForkSavedProjectRevisionWithReviewedHairCatalog(dest,r,error)&&
+                     !error.empty()&&(reason.empty()||error.find(reason)!=std::string::npos)&&
+                     !fs::exists(dest)&&!fs::exists(pending),"Incorrect reviewed fork refusal: "+error);
+            };
+            auto altered=*reviewed;altered.review_sha256=std::string(64,'0');
+            refuse(altered,"Hair catalog review closure changed");
+            altered=*reviewed;altered.dependencies.pop_back();
+            refuse(altered,"Complete typed reviewed hair catalog closure differs");
+            fs::create_directory(dest);Write(dest/"sentinel","keep");
+            Need(!edit->ForkSavedProjectRevisionWithReviewedHairCatalog(dest,*reviewed,error)&&
+                 error.find("destination already exists")!=std::string::npos&&
+                 ReadNativeSourceFile(dest/"sentinel")=="keep","Occupied destination was not preserved.");
+            fs::remove(dest/"sentinel");fs::remove(dest);
+            fs::create_directory(pending);Write(pending/"sentinel","keep");
+            Need(!edit->ForkSavedProjectRevisionWithReviewedHairCatalog(dest,*reviewed,error)&&
+                 error.find("staging directory occupied")!=std::string::npos&&
+                 ReadNativeSourceFile(pending/"sentinel")=="keep"&&!fs::exists(dest),"Foreign staging was not preserved.");
+            fs::remove(pending/"sentinel");fs::remove(pending);
+            Need(edit->SetSceneWind(std::array{.5F,0.F,0.F})&&edit->IsDirty(),"Dirty source fixture missing.");
+            refuse(*reviewed,"Reopen a saved local Project");
+            Need(edit->Undo(&error)&&!edit->IsDirty(),"Could not restore source Recipe draft.");
+            const auto inactive=path.parent_path()/"families/standard/classic/pixie";
+            {
+                const auto f=inactive/"character.glb";Restore restore{f,ReadNativeSourceFile(f)};
+                fs::remove(f);refuse(*reviewed,"");
+            }
+            {
+                const auto f=inactive/"material.json";Restore restore{f,ReadNativeSourceFile(f)};
+                Write(f,restore.bytes+"\n");refuse(*reviewed,"Identity profile changed on disk");
+            }
+            {
+                const auto f=inactive/"character.asset.json";Restore restore{f,ReadNativeSourceFile(f)};
+                Write(f,restore.bytes+"\n ");refuse(*reviewed,"Hair catalog review closure changed");
+            }
+            const auto fork=edit->ForkSavedProjectRevisionWithReviewedHairCatalog(dest,*reviewed,error);
+            Need(fork&&fork->ProjectFile()==dest/path.filename()&&!fork->IsDirty()&&
+                 fork->CharacterIdentityControls(error)==controls&&
+                 fork->Project().character_runtime_sha256==edit->Project().character_runtime_sha256&&
+                 edit->CharacterIdentityControls(error)==controls&&!edit->IsDirty()&&ReadNativeSourceFile(path)==source,
+                 "Actual reviewed hair catalog fork failed: "+error);
+            std::cout<<"Actual explicit reviewed hair catalog fork created; inactive deps verified, source unchanged.\n";
+            return 0;
+        }
+        if(mode=="select"){
+            Need(argc==4,"Expected independently relocated reviewed fork and prior token.");
+            const auto retained=edit->ReviewSavedHairCatalogClosure(error,argv[3]);
+            Need(bool(retained),"Relocated fork exact catalog closure review failed: "+error);
+            const auto values=[&](const NativeEditSession& session){
+                const auto controls=session.CharacterIdentityControls(error);
+                Need(bool(controls),"Missing actual original identity controls.");
+                std::map<std::string,float> result;
+                for(const auto& c:*controls)Need(result.emplace(c.target,c.weight).second,"Duplicate identity control name.");
+                return result;
+            };
+            const auto weights=values(*edit);
+            Need(!weights.empty()&&std::ranges::any_of(weights,[](const auto& x){return x.second!=0.F;}),
+                 "Expected genuine committed original identity weights.");
+            const auto scene=edit->Project().scene_runtime_sha256,recipe=edit->Project().recipe_sha256;
+            for(const auto* id:{"pixie","ponytail","bob"}){
+                auto next=edit->ConfigureCharacterHairModule(id,error);
+                Need(next&&values(*next)==weights,"Actual catalog selection lost identity weights: "+error);
+                auto cold=NativeEditSession::Open(reinterpret_cast<const char*>(encoded.c_str()),error);
+                Need(cold&&values(*cold)==weights&&cold->Project().scene_runtime_sha256==scene&&
+                     cold->Project().recipe_sha256==recipe&&cold->Project().character_runtime_sha256==next->Project().character_runtime_sha256,
+                     "Independent selected fork cold reopen failed: "+error);
+                const auto options=cold->CharacterHairModules(error);
+                const auto member=std::ranges::find_if(retained->members,[&](const auto& v){return v.id==id;});
+                Need(options&&member!=retained->members.end()&&
+                     std::ranges::count_if(*options,[&](const auto& v){return v.active&&v.id==id;})==1&&
+                     cold->Project().character_runtime_sha256==member->asset_sha256&&
+                     cold->Project().character_material_sha256==member->material_sha256,
+                     "Selected fork member changed from reviewed exact asset.");
+                std::cout<<"Fork selected exact original hair member "<<id<<"; committed identity names/weights and scene/Recipe unchanged.\n";
+                edit=std::move(cold);
+            }
+            Need(edit->SetSceneWind(std::array{.5F,0.F,0.F})&&edit->Save(error),"Independent fork Recipe save failed: "+error);
+            const auto cold=NativeEditSession::Open(reinterpret_cast<const char*>(encoded.c_str()),error);
+            Need(cold&&values(*cold)==weights&&cold->Project().scene_wind_acceleration==
+                 std::optional<std::array<float,3>>{std::array{.5F,0.F,0.F}}&&cold->Project().scene_runtime_sha256==scene,
+                 "Independent fork Save/cold reopen failed: "+error);
             return 0;
         }
         Need(mode=="review"&&argc==3,"Unknown review command.");

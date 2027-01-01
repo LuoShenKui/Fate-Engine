@@ -333,16 +333,31 @@ struct OwnedForkStaging {
 }
 std::optional<NativeEditSession> NativeEditSession::ForkSavedProjectRevision(
     const fs::path& new_directory,std::string& error)const
+{return ForkSavedProjectRevisionImpl(new_directory,nullptr,error);}
+std::optional<NativeEditSession> NativeEditSession::ForkSavedProjectRevisionWithReviewedHairCatalog(
+    const fs::path& new_directory,const SavedHairCatalogReview& reviewed,std::string& error)const
+{return ForkSavedProjectRevisionImpl(new_directory,&reviewed,error);}
+std::optional<NativeEditSession> NativeEditSession::ForkSavedProjectRevisionImpl(
+    const fs::path& new_directory,const SavedHairCatalogReview* reviewed,std::string& error)const
 {
     try {
         Need(source_&&opened_revision_seal_&&!IsDirty()&&project_.active_fidelity==saved_fidelity_,
              "Reopen a saved local Project before forking its bound revision.");
-        // This first route copies only actual consumed dependencies, not
-        // editor-only catalogs, hidden unbound assets, or an entire backup.
+        // Default route remains bound dependencies only. A caller must
+        // explicitly supply the exact direct-hair review to include that one
+        // editor catalog; no other editor catalogs or arbitrary folder copy.
         const auto doc=J::parse(source_->project_bytes);
         Need(doc.is_object()&&doc.at("version")==1,"Only saved Project v1 bound revisions can be forked.");
-        for(auto it=doc.begin();it!=doc.end();++it)
-            Need(!it.key().starts_with("editor_"),"An editor-only asset catalog or template needs a separate full catalog fork.");
+        if(!reviewed){
+            for(auto it=doc.begin();it!=doc.end();++it)
+                Need(!it.key().starts_with("editor_"),"An editor-only asset catalog or template needs a separate full catalog fork.");
+        }else {
+            Need(Digest(reviewed->review_sha256),"Explicit complete reviewed hair catalog token required.");
+            Need(doc.contains("editor_hair_modules"),"Choose a saved direct v1 hair catalog Project.");
+            for(auto it=doc.begin();it!=doc.end();++it)
+                Need(!it.key().starts_with("editor_")||it.key()=="editor_hair_modules",
+                     "Unsupported sibling editor catalog or template requires separate review.");
+        }
         const auto root=fs::canonical(source_->project_path.parent_path());
         Need(source_->project_path.parent_path()==root,
              "Open the Project through its canonical local directory before forking.");
@@ -361,14 +376,29 @@ std::optional<NativeEditSession> NativeEditSession::ForkSavedProjectRevision(
                  fresh_source.project_bytes==source_->project_bytes&&fresh_source.recipe_bytes==source_->recipe_bytes,
                  "Opened dependency closure changed or is nonlocal; reopen before forking.");
         };
-        verify_opened();
+        const auto verify_reviewed=[&](const NativeEditSession& session){
+            auto current=session.ReviewSavedHairCatalogClosure(error,reviewed->review_sha256);
+            if(!current)throw std::runtime_error(error);
+            Need(*current==*reviewed,"Complete typed reviewed hair catalog closure differs; review again.");
+        };
+        OpenedRevisionSeal fork_dependencies=*opened_revision_seal_;
+        if(reviewed){
+            verify_reviewed(*this);
+            fork_dependencies.clear();
+            for(const auto& dependency:reviewed->dependencies)
+                Need(fork_dependencies.emplace(dependency.relative_path,std::pair{dependency.sha256,dependency.bytes}).second,
+                     "Duplicate reviewed hair catalog dependency path.");
+            for(const auto& [name,stamp]:*opened_revision_seal_)
+                Need(fork_dependencies.contains(name)&&fork_dependencies.at(name)==stamp,
+                     "Reviewed hair catalog omitted the exact active dependency closure.");
+        }else verify_opened();
         // Bounded actual loader closure, no arbitrary file enumeration.
         constexpr std::uintmax_t max_total=512U*1024U*1024U;
         constexpr std::size_t max_files=4096;
-        Need(!opened_revision_seal_->empty()&&opened_revision_seal_->size()<=max_files,
+        Need(!fork_dependencies.empty()&&fork_dependencies.size()<=max_files,
              "Project fork exceeds dependency count budget.");
         std::uintmax_t total=0;
-        for(const auto& [name,stamp]:*opened_revision_seal_){
+        for(const auto& [name,stamp]:fork_dependencies){
             Need(stamp.second>0&&stamp.second<=128U*1024U*1024U&&stamp.second<=max_total-total,
                  "Project fork exceeds dependency byte budget.");
             total+=stamp.second;
@@ -376,7 +406,7 @@ std::optional<NativeEditSession> NativeEditSession::ForkSavedProjectRevision(
         OwnedForkStaging pending{fs::path(new_directory).concat(".fate-fork-pending")};
         Need(fs::create_directory(pending.path),"Project fork staging directory occupied.");
         pending.owned=true;
-        for(const auto& [name,stamp]:*opened_revision_seal_){
+        for(const auto& [name,stamp]:fork_dependencies){
             const auto rel=fs::u8path(name);const auto file=Local(root,rel);
             const auto before=FileStamp(file,stamp.second);
             Need(before.sha==stamp.first&&before.bytes==stamp.second,"Opened dependency changed during fork.");
@@ -392,12 +422,13 @@ std::optional<NativeEditSession> NativeEditSession::ForkSavedProjectRevision(
             Need(next&&next->opened_revision_seal_&&*next->opened_revision_seal_==*opened_revision_seal_&&
                  next->source_->project_bytes==source_->project_bytes&&next->source_->recipe_bytes==source_->recipe_bytes&&
                  !next->IsDirty(),"Fork failed independent cold editor dependency validation.");
+            if(reviewed)verify_reviewed(*next);
             return next;
         };
         // Verify in staging, re-observe source, then publish atomically
         // without replacing a competing writer's destination.
         {const auto staged=open_fork(pending.path);(void)staged;}
-        verify_opened();
+        if(reviewed)verify_reviewed(*this);else verify_opened();
         PublishForkNoReplace(pending.path,new_directory);
         // A published directory is now visible to the user/other editors.
         // Never allow staging rollback to remove it, even if final validation

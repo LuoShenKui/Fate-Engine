@@ -70,3 +70,45 @@ catalog path, local symlink and unrelated editor catalog. All test fixture
 mutations are restored in the independent private clone. Existing historical
 hair selection code/tests remain; actual fork including reviewed catalog
 and later real selection in that relocated fork are separate future work.
+
+## Separate explicit reviewed hair catalog fork
+
+`ForkSavedProjectRevisionWithReviewedHairCatalog(destination, reviewed, error)`
+is a distinct CPU authoring API. The caller must supply the complete typed
+prior direct-catalog review, including its exact content-addressed token,
+members and dependency records. The earlier bound-only overload still
+refuses **all** editor catalogs. This new overload still refuses other
+catalog/template categories, dirty/unsealed source and nonlocal/occupied
+or nested destinations.
+
+Before any staging, the API independently rederives the bounded actual
+catalog review with the exact expected token, compares the complete typed
+result, and verifies that its dependency union includes every exact active
+opened dependency. It copies only those reviewed bytes preserving portable
+relative paths, using the existing bounded source/copy checks and same
+exclusive staging/atomic no-replace implementation as bound-only fork.
+The staged destination and final published directory must both cold-open
+with the exact active editor seal and independently reproduce the full
+reviewed catalog closure and token. Source re-review precedes publication.
+After atomic publication, the staging owner has already relinquished its
+ownership: any final validation refusal explicitly retains the visible
+folder and returns no usable session. No unbound asset library, arbitrary
+folder, source asset or extra catalog is copied. No automatic signing,
+identity changes, hair selection or editor switch occurs in the fork API.
+
+The existing private B25/N130 CPU CTest is extended separately: exact
+typed review-token mismatch and tampered dependency list, missing inactive
+GLB, altered inactive material, valid stale inactive manifest, dirty
+source, occupied destination/staging and incompatible sibling catalog
+all refuse. Source-hidden independent use moves only the disposable test
+source folder out of the source path. The actual fork contains exactly the
+union of reviewed files, excluding the unconsumed note. On that fork,
+the existing ordinary native editor selection transaction chooses pixie,
+ponytail and bob with the exact reviewed asset/material hashes, preserves
+actual committed identity control names and values, and cold-opens each
+selection. An independent Recipe wind edit is then saved and cold-reopened.
+The fixture checks that only the fork descriptor/Recipe and newly generated
+content-addressed identity profiles change; the original private source
+inventory and all unchanged fork closure bytes remain exact.
+These are source-level tests pending the next actual native build.
+No production/visual acceptance or GUI wiring is claimed.
