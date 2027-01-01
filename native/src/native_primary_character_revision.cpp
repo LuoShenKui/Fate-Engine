@@ -526,6 +526,107 @@ std::optional<NativeBoundedActorDraft> NativeEditSession::CreateBoundedActorProj
     }catch(const std::exception& e){error=e.what();return {};}
 #endif
 }
+std::optional<NativeBoundedActorDraftSession> NativeBoundedActorDraftSession::Open(
+    const fs::path& file,std::string& error)
+{
+#ifndef FATE_NATIVE_PROJECT_V2_AUDIT
+    (void)file;error="Bounded draft editing requires the optional V2 audit capability.";return {};
+#else
+    try{
+        Need(file.is_absolute()&&file==file.lexically_normal()&&file.filename()=="bounded.draft.project.json"&&
+             fs::is_regular_file(fs::symlink_status(file))&&fs::canonical(file)==file,
+             "Choose a canonical local bounded.draft.project.json to open as UNREVIEWED.");
+        const auto path=file.u8string();
+        auto opened=fate::bounded_actor_draft_detail::InspectDraft(reinterpret_cast<const char*>(path.c_str()),error);
+        if(!opened)return {};
+        NativeBoundedActorDraftSession result;
+        result.project_=file;result.candidate_sha_=std::move(opened->sha);result.descriptor_=std::move(opened->bytes);
+        result.rows_=std::move(opened->rows);result.templates_=std::move(opened->templates);result.dependency_count_=opened->dependencies.size();
+        const auto root=file.parent_path();
+        const auto desc=FileStamp(file,1024U*1024U);
+        Need(desc.sha==result.candidate_sha_&&desc.bytes==result.descriptor_.size(),"Draft descriptor changed during open.");
+        result.seal_.emplace(Text(file.filename()),std::pair{desc.sha,desc.bytes});
+        std::uintmax_t total=0;constexpr std::uintmax_t max_file=128U*1024U*1024U,max_total=512U*1024U*1024U;
+        for(const auto& [name,sha]:opened->dependencies){
+            const auto stamp=FileStamp(Local(root,fs::u8path(name)),max_file);
+            Need(stamp.sha==sha&&stamp.bytes<=max_total-total,"Draft opened dependency changed or exceeds review budget.");
+            total+=stamp.bytes;
+            Need(result.seal_.emplace(name,std::pair{sha,stamp.bytes}).second,"Duplicate draft closure member.");
+        }
+        Need(FileStamp(file,desc.bytes)==desc,"Draft descriptor changed during closure seal.");
+        error.clear();return result;
+    }catch(const std::exception& e){error=e.what();return {};}
+#endif
+}
+std::optional<NativeBoundedActorDraftRevision> NativeBoundedActorDraftSession::SaveAs(
+    const fs::path& destination,const std::vector<NativeBoundedActorDraftEditPeer>& rows,std::string& error)const
+{
+#ifndef FATE_NATIVE_PROJECT_V2_AUDIT
+    (void)destination;(void)rows;error="Bounded draft editing requires the optional V2 audit capability.";return {};
+#else
+    try{
+        Need(!project_.empty()&&!descriptor_.empty()&&Digest(candidate_sha_)&&!seal_.empty(),"Open an exact local UNREVIEWED draft first.");
+        const auto root=project_.parent_path();const auto name=Text(project_.filename());
+        Need(destination.is_absolute()&&destination==destination.lexically_normal()&&!destination.filename().empty()&&
+             destination.filename()!="."&&destination.filename()!=".."&&destination.parent_path()==root.parent_path()&&
+             fs::canonical(destination.parent_path())==destination.parent_path(),"Choose a fresh absolute sibling directory outside the draft.");
+        Need(!fs::exists(fs::symlink_status(destination)),"Draft destination already exists.");
+        Need(rows.size()<=3,"Draft permits at most three routed peers.");
+        for(const auto& row:rows){
+            const auto t=std::ranges::find(templates_,row.template_id,&NativeBoundedActorDraftTemplate::id);
+            Need(t!=templates_.end(),"Draft source template ID not found.");
+            Need(std::ranges::find(t->sole_choices,row.support_sole_material)!=t->sole_choices.end(),
+                 "Draft sole material is not an inspected surface for this exact source template.");
+        }
+        const auto check_source=[&]{
+            for(const auto& [rel,stamp]:seal_){
+                const auto now=FileStamp(Local(root,fs::u8path(rel)),stamp.second);
+                Need(now.sha==stamp.first&&now.bytes==stamp.second,"Opened draft dependency changed; reopen before Save As.");
+            }
+        };
+        check_source();
+        const auto p=project_.u8string();
+        auto proposed=fate::bounded_actor_draft_detail::EditDescriptor(reinterpret_cast<const char*>(p.c_str()),descriptor_,rows,error);
+        if(!proposed)return {};
+        const auto sha=Hash(proposed->bytes);
+        Need(!proposed->dependencies.empty()&&proposed->dependencies.size()<=dependency_count_,"Draft candidate closure exceeded opened source.");
+        // Every discovered byte must be in the immutable source seal, no
+        // arbitrary paths, new payloads or template library imports.
+        for(const auto& [rel,digest]:proposed->dependencies)
+            Need(rel!=name&&seal_.contains(rel)&&seal_.at(rel).first==digest,"Draft candidate dependency not in opened exact source.");
+        OwnedForkStaging pending{fs::path(destination).concat(".fate-bounded-draft-pending")};
+        Need(fs::create_directory(pending.path),"Draft staging directory occupied.");pending.owned=true;
+        for(const auto& [rel,digest]:proposed->dependencies){
+            (void)digest;const auto path=fs::u8path(rel);const auto output=pending.path/path;
+            fs::create_directories(output.parent_path());
+            Need(fs::copy_file(Local(root,path),output,fs::copy_options::none),"Cannot copy exact draft dependency.");
+        }
+        const auto output=pending.path/project_.filename();
+        {std::ofstream out(output,std::ios::binary);out.write(proposed->bytes.data(),static_cast<std::streamsize>(proposed->bytes.size()));
+            out.close();Need(bool(out),"Cannot write staged draft descriptor.");}
+        const auto validate=[&](const fs::path& folder){
+            const auto file=Local(folder,project_.filename());const auto local=file.u8string();
+            // Strict ordinary V2 consumed-set equality and actual physical
+            // diagnostics, not the discovery superset and not a reviewed owner.
+            if(!fate::bounded_actor_draft_detail::Validate(reinterpret_cast<const char*>(local.c_str()),sha,error))
+                throw std::runtime_error(error);
+            Need(FileStamp(file,proposed->bytes.size()).sha==sha,"Draft descriptor changed during validation.");
+            for(const auto& [rel,digest]:proposed->dependencies){
+                const auto& stamp=seal_.at(rel);const auto now=FileStamp(Local(folder,fs::u8path(rel)),stamp.second);
+                Need(now.sha==digest&&now.bytes==stamp.second,"Copied draft dependency differs from opened source.");
+            }
+        };
+        NativeBoundedActorDraftRevision result{destination/project_.filename(),sha,candidate_sha_,{"primary"},proposed->dependencies.size()};
+        for(const auto& row:rows)result.actor_ids.push_back(row.id);
+        validate(pending.path);check_source();
+        PublishForkNoReplace(pending.path,destination);pending.owned=false;
+        try{validate(destination);}catch(const std::exception& e){
+            error=std::string("Draft published but final cold validation failed; destination retained, not a successful candidate: ")+e.what();return {};
+        }
+        error.clear();return result;
+    }catch(const std::exception& e){error=e.what();return {};}
+#endif
+}
 std::optional<NativeEditSession::SavedHairCatalogReview> NativeEditSession::ReviewSavedHairCatalogClosure(
     std::string& error,std::string_view expected_review_sha256)const
 {

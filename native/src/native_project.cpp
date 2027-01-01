@@ -3258,6 +3258,85 @@ bool fate::bounded_actor_draft_detail::Validate(const char* input,std::string_vi
         error.clear();return true;
     }catch(const std::exception& e){error=e.what();return false;}
 }
+std::optional<fate::bounded_actor_draft_detail::OpenedDraft>
+fate::bounded_actor_draft_detail::InspectDraft(const char* input,std::string& error)
+{
+    try{
+        const auto file=std::filesystem::absolute(std::filesystem::u8path(input)).lexically_normal();
+        V2Need(std::filesystem::is_regular_file(std::filesystem::symlink_status(file))&&
+               std::filesystem::canonical(file)==file,"Draft must be a regular canonical local descriptor");
+        auto bytes=V2ReadBounded(file,1024U*1024U);const auto sha=V2Hash(bytes);
+        auto decoded=DecodeReviewedV2(input,sha,error,V2AuditProfile::HumanoidRoutedPhysicalCpuBounded);
+        if(!decoded)return {};
+        (void)ReviewedPhysicalReceipt(*decoded,sha);
+        OpenedDraft out;out.bytes=std::move(bytes);out.sha=sha;out.dependencies=decoded->seen;
+        const auto add=[&](const std::string& id,const json& actor,const NativeActorBinding& binding){
+            NativeBoundedActorDraftTemplate t;
+            t.id=id;t.manifest=actor.at("asset_manifest").get<std::string>();t.manifest_sha256=actor.at("asset_manifest_sha256").get<std::string>();
+            t.runtime_sha256=binding.character_runtime_sha256;t.material_sha256=binding.character_material_sha256;
+            const std::array<const char*,3> roles{"idle","move","air"};
+            for(unsigned i=0;i<roles.size();++i)t.motion_sha256[i]=actor.at("locomotion").at(roles[i]).at("sha256").get<std::string>();
+            const auto& c=*binding.character;const auto& chains=*binding.character_walk_support;
+            const std::array<std::string_view,2> feet{c.node_names.at(chains[0].nodes[2]),c.node_names.at(chains[1].nodes[2])};
+            std::map<std::string,unsigned> names;std::set<std::string> choices;
+            for(const auto& m:c.materials)++names[m.name];
+            for(const auto& p:c.primitives){
+                if(!p.material||*p.material>=c.materials.size())continue;
+                const auto& m=c.materials[*p.material];
+                if(!m.name.empty()&&m.name.size()<=256&&names.at(m.name)==1&&m.alpha!=CharacterMaterial::Alpha::Blend)choices.insert(m.name);
+            }
+            V2Need(choices.size()<=128,"Draft template sole inventory exceeds inspection budget");
+            for(const auto& name:choices){LocomotionSurfaceProbe probe;if(probe.Bind(c,feet,name))t.sole_choices.push_back(name);}
+            out.templates.push_back(std::move(t));
+        };
+        add("primary",decoded->doc.at("character"),decoded->project);
+        for(std::size_t i=0;i<decoded->project.additional_actors.size();++i){
+            const auto& a=decoded->project.additional_actors[i];const auto& j=decoded->doc.at("additional_actors").at(i).at("character");
+            add(a.id,j,a.binding);
+            out.rows.push_back({a.id,a.id,a.binding.character_position,*a.binding.character_route_goal,a.support_sole_material});
+        }
+        error.clear();return out;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+std::optional<fate::bounded_actor_draft_detail::EditedDescriptor>
+fate::bounded_actor_draft_detail::EditDescriptor(const char* input,std::string_view captured,
+    const std::vector<NativeBoundedActorDraftEditPeer>& rows,std::string& error)
+{
+    try{
+        V2Need(rows.size()<=3,"Draft permits at most three routed peers");
+        auto doc=V2Strict(captured);
+        V2Need(V2Schema(doc)==V2AuditProfile::HumanoidRoutedPhysicalCpuBounded,"Draft edit requires bounded physical profile");
+        const auto dep=doc.at("dependency_sha256");
+        std::map<std::string,json> templates;
+        templates.emplace("primary",doc.at("character"));
+        for(const auto& row:doc.at("additional_actors"))
+            templates.emplace(row.at("id").get<std::string>(),row.at("character"));
+        doc["additional_actors"]=json::array();
+        for(const auto& row:rows){
+            const auto it=templates.find(row.template_id);
+            V2Need(it!=templates.end(),"Draft source template ID not found");
+            auto actor=it->second;
+            if(row.template_id=="primary")actor["locomotion"].erase("player_speed_mps");
+            actor["placement"]={{"kind","routed"},{"start_meters",row.start},{"goal_meters",row.goal},{"heading","route-derived"}};
+            doc["additional_actors"].push_back({{"id",row.id},{"character",std::move(actor)},{"support_sole_material",row.support_sole_material}});
+        }
+        V2PhysicalSchema(doc,true);
+        // Discovery ONLY: validated source closure is an upper bound on what
+        // this candidate may consume. No Complete bypass in reviewed decode;
+        // this private call can emit only a new descriptor and actual subset.
+        const auto file=std::filesystem::absolute(std::filesystem::u8path(input)).lexically_normal();
+        V2Closure gate(file.parent_path(),file,dep);
+        auto candidate=doc.dump(2)+"\n";
+        V2Need(candidate.size()<=1024U*1024U,"Draft descriptor exceeds V2 budget");
+        auto actual=LoadNativeProjectImpl(input,error,nullptr,&gate,false,&candidate,nullptr,true);
+        if(!actual)return {};
+        (void)V2PhysicalReceipt(*actual,doc,V2Hash(candidate));
+        V2Need(!gate.seen.empty(),"Draft candidate consumed no dependencies");
+        doc["dependency_sha256"]=gate.seen;candidate=doc.dump(2)+"\n";
+        V2Need(candidate.size()<=1024U*1024U,"Draft descriptor exceeds V2 budget");
+        error.clear();return EditedDescriptor{std::move(candidate),std::move(gate.seen)};
+    }catch(const std::exception& e){error=e.what();return {};}
+}
 NativeVerifiedPhysicalScene::NativeVerifiedPhysicalScene(NativeProject&& project,std::string reviewed_sha,
     std::string receipt,OwnerProfile profile)
     :project_(std::make_unique<const NativeProject>(std::move(project))),

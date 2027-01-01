@@ -11,7 +11,7 @@ if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/native_primary_character_revision.cpp"
         TARGET_DIRECTORY fate_native_authoring APPEND PROPERTY COMPILE_DEFINITIONS FATE_NATIVE_PROJECT_V2_AUDIT=1)
     add_executable(fate_native_bounded_actor_draft_test tests/native_bounded_actor_draft_test.cpp)
-    target_link_libraries(fate_native_bounded_actor_draft_test PRIVATE fate_native_authoring)
+    target_link_libraries(fate_native_bounded_actor_draft_test PRIVATE fate_native_authoring picosha2)
     target_include_directories(fate_native_bounded_actor_draft_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
     if(FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT AND Python3_Interpreter_FOUND)
         add_test(NAME fate_native_bounded_actor_draft
@@ -19,6 +19,11 @@ if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_bounded_actor_draft_test>"
                 "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}")
         set_tests_properties(fate_native_bounded_actor_draft PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+        add_test(NAME fate_native_bounded_actor_draft_edit
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_bounded_actor_draft_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_bounded_actor_draft_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --edit)
+        set_tests_properties(fate_native_bounded_actor_draft_edit PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE)
     endif()
     add_executable(fate_native_project_v2_audit_test tests/native_project_v2_audit_test.cpp)
     target_link_libraries(fate_native_project_v2_audit_test PRIVATE fate_native_project)

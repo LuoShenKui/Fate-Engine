@@ -9,7 +9,7 @@ import sys
 import tempfile
 from native_project_v2_physical_fixture import PIN, sha, read, dump, inventory
 
-def main(repo, exe, source, ui_exe=None):
+def main(repo, exe, source, ui_exe=None, edit_only=False):
     assert sha(source) == PIN
     original_inventory = inventory(source.parent)
     stage_spec = importlib.util.spec_from_file_location("native_stage", repo/"native/stage_native_project.py")
@@ -37,6 +37,89 @@ def main(repo, exe, source, ui_exe=None):
             assert r.returncode == 0,(r.returncode,r.stdout,r.stderr)
             return r.stdout.strip()
         dest = parent/"candidate"
+        if edit_only:
+            import json
+            from bounded_tagged_fixture import stage_variants
+            # Real create API first; then exact source templates derived by
+            # previously actual-tested private technical fixture generator.
+            run("create",opened,dest,4)
+            generated=dest/"bounded.draft.project.json"
+            generated_doc=read(generated)
+            (dest/"draft-edit-disposable.txt").write_text("Fate bounded draft edit disposable clone")
+            generated_before=inventory(dest)
+            edited=parent/"edited"
+            # Direct mutation mode must fail for a linked Recipe or wrong
+            # sentinel before creating a destination or changing any byte.
+            def guard_refuses():
+                prior=inventory(dest)
+                result=subprocess.run([str(exe),"edit-negatives",str(generated),str(edited)],capture_output=True,text=True,timeout=150)
+                assert result.returncode!=0 and "exact pinned generated candidate" in result.stderr,result.stderr
+                assert inventory(dest)==prior and not edited.exists()
+            sentinel=dest/"draft-edit-disposable.txt";sentinel.write_text("wrong disposable sentinel")
+            guard_refuses();sentinel.write_text("Fate bounded draft edit disposable clone")
+            linked=parent/"draft-recipe-hardlink";linked.hardlink_to(dest/generated_doc["recipe"])
+            try:guard_refuses()
+            finally:linked.unlink()
+            stamps={p.relative_to(dest):p.stat().st_mtime_ns for p in dest.rglob("*") if p.is_file()}
+            run("edit-negatives",generated,edited)
+            assert inventory(dest)==generated_before and not edited.exists()
+            assert stamps=={p.relative_to(dest):p.stat().st_mtime_ns for p in dest.rglob("*") if p.is_file()}
+            for n in range(1,5):
+                candidate,source_sha,count=run("edit",generated,edited,n).split()
+                path=edited/"bounded.draft.project.json";doc=read(path)
+                assert candidate==sha(path) and source_sha==sha(generated) and int(count)==len(deps)
+                assert inventory(edited)=={**deps,path.name:candidate}
+                assert {k:v for k,v in doc.items() if k!="additional_actors"}=={k:v for k,v in generated_doc.items() if k!="additional_actors"}
+                assert [r["id"] for r in doc["additional_actors"]]==list(reversed(["route-beta","route-alpha","route-gamma"][:n-1]))
+                audited=json.loads(run("review",path,sha(path),n))
+                assert not audited["production_admitted"] and audited["closure_verified"]
+                assert inventory(dest)==generated_before
+                shutil.rmtree(edited)
+            # Distinct actual source templates, not dummy alternate name.
+            # Original remains primary and gamma; only alpha/beta use separately
+            # validated marker GLBs, so removing either must prune exactly its
+            # three consumed manifest/material/runtime files.
+            distinct=copy.deepcopy(generated_doc)
+            _,variants=stage_variants(dest,distinct["character"],("alpha","beta"),sha,dump)
+            for row in distinct["additional_actors"]:
+                if row["id"] in variants:
+                    binding,files=variants[row["id"]];row["character"].update(binding);distinct["dependency_sha256"].update(files)
+            dump(generated,distinct)
+            (dest/"unconsumed-neighbor.txt").write_text("never copy this")
+            original_distinct=inventory(dest)
+            for n in range(1,5):
+                candidate,source_sha,count=run("edit",generated,edited,n).split()
+                path=edited/"bounded.draft.project.json";doc=read(path)
+                expected=deps.copy()
+                if n>=2:expected.update(variants["alpha"][1])
+                if n>=3:expected.update(variants["beta"][1])
+                assert candidate==sha(path) and source_sha==sha(generated) and int(count)==len(expected)
+                assert inventory(edited)=={**expected,path.name:candidate} and doc["dependency_sha256"]==expected
+                wanted={"route-beta":"alpha","route-alpha":"beta","route-gamma":"primary"}
+                for row in doc["additional_actors"]:
+                    template=wanted[row["id"]]
+                    source_actor=distinct["character"] if template=="primary" else next(a["character"] for a in distinct["additional_actors"] if a["id"]==template)
+                    full=copy.deepcopy(source_actor);full["locomotion"].pop("player_speed_mps",None);full["placement"]=row["character"]["placement"]
+                    assert row["character"]==full
+                audited=json.loads(run("review",path,sha(path),n))
+                assert set(audited["actors"])=={"primary",*(row["id"] for row in doc["additional_actors"])}
+                assert audited["dependency_sha256"]==expected and not audited["production_admitted"]
+                assert inventory(dest)==original_distinct
+                shutil.rmtree(edited)
+            # Strict source opening rejects unconsumed metadata rather than
+            # using the proposal-only pruning gate as an approval shortcut.
+            trial=copy.deepcopy(distinct);trial["dependency_sha256"]["unconsumed-neighbor.txt"]=sha(dest/"unconsumed-neighbor.txt")
+            dump(generated,trial);changed=inventory(dest)
+            run("edit-refuse-open",generated,edited,"unconsumed dependencies")
+            assert inventory(dest)==changed and not edited.exists()
+            dump(generated,distinct)
+            trial=copy.deepcopy(distinct);trial["profile"]="humanoid-routed-physical";trial["additional_actors"]=trial["additional_actors"][:2]
+            dump(generated,trial);changed=inventory(dest)
+            run("edit-refuse-open",generated,edited,"requires humanoid-routed-physical-cpu-bounded")
+            assert inventory(dest)==changed and not edited.exists()
+            assert inventory(root)==before and inventory(source.parent)==original_inventory
+            print("Actual unreviewed draft reopen/edit 1–4, exact distinct templates and dependency pruning; separate external test review, no production admission")
+            return
         ui_receipts={}
         if ui_exe:
             mtimes={p.relative_to(root):p.stat().st_mtime_ns for p in root.rglob("*") if p.is_file()}
@@ -138,5 +221,5 @@ def main(repo, exe, source, ui_exe=None):
 
 if __name__ == "__main__":
     args=sys.argv[1:]
-    assert len(args)==3 or (len(args)==5 and args[3]=="--ui")
-    main(*(Path(a).resolve() for a in args[:3]),ui_exe=Path(args[4]).resolve() if len(args)==5 else None)
+    assert len(args)==3 or (len(args)==4 and args[3]=="--edit") or (len(args)==5 and args[3]=="--ui")
+    main(*(Path(a).resolve() for a in args[:3]),ui_exe=Path(args[4]).resolve() if len(args)==5 else None,edit_only=len(args)==4)
