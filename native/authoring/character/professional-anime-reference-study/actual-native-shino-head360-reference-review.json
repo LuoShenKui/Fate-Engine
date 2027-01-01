@@ -1,0 +1,431 @@
+{
+  "schema": "fate.actual-native-shino-reference-head360-review.v1",
+  "scope": "Static technical renderer benchmark on previously authorized historical VRoid-derived CC0 Shino fixture; not Fate original character or production adoption. No private reference data.",
+  "source_commit": "3d67f02fc81fb2d0560079e4c12876bac30bff7b",
+  "source_tree": "557dba1a1b559ae597f0184b51c637b573f79adb",
+  "verified_source_receipt_sha256": "7ea2adfb7d45ee20efd67af6adbb00864e887b0c750c8d4e0a92e3cac4fc23c0",
+  "verified_binary_build_phase_sha256": "a2ade7c3bd1b9451db1fe78ab27fea8e5763bba40f6f69d6b5d96a58eb430302",
+  "binary_name": "fate_native_room",
+  "existing_binary_sha256": "c9d3f3e1cc1173e6f3c8a9c429041272507510df0352277c82424d45cb74b6bd",
+  "capture_source_pins_from_verified_build_receipt": {
+    "native/src/look_capture.cpp": {
+      "git_blob": "d7bbe34f32dec75a204810901d3c7a760f81924f",
+      "sha256": "844261fb8df3e8159f8fb4b38dd1e70d8595d9115a64f4ad0b594f127b594aa5"
+    },
+    "native/src/main.cpp": {
+      "git_blob": "7d1647efb55c4743f29a17e4ca86b02ff08bd97a",
+      "sha256": "88aee8071bd3ad4ffa20268947bf30a4dc6042a6c11b615ca20eee5ce23212de"
+    }
+  },
+  "existing_capture_mode": "--capture-head-360",
+  "actual_exit_code": 0,
+  "raw_stdout_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "fixture": {
+    "name": "N130 historical signed Shino technical reference",
+    "archive_sha256": "7e954b164c9a4b66ebde4e0a587a2be8d52a62c07d8ac7e5a19934b3576d681e",
+    "prior_exact_fixture_inventory_sha256": "10abf7b4d3aa5729b9d221ef3aad9b996d1d066e4f6eb80a1c2e0018d23c78e4",
+    "prior_front_phase_sha256": "9b547a4fc2500d12d6cc47c971855a7438d1103ea6c182acecb9e8daa6ba7f71",
+    "project_sha256": "a7b96b3499d60cb9f9a651a56144b0328a06d7ea99a70fd794476fc1e9cfdb7a",
+    "character_sha256": "4a7c5f7749188d7f20dcdab8c671cb531f776a68ba00e0e9e464658530dea2c2",
+    "material_sha256": "097fc4bee162cc9c9f33c5f50d788a2dad68d06198cbf0a0129204e4401666e7",
+    "scene_sha256": "db257512c1ed55bc52ed059205ffca58901a0fa20d080dd4bd6a296d6d4b8c9b",
+    "recipe_sha256": "793d58c88d251579081b24e7e5e4e7166a4a7b8e0ef1e0ccb27fbec48f36a027",
+    "prior_inventory_entries_verified_pre_and_post": 57,
+    "source_modified": false,
+    "bind_pose": {
+      "animation_advanced": false,
+      "expression": "neutral",
+      "kind": "bind",
+      "matrices_sha256": "2080c89228b9b34fa00848824ef7eaaf722b6f3bfbfb8d7911b6993b53f835c4",
+      "matrix_count": 153,
+      "physics_advanced": false,
+      "sample_seconds": null
+    },
+    "head_anchor": "J_Bip_C_Head",
+    "head_anchor_index": 12
+  },
+  "actual_capture_receipt_sha256": "3b6265542b23a7fc3f6ea17febc423149b408aed8c6811d48777c1110d7724a6",
+  "renderer": "Vulkan offscreen",
+  "framing": {
+    "azimuth_convention": "0 front, positive world +X, 180 rear; fixed actor front in bind pose",
+    "camera_target": [
+      0.00030913250520825386,
+      1.5215352773666382,
+      0.007130912039428949
+    ],
+    "crop": "none",
+    "eye_offset_y_m": 0.017999999225139618,
+    "faces_negative_z": true,
+    "far_m": 120.0,
+    "horizontal_radius_m": 0.550000011920929,
+    "near_m": 0.05000000074505806,
+    "resolution": [
+      640,
+      480
+    ],
+    "target_offset_y_m": 0.10499999672174454,
+    "vertical_fov_degrees": 55.0
+  },
+  "frame_count": 24,
+  "signed_profiles": {
+    "classic-cel": {
+      "preset_sha256": "a0adb9316d4c21aba81da38e289e1cc88968531e5dbb396dc33aaf01cb63af44",
+      "ramp_sha256": "05e072195d2aa222169f11073986995c8dafb342871ec421b4dfd0e35f019489",
+      "viewport_samples": 1,
+      "scene_key_light": [
+        -0.44999998807907104,
+        0.8299999833106995,
+        -0.33000001311302185
+      ],
+      "actor_key_light": [
+        0.46000000834465027,
+        0.3499999940395355,
+        -0.8100000023841858
+      ],
+      "actor_key_space": "camera"
+    },
+    "bishoujo": {
+      "preset_sha256": "18b8f4267f84feb43b6835205a3e56d677d8d00e61923dcb7fc358ca56dc7085",
+      "ramp_sha256": "38c78fc9a2671359d7c9d7f3a7ded6a3d104424cd34a3466ed8473f583a623b6",
+      "viewport_samples": 1,
+      "scene_key_light": [
+        -0.44999998807907104,
+        0.8299999833106995,
+        -0.33000001311302185
+      ],
+      "actor_key_light": [
+        0.25,
+        0.5699999928474426,
+        -0.7799999713897705
+      ],
+      "actor_key_space": "camera"
+    },
+    "volumetric-anime": {
+      "preset_sha256": "60ed9b74a355a0016e21203212692b2c529f1a85f69c4a7257c372e07d139904",
+      "ramp_sha256": "4c811639e111945971f49c3e7758669391770171d243359494e7151130358c1a",
+      "viewport_samples": 1,
+      "scene_key_light": [
+        -0.44999998807907104,
+        0.8299999833106995,
+        -0.33000001311302185
+      ],
+      "actor_key_light": [
+        0.36000001430511475,
+        0.6800000071525574,
+        0.6399999856948853
+      ],
+      "actor_key_space": "world"
+    }
+  },
+  "same_existing_front_anchor_radius_elevation": true,
+  "prior_front_resolution_different_no_pixel_parity_claim": true,
+  "actual_capture_mood_selection_changed": false,
+  "night_or_total_dark_verified": false,
+  "actual_viewport_samples_all": 1,
+  "supersampling_2x_verified": false,
+  "all_png_sha256_verified": true,
+  "images": [
+    {
+      "file": "look-1-head-0.png",
+      "profile": "classic-cel",
+      "azimuth_degrees": 0,
+      "png_sha256": "70414f72d864c605c6e27265b34301e809b10e64db29edf0df36dd7ef5a81472",
+      "linear_rgba_sha256": "6dab1430242365e5f8e83ca8323926dbdbcd9c221e7ec8d48d02797689450661",
+      "camera_eye": [
+        0.00030913250520825386,
+        1.5395352840423584,
+        -0.5428690910339355
+      ]
+    },
+    {
+      "file": "look-1-head-45.png",
+      "profile": "classic-cel",
+      "azimuth_degrees": 45,
+      "png_sha256": "d90828fded176aa9b6fc7eeb8e718c39da1ddf4976e2dbe6643fde12c07d6404",
+      "linear_rgba_sha256": "a86436683c92c5651fc4e2dcace21c96739022e30acc13d50f140a0ed28f089a",
+      "camera_eye": [
+        0.3892178535461426,
+        1.5395352840423584,
+        -0.381777822971344
+      ]
+    },
+    {
+      "file": "look-1-head-90.png",
+      "profile": "classic-cel",
+      "azimuth_degrees": 90,
+      "png_sha256": "d5b06b3efbbebedf533bb5124a140e242feeb34fe33b9e5e16dcb11fb96674e7",
+      "linear_rgba_sha256": "cdf0c9b574ca937be7379c096e0741570a8a52b7dd337e3f6482ac5c5bfa9a06",
+      "camera_eye": [
+        0.5503091216087341,
+        1.5395352840423584,
+        0.007130912039428949
+      ]
+    },
+    {
+      "file": "look-1-head-135.png",
+      "profile": "classic-cel",
+      "azimuth_degrees": 135,
+      "png_sha256": "431139ec7e0ee3185814a57ed45de57a740145a22d5b6930544be8effda685a7",
+      "linear_rgba_sha256": "7929c653b6192670019b6f5ddb18054f11c05871c920ea37cfc9a3d065b73424",
+      "camera_eye": [
+        0.3892178535461426,
+        1.5395352840423584,
+        0.3960396349430084
+      ]
+    },
+    {
+      "file": "look-1-head-180.png",
+      "profile": "classic-cel",
+      "azimuth_degrees": 180,
+      "png_sha256": "06b33337f3d7c4c7b41e599d5a76e8e1ff6c161951d48bc8130b3ea1d1902058",
+      "linear_rgba_sha256": "5bbef9ca629b76eff5fda59c55d9f6a854d20e04b98077ae26f05e5ae0be2a8c",
+      "camera_eye": [
+        0.00030913250520825386,
+        1.5395352840423584,
+        0.5571309328079224
+      ]
+    },
+    {
+      "file": "look-1-head--135.png",
+      "profile": "classic-cel",
+      "azimuth_degrees": -135,
+      "png_sha256": "0b28af9c4a3d5310a2d3788ed210f3697146bfc2a0b03004b2990ded346e80d3",
+      "linear_rgba_sha256": "d9f8b0e0bfe9136d21696c98954ff4a01ca5b5f9d03ad37aa867d8df58051d9a",
+      "camera_eye": [
+        -0.38859960436820984,
+        1.5395352840423584,
+        0.3960396349430084
+      ]
+    },
+    {
+      "file": "look-1-head--90.png",
+      "profile": "classic-cel",
+      "azimuth_degrees": -90,
+      "png_sha256": "ff633a82c83eb396ac0da4568844f9cb15943a0e3927059ed4bf9efd40421b19",
+      "linear_rgba_sha256": "47ed793065c5b8d63493e5bd1d1cf7545548d4603c5bc0aa2b318f6bc07027c6",
+      "camera_eye": [
+        -0.5496909022331238,
+        1.5395352840423584,
+        0.007130912039428949
+      ]
+    },
+    {
+      "file": "look-1-head--45.png",
+      "profile": "classic-cel",
+      "azimuth_degrees": -45,
+      "png_sha256": "a02b38915fa10c46e904b6ec44b1574daec993c9b6fbfb5faf1d9df385588d01",
+      "linear_rgba_sha256": "e5d87f2a681cc2a8f58bbb205a31de786b018a91d87ce98449840e0f13091672",
+      "camera_eye": [
+        -0.38859960436820984,
+        1.5395352840423584,
+        -0.381777822971344
+      ]
+    },
+    {
+      "file": "look-2-head-0.png",
+      "profile": "bishoujo",
+      "azimuth_degrees": 0,
+      "png_sha256": "20861906e2968082c939283577ad570cc88c330be5992aea9ddf750a677a62c1",
+      "linear_rgba_sha256": "234cdf4d6b8939db21a15e53da714a47395f811c7a32aedf97648395912a8b03",
+      "camera_eye": [
+        0.00030913250520825386,
+        1.5395352840423584,
+        -0.5428690910339355
+      ]
+    },
+    {
+      "file": "look-2-head-45.png",
+      "profile": "bishoujo",
+      "azimuth_degrees": 45,
+      "png_sha256": "9fb42f40bd7b72c51b8a32300721de1300ceac3e1dd3fecf89e107c873f6cad5",
+      "linear_rgba_sha256": "805a35c7eb1c00387d1f724a82f26f21a45b65117c116c01e0d38f163c9b40b0",
+      "camera_eye": [
+        0.3892178535461426,
+        1.5395352840423584,
+        -0.381777822971344
+      ]
+    },
+    {
+      "file": "look-2-head-90.png",
+      "profile": "bishoujo",
+      "azimuth_degrees": 90,
+      "png_sha256": "e021ec4995dcaf2dd69d194e0298c9df01c3f509dca5ebfbaab78fc2339cb288",
+      "linear_rgba_sha256": "65a12d94e5ba49f1b09bdc2bdc9895def1bc8eab2a7cb8c8377718b349bce33f",
+      "camera_eye": [
+        0.5503091216087341,
+        1.5395352840423584,
+        0.007130912039428949
+      ]
+    },
+    {
+      "file": "look-2-head-135.png",
+      "profile": "bishoujo",
+      "azimuth_degrees": 135,
+      "png_sha256": "676c62d25c880ddd1b13757c37a8d69cb357e8b54b057184a24b4cf870fcfdae",
+      "linear_rgba_sha256": "575edc6dbb4ac0ba13dcc1260631172a7342a7b506549d72d92a27532aab5fdb",
+      "camera_eye": [
+        0.3892178535461426,
+        1.5395352840423584,
+        0.3960396349430084
+      ]
+    },
+    {
+      "file": "look-2-head-180.png",
+      "profile": "bishoujo",
+      "azimuth_degrees": 180,
+      "png_sha256": "8d7d9ae428334df11aa33578fea6546667e10f935d0e4ba939e9ad50e8a5893c",
+      "linear_rgba_sha256": "5fa038f7a7aa0973104b6a3f210284d955e430961e5afa402b13e77a7af8a86e",
+      "camera_eye": [
+        0.00030913250520825386,
+        1.5395352840423584,
+        0.5571309328079224
+      ]
+    },
+    {
+      "file": "look-2-head--135.png",
+      "profile": "bishoujo",
+      "azimuth_degrees": -135,
+      "png_sha256": "217723ea5cc563cf878a8fa1d4eacb2e747364d120f242734796a6da1e277014",
+      "linear_rgba_sha256": "acb2172701e450e176a47ba04120769fe225e968521cbffe3b5f29caac47856f",
+      "camera_eye": [
+        -0.38859960436820984,
+        1.5395352840423584,
+        0.3960396349430084
+      ]
+    },
+    {
+      "file": "look-2-head--90.png",
+      "profile": "bishoujo",
+      "azimuth_degrees": -90,
+      "png_sha256": "3b53ce30959ad02eee6c874bc5bd32e53b30c91347ce64ba83df034673454c50",
+      "linear_rgba_sha256": "b3256596007f82e0fa6571dce559641196a14a739ec6db5efe22194a04665c91",
+      "camera_eye": [
+        -0.5496909022331238,
+        1.5395352840423584,
+        0.007130912039428949
+      ]
+    },
+    {
+      "file": "look-2-head--45.png",
+      "profile": "bishoujo",
+      "azimuth_degrees": -45,
+      "png_sha256": "a0891cd35a05cb8eb774218b8da3f86ffd50fbc49881658e0ef90513f7a94121",
+      "linear_rgba_sha256": "03012b4e141ba8fe1e16aca62a5e6c7964194e9c82788eb9ba2202f4bb9e711b",
+      "camera_eye": [
+        -0.38859960436820984,
+        1.5395352840423584,
+        -0.381777822971344
+      ]
+    },
+    {
+      "file": "look-3-head-0.png",
+      "profile": "volumetric-anime",
+      "azimuth_degrees": 0,
+      "png_sha256": "7c63abbcf605dbab53a3963ba8ca0656b0693b3da52fa89344abb4d0b57f74af",
+      "linear_rgba_sha256": "1d0e82624de388c1d6921ea60e8680a610537dbdad9cf8718fb07098cd472af2",
+      "camera_eye": [
+        0.00030913250520825386,
+        1.5395352840423584,
+        -0.5428690910339355
+      ]
+    },
+    {
+      "file": "look-3-head-45.png",
+      "profile": "volumetric-anime",
+      "azimuth_degrees": 45,
+      "png_sha256": "9ff54c86960a7036d62d4dceffade7ffb2a4462c8cff40501c19218ca3c5df62",
+      "linear_rgba_sha256": "de7602a6ae94fc79d370c7cc8ea310318cc81510743dee52c0268305d6d9480e",
+      "camera_eye": [
+        0.3892178535461426,
+        1.5395352840423584,
+        -0.381777822971344
+      ]
+    },
+    {
+      "file": "look-3-head-90.png",
+      "profile": "volumetric-anime",
+      "azimuth_degrees": 90,
+      "png_sha256": "e683a5ecaa7ad2b582c27490a0e4ffcd7b77d076b62221e0944307266f6f526f",
+      "linear_rgba_sha256": "1d69227aaeb6fa1402db7b1f3edef898e3f3f127bf60f7c77456676bbde96966",
+      "camera_eye": [
+        0.5503091216087341,
+        1.5395352840423584,
+        0.007130912039428949
+      ]
+    },
+    {
+      "file": "look-3-head-135.png",
+      "profile": "volumetric-anime",
+      "azimuth_degrees": 135,
+      "png_sha256": "7e5a5751505716ba5e408c767e9658caa59bb1183a072079f78cd8b914616fbf",
+      "linear_rgba_sha256": "0858a9f942cc70d49b7949d4fe3d340a125cfcc3e688d2379406f6ac6a3107e2",
+      "camera_eye": [
+        0.3892178535461426,
+        1.5395352840423584,
+        0.3960396349430084
+      ]
+    },
+    {
+      "file": "look-3-head-180.png",
+      "profile": "volumetric-anime",
+      "azimuth_degrees": 180,
+      "png_sha256": "1b7afa869bde1fe9a706fef7943af16eca954be120b779e4c6e5759441e26804",
+      "linear_rgba_sha256": "41269bf620a93ee8e489b880c48eb1b3819fe1e87fe76c58fdd0f232aabb644f",
+      "camera_eye": [
+        0.00030913250520825386,
+        1.5395352840423584,
+        0.5571309328079224
+      ]
+    },
+    {
+      "file": "look-3-head--135.png",
+      "profile": "volumetric-anime",
+      "azimuth_degrees": -135,
+      "png_sha256": "b86c5f5e5a5e1afe84f4be88ed3e30b05d39442fda4ef879808656c062c563a3",
+      "linear_rgba_sha256": "d87e44a9e476d1d55ff08a0d69b96807807e7f85741dffab2f48e6082db1569d",
+      "camera_eye": [
+        -0.38859960436820984,
+        1.5395352840423584,
+        0.3960396349430084
+      ]
+    },
+    {
+      "file": "look-3-head--90.png",
+      "profile": "volumetric-anime",
+      "azimuth_degrees": -90,
+      "png_sha256": "96d2253bf54d5c1a3d6a375e50345f633f2cb1b9a32b0d286380f0788ef5c284",
+      "linear_rgba_sha256": "603f24b7a393fd7e7869dd2cf9b1216d9528a29b74da375db74a52909e1a624b",
+      "camera_eye": [
+        -0.5496909022331238,
+        1.5395352840423584,
+        0.007130912039428949
+      ]
+    },
+    {
+      "file": "look-3-head--45.png",
+      "profile": "volumetric-anime",
+      "azimuth_degrees": -45,
+      "png_sha256": "580f51a89c02487481bc200d87fedee7b617e9eaa228214ed304d5eeb1c9f263",
+      "linear_rgba_sha256": "8ddcc19c4083c10e0b3bc1ad9d4c281e5c8b7fd1c19b90e8573e257e6445e3d9",
+      "camera_eye": [
+        -0.38859960436820984,
+        1.5395352840423584,
+        -0.381777822971344
+      ]
+    }
+  ],
+  "unaltered_capture_comparison_sheets_sha256": {
+    "full_resolution_front_quarter_profile": "1759eac7321a626bdfee90ea407ad81996bcaa2f433e6fee46d5483316ed3f77",
+    "compact_front_quarter_profile_rear": "f211c167ca250d9b609d0ca5193314e67c49d063449ecd7c240d586562c07c80"
+  },
+  "visual_observations": [
+    "Compared qualitatively with prior actual Fate original face screenshot (different resolution/aspect), the Shino reference presents a coherent anime facial silhouette with natural jaw/profile and authored layered eyes and rooted hair. This is evidence that poor original art is not caused solely by the renderer.",
+    "Classic Cel retains appealing graphic contour and warm eyes but shows abrupt lower-cheek shadow patch. Bishoujo is visually softer and more flattering in face/eye presentation; hair highlight band is visibly segmented and broad, and rear hair remains flat.",
+    "Volumetric Anime darkens and cools the character while the scene remains bright, losing some welcoming graphic clarity. This is a signed style difference at the existing default scene/actor settings, not a night/mood or controlled single-variable shader test.",
+    "Fine contour aliasing and coarse street forms remain; actual native bind pose is technical T-pose. No artistic or production acceptance."
+  ],
+  "artist_acceptance": false,
+  "production_asset_adoption": false,
+  "native_original_character_replaced": false,
+  "animation_physics_hardware_fps_acceptance": false
+}
