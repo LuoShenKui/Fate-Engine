@@ -112,10 +112,13 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None):
             command=[str(ui_exe),str(ordinary),str(project),reviewed,str(relocated/'project.json'),str(fd),sha(fd)]
             staged_capture=base/'accepted-capture'
             if capture_dir is not None:command.append(str(staged_capture))
-            run=subprocess.run(command,capture_output=True,text=True,timeout=120)
+            ui_run=subprocess.run(command,capture_output=True,timeout=120)
+            # Preserve actual native UI stdout bytes before later legacy
+            # probes. Do not hash a later subprocess (or normalized text).
+            ui_stdout=ui_run.stdout
             assert inventory(foreign)==foreign_before
-            print(run.stdout)
-            assert run.returncode==0,(run.returncode,run.stdout,run.stderr)
+            print(ui_stdout.decode('utf-8'))
+            assert ui_run.returncode==0,(ui_run.returncode,ui_stdout,ui_run.stderr)
             assert inventory(root)==inventory(relocated)==baseline and inventory(ordinary_root)==ordinary_before
         negatives=[]
         def restore():
@@ -238,7 +241,7 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None):
         assert inventory(root)==baseline and call(exe,project,reviewed)==receipt
         if capture_dir is not None:
             from native_generic_creator_capture import publish_capture
-            publish_capture(staged_capture,capture_dir,receipt,rig,run.stdout)
+            publish_capture(staged_capture,capture_dir,receipt,rig,ui_stdout)
         print(json.dumps({'test':'actual generic rig semantic sidecar and authored precision review-only',
             'project_sha256':reviewed,'dependencies':deps,'negative_cases':negatives,'semantic_counts':{'nodes':20,'bones':18,'groups':7},
             'measurement':measurements,'native_key_samples':5,'native_midpoint_samples':0,'base_skin_only':True,

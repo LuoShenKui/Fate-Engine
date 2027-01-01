@@ -44,6 +44,10 @@ def png(raw,w,h,flip=False,linear=False):
 def publish_capture(staged,out,audit,rig,native_log):
     # Caller reached this only AFTER all existing actual UI and audit
     # positive/negative/cold/relocation/no-mutation gates completed.
+    # The raw source log must be the actual completed native UI run,
+    # not a later successful legacy capability probe.
+    assert isinstance(native_log,bytes) and b'Actual SDL/Vulkan generic Creator:' in native_log, 'capture native UI stdout missing completion witness'
+    assert b'Legacy v1 decode passed' not in native_log, 'capture stdout belongs to a legacy probe'
     assert out.is_absolute() and out.parent.resolve(strict=True)==out.parent
     names=['bind-front','key1-oblique']
     rawfiles={f'{n}-{suffix}' for n in names for suffix in ('stage.rgba','gui.rgba','pose.f32le')}
@@ -82,7 +86,7 @@ def publish_capture(staged,out,audit,rig,native_log):
     source.update({k:audit['rig_semantics'][k] for k in ('wrapper_sha256','plan_sha256')})
     receipt={'kind':'fate.native.generic-creator.actual-ui-capture.v1','source':source,'frames':frames,
         'renderer':'Vulkan offscreen / native SDL input and actual ImGui composite',
-        'native_test_stdout_sha256':sha(native_log.encode()),'all_fixture_gates_passed':True,
+        'native_test_stdout_sha256':sha(native_log),'all_fixture_gates_passed':True,
         'scope':'Technical generic rig read-only inspection; no production admission, art approval or hardware performance claim',
         'raw_transfer':'stage linear RGBA8, composite already encoded RGBA8; PNGs preserve native pixels with documented row orientation/transfer'}
     (staged/'capture-receipt.json').write_text(json.dumps(receipt,sort_keys=True,indent=2)+'\n')
