@@ -130,6 +130,31 @@ static_assert(Before(BuildOwnedTrioCastPassOrder(256),27,viewport_depth)&&
     Before(BuildOwnedTrioCastPassOrder(256),actor_shadow,viewport_color)&&
     Before(BuildOwnedTrioCastPassOrder(256),peer_shadow,viewport_color)&&
     Before(BuildOwnedTrioCastPassOrder(256),scene_shadow,viewport_color));
+// Strict owned 2x route. View28 was unused by the existing owned
+// viewport; move it before the existing caller copy/UI consumers.
+inline constexpr NativeViewId owned_trio_resolve=28;
+constexpr NativePassOrder BuildOwnedTrioSupersamplePassOrder(unsigned max_views)
+{
+    const auto prior=BuildOwnedTrioCastPassOrder(max_views);NativePassOrder out;
+    if(!prior.valid)return out;
+    for(unsigned i=0;i<prior.count;++i){
+        const auto id=prior.ids[i];if(id==owned_trio_resolve)continue;
+        out.ids[out.count++]=id;
+        if(id==viewport_color)out.ids[out.count++]=owned_trio_resolve;
+    }
+    out.valid=out.count==native_view_limit;return out;
+}
+struct OwnedTrioRasterSize {std::uint16_t width{},height{};bool valid{};};
+constexpr OwnedTrioRasterSize OwnedTrioSupersampleRasterSize(unsigned width,unsigned height,unsigned cap,unsigned samples)
+{
+    if(samples!=1||!width||!height||width>cap/2U||height>cap/2U||
+        width>UINT16_MAX/2U||height>UINT16_MAX/2U||std::uint64_t(width)*height>1280ULL*800)
+        return {};
+    return {static_cast<std::uint16_t>(width*2U),static_cast<std::uint16_t>(height*2U),true};
+}
+static_assert(Before(BuildOwnedTrioSupersamplePassOrder(256),viewport_color,owned_trio_resolve)&&
+    Before(BuildOwnedTrioSupersamplePassOrder(256),owned_trio_resolve,viewport_resolve)&&
+    Before(BuildOwnedTrioSupersamplePassOrder(256),owned_trio_resolve,comparison_ui));
 struct TrioMonoPassOrder
 {
     std::array<NativeViewId,trio_mono_view_limit> ids{};

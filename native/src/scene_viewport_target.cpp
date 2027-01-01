@@ -64,6 +64,7 @@ bool SceneViewportTarget::Resize(std::uint32_t width, std::uint32_t height, bool
     requested_stencil_ = prefer_stencil;
     samples_ = samples;
     has_stencil_ = depth_format != bgfx::TextureFormat::D32F;
+    depth_format_=depth_format;
     return true;
 }
 
@@ -73,6 +74,10 @@ bgfx::TextureHandle SceneViewportTarget::Color() const
 }
 
 
+bgfx::TextureHandle SceneViewportTarget::DepthAttachment() const
+{
+    return bgfx::isValid(framebuffer_) ? bgfx::getTexture(framebuffer_,1) : bgfx::TextureHandle BGFX_INVALID_HANDLE;
+}
 bgfx::TextureHandle SceneViewportTarget::SampledDepth() const
 {
     if (!bgfx::isValid(framebuffer_) || samples_!=1) return BGFX_INVALID_HANDLE;

@@ -13,6 +13,7 @@ public:
     bool Technical1xNoShadowCompatible()const;
     bool Technical1xStaticShadowCompatible()const;
     bool Technical1xActorCastCompatible()const;
+    bool Technical2xActorCastCompatible()const;
 private:
     NativeOwnedFidelityGradeSource(const NativeOwnedFidelityGradeSource&)=delete;
     explicit NativeOwnedFidelityGradeSource(const NativeFidelityProfile& p):profile_(p){}

@@ -19,6 +19,12 @@ public:
     bool HasStencil() const { return has_stencil_; }
     bgfx::FrameBufferHandle Framebuffer() const { return framebuffer_; }
     bgfx::TextureHandle Color() const;
+    // Actual second framebuffer attachment, including non-sampled stencil
+    // targets. For ownership/format inspection only; not a sampling license.
+    bgfx::TextureHandle DepthAttachment() const;
+    bgfx::TextureFormat::Enum ColorFormat() const {return bgfx::TextureFormat::RGBA8;}
+    bgfx::TextureFormat::Enum DepthFormat() const {return depth_format_;}
+    unsigned Samples() const {return samples_;}
     // Borrowed non-MSAA depth for a later view's occlusion test. Never sample
     // the attachment from a view currently writing this framebuffer.
     bgfx::TextureHandle SampledDepth() const;
@@ -32,4 +38,5 @@ private:
     bool requested_stencil_ = false;
     bool has_stencil_ = false;
     unsigned samples_ = 1;
+    bgfx::TextureFormat::Enum depth_format_=bgfx::TextureFormat::D32F;
 };

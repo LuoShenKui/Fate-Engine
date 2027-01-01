@@ -46,6 +46,20 @@ void Verify(const NativeFidelityProfile& p){
     caster.signed_ramp_sha256=p.signed_ramp_sha256;
     auto denied=S::Copy(caster,error);Need(denied&&!denied->Technical1xActorCastCompatible(),"signed ramp identity cast refusal");
 
+    auto d2=p;d2.signed_preset_sha256.clear();d2.signed_ramp_sha256.clear();
+    auto d2source=S::Copy(d2,error);
+    Need(d2source&&d2source->Technical2xActorCastCompatible()&&!d2source->Technical1xActorCastCompatible()&&
+        !source->Technical2xActorCastCompatible(),"strict unsigned 2x versus 1x/signed");
+    for(unsigned i=0;i<5;++i){auto bad=d2;switch(i){
+        case 0:bad.signed_preset_sha256=p.signed_preset_sha256;break;
+        case 1:bad.signed_ramp_sha256=p.signed_ramp_sha256;break;
+        case 2:bad.runtime_supersample=false;break;
+        case 3:bad.viewport_samples=4;break;
+        case 4:bad.scene_shadows.reset();bad.scene_shadow_override.reset();for(auto& m:bad.scene_moods)m.shadows.actor_cast=false;break;}
+        const auto denied2=S::Copy(bad,error);
+        if(i==3)Need(!denied2,"invalid runtime 2x plus MSAA4 rejected by catalog validation");
+        else Need(denied2&&!denied2->Technical2xActorCastCompatible(),"unsupported 2x or signed identity separately refused");}
+
     auto static_only=d;static_only.scene_shadows=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},false};
     auto ss=S::Copy(static_only,error);
     Need(ss&&ss->Technical1xStaticShadowCompatible()&&!ss->Technical1xNoShadowCompatible()&&

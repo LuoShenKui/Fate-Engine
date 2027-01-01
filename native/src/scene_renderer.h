@@ -84,6 +84,9 @@ public:
         const NativeFidelityProfile&,std::uint32_t completed_frame,std::string& error);
     bool InitializeOwnedTrioTechnicalActorCastViewport(std::shared_ptr<const NativeCpuScenePresentation>,
         const NativeFidelityProfile&,std::uint32_t completed_frame,std::string& error);
+    // Explicit unsigned 2x linear resolve + actual C caster diagnostic.
+    bool InitializeOwnedTrioTechnicalSupersampleViewport(std::shared_ptr<const NativeCpuScenePresentation>,
+        const NativeFidelityProfile&,std::uint32_t completed_frame,std::string& error);
     bool PublishOwnedTrioTechnicalGradedScene(std::shared_ptr<const NativeCpuScenePresentation>,
         NativeOwnedGradeSelection,std::string_view mood,std::string& error);
     // Optional reviewed inspection only: explicit unsigned grade policy on
@@ -146,7 +149,29 @@ public:
         NativeReviewedInspectionBinding::Ptr reviewed_binding;
         NativeReviewedInspectionBinding::Prepared reviewed_inspection;
         std::array<std::array<float,3>,3> reviewed_owner_exposure{};
+        bool technical_supersample_active{};
+        std::uint16_t raster_width{},raster_height{};
     };
+    // Same-frame diagnostic only: borrowed high-resolution raster and its
+    // actual framebuffer attachments. Not a committed front or persistent
+    // sampling handle. Unavailable after real caller acknowledgement.
+    enum class OwnedTrioAttachmentRole {Front,LogicalScratch,Raster,Hard0,Hard1,Hard2,StaticShadow,Caster0,Caster1,Caster2};
+    struct OwnedTrioAttachmentWitness {
+        OwnedTrioAttachmentRole role{};
+        std::uint16_t framebuffer{},color{},depth{},width{},height{};
+        bgfx::TextureFormat::Enum color_format{},depth_format{};
+        unsigned samples{};
+    };
+    struct OwnedTrioRasterWitness {
+        std::uint32_t frame{};
+        std::uint16_t width{},height{};
+        bgfx::TextureHandle color=BGFX_INVALID_HANDLE;
+        std::array<OwnedTrioAttachmentWitness,10> attachments{};
+        unsigned count{};
+    };
+    std::optional<OwnedTrioRasterWitness> InspectPendingOwnedTrioRaster() const {
+        return owned_trio_pending_receipt_&&!owned_trio_failed_?owned_trio_pending_raster_:std::nullopt;
+    }
     std::optional<OwnedTrioViewportReceipt> SubmitOwnedTrioViewport(std::uint16_t width,std::uint16_t height,std::string& error);
     // Trusted caller must acknowledge EACH real bgfx::frame() exactly once,
     // including idle/drain frames. Never pass a fabricated next token: frame
@@ -433,6 +458,11 @@ private:
     void ViewMatrices(int width, int height, bool perspective, float* view, float* projection) const;
     bool EnsureBoxMesh();
     bool SupportsRuntimeSupersampling() const;
+    struct SceneResolvePlan {bgfx::TransientVertexBuffer buffer{};std::array<float,16> projection{};std::uint16_t width{},height{};};
+    std::optional<SceneResolvePlan> PrepareSceneResolve(bgfx::TextureHandle source,std::uint16_t width,std::uint16_t height) const;
+    void QueueSceneResolve(bgfx::TextureHandle source,bgfx::FrameBufferHandle output,bgfx::ViewId output_view,const SceneResolvePlan&);
+    bool InitializeOwnedTrioTechnicalCasterImpl(std::shared_ptr<const NativeCpuScenePresentation>,
+        const NativeFidelityProfile&,std::uint32_t completed_frame,std::string& error,bool supersample);
     bool ResolveScene(bgfx::TextureHandle source,bgfx::FrameBufferHandle output,
         std::uint16_t width,std::uint16_t height,bgfx::ViewId output_view=resolve_view);
     void SubmitSceneShadow(const ActorPairSubmission* second=nullptr);
@@ -604,6 +634,9 @@ private:
     std::array<std::string,2> owned_trio_ids_;
     std::array<ActorDrawContext,3> owned_trio_batch_{};
     std::array<SceneViewportTarget,2> owned_trio_colors_;
+    SceneViewportTarget owned_trio_supersample_raster_;
+    std::optional<OwnedTrioRasterWitness> owned_trio_pending_raster_;
+    bool owned_trio_supersample_mode_=false,owned_trio_resolve_queued_=false;
     std::array<SceneViewportTarget,3> owned_trio_depth_;
     std::optional<OwnedTrioViewportReceipt> owned_trio_front_receipt_,owned_trio_pending_receipt_;
     bool owned_trio_physical_mode_=false,owned_trio_physical_poisoned_=false;

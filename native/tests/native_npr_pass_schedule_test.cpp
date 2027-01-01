@@ -49,5 +49,23 @@ int main()
         }
         if(!Before(order,viewport_color,viewport_resolve)||!Before(order,viewport_color,comparison_ui))return 15;
     }
+    for(unsigned cap=0;cap<=256;++cap){
+        const auto order=BuildOwnedTrioSupersamplePassOrder(cap);
+        if(cap<native_view_limit){if(order.valid)return 16;continue;}
+        if(!order.valid||order.count!=native_view_limit)return 17;
+        std::array<bool,native_view_limit> seen{};
+        for(auto id:order.ids){if(id>=native_view_limit||seen[id])return 18;seen[id]=true;}
+        for(auto caster:owned_trio_cast_views)for(auto depth:owned_trio_viewport_depth)
+            if(!Before(order,caster,depth)||!Before(order,depth,viewport_color))return 19;
+        if(!Before(order,viewport_color,owned_trio_resolve)||!Before(order,owned_trio_resolve,viewport_resolve)||
+            !Before(order,owned_trio_resolve,comparison_ui))return 20;
+    }
+    const auto dimensions=OwnedTrioSupersampleRasterSize(768,432,4096,1);
+    if(!dimensions.valid||dimensions.width!=1536||dimensions.height!=864||
+        OwnedTrioSupersampleRasterSize(768,432,1535,1).valid||
+        OwnedTrioSupersampleRasterSize(768,432,4096,4).valid||
+        OwnedTrioSupersampleRasterSize(0,432,4096,1).valid||
+        OwnedTrioSupersampleRasterSize(32768,1,65536,1).valid||
+        OwnedTrioSupersampleRasterSize(1281,800,4096,1).valid)return 21;
     std::cout<<"Native pass order: distinct runtime raster/viewport slots, shadow/UI/owned stereo/depth dependencies and cap permutations passed.\n";
 }

@@ -48,16 +48,38 @@ struct Harness
     {
         const auto f=bgfx::frame();Need(f==frame+1U&&renderer.AcknowledgeOwnedTrioFrame(f,adopt),"one actual caller frame only");frame=f;
     }
-    Image Copy(bgfx::TextureHandle texture,bool adopt)
+    Image Copy(bgfx::TextureHandle texture,bool adopt,std::uint16_t width=W,std::uint16_t height=H)
     {
         constexpr bgfx::ViewId copy=fate::npr::viewport_resolve;
-        auto read=bgfx::createTexture2D(W,H,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+        auto read=bgfx::createTexture2D(width,height,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
         Need(bgfx::isValid(read)&&bgfx::isValid(texture),"actual owned physical readback");
         bgfx::blit(copy,{.handle=read},{.handle=texture});Advance(adopt);
-        Image out(W*H);const auto ready=bgfx::read({.handle=read},out.data());
+        Image out(std::size_t(width)*height);const auto ready=bgfx::read({.handle=read},out.data());
         Need(ready!=UINT32_MAX,"actual readback submitted");
         do{Advance(false);}while(!fate::npr::TrioReadbackFrameReached(frame,ready));
         bgfx::destroy(read);bgfx::resetView(copy);return out;
+    }
+    struct ResolvedPair{Image logical,raw;};
+    ResolvedPair CopyBoth(const SceneRenderer::OwnedTrioViewportReceipt& r,const SceneRenderer::OwnedTrioRasterWitness& raster,bool adopt)
+    {
+        // Same queued frame: copy both separate producers after view28, before
+        // actual renderer acknowledgement or any scratch reuse.
+        constexpr auto copy=fate::npr::viewport_resolve;
+        Need(r.frame==raster.frame&&r.technical_supersample_active&&r.raster_width==raster.width&&
+            r.raster_height==raster.height&&r.color.idx!=raster.color.idx,"same actual distinct logical and private raster frame");
+        const auto flags=BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK;
+        const auto logical=bgfx::createTexture2D(r.width,r.height,false,1,bgfx::TextureFormat::RGBA8,flags);
+        const auto raw=bgfx::createTexture2D(raster.width,raster.height,false,1,bgfx::TextureFormat::RGBA8,flags);
+        struct Cleanup{bgfx::TextureHandle a,b;~Cleanup(){if(bgfx::isValid(a))bgfx::destroy(a);if(bgfx::isValid(b))bgfx::destroy(b);}} cleanup{logical,raw};
+        Need(bgfx::isValid(logical)&&bgfx::isValid(raw)&&logical.idx!=raw.idx&&
+            bgfx::isValid(r.color)&&bgfx::isValid(raster.color),"actual distinct same-frame readback");
+        bgfx::blit(copy,{.handle=logical},{.handle=r.color});bgfx::blit(copy,{.handle=raw},{.handle=raster.color});
+        Advance(adopt);
+        Need(!renderer.InspectPendingOwnedTrioRaster(),"private raster witness not retained after actual ack");
+        ResolvedPair out{Image(std::size_t(r.width)*r.height),Image(std::size_t(raster.width)*raster.height)};
+        const auto l=bgfx::read({.handle=logical},out.logical.data()),h=bgfx::read({.handle=raw},out.raw.data());
+        do{Advance(false);}while(!fate::npr::TrioReadbackFrameReached(frame,l)||!fate::npr::TrioReadbackFrameReached(frame,h));
+        bgfx::resetView(copy);return out;
     }
 };
 struct Captured
@@ -153,7 +175,7 @@ struct CpuFixture
 
 Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::ActorPresentation* row=nullptr,
     const CameraPlacement& observation=camera,const NativeFidelityProfile* grade=nullptr,
-    std::string_view am={},std::string_view sm={},const SceneGeometry* diagnostic_geometry=nullptr)
+    std::string_view am={},std::string_view sm={},const SceneGeometry* diagnostic_geometry=nullptr,bool doubled=false)
 {
     SceneViewportTarget out;SceneRenderer renderer;
     Need(renderer.Initialize(diagnostic_geometry?*diagnostic_geometry:*scene->technical_owner->geometry,false),
@@ -168,7 +190,9 @@ Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::
     renderer.SetCamera(observation);
     if(grade){renderer.ApplyFidelity(*grade);Need(renderer.ApplyActorMood(*grade,am)&&renderer.ApplySceneMood(*grade,sm),"independent legacy grade");}
     else{renderer.SetAnimeProfile(&ramp);renderer.SetAnimeEnabled(true);renderer.SetOutlineEnabled(true);}
-    const auto color=renderer.SubmitViewport(out,W,H);
+    const auto color=renderer.SubmitViewport(out,W,H,doubled,nullptr,doubled);
+    const auto rw=static_cast<std::uint16_t>(doubled?W*2:W),rh=static_cast<std::uint16_t>(doubled?H*2:H);
+    if(doubled)Need(out.Width()==rw&&out.Height()==rh&&out.HasStencil()==bool(row),"legacy independent actual 2x raster (no fallback)");
     if(grade){
         const auto selected=std::ranges::find(grade->scene_moods,sm,&NativeSceneMood::id);
         const auto shadow=selected==grade->scene_moods.end()?grade->EffectiveSceneShadows():std::optional{selected->shadows};
@@ -178,10 +202,10 @@ Image Legacy(const Snapshot& scene,const AnimeRampProfile& ramp,const Physical::
             renderer.ActorShadowActive()==cast&&(!cast||renderer.ActorShadowBuildCount()>0),"independent legacy exact shadow activation without fallback");
     }
     constexpr bgfx::ViewId copy=fate::npr::viewport_resolve;
-    auto read=bgfx::createTexture2D(W,H,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
+    auto read=bgfx::createTexture2D(rw,rh,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);
     Need(bgfx::isValid(color)&&bgfx::isValid(read),"independent actual original scene image");
     bgfx::blit(copy,{.handle=read},{.handle=color});auto frame=bgfx::frame();
-    Image pixels(W*H);const auto ready=bgfx::read({.handle=read},pixels.data());
+    Image pixels(std::size_t(rw)*rh);const auto ready=bgfx::read({.handle=read},pixels.data());
     Need(ready!=UINT32_MAX,"independent readback submitted");
     do{frame=bgfx::frame();}while(!fate::npr::TrioReadbackFrameReached(frame,ready));
     bgfx::destroy(read);bgfx::resetView(copy);return pixels;
@@ -545,18 +569,20 @@ SceneGeometry SuppressSunsetBlockers(const NativeProject& source,const Snapshot&
 }
 std::array<unsigned,3> CheckCastFrame(const Snapshot& snapshot,const NativeFidelityProfile& p,const GradeFrame& actual,
     const NativeProject* sunset_visibility_source=nullptr,bool full_mood_original=false,
-    const CameraPlacement& observation=camera,bool direct_layout=false,bool known_partial_diagnostic=false)
+    const CameraPlacement& observation=camera,bool direct_layout=false,bool known_partial_diagnostic=false,bool doubled=false,std::vector<bool>* mixed_support=nullptr)
 {
+    const unsigned rw=doubled?W*2:W,rh=doubled?H*2:H;
+    Need(actual.pixels.size()==std::size_t(rw)*rh,"actual oracle dimensions");
     auto static_only=p;if(static_only.scene_shadows)static_only.scene_shadows->actor_cast=false;
     if(static_only.scene_shadow_override)static_only.scene_shadow_override->actor_cast=false;
     for(auto& m:static_only.scene_moods)m.shadows.actor_cast=false;
-    auto world=Legacy(snapshot,p.ramp,nullptr,observation,&static_only,actual.actor,actual.scene);
+    auto world=Legacy(snapshot,p.ramp,nullptr,observation,&static_only,actual.actor,actual.scene,nullptr,doubled);
     std::array<Image,3> solos,casts;
     std::array<std::vector<bool>,3> support;std::vector<bool> used(world.size());
     unsigned slot=0;
     for(const auto& row:snapshot->actors->actors){
-        solos[slot]=Legacy(snapshot,p.ramp,&row,observation,&static_only,actual.actor,actual.scene);
-        casts[slot]=Legacy(snapshot,p.ramp,&row,observation,&p,actual.actor,actual.scene);
+        solos[slot]=Legacy(snapshot,p.ramp,&row,observation,&static_only,actual.actor,actual.scene,nullptr,doubled);
+        casts[slot]=Legacy(snapshot,p.ramp,&row,observation,&p,actual.actor,actual.scene,nullptr,doubled);
         auto& m=support[slot];m.resize(world.size());unsigned n=0;
         for(std::size_t i=0;i<world.size();++i)if(solos[slot][i]!=world[i]){
             Need(!used[i],"independent actual actor supports disjoint");used[i]=m[i]=true;++n;}
@@ -669,12 +695,20 @@ std::array<unsigned,3> CheckCastFrame(const Snapshot& snapshot,const NativeFidel
         Need(candidate>=16&&already_shaded>=16,
             "actual same pose/camera/receiver beta positive after suppression; original static shade blocks incremental cast");
     }
+    if(mixed_support){
+        Need(doubled,"independent mixed subpixel support requires actual 2x raw oracle");mixed_support->assign(W*H,false);
+        for(unsigned y=0;y<H;++y)for(unsigned x=0;x<W;++x)for(const auto& m:support){
+            const auto index=std::size_t(y*2U)*rw+x*2U;
+            const unsigned count=unsigned(m[index])+unsigned(m[index+1])+unsigned(m[index+rw])+unsigned(m[index+rw+1]);
+            if(count>0&&count<4)(*mixed_support)[y*W+x]=true;
+        }
+    }
     for(unsigned i=0;i<3;++i){
         unsigned core=0,same=0;
-        for(unsigned y=1;y<H-1;++y)for(unsigned x=1;x<W-1;++x){
+        for(unsigned y=1;y<rh-1;++y)for(unsigned x=1;x<rw-1;++x){
             bool inner=true;for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx)
-                inner&=support[i][std::size_t(int(y)+dy)*W+std::size_t(int(x)+dx)];
-            if(!inner)continue;++core;same+=actual.pixels[y*W+x]==casts[i][y*W+x];
+                inner&=support[i][std::size_t(int(y)+dy)*rw+std::size_t(int(x)+dx)];
+            if(!inner)continue;++core;same+=actual.pixels[y*rw+x]==casts[i][y*rw+x];
         }
         Need(core>=16&&same>=core*99/100,"actual actor opaque core does not receive cast; edge blending separate");
     }
@@ -868,7 +902,223 @@ void VerifyMoodDirectLayout(const NativeProject& source,const NativeProject& bri
     else one(CastVisibilityLayout{2.F,1.4F,{}},1.4F,camera,"sunset-backlight");
     std::cout<<"Same original numeric mood, direct all-owner witness; unsigned technical only\n";
 }
-void VerifyCastMorphReject(const NativeProject& source,const NativeProject& bricks)
+void CheckLinearResolve(const Harness::ResolvedPair& pixels,unsigned w,unsigned h)
+{
+    Need(pixels.logical.size()==std::size_t(w)*h&&pixels.raw.size()==std::size_t(w)*h*4,"exact logical and 2x raw image sizes");
+    std::array<std::size_t,4> rounded{},bad{};unsigned max_error=0;std::size_t nonuniform=0;
+    const auto rw=w*2;
+    for(unsigned y=0;y<h;++y)for(unsigned x=0;x<w;++x){
+        const auto i=std::size_t(y*2)*rw+x*2;
+        const auto& a=pixels.raw[i];const auto& b=pixels.raw[i+1];const auto& c=pixels.raw[i+rw];const auto& d=pixels.raw[i+rw+1];
+        nonuniform+=a!=b||a!=c||a!=d;
+        for(unsigned channel=0;channel<4;++channel){
+            const unsigned sum=unsigned(a[channel])+b[channel]+c[channel]+d[channel];
+            const int expected=int((sum+2)/4);
+            const unsigned delta=std::abs(int(pixels.logical[y*w+x][channel])-expected);
+            max_error=std::max(max_error,delta);rounded[channel]+=delta!=0;bad[channel]+=delta>1;
+        }
+    }
+    std::cout<<"Strict2x CPU linear RGBA mean "<<w<<'x'<<h<<" nonuniform cells="<<nonuniform<<" max_error="<<max_error<<
+        " one-byte rounding="<<rounded[0]<<','<<rounded[1]<<','<<rounded[2]<<','<<rounded[3]<<
+        " bad="<<bad[0]<<','<<bad[1]<<','<<bad[2]<<','<<bad[3]<<'\n';
+    Need(nonuniform>=16&&std::ranges::all_of(bad,[](auto n){return n==0;}),"actual logical all-channel four distinct raw texels linear UNORM average");
+}
+void CheckResolveAttachments(const SceneRenderer::OwnedTrioViewportReceipt& r,const SceneRenderer::OwnedTrioRasterWitness& raw,
+    const std::optional<SceneRenderer::OwnedTrioViewportReceipt>& front)
+{
+    using Role=SceneRenderer::OwnedTrioAttachmentRole;
+    Need(r.technical_supersample_active&&r.raster_width==2*r.width&&r.raster_height==2*r.height&&
+        raw.width==r.raster_width&&raw.height==r.raster_height&&raw.frame==r.frame&&raw.count<=10,
+        "strict actual logical/raster receipt and bounded attachments");
+    std::array<bool,10> roles{};
+    std::vector<std::uint16_t> fbs,attachments;
+    for(unsigned i=0;i<raw.count;++i){
+        const auto& a=raw.attachments[i];const auto role=static_cast<unsigned>(a.role);
+        const bgfx::FrameBufferHandle fb{a.framebuffer};
+        Need(bgfx::isValid(fb),"actual framebuffer handle before attachment query");
+        const auto color=bgfx::getTexture(fb,0),depth=bgfx::getTexture(fb,1);
+        Need(role<roles.size()&&!roles[role]&&bgfx::isValid(fb)&&bgfx::isValid(color)&&bgfx::isValid(depth)&&
+            color.idx==a.color&&depth.idx==a.depth&&a.color!=a.depth&&a.samples==1&&a.color_format==bgfx::TextureFormat::RGBA8,
+            "actual unique role and queried framebuffer attachment handles");
+        roles[role]=true;
+        Need(std::ranges::find(fbs,a.framebuffer)==fbs.end()&&std::ranges::find(attachments,a.color)==attachments.end()&&
+            std::ranges::find(attachments,a.depth)==attachments.end(),"all actual color/depth attachments distinct");
+        fbs.push_back(a.framebuffer);attachments.push_back(a.color);attachments.push_back(a.depth);
+        const bool stencil=a.role==Role::Raster;
+        Need(stencil?(a.depth_format==bgfx::TextureFormat::D32FS8||a.depth_format==bgfx::TextureFormat::D24S8):
+            a.depth_format==bgfx::TextureFormat::D32F,"actual stencil attachment only on doubled raster");
+        if(a.role==Role::Front)Need(front&&a.color==front->color.idx&&a.width==front->width&&a.height==front->height,
+            "actual untouched prior logical front role");
+        else if(a.role==Role::LogicalScratch)Need(a.color==r.color.idx&&a.width==r.width&&a.height==r.height,"actual logical scratch role");
+        else if(a.role==Role::Raster)Need(a.color==raw.color.idx&&a.width==raw.width&&a.height==raw.height,"actual raster color role");
+        else if(a.role==Role::StaticShadow)Need(a.depth==r.technical_static_shadow_depth&&a.width==2048&&a.height==2048,"actual unchanged static map size");
+        else if(role>=static_cast<unsigned>(Role::Caster0)){
+            const unsigned slot=role-static_cast<unsigned>(Role::Caster0);
+            Need(slot<3&&a.depth==r.technical_actor_cast_depth[slot]&&a.width==512&&a.height==512,"actual independent unchanged caster map size");
+        }else Need(a.width==raw.width&&a.height==raw.height,"actual same-size 2x owner hard depth");
+    }
+    const auto has=[&](Role role){return roles[static_cast<unsigned>(role)];};
+    const unsigned hard=has(Role::Hard0)+has(Role::Hard1)+has(Role::Hard2);
+    Need(has(Role::Front)==bool(front)&&has(Role::LogicalScratch)&&has(Role::Raster)&&has(Role::StaticShadow)&&
+        has(Role::Caster0)&&has(Role::Caster1)&&has(Role::Caster2)&&(hard==0||hard==3)&&raw.count==6+unsigned(bool(front))+hard,
+        "complete actual active 2x target ownership including conditional three hard maps");
+    std::cout<<"Strict2x actual distinct framebuffer roles="<<raw.count<<" attachments="<<attachments.size()<<" hard maps="<<hard<<'\n';
+}
+void ExhaustResolveTransient(SceneRenderer& renderer,Harness& h,const Snapshot& scene,const std::string& mood,
+    const SceneRenderer::OwnedTrioViewportReceipt& front,const Image& accepted,std::string& error)
+{
+    using C=NativeOwnedGradeSelection;
+    bgfx::VertexLayout layout;layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
+        .add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float).end();
+    struct Handles{std::vector<bgfx::VertexBufferHandle> all;~Handles(){for(auto x:all)bgfx::destroy(x);}};
+    {
+        Handles occupied;const std::array<float,5> point{};
+        const auto cap=bgfx::getCaps()->limits.maxVertexBuffers;Need(cap>0&&cap<=8192,"bounded actual backend handles");
+        occupied.all.reserve(cap);
+        for(unsigned i=0;i<cap;++i){
+            const auto x=bgfx::createVertexBuffer(bgfx::copy(point.data(),sizeof(point)),layout);
+            if(!bgfx::isValid(x))break;occupied.all.push_back(x);
+        }
+        Need(!occupied.all.empty()&&occupied.all.size()<cap,"actual backend handle cap occupied");
+        std::uint32_t low=0,high=(1U<<30)/layout.getStride();
+        while(low<high){const auto mid=low+(high-low+1)/2;
+            if(bgfx::getAvailTransientVertexBuffer(mid,layout)==mid)low=mid;else high=mid-1;}
+        Need(low<=262144,"bounded actual remaining transient chunk");
+        if(low){bgfx::TransientVertexBuffer drain{};bgfx::allocTransientVertexBuffer(&drain,low,layout);}
+        Need(bgfx::getAvailTransientVertexBuffer(6,layout)<6,"actual no six resolve vertices");
+        Need(renderer.PublishOwnedTrioTechnicalGradedScene(scene,C::Base,mood,error),"actual prepared grade before real exhaustion");
+        Need(!renderer.SubmitOwnedTrioViewport(W,H,error)&&error.find("resolve transient budget")!=std::string::npos&&
+            !renderer.InspectPendingOwnedTrioRaster()&&renderer.CommittedOwnedTrioViewport()->revision==front.revision,
+            "strict actual resolve exhaustion refuses before draw and retains accepted front");
+        std::cout<<"Strict2x actual exhausted handles="<<occupied.all.size()<<" remaining="<<low<<'\n';
+        h.Advance(false);
+    }
+    for(unsigned i=0;i<4;++i)h.Advance(false);
+    Need(h.Copy(front.color,false)==accepted,"actual accepted front pixels unchanged after resolve exhaustion");
+}
+void VerifySupersampledMoodGroup(const NativeProject& source,const NativeProject& bricks,std::string_view group)
+{
+    using C=NativeOwnedGradeSelection;
+    auto profile=*source.SelectedFidelity();
+    Need(profile.runtime_supersample&&profile.viewport_samples==1&&profile.EffectiveSceneShadows()&&profile.EffectiveSceneShadows()->actor_cast,
+        "exact original full signed profile not admitted");
+    profile.id="technical-three-caster-2x";profile.label="Unsigned three caster 2x";
+    profile.signed_preset_sha256.clear();profile.signed_ramp_sha256.clear();
+    const bool sunset=group=="sunset",dramatic=group=="dramatic";Need(sunset||dramatic||group=="base","known 2x group");
+    const CastVisibilityLayout sunset_layout{2.F,1.4F,{}},dramatic_layout{-8.F,-1.4F,V{1.F,-.1F,-2.2F}};
+    const CameraPlacement dramatic_camera{{-3.F,14.F,-1.7F},{-2.5F,1.F,0.F},true};
+    const auto observation=dramatic?dramatic_camera:camera;
+    CpuFixture cpu(source,bricks,false,sunset?1.4F:-1.4F,sunset?&sunset_layout:dramatic?&dramatic_layout:nullptr);
+    const auto scene=cpu.Step(1);
+    Need(scene->technical_owner->geometry->positions==source.geometry.positions&&
+        scene->technical_owner->geometry->triangles==source.geometry.triangles&&
+        scene->technical_owner->geometry->no_scene_shadow==source.geometry.no_scene_shadow,"2x exact original unmodified complete scene");
+    std::vector<std::string> moods=sunset?std::vector<std::string>{"sunset-backlight"}:
+        dramatic?std::vector<std::string>{"extreme-dramatic"}:std::vector<std::string>{"","sunny-afternoon","oppressive-overcast"};
+    struct Case{GradeFrame raw;Image logical;};std::vector<Case> frames;
+    {
+        const auto initial=bgfx::frame();SceneRenderer renderer;Harness h{renderer,initial};std::string error;
+        auto one_sample=profile;one_sample.runtime_supersample=false;
+        auto msaa=profile;msaa.viewport_samples=4;
+        Need(!renderer.InitializeOwnedTrioTechnicalSupersampleViewport(scene,*source.SelectedFidelity(),initial,error)&&
+            !renderer.InitializeOwnedTrioTechnicalSupersampleViewport(scene,one_sample,initial,error)&&
+            !renderer.InitializeOwnedTrioTechnicalSupersampleViewport(scene,msaa,initial,error)&&
+            !renderer.InitializeOwnedTrioTechnicalActorCastViewport(scene,profile,initial,error),
+            "actual signed/full, 1x, MSAA and old 1x initializer refuses strict 2x");
+        Need(renderer.InitializeOwnedTrioTechnicalSupersampleViewport(scene,profile,initial,error),"actual explicit unsigned strict 2x owner renderer");
+        renderer.SetCamera(observation);
+        for(const auto& row:scene->actors->actors){
+            auto center=row.receipt.origin;center[1]+=.8F;
+            const auto uv=renderer.ProjectViewport(W,H,center),hi=renderer.ProjectViewport(W*2,H*2,center);
+            Need(uv&&hi&&*uv==*hi&&(*uv)[0]>=0.F&&(*uv)[0]<=1.F&&(*uv)[1]>=0.F&&(*uv)[1]<=1.F,
+                "actual unchanged logical/doubled camera projection inside both frusta");
+            std::cout<<"Strict2x camera "<<row.receipt.id<<" exact projected "<<(*uv)[0]<<','<<(*uv)[1]<<'\n';
+        }
+        struct CacheKey{V light{},root{};float yaw{};std::uint64_t pose{};bool operator==(const CacheKey&)const=default;};
+        std::array<std::optional<CacheKey>,3> cached;
+        std::array<std::optional<std::uint16_t>,3> caster_maps;
+        std::array<std::uint64_t,3> caster_builds{};
+        std::optional<V> static_key;std::optional<std::uint16_t> static_map;std::uint64_t static_builds=0;
+        const auto capture=[&](const std::string& mood,std::uint16_t w,std::uint16_t hgt,bool adopt){
+            const auto prior=renderer.CommittedOwnedTrioViewport();
+            Need(renderer.PublishOwnedTrioTechnicalGradedScene(scene,mood.empty()?C::Base:C::Paired,mood,error),"actual 2x same snapshot and numeric mood");
+            const auto resources=renderer.InspectOwnedTrioResources();
+            auto r=renderer.SubmitOwnedTrioViewport(w,hgt,error);
+            if(!r)std::cerr<<error<<'\n';
+            const auto raw=renderer.InspectPendingOwnedTrioRaster();
+            Need(resources&&r&&raw&&r->technical_scene==scene&&r->technical_grade&&r->technical_static_shadow_active&&r->technical_actor_cast_active&&
+                r->technical_grade->Source()->Profile().runtime_supersample,"actual explicit 2x resolve and all cast maps, no fallback");
+            const auto light=r->technical_grade->SceneGrade().key;
+            const bool rebuild_static=static_key!=light;static_builds+=rebuild_static;
+            if(!static_map)static_map=r->technical_static_shadow_depth;
+            Need(*static_map==r->technical_static_shadow_depth&&r->technical_static_shadow_rebuilt==rebuild_static&&
+                r->technical_static_shadow_build_count==static_builds,"strict 2x unchanged static cache identity and direction-only reuse");
+            if(rebuild_static){if(adopt)static_key=light;else static_key.reset();}
+            for(unsigned i=0;i<3;++i){
+                const auto* row=scene->actors->Find((*resources)[i].id);Need(row!=nullptr,"actual owned resource identity");
+                const CacheKey key{light,row->receipt.origin,row->receipt.yaw,(*resources)[i].pose_revision};
+                const bool rebuilt=cached[i]!=key;caster_builds[i]+=rebuilt;
+                if(!caster_maps[i])caster_maps[i]=r->technical_actor_cast_depth[i];
+                Need(*caster_maps[i]==r->technical_actor_cast_depth[i]&&r->technical_actor_cast_rebuilt[i]==rebuilt&&
+                    r->technical_actor_cast_build_count[i]==caster_builds[i],"strict 2x stable per-owner C cache; no raster-size key");
+                if(rebuilt){if(adopt)cached[i]=key;else cached[i].reset();}
+            }
+            CheckResolveAttachments(*r,*raw,prior);
+            auto plan=r->technical_grade;auto images=h.CopyBoth(*r,*raw,adopt);
+            CheckLinearResolve(images,w,hgt);
+            return Case{GradeFrame{std::move(images.raw),plan,plan->ActorGrade().mood,plan->SceneGrade().mood},std::move(images.logical)};
+        };
+        for(const auto& mood:moods)frames.push_back(capture(mood,W,H,true));
+        if(group=="base"){
+            const auto baseline=capture({},W,H,true);const auto old=renderer.CommittedOwnedTrioViewport();
+            Need(old&&baseline.logical==frames.front().logical&&baseline.raw.pixels==frames.front().raw.pixels,"actual strict 2x base restored");
+            Need(renderer.PublishOwnedTrioTechnicalGradedScene(scene,C::Base,{},error),"actual valid grade before oversized 2x");
+            const auto cap=bgfx::getCaps()->limits.maxTextureSize;
+            const auto too_wide=std::min<unsigned>(UINT16_MAX,cap/2U+1U);
+            Need(!renderer.SubmitOwnedTrioViewport(static_cast<std::uint16_t>(too_wide),1,error)&&
+                !renderer.InspectPendingOwnedTrioRaster()&&renderer.CommittedOwnedTrioViewport()->revision==old->revision,
+                "actual oversized strict 2x refused, old logical front untouched");
+            h.Advance(false);
+            ExhaustResolveTransient(renderer,h,scene,{},*old,baseline.logical,error);
+            const auto recovery=capture({},W,H,true);
+            Need(recovery.logical==baseline.logical&&recovery.raw.pixels==baseline.raw.pixels,"actual 2x exhaustion recovery exact");
+            const auto prior=renderer.CommittedOwnedTrioViewport();
+            const auto aborted=capture("sunny-afternoon",640,360,false);
+            Need(renderer.CommittedOwnedTrioViewport()->revision==prior->revision&&
+                renderer.CommittedOwnedTrioViewport()->width==W&&h.Copy(prior->color,false)==baseline.logical,
+                "actual aborted resized 2x leaves old full-size logical front exact");
+            const auto resized=capture("sunny-afternoon",640,360,true);
+            Need(resized.logical==aborted.logical&&resized.raw.pixels==aborted.raw.pixels&&renderer.CommittedOwnedTrioViewport()->width==640&&
+                renderer.CommittedOwnedTrioViewport()->height==360,"actual resized 2x commits only after ack");
+        }
+    }
+    // Independent true 1x same-cohort C comparison, no shared renderer or
+    // camera/material/source modification apart from explicit raster scale.
+    auto plain=profile;plain.runtime_supersample=false;
+    std::vector<Image> undoubled;
+    {
+        const auto initial=bgfx::frame();SceneRenderer renderer;Harness h{renderer,initial};std::string error;
+        Need(renderer.InitializeOwnedTrioTechnicalActorCastViewport(scene,plain,initial,error),"actual independent strict 1x scene");
+        renderer.SetCamera(observation);
+        for(const auto& mood:moods){
+            Need(renderer.PublishOwnedTrioTechnicalGradedScene(scene,mood.empty()?C::Base:C::Paired,mood,error),"actual independent 1x grade");
+            const auto r=renderer.SubmitOwnedTrioViewport(W,H,error);
+            Need(r&&!r->technical_supersample_active&&r->raster_width==W&&r->raster_height==H,"actual independent 1x receipt");
+            undoubled.push_back(h.Copy(r->color,true));
+        }
+    }
+    for(unsigned i=0;i<frames.size();++i){
+        std::vector<bool> mixed;
+        const auto positive=CheckCastFrame(scene,profile,frames[i].raw,nullptr,false,observation,true,false,true,&mixed);
+        Need(std::ranges::all_of(positive,[](unsigned n){return n>=16;}),"actual doubled raster three direct caster positives");
+        unsigned edges=0,changed=0;
+        for(std::size_t k=0;k<mixed.size();++k)if(mixed[k]){++edges;changed+=frames[i].logical[k]!=undoubled[i][k];}
+        std::cout<<"Strict2x actual mixed actor subpixel cells "<<moods[i]<<" "<<edges<<" changed relative 1x="<<changed<<'\n';
+        Need(edges>=16&&changed>=16,"actual mixed actor silhouette support produces positive AA difference vs true 1x");
+    }
+    std::cout<<"Strict unsigned 2x actual independent linear resolve only; no signed/full Fidelity or product admission\n";
+}
+void VerifyCastMorphReject(const NativeProject& source,const NativeProject& bricks,bool supersample=false)
 {
     // Explicit technical negative; clone actual source actor and author one
     // independent camera morph on a non-garment stream. No source/signing change.
@@ -883,9 +1133,11 @@ void VerifyCastMorphReject(const NativeProject& source,const NativeProject& bric
     primitive->camera_morphs.push_back({0,target,0.F,0.F,80.F,80.F,1.F,0.F,0.F});
     candidate.character=std::move(asset);
     CpuFixture cpu(candidate,bricks,false);auto snap=cpu.Step(1);
-    auto profile=*source.SelectedFidelity();profile.signed_preset_sha256.clear();profile.signed_ramp_sha256.clear();profile.runtime_supersample=false;
+    auto profile=*source.SelectedFidelity();profile.signed_preset_sha256.clear();profile.signed_ramp_sha256.clear();profile.runtime_supersample=supersample;
     auto initial=bgfx::frame();SceneRenderer renderer;std::string error;
-    Need(!renderer.InitializeOwnedTrioTechnicalActorCastViewport(snap,profile,initial,error)&&
+    const bool initialized=supersample?renderer.InitializeOwnedTrioTechnicalSupersampleViewport(snap,profile,initial,error):
+        renderer.InitializeOwnedTrioTechnicalActorCastViewport(snap,profile,initial,error);
+    Need(!initialized&&
         error.find("camera-dependent caster geometry")!=std::string::npos&&!renderer.CommittedOwnedTrioViewport(),
         "actual genuine coordinator snapshot with authored caster morph refused before submission");
 }
@@ -936,6 +1188,11 @@ int main(int argc,char** argv)
             VerifyCast(*source,*bricks,true,true);VerifyCastMorphReject(*source,*bricks);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--actor-cast-direct-sunset"){VerifyMoodDirectLayout(*source,*bricks,false);ok=true;}
         else if(argc==4&&std::string_view(argv[3])=="--actor-cast-direct-dramatic"){VerifyMoodDirectLayout(*source,*bricks,true);ok=true;}
+        else if(argc==4&&std::string_view(argv[3]).starts_with("--supersample-")){
+            const auto group=std::string_view(argv[3]).substr(14);
+            VerifySupersampledMoodGroup(*source,*bricks,group);
+            if(group=="base")VerifyCastMorphReject(*source,*bricks,true);
+            ok=true;}
         else{
         const auto open=Scenario(*source,*bricks,false),locked=Scenario(*source,*bricks,true);
         const auto& ramp=source->SelectedFidelity()->ramp;
