@@ -39,6 +39,8 @@ struct RoleObservation {
 };
 Visibility ClassifyRole(std::string_view mood,std::string_view role,
     const RoleObservation&,const MaskChecks* mask=nullptr);
+// Numerical/semantic shape check only, not verified-world authority.
+bool KnownB4DoorRows(const NativeDoorTriggerWorldTable&);
 
 struct Capture {
     NativeReviewedInspectionBinding::Prepared prepared;

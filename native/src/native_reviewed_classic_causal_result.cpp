@@ -74,13 +74,12 @@ bool SceneSound(const Scene& s){
     if(!s||!s->verified_owner||s->technical_owner||!s->interactive_basic_door||!s->actors||!s->world||
         s->verified_owner->ReviewedProjectSha256()!=project_sha||s->verified_owner->RenderAdmissionAllowed()||
         !s->tick||s->actors->tick!=s->tick||!s->actors->owners||s->actors->actors.size()!=roles.size()||
-        s->actors->owners->actors.size()!=roles.size()||s->world->doors.size()!=1||!s->world->triggers.empty()||
+        s->actors->owners->actors.size()!=roles.size()||s->world->doors.size()!=2||!s->world->triggers.empty()||
         s->world->recipe_sha256!=s->actors->owners->recipe_sha256||
         s->world->scene_runtime_sha256!=s->actors->owners->scene_runtime_sha256)return false;
     for(unsigned i=0;i<roles.size();++i)
         if(s->actors->actors[i].receipt.id!=roles[i]||s->actors->owners->actors[i].id!=roles[i])return false;
-    const auto& d=s->world->doors[0];
-    return d.id=="interactive-door"&&d.enabled&&d.has_collision&&d.has_trigger;
+    return KnownB4DoorRows(*s->world);
 }
 bool SameEpoch(const Scene& a,const Scene& b){
     return SceneSound(a)&&SceneSound(b)&&a->verified_owner==b->verified_owner&&
@@ -128,6 +127,23 @@ bool RangesSound(const Scene& scene,std::string_view mood){
     return first&&shop&&first->first_index==(dramatic?660U:14436U)&&first->end_index==(dramatic?14436U:26424U)&&
         shop->first_index==81522&&shop->end_index==86112;
 }
+}
+bool KnownB4DoorRows(const NativeDoorTriggerWorldTable& world){
+    if(world.doors.size()!=2||!world.triggers.empty())return false;
+    // The exact reviewed B4 fixture has two ordered basic Doors. The
+    // interactive target alone may move; the remote control is always closed,
+    // unlocked, and at its canonical signed hinge/pose in every observation.
+    constexpr std::array<std::string_view,2> ids{"interactive-door","remote-door"};
+    constexpr std::array<std::array<float,3>,2> hinges{{{1.9F,-.15F,1.2F},{4.5F,-.15F,2.4F}}};
+    for(unsigned i=0;i<ids.size();++i){
+        const auto& d=world.doors[i];
+        if(d.id!=ids[i]||d.recipe_index!=i||d.door_index!=i||d.hinge!=hinges[i]||
+            !d.enabled||!d.has_collision||!d.has_trigger||(d.locked&&d.open)||
+            (i==1&&(d.locked||d.open)))return false;
+        const auto pose=PoseFromDoorHinge(d.hinge,d.open);
+        if(d.center!=pose.center||d.yaw!=pose.yaw)return false;
+    }
+    return true;
 }
 Visibility ClassifyRole(std::string_view mood,std::string_view id,const RoleObservation& r,const MaskChecks* mask){
     const auto role=std::ranges::find(roles,id);

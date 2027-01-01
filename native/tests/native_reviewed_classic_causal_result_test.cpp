@@ -38,6 +38,20 @@ int main(){
         m.original_positive=m.original_marginal={0,5073,0};
         need(ClassifyRole("extreme-dramatic","alpha",zero,&m)==Visibility::ProvedStaticMasked);
         need(ClassifyRole("extreme-dramatic","primary",zero,&m)==Visibility::ProvedStaticMasked);
+        NativeDoorTriggerWorldTable world;
+        const auto row=[](std::size_t i,const char* id,std::array<float,3> hinge,bool locked,bool open){
+            const auto pose=PoseFromDoorHinge(hinge,open);
+            return NativeDoorTriggerWorldTable::Door{i,i,id,hinge,pose.center,pose.yaw,true,locked,open,true,true};
+        };
+        world.doors={row(0,"interactive-door",{1.9F,-.15F,1.2F},true,false),
+            row(1,"remote-door",{4.5F,-.15F,2.4F},false,false)};
+        need(KnownB4DoorRows(world));
+        auto bad_world=world;bad_world.doors.pop_back();need(!KnownB4DoorRows(bad_world));
+        bad_world=world;bad_world.doors[1].center[0]+=.1F;need(!KnownB4DoorRows(bad_world));
+        bad_world=world;bad_world.doors[1]=row(1,"remote-door",{4.5F,-.15F,2.4F},false,true);need(!KnownB4DoorRows(bad_world));
+        bad_world=world;bad_world.doors[1].locked=true;need(!KnownB4DoorRows(bad_world));
+        bad_world=world;bad_world.doors[1].door_index=0;need(!KnownB4DoorRows(bad_world));
+        world.doors[0]=row(0,"interactive-door",{1.9F,-.15F,1.2F},false,true);need(KnownB4DoorRows(world));
         std::string error;need(!Receipt::Evaluate(Observation{},error)&&!error.empty());
         std::cout<<"Exact Classic causal numeric classifier "<<n<<" checks; no actual GPU/owner acceptance\n";
     }catch(unsigned failure){std::cerr<<"classifier assertion "<<failure<<'\n';return 1;}
