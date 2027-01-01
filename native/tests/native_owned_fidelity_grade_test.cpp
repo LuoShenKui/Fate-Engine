@@ -20,7 +20,8 @@ void Verify(const NativeFidelityProfile& p){
         p.signed_ramp_sha256=="05e072195d2aa222169f11073986995c8dafb342871ec421b4dfd0e35f019489"&&p.outlines&&!p.eye&&!p.hair&&!p.face&&
         p.viewport_samples==1&&p.runtime_supersample&&p.actor_moods.size()==4&&p.scene_moods.size()==4&&
         p.actor_outline.shadow_pixels==2.8F&&p.actor_outline.lit_pixels==1.9F&&p.actor_outline.linear_ink==V{.025F,.016F,.046F}&&
-        !source->Technical1xNoShadowCompatible(),"exact original Classic profile, full rendering unsupported");
+        !source->Technical1xNoShadowCompatible()&&!source->ExactClassic2xValidationCompatible()&& &source->Profile()!=&p,
+        "exact original Classic bytes copied for numerical analysis, public Copy cannot issue verified profile authority");
     auto get=[&](C c,std::string_view id={},P::Ptr prior={}){auto r=P::Resolve(source,c,id,prior,error);Need(bool(r),"resolve exact source");return r;};
     auto base=get(C::Base);
     Need(base->ActorGrade().key==Unit({.46F,.35F,-.81F})&&base->ActorGrade().space==ActorKeySpace::Camera&&base->ActorGrade().exposure==V{1,1,1}&&
@@ -129,6 +130,8 @@ void Verify(const NativeFidelityProfile& p){
         else Need(invalid&&!invalid->Technical2xWorldAndActorShadowCompatible(),
             "reviewed world/actor 2x rejects signed/no positive base/1x even with dormant cast moods");}
 
+    Need(!d2source->ExactClassic2xValidationCompatible()&&!static2_source->ExactClassic2xValidationCompatible()&&
+        !reviewed_source->ExactClassic2xValidationCompatible(),"unsigned public Copy cannot become exact verified source");
     auto static_only=d;static_only.scene_shadows=NativeSceneShadowStyle{.66F,1.25F,{.52F,.66F,.85F},false};
     auto ss=S::Copy(static_only,error);
     Need(ss&&ss->Technical1xStaticShadowCompatible()&&!ss->Technical1xNoShadowCompatible()&&

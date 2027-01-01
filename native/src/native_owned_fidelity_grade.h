@@ -3,7 +3,8 @@
 #include <memory>
 #include <utility>
 
-// Immutable effective source copy, not verified product authority.
+// Immutable effective source copy or private verified-source alias.
+// Neither is general product/render admission.
 class NativeOwnedFidelityGradeSource
 {
 public:
@@ -17,10 +18,23 @@ public:
     bool Technical1xStaticShadowCompatible()const;
     bool Technical1xActorCastCompatible()const;
     bool Technical2xActorCastCompatible()const;
+    // Requires the private verified-owner alias, not a public Copy carrying
+    // identical signed strings.
+    bool ExactClassic2xValidationCompatible()const;
 private:
+    friend class NativeReviewedInspectionBinding;
+    static Ptr AliasVerifiedClassic(std::shared_ptr<const NativeFidelityProfile>,std::string&);
     NativeOwnedFidelityGradeSource(const NativeOwnedFidelityGradeSource&)=delete;
-    explicit NativeOwnedFidelityGradeSource(const NativeFidelityProfile& p):profile_(p){}
-    const NativeFidelityProfile profile_;
+    explicit NativeOwnedFidelityGradeSource(const NativeFidelityProfile& p)
+        :profile_storage_(std::make_shared<const NativeFidelityProfile>(p)),profile_(*profile_storage_),verified_alias_(false){}
+    explicit NativeOwnedFidelityGradeSource(std::shared_ptr<const NativeFidelityProfile> p)
+        :profile_storage_(std::move(p)),profile_(*profile_storage_),verified_alias_(true){}
+    // For exact validation this aliases the actual immutable owner profile;
+    // its control block retains that entire verified owner. Public Copy
+    // instead allocates its own immutable profile, with no verified authority.
+    const std::shared_ptr<const NativeFidelityProfile> profile_storage_;
+    const NativeFidelityProfile& profile_;
+    const bool verified_alias_;
 };
 enum class NativeOwnedGradeSelection { Base, ActorOnly, SceneOnly, Paired };
 class NativeOwnedFidelityGradePlan

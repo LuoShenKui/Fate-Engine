@@ -1223,7 +1223,18 @@ std::optional<SceneRenderer::OwnedTrioViewportReceipt> SceneRenderer::SubmitOwne
         owned_trio_static_shadow_mode_&&owned_trio_cast_mode_&&!owned_trio_reviewed_binding_->Omitted().static_shadows&&
         !owned_trio_reviewed_binding_->Omitted().actor_cast&&scene_shadow_style_==reviewed_effective_style&&
         owned_trio_reviewed_prepared_->Grade()->Source()->Technical2xWorldAndActorShadowCompatible();
-    const bool reviewed_supersample_scope=reviewed_no_shadows||reviewed_static_world||reviewed_world_actor;
+    // Exact source validation is distinct from every unsigned Copy. A
+    // privately minted verified binding+candidate carries original profile
+    // ownership; no optional decoder linkage or mutable caller grade here.
+    const bool reviewed_exact=reviewed_common&&owned_trio_reviewed_binding_->UsesExactSignedProfile()&&
+        owned_trio_reviewed_binding_->BoundPolicy()==ReviewedPolicy::InteractiveBasicDoorExactSelectedClassic2xValidation&&
+        owned_trio_static_shadow_mode_&&owned_trio_cast_mode_&&!owned_trio_reviewed_binding_->Omitted().static_shadows&&
+        !owned_trio_reviewed_binding_->Omitted().actor_cast&&scene_shadow_style_==reviewed_effective_style&&
+        scene_shadow_style_&&scene_shadow_style_->actor_cast&&
+        profile_==&owned_trio_reviewed_prepared_->Grade()->Source()->Profile().ramp&&
+        owned_trio_reviewed_prepared_->Grade()->Source()->ExactClassic2xValidationCompatible()&&
+        outline_enabled_&&!character_eye_detail_enabled_&&!character_hair_detail_enabled_&&!character_face_detail_enabled_;
+    const bool reviewed_supersample_scope=reviewed_no_shadows||reviewed_static_world||reviewed_world_actor||reviewed_exact;
     const bool technical_supersample_scope=owned_trio_technical_grade_prepared_&&
         owned_trio_technical_grade_prepared_->Source()->Technical2xActorCastCompatible();
     if(!dimensions.valid||(doubled&&((tagged?!tagged_scope:!(technical_supersample_scope||reviewed_supersample_scope))||

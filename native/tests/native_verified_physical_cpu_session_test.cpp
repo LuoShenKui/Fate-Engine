@@ -64,12 +64,14 @@ void CheckInspection(const Run& first,const Run& second,const Scene& reopened){
  using B=NativeReviewedInspectionBinding;using C=NativeOwnedGradeSelection;
  std::string error;
  Need(!B::Bind({},B::Policy::GradeOnly1xNoShadows,error)&&
-  !B::Bind(first.first,static_cast<B::Policy>(99),error),"explicit reviewed inspection policy required");
+  !B::Bind(first.first,static_cast<B::Policy>(99),error)&&
+  !B::Bind(first.first,B::Policy::InteractiveBasicDoorExactSelectedClassic2xValidation,error),
+  "explicit reviewed inspection policy and interactive exact source required");
  auto binding=B::Bind(first.first,B::Policy::GradeOnly1xNoShadows,error);
  if(!binding)throw std::runtime_error(error);
  const auto& original=first.first->verified_owner->SelectedFidelity();
  const auto& omitted=binding->Omitted();
- Need(!first.first->verified_owner->RenderAdmissionAllowed()&&omitted.selected_id==original.id&&
+ Need(!binding->UsesExactSignedProfile()&&!first.first->verified_owner->RenderAdmissionAllowed()&&omitted.selected_id==original.id&&
   omitted.preset_sha256==original.signed_preset_sha256&&omitted.ramp_sha256==original.signed_ramp_sha256&&
   omitted.runtime_supersample&&omitted.static_shadows&&omitted.actor_cast&&!omitted.msaa&&
   omitted.shadow_channels.size()==5&&omitted.actor_cast_channels.size()==5,"exact selected signed source and explicit original Classic omissions");

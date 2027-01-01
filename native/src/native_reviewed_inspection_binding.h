@@ -3,8 +3,8 @@
 #include "native_owned_fidelity_grade.h"
 #include "door_pose.h"
 
-// CPU-only independent verified source/actor epoch + unsigned diagnostic
-// grade preparation. No renderer queue, acknowledgement or product admission.
+// CPU-only independent verified source/actor epoch + reviewed grade
+// preparation. No renderer queue, acknowledgement or product admission.
 class NativeReviewedInspectionBinding final
 {
 public:
@@ -16,7 +16,10 @@ public:
         InteractiveBasicDoorGradeOnly2xStaticWorldShadows,
         // Exact signed-source numeric grade, unsigned internal plan only.
         // Legacy world receivers + every actor caster; no dynamic Door shadows.
-        InteractiveBasicDoorGradeOnly2xWorldAndActorShadows
+        InteractiveBasicDoorGradeOnly2xWorldAndActorShadows,
+        // Exact original immutable selected Classic profile. Explicit
+        // validation only; not general signed product admission or export.
+        InteractiveBasicDoorExactSelectedClassic2xValidation
     };
     struct Omission {
         std::string selected_id,preset_sha256,ramp_sha256;
@@ -46,6 +49,10 @@ public:
     static Ptr Bind(std::shared_ptr<const NativeCpuScenePresentation>,Policy,std::string&);
     const Omission& Omitted()const{return omitted_;}
     Policy BoundPolicy()const{return policy_;}
+    bool UsesExactSignedProfile()const{
+        return policy_==Policy::InteractiveBasicDoorExactSelectedClassic2xValidation&&
+            grade_->ExactClassic2xValidationCompatible();
+    }
     const std::shared_ptr<const NativeCpuScenePresentation>& Bound()const{return bound_;}
     // The trusted renderer must pass its actual last committed candidate,
     // not a draft. Pure preparation does not mutate state, GPU, CPU or grade.

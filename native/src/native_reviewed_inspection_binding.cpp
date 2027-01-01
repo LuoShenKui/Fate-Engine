@@ -14,7 +14,8 @@ std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(c
     const bool dynamic=policy==Policy::InteractiveBasicDoorGradeOnly1xNoShadows||
         policy==Policy::InteractiveBasicDoorGradeOnly2xNoShadows||
         policy==Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows||
-        policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
+        policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows||
+        policy==Policy::InteractiveBasicDoorExactSelectedClassic2xValidation;
     if((!dynamic&&policy!=Policy::GradeOnly1xNoShadows)||scene.interactive_basic_door!=dynamic||
         (!dynamic&&scene.player_door)||!scene.tick||!scene.verified_owner||scene.technical_owner||!scene.actors||!scene.world||
         scene.actors->tick!=scene.tick||!scene.actors->owners)return fail("Requires complete verified scene, not a technical or actor-only source.");
@@ -99,7 +100,8 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
     std::shared_ptr<const NativeCpuScenePresentation> scene,Policy policy,std::string& error)
 {
     try{
-        const bool actor_cast=policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
+        const bool exact=policy==Policy::InteractiveBasicDoorExactSelectedClassic2xValidation;
+        const bool actor_cast=exact||policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
         const bool static_world=actor_cast||policy==Policy::InteractiveBasicDoorGradeOnly2xStaticWorldShadows;
         const bool supersample=static_world||policy==Policy::InteractiveBasicDoorGradeOnly2xNoShadows;
         if((policy!=Policy::GradeOnly1xNoShadows&&policy!=Policy::InteractiveBasicDoorGradeOnly1xNoShadows&&!supersample)||!scene){
@@ -127,6 +129,19 @@ NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
         };
         if(const auto s=original.EffectiveSceneShadows())record("base",*s);
         for(const auto& m:original.scene_moods)record(m.id,m.shadows);
+        if(exact){
+            // Only this verified binding can call the private alias issuer.
+            // No signed relabelled Copy: the profile really lives inside the
+            // same verified byte-closure ownership control block.
+            auto source=NativeOwnedFidelityGradeSource::AliasVerifiedClassic(
+                std::shared_ptr<const NativeFidelityProfile>(scene->verified_owner,&original),error);
+            if(!source)return {};
+            if(&source->Profile()!=&original||omitted.runtime_supersample||omitted.msaa||
+                omitted.static_shadows||omitted.actor_cast||!omitted.shadow_channels.empty()||!omitted.actor_cast_channels.empty()){
+                error="Exact selected Classic profile cannot be omitted or relabelled.";return {};
+            }
+            error.clear();return Ptr(new NativeReviewedInspectionBinding(std::move(scene),std::move(source),std::move(omitted),policy));
+        }
         auto diagnostic=original;
         // Preserve effective actor key BEFORE removing scene shadow state;
         // otherwise the old fallback from IndependentActorKeyLight changes.
@@ -166,6 +181,10 @@ NativeReviewedInspectionBinding::Prepared NativeReviewedInspectionBinding::Prepa
             scene->actors->owners!=bound_->actors->owners||scene->actors->actor_snapshot_revision!=bound_->actors->actor_snapshot_revision||
             (prior&&prior->grade_->Source()!=grade_)){
             error="Foreign verified source or actor session epoch.";return {};
+        }
+        if(policy_==Policy::InteractiveBasicDoorExactSelectedClassic2xValidation&&
+            (!UsesExactSignedProfile()||&grade_->Profile()!=&scene->verified_owner->SelectedFidelity())){
+            error="Exact selected Classic source profile identity mismatch.";return {};
         }
         const auto& previous=prior?prior->scene_:bound_;
         if(scene->tick<previous->tick||(scene->tick==previous->tick&&scene!=previous)){

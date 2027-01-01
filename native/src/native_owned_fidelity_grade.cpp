@@ -66,6 +66,35 @@ NativeOwnedFidelityGradeSource::Ptr NativeOwnedFidelityGradeSource::Copy(const N
     if(!ValidProfile(p)){error="Invalid complete Fidelity grade profile.";return {};}
     error.clear();return Ptr(new NativeOwnedFidelityGradeSource(p));
 }
+NativeOwnedFidelityGradeSource::Ptr NativeOwnedFidelityGradeSource::AliasVerifiedClassic(
+    std::shared_ptr<const NativeFidelityProfile> profile,std::string& error)
+{
+    if(!profile||!ValidProfile(*profile)){error="Invalid exact verified Fidelity source.";return {};}
+    Ptr source(new NativeOwnedFidelityGradeSource(std::move(profile)));
+    if(!source->ExactClassic2xValidationCompatible()){
+        error="Exact selected Classic 2x validation profile unsupported.";return {};
+    }
+    error.clear();return source;
+}
+bool NativeOwnedFidelityGradeSource::ExactClassic2xValidationCompatible()const{
+    const auto effective=profile_.EffectiveSceneShadows();
+    constexpr std::array<std::string_view,4> moods{"sunny-afternoon","sunset-backlight","oppressive-overcast","extreme-dramatic"};
+    return verified_alias_&&profile_.id=="classic-cel"&&
+        profile_.signed_preset_sha256=="a0adb9316d4c21aba81da38e289e1cc88968531e5dbb396dc33aaf01cb63af44"&&
+        profile_.signed_ramp_sha256=="05e072195d2aa222169f11073986995c8dafb342871ec421b4dfd0e35f019489"&&
+        profile_.runtime_supersample&&profile_.viewport_samples==1&&profile_.outlines&&
+        !profile_.eye&&!profile_.hair&&!profile_.face&&
+        profile_.actor_outline.shadow_pixels==2.8F&&profile_.actor_outline.lit_pixels==1.9F&&
+        profile_.actor_outline.linear_ink==std::array<float,3>{.025F,.016F,.046F}&&
+        effective&&effective->strength>0.F&&effective->actor_cast&&
+        profile_.actor_moods.size()==moods.size()&&profile_.scene_moods.size()==moods.size()&&
+        std::ranges::all_of(moods,[&](std::string_view id){
+            return std::ranges::any_of(profile_.actor_moods,[&](const auto& m){return m.id==id;})&&
+                std::ranges::any_of(profile_.scene_moods,[&](const auto& m){
+                    return m.id==id&&m.shadows.strength>0.F&&m.shadows.actor_cast;
+                });
+        });
+}
 bool NativeOwnedFidelityGradeSource::Technical1xNoShadowCompatible()const{
     return profile_.signed_preset_sha256.empty()&&profile_.signed_ramp_sha256.empty()&&profile_.viewport_samples==1&&
       !profile_.runtime_supersample&&NoShadow(profile_.EffectiveSceneShadows())&&

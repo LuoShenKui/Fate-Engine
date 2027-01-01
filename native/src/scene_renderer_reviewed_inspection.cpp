@@ -11,7 +11,11 @@ bool SceneRenderer::InitializeOwnedTrioReviewedInspectionViewport(
     try{
         auto binding=NativeReviewedInspectionBinding::Bind(snapshot,policy,error);
         if(!binding)return false;
-        const bool actor_cast=policy==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
+        const bool exact=policy==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorExactSelectedClassic2xValidation;
+        if(exact&&!binding->UsesExactSignedProfile()){
+            error="Exact selected Classic binding authority unavailable.";return false;
+        }
+        const bool actor_cast=exact||policy==NativeReviewedInspectionBinding::Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows;
         if(actor_cast&&std::ranges::any_of(snapshot->actors->owners->actors,[](const auto& owner){
             return !owner.asset||std::ranges::any_of(owner.asset->primitives,[](const auto& primitive){
                 return !primitive.camera_morphs.empty();
