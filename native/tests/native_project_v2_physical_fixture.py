@@ -85,7 +85,7 @@ def stage_basic_door(repo,root,original,original_recipe,doc,project,interactive=
     dump(project,variant)
     return recipe,lock,raw_recipe,raw_lock,door,variant
 
-def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False,nearest_door=False,bounded_cpu=False,bounded_viewport=False,bounded_shadow_viewport=False,bounded_tagged_cpu=False,bounded_tagged_viewport=False):
+def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,interactive_viewport=False,player_window=False,player_headless=False,player_2x=False,player_static=False,player_cast=False,player_exact=False,player_mask=False,player_package=False,player_causal=False,package_causal=False,nearest_door=False,bounded_cpu=False,bounded_viewport=False,bounded_shadow_viewport=False,bounded_tagged_cpu=False,bounded_tagged_viewport=False,bounded_player=False):
     assert sha(source)==PIN,"expected exact private original signed physical source"
     stage_spec=importlib.util.spec_from_file_location("native_stage",repo/"native/stage_native_project.py")
     stage=importlib.util.module_from_spec(stage_spec);stage_spec.loader.exec_module(stage)
@@ -122,7 +122,7 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
             for i,start in (("beta",[-8,-.1,-1.4]),("alpha",[-4,-.1,1.4]))]
         doc["dependency_sha256"]={name.as_posix():digest for name,digest in collector.inputs.items() if name!=entry}
         project=root/"physical-v2.audit.json";dump(project,doc);reviewed=sha(project);baseline=inventory(root)
-        if bounded_cpu or bounded_viewport:
+        if bounded_cpu or bounded_viewport or bounded_player:
             # Same private original byte closure, explicit new profile and
             # separately reviewed exact descriptor for each actual count.
             # No in-memory Project mutation or fake actors.
@@ -132,6 +132,51 @@ def main(repo,exe,source,session_only=False,basic_door=False,interactive=False,i
             beta=next(e for e in doc["additional_actors"] if e["id"]=="beta")
             gamma={"id":"gamma","support_sole_material":"Fate_BaseBody_Neutral","character":character(False,[7,-.1,-1.4])}
             gamma["character"]["placement"]["goal_meters"]=[7,-.1,1.2]
+            if bounded_player:
+                env=os.environ.copy()
+                for key in ("DISPLAY","WAYLAND_DISPLAY","SDL_VIDEODRIVER"):env.pop(key,None)
+                cli="--smoke-reviewed-play-bounded-headless"
+                def checked(args,want=None):
+                    before=inventory(root)
+                    result=subprocess.run([str(exe),*args],capture_output=True,text=True,timeout=150,env=env)
+                    print(result.stdout,end="");print(result.stderr,end="",file=sys.stderr)
+                    assert inventory(root)==before,"actual bounded Player wrote private source"
+                    if want is not None:
+                        assert result.returncode!=0 and want in result.stdout+result.stderr,(result.returncode,result.stderr,want)
+                    else:assert result.returncode==0,(result.returncode,result.stderr)
+                    return result.stdout
+                dump(project,old_trio)
+                checked([cli,str(project),sha(project),"doorless"],"Verified bounded CPU owner requires")
+                for n,peers in ((1,[]),(2,[alpha]),(3,[beta,alpha]),(4,[gamma,beta,alpha])):
+                    bounded["additional_actors"]=peers;dump(project,bounded);review=sha(project)
+                    result=checked([cli,str(project),review,"doorless"])
+                    assert f"ReviewedBoundedPlayerActual count={n},directed_peer_pairs={n*(n-1)}," in result
+                    assert "production_admitted=false,render_admitted=false" in result and "ReviewedPlayerOffscreen moved_rgb_pixels=" in result
+                    roles={}
+                    for line in result.splitlines():
+                        if line.startswith("ReviewedBoundedPlayerActor id="):
+                            row=dict(x.split("=",1) for x in line.removeprefix("ReviewedBoundedPlayerActor ").split(","))
+                            roles[row["id"]]=row
+                    assert set(roles)=={"primary",*(p["id"] for p in peers)}
+                    for id,row in roles.items():
+                        assert float(row["travel"])>=(.14 if id=="primary" else .02) and int(row["cloth_steps"])>=2*int(row["exposure"])
+                checked([cli,str(project),"0"*64,"doorless"],"reviewed Project digest mismatch")
+                checked(["--smoke-reviewed-play-headless",str(project),review,"doorless"],"Verified physical scene owner requires")
+                checked(["--reviewed-play-bounded",str(project),review,"doorless"],"Bounded live window is not admitted")
+                checked([cli,str(project),review,"interactive-basic-door"],"requires PROJECT REVIEWED_SHA doorless")
+                # Existing normal Project route remains fail-closed for V2.
+                checked(["--check-project",str(project)],"Fate Project: unsupported version")
+                # Exact legal tagged physical source is still outside this
+                # ordinary no-shadow renderer route, before Vulkan init.
+                from bounded_tagged_fixture import stage_variants
+                source_paths,tagged=stage_variants(root,bounded["character"],("primary",),sha,dump)
+                trial=copy.deepcopy(bounded);trial["additional_actors"]=[]
+                for name in source_paths:del trial["dependency_sha256"][name]
+                binding,deps=tagged["primary"];trial["character"].update(binding);trial["dependency_sha256"].update(deps)
+                dump(project,trial)
+                checked([cli,str(project),sha(project),"doorless"],"Bounded 1x inspection rejects authored face layers")
+                assert inventory(source.parent)==original_inventory
+                return
             if bounded_tagged_cpu or bounded_tagged_viewport:
                 from bounded_tagged_fixture import stage_variants
                 source_paths,tagged=stage_variants(root,bounded["character"],("primary","alpha","beta","gamma"),sha,dump)
@@ -483,6 +528,7 @@ if __name__=="__main__":
     player_window=argv[-1:] in (["--player-window"],["--interactive-player-window"])
     interactive_viewport=argv[-1:]==["--interactive-door-viewport"]
     interactive=nearest_door or player_package or player_causal or player_mask or interactive_viewport or argv[-1:] in (["--interactive-door-session"],["--interactive-player-window"],["--interactive-player-headless"],["--interactive-player-headless-2x"],["--interactive-player-headless-2x-static"],["--interactive-player-headless-2x-cast"],["--interactive-player-exact-classic"])
-    session_only=bounded_viewport or bounded_cpu or interactive or basic_door or player_window or player_headless or argv[-1:]==["--session-only"]
+    bounded_player=argv[-1:]==["--bounded-player-headless"]
+    session_only=bounded_player or bounded_viewport or bounded_cpu or interactive or basic_door or player_window or player_headless or argv[-1:]==["--session-only"]
     if session_only:argv=argv[:-1]
-    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal,nearest_door=nearest_door,bounded_cpu=bounded_cpu,bounded_viewport=bounded_viewport,bounded_shadow_viewport=bounded_shadow_viewport,bounded_tagged_cpu=bounded_tagged_cpu,bounded_tagged_viewport=bounded_tagged_viewport)
+    main(*(Path(arg).resolve() for arg in argv),session_only=session_only,basic_door=basic_door,interactive=interactive,interactive_viewport=interactive_viewport,player_window=player_window,player_headless=player_headless,player_2x=player_2x,player_static=player_static,player_cast=player_cast,player_exact=player_exact,player_mask=player_mask,player_package=player_package,player_causal=player_causal,package_causal=package_causal,nearest_door=nearest_door,bounded_cpu=bounded_cpu,bounded_viewport=bounded_viewport,bounded_shadow_viewport=bounded_shadow_viewport,bounded_tagged_cpu=bounded_tagged_cpu,bounded_tagged_viewport=bounded_tagged_viewport,bounded_player=bounded_player)

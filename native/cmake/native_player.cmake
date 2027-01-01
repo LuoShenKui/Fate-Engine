@@ -49,6 +49,11 @@ if(FATE_NATIVE_BUILD_REVIEWED_PLAYER)
     target_compile_definitions(fate_native_player PRIVATE FATE_NATIVE_REVIEWED_PLAYER)
     target_link_libraries(fate_native_player PRIVATE fate_native_verified_physical_cpu_session fate_native_reviewed_inspection_binding)
     if(Python3_Interpreter_FOUND AND FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
+        add_test(NAME fate_native_vulkan_reviewed_player_bounded_headless
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_player>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --bounded-player-headless)
+        set_tests_properties(fate_native_vulkan_reviewed_player_bounded_headless PROPERTIES TIMEOUT 900 LABELS graphics RUN_SERIAL TRUE)
         add_test(NAME fate_native_vulkan_reviewed_package_exact_classic_causal
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_player>"

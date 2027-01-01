@@ -39,6 +39,14 @@ int Run(int argc, char** argv, Receipt* receipt)
         if(!receipt&&argc==4)return CheckReviewedPackage(argv[2],argv[3],mode=="--smoke-reviewed-package-exact-classic-causal");
         std::cerr<<"Reviewed package requires external MANIFEST_SHA PROJECT_SHA.\n";return EXIT_FAILURE;
     }
+    if(mode=="--reviewed-play-bounded"){
+        std::cerr<<"Bounded live window is not admitted; use explicit reviewed headless acceptance.\n";return EXIT_FAILURE;
+    }
+    if(mode=="--smoke-reviewed-play-bounded-headless"){
+        if(!receipt&&argc==5&&std::string_view(argv[4])=="doorless")
+            return RunReviewedBoundedNativePlayerHeadless(argv[2],argv[3]);
+        std::cerr<<"Bounded reviewed acceptance requires PROJECT REVIEWED_SHA doorless.\n";return EXIT_FAILURE;
+    }
     if(mode=="--reviewed-play"||mode=="--smoke-reviewed-play"||mode=="--smoke-reviewed-play-headless"||mode=="--smoke-reviewed-play-headless-2x"||mode=="--smoke-reviewed-play-headless-2x-static-world-shadow"||mode=="--smoke-reviewed-play-headless-2x-world-actor-shadows"||mode=="--smoke-reviewed-play-headless-exact-classic"||mode=="--smoke-reviewed-play-headless-exact-classic-mask-diagnostic"||mode=="--smoke-reviewed-play-headless-exact-classic-causal")
     {
         const bool mask_diagnostic=mode=="--smoke-reviewed-play-headless-exact-classic-mask-diagnostic";

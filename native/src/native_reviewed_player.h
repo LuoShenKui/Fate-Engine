@@ -6,3 +6,6 @@ int RunReviewedNativePlayer(const char*,std::string_view,bool,std::string_view,b
 class NativeReviewedPackageOrigin;
 // Only the privately issued exact closure token can enter this host route.
 int RunReviewedNativePlayerCausalPackage(const NativeReviewedPackageOrigin&);
+
+// Explicit existing Player host, reviewed bounded doorless/no-shadow 1x only.
+int RunReviewedBoundedNativePlayerHeadless(const char*,std::string_view);
