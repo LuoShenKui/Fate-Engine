@@ -242,6 +242,30 @@ def texture_free_glb(raw):
  g=GLB(raw)
  expect(not g.doc.get('images') and not g.doc.get('textures') and not g.doc.get('samplers'),'Unexpected GLB image/texture/sampler dependency')
  return True
+def verify_export_scene(doc,raw,rig_rows):
+ # Actual selected GLB must contain only the new named active scene and its
+ # exact one rig graph. Blender selection alone does not scope other scenes.
+ g=GLB(raw);d=g.doc
+ expect(len(d.get('scenes',[]))==1 and d.get('scene',0)==0 and d['scenes'][0].get('name')==SCENE_NAME,'Expected exactly one named active output GLB scene')
+ nodes=d['nodes'];names=[n.get('name')for n in nodes]
+ roles={doc['role_map'][k]['node']for k in ROLE_NAMES};bones={b['name']for b in rig_rows};rig=doc['rig_object'];expected=roles|bones|{rig}
+ expect(len(expected)==len(roles)+len(bones)+1 and len(names)==len(set(names)) and set(names)==expected,'Unexpected/duplicate active-scene GLB rig/role nodes')
+ lookup={n:i for i,n in enumerate(names)};ri=lookup[rig]
+ expect(d['scenes'][0].get('nodes')==[ri],'Actual GLB scene must have only the reviewed rig root')
+ parents={}
+ for i,n in enumerate(nodes):
+  for child in n.get('children',[]):
+   expect(type(child)is int and 0<=child<len(nodes) and child not in parents and child!=i,'Invalid/duplicate actual GLB node parent')
+   parents[child]=i
+ expect(set(parents)==set(range(len(nodes)))-{ri},'Actual GLB has disconnected/additional root graph')
+ for b in rig_rows:
+  expect(parents[lookup[b['name']]]==lookup[b['parent'] if b['parent'] else rig],'Actual GLB bone graph differs from explicit source hierarchy')
+ meshes=d.get('meshes',[]);skins=d.get('skins',[])
+ expect(len(meshes)==3 and len(skins)==1,'Current native skin split requires exactly three roles and one common skin palette')
+ expect(set(skins[0]['joints'])=={lookup[b]for b in bones}and len(skins[0]['joints'])==len(bones),'Actual common skin joint ownership differs')
+ expect({n.get('name')for n in nodes if 'mesh' in n}==roles and {n.get('name')for n in nodes if 'skin' in n}==roles,'Unexpected actual GLB mesh/skin owner')
+ expect({nodes[lookup[k]]['mesh']for k in roles}==set(range(3)) and all(nodes[lookup[k]]['skin']==0 and parents[lookup[k]]==ri and not nodes[lookup[k]].get('children')for k in roles),'Actual three role owners do not share one direct rig skin')
+ return {'scene':SCENE_NAME,'scene_count':1,'rig':rig,'rig_graph_node_count':len(nodes),'bone_count':len(bones),'skin_count':1,'role_nodes':sorted(roles),'source_scene_excluded':True}
 def rehash(blend,bs,mapping,ms,witness,ws):
  exact(read(blend,PIN_LIMIT),bs);exact(read(mapping,1024*1024),ms);exact(read(witness,JSON_LIMIT),ws)
 def create(args):
@@ -265,11 +289,13 @@ def create(args):
   bpy.ops.object.select_all(action='DESELECT')
   for o in [rig]+pieces:o.select_set(True)
   bpy.context.view_layer.objects.active=rig
-  glb=temp/'split.glb';bpy.ops.export_scene.gltf(filepath=str(glb),export_format='GLB',use_selection=True,export_animations=False,export_morph=True,export_morph_normal=False,export_morph_tangent=False,export_skins=True,export_yup=True)
-  raw=read(glb,128*1024*1024);texture_free_glb(raw);review=verify(doc,raw)
+  excluded_scene_names=sorted(sc.name for sc in bpy.data.scenes if sc!=scene)
+  expect(bpy.context.scene==scene and obj.name not in scene.objects and set(o.name for o in bpy.context.selected_objects)=={rig.name}|{o.name for o in pieces} and excluded_scene_names,'Expected exact selected active output with dormant source scene retained')
+  glb=temp/'split.glb';bpy.ops.export_scene.gltf(filepath=str(glb),export_format='GLB',use_selection=True,use_active_scene=True,export_animations=False,export_morph=True,export_morph_normal=False,export_morph_tangent=False,export_skins=True,export_yup=True)
+  raw=read(glb,128*1024*1024);texture_free_glb(raw);scene_review=verify_export_scene(doc,raw,rs);review=verify(doc,raw)
   expect(rig_state(rig)==rs and source_role_rows(scene,doc,ledger,rig,shape_meta),'Actual GLB export changed artist split state')
   rehash(blend,bs,mapping,ms,witness,ws)
-  receipt={'schema':1,'kind':'actual_unsigned_artist_connected_skin_split','source_blend_sha256':bs,'mapping_sha256':ms,'source_witness_sha256':ws,'split_blend_sha256':sha(read(lib,PIN_LIMIT)),'split_glb_sha256':sha(raw),'source_rig_state':rs,'source_rig_state_sha256':digest(rs),'source_material_states':materials,'source_material_states_sha256':digest(materials),'source_shape_metadata':shape_meta,'source_shape_metadata_sha256':digest(shape_meta),'semantic_corner_ledger':ledger,'semantic_corner_ledger_sha256':digest(ledger),'actual_split_verify':review,'library_inventory':inventory,'library_inventory_sha256':digest(inventory),'glb_texture_free':True,'native_rest_ibm_verified':False,'native_cook_verified':False,'signed_runtime':False,'visual_accepted':False}
+  receipt={'schema':1,'kind':'actual_unsigned_artist_connected_skin_split','source_blend_sha256':bs,'mapping_sha256':ms,'source_witness_sha256':ws,'split_blend_sha256':sha(read(lib,PIN_LIMIT)),'split_glb_sha256':sha(raw),'source_rig_state':rs,'source_rig_state_sha256':digest(rs),'source_material_states':materials,'source_material_states_sha256':digest(materials),'source_shape_metadata':shape_meta,'source_shape_metadata_sha256':digest(shape_meta),'semantic_corner_ledger':ledger,'semantic_corner_ledger_sha256':digest(ledger),'actual_split_verify':review,'actual_glb_scene_ownership':scene_review,'excluded_scene_count_at_export':len(excluded_scene_names),'library_inventory':inventory,'library_inventory_sha256':digest(inventory),'glb_texture_free':True,'native_rest_ibm_verified':False,'native_cook_verified':False,'signed_runtime':False,'visual_accepted':False}
   (temp/'receipt.json').write_text(json.dumps(receipt,sort_keys=True,indent=2,allow_nan=False)+'\n')
   expect(not out.exists() and not out.is_symlink(),'Output appeared during review')
   temp.rename(out);print('Actual unsigned artist semantic split:',review['source_vertex_count'],review['source_triangles'])
@@ -285,7 +311,7 @@ def cold(args):
  expect(digest(r['source_rig_state'])==r['source_rig_state_sha256'] and digest(r['source_material_states'])==r['source_material_states_sha256'] and digest(r['source_shape_metadata'])==r['source_shape_metadata_sha256'] and digest(r['library_inventory'])==r['library_inventory_sha256'] and r['glb_texture_free'] is True and digest(r['semantic_corner_ledger'])==r['semantic_corner_ledger_sha256'],'Existing ledger/rig/material receipt mismatch')
  with tempfile.TemporaryDirectory(prefix='.fate-connected-cold-',dir=out.parent)as t:
   current=recapture(blend,bs,mapping,ms,witness,ws,Path(t));obj,source_rig,m,rs=source_mesh(current)
-  expect(rs==r['source_rig_state'] and texture_free_glb(raw) and shape_metadata(m)==r['source_shape_metadata'] and expected_ledger(current,m)==r['semantic_corner_ledger'] and {k:material_state(bpy.data.materials[current['role_map'][k]['material']])for k in ROLE_NAMES}==r['source_material_states'] and verify(current,raw)==r['actual_split_verify'],'Cold source or actual GLB witness changed')
+  expect(rs==r['source_rig_state'] and texture_free_glb(raw) and shape_metadata(m)==r['source_shape_metadata'] and expected_ledger(current,m)==r['semantic_corner_ledger'] and {k:material_state(bpy.data.materials[current['role_map'][k]['material']])for k in ROLE_NAMES}==r['source_material_states'] and verify_export_scene(current,raw,rs)==r['actual_glb_scene_ownership'] and verify(current,raw)==r['actual_split_verify'],'Cold source or actual GLB witness changed')
   cold_preappend_inventory(lib,current,source_rig,r)
   # Use isolated fresh empty Blender file before appending only the output
   # scene. Never overwrite original or the existing output .blend.
