@@ -2054,6 +2054,10 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
     # or WorldKernel dependency. Future verified viewport may use this target.
     add_library(fate_native_reviewed_inspection_binding STATIC src/native_reviewed_inspection_binding.cpp)
     target_link_libraries(fate_native_reviewed_inspection_binding PUBLIC fate_native_project)
+    target_sources(fate_native_reviewed_inspection_binding PRIVATE src/native_reviewed_classic_causal_result.cpp)
+    add_executable(fate_native_reviewed_classic_causal_result_test tests/native_reviewed_classic_causal_result_test.cpp)
+    target_link_libraries(fate_native_reviewed_classic_causal_result_test PRIVATE fate_native_reviewed_inspection_binding)
+    add_test(NAME fate_native_reviewed_classic_causal_result COMMAND fate_native_reviewed_classic_causal_result_test)
     # Default renderer remains independent of optional reviewed source
     # decoding and the physical CPU session/Jolt/WorldKernel.
     target_sources(fate_native_scene_renderer PRIVATE src/scene_renderer_reviewed_inspection.cpp src/scene_renderer_reviewed_window.cpp)
