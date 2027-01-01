@@ -1,4 +1,5 @@
 #include "native_verified_physical_cpu_session.h"
+#include "native_reviewed_inspection_binding.h"
 #include <Jolt/Core/Factory.h>
 #include <cmath>
 #include <iostream>
@@ -45,6 +46,94 @@ struct Run {
  Scene first,last; Snapshot first_inputs,last_inputs;
  std::map<std::string,Row> initial,final;
 };
+// Independent numerical normalization and complete retained ramp fields.
+V Unit(V v){const float n=std::hypot(v[0],v[1],v[2]);for(auto& a:v)a/=n;return v;}
+std::optional<V> UnitKey(std::optional<V> v){if(v)*v=Unit(*v);return v;}
+std::optional<NativeFaceKey> UnitFace(std::optional<NativeFaceKey> v){if(v)v->direction=Unit(v->direction);return v;}
+bool SameRamp(const AnimeRamp& a,const AnimeRamp& b){
+ return a.colors==b.colors&&a.stops==b.stops&&a.count==b.count&&a.antialias==b.antialias;
+}
+bool SameRampProfile(const AnimeRampProfile& a,const AnimeRampProfile& b){
+ if(a.id!=b.id||!SameRamp(a.default_ramp,b.default_ramp)||a.overrides.size()!=b.overrides.size())return false;
+ for(std::size_t i=0;i<a.overrides.size();++i){const auto& x=a.overrides[i];const auto& y=b.overrides[i];
+  if(x.semantic!=y.semantic||x.region!=y.region||!SameRamp(x.ramp,y.ramp))return false;}
+ return true;
+}
+// Genuine snapshots only: no const_cast, mutated Project or fake owner.
+void CheckInspection(const Run& first,const Run& second,const Scene& reopened){
+ using B=NativeReviewedInspectionBinding;using C=NativeOwnedGradeSelection;
+ std::string error;
+ Need(!B::Bind({},B::Policy::GradeOnly1xNoShadows,error)&&
+  !B::Bind(first.first,static_cast<B::Policy>(99),error),"explicit reviewed inspection policy required");
+ auto binding=B::Bind(first.first,B::Policy::GradeOnly1xNoShadows,error);
+ if(!binding)throw std::runtime_error(error);
+ const auto& original=first.first->verified_owner->SelectedFidelity();
+ const auto& omitted=binding->Omitted();
+ Need(!first.first->verified_owner->RenderAdmissionAllowed()&&omitted.selected_id==original.id&&
+  omitted.preset_sha256==original.signed_preset_sha256&&omitted.ramp_sha256==original.signed_ramp_sha256&&
+  omitted.runtime_supersample&&omitted.static_shadows&&omitted.actor_cast&&!omitted.msaa&&
+  omitted.shadow_channels.size()==5&&omitted.actor_cast_channels.size()==5,"exact selected signed source and explicit original Classic omissions");
+ auto base=binding->Prepare(first.first,C::Base,{},nullptr,error);if(!base)throw std::runtime_error(error);
+ Need(base->Scene()==first.first&&base->Doors().size()==first.first->world->doors.size()&&
+  base->Grade()->Source()->Technical1xNoShadowCompatible()&&base->Grade()->Source()->Profile().signed_preset_sha256.empty()&&
+  base->Grade()->Source()->Profile().signed_ramp_sha256.empty()&&base->Grade()->ActorGrade().exposure==original.actor_exposure_linear,
+  "unsigned grade and actual scene kept separate");
+ const auto& diagnostic=base->Grade()->Source()->Profile();
+ const auto& ba=base->Grade()->ActorGrade();const auto& bs=base->Grade()->SceneGrade();
+ Need(original.actor_moods.size()==4&&original.scene_moods.size()==4&&
+  SameRampProfile(diagnostic.ramp,original.ramp)&&diagnostic.outlines==original.outlines&&
+  diagnostic.eye==original.eye&&diagnostic.hair==original.hair&&diagnostic.face==original.face&&
+  diagnostic.actor_outline.shadow_pixels==original.actor_outline.shadow_pixels&&
+  diagnostic.actor_outline.lit_pixels==original.actor_outline.lit_pixels&&
+  diagnostic.actor_outline.linear_ink==original.actor_outline.linear_ink&&
+  diagnostic.key_light==original.key_light&&diagnostic.scene_key_light_override==original.scene_key_light_override&&
+  diagnostic.actor_key_light==original.IndependentActorKeyLight()&&diagnostic.actor_key_space==original.actor_key_space&&
+  diagnostic.actor_shadow_tint_linear==original.actor_shadow_tint_linear&&diagnostic.face_key==original.face_key&&
+  diagnostic.actor_moods.size()==4&&diagnostic.scene_moods.size()==4,
+  "entire original ramp bands/stops/overrides, outline, material flags and source grade semantics preserved");
+ const auto expected_key=UnitKey(original.IndependentActorKeyLight());
+ Need(ba.key==expected_key&&ba.space==(expected_key?original.actor_key_space:ActorKeySpace::World)&&
+  ba.face==UnitFace(original.face_key)&&ba.shadow_tint==original.actor_shadow_tint_linear&&
+  bs.key==Unit(original.SceneKeyLight())&&bs.environment_tint==V{1,1,1}&&bs.sky_tint==V{1,1,1}&&!bs.shadows,
+  "base exact signed effective key, face tint, scene key/neutral env/sky and deliberate shadow omission");
+ for(std::size_t i=0;i<base->Doors().size();++i)
+  Need(base->Doors()[i].center==first.first->world->doors[i].center&&base->Doors()[i].yaw==first.first->world->doors[i].yaw,"actual basic Door transform same complete frame");
+ for(const auto& mood:original.actor_moods){
+  const auto sm=std::ranges::find(original.scene_moods,mood.id,&NativeSceneMood::id);
+  Need(sm!=original.scene_moods.end(),"actual signed paired scene mood");
+  auto paired=binding->Prepare(first.first,C::Paired,mood.id,base,error);
+  auto actor=binding->Prepare(first.first,C::ActorOnly,mood.id,base,error);
+  auto scene=binding->Prepare(first.first,C::SceneOnly,mood.id,base,error);
+  Need(paired&&actor&&scene&&paired->Scene()==base->Scene(),"actual reviewed independent grade candidates");
+  const auto& pa=paired->Grade()->ActorGrade();const auto& ps=paired->Grade()->SceneGrade();
+  auto expected_shadow=sm->shadows;expected_shadow.strength=0.F;expected_shadow.actor_cast=false;
+  Need(pa.mood==mood.id&&pa.key==std::optional{Unit(mood.key)}&&pa.space==mood.space&&
+   pa.exposure==mood.exposure_linear&&pa.shadow_tint==std::optional{mood.shadow_tint_linear}&&
+   pa.face==UnitFace(mood.face_key?mood.face_key:original.face_key)&&
+   ps.mood==mood.id&&ps.key==Unit(sm->key)&&ps.environment_tint==sm->environment_tint_linear&&
+   ps.sky_tint==sm->sky_tint_linear&&ps.shadows==expected_shadow&&
+   actor->Grade()->ActorGrade()==pa&&actor->Grade()->SceneGrade()==bs&&
+   scene->Grade()->ActorGrade()==ba&&scene->Grade()->SceneGrade()==ps,
+   "four actual reviewed key/face/exposure/tint/scene/env/sky exact independent grades, shadow omission only");
+  auto reset=binding->Prepare(first.first,C::Base,{},paired,error);
+  Need(reset&&reset->Grade()->ActorGrade()==ba&&reset->Grade()->SceneGrade()==bs,"base restores exact inspected grade");
+ }
+ auto latest=binding->Prepare(first.last,C::Base,{},base,error);
+ Need(latest&&latest->Scene()==first.last,"later actual complete signed source same actor epoch");
+ Need(!binding->Prepare(first.first,C::Base,{},latest,error),"stale actual frame refused");
+ Need(!binding->Prepare(reopened,C::Base,{},latest,error)&&reopened->verified_owner==first.first->verified_owner&&
+   reopened->actors->owners!=first.first->actors->owners,"same source owner reopened foreign actor epoch refused");
+ Need(!binding->Prepare(second.first,C::Base,{},latest,error)&&second.first->verified_owner!=first.first->verified_owner,
+   "fresh same SHA foreign source refused");
+ auto foreign=B::Bind(second.first,B::Policy::GradeOnly1xNoShadows,error);Need(bool(foreign),"separate exact source inspection bind");
+ auto foreign_plan=foreign->Prepare(second.first,C::Base,{},nullptr,error);Need(bool(foreign_plan),"genuine foreign grade source");
+ Need(!binding->Prepare(first.last,C::Base,{},foreign_plan,error)&&
+   !binding->Prepare(first.last,C::Paired,"unknown-mood",latest,error),"foreign prior or unknown grade refused");
+ Need(binding->Prepare(first.last,C::Base,{},latest,error)&&base->Scene()==first.first&&latest->Scene()==first.last&&
+   first.first->verified_owner->SelectedFidelity().signed_preset_sha256==omitted.preset_sha256&&
+   first.first->verified_owner->SelectedFidelity().runtime_supersample,"pure prepare failure does not alter prior or source");
+ std::cout<<"Reviewed inspection binding: exact source/actor epoch, actual static Door pose, unsigned grade explicit omissions; no GPU or full Fidelity admission\n";
+}
 void Retained(const Run& r){
  for(const auto* id:ids)Need(Same(Read(*r.first->actors->Find(id),*r.first_inputs->inputs.Find(id)),r.initial.at(id))&&
   Same(Read(*r.last->actors->Find(id),*r.last_inputs->inputs.Find(id)),r.final.at(id)),"retained actual complete rows unchanged");
@@ -167,6 +256,7 @@ int main(int argc,char** argv){
   Need(JPH::Factory::sInstance==nullptr&&first.last->actors->owners!=second.last->actors->owners&&
    first.last->verified_owner!=second.last->verified_owner&&*first.last->world==*second.last->world,"different source token and actor epoch, same world");
   for(const auto* id:ids)Need(Same(first.initial.at(id),second.initial.at(id))&&Same(first.final.at(id),second.final.at(id)),"fixed/split actual endpoint equality");
+  CheckInspection(first,second,again);
   const std::weak_ptr<const NativeVerifiedPhysicalScene> weak_a=a,weak_b=b;a.reset();b.reset();
   Need(weak_a.lock()==first.first->verified_owner&&weak_b.lock()==second.last->verified_owner,"frames retain exact owner after session/external handles released");
   Retained(first);Retained(second);

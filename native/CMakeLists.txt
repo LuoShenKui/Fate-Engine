@@ -2036,8 +2036,12 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
         src/physics_world.cpp src/world_kernel.cpp src/app_paths.cpp)
     target_link_libraries(fate_native_verified_physical_cpu_session PUBLIC fate_native_actor_cpu_scheduler
         PRIVATE fate_native_project fate_native_navigation fate_native_character_motion fate_native_garment_contacts Jolt bimg_decode bimg bx SDL3::SDL3 picosha2)
+    # Optional pure source/epoch/diagnostic grade binding, no renderer, Jolt
+    # or WorldKernel dependency. Future verified viewport may use this target.
+    add_library(fate_native_reviewed_inspection_binding STATIC src/native_reviewed_inspection_binding.cpp)
+    target_link_libraries(fate_native_reviewed_inspection_binding PUBLIC fate_native_project)
     add_executable(fate_native_verified_physical_cpu_session_test tests/native_verified_physical_cpu_session_test.cpp)
-    target_link_libraries(fate_native_verified_physical_cpu_session_test PRIVATE fate_native_verified_physical_cpu_session)
+    target_link_libraries(fate_native_verified_physical_cpu_session_test PRIVATE fate_native_verified_physical_cpu_session fate_native_reviewed_inspection_binding)
     add_dependencies(fate_native_verified_physical_cpu_session_test fate_world_kernel_build)
     if(Python3_Interpreter_FOUND AND FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT)
         add_test(NAME fate_native_project_v2_physical_cpu_session

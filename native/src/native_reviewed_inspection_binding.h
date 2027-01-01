@@ -1,0 +1,53 @@
+#pragma once
+#include "native_cpu_scene_presentation.h"
+#include "native_owned_fidelity_grade.h"
+#include "door_pose.h"
+
+// CPU-only independent verified source/actor epoch + unsigned diagnostic
+// grade preparation. No renderer queue, acknowledgement or product admission.
+class NativeReviewedInspectionBinding final
+{
+public:
+    enum class Policy { GradeOnly1xNoShadows };
+    struct Omission {
+        std::string selected_id,preset_sha256,ramp_sha256;
+        bool runtime_supersample{},msaa{},static_shadows{},actor_cast{};
+        // Include effective base and every exact authored scene mood with
+        // a nonzero shadow request. Not an executed feature receipt.
+        std::vector<std::string> shadow_channels,actor_cast_channels;
+    };
+    class Candidate final
+    {
+    public:
+        const std::shared_ptr<const NativeCpuScenePresentation>& Scene()const{return scene_;}
+        const NativeOwnedFidelityGradePlan::Ptr& Grade()const{return grade_;}
+        const std::vector<DoorPose>& Doors()const{return doors_;}
+    private:
+        friend class NativeReviewedInspectionBinding;
+        Candidate(const Candidate&)=delete;
+        Candidate& operator=(const Candidate&)=delete;
+        Candidate(std::shared_ptr<const NativeCpuScenePresentation> s,NativeOwnedFidelityGradePlan::Ptr g,std::vector<DoorPose> d)
+            :scene_(std::move(s)),grade_(std::move(g)),doors_(std::move(d)){}
+        const std::shared_ptr<const NativeCpuScenePresentation> scene_;
+        const NativeOwnedFidelityGradePlan::Ptr grade_;
+        const std::vector<DoorPose> doors_;
+    };
+    using Ptr=std::shared_ptr<const NativeReviewedInspectionBinding>;
+    using Prepared=std::shared_ptr<const Candidate>;
+    static Ptr Bind(std::shared_ptr<const NativeCpuScenePresentation>,Policy,std::string&);
+    const Omission& Omitted()const{return omitted_;}
+    const std::shared_ptr<const NativeCpuScenePresentation>& Bound()const{return bound_;}
+    // The trusted renderer must pass its actual last committed candidate,
+    // not a draft. Pure preparation does not mutate state, GPU, CPU or grade.
+    Prepared Prepare(std::shared_ptr<const NativeCpuScenePresentation>,NativeOwnedGradeSelection,
+        std::string_view,Prepared prior,std::string&)const;
+private:
+    NativeReviewedInspectionBinding(const NativeReviewedInspectionBinding&)=delete;
+    NativeReviewedInspectionBinding& operator=(const NativeReviewedInspectionBinding&)=delete;
+    NativeReviewedInspectionBinding(std::shared_ptr<const NativeCpuScenePresentation> s,NativeOwnedFidelityGradeSource::Ptr g,Omission o)
+        :bound_(std::move(s)),grade_(std::move(g)),omitted_(std::move(o)){}
+    static std::optional<std::vector<DoorPose>> Validate(const NativeCpuScenePresentation&,std::string&);
+    const std::shared_ptr<const NativeCpuScenePresentation> bound_;
+    const NativeOwnedFidelityGradeSource::Ptr grade_;
+    const Omission omitted_;
+};

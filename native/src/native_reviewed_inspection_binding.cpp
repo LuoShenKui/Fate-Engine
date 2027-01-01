@@ -1,0 +1,109 @@
+#include "native_reviewed_inspection_binding.h"
+#include "native_verified_physical_scene.h"
+#include "native_project.h"
+#include <algorithm>
+#include <cmath>
+
+namespace {
+bool Bounded(const auto& v){return std::ranges::all_of(v,[](float x){return std::isfinite(x)&&std::abs(x)<=128.F;});}
+bool Digest(std::string_view s){return s.size()==64&&std::ranges::all_of(s,[](char c){return(c>='0'&&c<='9')||(c>='a'&&c<='f');});}
+}
+std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(const NativeCpuScenePresentation& scene,std::string& error)
+{
+    const auto fail=[&](std::string why)->std::optional<std::vector<DoorPose>>{error=std::move(why);return {};};
+    if(!scene.tick||!scene.verified_owner||scene.technical_owner||!scene.actors||!scene.world||
+        scene.actors->tick!=scene.tick||!scene.actors->owners)return fail("Requires complete verified scene, not a technical or actor-only source.");
+    const auto& source=*scene.verified_owner;
+    const auto& p=*source.project_;const auto& a=*scene.actors;const auto& seal=*a.owners;const auto& w=*scene.world;
+    if(!Digest(source.ReviewedProjectSha256())||p.additional_actors.size()!=2||!p.character_binds_player||
+        !p.SelectedFidelity()||seal.actors.size()!=3||a.actors.size()!=3||seal.scene_runtime_sha256!=p.scene_runtime_sha256||
+        seal.recipe_sha256!=p.recipe_sha256||w.scene_runtime_sha256!=p.scene_runtime_sha256||w.recipe_sha256!=p.recipe_sha256||
+        w.recipe_id!=p.recipe_id||w.rust_version!=1||!w.triggers.empty()||w.doors.size()!=p.bricks.size()||w.doors.size()>64)
+        return fail("Verified source/actor/world closure mismatch.");
+    std::string_view previous;
+    for(std::size_t i=0;i<seal.actors.size();++i){
+        const auto& owner=seal.actors[i];const auto& row=a.actors[i];
+        if(owner.id.empty()||(i&&owner.id<=previous)||row.receipt.id!=owner.id)return fail("Invalid actual stable owner order.");
+        previous=owner.id;
+        const NativeActorBinding* b=nullptr;
+        if(owner.id=="primary")b=&p;
+        else for(const auto& peer:p.additional_actors)if(peer.id==owner.id){b=&peer.binding;break;}
+        if(!b||!b->character||!b->character_locomotion||owner.asset!=b->character||owner.locomotion!=b->character_locomotion||
+            owner.runtime_sha256!=b->character_runtime_sha256||owner.material_sha256!=b->character_material_sha256||
+            owner.identity_sha256!=b->character_identity_sha256||owner.garment_contact!=0||
+            b->character->garment_contacts.size()!=1||owner.garment_stream!=b->character->garment_contacts[0].stream||
+            owner.garment_stream>=b->character->vertex_streams.size()||
+            owner.garment_vertex_count!=b->character->vertex_streams[owner.garment_stream].size()||
+            !row.raw_cloth||row.raw_cloth->size()!=owner.garment_vertex_count||!row.cloth_driver_pose||
+            row.cloth_driver_pose->size()!=b->character->bind_world.size()||row.pose.size()!=b->character->bind_world.size()||
+            !row.face||!row.exposure_tick||row.exposure_tick>scene.tick||row.live_cloth_steps!=scene.tick*2||
+            row.cloth_steps_at_exposure!=row.exposure_tick*2)
+            return fail("Verified actual actor asset/locomotion/cloth ownership mismatch.");
+    }
+    std::vector<DoorPose> poses;poses.reserve(w.doors.size());
+    for(std::size_t i=0;i<w.doors.size();++i){
+        const auto& d=w.doors[i];const auto& brick=p.bricks[i];
+        if(brick.id!="fate.door.basic"||brick.version!="0.1.1"||!brick.locked||brick.trigger_zone||brick.door_audio||
+            d.recipe_index!=i||d.door_index!=i||d.id!=brick.door_instance_id||d.hinge!=brick.position||
+            !d.enabled||d.locked!=*brick.locked||d.open||!d.has_collision||!d.has_trigger||!Bounded(d.hinge)||!Bounded(d.center)||!std::isfinite(d.yaw))
+            return fail("Verified basic Door authored layout or closed-state mismatch.");
+        const auto pose=PoseFromDoorHinge(d.hinge,false);
+        if(pose.center!=d.center||pose.yaw!=d.yaw)return fail("Verified Door actual collider pose mismatch.");
+        poses.push_back(pose);
+    }
+    error.clear();return poses;
+}
+NativeReviewedInspectionBinding::Ptr NativeReviewedInspectionBinding::Bind(
+    std::shared_ptr<const NativeCpuScenePresentation> scene,Policy policy,std::string& error)
+{
+    try{
+        if(policy!=Policy::GradeOnly1xNoShadows||!scene){error="Explicit reviewed inspection policy and scene required.";return {};}
+        if(!Validate(*scene,error))return {};
+        const auto& original=scene->verified_owner->SelectedFidelity();
+        if(!Digest(original.signed_preset_sha256)||!Digest(original.signed_ramp_sha256)){
+            error="Verified selected Fidelity identity absent.";return {};
+        }
+        Omission omitted;omitted.selected_id=original.id;omitted.preset_sha256=original.signed_preset_sha256;omitted.ramp_sha256=original.signed_ramp_sha256;
+        omitted.runtime_supersample=original.runtime_supersample;omitted.msaa=original.viewport_samples!=1;
+        const auto record=[&](std::string id,const NativeSceneShadowStyle& s){
+            if(s.strength>0.F){omitted.static_shadows=true;omitted.shadow_channels.push_back(id);}
+            if(s.actor_cast){omitted.actor_cast=true;omitted.actor_cast_channels.push_back(std::move(id));}
+        };
+        if(const auto s=original.EffectiveSceneShadows())record("base",*s);
+        for(const auto& m:original.scene_moods)record(m.id,m.shadows);
+        auto diagnostic=original;
+        // Preserve effective actor key BEFORE removing scene shadow state;
+        // otherwise the old fallback from IndependentActorKeyLight changes.
+        diagnostic.actor_key_light=original.IndependentActorKeyLight();
+        diagnostic.id="reviewed-inspection-grade-only";diagnostic.label="Unsigned reviewed-source inspection";
+        diagnostic.signed_preset_sha256.clear();diagnostic.signed_ramp_sha256.clear();
+        diagnostic.viewport_samples=1;diagnostic.runtime_supersample=false;
+        diagnostic.scene_shadows.reset();diagnostic.scene_shadow_override.reset();
+        for(auto& mood:diagnostic.scene_moods){mood.shadows.strength=0.F;mood.shadows.actor_cast=false;}
+        auto grade=NativeOwnedFidelityGradeSource::Copy(diagnostic,error);
+        if(!grade||!grade->Technical1xNoShadowCompatible()){error="Unsupported unsigned inspection grade.";return {};}
+        error.clear();return Ptr(new NativeReviewedInspectionBinding(std::move(scene),std::move(grade),std::move(omitted)));
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+NativeReviewedInspectionBinding::Prepared NativeReviewedInspectionBinding::Prepare(
+    std::shared_ptr<const NativeCpuScenePresentation> scene,NativeOwnedGradeSelection channel,
+    std::string_view mood,Prepared prior,std::string& error)const
+{
+    try{
+        if(!scene||scene->verified_owner!=bound_->verified_owner||!scene->actors||
+            scene->actors->owners!=bound_->actors->owners||scene->actors->actor_snapshot_revision!=bound_->actors->actor_snapshot_revision||
+            (prior&&prior->grade_->Source()!=grade_)){
+            error="Foreign verified source or actor session epoch.";return {};
+        }
+        const auto& previous=prior?prior->scene_:bound_;
+        if(scene->tick<previous->tick||(scene->tick==previous->tick&&scene!=previous)){
+            error="Stale or inconsistent verified scene tick.";return {};
+        }
+        auto doors=Validate(*scene,error);
+        if(!doors)return {};
+        if(*scene->world!=*bound_->world){error="Verified basic Door world changed from bound static state.";return {};}
+        auto plan=NativeOwnedFidelityGradePlan::Resolve(grade_,channel,mood,prior?prior->grade_:nullptr,error);
+        if(!plan)return {};
+        error.clear();return Prepared(new Candidate(std::move(scene),std::move(plan),std::move(*doors)));
+    }catch(const std::exception& e){error=e.what();return {};}
+}

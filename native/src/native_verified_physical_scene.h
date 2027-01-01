@@ -31,6 +31,7 @@ public:
     bool SelectedFidelityRequestsShadows() const;
 private:
     friend class NativeVerifiedPhysicalCpuSession;
+    friend class NativeReviewedInspectionBinding;
     friend class NativeActorCpuScheduler;
     friend std::shared_ptr<const NativeVerifiedPhysicalScene> OpenReviewedPhysicalSceneV2(
         const char*,std::string_view,std::string&);
