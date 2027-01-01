@@ -44,6 +44,14 @@ public:
   auto pixels=h.Copy(p->color,q.width,q.height,adopt);return {std::move(pixels),q,std::move(scene),b->geometry,b->grade,c};
  }
  static Image Front(Harness& h){const auto& p=h.r.owned_bounded_front_;Need(p.has_value(),"actual accepted local internal front");return h.Copy(p->color,p->width,p->height,false);}
+ static auto Present(Harness& h,const SceneRenderer::LocalDraftWindowTicketPtr& ticket,SceneViewportTarget& target,std::string& error){
+  return h.r.QueueOwnedLocalDraftWindowImpl(ticket,target.Width(),target.Height(),&target,error);
+ }
+ static bool Presented(Harness& h,const SceneRenderer::LocalDraftWindowTicketPtr& ticket,std::uint32_t frame){
+  const auto& ack=h.r.owned_local_draft_window_ack_;
+  return ack&&ack->ticket==ticket&&ack->present_frame==frame&&!ack->window&&ack->RequiresExternalReview()&&
+      !h.r.LastAcknowledgedOwnedLocalDraftWindow()&&!h.r.LastAcknowledgedOwnedBoundedWindow()&&!h.r.LastAcknowledgedOwnedTrioWindow();
+ }
  static auto Resources(const SceneRenderer& r){return r.InspectOwnedBoundedResourcesImpl();}
  static bool OldAuthoritiesRefuse(const SceneRenderer& r,std::string& error){
   return !NativeReviewedInspectionBinding::Bind(r.owned_local_draft_binding_->bound,NativeReviewedInspectionBinding::Policy::BoundedCpuGradeOnly1xNoShadows,error);
@@ -97,11 +105,16 @@ void Test(const char* path,unsigned count,bool stale){
   std::cout<<"LocalDraftPreviewStaleRefused\n";return;
  }
  LocalCapture base,held,moved,resized;
+ SceneRenderer::LocalDraftWindowTicketPtr prior_renderer_ticket;
  {
+  SceneViewportTarget presentation; // outlives real queued frame drain
   SceneRenderer r;const auto f=bgfx::frame();Need(r.InitializeOwnedLocalDraftViewport(*preview,f,error),error);Harness h{r,f};
   Need(!r.CommittedOwnedLocalDraftViewport()&&!r.CommittedOwnedBoundedViewport()&&!r.InspectOwnedBoundedResources()&&
        !r.EnableOwnedBoundedReviewedWindowPresentation(error)&&!r.EnableOwnedTrioReviewedWindowPresentation(error)&&
        NativeLocalDraftViewportEvidence::OldAuthoritiesRefuse(r,error),"actual local no reviewed/OS authority");
+  Need(r.EnableOwnedLocalDraftWindowPresentation(error)&&!r.EnableOwnedLocalDraftWindowPresentation(error)&&
+       !r.CommittedOwnedLocalDraftWindowTicket()&&!r.LastAcknowledgedOwnedLocalDraftWindow()&&
+       !r.SubmitOwnedLocalDraftCommittedWindow({},W,H,error),"actual local presenter fresh/no ticket");
   const auto resources=NativeLocalDraftViewportEvidence::Resources(r);Need(resources&&resources->size()==count,"actual resident role count");
   for(unsigned i=0;i<count;++i){Need((*resources)[i].owner_slot==i+1&&!(*resources)[i].streams.empty()&&!(*resources)[i].indices.empty(),"actual resident owner");
    for(unsigned j=0;j<i;++j){for(auto x:(*resources)[i].streams)Need(std::ranges::find((*resources)[j].streams,x)==(*resources)[j].streams.end(),"actual distinct streams");
@@ -115,14 +128,45 @@ void Test(const char* path,unsigned count,bool stale){
         std::ranges::all_of(q->directed_peer_pairs,[](auto n){return n==0;}),"actual local evidence and explicit omissions");
    for(const auto& a:q->actors)Need(a.pose_revision>0&&a.final_garment_vertices>0&&a.exposure_tick>0&&a.signed_pairs==0&&a.full_body_pairs==0,"actual final per-owner garment");
    const auto before=r.CommittedOwnedLocalDraftViewport();
+   const auto before_ticket=r.CommittedOwnedLocalDraftWindowTicket();
+   Need(!r.SubmitOwnedLocalDraftCommittedWindow(before_ticket,w,height,error)&&
+        !r.CommittedOwnedBoundedWindowTicket()&&!r.CommittedOwnedTrioWindowTicket(),"actual pending local and reviewed ticket refusal");
    Need(!r.AcknowledgeOwnedBoundedFrame(h.frame+1,true)&&!r.AcknowledgeOwnedTrioFrame(h.frame+1,true)&&!r.AcknowledgeOwnedLocalDraftFrame(h.frame+2,true)&&
         !r.CommittedOwnedBoundedViewport()&&!r.SubmitOwnedBoundedViewport(w,height,error)&&Same(before,r.CommittedOwnedLocalDraftViewport()),"actual wrong route/ack refused");
    auto capture=NativeLocalDraftViewportEvidence::Read(h,*q,c,adopt);const auto after=r.CommittedOwnedLocalDraftViewport();
-   if(adopt)Need(after&&after->SameEpoch(*q)&&after->revision==q->revision&&after->frame==q->frame,"actual local exact acknowledged adoption");
-   else Need(Same(before,after),"actual local prior front abort");
+   const auto ticket=r.CommittedOwnedLocalDraftWindowTicket();
+   if(adopt)Need(after&&after->SameEpoch(*q)&&after->revision==q->revision&&after->frame==q->frame&&ticket&&
+        ticket!=before_ticket&&ticket->Revision()==q->revision&&ticket->SourceFrame()==q->frame&&ticket->Tick()==q->tick&&
+        ticket->Width()==w&&ticket->Height()==height&&ticket->RequiresExternalReview(),"actual local exact acknowledged adoption/ticket");
+   else Need(Same(before,after)&&ticket==before_ticket,"actual local prior front/ticket abort");
    return capture;
   };
-  base=render(camera,W,H,true);Tick(*preview);held=render(camera,W,H,true);
+  base=render(camera,W,H,true);
+  const auto base_ticket=r.CommittedOwnedLocalDraftWindowTicket();
+  const auto* stats=bgfx::getStats();
+  Need(!stats||stats->width!=W||stats->height!=H,"actual offscreen backbuffer absent or mismatched");
+  Need(!r.SubmitOwnedLocalDraftCommittedWindow(base_ticket,W,H,error)&&error.find("backbuffer")!=std::string::npos&&
+       !r.SubmitOwnedLocalDraftCommittedWindow(base_ticket,W-1,H,error)&&!r.LastAcknowledgedOwnedLocalDraftWindow()&&
+       r.CommittedOwnedLocalDraftWindowTicket()==base_ticket,"actual exact local token still refuses offscreen window");
+  Need(presentation.Resize(W,H)&&bgfx::isValid(presentation.Color()),"actual separate linear point-copy target");
+  const auto queued=NativeLocalDraftViewportEvidence::Present(h,base_ticket,presentation,error);
+  Need(queued&&queued->ticket==base_ticket&&!queued->window&&queued->present_frame==h.frame+1&&
+       !NativeLocalDraftViewportEvidence::Present(h,base_ticket,presentation,error)&&
+       !r.AcknowledgeOwnedBoundedFrame(h.frame+1,false)&&!r.AcknowledgeOwnedLocalDraftFrame(h.frame+2,false)&&
+       !r.LastAcknowledgedOwnedLocalDraftWindow(),"actual pending point-copy, duplicate/wrong frame refused");
+  // Same real consumer frame also queues a later candidate. Abort it:
+  // view4 must still copy the original committed front, never the scratch.
+  Tick(*preview);r.SetCamera(shifted);
+  Need(r.PublishOwnedLocalDraftViewport(*preview,error)&&r.SubmitOwnedLocalDraftViewport(W,H,error),
+       "actual new candidate after prior local compositor queue");
+  const auto present_frame=h.frame+1;
+  h.Advance(false);
+  Need(NativeLocalDraftViewportEvidence::Presented(h,base_ticket,present_frame)&&
+       r.CommittedOwnedLocalDraftWindowTicket()==base_ticket&&
+       h.Copy(presentation.Color(),W,H,false)==base.pixels,"actual point-copy old front exact despite candidate abort, no OS acknowledgement");
+  held=render(camera,W,H,true);
+  Need(!r.SubmitOwnedLocalDraftCommittedWindow(base_ticket,W,H,error)&&
+       !NativeLocalDraftViewportEvidence::Present(h,base_ticket,presentation,error),"actual stale local ticket refused");
   Need(base.receipt.SameEpoch(held.receipt),"actual same local epoch");
   for(unsigned i=0;i<count;++i)Need(base.receipt.actors[i].exposure_tick==held.receipt.actors[i].exposure_tick,"actual held exposure");
   for(unsigned t=3;t<=31;++t)Tick(*preview,-1.F);
@@ -134,6 +178,22 @@ void Test(const char* path,unsigned count,bool stale){
   Need(Same(prior,r.CommittedOwnedLocalDraftViewport())&&NativeLocalDraftViewportEvidence::Front(h)==moved.pixels,"actual abort prior pixels");
   resized=render(shifted,RW,RH,true);Need(resized.pixels==aborted.pixels,"actual exact resized replay");
   const auto current=r.CommittedOwnedLocalDraftViewport();const auto after=NativeLocalDraftViewportEvidence::Resources(r);
+  prior_renderer_ticket=r.CommittedOwnedLocalDraftWindowTicket();
+  Need(!r.SubmitOwnedLocalDraftCommittedWindow(prior_renderer_ticket,W,H,error)&&
+       !NativeLocalDraftViewportEvidence::Present(h,prior_renderer_ticket,presentation,error)&&
+       presentation.Resize(RW,RH),"actual resized ticket refuses mismatched old presentation size");
+  const auto resized_queue=NativeLocalDraftViewportEvidence::Present(h,prior_renderer_ticket,presentation,error);
+  Need(resized_queue&&!resized_queue->window&&resized_queue->present_frame==h.frame+1,"actual resized point-copy");
+  const auto resized_present_frame=h.frame+1;
+  r.SetCamera(camera);
+  Need(r.PublishOwnedLocalDraftViewport(*preview,error)&&!r.SubmitOwnedLocalDraftViewport(0,RH,error),
+       "actual failed candidate after committed local point-copy queue");
+  h.Advance(false);
+  Need(NativeLocalDraftViewportEvidence::Presented(h,prior_renderer_ticket,resized_present_frame)&&
+       h.Copy(presentation.Color(),RW,RH,false)==resized.pixels&&
+       r.CommittedOwnedLocalDraftWindowTicket()==prior_renderer_ticket,"actual resized exact point-copy, no OS");
+  std::cout<<"LocalDraftWindowPointCopy count="<<count<<",base_pixels="<<W*H<<",resized_pixels="<<RW*RH
+           <<",mismatch=0,wrong_pending_stale_resize_refused=1,window=false\n";
   Need(after&&after->size()==count,"actual retained resident count");
   for(unsigned i=0;i<count;++i)Need((*after)[i].id==(*resources)[i].id&&(*after)[i].streams==(*resources)[i].streams&&
     (*after)[i].indices==(*resources)[i].indices&&(*after)[i].textures==(*resources)[i].textures,"actual persistent unique GPU owners");
@@ -153,6 +213,29 @@ void Test(const char* path,unsigned count,bool stale){
   Need(!old.InitializeOwnedTrioTechnicalSceneViewport(base.scene,frame,error)&&
        !old.InitializeOwnedTrioReviewedInspectionViewport(base.scene,NativeReviewedInspectionBinding::Policy::GradeOnly1xNoShadows,frame,error)&&
        !old.CommittedOwnedTrioViewport()&&!old.CommittedOwnedBoundedViewport(),"actual local scene cannot become technical/verified renderer");
+ }
+ if(count==1){
+  // Distinct real local source and renderer; its own current ticket must
+  // not accept the former renderer's real committed token.
+  SceneViewportTarget target;
+  SceneRenderer r;const auto f=bgfx::frame();Need(r.InitializeOwnedLocalDraftViewport(*preview,f,error),error);Harness h{r,f};
+  Need(r.EnableOwnedLocalDraftWindowPresentation(error),"actual second local presenter");
+  r.SetCamera(camera);Need(r.PublishOwnedLocalDraftViewport(*preview,error),"actual second local publication");
+  auto q=r.SubmitOwnedLocalDraftViewport(RW,RH,error);Need(bool(q),"actual second local candidate");h.Advance(true);
+  auto own=r.CommittedOwnedLocalDraftWindowTicket();
+  Need(own&&prior_renderer_ticket&&own!=prior_renderer_ticket&&
+       own->Width()==prior_renderer_ticket->Width()&&own->Height()==prior_renderer_ticket->Height()&&
+       target.Resize(RW,RH)&&!r.SubmitOwnedLocalDraftCommittedWindow(prior_renderer_ticket,RW,RH,error)&&
+       !NativeLocalDraftViewportEvidence::Present(h,prior_renderer_ticket,target,error)&&
+       r.CommittedOwnedLocalDraftWindowTicket()==own&&!r.LastAcknowledgedOwnedLocalDraftWindow(),
+       "actual same-dimensions foreign renderer/source ticket refused");
+  const auto own_pixels=NativeLocalDraftViewportEvidence::Front(h);
+  const auto own_queue=NativeLocalDraftViewportEvidence::Present(h,own,target,error);
+  Need(own_queue&&own_queue->ticket==own&&!own_queue->window&&own_queue->present_frame==h.frame+1,
+       "actual otherwise eligible second renderer point-copy");
+  const auto own_frame=h.frame+1;h.Advance(false);
+  Need(NativeLocalDraftViewportEvidence::Presented(h,own,own_frame)&&h.Copy(target.Color(),RW,RH,false)==own_pixels,
+       "actual same-size second renderer own committed copy exact, no OS");
  }
  Oracle(base);Oracle(held);Oracle(moved);Oracle(resized);
  std::cout<<"LocalDraftViewportActual count="<<count<<",directed_peer_pairs="<<count*(count-1)<<",reviewed=false,production=false,window=false\n";

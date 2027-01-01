@@ -7,6 +7,7 @@
 #include <optional>
 #include <memory>
 #include <span>
+#include <utility>
 
 #include "door_pose.h"
 #include "character_gpu.h"
@@ -32,7 +33,7 @@ class SceneRenderer
 {
     friend class NativeReviewedSoleTrace; // Editor-only exact final published pose/actor transform diagnostic.
     friend class NativeLocalDraftPreviewHost; // Editor-only contained local preview host, no public source handle.
-    friend class NativeLocalDraftViewportEvidence; // Optional local viewport read-only integration-test evidence, never UI/Play.
+    friend class NativeLocalDraftViewportEvidence; // Integration-test private raster/point-copy evidence only, never UI/Play.
     friend class NativePresentedBodySkinAudit; // Editor-only read-only diagnostic; no runtime work.
 public:
     SceneRenderer() = default;
@@ -315,6 +316,45 @@ public:
     std::optional<LocalDraftViewportReceipt> SubmitOwnedLocalDraftViewport(std::uint16_t width,std::uint16_t height,std::string& error);
     bool AcknowledgeOwnedLocalDraftFrame(std::uint32_t frame,bool adopt);
     const std::optional<LocalDraftViewportReceipt>& CommittedOwnedLocalDraftViewport()const{return owned_local_draft_front_;}
+
+    // Distinct local-only committed presentation identity. No raw handles,
+    // reviewed ticket conversion or window authority before a real frame ACK.
+    class LocalDraftWindowTicket final {
+    public:
+        std::uint64_t Revision()const{return revision_;}
+        std::uint64_t Tick()const{return tick_;}
+        std::uint32_t SourceFrame()const{return frame_;}
+        std::uint16_t Width()const{return width_;}
+        std::uint16_t Height()const{return height_;}
+        bool RequiresExternalReview()const noexcept{return true;}
+        LocalDraftWindowTicket(const LocalDraftWindowTicket&)=delete;
+        LocalDraftWindowTicket& operator=(const LocalDraftWindowTicket&)=delete;
+    private:
+        friend class SceneRenderer;
+        LocalDraftWindowTicket(std::shared_ptr<const NativeLocalDraftPreviewSource> source,
+            std::shared_ptr<const void> epoch,const LocalDraftViewportReceipt& r)
+            :source_(std::move(source)),epoch_(std::move(epoch)),revision_(r.revision),tick_(r.tick),frame_(r.frame),width_(r.width),height_(r.height){}
+        const std::shared_ptr<const NativeLocalDraftPreviewSource> source_;
+        const std::shared_ptr<const void> epoch_;
+        const std::uint64_t revision_,tick_;
+        const std::uint32_t frame_;
+        const std::uint16_t width_,height_;
+    };
+    using LocalDraftWindowTicketPtr=std::shared_ptr<const LocalDraftWindowTicket>;
+    struct LocalDraftWindowReceipt {
+        LocalDraftWindowTicketPtr ticket;
+        std::uint32_t present_frame{};
+        // This means queued to an actual backbuffer, never OS acceptance.
+        bool window{};
+        bool RequiresExternalReview()const noexcept{return true;}
+    };
+    bool EnableOwnedLocalDraftWindowPresentation(std::string& error);
+    LocalDraftWindowTicketPtr CommittedOwnedLocalDraftWindowTicket()const{return owned_local_draft_window_ticket_;}
+    std::optional<LocalDraftWindowReceipt> SubmitOwnedLocalDraftCommittedWindow(const LocalDraftWindowTicketPtr&,
+        std::uint16_t width,std::uint16_t height,std::string& error);
+    std::optional<LocalDraftWindowReceipt> LastAcknowledgedOwnedLocalDraftWindow()const{
+        return owned_local_draft_window_ack_&&owned_local_draft_window_ack_->window?owned_local_draft_window_ack_:std::nullopt;
+    }
 
     std::optional<std::vector<OwnedTrioResourceWitness>> InspectOwnedBoundedResources() const;
     // Separate opaque ticket for the real variable physical 1x/no-shadow
@@ -946,6 +986,13 @@ private:
     std::shared_ptr<const LocalDraftRenderBinding> owned_local_draft_binding_;
     std::shared_ptr<const NativeCpuScenePresentation> owned_local_draft_prepared_,owned_local_draft_committed_;
     std::optional<LocalDraftViewportReceipt> owned_local_draft_front_,owned_local_draft_pending_;
+    bool owned_local_draft_window_enabled_{};
+    LocalDraftWindowTicketPtr owned_local_draft_window_ticket_,owned_local_draft_window_candidate_;
+    std::optional<LocalDraftWindowReceipt> owned_local_draft_window_pending_,owned_local_draft_window_ack_;
+    // Non-window equivalent is private to the existing integration evidence
+    // friend; public caller cannot supply or borrow arbitrary GPU handles.
+    std::optional<LocalDraftWindowReceipt> QueueOwnedLocalDraftWindowImpl(const LocalDraftWindowTicketPtr&,
+        std::uint16_t,std::uint16_t,SceneViewportTarget* test_target,std::string&);
 
 
     std::array<SceneViewportTarget,2> owned_trio_colors_;

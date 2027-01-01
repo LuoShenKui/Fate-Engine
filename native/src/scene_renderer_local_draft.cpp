@@ -151,11 +151,14 @@ std::optional<SceneRenderer::LocalDraftViewportReceipt> SceneRenderer::SubmitOwn
             if(!pair.body_triangles||pair.pairs)return fail("Local draft actual directed peer contact failed.");
             receipt.directed_peer_pairs.push_back(pair.pairs);
         }
+        LocalDraftWindowTicketPtr ticket;
+        if(owned_local_draft_window_enabled_)ticket=LocalDraftWindowTicketPtr(new LocalDraftWindowTicket(receipt.source_,receipt.epoch_,receipt));
         auto queued=QueueOwnedBoundedViewportImpl(width,height,error);
         if(!queued)return {};
         if(queued->reviewed_binding||queued->reviewed_inspection||queued->width!=receipt.width||
             queued->height!=receipt.height||queued->revision!=receipt.revision||queued->frame!=receipt.frame||
             queued->physical!=physical)return fail("Local draft actual queued evidence mismatch.");
+        owned_local_draft_window_candidate_=std::move(ticket);
         owned_local_draft_pending_=std::move(receipt);return owned_local_draft_pending_;
     }catch(const std::exception& e){return fail(e.what());}
 }

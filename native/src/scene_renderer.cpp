@@ -2162,10 +2162,11 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
         // completion is independent of candidate approval or failure.
         bgfx::resetView(fate::npr::viewport_resolve);
         if(!owned_trio_queued_)bgfx::setViewOrder(0,fate::npr::native_view_limit,nullptr);
-        if(owned_bounded_count_)owned_bounded_acknowledged_window_=owned_bounded_pending_window_;
+        if(owned_local_draft_binding_)owned_local_draft_window_ack_=owned_local_draft_window_pending_;
+        else if(owned_bounded_count_)owned_bounded_acknowledged_window_=owned_bounded_pending_window_;
         else owned_trio_acknowledged_window_=owned_trio_pending_window_;
     }
-    owned_trio_pending_window_.reset();owned_bounded_pending_window_.reset();owned_trio_window_queued_=false;
+    owned_trio_pending_window_.reset();owned_bounded_pending_window_.reset();owned_local_draft_window_pending_.reset();owned_trio_window_queued_=false;
     if(adopt&&!owned_trio_failed_&&!owned_trio_physical_poisoned_&&owned_trio_pending_receipt_&&
         (!owned_trio_window_enabled_||owned_trio_pending_window_ticket_))
     {
@@ -2179,7 +2180,8 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
         for(unsigned i=0;i<3;++i)if(owned_caster_pending_[i])owned_caster_cached_[i]=owned_caster_pending_[i];
     }
     if(adopt&&owned_bounded_count_&&!owned_trio_failed_&&!owned_trio_physical_poisoned_&&owned_bounded_pending_&&
-        (!owned_local_draft_binding_||(owned_local_draft_pending_&&owned_local_draft_prepared_))&&
+        (!owned_local_draft_binding_||(owned_local_draft_pending_&&owned_local_draft_prepared_&&
+            (!owned_local_draft_window_enabled_||owned_local_draft_window_candidate_)))&&
         (!owned_trio_window_enabled_||owned_bounded_pending_window_ticket_)){
         owned_trio_front_=owned_trio_pending_index_;
         // Vector receipt ownership moves; acknowledgement cannot allocate.
@@ -2188,6 +2190,7 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
         if(owned_local_draft_binding_){
             owned_local_draft_front_=std::move(owned_local_draft_pending_);
             owned_local_draft_committed_=std::move(owned_local_draft_prepared_);
+            if(owned_local_draft_window_enabled_)owned_local_draft_window_ticket_=std::move(owned_local_draft_window_candidate_);
         }
         if(owned_trio_window_enabled_)owned_bounded_committed_window_ticket_=owned_bounded_pending_window_ticket_;
         if(owned_bounded_shadow_mode_){
@@ -2209,7 +2212,7 @@ bool SceneRenderer::AcknowledgeOwnedFrameImpl(std::uint32_t frame,bool adopt)
     }
     owned_tagged_physical_pending_.reset();owned_bounded_tagged_pending_raster_.reset();
     owned_tagged_pending_.reset();
-    owned_local_draft_pending_.reset();owned_local_draft_prepared_.reset();
+    owned_local_draft_pending_.reset();owned_local_draft_prepared_.reset();owned_local_draft_window_candidate_.reset();
     owned_bounded_pending_.reset();owned_bounded_pending_window_ticket_.reset();owned_bounded_physical_prepared_.reset();
     owned_trio_pending_receipt_.reset();owned_trio_physical_prepared_.reset();owned_trio_technical_prepared_.reset();
     owned_trio_technical_grade_prepared_.reset();
