@@ -2072,7 +2072,7 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
     if(NOT FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
         message(FATAL_ERROR "Verified physical CPU session requires the existing Project v2 audit decoder")
     endif()
-    add_library(fate_native_verified_physical_cpu_session STATIC src/native_verified_physical_cpu_session.cpp
+    add_library(fate_native_verified_physical_cpu_session STATIC src/native_verified_physical_cpu_session.cpp src/native_local_draft_cpu_preview.cpp
         src/physics_world.cpp src/world_kernel.cpp src/app_paths.cpp src/player_camera.cpp)
     target_link_libraries(fate_native_verified_physical_cpu_session PUBLIC fate_native_actor_cpu_scheduler
         PRIVATE fate_native_project fate_native_navigation fate_native_character_motion fate_native_garment_contacts Jolt bimg_decode bimg bx SDL3::SDL3 picosha2)
@@ -2088,6 +2088,9 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
     # decoding and the physical CPU session/Jolt/WorldKernel.
     target_sources(fate_native_scene_renderer PRIVATE src/scene_renderer_reviewed_inspection.cpp src/scene_renderer_reviewed_window.cpp)
     target_link_libraries(fate_native_scene_renderer PRIVATE fate_native_reviewed_inspection_binding)
+    add_executable(fate_native_local_draft_cpu_preview_test tests/native_local_draft_cpu_preview_test.cpp)
+    target_link_libraries(fate_native_local_draft_cpu_preview_test PRIVATE fate_native_verified_physical_cpu_session fate_native_authoring)
+    add_dependencies(fate_native_local_draft_cpu_preview_test fate_world_kernel_build)
     add_executable(fate_native_verified_bounded_physical_cpu_test tests/native_verified_bounded_physical_cpu_test.cpp)
     target_link_libraries(fate_native_verified_bounded_physical_cpu_test PRIVATE fate_native_verified_physical_cpu_session fate_native_reviewed_inspection_binding)
     add_dependencies(fate_native_verified_bounded_physical_cpu_test fate_world_kernel_build)
@@ -2134,6 +2137,11 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
                     "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --interactive-door-viewport)
             set_tests_properties(fate_native_vulkan_reviewed_window_present PROPERTIES TIMEOUT 600 LABELS graphics RUN_SERIAL TRUE)
         endif()
+        add_test(NAME fate_native_local_draft_cpu_preview
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_bounded_actor_draft_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_bounded_actor_draft_test>"
+                "${FATE_NATIVE_TEST_ORIGINAL_PHYSICAL_CLOTH_PROJECT}" --preview "$<TARGET_FILE:fate_native_local_draft_cpu_preview_test>")
+        set_tests_properties(fate_native_local_draft_cpu_preview PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE)
         add_test(NAME fate_native_project_v2_bounded_physical_cpu_session
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_physical_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:fate_native_verified_bounded_physical_cpu_test>"

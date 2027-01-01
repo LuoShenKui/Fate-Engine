@@ -1,5 +1,6 @@
 #pragma once
 #include "native_verified_physical_scene.h"
+#include "native_local_draft_preview_source.h"
 #include "native_actor_cpu_scheduler.h"
 #include "player_camera.h"
 
@@ -49,8 +50,9 @@ public:
     std::shared_ptr<const NativeCpuScenePresentation> LastCompleteScene() const;
     std::shared_ptr<const NativeActorCpuFrameCoordinator::PresentationSnapshot> LastCompleteSnapshot() const;
 private:
+    friend class NativeLocalDraftCpuPreview;
     static std::unique_ptr<NativeVerifiedPhysicalCpuSession> OpenImpl(
-        std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,bool interactive,std::string& error,bool bounded=false);
+        std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,bool interactive,std::string& error,bool bounded=false,NativeLocalDraftPreviewSource::Ptr local={});
     struct Impl;
     explicit NativeVerifiedPhysicalCpuSession(std::unique_ptr<Impl>);
     const std::unique_ptr<Impl> impl_;

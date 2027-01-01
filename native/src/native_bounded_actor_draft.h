@@ -1,4 +1,5 @@
 #pragma once
+#include "native_local_draft_preview_source.h"
 #include <array>
 #include <cstdint>
 #include <utility>
@@ -57,6 +58,9 @@ public:
     const std::vector<NativeBoundedActorDraftEditPeer>& Rows() const{return rows_;}
     const std::vector<NativeBoundedActorDraftTemplate>& Templates() const{return templates_;}
     std::size_t DependencyCount() const{return dependency_count_;}
+    // Explicit local-only authorization tied to the retained exact candidate.
+    // No external review/signature or automatic Play.
+    NativeLocalDraftPreviewSource::Ptr PrepareLocalPreview(std::string_view expected_local_fingerprint,std::string& error) const;
     std::optional<NativeBoundedActorDraftRevision> SaveAs(const std::filesystem::path& fresh_sibling,
         const std::vector<NativeBoundedActorDraftEditPeer>& rows,std::string& error) const;
 private:

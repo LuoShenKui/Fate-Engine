@@ -49,6 +49,7 @@ struct NativeInteractiveDoorTickOutcome
 
 class NativeActorCpuScheduler;
 class NativeVerifiedPhysicalScene;
+class NativeLocalDraftPreviewSource;
 // Explicit technical-composition epoch, NOT a signed Project closure.
 // Only the scheduler can issue the token. Future production authority is separate.
 class NativeTechnicalSceneOwner
@@ -77,6 +78,9 @@ public:
     // Verified source identity is distinct from the per-session actors->owners
     // epoch. Future rendering must bind both, never promote the technical token.
     std::shared_ptr<const NativeVerifiedPhysicalScene> verified_owner;
+    // Explicit local unreviewed source. Mutually exclusive with both old
+    // scene owners; never a renderer/technical/reviewed authorization.
+    std::shared_ptr<const NativeLocalDraftPreviewSource> local_draft_owner;
     // Private scheduler-issued mode; even an initial closed interactive
     // frame is not admissible by the existing static reviewed renderer.
     bool interactive_basic_door{};

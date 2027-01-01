@@ -9,7 +9,7 @@ import sys
 import tempfile
 from native_project_v2_physical_fixture import PIN, sha, read, dump, inventory
 
-def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None):
+def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None, preview_exe=None):
     assert sha(source) == PIN
     original_inventory = inventory(source.parent)
     stage_spec = importlib.util.spec_from_file_location("native_stage", repo/"native/stage_native_project.py")
@@ -100,6 +100,53 @@ def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None):
             assert set(audited["actors"])=={"primary","route-beta","gamma","delta"}
             assert inventory(revision)=={**expected,path.name:candidate} and inventory(root)==before and inventory(source.parent)==original_inventory
             print("Actual editor Edit unreviewed draft, exact source fields/Save As and pruned distinct template closure; independent reviewer, no launch")
+            return
+        if preview_exe:
+            # Actual creation then editing using separate authoring process;
+            # explicit local preview never uses test-reviewed owner/digest.
+            run("create",opened,dest,4)
+            candidate=dest/"bounded.draft.project.json"
+            generated=inventory(dest);edited=parent/"edited"
+            for n in range(1,5):
+                run("edit",candidate,edited,n)
+                path=edited/"bounded.draft.project.json";before_preview=inventory(edited)
+                result=subprocess.run([str(preview_exe),str(path),str(n)],capture_output=True,text=True,timeout=150)
+                print(result.stdout+result.stderr,end="")
+                assert result.returncode==0 and f"LocalDraftPreviewActual count={n},ticks=96,cloth_steps=192,reviewed=false,render=false,production=false" in result.stdout
+                assert inventory(edited)==before_preview and inventory(dest)==generated and inventory(root)==before
+                if n==4:
+                    import os,queue,threading
+                    # Owned fresh candidate only, exact unchanged original
+                    # Recipe. No mutation to symlink/hardlink/replacement.
+                    assert parent.parent==Path(tempfile.gettempdir()).resolve() and parent.name.startswith("fate-native-bounded-draft-")
+                    assert edited==parent/"edited" and edited.resolve(strict=True)==edited and not edited.is_symlink()
+                    assert path==edited/"bounded.draft.project.json" and path.resolve(strict=True)==path and path.is_file() and path.stat().st_nlink==1
+                    dep=edited/read(path)["recipe"]
+                    assert dep==edited/"n129-selected-upper-front34.recipe.json"
+                    def regular():
+                        return dep.is_file() and not dep.is_symlink() and dep.resolve(strict=True)==dep and dep.stat().st_nlink==1 and dep.stat().st_size==5391
+                    assert regular() and sha(dep)=="793d58c88d251579081b24e7e5e4e7166a4a7b8e0ef1e0ccb27fbec48f36a027"
+                    stamp=dep.stat();raw=dep.read_bytes();changed=raw.replace(b" ",b"\t",1)
+                    assert changed!=raw and len(changed)==len(raw)
+                    mtimes={p.relative_to(edited):p.stat().st_mtime_ns for p in edited.rglob("*") if p.is_file()}
+                    mutated=False
+                    proc=subprocess.Popen([str(preview_exe),str(path),str(n),"--stale"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+                    try:
+                        q=queue.Queue(maxsize=1);reader=threading.Thread(target=lambda:q.put(proc.stdout.readline()),daemon=True);reader.start()
+                        assert q.get(timeout=90).strip()=="LocalDraftPreviewStaleReady";reader.join()
+                        assert regular() and dep.read_bytes()==raw and (dep.stat().st_dev,dep.stat().st_ino)==(stamp.st_dev,stamp.st_ino)
+                        mutated=True;dep.write_bytes(changed)
+                        out,err=proc.communicate("mutated\n",timeout=90)
+                        assert proc.returncode==0 and "LocalDraftPreviewStaleRefused" in out,(out,err)
+                    finally:
+                        if proc.poll() is None:proc.kill();proc.communicate()
+                        if mutated:
+                            assert regular() and (dep.stat().st_dev,dep.stat().st_ino)==(stamp.st_dev,stamp.st_ino) and dep.read_bytes()==changed,"Unexpected stale challenge replacement; do not overwrite"
+                            dep.write_bytes(raw);os.utime(dep,ns=(stamp.st_atime_ns,stamp.st_mtime_ns),follow_symlinks=False)
+                    assert inventory(edited)==before_preview
+                    assert mtimes=={p.relative_to(edited):p.stat().st_mtime_ns for p in edited.rglob("*") if p.is_file()}
+                shutil.rmtree(edited)
+            assert inventory(source.parent)==original_inventory
             return
         if edit_only:
             import json
@@ -285,5 +332,5 @@ def main(repo, exe, source, ui_exe=None, edit_only=False, edit_ui_exe=None):
 
 if __name__ == "__main__":
     args=sys.argv[1:]
-    assert len(args)==3 or (len(args)==4 and args[3]=="--edit") or (len(args)==5 and args[3] in ("--ui","--edit-ui"))
-    main(*(Path(a).resolve() for a in args[:3]),ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--ui" else None,edit_only=len(args)==4,edit_ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--edit-ui" else None)
+    assert len(args)==3 or (len(args)==4 and args[3]=="--edit") or (len(args)==5 and args[3] in ("--ui","--edit-ui","--preview"))
+    main(*(Path(a).resolve() for a in args[:3]),ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--ui" else None,edit_only=len(args)==4,edit_ui_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--edit-ui" else None,preview_exe=Path(args[4]).resolve() if len(args)==5 and args[3]=="--preview" else None)

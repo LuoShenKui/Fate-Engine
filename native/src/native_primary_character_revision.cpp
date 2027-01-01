@@ -558,6 +558,20 @@ std::optional<NativeBoundedActorDraftSession> NativeBoundedActorDraftSession::Op
     }catch(const std::exception& e){error=e.what();return {};}
 #endif
 }
+NativeLocalDraftPreviewSource::Ptr NativeBoundedActorDraftSession::PrepareLocalPreview(
+    std::string_view expected,std::string& error)const
+{
+#ifndef FATE_NATIVE_PROJECT_V2_AUDIT
+    (void)expected;error="Local draft preview requires the optional V2 audit capability.";return {};
+#else
+    if(project_.empty()||expected!=candidate_sha_||!Digest(expected)||descriptor_.empty()||seal_.empty()){
+        error="Explicit current local draft fingerprint required for preview.";return {};
+    }
+    // Private issuer checks actual current byte seal before/after strict
+    // decoder, never supplies the locally computed hash to a reviewed opener.
+    return NativeLocalDraftPreviewSource::Decode(project_,expected,seal_,error);
+#endif
+}
 std::optional<NativeBoundedActorDraftRevision> NativeBoundedActorDraftSession::SaveAs(
     const fs::path& destination,const std::vector<NativeBoundedActorDraftEditPeer>& rows,std::string& error)const
 {

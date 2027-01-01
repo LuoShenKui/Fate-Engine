@@ -47,7 +47,7 @@ std::optional<std::vector<DoorPose>> NativeReviewedInspectionBinding::Validate(c
         policy==Policy::InteractiveBasicDoorGradeOnly2xWorldAndActorShadows||
         policy==Policy::InteractiveBasicDoorExactSelectedClassic2xValidation;
     if((!dynamic&&!bounded&&policy!=Policy::GradeOnly1xNoShadows)||scene.interactive_basic_door!=dynamic||
-        (!dynamic&&scene.player_door)||!scene.tick||!scene.verified_owner||scene.technical_owner||!scene.actors||!scene.world||
+        (!dynamic&&scene.player_door)||!scene.tick||!scene.verified_owner||scene.technical_owner||scene.local_draft_owner||!scene.actors||!scene.world||
         scene.actors->tick!=scene.tick||!scene.actors->owners)return fail("Requires complete verified scene, not a technical or actor-only source.");
     const auto& source=*scene.verified_owner;
     using Profile=NativeVerifiedPhysicalScene::OwnerProfile;

@@ -30,6 +30,7 @@ public:
         std::uint64_t tick{};
         nlohmann::json edges,actions; // exact Rust replies for this committed tick
         std::shared_ptr<const NativeCpuScenePresentation> scene; // full actual tick, even when render skips
+        std::shared_ptr<const NativeActorCpuFrameCoordinator::PresentationSnapshot> snapshot; // local preview only, exact completed fixed input
         std::optional<PlayerDoorOutcome> player_door; // separate from Trigger edges/actions
     };
     struct UpdateResult {
@@ -74,6 +75,7 @@ private:
     const bool capture_technical_scene_;
     std::shared_ptr<const NativeTechnicalSceneOwner> technical_owner_;
     std::shared_ptr<const NativeVerifiedPhysicalScene> verified_owner_;
+    std::shared_ptr<const NativeLocalDraftPreviewSource> local_draft_owner_;
     bool has_actions_{},initialized_{},poisoned_{},interactive_basic_door_{};
     std::uint64_t last_door_sequence_{};
     std::optional<PendingDoor> pending_door_;

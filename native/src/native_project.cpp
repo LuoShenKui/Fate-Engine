@@ -3337,6 +3337,56 @@ fate::bounded_actor_draft_detail::EditDescriptor(const char* input,std::string_v
         error.clear();return EditedDescriptor{std::move(candidate),std::move(gate.seen)};
     }catch(const std::exception& e){error=e.what();return {};}
 }
+NativeLocalDraftPreviewSource::NativeLocalDraftPreviewSource(NativeProject&& p,std::filesystem::path file,
+    std::string sha,Seal seal,std::size_t actors)
+    :project_(std::make_unique<const NativeProject>(std::move(p))),file_(std::move(file)),sha_(std::move(sha)),seal_(std::move(seal)),actors_(actors){}
+NativeLocalDraftPreviewSource::~NativeLocalDraftPreviewSource()=default;
+namespace {
+void CheckLocalDraftPreviewSeal(const path& file,const std::map<std::string,std::pair<std::string,std::uintmax_t>>& seal)
+{
+    V2Need(file.is_absolute()&&file==file.lexically_normal()&&file.filename()=="bounded.draft.project.json"&&
+         seal.size()>1&&seal.size()<=513&&std::filesystem::canonical(file.parent_path())==file.parent_path(),
+         "Local draft preview requires canonical candidate and bounded exact seal");
+    const auto root=file.parent_path();const auto name=V2Text(file.filename());
+    V2Need(seal.contains(name),"Local draft descriptor seal absent");
+    std::uintmax_t total=0;
+    for(const auto& [rel,stamp]:seal){
+        V2Need(V2Portable(rel)&&V2Digest(stamp.first)&&stamp.second>0&&
+            stamp.second<=(rel==name?1024U*1024U:V2FileLimit),"Local draft preview seal is invalid");
+        if(rel!=name){V2Need(stamp.second<=V2TotalLimit-total,"Local draft preview seal exceeds closure budget");total+=stamp.second;}
+        const auto p=root/std::filesystem::u8path(rel);
+        V2Need(std::filesystem::is_regular_file(std::filesystem::symlink_status(p))&&std::filesystem::canonical(p)==p&&
+            std::filesystem::file_size(p)==stamp.second,"Opened local draft dependency changed; reopen before preview");
+        const auto bytes=V2ReadBounded(p,static_cast<std::size_t>(stamp.second));
+        V2Need(bytes.size()==stamp.second&&V2Hash(bytes)==stamp.first,"Opened local draft dependency changed; reopen before preview");
+    }
+}
+}
+NativeLocalDraftPreviewSource::Ptr NativeLocalDraftPreviewSource::Decode(const path& file,std::string_view sha,
+    const Seal& seal,std::string& error)
+{
+    try{
+        CheckLocalDraftPreviewSeal(file,seal);
+        const auto name=V2Text(file.filename());
+        V2Need(seal.at(name).first==sha,"Local draft fingerprint differs from captured descriptor");
+        const auto u=file.u8string();const auto input=reinterpret_cast<const char*>(u.c_str());
+        auto decoded=DecodeReviewedV2(input,sha,error,V2AuditProfile::HumanoidRoutedPhysicalCpuBounded);
+        if(!decoded)return {};
+        (void)ReviewedPhysicalReceipt(*decoded,sha);
+        V2Need(decoded->seen.size()+1==seal.size(),"Local draft decoded closure differs from opened seal");
+        for(const auto& [rel,digest]:decoded->seen)
+            V2Need(rel!=name&&seal.contains(rel)&&seal.at(rel).first==digest,"Local draft decoded dependency differs from opened seal");
+        CheckLocalDraftPreviewSeal(file,seal);
+        const auto count=decoded->project.additional_actors.size()+1;
+        auto owner=Ptr(new NativeLocalDraftPreviewSource(std::move(decoded->project),file,std::string(sha),seal,count));
+        error.clear();return owner;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+bool NativeLocalDraftPreviewSource::Current(std::string& error)const
+{
+    try{CheckLocalDraftPreviewSeal(file_,seal_);error.clear();return true;}
+    catch(const std::exception& e){error=e.what();return false;}
+}
 NativeVerifiedPhysicalScene::NativeVerifiedPhysicalScene(NativeProject&& project,std::string reviewed_sha,
     std::string receipt,OwnerProfile profile)
     :project_(std::make_unique<const NativeProject>(std::move(project))),

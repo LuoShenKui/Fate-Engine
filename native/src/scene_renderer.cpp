@@ -930,7 +930,7 @@ namespace
 std::optional<std::vector<DoorPose>> TechnicalSceneDoorPoses(const NativeCpuScenePresentation& scene)
 {
     if(!scene.tick||!scene.actors||scene.actors->tick!=scene.tick||!scene.actors->owners||!scene.world||
-        !scene.technical_owner||!scene.technical_owner->geometry||!scene.technical_owner->initial_world)return std::nullopt;
+        scene.local_draft_owner||!scene.technical_owner||!scene.technical_owner->geometry||!scene.technical_owner->initial_world)return std::nullopt;
     const auto& initial=*scene.technical_owner->initial_world;
     const auto& table=*scene.world;
     if(initial.recipe_sha256!=scene.actors->owners->recipe_sha256||

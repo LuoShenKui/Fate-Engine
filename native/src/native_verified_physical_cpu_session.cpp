@@ -11,14 +11,16 @@ struct NativeVerifiedPhysicalCpuSession::Impl
     // Destroy reverse: Rust child/cloth before Jolt, Jolt before borrowed
     // route mesh, all owners before reviewed Project.
     const std::shared_ptr<const NativeVerifiedPhysicalScene> owner;
+    const NativeLocalDraftPreviewSource::Ptr local;
+    const NativeProject& project;
     NavigationMesh mesh;
     PhysicsWorld physics;
     NativeActorMotionRegistry motion;
     NativeActorSimulationRegistry simulations;
     NativeActorCpuFrameCoordinator coordinator;
     NativeActorCpuScheduler scheduler;
-    Impl(std::shared_ptr<const NativeVerifiedPhysicalScene> source,const NativeProject& project)
-        :owner(std::move(source)),simulations(physics),coordinator(project,physics,motion,simulations),
+    Impl(std::shared_ptr<const NativeVerifiedPhysicalScene> source,NativeLocalDraftPreviewSource::Ptr draft,const NativeProject& project)
+        :owner(std::move(source)),local(std::move(draft)),project(project),simulations(physics),coordinator(project,physics,motion,simulations),
          scheduler(project,physics,coordinator){}
 };
 NativeVerifiedPhysicalCpuSession::NativeVerifiedPhysicalCpuSession(std::unique_ptr<Impl> impl):impl_(std::move(impl)){}
@@ -44,14 +46,18 @@ std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSessi
     return OpenImpl(std::move(owner),true,true,error);
 }
 std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSession::OpenImpl(
-    std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,bool interactive,std::string& error,bool bounded)
+    std::shared_ptr<const NativeVerifiedPhysicalScene> owner,bool basic_door,bool interactive,std::string& error,bool bounded,
+    NativeLocalDraftPreviewSource::Ptr local)
 {
-    if(!owner){error="Verified CPU session requires an actual reviewed physical scene owner.";return {};}
+    if(local){
+        if(owner||!bounded||basic_door||interactive){error="Local draft CPU preview requires its exclusive doorless policy.";return {};}
+        if(!local->Current(error))return {};
+    }else if(!owner){error="Verified CPU session requires an actual reviewed physical scene owner.";return {};}
     using Profile=NativeVerifiedPhysicalScene::OwnerProfile;
-    if(owner->Profile()!=(bounded?Profile::BoundedCpu:Profile::ReviewedTrio)){
+    if(owner&&owner->Profile()!=(bounded?Profile::BoundedCpu:Profile::ReviewedTrio)){
         error="Verified physical CPU session owner profile mismatch.";return {};
     }
-    const auto& project=*owner->project_;
+    const auto& project=local?*local->project_:*owner->project_;
     if(!project.character_binds_player||!project.player_spawn||(bounded?project.additional_actors.size()>3:project.additional_actors.size()!=2)||
         (!basic_door&&!project.bricks.empty())){
         error=bounded?"Verified bounded CPU session requires doorless player and zero to three routes.":"Verified CPU session requires the reviewed doorless player-plus-two-routes profile.";return {};
@@ -70,7 +76,7 @@ std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSessi
     // Refuse before constructing any new world; no concurrency guarantee.
     if(JPH::Factory::sInstance){error="Another process-global Jolt owner is live.";return {};}
     try{
-        auto q=std::make_unique<Impl>(std::move(owner),project);
+        auto q=std::make_unique<Impl>(std::move(owner),std::move(local),project);
         if(!q->mesh.Bake(project.geometry.CollisionPositions(),project.geometry.CollisionTriangles())||
             // Capacity is a reservation, not actor creation. Keep the
             // bounded policy on the multi-capsule collision route even for
@@ -96,6 +102,7 @@ std::unique_ptr<NativeVerifiedPhysicalCpuSession> NativeVerifiedPhysicalCpuSessi
         }
         if(!q->coordinator.Initialize(error))return {};
         q->scheduler.verified_owner_=q->owner;
+        q->scheduler.local_draft_owner_=q->local;
         q->scheduler.interactive_basic_door_=interactive;
         if(!q->scheduler.Initialize(error))return {};
         error.clear();
@@ -141,7 +148,7 @@ bool NativeVerifiedPhysicalCpuSession::BasicDoorCollidersMatch() const
         });
 }
 PlayerCamera NativeVerifiedPhysicalCpuSession::CreateReviewedCamera() const
-{return PlayerCamera(impl_->owner->project_->follow_camera);}
+{return PlayerCamera(impl_->project.follow_camera);}
 std::optional<CameraPlacement> NativeVerifiedPhysicalCpuSession::PlaceReviewedCamera(const PlayerCamera& camera,
     const std::shared_ptr<const NativeCpuScenePresentation>& expected) const
 {

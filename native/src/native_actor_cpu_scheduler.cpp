@@ -1,4 +1,5 @@
 #include "native_actor_cpu_scheduler.h"
+#include "native_local_draft_preview_source.h"
 #include "native_verified_physical_scene.h"
 #include <algorithm>
 #include <cmath>
@@ -83,6 +84,10 @@ bool NativeActorCpuScheduler::Initialize(std::string& error)
     // An opaque presentation token must not claim a different geometry from
     // the actual Jolt static room constructed before scheduler initialization.
     // Run before starting Rust or creating any Door.
+    if(local_draft_owner_&&(verified_owner_||capture_technical_scene_||interactive_basic_door_||
+        local_draft_owner_->project_.get()!=&project_||!project_.bricks.empty()||!doors.empty()||!triggers.empty()||
+        actions||local_draft_owner_->ActorCount()!=project_.additional_actors.size()+1||!physics_.StaticGeometryMatches(project_.geometry)))
+        return Fail(error,"Local draft owner differs from exact supported CPU scene binding.");
     if(verified_owner_&&(capture_technical_scene_||verified_owner_->project_.get()!=&project_||
         !triggers.empty()||actions||!std::ranges::all_of(project_.bricks,[](const auto& brick){
             return brick.id=="fate.door.basic"&&brick.version=="0.1.1"&&brick.locked.has_value()&&
@@ -395,7 +400,7 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
     if(!std::isfinite(seconds)||seconds<0.||hitstop){error="Invalid delta or unsupported hitstop.";return result;}
     const auto published=last_?last_->tick:0;
     if(!initial_world_||bool(scene_)!=bool(published)||(scene_&&(scene_->tick!=published||
-        scene_->actors!=last_->snapshot->physical||scene_->technical_owner!=technical_owner_||scene_->verified_owner!=verified_owner_||scene_->interactive_basic_door!=interactive_basic_door_))||
+        scene_->actors!=last_->snapshot->physical||scene_->technical_owner!=technical_owner_||scene_->verified_owner!=verified_owner_||scene_->local_draft_owner!=local_draft_owner_||scene_->interactive_basic_door!=interactive_basic_door_))||
         coordinator_.Poisoned()||coordinator_.PublishedTick()!=published||physics_.SimulationTick()!=published||
         !physics_.HasExclusiveFixedTickBoundary()||(published&&physics_.CompletedPresentationTick()!=published)||
         physics_.DoorCount()!=doors_.size()||physics_.ActorSnapshotRevision()!=actor_revision_){
@@ -433,7 +438,7 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
             auto table=ReadWorldTable(&events);
             if(!table){error="Scheduler actual Rust world snapshot inconsistent with completed tick.";return result;}
             auto candidate=std::shared_ptr<NativeCpuScenePresentation>(new NativeCpuScenePresentation);
-            candidate->tick=events.tick;candidate->world=std::move(table);candidate->technical_owner=technical_owner_;candidate->verified_owner=verified_owner_;candidate->interactive_basic_door=interactive_basic_door_;
+            candidate->tick=events.tick;candidate->world=std::move(table);candidate->technical_owner=technical_owner_;candidate->verified_owner=verified_owner_;candidate->local_draft_owner=local_draft_owner_;candidate->interactive_basic_door=interactive_basic_door_;
             if(events.player_door){
                 const auto& actual=*events.player_door;
                 auto witness=std::make_shared<NativeInteractiveDoorTickOutcome>();
@@ -450,7 +455,7 @@ NativeActorCpuScheduler::UpdateResult NativeActorCpuScheduler::Advance(
                 error="Scheduler actual complete actor epoch/tick mismatch.";return result;
             }
             candidate->actors=frame->snapshot->physical;
-            events.scene=std::move(candidate);
+            events.scene=std::move(candidate);if(local_draft_owner_)events.snapshot=frame->snapshot;
             // Complete frame receipt and ordered events only after every
             // owner succeeded. Earlier ticks are not rolled back if later
             // live simulation fails. Never retry a partly consumed tick.
