@@ -119,6 +119,12 @@ def run_manifest(repo,exe,actual_marker=None,actual_sha=None,paired=False,actual
             for i,surf in enumerate(w["surfaces"]):
                 surf["image_sha256"]=sha(images[surf["role"]]);surf["mirrored"]=False
                 for tri in surf["triangles"]:
+                    # fixture() deliberately aliases a corner dictionary across
+                    # Skin triangles. Transform each original corner occurrence
+                    # exactly once, retaining its ID and UV seam. Mutating the
+                    # shared dictionary twice folds the first triangle to zero
+                    # area because the second pass reads transformed Y=0.
+                    tri["corners"]=[dict(row) for row in tri["corners"]]
                     for row in tri["corners"]:
                         x,y,_=row["position"]
                         # Blender XZ vertical -> native XY upright. The
