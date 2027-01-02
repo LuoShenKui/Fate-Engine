@@ -1,0 +1,18 @@
+# Actual Linux paired Mood product retry — ordinary run reached, strict causal failure
+
+Exact source `46150dd633771466a9936dc5b935d610e99f3b4a` tree `736d79322782bbcfd36d0313fbfd11cb13d66cdd`, all 3,898 tracked blobs/modes reverified before and after. The earlier genuine compile failure at 859313b remains archived unchanged. Product operator ON, static inspection OFF; actual target `fate_native_composed_editor_game_test` and same-source Room/Player. Reviewed dry46 direct actions, actual two-job build exit0 in 396.55s, no guard stop. No new shader/external dependency build. Selected one new CTest of 331 registered: `fate_native_vulkan_composed_editor_paired_mood_fidelity`, failed in 8.77s, CTest exit8. No additional old external regression was executed.
+
+The genuine generated repointed-recipe refusal fixture and positive attempt both remain. Actual native stdout recorded installed paired preset SHA `c18ec48f4c691bdd47c6aea282c5c48f8348bc75928480568a5623a86f7f507e`, ramp `4a4102bef853dfb92e6f775692a5acbe634bcd769e5ecba539120a28cdf254a8` and five choices, then real isolated production finite Play (software Vulkan offscreen). Its ordinary report included actual floor/open gap, anime ramp bands and outline, independent door/Trigger transitions and spatial PCM cue, tracked actor/jump/closed and open passage, ozz pose, Recast route, Jolt floor and exactly 132 submitted gameplay frames. This is observed ordinary-stage output inside a failed integrated test, not independent new ordinary CTest acceptance.
+
+First post-132 strict causal comparison, at frozen tick132, reached base and sunny only:
+
+| Mood | Actor-exclusive changed pixels | World-exclusive changed pixels | Changed from Base |
+|---|---:|---:|---:|
+| Base | 0 | 0 | 0 |
+| Sunny afternoon | 0 | 141932 | 141932 |
+
+Base raw RGBA digest `460adc2ac413b9e3d067a4ca511e963bc1204ca2e8521a0b4f8a5f37fea9dd2c`. Sunny full digest `fbb4e5015a7c5498e43ef49f7afef9aea4f04fda6e777f76c6de819aecfa56aa`, identical to sunny-with-actor-base control and full restored; independent sunny-with-world-base control identical to original Base. Actual strict minimum 16 actor-exclusive pixels was not met. Exact failure message: “Exact post-132 paired mood causal witness failed; ordinary smoke gates remain unchanged.” Native operator exit1. There is no completed six-row/all18-frame/five-event frozen receipt, remaining moods or Base-return comparison. Python stopped at the operator subprocess; no later direct, export, relocated/source-hidden comparison, or integrated after-inventory acceptance. No threshold was relaxed and no rerun performed.
+
+Full durable archive SHA-256 `677778046d33a472bbb0ec4b7eb881cb6f61a9eac63f22d972e942955564293a`, manifest `ee8869689959b44a045657ec5fb81eace7abe33dd9c7fd64b750b22d12691214`, receipt `4d393945f445927d2b836a072b81d0c41106d97de9c687a5c2e9302a51ee37c1`, phase `68fcf54371e8802fc78b42a6bacc51cf40a33aaff39434f33ec636c081376023`. 91 logical members + manifest fully streamed, fresh extraction and live originals matched; both generated roots and all actual diagnostics preserved. Raw native stdout `479f05ac9d07b8064c1ac80cebbb1b3af6b292017138b9f42cba43b3c8512049`, stderr `0d824ac483dad99f84ba05122df6b2deffd50fc826a1ef54db3cb05aa3543153`, CTest verbose `dde937a0251f600695633965eee1b367f9ea95b074cc0fbee71fde1b422ad5e5`. Earlier 859313b compile-failure archive retained exact SHA `54342676fd168cfa1af05403ab61cc2a2b77a040db2037d0824661eea95c7b1a`.
+
+Separate already-accepted editor Mood workflow is unaffected. Product-level paired Mood causal acceptance remains blocked; no physical device, live desktop, final art or package admission claim.

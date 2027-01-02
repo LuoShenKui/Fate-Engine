@@ -675,6 +675,9 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         }
         std::cout<<(static_prop_layout?"ComposedOperatorLayoutCheckpointRefused,":"ComposedOperatorGroupCheckpointRefused,")<<Digest(previous_checkpoint_bytes)<<'\n';
     }
+    // The same exact installed preset and unsaved authored Recipe first
+    // complete a full ordinary control; the flag adds observations only.
+    if(paired_mood)Need(::setenv("FATE_NATIVE_SMOKE_PAIRED_MOOD_CONTROL","1",1)==0,"Explicit paired ordinary control mode.");
     NativeSmokeEvidence evidence;
     Need(RunEditorPlay(*edit,true,&evidence)==EXIT_SUCCESS&&evidence.frames>0&&(!(group_edit||paired_mood)||evidence.frames==132)&&evidence.backend=="Vulkan",
         "Actual production finite headless Play returned successfully.");
@@ -683,6 +686,27 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
          ReadNativeSourceFile(project)==saved_project&&ReadNativeSourceFile(recipe)==original_recipe,
          "Actual finite Play leaves original editable history/disk untouched.");
     same(edit->Project(),true);
+    if(paired_mood){
+        Need(::unsetenv("FATE_NATIVE_SMOKE_PAIRED_MOOD_CONTROL")==0,"Explicit paired causal mode.");
+        {
+            Backend backend;GuiContext context;
+            ImGui::LoadIniSettingsFromMemory(layout.data(),layout.size());Ui ui(*edit);
+            Need(ui.workspace.RestorePresentation(presentation)&&ui.Draw()&&ui.Draw()&&ui.Draw()&&
+                 ui.workspace.SelectedStaticId()==prop&&ui.workspace.CanPlay()&&
+                 Read(ui.workspace.OrdinaryViewportTarget())==before_play&&
+                 ui.Menu("Run","Play Project")&&ui.workspace.PlayRequested(),
+                 "Actual restored ordinary UI and second operator Play request.");
+        }
+        std::cout<<"ComposedOperatorPairedAirborneBegin\n"<<std::flush;
+        NativeSmokeEvidence causal;
+        Need(RunEditorPlay(*edit,true,&causal)==EXIT_SUCCESS&&causal.backend=="Vulkan"&&causal.frames==132,
+             "Actual airborne causal Play completes all original 132 frames after exact restoration.");
+        std::cout<<"ComposedOperatorPairedAirborneClosed,"<<causal.backend<<','<<causal.frames<<'\n';
+        Need(edit->GeometryRevision()==revision&&edit->SelectedStep()==selected&&edit->IsDirty()&&
+             ReadNativeSourceFile(project)==saved_project&&ReadNativeSourceFile(recipe)==original_recipe,
+             "Actual second finite Play preserves unsaved source/session.");
+        same(edit->Project(),true);
+    }
     if(active_stop){
         // Actual second operator Play request in the same restored ordinary
         // editor, after the full old finite smoke completed independently.

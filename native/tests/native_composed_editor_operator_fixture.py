@@ -322,11 +322,49 @@ def prepare_paired_mood(project, root, repo):
     return {name.name: sha(name) for name in (old_preset, old_ramp, candidate, new_ramp)}
 
 
+def paired_gameplay(log, *, control):
+    """Independent ordinary control vs resumed diagnostic: exact actual
+    132 tick pose/physics/camera/Rust state sequence and old gameplay gates."""
+    def one(prefix):
+        rows = [line.split(",") for line in log.splitlines() if line.startswith(prefix + ",")]
+        assert len(rows) == 1, rows
+        return rows[0][1:]
+    def digest(value):
+        return len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+    jump = one("NativePairedMoodJump")
+    assert len(jump) == 4 and 13 <= int(jump[0]) < 62 and jump[0] == jump[1] and digest(jump[2]) and float(jump[3]) > .3
+    sequence = one("NativePairedMoodTrajectory")
+    assert len(sequence) == 3 and sequence[:2] == ["132", "132"] and digest(sequence[2])
+    assert log.count("GPU smoke test submitted 132 frames.") == 1
+    motion = [line for line in log.splitlines() if line.startswith(("Native pose exposure:", "Player locomotion idle/move/air frames:"))]
+    # Exact composed fixture uses the standalone marker clip, not a
+    # locomotion adapter: the historical ordinary runtime emits neither
+    # locomotion-only summary. Actual per-frame pose/motion/clock state
+    # remains independently witnessed by the complete trajectory above.
+    assert motion == [], motion
+    for gate in ("GPU readback verified the GLB floor and open gap pixels.",
+                 "GPU readback matched two Fate Anime Ramp bands and verified the outline toggle.",
+                 "Closed and open door poses verified by GPU pixels and Jolt passage queries.",
+                 "Player jumped, stopped at the closed door, then passed it after opening.",
+                 "Perspective GPU readback verified the tracked player.",
+                 "ozz-animation sampled, blended, and propagated the joint pose.",
+                 "Recast/Detour found a route around the gap.",
+                 "miniaudio produced a finite, nonzero stereo PCM mix.",
+                 "Jolt collision probe settled on the floor."):
+        assert log.count(gate) == 1, gate
+    if control:
+        assert not any(line.startswith(("NativePairedMoodAirborne,", "NativePairedMoodFrozen,", "NativePairedMoodLegacyRestored,", "Character mood: ", "Scene mood: ")) for line in log.splitlines())
+    else:
+        restored = one("NativePairedMoodLegacyRestored")
+        assert len(restored) == 4 and restored[:2] == jump[:2] and digest(restored[2]) and restored[3] == jump[2]
+    return {"jump": jump, "sequence": sequence, "motion": motion, "actions": actions(log)}
+
+
 def paired_trace(log, pins):
     """Real SDL handler and independently causal readback evidence; the
     original 132 gameplay-frame counters remain separate and exact."""
     ids = ["sunny-afternoon", "sunset-backlight", "oppressive-overcast", "extreme-dramatic"]
-    rows = [line.split(",") for line in log.splitlines() if line.startswith("NativePairedMoodPost132,")]
+    rows = [line.split(",") for line in log.splitlines() if line.startswith("NativePairedMoodAirborne,")]
     assert len(rows) == 6 and all(len(row) == 12 for row in rows), rows
     assert [row[3] for row in rows] == ["base-start", *ids, "base-return"]
     assert all(row[1] == pins["paired-mood.json"] and row[2] == pins["paired-mood.ramp.json"] for row in rows)
@@ -343,13 +381,17 @@ def paired_trace(log, pins):
     assert rows[0][5:8] == rows[-1][5:8] == ["0", "0", "0"]
     assert all(int(row[5]) >= 16 and int(row[6]) >= 16 and int(row[7]) > 100 for row in rows[1:5])
     tick = rows[0][8]
+    gameplay = paired_gameplay(log, control=False)
+    assert tick == gameplay["jump"][1]
     assert tick.isdigit() and int(tick) > 0 and all(row[8] == tick for row in rows)
     assert [line for line in log.splitlines() if line.startswith("NativePairedMoodFrozen,")] == [
-        f"NativePairedMoodFrozen,132,{tick},18,5"]
+        f"NativePairedMoodFrozen,{gameplay['jump'][0]},{tick},18,5"]
     for prefix in ("Character mood: ", "Scene mood: "):
         assert [line.removeprefix(prefix) for line in log.splitlines() if line.startswith(prefix)] == [*ids, "base"]
     assert log.count("GPU smoke test submitted 132 frames.") == 1
-    return {"frozen_tick": int(tick), "render_only_readbacks": 18, "actual_f7_events": 5,
+    legacy = [line.split(",")[3] for line in log.splitlines() if line.startswith("NativePairedMoodLegacyRestored,")]
+    assert len(legacy) == 1 and digest(legacy[0])
+    return {"gameplay": gameplay, "legacy_restored_rgba_sha256": legacy[0], "frozen_tick": int(tick), "render_only_readbacks": 18, "actual_f7_events": 5,
             "rows": [{"id": row[3], "rgba_sha256": row[4], "actor_only_pixels": int(row[5]),
                       "world_only_pixels": int(row[6]), "changed_from_base": int(row[7]),
                       "actor_base_rgba_sha256": row[9] if row[9] != "-" else None,
@@ -410,7 +452,7 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     assert len(rows) == 1 and rows[0][1] == "Vulkan" and int(rows[0][2]) > 0
     # Only the unchanged full finite smoke carries the established scripted
     # route/trigger contract. The manual second Play has a separate Stop receipt.
-    finite_log = operator.split("ComposedOperatorFinitePlay,", 1)[0] if active_stop else operator
+    finite_log = operator.split("ComposedOperatorFinitePlay,", 1)[0] if (active_stop or paired_mood) else operator
     play_edges = actions(finite_log)
     after = tree(root)
     changed = {k for k in before if before[k] != after.get(k)}
@@ -427,7 +469,13 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
         assert int(rows[0][2]) == 132
         assert [line for line in operator.splitlines() if line.startswith("ComposedOperatorPairedMood,")] == [
             f"ComposedOperatorPairedMood,{paired_pins['paired-mood.json']},{paired_pins['paired-mood.ramp.json']},5"]
-        paired_receipt = {"pins": paired_pins, "editor_play": paired_trace(operator, paired_pins)}
+        assert operator.count("ComposedOperatorPairedAirborneBegin\n") == 1
+        causal_log = operator.split("ComposedOperatorPairedAirborneBegin\n", 1)[1]
+        assert "ComposedOperatorPairedAirborneClosed,Vulkan,132" in causal_log
+        control = paired_gameplay(finite_log, control=True)
+        causal = paired_trace(causal_log, paired_pins)
+        assert causal["gameplay"] == control
+        paired_receipt = {"pins": paired_pins, "ordinary_control": control, "editor_play": causal}
     if environment_revision:
         expected_changed.add(project_rel.as_posix())
         expected_doc = copy.deepcopy(doc)
@@ -556,11 +604,15 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
         bad = run_capture(base / "paired-wrong-pin", room, "--smoke-project-headless", project, env=bad_env, expected=1, timeout=60)
         wrong_scope = run_capture(base / "paired-wrong-scope", room, "--view-project", project, env=env, expected=1, timeout=60)
         assert all("Paired mood smoke requires the exact selected paired preset pin" in log
-                   and "NativePairedMoodPost132," not in log and "GPU smoke test submitted" not in log
+                   and "NativePairedMoodAirborne," not in log and "GPU smoke test submitted" not in log
                    for log in (bad, wrong_scope)) and tree(root) == after
         paired_receipt["wrong_pin_and_non_smoke_refused"] = True
     # This direct runtime is separate from the finite editor Play, and uses
     # the same exact saved project after real UI Save/Export.
+    if paired_mood:
+        control_env = dict(env, FATE_NATIVE_SMOKE_PAIRED_MOOD_CONTROL="1")
+        direct_control = run_capture(base / "direct-control", room, "--smoke-project-headless", project, env=control_env)
+        assert paired_gameplay(direct_control, control=True) == paired_receipt["ordinary_control"]
     direct = run_capture(base / "direct", room, "--smoke-project-headless", project, env=env)
     assert actions(direct) == play_edges
     if paired_mood:
@@ -574,6 +626,9 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     packaged = relocated / "bin" / ("fate_native_room" + player.suffix)
     assert sha(packaged) == sha(player)
     run_capture(base / "bundle", packaged, "--check-bundle", env=env)
+    if paired_mood:
+        packed_control = run_capture(base / "relocated-control", packaged, "--smoke-bundle-headless", env=control_env)
+        assert paired_gameplay(packed_control, control=True) == paired_receipt["ordinary_control"]
     packed = run_capture(base / "relocated", packaged, "--smoke-bundle-headless", env=env)
     assert actions(packed) == play_edges
     if paired_mood:
