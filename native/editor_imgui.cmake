@@ -150,6 +150,15 @@ if(FATE_NATIVE_BUILD_GENERIC_CREATOR_INSPECTION)
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>
                 --ui $<TARGET_FILE:fate_native_generic_creator_inspection_ui_test>)
         set_tests_properties(fate_native_vulkan_generic_creator_inspection_ui PROPERTIES TIMEOUT 240 LABELS graphics RUN_SERIAL TRUE)
+        if(FATE_NATIVE_BUILD_EDITOR_GENERIC_SCALE_LAYER)
+            target_compile_definitions(fate_native_generic_creator_inspection_ui_test PRIVATE FATE_TEST_GENERIC_SCALE_PANEL=1)
+            target_link_libraries(fate_native_generic_creator_inspection_ui_test PRIVATE picosha2)
+            add_test(NAME fate_native_vulkan_generic_scale_editor_ui
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_generic_creator_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>
+                    --scale-ui $<TARGET_FILE:fate_native_generic_creator_inspection_ui_test>)
+            set_tests_properties(fate_native_vulkan_generic_scale_editor_ui PROPERTIES TIMEOUT 300 LABELS graphics RUN_SERIAL TRUE)
+        endif()
     endif()
 endif()
 if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)

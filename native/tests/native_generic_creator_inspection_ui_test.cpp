@@ -15,6 +15,12 @@
 #include <iomanip>
 #include <limits>
 #include <stdexcept>
+#ifdef FATE_TEST_GENERIC_SCALE_PANEL
+#include <picosha2.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 namespace {
 void Need(bool ok,std::string_view why){if(!ok)throw std::runtime_error(std::string(why));}
@@ -62,7 +68,7 @@ void WriteAcceptedCapture(const std::filesystem::path& output,const std::vector<
     }
     info.close();Need(bool(info),"capture metadata write failed");
 }
-bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* relocated,const char* foreign,const char* foreign_sha,std::vector<AcceptedCapture>* capture)
+bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* relocated,const char* foreign,const char* foreign_sha,std::vector<AcceptedCapture>* capture,bool scale_panel=false)
 {
     std::string error;auto edit=NativeEditSession::Open(ordinary,error);Need(bool(edit),error);
     auto reference=OpenReviewedGenericCreatorV2(reviewed,sha,error);Need(bool(reference),error);
@@ -245,6 +251,152 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
         if(!QueueEditorInput(e,1)||!draw())return false;
         e.type=SDL_EVENT_KEY_UP;e.key.mod=SDL_KMOD_NONE;return QueueEditorInput(e,1)&&draw();
     };
+#ifdef FATE_TEST_GENERIC_SCALE_PANEL
+    if(scale_panel){
+        namespace fs=std::filesystem;
+        const auto project=fs::u8path(reviewed),root=project.parent_path(),base=root.parent_path();
+        const auto output=base/"scale-ui.fate-display-scale.json",stale_output=base/"stale-ui.fate-display-scale.json";
+        const auto wrapper=root/"semantics/rig-semantics.json";
+        const auto sentinel=base/"scale-ui-disposable.txt";
+        constexpr std::string_view sentinel_bytes="Fate generic scale UI disposable fixture v1";
+        constexpr std::string_view project_pin="20d1478dc6b02222ec92deb09b7eec08ea94d37654858660916eddad6c770032";
+        constexpr std::string_view wrapper_pin="c773b3ae1c0de0bf4e8c35d8eb2e1d2dc3e815573013842e498acf0726d75242";
+        const auto hash=[](std::string_view bytes){return picosha2::hash256_hex_string(bytes.begin(),bytes.end());};
+        const auto canonical_single=[&](const fs::path& p){return fs::is_regular_file(fs::symlink_status(p))&&fs::canonical(p)==p&&fs::hard_link_count(p)==1;};
+        Need(base.filename().string().starts_with("fate-v2-generic-semantic-")&&base.parent_path()==fs::canonical(fs::temp_directory_path())&&
+             root==base/"source"&&project==root/"project.json"&&fs::canonical(base)==base&&
+             canonical_single(project)&&canonical_single(wrapper)&&canonical_single(sentinel)&&
+             ReadNativeSourceFile(sentinel)==sentinel_bytes&&std::string_view(sha)==project_pin&&hash(ReadNativeSourceFile(project))==project_pin&&
+             reference->Source().dependency_sha256.at("semantics/rig-semantics.json")==wrapper_pin&&hash(ReadNativeSourceFile(wrapper))==wrapper_pin&&
+             !fs::exists(fs::symlink_status(output))&&!fs::exists(fs::symlink_status(stale_output)),
+             "Scale UI requires exact canonical disposable generated source and fresh outputs.");
+        const auto info=[]()->ImGuiWindow*{
+            for(auto* w:ImGui::GetCurrentContext()->Windows)if(w->Active&&std::string_view(w->Name).find("Generic rig information")!=std::string_view::npos)return w;
+            return nullptr;
+        };
+        const auto hit=[&](ImGuiWindow* w,ImGuiID id){
+            if(!w||!w->Active)return false;
+            const auto previous=io.MousePos;
+            ImGui::DebugLocateItem(id);if(!draw()||ImGui::GetCurrentContext()->DebugLocateId!=0)return false;
+            float x0=INFINITY,y0=INFINITY,x1=-INFINITY,y1=-INFINITY;
+            for(const auto* list:ImGui::GetDrawData()->CmdLists)if(list==ImGui::GetForegroundDrawList(w))
+                for(const auto& v:list->VtxBuffer)if((v.col&0xffffffU)==0xff00U&&w->InnerClipRect.Contains(v.pos)&&
+                    (std::abs(v.pos.x-previous.x)>=4||std::abs(v.pos.y-previous.y)>=4)){
+                    x0=std::min(x0,v.pos.x);y0=std::min(y0,v.pos.y);x1=std::max(x1,v.pos.x);y1=std::max(y1,v.pos.y);}
+            if(!(x1>x0&&y1>y0))return false;
+            const ImVec2 pts[]={{(x0+x1)*.5F,(y0+y1)*.5F},{x0+.2F*(x1-x0),(y0+y1)*.5F},{x0+.8F*(x1-x0),(y0+y1)*.5F}};
+            for(auto p:pts){
+                if(!mouse(SDL_EVENT_MOUSE_MOTION,p))return false;
+                auto& g=*ImGui::GetCurrentContext();if(g.HoveredWindow!=w||g.HoveredId!=id||g.HoveredIdIsDisabled)continue;
+                return mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,p)&&mouse(SDL_EVENT_MOUSE_BUTTON_UP,p)&&draw();
+            }
+            return false;
+        };
+        const auto scroll=[&](float delta){
+            auto* w=info();if(!w)return false;const auto r=w->InnerRect;
+            if(!mouse(SDL_EVENT_MOUSE_MOTION,{r.Max.x-12.F,r.Min.y+20.F}))return false;
+            SDL_Event e{};e.type=SDL_EVENT_MOUSE_WHEEL;e.wheel.windowID=1;e.wheel.y=delta;
+            return QueueEditorInput(e,1)&&draw()&&draw();
+        };
+        const auto locate=[&](auto id){
+            for(int i=0;i<80;++i){auto* w=info();if(!w)return false;if(hit(w,id(w)))return true;
+                if(i==0){if(!scroll(40))return false;}
+                else if(w->Scroll.y>=w->ScrollMax.y-1.F||!scroll(-.5F))return false;}
+            return false;
+        };
+        const auto button=[&](const char* label){return locate([&](ImGuiWindow* w){return w->GetID(label);});};
+        const auto text=[&](const char* value){
+            if(!key(SDL_SCANCODE_A,SDLK_A,SDL_KMOD_CTRL))return false;
+            SDL_Event e{};e.type=SDL_EVENT_TEXT_INPUT;e.text.windowID=1;e.text.text=value;
+            return QueueEditorInput(e,1)&&draw()&&key(SDL_SCANCODE_RETURN,SDLK_RETURN,SDL_KMOD_NONE)&&draw();
+        };
+        const auto field=[&](const char* label,const std::string& value){return button(label)&&text(value.c_str());};
+        const auto component=[&](int row,int axis,const char* value){
+            return locate([&](ImGuiWindow* w){
+                auto id=ImHashData(&row,sizeof(row),w->ID);id=ImHashStr("XYZ scale",0,id);
+                id=ImHashData(&axis,sizeof(axis),id);return ImHashStr("",0,id);
+            })&&text(value);
+        };
+        const auto says=[&](std::string_view needle){
+            for(int i=0;i<80;++i){
+                if(!draw(true))return false;
+                if(logged.find(needle)!=std::string::npos)return true;
+                auto* w=info();if(!w)return false;
+                if(i==0){if(!scroll(40.F))return false;}
+                else if(w->Scroll.y>=w->ScrollMax.y-1.F||!scroll(-.5F))return false;
+            }
+            return false;
+        };
+        Need(click_item(stage(),"Key 3")&&draw(), "Actual unscaled reviewed midpoint key.");selected(2);
+        const auto pixels=read();
+        const auto exact_stage=[&](){selected(2);return diff(pixels,read())==0&&unchanged();};
+        Need(button("Local unsigned display-scale authoring")&&button("Create local unsigned scale layer")&&
+             button("Reviewed semantic branch"),"Actual scale panel/branch combo.");
+        const auto& stack=ImGui::GetCurrentContext()->OpenPopupStack;
+        Need(!stack.empty()&&stack.back().Window&&hit(stack.back().Window,stack.back().Window->GetID("wing-a"))&&draw(),
+             "Actual eligible semantic branch choice.");
+        Need(button("Validate all five keys")&&exact_stage(),"Actual neutral CPU validation retains unscaled stage.");
+        Need(component(2,0,"1.1")&&component(2,1,"0.9")&&component(2,2,"1.05")&&
+             button("Validate all five keys")&&says("Changed keys: 1")&&exact_stage(),"Actual independent XYZ key and CPU validation.");
+        Need(button("Local Undo")&&says("Changed keys: 0")&&exact_stage()&&button("Local Redo")&&
+             says("Changed keys: 1")&&exact_stage(),"Actual nonempty local Undo/Redo; unscaled stage exact.");
+        Need(!workspace.MayClose(),"Dirty local scale must refuse direct host close.");
+        workspace.RequestClose();Need(draw()&&draw(),"Actual host close request routed to dirty scale modal.");
+        auto* close_modal=ImGui::FindWindowByName("Discard unsaved scale layer and close inspection");
+        Need(close_modal&&close_modal->Active&&hit(close_modal,close_modal->GetID("Keep editing scale layer"))&&draw()&&
+             !workspace.MayClose()&&!workspace.DiscardRequested()&&exact_stage(),"Keep editing consumes real close request and retains unsaved layer.");
+        Need(field("Fresh absolute layer path",output.string())&&button("Save As unsigned scale layer")&&
+             says("Last saved unsigned SHA-256:")&&fs::is_regular_file(output)&&workspace.MayClose()&&exact_stage(),"Actual exclusive first unsigned layer Save As.");
+        const auto layer=ReadNativeSourceFile(output),digest=hash(layer);
+        Need(says(digest)&&button("Save As unsigned scale layer")&&says("Choose a fresh canonical standalone")&&
+             ReadNativeSourceFile(output)==layer&&exact_stage(),"Actual occupied Save As refused; original layer retained.");
+        Need(field("Saved unsigned layer path",output.string())&&field("Expected unsigned layer SHA-256",std::string(64,'0'))&&
+             button("Open saved unsigned layer")&&says("Unsigned scale layer digest mismatch")&&exact_stage(),"Actual wrong layer digest refused.");
+        Need(field("Expected unsigned layer SHA-256",digest)&&button("Open saved unsigned layer")&&says("Changed keys: 1")&&exact_stage(),"Actual saved layer reopened by explicit digest.");
+        // Exact stale mutable challenge only on the independently generated
+        // private fixture, with actual inode and byte ownership, same-size
+        // whitespace. No path supplied for an arbitrary mutation.
+        const auto raw=ReadNativeSourceFile(wrapper);const auto wrapper_stamp=fs::last_write_time(wrapper);auto changed=raw;
+        const auto space=changed.find(' ');Need(space!=std::string::npos,"Exact stale wrapper whitespace.");changed[space]='\t';
+        struct OwnedRestore{
+            fs::path file;std::string raw,changed;struct stat identity{};fs::file_time_type stamp;bool modified=false;
+            bool write(std::string_view expected,std::string_view next,bool arm=false){
+                struct stat now{};if(::lstat(file.c_str(),&now)!=0||!S_ISREG(now.st_mode)||now.st_nlink!=1||
+                    now.st_dev!=identity.st_dev||now.st_ino!=identity.st_ino||expected.size()!=next.size())return false;
+                const int fd=::open(file.c_str(),O_RDWR|O_NOFOLLOW|O_CLOEXEC);if(fd<0)return false;
+                struct stat f{};std::string bytes(expected.size(),'\0');
+                const bool exact=::fstat(fd,&f)==0&&S_ISREG(f.st_mode)&&f.st_dev==identity.st_dev&&f.st_ino==identity.st_ino&&f.st_nlink==1&&
+                    f.st_size==static_cast<off_t>(expected.size())&&::pread(fd,bytes.data(),bytes.size(),0)==static_cast<ssize_t>(bytes.size())&&bytes==expected;
+                const bool written=exact&&::pwrite(fd,next.data(),next.size(),0)==static_cast<ssize_t>(next.size());
+                // Arm after the full actual write, even if flush/readback
+                // later fails. Rollback still requires exact owned bytes.
+                if(written&&arm)modified=true;
+                const bool ok=written&&::fsync(fd)==0&&::pread(fd,bytes.data(),bytes.size(),0)==static_cast<ssize_t>(bytes.size())&&bytes==next;
+                ::close(fd);return ok;
+            }
+            ~OwnedRestore(){if(modified&&write(changed,raw)){std::error_code ec;fs::last_write_time(file,stamp,ec);}}
+        };
+        {
+            Need(canonical_single(wrapper)&&canonical_single(project)&&canonical_single(sentinel)&&
+                 ReadNativeSourceFile(sentinel)==sentinel_bytes&&hash(ReadNativeSourceFile(project))==project_pin&&
+                 hash(raw)==wrapper_pin&&ReadNativeSourceFile(wrapper)==raw,"Exact stale source fixture before mutation.");
+            OwnedRestore restore{wrapper,raw,changed,{},wrapper_stamp};
+            Need(::lstat(wrapper.c_str(),&restore.identity)==0&&restore.write(raw,changed,true),"Owned stale fixture write.");
+            Need(field("Fresh absolute layer path",stale_output.string())&&button("Save As unsigned scale layer")&&
+                 says("dependency digest mismatch")&&!fs::exists(stale_output)&&exact_stage(),"Actual stale reviewed source refuses Save As; unscaled retained stage exact.");
+        }
+        Need(canonical_single(wrapper)&&ReadNativeSourceFile(wrapper)==raw&&fs::last_write_time(wrapper)==wrapper_stamp&&
+             ReadNativeSourceFile(output)==layer,"Owned stale restore bytes/mtime and saved layer immutable.");
+        Need(click_item(top(),"Close inspection")&&draw()&&draw()&&unchanged()&&workspace.CanPlay()==was_playable,"Close clean scale inspection; ordinary editor unchanged.");
+        Need(request(relocated,sha)&&draw()&&draw(),"Actual cold relocated reviewed generic owner.");
+        selected(-1);
+        Need(button("Local unsigned display-scale authoring")&&button("Create local unsigned scale layer")&&
+             field("Saved unsigned layer path",output.string())&&field("Expected unsigned layer SHA-256",digest)&&
+             button("Open saved unsigned layer")&&says("Changed keys: 1")&&unchanged(),"Actual cold relocated unsigned layer open.");
+        selected(-1);Need(click_item(top(),"Close inspection")&&draw()&&unchanged(),"Close cold inspection.");
+        bgfx::resetView(4);std::cout<<"SCALE_UI_UNSIGNED "<<digest<<'\n';return true;
+    }
+#endif
     const std::array<std::tuple<SDL_Scancode,SDL_Keycode,SDL_Keymod>,6> shortcuts{{
         {SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL},{SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL},
         {SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL},{SDL_SCANCODE_F8,SDLK_F8,SDL_KMOD_NONE},
@@ -301,9 +453,13 @@ int main(int argc,char** argv)
     std::vector<AcceptedCapture> capture;
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
     if(!bgfx::init(init))return 2;bool ok=false;
-    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],argv[4],argv[5],argv[6],argc==8?&capture:nullptr);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
+    const bool scale_panel=argc==8&&std::string_view(argv[7])=="--scale-panel";
+#ifndef FATE_TEST_GENERIC_SCALE_PANEL
+    if(scale_panel){bgfx::shutdown();return 1;}
+#endif
+    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],argv[4],argv[5],argv[6],argc==8&&!scale_panel?&capture:nullptr,scale_panel);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();
-    if(ok&&argc==8){
+    if(ok&&argc==8&&!scale_panel){
         try{
             const auto output=std::filesystem::u8path(argv[7]);
             const auto review=std::filesystem::canonical(std::filesystem::u8path(argv[2]));

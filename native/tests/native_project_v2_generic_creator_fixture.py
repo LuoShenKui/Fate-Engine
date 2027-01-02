@@ -15,7 +15,7 @@ from native_project_v2_precision_fixture import sha, dump, inventory, call
 from native_project_v2_control_bake_fixture import verify_source, native_compare, GLB_SHA, NEUTRAL_PLAN, CLIPS
 
 
-def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,scale_controller_exe=None):
+def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,scale_controller_exe=None,scale_ui=False):
     if capture_dir is not None:
         from native_generic_creator_capture import validate_destination
         validate_destination(capture_dir,repo)
@@ -134,6 +134,11 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,
             command=[str(ui_exe),str(ordinary),str(project),reviewed,str(relocated/'project.json'),str(fd),sha(fd)]
             staged_capture=base/'accepted-capture'
             if capture_dir is not None:command.append(str(staged_capture))
+            if scale_ui:
+                sentinel=base/'scale-ui-disposable.txt'
+                with sentinel.open('x') as owned:owned.write('Fate generic scale UI disposable fixture v1')
+                scale_wrapper_stamp=w.stat().st_mtime_ns
+                command.append('--scale-panel')
             ui_run=subprocess.run(command,capture_output=True,timeout=120)
             # Preserve actual native UI stdout bytes before later legacy
             # probes. Do not hash a later subprocess (or normalized text).
@@ -142,6 +147,17 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,
             print(ui_stdout.decode('utf-8'))
             assert ui_run.returncode==0,(ui_run.returncode,ui_stdout,ui_run.stderr)
             assert inventory(root)==inventory(relocated)==baseline and inventory(ordinary_root)==ordinary_before
+            if scale_ui:
+                output=base/'scale-ui.fate-display-scale.json'
+                rows=[line.split() for line in ui_stdout.decode('utf-8').splitlines() if line.startswith('SCALE_UI_UNSIGNED ')]
+                assert rows==[['SCALE_UI_UNSIGNED',sha(output)]]
+                local=json.loads(output.read_bytes())
+                assert local['unsigned'] and not local['production_admitted'] and local['group_id']=='wing-a'
+                assert local['source']['project_sha256']==reviewed and local['source']['dependency_sha256']==deps
+                assert len(local['keys'])==5 and all(abs(x-y)<1e-6 for x,y in zip(local['keys'][2]['scale_xyz'],[1.1,.9,1.05],strict=True))
+                assert not (base/'stale-ui.fate-display-scale.json').exists()
+                assert w.stat().st_mtime_ns==scale_wrapper_stamp and sentinel.read_text()=='Fate generic scale UI disposable fixture v1'
+
         negatives=[]
         def restore():
             for n,data in originals.items():
@@ -272,9 +288,10 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,
 
 if __name__=='__main__':
     args=sys.argv[3:]
-    assert args in ([],['--owner']) or (len(args)==2 and args[0] in ('--scale-layer','--scale-editor-controller')) or (len(args) in (2,4) and args[0]=='--ui' and (len(args)==2 or args[2]=='--capture'))
+    assert args in ([],['--owner']) or (len(args)==2 and args[0] in ('--scale-layer','--scale-editor-controller')) or (len(args)==2 and args[0]=='--scale-ui') or (len(args) in (2,4) and args[0]=='--ui' and (len(args)==2 or args[2]=='--capture'))
     main(*(Path(p).resolve() for p in sys.argv[1:3]),owner_check=args==['--owner'],
-        ui_exe=Path(args[1]).resolve() if len(args)>=2 and args[0]=='--ui' else None,
+        ui_exe=Path(args[1]).resolve() if len(args)>=2 and args[0] in ('--ui','--scale-ui') else None,
         capture_dir=Path(args[3]) if len(args)==4 else None,
         scale_exe=Path(args[1]).resolve() if len(args)==2 and args[0]=='--scale-layer' else None,
-        scale_controller_exe=Path(args[1]).resolve() if len(args)==2 and args[0]=='--scale-editor-controller' else None)
+        scale_controller_exe=Path(args[1]).resolve() if len(args)==2 and args[0]=='--scale-editor-controller' else None,
+        scale_ui=len(args)==2 and args[0]=='--scale-ui')
