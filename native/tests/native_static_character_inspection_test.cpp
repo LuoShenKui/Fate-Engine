@@ -1,0 +1,111 @@
+#include "native_static_character_inspection.h"
+#include <json.hpp>
+#include <picosha2.h>
+#include <bit>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#include <algorithm>
+using json=nlohmann::json;
+using Asset=NativeStaticCharacterInspectionAsset;
+namespace {
+void Need(bool v,const char* why){if(!v)throw std::runtime_error(why);}
+void U32(std::string& b,std::uint32_t x){for(unsigned i=0;i<4;++i)b.push_back(static_cast<char>((x>>(8*i))&255));}
+void F32(std::string& b,float x){U32(b,std::bit_cast<std::uint32_t>(x));}
+std::string Sha(const std::string& b){return picosha2::hash256_hex_string(b.begin(),b.end());}
+const std::array<std::string,3> names{"SkinSource","LeftPigment","RightPigment"};
+struct Fixture {
+ json doc;std::string bin;
+ std::string Bytes()const{
+  auto j=doc;if(!j.contains("buffers"))j["buffers"]=json::array({json::object()});
+  j["buffers"][0]["byteLength"]=bin.size();
+  auto js=j.dump();while(js.size()%4)js+=' ';
+  auto bd=bin;while(bd.size()%4)bd+='\0';
+  std::string b;U32(b,0x46546c67);U32(b,2);U32(b,static_cast<std::uint32_t>(28+js.size()+bd.size()));
+  U32(b,static_cast<std::uint32_t>(js.size()));U32(b,0x4e4f534a);b+=js;
+  U32(b,static_cast<std::uint32_t>(bd.size()));U32(b,0x004e4942);b+=bd;return b;
+ }
+};
+Fixture Make(){
+ Fixture f;auto& j=f.doc;
+ j={{"asset",{{"version","2.0"}}},{"scene",0},{"scenes",json::array({{{"nodes",{0,1,2}}}})}};
+ for(auto key:{"bufferViews","accessors","images","textures","materials","nodes","meshes"})j[key]=json::array();
+ auto view=[&](std::size_t start){auto id=j["bufferViews"].size();j["bufferViews"].push_back({{"buffer",0},{"byteOffset",start},{"byteLength",f.bin.size()-start}});while(f.bin.size()%4)f.bin+='\0';return id;};
+ auto floats=[&](std::initializer_list<float> values,const char* type,std::size_t count){auto start=f.bin.size();for(float x:values)F32(f.bin,x);auto id=j["accessors"].size();j["accessors"].push_back({{"bufferView",view(start)},{"componentType",5126},{"count",count},{"type",type}});return id;};
+ const auto p=floats({0,0,0,.1F,0,0,0,.1F,0},"VEC3",3);
+ j["accessors"][p]["min"]={0,0,0};j["accessors"][p]["max"]={.1F,.1F,0};
+ const auto n=floats({.6F,0,.8F,0,0,1,0,.6F,.8F},"VEC3",3);
+ const auto uv=floats({0,0,1,0,0,1},"VEC2",3);
+ const auto start=f.bin.size();for(auto x:{0U,1U,2U})U32(f.bin,x);
+ const auto ix=j["accessors"].size();j["accessors"].push_back({{"bufferView",view(start)},{"componentType",5125},{"count",3},{"type","SCALAR"}});
+ // Independently authored 1x1 RGB PNGs (not a model or private image).
+ const std::array<std::vector<unsigned char>,3> png{{
+  {137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,2,0,0,0,144,119,83,222,0,0,0,12,73,68,65,84,120,156,99,120,182,101,41,0,4,195,2,64,123,137,216,232,0,0,0,0,73,69,78,68,174,66,96,130},
+  {137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,2,0,0,0,144,119,83,222,0,0,0,12,73,68,65,84,120,156,99,8,80,158,6,0,1,208,1,10,202,140,248,77,0,0,0,0,73,69,78,68,174,66,96,130},
+  {137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,2,0,0,0,144,119,83,222,0,0,0,12,73,68,65,84,120,156,99,16,233,9,5,0,1,173,0,246,73,239,155,193,0,0,0,0,73,69,78,68,174,66,96,130},
+ }};
+ for(unsigned i=0;i<3;++i){
+  const auto at=f.bin.size();for(auto byte:png[i])f.bin.push_back(static_cast<char>(byte));
+  j["images"].push_back({{"bufferView",view(at)},{"mimeType","image/png"}});
+  j["textures"].push_back({{"source",i}});
+  j["materials"].push_back({{"name",names[i]},{"pbrMetallicRoughness",{{"baseColorTexture",{{"index",i}}},{"metallicFactor",0.0},{"roughnessFactor",0.8}}}});
+  j["meshes"].push_back({{"name","Mesh"+std::to_string(i)},{"primitives",json::array({{{"attributes",{{"POSITION",p},{"NORMAL",n},{"TEXCOORD_0",uv}}},{"indices",ix},{"material",i}}})}});
+  j["nodes"].push_back({{"name","Node"+std::to_string(i)},{"mesh",i},{"translation",{float(i)*.15F,0.F,0.F}}});
+ }
+ j["nodes"][1]["scale"]={-2.F,3.F,1.F};return f;
+}
+bool Near(float a,float b){return std::abs(a-b)<1e-6F;}
+}
+int main(){
+ try{
+  const auto fixture=Make();auto bytes=fixture.Bytes();std::string error;
+  auto a=DecodeNativeStaticCharacterInspection(bytes,Sha(bytes),names,error);
+  Need(bool(a),"actual static source GLB decode");
+  Need(a->SourceSha256()==Sha(bytes)&&a->Surfaces().size()==3&&a->Materials().size()==3&&
+       a->Images().size()==3&&a->Textures().size()==3,"exact content/three actual roles");
+  for(unsigned i=0;i<3;++i){
+   const auto& s=a->Surfaces()[i];
+   Need(s.role==static_cast<Asset::Role>(i)&&s.node_name=="Node"+std::to_string(i)&&s.material_name==names[i]&&
+        s.vertices.size()==3&&s.indices.size()==3&&s.material==i&&
+        a->Materials()[i].semantic==(i?"Eye":"Skin")&&a->Materials()[i].base_texture==i&&
+        a->Textures()[i].image==i&&s.vertices[1].uv0==std::array<float,2>{1,0},"actual independent source roles/UV");
+  }
+  const auto& m=a->Surfaces()[1];const auto& x=m.vertices[0];
+  const float len=std::hypot(.3F,.8F);
+  Need(m.mirrored&&m.indices==std::vector<std::uint32_t>{0,2,1}&&Near(x.position[0],.15F)&&
+       Near(m.vertices[1].position[0],-.05F)&&Near(x.normal[0],-.3F/len)&&Near(x.normal[2],.8F/len)&&
+       Near(a->Surfaces()[0].vertices[0].normal[0],.6F),"actual smooth normals inverse transpose and mirrored winding");
+  Need(a->Images()[0].encoded!=a->Images()[1].encoded&&a->Images()[1].encoded!=a->Images()[2].encoded,"independent pigment bytes");
+  Need(!LoadSkinnedCharacterBytes(bytes,error),"old actual skinned loader still refuses unrigged source");
+  Need(!DecodeNativeStaticCharacterInspection(bytes,std::string(64,'0'),names,error),"wrong content SHA");
+  Need(!DecodeNativeStaticCharacterInspection(bytes,Sha(bytes),{names[0],names[1],names[1]},error),"duplicate role");
+  unsigned negatives=0;
+  auto reject=[&](auto change){auto q=fixture;change(q.doc);auto b=q.Bytes();Need(!DecodeNativeStaticCharacterInspection(b,Sha(b),names,error),"unsupported static source must fail");++negatives;};
+  reject([](json& j){j["materials"][1]["alphaMode"]="BLEND";});
+  reject([](json& j){j["materials"][1]["alphaMode"]="MASK";});
+  reject([](json& j){j["meshes"][0]["primitives"][0]["attributes"].erase("NORMAL");});
+  reject([](json& j){j["meshes"][0]["primitives"][0]["attributes"].erase("TEXCOORD_0");});
+  reject([](json& j){j["nodes"][1]["scale"]={0,1,1};});
+  reject([](json& j){j["nodes"][1]["name"]="Node0";});
+  reject([](json& j){j["materials"][1]["name"]=names[0];});
+  reject([](json& j){j["materials"][1]["pbrMetallicRoughness"]["baseColorTexture"]["texCoord"]=1;});
+  reject([](json& j){j["materials"][1]["pbrMetallicRoughness"]["metallicFactor"]=1;});
+  reject([](json& j){j["textures"][1]["source"]=0;});
+  reject([](json& j){j["extensionsUsed"]={"KHR_materials_unlit"};});
+  reject([](json& j){j["nodes"][0]["extras"]={{"physics",true}};});
+  reject([](json& j){j["asset"]["extras"]={{"reviewed",true}};});
+  reject([](json& j){j["buffers"]=json::array({{{"extras",{{"unknown",true}}}}});});
+  reject([](json& j){j["bufferViews"][0]["extensions"]={{"FATE_unknown",json::object()}};});
+  reject([](json& j){j["bufferViews"][0]["extras"]={{"physics",true}};});
+  reject([](json& j){j["accessors"][0]["extensions"]={{"FATE_unknown",json::object()}};});
+  reject([](json& j){j["images"][0]["extras"]={{"unknown",true}};});
+  reject([](json& j){j["textures"][1]["extensions"]={{"FATE_unknown",json::object()}};});
+  reject([](json& j){j["samplers"]=json::array({{{"extras",{{"unknown",true}}}}});j["textures"][0]["sampler"]=0;});
+  reject([](json& j){j["accessors"][0]["sparse"]={{"count",1},{"indices",{{"bufferView",3},{"componentType",5125}}},{"values",{{"bufferView",0}}}};});
+  reject([](json& j){j["bufferViews"][0]["extensions"]={{"EXT_meshopt_compression",{{"buffer",0},{"byteOffset",0},{"byteLength",36},{"byteStride",12},{"count",3},{"mode","ATTRIBUTES"},{"filter","NONE"}}}};});
+  reject([](json& j){j["scenes"][0]["nodes"]={0,1};});
+  reject([](json& j){j["meshes"][0]["primitives"][0]["targets"]=json::array({{{"POSITION",0}}});});
+  std::cout<<"StaticCharacterInspection actual decode roles=3 normals=1 mirror=1 negative="<<negatives<<",no rig/Project/renderer\n";
+  return 0;
+ }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+}

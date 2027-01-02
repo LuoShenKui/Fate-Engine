@@ -1,5 +1,8 @@
 #include "editor_generic_creator_inspection.h"
 #include "editor_imgui_renderer.h"
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+#include "editor_generic_scale_layer_panel.h"
+#endif
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
@@ -101,6 +104,14 @@ bool EditorGenericCreatorInspection::FrameCamera(std::uint16_t width,std::uint16
     };
     return passes(owner_->Bind())&&std::ranges::all_of(owner_->Keys(),passes);
 }
+bool EditorGenericCreatorInspection::HasUnsavedScaleLayer()const noexcept
+{
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+    return scale_layer_&&scale_layer_->Dirty();
+#else
+    return false;
+#endif
+}
 bool EditorGenericCreatorInspection::DrawInspection()
 {
     submitted_=false;
@@ -113,7 +124,35 @@ bool EditorGenericCreatorInspection::DrawInspection()
     if(ImGui::Begin("Fate Creator - Reviewed Generic Rig",nullptr,panel_flags)){
         ImGui::TextUnformatted("Fate Character Creator | Reviewed generic rig");ImGui::SameLine();
         if(ImGui::Button("Close inspection"))close=true;
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+        if(editor_close_requested_){
+            editor_close_requested_=false;
+            if(HasUnsavedScaleLayer()){
+                close=false;editor_close_after_discard_=true;
+                ImGui::OpenPopup("Discard unsaved scale layer and close inspection");
+            }else{close=true;editor_close_confirmed_=true;}
+        }else if(close&&HasUnsavedScaleLayer()){
+            close=false;editor_close_after_discard_=false;
+            ImGui::OpenPopup("Discard unsaved scale layer and close inspection");
+        }
+        if(ImGui::BeginPopupModal("Discard unsaved scale layer and close inspection",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+            ImGui::TextWrapped(editor_close_after_discard_?
+                "Close the editor and discard unsigned local scale inputs? The reviewed rig and ordinary saved Project remain unchanged.":
+                "Close inspection and discard unsigned local scale inputs? The reviewed rig and ordinary editor remain unchanged.");
+            if(ImGui::Button(editor_close_after_discard_?"Discard local layer and close editor":"Discard and close inspection")){
+                close=true;editor_close_confirmed_=editor_close_after_discard_;editor_close_after_discard_=false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();if(ImGui::Button("Keep editing scale layer")){
+                close=false;editor_close_after_discard_=false;editor_close_confirmed_=false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+        ImGui::TextDisabled("Unscaled reviewed viewport | 5 reviewed keys + Bind | Technical lighting | No production admission");
+#else
         ImGui::TextDisabled("Read-only | Authored precision: 5 reviewed keys + Bind | Technical lighting | No production admission");
+#endif
         ImGui::Separator();
         const float panel=std::clamp(ImGui::GetContentRegionAvail().x*.32F,240.F,420.F);
         const float stage=std::max(120.F,ImGui::GetContentRegionAvail().x-panel-ImGui::GetStyle().ItemSpacing.x);
@@ -166,6 +205,13 @@ bool EditorGenericCreatorInspection::DrawInspection()
         ImGui::EndChild();ImGui::SameLine();
         if(ImGui::BeginChild("Generic rig information",{0,0},ImGuiChildFlags_Borders)){
             const auto& s=owner_->Semantics();const auto& src=owner_->Source();const auto& asset=owner_->Asset();const auto& b=owner_->Bounds();
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+            if(!close){
+                if(!scale_layer_)scale_layer_=std::make_shared<EditorGenericScaleLayerPanel>();
+                scale_layer_->Draw(std::filesystem::u8path(path_.data()),digest_.data(),*owner_);
+                ImGui::Separator();
+            }
+#endif
             ImGui::Text("Deform bones: %zu | Semantic groups: %zu",s.bones.size(),s.groups.size());
             ImGui::Text("All-pose bound radius: %.4f m",b.radius);
             if(ImGui::CollapsingHeader("Stable deform identifiers",ImGuiTreeNodeFlags_DefaultOpen)){

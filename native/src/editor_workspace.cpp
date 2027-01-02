@@ -203,6 +203,14 @@ bool SyncKeyPreviews(const NativeEditSession& edit,SceneRenderer& renderer)
 
 }
 
+bool EditorWorkspace::MayClose() const
+{
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+    if(generic_creator_active_&&generic_creator_&&generic_creator_->HasUnsavedScaleLayer())return false;
+#endif
+    return !local_draft_check_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
+}
+
 EditorWorkspace::EditorWorkspace(NativeEditSession& edit)
     : edit_(edit), scene_(std::make_unique<SceneRenderer>()) {}
 
@@ -6442,8 +6450,26 @@ void EditorWorkspace::Draw()
 #endif
 #ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
     if(generic_creator_active_){
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+        if(close_requested_){
+            close_requested_=false;
+            generic_creator_->RequestEditorClose();
+        }
+#endif
         if(generic_creator_->DrawInspection()){
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+            const bool close_editor=generic_creator_->EditorCloseConfirmed();
+#endif
             generic_creator_.reset();generic_creator_active_=false;
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+            // Local discard confirms only local scale inputs. If ordinary
+            // edits somehow exist, their own separate close guard still owns
+            // the decision; never silently discard them.
+            if(close_editor){
+                if(!edit_.IsDirty()&&!export_.Running())discard_=true;
+                else close_requested_=true;
+            }
+#endif
         }
         return; // Never submit both views in one Draw.
     }

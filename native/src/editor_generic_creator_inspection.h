@@ -6,6 +6,7 @@
 // Editor-only, no project/session/authoring mutation API. Retained reviewed
 // asset outlives both its renderer and framebuffer. No deferred submission
 // of the ordinary scene while active.
+class EditorGenericScaleLayerPanel;
 class EditorGenericCreatorInspection final
 {
 public:
@@ -14,6 +15,9 @@ public:
     // true means close requested; caller destroys this state and returns
     // without rendering the ordinary viewport until the next Draw.
     bool DrawInspection();
+    bool HasUnsavedScaleLayer()const noexcept;
+    void RequestEditorClose()noexcept{editor_close_requested_=true;}
+    bool EditorCloseConfirmed()const noexcept{return editor_close_confirmed_;}
     const NativeVerifiedGenericCreator* Owner()const noexcept{return owner_.get();}
     const SceneRenderer* Renderer()const noexcept{return renderer_.get();}
     const SceneViewportTarget& Target()const noexcept{return viewport_;}
@@ -29,10 +33,13 @@ private:
     std::array<char,65> digest_{};
     std::string error_;
     std::shared_ptr<const NativeVerifiedGenericCreator> owner_;
+    // Unconditional class layout; optional panel owns only local CPU state.
+    std::shared_ptr<EditorGenericScaleLayerPanel> scale_layer_;
     SceneGeometry stage_;
     std::unique_ptr<SceneRenderer> renderer_;
     SceneViewportTarget viewport_;
     int selected_=-1;
     double yaw_{},pitch_{},zoom_=1.;
     bool submitted_{},fatal_{};
+    bool editor_close_requested_{},editor_close_after_discard_{},editor_close_confirmed_{};
 };

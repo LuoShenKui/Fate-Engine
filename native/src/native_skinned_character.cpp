@@ -1,4 +1,6 @@
 #include "native_skinned_character.h"
+#include "native_static_character_inspection.h"
+#include <picosha2.h>
 #include <cgltf.h>
 #include <json.hpp>
 #include <set>
@@ -566,6 +568,66 @@ std::optional<std::vector<CharacterExpression>> DecodeFateExpressions(std::strin
     catch(const std::runtime_error&){return std::nullopt;}
 }
 
+bool DecodeCharacterMaterialResources(const cgltf_data* data,std::vector<CharacterImage>& images,
+    std::vector<CharacterTexture>& textures,std::vector<CharacterMaterial>& materials,std::string& error)
+{
+    const auto reject=[&](const char* reason){error=reason;return false;};
+    if (data->images_count > 1024 || data->textures_count > 1024)
+        return reject("Character texture count exceeds the import budget.");
+    std::size_t byte_budget = 128U * 1024U * 1024U;
+    for (std::size_t i = 0; i < data->images_count; ++i)
+    {
+        const auto& source = data->images[i];
+        const auto mime = DecodeGltfText(source.mime_type);
+        if (source.uri || !source.buffer_view || (mime != "image/png" && mime != "image/jpeg") ||
+            !source.buffer_view->size || source.buffer_view->size > byte_budget)
+        {
+            error = "Expected an embedded PNG or JPEG character image at " + std::to_string(i) +
+                ": mime=" + mime + " uri=" + (source.uri ? source.uri : "<absent>") +
+                " bytes=" + std::to_string(source.buffer_view ? source.buffer_view->size : 0) + ".";
+            return false;
+        }
+        const auto* bytes = cgltf_buffer_view_data(source.buffer_view);
+        if (!bytes) return reject("Missing embedded character image bytes.");
+        const auto size = source.buffer_view->size;
+        constexpr std::array<std::uint8_t, 8> png{137,80,78,71,13,10,26,10};
+        if ((mime == "image/png" && (size < png.size() || !std::equal(png.begin(), png.end(), bytes))) ||
+            (mime == "image/jpeg" && (size < 3 || bytes[0] != 0xff || bytes[1] != 0xd8 || bytes[2] != 0xff)))
+            return reject("Embedded image signature does not match its media type.");
+        images.push_back({DecodeGltfText(source.name), mime, {bytes, bytes + size}});
+        byte_budget -= size;
+    }
+    for (std::size_t i = 0; i < data->textures_count; ++i)
+    {
+        const auto& t = data->textures[i];
+        if (!t.image || t.has_basisu || t.has_webp) return reject("Unsupported character texture reference.");
+        textures.push_back({static_cast<std::uint32_t>(t.image - data->images),
+            t.sampler ? t.sampler->wrap_s : cgltf_wrap_mode_repeat,
+            t.sampler ? t.sampler->wrap_t : cgltf_wrap_mode_repeat,
+            t.sampler ? t.sampler->min_filter : cgltf_filter_type_undefined,
+            t.sampler ? t.sampler->mag_filter : cgltf_filter_type_undefined});
+    }
+    for (std::size_t i = 0; i < data->materials_count; ++i)
+    {
+        const auto& m = data->materials[i];
+        const auto& color = m.pbr_metallic_roughness.base_color_factor;
+        CharacterMaterial result{DecodeGltfText(m.name), {color[0],color[1],color[2],color[3]}, {}, 0, m.alpha_cutoff,
+            m.alpha_mode == cgltf_alpha_mode_mask ? CharacterMaterial::Alpha::Mask :
+            m.alpha_mode == cgltf_alpha_mode_blend ? CharacterMaterial::Alpha::Blend : CharacterMaterial::Alpha::Opaque, "Generic", "", 0.0F, {}, {}, {}};
+        const auto& binding = m.pbr_metallic_roughness.base_color_texture;
+        if (const auto* texture = binding.texture)
+        {
+            if (binding.texcoord != 0 || binding.has_transform)
+                return reject("Character base texture requires unsupported UV transform or set.");
+            result.base_texture = static_cast<std::uint32_t>(texture - data->textures);
+            result.base_texcoord = static_cast<std::uint32_t>(binding.texcoord);
+        }
+        if (!Finite(result.base_color) || !std::isfinite(result.alpha_cutoff)) return reject("Invalid material factor.");
+        materials.push_back(std::move(result));
+    }
+    return true;
+}
+
 std::optional<SkinnedCharacter> DecodeCharacter(const cgltf_options& options, cgltf_data* raw, std::string& error)
 {
     const auto reject = [&](const char* reason) -> std::optional<SkinnedCharacter> {
@@ -640,59 +702,7 @@ std::optional<SkinnedCharacter> DecodeCharacter(const cgltf_options& options, cg
             model.skins[i].push_back(joint);
         }
     }
-    if (data->images_count > 1024 || data->textures_count > 1024)
-        return reject("Character texture count exceeds the import budget.");
-    std::size_t byte_budget = 128U * 1024U * 1024U;
-    for (std::size_t i = 0; i < data->images_count; ++i)
-    {
-        const auto& source = data->images[i];
-        const auto mime = DecodeGltfText(source.mime_type);
-        if (source.uri || !source.buffer_view || (mime != "image/png" && mime != "image/jpeg") ||
-            !source.buffer_view->size || source.buffer_view->size > byte_budget)
-        {
-            error = "Expected an embedded PNG or JPEG character image at " + std::to_string(i) +
-                ": mime=" + mime + " uri=" + (source.uri ? source.uri : "<absent>") +
-                " bytes=" + std::to_string(source.buffer_view ? source.buffer_view->size : 0) + ".";
-            return std::nullopt;
-        }
-        const auto* bytes = cgltf_buffer_view_data(source.buffer_view);
-        if (!bytes) return reject("Missing embedded character image bytes.");
-        const auto size = source.buffer_view->size;
-        constexpr std::array<std::uint8_t, 8> png{137,80,78,71,13,10,26,10};
-        if ((mime == "image/png" && (size < png.size() || !std::equal(png.begin(), png.end(), bytes))) ||
-            (mime == "image/jpeg" && (size < 3 || bytes[0] != 0xff || bytes[1] != 0xd8 || bytes[2] != 0xff)))
-            return reject("Embedded image signature does not match its media type.");
-        model.images.push_back({DecodeGltfText(source.name), mime, {bytes, bytes + size}});
-        byte_budget -= size;
-    }
-    for (std::size_t i = 0; i < data->textures_count; ++i)
-    {
-        const auto& t = data->textures[i];
-        if (!t.image || t.has_basisu || t.has_webp) return reject("Unsupported character texture reference.");
-        model.textures.push_back({static_cast<std::uint32_t>(t.image - data->images),
-            t.sampler ? t.sampler->wrap_s : cgltf_wrap_mode_repeat,
-            t.sampler ? t.sampler->wrap_t : cgltf_wrap_mode_repeat,
-            t.sampler ? t.sampler->min_filter : cgltf_filter_type_undefined,
-            t.sampler ? t.sampler->mag_filter : cgltf_filter_type_undefined});
-    }
-    for (std::size_t i = 0; i < data->materials_count; ++i)
-    {
-        const auto& m = data->materials[i];
-        const auto& color = m.pbr_metallic_roughness.base_color_factor;
-        CharacterMaterial result{DecodeGltfText(m.name), {color[0],color[1],color[2],color[3]}, {}, 0, m.alpha_cutoff,
-            m.alpha_mode == cgltf_alpha_mode_mask ? CharacterMaterial::Alpha::Mask :
-            m.alpha_mode == cgltf_alpha_mode_blend ? CharacterMaterial::Alpha::Blend : CharacterMaterial::Alpha::Opaque, "Generic", "", 0.0F, {}, {}, {}};
-        const auto& binding = m.pbr_metallic_roughness.base_color_texture;
-        if (const auto* texture = binding.texture)
-        {
-            if (binding.texcoord != 0 || binding.has_transform)
-                return reject("Character base texture requires unsupported UV transform or set.");
-            result.base_texture = static_cast<std::uint32_t>(texture - data->textures);
-            result.base_texcoord = static_cast<std::uint32_t>(binding.texcoord);
-        }
-        if (!Finite(result.base_color) || !std::isfinite(result.alpha_cutoff)) return reject("Invalid material factor.");
-        model.materials.push_back(std::move(result));
-    }
+    if(!DecodeCharacterMaterialResources(data.get(),model.images,model.textures,model.materials,error))return std::nullopt;
     VertexStreams streams;
     MorphStreams morphs;
     std::size_t remaining_vertices = max_vertices, remaining_indices = max_indices;
@@ -987,4 +997,166 @@ float CharacterSpawnFacingYaw(bool faces_negative_z, std::optional<float> world_
     if (!world_degrees) return CharacterFacingYaw(faces_negative_z,0.F,1.F);
     const float angle=*world_degrees*(std::numbers::pi_v<float>/180.F);
     return CharacterFacingYaw(faces_negative_z,std::sin(angle),std::cos(angle));
+}
+
+// Separate static inspection entry. The shared importer above remains strict
+// skinned-only; this never manufactures a skin, pose, or Project binding.
+NativeStaticCharacterInspectionAsset::Ptr DecodeNativeStaticCharacterInspection(
+    std::string_view bytes,std::string_view expected,const std::array<std::string,3>& names,std::string& error)
+{
+    using Asset=NativeStaticCharacterInspectionAsset;
+    const auto fail=[&](const char* why)->Asset::Ptr{error=why;return {};};
+    error.clear();
+    if(bytes.empty()||bytes.size()>128U*1024U*1024U||expected.size()!=64||
+        picosha2::hash256_hex_string(bytes.begin(),bytes.end())!=expected)
+        return fail("Static inspection exact embedded GLB content required.");
+    if(std::ranges::any_of(names,[](const auto& n){return n.empty()||n.size()>256;})||
+        names[0]==names[1]||names[0]==names[2]||names[1]==names[2])
+        return fail("Static inspection requires three unique explicit material names.");
+    cgltf_options options{};cgltf_data* raw=nullptr;
+    if(cgltf_parse(&options,bytes.data(),bytes.size(),&raw)!=cgltf_result_success)
+        return fail("Static inspection GLB parse failed.");
+    const std::unique_ptr<cgltf_data,decltype(&cgltf_free)> data(raw,cgltf_free);
+    if(data->file_type!=cgltf_file_type_glb||data->buffers_count!=1||data->buffers[0].uri||
+        !data->nodes_count||data->nodes_count>64||data->meshes_count!=3||data->materials_count!=3||data->images_count!=3||data->textures_count!=3||
+        data->skins_count||data->animations_count||data->cameras_count||data->lights_count||
+        data->extensions_used_count||data->extensions_required_count||data->data_extensions_count||
+        data->scenes_count!=1||!data->scene||data->scene!=data->scenes||!data->scene->nodes_count||
+        data->extras.data||data->scene->extras.data||
+        cgltf_load_buffers(&options,raw,nullptr)!=cgltf_result_success||cgltf_validate(raw)!=cgltf_result_success)
+        return fail("Static inspection unsupported scene, rig, animation, camera, extension or invalid GLB.");
+    // Static-only fail closed even for undeclared resource-level metadata.
+    // Do not change the old skinned importer or shared image parser.
+    const auto clean=[](const auto& row){return !row.extensions_count&&!row.extras.data;};
+    if(!clean(data->asset)||!clean(*data->scene)||!clean(data->buffers[0]))
+        return fail("Static inspection unsupported asset/scene/buffer metadata.");
+    for(std::size_t i=0;i<data->buffer_views_count;++i){
+        const auto& row=data->buffer_views[i];
+        if(!clean(row)||row.has_meshopt_compression||row.data)
+            return fail("Static inspection unsupported compressed or annotated buffer view.");
+    }
+    for(std::size_t i=0;i<data->accessors_count;++i)
+        if(!clean(data->accessors[i])||data->accessors[i].is_sparse)
+            return fail("Static inspection unsupported sparse or annotated accessor.");
+    for(std::size_t i=0;i<data->images_count;++i)
+        if(!clean(data->images[i]))return fail("Static inspection unsupported image metadata.");
+    for(std::size_t i=0;i<data->textures_count;++i)
+        if(!clean(data->textures[i])||data->textures[i].has_basisu||data->textures[i].has_webp)
+            return fail("Static inspection unsupported texture metadata.");
+    for(std::size_t i=0;i<data->samplers_count;++i)
+        if(!clean(data->samplers[i]))return fail("Static inspection unsupported sampler metadata.");
+    auto out=std::unique_ptr<Asset>(new Asset);
+    out->sha_=expected;
+    if(!DecodeCharacterMaterialResources(data.get(),out->images_,out->textures_,out->materials_,error))return {};
+    std::array<bool,3> seen{},seen_images{};
+    std::set<std::string> mesh_nodes;
+    std::size_t remaining_vertices=500000,remaining_indices=1500000;
+    const auto dense_float=[](const cgltf_accessor* a,cgltf_type type,std::size_t count){
+        return a&&a->type==type&&a->count==count&&a->component_type==cgltf_component_type_r_32f&&
+            !a->normalized&&!a->is_sparse&&a->buffer_view;
+    };
+    for(std::size_t i=0;i<data->nodes_count;++i){
+        const auto& node=data->nodes[i];
+        const cgltf_node* root=&node;
+        unsigned steps=0;
+        while(root->parent&&steps++<64)root=root->parent;
+        if(root->parent||std::find(data->scene->nodes,data->scene->nodes+data->scene->nodes_count,root)==data->scene->nodes+data->scene->nodes_count||
+            node.skin||node.camera||node.light||node.weights_count||node.has_mesh_gpu_instancing||node.extensions_count||node.extras.data)
+            return fail("Static inspection invalid or unsupported scene node.");
+        if(!node.mesh)continue;
+        const auto node_name=DecodeGltfText(node.name),mesh_name=DecodeGltfText(node.mesh->name);
+        if(node_name.empty()||mesh_name.empty()||node_name.size()>256||mesh_name.size()>256||
+            !mesh_nodes.insert(node_name).second||node.mesh->primitives_count!=1||node.mesh->weights_count||node.mesh->extensions_count||node.mesh->extras.data)
+            return fail("Static inspection requires distinct named mesh nodes, one primitive each.");
+        const auto& p=node.mesh->primitives[0];
+        if(!p.material||p.type!=cgltf_primitive_type_triangles||p.targets_count||p.has_draco_mesh_compression||
+            p.mappings_count||p.extensions_count||p.extras.data||p.attributes_count!=3)
+            return fail("Static inspection requires unmodified indexed triangle POSITION/NORMAL/UV0 only.");
+        const auto id=std::size_t(p.material-data->materials);
+        auto& material=out->materials_[id];
+        const auto role=std::ranges::find(names,material.name);
+        if(role==names.end())return fail("Static inspection unexpected material name.");
+        const auto slot=std::size_t(role-names.begin());
+        const auto& m=*p.material;const auto& pbr=m.pbr_metallic_roughness;
+        if(seen[slot]||!m.has_pbr_metallic_roughness||m.alpha_mode!=cgltf_alpha_mode_opaque||
+            material.base_color[3]!=1.F||!material.base_texture||m.extensions_count||m.extras.data||m.unlit||
+            m.normal_texture.texture||m.occlusion_texture.texture||m.emissive_texture.texture||
+            std::ranges::any_of(m.emissive_factor,[](float v){return v!=0.F;})||
+            pbr.metallic_roughness_texture.texture||pbr.metallic_factor!=0.F||
+            !std::isfinite(pbr.roughness_factor)||pbr.roughness_factor<0.F||pbr.roughness_factor>1.F||
+            std::ranges::any_of(material.base_color,[](float v){return v<0.F||v>1.F;}))
+            return fail("Static inspection only distinct opaque base-color textured diffuse roles supported.");
+        const auto& texture=out->textures_.at(*material.base_texture);
+        if(texture.image>=seen_images.size()||seen_images[texture.image])
+            return fail("Static inspection requires distinct actual embedded pigment images.");
+        const auto wrap_ok=[](int v){return v==cgltf_wrap_mode_repeat||v==cgltf_wrap_mode_clamp_to_edge||v==cgltf_wrap_mode_mirrored_repeat;};
+        if(!wrap_ok(texture.wrap_s)||!wrap_ok(texture.wrap_t)||
+            (texture.mag_filter!=cgltf_filter_type_undefined&&texture.mag_filter!=cgltf_filter_type_nearest&&texture.mag_filter!=cgltf_filter_type_linear)||
+            (texture.min_filter!=cgltf_filter_type_undefined&&texture.min_filter!=cgltf_filter_type_nearest&&texture.min_filter!=cgltf_filter_type_linear&&
+             texture.min_filter!=cgltf_filter_type_nearest_mipmap_nearest&&texture.min_filter!=cgltf_filter_type_linear_mipmap_nearest&&
+             texture.min_filter!=cgltf_filter_type_nearest_mipmap_linear&&texture.min_filter!=cgltf_filter_type_linear_mipmap_linear))
+            return fail("Static inspection unsupported texture sampler.");
+        seen_images[texture.image]=true;
+        seen[slot]=true;material.semantic=slot?"Eye":"Skin";material.region=slot?"":"Face";
+        const auto* pos=cgltf_find_accessor(&p,cgltf_attribute_type_position,0);
+        const auto* normal=cgltf_find_accessor(&p,cgltf_attribute_type_normal,0);
+        const auto* uv=cgltf_find_accessor(&p,cgltf_attribute_type_texcoord,0);
+        const auto count=pos?pos->count:0;
+        const auto* indices=p.indices;
+        if(!count||count>remaining_vertices||!dense_float(pos,cgltf_type_vec3,count)||
+            !dense_float(normal,cgltf_type_vec3,count)||!dense_float(uv,cgltf_type_vec2,count)||
+            !indices||!indices->count||indices->count%3||indices->count>remaining_indices||indices->normalized||indices->is_sparse||
+            !indices->buffer_view||indices->type!=cgltf_type_scalar||
+            (indices->component_type!=cgltf_component_type_r_8u&&indices->component_type!=cgltf_component_type_r_16u&&indices->component_type!=cgltf_component_type_r_32u))
+            return fail("Static inspection invalid dense vertex/normal/UV/index stream.");
+        remaining_vertices-=count;remaining_indices-=indices->count;
+        Asset::Surface surface{};surface.role=static_cast<Asset::Role>(slot);
+        surface.node_name=node_name;surface.mesh_name=mesh_name;surface.material_name=material.name;
+        surface.material=static_cast<std::uint32_t>(id);
+        auto& w=surface.source_world;cgltf_node_transform_world(&node,w.data());
+        if(!Finite(w)||w[3]!=0.F||w[7]!=0.F||w[11]!=0.F||w[15]!=1.F||
+            std::ranges::any_of(w,[](float v){return std::abs(v)>128.F;}))
+            return fail("Static inspection invalid affine transform.");
+        const std::array<double,3> c0{w[0],w[1],w[2]},c1{w[4],w[5],w[6]},c2{w[8],w[9],w[10]};
+        const auto cross=[](const auto& a,const auto& b){return std::array<double,3>{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};};
+        const auto dot=[](const auto& a,const auto& b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];};
+        const auto n0=cross(c1,c2),n1=cross(c2,c0),n2=cross(c0,c1);
+        const auto det=dot(c0,n0);
+        if(!std::isfinite(det)||std::abs(det)<1e-12)return fail("Static inspection singular normal transform.");
+        surface.mirrored=det<0.;
+        surface.vertices.resize(count);
+        for(std::size_t v=0;v<count;++v){
+            auto& outv=surface.vertices[v];std::array<float,3> local,local_normal;
+            if(!cgltf_accessor_read_float(pos,v,local.data(),3)||!cgltf_accessor_read_float(normal,v,local_normal.data(),3)||
+                !cgltf_accessor_read_float(uv,v,outv.uv0.data(),2)||!Finite(local)||!Finite(local_normal)||!Finite(outv.uv0))
+                return fail("Static inspection nonfinite source vertex.");
+            const auto source_len=std::hypot(local_normal[0],local_normal[1],local_normal[2]);
+            if(std::abs(source_len-1.F)>.002F)return fail("Static inspection missing/nonunit authored normal.");
+            outv.position=TransformPoint(w,local);
+            std::array<double,3> transformed{};
+            for(unsigned k=0;k<3;++k)transformed[k]=(n0[k]*local_normal[0]+n1[k]*local_normal[1]+n2[k]*local_normal[2])/det;
+            const double length=std::hypot(transformed[0],transformed[1],transformed[2]);
+            if(!std::isfinite(length)||length<1e-12||!Finite(outv.position)||
+                std::ranges::any_of(outv.position,[](float x){return std::abs(x)>128.F;})||
+                std::ranges::any_of(outv.uv0,[](float x){return std::abs(x)>128.F;}))
+                return fail("Static inspection invalid transformed position/normal/UV.");
+            for(unsigned k=0;k<3;++k)outv.normal[k]=static_cast<float>(transformed[k]/length);
+        }
+        surface.indices.reserve(indices->count);
+        for(std::size_t j=0;j<indices->count;j+=3){
+            const auto a=cgltf_accessor_read_index(indices,j),b=cgltf_accessor_read_index(indices,j+1),c=cgltf_accessor_read_index(indices,j+2);
+            if(a>=count||b>=count||c>=count||a==b||b==c||c==a)return fail("Static inspection invalid triangle.");
+            const auto& u=surface.vertices[a].position;const auto& v=surface.vertices[b].position;const auto& z=surface.vertices[c].position;
+            const std::array<double,3> ab{v[0]-u[0],v[1]-u[1],v[2]-u[2]},ac{z[0]-u[0],z[1]-u[1],z[2]-u[2]};
+            const auto area=cross(ab,ac);
+            if(dot(area,area)<=1e-24)return fail("Static inspection degenerate indexed triangle.");
+            surface.indices.insert(surface.indices.end(),{static_cast<std::uint32_t>(a),
+                static_cast<std::uint32_t>(surface.mirrored?c:b),static_cast<std::uint32_t>(surface.mirrored?b:c)});
+        }
+        out->surfaces_.push_back(std::move(surface));
+    }
+    if(out->surfaces_.size()!=3||!std::ranges::all_of(seen,[](bool x){return x;}))
+        return fail("Static inspection all three actual roles required.");
+    std::ranges::sort(out->surfaces_,[](const auto& a,const auto& b){return a.role<b.role;});
+    return out;
 }

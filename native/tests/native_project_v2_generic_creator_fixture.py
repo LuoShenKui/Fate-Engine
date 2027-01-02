@@ -15,7 +15,7 @@ from native_project_v2_precision_fixture import sha, dump, inventory, call
 from native_project_v2_control_bake_fixture import verify_source, native_compare, GLB_SHA, NEUTRAL_PLAN, CLIPS
 
 
-def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None):
+def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,scale_controller_exe=None):
     if capture_dir is not None:
         from native_generic_creator_capture import validate_destination
         validate_destination(capture_dir,repo)
@@ -92,6 +92,18 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None)
         assert call(exe,project,reviewed)==receipt
         relocated=base/'relocated';shutil.copytree(root,relocated)
         assert call(exe,relocated/'project.json',reviewed)==receipt and inventory(relocated)==baseline
+        if scale_controller_exe is not None:
+            out=base/'editor.fate-display-scale.json'
+            created=subprocess.run([str(scale_controller_exe),'create',str(project),reviewed,str(out)],capture_output=True,text=True,timeout=35)
+            assert created.returncode==0,(created.stdout,created.stderr)
+            digest=created.stdout.strip()
+            assert digest==sha(out)
+            cold=subprocess.run([str(scale_controller_exe),'cold',str(relocated/'project.json'),reviewed,str(out),digest],capture_output=True,text=True,timeout=35)
+            assert cold.returncode==0 and cold.stdout.strip()==digest,(cold.stdout,cold.stderr)
+            assert inventory(root)==inventory(relocated)==baseline
+            layer_doc=json.loads(out.read_bytes())
+            assert sha(out)==digest and layer_doc['unsigned'] and not layer_doc['production_admitted']
+            print("Actual local scale editor CPU controller Save As/cold/Undo/Redo/invalid input; reviewed sources unchanged; no viewport or GUI execution.")
         if scale_exe is not None:
             from native_generic_display_scale_layer_fixture import check_scale_layer
             check_scale_layer(repo,scale_exe,project,reviewed,receipt,rig,mapping,relocated,baseline)
@@ -260,8 +272,9 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None)
 
 if __name__=='__main__':
     args=sys.argv[3:]
-    assert args in ([],['--owner']) or (len(args)==2 and args[0]=='--scale-layer') or (len(args) in (2,4) and args[0]=='--ui' and (len(args)==2 or args[2]=='--capture'))
+    assert args in ([],['--owner']) or (len(args)==2 and args[0] in ('--scale-layer','--scale-editor-controller')) or (len(args) in (2,4) and args[0]=='--ui' and (len(args)==2 or args[2]=='--capture'))
     main(*(Path(p).resolve() for p in sys.argv[1:3]),owner_check=args==['--owner'],
         ui_exe=Path(args[1]).resolve() if len(args)>=2 and args[0]=='--ui' else None,
         capture_dir=Path(args[3]) if len(args)==4 else None,
-        scale_exe=Path(args[1]).resolve() if len(args)==2 and args[0]=='--scale-layer' else None)
+        scale_exe=Path(args[1]).resolve() if len(args)==2 and args[0]=='--scale-layer' else None,
+        scale_controller_exe=Path(args[1]).resolve() if len(args)==2 and args[0]=='--scale-editor-controller' else None)

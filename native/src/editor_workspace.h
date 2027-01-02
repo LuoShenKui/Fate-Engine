@@ -56,7 +56,7 @@ public:
     void Draw();
     // Live companion control remains serviced even while the parent drawable is minimized.
     void PollLocalDraftWindow();
-    bool MayClose() const { return !local_draft_check_busy_ && !export_.Running() && (!edit_.IsDirty() || discard_); }
+    bool MayClose() const;
     void RequestClose() { close_requested_ = true; }
     bool PlayRequested() const { return !local_draft_check_busy_ && !generic_creator_active_ && play_; }
     const EditorGenericCreatorInspection* GenericCreatorInspection()const noexcept{return generic_creator_.get();}
