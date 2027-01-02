@@ -82,9 +82,8 @@ def compare(neutral,posed,protected):
             "posed_bvh_candidate_counts":[len(c[k]) for k in n],
             "new_bvh_candidate_identities":0}
 
-def main():
-    args=sys.argv[sys.argv.index("--")+1:];need(len(args)==4,"explicit source/request/fresh output/request pin")
-    source,request,out=map(Path,args[:3]);rp=args[3]
+def capture_pair(source,request,out,rp):
+    """Private shared disposable acquisition; only callers choose output format."""
     need(bpy.app.background and not bpy.data.filepath and not bpy.context.preferences.filepaths.use_scripts_auto_execute and "--factory-startup" in sys.argv and "--disable-autoexec" in sys.argv,"fresh factory noautoexec")
     r=read_request(source,request,rp);reserve_output(source,request,out)
     need(bpy.ops.wm.open_mainfile(filepath=str(source),use_scripts=False)=={"FINISHED"} and not bpy.data.use_autopack and not bpy.context.preferences.filepaths.use_scripts_auto_execute,"actual pinned cold open")
@@ -107,6 +106,12 @@ def main():
     need(all(a[1]==b[1] and all(np.array_equal(x,y) for x,y in zip(a[0],b[0],strict=True)) for a,b in zip(posed[4],restored,strict=True)),"exact actual posed state after restoring saved weight")
     need(posed[3]==neutral[3] and posed[5]==neutral[5] and posed[2]==neutral[2],"exact selected/protected lineage and pigments")
     proof=compare(neutral[4],posed[4],posed[5])
+    return r,neutral,posed,proof
+
+def main():
+    args=sys.argv[sys.argv.index("--")+1:];need(len(args)==4,"explicit source/request/fresh output/request pin")
+    source,request,out=map(Path,args[:3]);rp=args[3]
+    r,neutral,posed,proof=capture_pair(source,request,out,rp)
     rows,surfaces,images,ids=posed[:4]
     mask={"schema":"fate.static-inspection.explicit-l2-mask.v1","source_sha256":r["source_sha256"],"evaluated_l2_sha256":rows[0]["evaluated_sha256"],"skin_triangles":ids}
     w={"schema":SCHEMA,"source_sha256":r["source_sha256"],"mask_sha256":sha(canonical(mask)),"evaluated_l2_sha256":rows[0]["evaluated_sha256"],"surfaces":surfaces}
