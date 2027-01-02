@@ -1,0 +1,307 @@
+#include "editor_workspace.h"
+#include "editor_imgui_renderer.h"
+#include "editor_sdl_input.h"
+#include "editor_play.h"
+#include "native_session.h"
+#include "native_npr_pass_schedule.h"
+#include "native_project_files.h"
+#include <SDL3/SDL.h>
+#include <imgui_internal.h>
+#include <picosha2.h>
+#include <json.hpp>
+#include <map>
+#include <set>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <chrono>
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+#include <cmath>
+#include <filesystem>
+#include <iostream>
+#include <stdexcept>
+#include <thread>
+
+namespace {
+namespace fs=std::filesystem;
+void Need(bool ok,std::string_view msg){if(!ok)throw std::runtime_error(std::string(msg));}
+constexpr std::string_view sentinel="FATE_COMPOSED_EDITOR_OPERATOR_DISPOSABLE_V1\n";
+constexpr auto panel=fate::npr::comparison_ui;
+constexpr auto copy=fate::npr::probe_copy;
+using Bytes=std::vector<std::uint8_t>;
+std::string Digest(const std::string& s){return picosha2::hash256_hex_string(s);}
+bool OwnedRegular(const fs::path& p){
+    struct stat s{};return fs::canonical(p)==p&&::lstat(p.c_str(),&s)==0&&
+        S_ISREG(s.st_mode)&&s.st_uid==::getuid()&&s.st_nlink==1;
+}
+// Exact private generated input inventory. Validate every regular file and
+// every decoder read before creating the mutable session. This fixture is
+// trusted/quiescent after preflight (no concurrent writers), not a hostile
+// filesystem sandbox or general-purpose user-project editor.
+struct InputPin{std::size_t size;std::string sha;};
+using Pins=std::map<fs::path,InputPin>;
+std::string BoundedRead(const fs::path& p,std::size_t limit){
+    Need(OwnedRegular(p),"Generated inventory requires regular owner single-link canonical file.");
+    const auto size=fs::file_size(p);Need(size>0&&size<=limit,"Generated input exceeds bounded byte inventory.");
+    const auto bytes=ReadNativeSourceFile(p);Need(bytes.size()==size,"Generated bounded file size changed.");return bytes;
+}
+bool HexSha(std::string_view s){
+    return s.size()==64&&std::ranges::all_of(s,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');});
+}
+Pins VerifyInventory(const fs::path& root,const fs::path& marker,std::string_view marker_sha){
+    const auto bytes=BoundedRead(marker,128*1024);
+    Need(HexSha(marker_sha)&&Digest(bytes)==marker_sha,"Exact inventory SHA mismatch.");
+    const auto doc=nlohmann::json::parse(bytes);
+    Need(doc.is_object()&&doc.size()==2&&doc.at("schema")=="fate.composed-editor-operator-fixture.v1"&&
+        doc.at("files").is_array()&&!doc.at("files").empty()&&doc.at("files").size()<=256,"Exact bounded generated closure schema.");
+    Pins pins;std::size_t total=0;
+    for(const auto& row:doc.at("files")){
+        Need(row.is_object()&&row.size()==3&&row.at("path").is_string()&&row.at("size").is_number_unsigned()&&row.at("sha256").is_string(),
+             "Typed generated inventory row.");
+        const auto spelling=row.at("path").get<std::string>();const auto rel=fs::path(spelling);
+        Need(!spelling.empty()&&spelling.size()<=512&&spelling.find('\\')==std::string::npos&&
+             !rel.is_absolute()&&rel.lexically_normal()==rel&&
+             std::ranges::none_of(rel,[](const auto& p){return p.empty()||p=="."||p=="..";}),"Generated inventory path not confined.");
+        const auto size=row.at("size").get<std::size_t>();const auto digest=row.at("sha256").get<std::string>();
+        Need(size>0&&size<=8*1024*1024&&total<=32*1024*1024-size&&HexSha(digest),"Generated input budget or digest.");
+        total+=size;Need(pins.emplace(root/rel,InputPin{size,digest}).second,"Duplicate generated inventory path.");
+    }
+    std::set<fs::path> seen;std::size_t directories=0;
+    for(const auto& entry:fs::recursive_directory_iterator(root)){
+        const auto path=entry.path();struct stat st{};
+        Need(::lstat(path.c_str(),&st)==0&&st.st_uid==::getuid()&&fs::canonical(path)==path,
+             "Generated inventory directory/file is not owner canonical.");
+        if(S_ISDIR(st.st_mode)){Need(++directories<=256,"Generated inventory directory budget.");continue;}
+        Need(S_ISREG(st.st_mode)&&st.st_nlink==1,"Generated inventory contains a symlink, special or linked file.");
+        const auto found=pins.find(path);
+        Need(found!=pins.end()&&seen.insert(path).second&&static_cast<std::size_t>(st.st_size)==found->second.size&&
+             Digest(BoundedRead(path,8*1024*1024))==found->second.sha,"Generated closure member differs from pinned inventory.");
+    }
+    Need(seen.size()==pins.size(),"Generated closure inventory incomplete.");
+    return pins;
+}
+class ConfinedRead final:public NativeProjectFileAccess{
+public:
+    explicit ConfinedRead(const Pins& pins):pins_(pins){}
+    void BeforeRead(const fs::path& file)override{
+        const auto p=file.lexically_normal();
+        const auto it=pins_.find(p);
+        Need(file.is_absolute()&&it!=pins_.end(),"Generated decoder read outside exact pinned closure.");
+        Need(OwnedRegular(p)&&fs::file_size(p)==it->second.size,"Generated decoder member changed before read.");
+    }
+    void AfterRead(const fs::path& file,std::string_view bytes)override{
+        const auto& pin=pins_.at(file.lexically_normal());
+        Need(bytes.size()==pin.size&&picosha2::hash256_hex_string(bytes.begin(),bytes.end())==pin.sha,
+             "Generated decoder consumed different bytes.");
+    }
+private:
+    const Pins& pins_;
+};
+struct Backend {
+    Backend(){
+        bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
+        Need(bgfx::init(init),"Actual offscreen Vulkan backend initialization.");
+        if(bgfx::getRendererType()!=bgfx::RendererType::Vulkan){bgfx::shutdown();throw std::runtime_error("Actual Vulkan backend mismatch.");}
+    }
+    ~Backend(){bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(panel);bgfx::resetView(copy);bgfx::shutdown();}
+};
+struct GuiContext {
+    GuiContext(){ImGui::CreateContext();auto& io=ImGui::GetIO();io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;
+        io.IniFilename=nullptr;io.DisplaySize={1440,900};}
+    ~GuiContext(){ImGui::DestroyContext();}
+};
+Bytes Read(const SceneViewportTarget& target){
+    const auto w=target.Width(),h=target.Height();
+    Need(w&&h&&bgfx::isValid(target.Color()),"Actual ordinary viewport target.");
+    auto staging=bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_READ_BACK|BGFX_TEXTURE_BLIT_DST);
+    Need(bgfx::isValid(staging)&&staging.idx!=target.Color().idx,"Distinct actual readback texture.");
+    Bytes rgba(std::size_t(w)*h*4);
+    auto order=fate::npr::BuildNativePassOrder(bgfx::getCaps()->limits.maxViews,false);
+    Need(fate::npr::Before(order,fate::npr::viewport_color,panel)&&fate::npr::Before(order,panel,copy),"Actual producer/UI/copy order.");
+    bgfx::setViewOrder(0,order.count,order.ids.data());bgfx::setViewMode(copy,bgfx::ViewMode::Sequential);
+    bgfx::blit(copy,{.handle=staging},{.handle=target.Color()});auto frame=bgfx::frame();
+    const auto ready=bgfx::read({.handle=staging},rgba.data());unsigned advances=0;
+    while(!fate::npr::TrioReadbackFrameReached(frame,ready)){frame=bgfx::frame();if(advances<33)++advances;}
+    bgfx::destroy(staging);bgfx::resetView(copy);
+    Need(advances<=32,"Actual readback complete before release.");
+    return rgba;
+}
+struct Ui {
+    EditorImguiRenderer gui;
+    EditorWorkspace workspace;
+    SceneViewportTarget composite;
+    std::string logged;
+    explicit Ui(NativeEditSession& edit):workspace(edit){
+        Need(gui.Initialize()&&workspace.Initialize()&&composite.Resize(1440,900),"Actual ordinary GUI and viewport.");
+    }
+    bool Draw(bool log=false) {
+        ImGui::NewFrame();if(log)ImGui::LogToBuffer(0);
+        workspace.Draw();
+        if(log){logged=ImGui::GetCurrentContext()->LogBuffer.c_str();ImGui::LogFinish();}
+        ImGui::Render();
+        const auto order=fate::npr::BuildNativePassOrder(bgfx::getCaps()->limits.maxViews,false);
+        Need(fate::npr::Before(order,fate::npr::viewport_color,panel),"Actual editor producer before UI.");
+        bgfx::setViewOrder(0,order.count,order.ids.data());bgfx::setViewFrameBuffer(panel,composite.Framebuffer());
+        const bool ok=gui.Submit(*ImGui::GetDrawData(),panel,1440,900);bgfx::frame();return ok;
+    }
+    bool Mouse(SDL_EventType kind,ImVec2 p){
+        SDL_Event e{};e.type=kind;
+        if(kind==SDL_EVENT_MOUSE_MOTION){e.motion.windowID=1;e.motion.x=p.x;e.motion.y=p.y;}
+        else{e.button.windowID=1;e.button.button=SDL_BUTTON_LEFT;e.button.x=p.x;e.button.y=p.y;}
+        return QueueEditorInput(e,1)&&Draw();
+    }
+    bool Hit(ImGuiWindow* w,const char* label,bool menu=false,bool nested=false,bool disabled=false){
+        if(!w||!w->Active){std::cerr<<"Inactive actual item "<<label<<'\n';return false;}
+        auto id=menu?ImHashStr(label,0,ImHashStr("##MenuBar",0,w->ID)):
+            nested?ImHashStr(label,0,ImHashStr(label,0,w->ID)):w->GetID(label);
+        const auto old=ImGui::GetIO().MousePos;
+        ImGui::DebugLocateItem(id);
+        if(!Draw()||ImGui::GetCurrentContext()->DebugLocateId!=0){std::cerr<<"Unresolved actual item "<<label<<'\n';return false;}
+        float x0=INFINITY,y0=INFINITY,x1=-INFINITY,y1=-INFINITY;const auto lo=w->Pos,hi=ImVec2{lo.x+w->Size.x,lo.y+w->Size.y};
+        for(const auto* list:ImGui::GetDrawData()->CmdLists)if(list==ImGui::GetForegroundDrawList(w))
+            for(const auto& v:list->VtxBuffer)if((v.col&0xffffffU)==0xff00U&&v.pos.x>=lo.x-8&&v.pos.x<=hi.x+8&&v.pos.y>=lo.y-8&&v.pos.y<=hi.y+8&&
+                (std::abs(v.pos.x-old.x)>=4||std::abs(v.pos.y-old.y)>=4)){
+                x0=std::min(x0,v.pos.x);y0=std::min(y0,v.pos.y);x1=std::max(x1,v.pos.x);y1=std::max(y1,v.pos.y);
+            }
+        if(!menu){const auto clip=w->InnerClipRect;x0=std::max(x0+3,clip.Min.x+1);x1=std::min(x1-3,clip.Max.x-1);
+            y0=std::max(y0+3,clip.Min.y+1);y1=std::min(y1-3,clip.Max.y-1);}
+        if(!(x1>x0&&y1>y0)){std::cerr<<"No visible actual item "<<label<<'\n';return false;}
+        for(float x:{.2F,.5F,.8F}){
+            ImVec2 p{x0+x*(x1-x0),(y0+y1)*.5F};if(!Mouse(SDL_EVENT_MOUSE_MOTION,p))return false;
+            auto& g=*ImGui::GetCurrentContext();
+            if(g.HoveredWindow!=w||g.HoveredId!=id||g.HoveredIdIsDisabled!=disabled)continue;
+            return Mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,p)&&Mouse(SDL_EVENT_MOUSE_BUTTON_UP,p);
+        }
+        std::cerr<<"Actual item hover/ID mismatch "<<label<<'\n';return false;
+    }
+    bool Key(SDL_Scancode scan,SDL_Keycode code,SDL_Keymod mod=SDL_KMOD_NONE){
+        SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.windowID=1;e.key.scancode=scan;e.key.key=code;e.key.mod=mod;
+        if(!QueueEditorInput(e,1)||!Draw())return false;
+        e.type=SDL_EVENT_KEY_UP;e.key.mod=SDL_KMOD_NONE;return QueueEditorInput(e,1)&&Draw()&&Draw();
+    }
+    bool Field(ImGuiWindow* w,const char* label,const char* value){
+        if(!Hit(w,label)||!Key(SDL_SCANCODE_A,SDLK_A,SDL_KMOD_CTRL))return false;
+        SDL_Event e{};e.type=SDL_EVENT_TEXT_INPUT;e.text.windowID=1;e.text.text=value;
+        return QueueEditorInput(e,1)&&Draw()&&Key(SDL_SCANCODE_RETURN,SDLK_RETURN)&&Draw();
+    }
+    bool Menu(const char* menu,const char* item){
+        if(!Hit(ImGui::FindWindowByName("##MainMenuBar"),menu,true))return false;
+        auto& stack=ImGui::GetCurrentContext()->OpenPopupStack;
+        return !stack.empty()&&Hit(stack.back().Window,item)&&Draw();
+    }
+};
+void SameIdentity(const NativeProject& p,const std::string& primary,const std::string& peer,const std::string& prop,float scale){
+    Need(p.character&&p.character_binds_player&&p.character_runtime_sha256==primary&&
+        p.additional_actors.size()==1&&p.additional_actors.front().id=="composition_npc"&&
+        p.additional_actors.front().binding.character_runtime_sha256==peer&&
+        !p.additional_actors.front().binding.character_binds_player,"Same two independently bound actor identities.");
+    Need(p.static_instances.size()==1&&p.static_instances.front().id==prop&&
+        p.static_instances.front().position==std::array{.25F,.15F,8.75F}&&
+        p.static_instances.front().yaw_degrees==90.F&&p.static_instances.front().uniform_scale==scale&&
+        p.static_instances.front().mesh_collision,"Same transformed prop identity and exact edited scale.");
+    Need(p.bricks.size()==3&&p.bricks[1].door_instance_id=="side_door"&&p.bricks[2].trigger_zone&&
+        p.bricks[2].trigger_zone->instance_id=="zone_ui"&&p.bricks[2].trigger_zone->enter_door=="side_door"&&
+        p.bricks[2].trigger_zone->leave_door=="side_door","Same authored Trigger/Door relationships.");
+}
+}
+int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inventory){
+ try{
+    const auto base=fs::path(folder);
+    struct stat st{};Need(base.is_absolute()&&fs::canonical(base)==base&&base.parent_path()==fs::canonical(fs::temp_directory_path())&&base.filename().string().starts_with("fate-composed-operator-")&&
+        ::lstat(base.c_str(),&st)==0&&S_ISDIR(st.st_mode)&&st.st_uid==::getuid()&&(st.st_mode&0777)==0700,
+        "Exclusive disposable generated operator fixture directory required.");
+    const auto token=base/".operator-fixture";
+    const auto root=base/"source",project=root/"native/fixtures/navigation.project.json",recipe=project.parent_path()/"navigation.recipe.json";
+    const auto output=base/"game",inventory=base/".operator-inventory.json";
+    Need(BoundedRead(token,128)==sentinel&&fs::canonical(root)==root&&fs::is_directory(root)&&
+         !fs::exists(fs::symlink_status(output)),"Exact generated fixture token/root and fresh output.");
+    const auto pins=VerifyInventory(root,inventory,expected_inventory);
+    Need(pins.contains(project)&&pins.contains(recipe),"Exact generated Project and Recipe required.");
+    const auto original_project=BoundedRead(project,8*1024*1024),original_recipe=BoundedRead(recipe,8*1024*1024);
+    const auto j=nlohmann::json::parse(original_project);
+    Need(j.at("recipe")=="navigation.recipe.json"&&j.at("brick_lockfile")=="navigation.brick.lock.json"&&
+        j.at("asset_manifest")=="navigation.asset.json"&&j.at("anime_ramp_profile")=="../../style/profiles/anime/programmable-cel-v1.json",
+         "Generated Project descriptor must name exact fixture Recipe and environment.");
+    std::string error;NativeProjectSource preflight;ConfinedRead gate(pins);
+    const auto verified=LoadNativeProjectForEdit(project.string().c_str(),error,preflight,&gate);
+    Need(bool(verified)&&preflight.project_path==project&&preflight.recipe_path==recipe&&
+         preflight.project_bytes==original_project&&preflight.recipe_bytes==original_recipe,
+         "Exact generated source/Recipe closure before any mutable editor open.");
+    auto edit=NativeEditSession::Open(project.string().c_str(),error);
+    Need(bool(edit)&&!edit->IsDirty()&&edit->Project().character&&edit->Project().additional_actors.size()==1&&edit->Project().static_instances.size()==1,
+        "Actual API-seeded public composition source.");
+    const auto primary=edit->Project().character_runtime_sha256,peer=edit->Project().additional_actors.front().binding.character_runtime_sha256;
+    const auto prop=edit->Project().static_instances.front().id;
+    Need(primary!=peer,"Distinct source actor assets.");SameIdentity(edit->Project(),primary,peer,prop,.15F);
+    EditorWorkspace::PresentationState presentation;CameraPlacement camera;std::string layout;
+    Bytes before_play;std::size_t revision{};std::optional<std::size_t> selected;
+    {
+        Backend backend;GuiContext context;Ui ui(*edit);
+        Need(ui.Draw()&&ui.Draw()&&ui.Draw(),"Actual initial ordinary editor frames.");
+        auto* h=ImGui::FindWindowByName("Scene Hierarchy");
+        Need(ui.Field(h,"##FilterInstances",prop.c_str())&&ui.Hit(h,prop.c_str(),false,true)&&ui.Draw()&&
+             ui.workspace.SelectedStaticId()==prop,"Actual SDL prop selection.");
+        auto* inspector=ImGui::FindWindowByName("Inspector");
+        Need(ui.Field(inspector,"Uniform scale","0.140")&&ui.Hit(inspector,"Apply Transform")&&ui.Draw(),"Actual SDL safe prop scale edit.");
+        SameIdentity(edit->Project(),primary,peer,prop,.14F);Need(edit->IsDirty(),"Actual unsaved transform.");
+        Need(ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&!edit->IsDirty(),"Actual SDL nonempty Undo.");
+        SameIdentity(edit->Project(),primary,peer,prop,.15F);
+        Need(ui.Key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&edit->IsDirty(),"Actual SDL nonempty Redo.");
+        SameIdentity(edit->Project(),primary,peer,prop,.14F);
+        Need(ReadNativeSourceFile(project)==original_project&&ReadNativeSourceFile(recipe)==original_recipe,"Actual dirty edit not saved.");
+        Need(ui.Draw()&&ui.workspace.CanPlay(),"Actual edited renderer ready for Play.");
+        before_play=Read(ui.workspace.OrdinaryViewportTarget());
+        Need(!before_play.empty(),"Actual pre-Play ordinary pixels.");
+        Need(ui.Menu("Run","Play Project")&&ui.workspace.PlayRequested(),"Actual Run menu Play request.");
+        presentation=ui.workspace.CapturePresentation();camera=ui.workspace.ObservationCamera();
+        revision=edit->GeometryRevision();selected=edit->SelectedStep();std::size_t n{};
+        const char* data=ImGui::SaveIniSettingsToMemory(&n);layout.assign(data,n);
+    } // Actual editor GPU/context destroyed before finite production Play.
+    NativeSmokeEvidence evidence;
+    Need(RunEditorPlay(*edit,true,&evidence)==EXIT_SUCCESS&&evidence.frames>0&&evidence.backend=="Vulkan",
+        "Actual production finite headless Play returned successfully.");
+    std::cout<<"ComposedOperatorFinitePlay,"<<evidence.backend<<','<<evidence.frames<<'\n';
+    Need(edit->GeometryRevision()==revision&&edit->SelectedStep()==selected&&edit->IsDirty()&&
+         ReadNativeSourceFile(project)==original_project&&ReadNativeSourceFile(recipe)==original_recipe,
+         "Actual finite Play leaves original editable history/disk untouched.");
+    SameIdentity(edit->Project(),primary,peer,prop,.14F);
+    {
+        Backend backend;GuiContext context;
+        ImGui::LoadIniSettingsFromMemory(layout.data(),layout.size());Ui ui(*edit);
+        Need(ui.workspace.RestorePresentation(presentation)&&ui.Draw()&&ui.Draw()&&ui.Draw()&&
+            ui.workspace.SelectedStaticId()==prop&&ui.workspace.ObservationCamera().eye==camera.eye&&
+            ui.workspace.ObservationCamera().target==camera.target&&ui.workspace.ObservationCamera().follow==camera.follow&&
+            !ui.workspace.PlayRequested()&&ui.workspace.CanPlay(),"Actual restored ordinary editor presentation.");
+        Need(Read(ui.workspace.OrdinaryViewportTarget())==before_play,"Actual exact ordinary viewport pixels after finite return.");
+        Need(ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&!edit->IsDirty(),"Actual retained nonempty Undo after Play.");
+        SameIdentity(edit->Project(),primary,peer,prop,.15F);
+        Need(ui.Key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&edit->IsDirty(),"Actual retained nonempty Redo after Play.");
+        SameIdentity(edit->Project(),primary,peer,prop,.14F);
+        Need(ui.Key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&!edit->IsDirty()&&edit->CanExport(),"Actual SDL Save after finite Play.");
+        Need(ReadNativeSourceFile(recipe)!=original_recipe,"Actual persisted edited Recipe.");
+        auto cold=NativeEditSession::Open(project.string().c_str(),error);Need(bool(cold)&&!cold->IsDirty(),"Actual cold native reload.");
+        SameIdentity(cold->Project(),primary,peer,prop,.14F);
+        Need(ui.Menu("File","Export Standalone..."),"Actual saved Project export menu.");
+        auto* modal=ImGui::FindWindowByName("Standalone Export");
+        Need(ui.Field(modal,"Project root",root.string().c_str())&&ui.Field(modal,"New output folder",output.string().c_str())&&
+            ui.Hit(modal,"Build Standalone"),"Actual SDL export fields and Build Standalone.");
+        const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(125);
+        bool finished=false;
+        do{
+            Need(ui.Draw(true),"Actual export wait editor frames.");
+            if(ui.logged.find("Verified standalone bundle exported.")!=std::string::npos){finished=true;break;}
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }while(std::chrono::steady_clock::now()<end);
+        Need(finished&&fs::is_regular_file(output/"bundle.json"),"Actual verified standalone export from saved edited session.");
+        Need(ui.Hit(modal,"Close")&&ui.Draw()&&!edit->IsDirty(),"Actual export modal close, saved edit retained.");
+    }
+    std::cout<<"ACTUAL_COMPOSED_EDITOR_OPERATOR public API-seeded source; SDL prop edit/undo/redo/Play request, actual finite headless Play return, SDL save/cold/export. No OS window or art admission.\n";
+    return 0;
+ }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+}

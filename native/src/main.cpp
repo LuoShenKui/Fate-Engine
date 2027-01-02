@@ -25,6 +25,9 @@
 #ifdef FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST
 #include "native_local_draft_preview_host.h"
 #endif
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+int RunComposedEditorOperatorFixture(const char*,const char*);
+#endif
 #ifdef FATE_NATIVE_LOCAL_DRAFT_PARENT_UI_TEST
 int RunLocalDraftParentOperatorFixture(const char*,const char*);
 #endif
@@ -88,6 +91,13 @@ int Run(int argc, char** argv, Receipt* receipt)
         return EXIT_FAILURE;
     }
 #else
+    if(mode=="--smoke-test-composed-editor-operator"){
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+        if(!receipt&&argc==4)return RunComposedEditorOperatorFixture(argv[2],argv[3]);
+#endif
+        std::cerr<<"Composed Editor operator requires the disabled-by-default disposable test fixture.\n";
+        return EXIT_FAILURE;
+    }
     if(mode=="--smoke-test-local-draft-parent-operator"){
 #ifdef FATE_NATIVE_LOCAL_DRAFT_PARENT_UI_TEST
         if(!receipt&&argc==4)return RunLocalDraftParentOperatorFixture(argv[2],argv[3]);
