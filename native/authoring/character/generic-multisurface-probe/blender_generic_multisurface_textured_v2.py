@@ -53,8 +53,9 @@ def open_textured(path,plan):
     bpy.context.view_layer.update()
 
 class CaptureTextures:
-    def __init__(self,plan,defaults):
+    def __init__(self,plan,defaults,*,_post_export=False):
         self.plan={s["id"]:s for s in plan["surfaces"]};self.defaults=defaults;self.images={};self.rows=[];self.names=set();self.hashes=set()
+        self._post_export=_post_export;self.transient_nodes=[]
     def material(self,s,mat):
         p=self.plan[s["id"]]
         need(mat.name==p["material"] and local(mat) and mat.use_nodes and mat.node_tree and local(mat.node_tree) and tuple(mat.diffuse_color)==(1,1,1,1),"actual explicit white local textured material")
@@ -63,8 +64,15 @@ class CaptureTextures:
         need(sorted(n.type for n in nodes)==["BSDF_PRINCIPLED","OUTPUT_MATERIAL","TEX_IMAGE"] and len(links)==2,"exact supported three-node opaque graph")
         need(all(not n.mute for n in nodes) and all(l.is_valid and not l.is_muted for l in links),"actual unmuted nodes and valid unmuted links")
         for n in nodes:
-            try:own_props(n)
-            except TypeError:pass
+            if self._post_export and n.type=="TEX_IMAGE":
+                # Blender 4.3 stock texture_info marks the actual used
+                # image node after export. Never permit this in the saved
+                # source or independent cold capture; no deletion/repair.
+                keys=set(n.keys());need(keys==set() or (keys=={"used"} and type(n["used"]) is bool and n["used"] is True),"unexpected post-export actual image node property")
+                self.transient_nodes.append({"id":s["id"],"properties":{"used":True} if keys else {}})
+            else:
+                try:own_props(n)
+                except TypeError:pass
         t=next(n for n in nodes if n.type=="TEX_IMAGE");b=next(n for n in nodes if n.type=="BSDF_PRINCIPLED");o=next(n for n in nodes if n.type=="OUTPUT_MATERIAL")
         need(o.is_active_output and o.target=="ALL" and not t.inputs["Vector"].is_linked and any(l.from_node==t and l.from_socket.name=="Color" and l.to_node==b and l.to_socket.name=="Base Color" for l in links)
              and any(l.from_node==b and l.from_socket.name=="BSDF" and l.to_node==o and l.to_socket.name=="Surface" for l in links),"actual direct base-color UV and surface graph")
@@ -87,8 +95,11 @@ class CaptureTextures:
                 need(im.name=="Render Result" and local(im) and im.type=="RENDER_RESULT" and im.source=="VIEWER" and not im.filepath and not im.packed_file and not im.packed_files and not im.has_data and tuple(im.size)==(0,0),"no hidden source image")
                 own_props(im)
 
-def measured(plan,bs,ps,defaults):
-    profile=CaptureTextures(plan,defaults);w,m=capture(neutral_plan(plan),bs,_texture_capture=profile)
+def measured(plan,bs,ps,defaults,*,_post_export_cache=None):
+    profile=CaptureTextures(plan,defaults,_post_export=_post_export_cache is not None);w,m=capture(neutral_plan(plan),bs,_texture_capture=profile)
+    if _post_export_cache is not None:
+        need(len(profile.transient_nodes)==len(plan["surfaces"]),"complete actual post-export texture node property inventory")
+        _post_export_cache.extend(profile.transient_nodes)
     wr=canonical(w);mr=canonical(m);pr=canonical(pigment_witness(bs,ps,wr,profile.rows))
     need(len(wr)<=MAX_WITNESS and len(mr)<=8*MiB and len(pr)<=MiB,"actual independent geometry/map/pigment witness budget")
     return wr,mr,pr,profile.images
@@ -113,7 +124,14 @@ def stage(blend,bs,plan_path,ps,out):
         export_def_bones=True,export_leaf_bone=False,export_armature_object_remove=False,export_rest_position_armature=True,export_skins=True,
         export_all_influences=False,export_influence_nb=4,export_morph=False,export_extras=False,export_cameras=False,export_lights=False,export_image_format="AUTO")
     need(result=={"FINISHED"},"actual ordinary textured stock GLB export failed; no repair")
-    need(measured(plan,bs,ps,defaults)==(wr,mr,pr,images) and pin(blend,bs,256*MiB)==raw and read_plan(plan_path,ps)==plan,"actual measured source/pigments unchanged during stock export")
+    transient=[]
+    need(measured(plan,bs,ps,defaults,_post_export_cache=transient)==(wr,mr,pr,images) and pin(blend,bs,256*MiB)==raw and read_plan(plan_path,ps)==plan,"actual measured source/pigments unchanged during stock export")
+    print("ACTUAL STOCK TRANSIENT IMAGE NODE PROPERTIES",canonical(transient).decode().strip(),flush=True)
+    # Discard only the disposable in-memory export session by reopening the
+    # unchanged saved source. The ordinary strict no-ID capture must pass
+    # again; stock bytes are never rewritten or repaired.
+    open_textured(blend,plan)
+    need(measured(plan,bs,ps,defaults)==(wr,mr,pr,images) and pin(blend,bs,256*MiB)==raw and read_plan(plan_path,ps)==plan,"strict re-open of original saved source after stock export")
     gb=read(p,64*MiB)
     try:
         proof=verify_textured(gb,wr,pr,images,ps);er=canonical(export_map(gb,wr,mr));need(len(er)<=8*MiB,"actual exported map budget")
