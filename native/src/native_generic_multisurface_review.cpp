@@ -1,6 +1,7 @@
 #include "native_generic_multisurface_review.h"
 #include "native_generic_multisurface_textured_review.h"
 #include "native_generic_multisurface_pose_review.h"
+#include "native_generic_multisurface_textured_pose_review.h"
 #include <numbers>
 #include <json.hpp>
 #include <picosha2.h>
@@ -446,7 +447,7 @@ struct MeasuredState {
     std::vector<CharacterMatrix> world;
     std::map<std::string,std::vector<Position>> owners;
 };
-MeasuredState State(const J& j,const std::map<std::string,U>& nodes,const NativeGenericMultisurfaceReview& base){
+template<class Base> MeasuredState State(const J& j,const std::map<std::string,U>& nodes,const Base& base){
     Keys(j,{"world_by_node","positions_by_surface"});const auto& w=j.at("world_by_node");const auto& p=j.at("positions_by_surface");
     Need(w.is_object()&&w.size()==nodes.size()&&p.is_object()&&p.size()==base.Owners().size(),"Complete actual measured pose node/owner inventory.");
     MeasuredState out;out.world.resize(nodes.size());
@@ -455,20 +456,40 @@ MeasuredState State(const J& j,const std::map<std::string,U>& nodes,const Native
     return out;
 }
 void PoseFlags(const J& j){Flag(j,"actual_blender_evaluated",true);Flag(j,"source_restored",true);for(auto k:{"native_verified","stageable","signed","art_accepted"})Flag(j,k,false);}
-void Lineage(const J& j,const NativeGenericMultisurfacePoseReviewInputs& in,bool all){
+void Lineage(const J& j,const NativeGenericMultisurfacePoseReviewInputs& in,bool all,const File* pigment){
     const auto& n=in.neutral;Need(j.at("source_sha256")==n.source.sha256&&j.at("plan_sha256")==n.plan.sha256&&j.at("stage_receipt_sha256")==n.stage_receipt.sha256&&j.at("cold_receipt_sha256")==n.cold_receipt.sha256,"Exact independent pose neutral source/plan/stage/cold lineage.");
-    if(all)Need(j.at("pose_spec_sha256")==in.spec.sha256&&j.at("glb_sha256")==n.glb.sha256&&j.at("source_witness_sha256")==n.witness.sha256&&j.at("source_map_sha256")==n.source_map.sha256&&j.at("actual_export_map_sha256")==n.export_map.sha256,"Exact independent pose spec/stock/witness/index-map lineage.");
+    if(all)Need(j.at("pose_spec_sha256")==in.spec.sha256,"Exact independent pose spec/stock/witness/index-map lineage.");
+    if(all||pigment)Need(j.at("glb_sha256")==n.glb.sha256&&j.at("source_witness_sha256")==n.witness.sha256&&j.at("source_map_sha256")==n.source_map.sha256&&j.at("actual_export_map_sha256")==n.export_map.sha256,"Exact independent pose spec/stock/witness/index-map lineage.");
+    if(pigment)Need(j.at("pigment_witness_sha256")==pigment->sha256,"Exact same textured pigment witness lineage.");
 }
+// Keep the old exact key sets; only the distinct textured profile requires
+// its extra fields. No JSON rewriting or neutral profile promotion.
+void PoseKeys(const J& j,std::initializer_list<std::string_view> required,const File* pigment,bool spec=false){
+    if(!pigment){Keys(j,required);return;}
+    if(spec){
+        Keys(j,required,{"glb_sha256","source_witness_sha256","source_map_sha256","actual_export_map_sha256","pigment_witness_sha256"});
+        for(auto k:{"glb_sha256","source_witness_sha256","source_map_sha256","actual_export_map_sha256"})Need(j.contains(k),"Missing exact textured pose stock lineage field.");
+    }else Keys(j,required,{"pigment_witness_sha256"});
+    Need(j.contains("pigment_witness_sha256"),"Missing exact textured pigment witness lineage.");
 }
-PoseReview::Ptr VerifyNativeGenericMultisurfacePoseReview(const NativeGenericMultisurfacePoseReviewInputs& in,std::string& error){
+template<class Base> struct PoseCore {
+    typename Base::Ptr base;
+    std::vector<PoseReview::OwnerEvidence> owners_;
+    std::vector<CharacterMatrix> posed_world_;
+    std::size_t protected_world_nodes_{},protected_raw_vertices_{},positive_mixed_raw_vertices_{},compared_export_vertices_{};
+    double max_world_error_{},max_local_error_{},max_position_error_{},restored_native_world_error_{},restored_native_position_error_{};
+};
+template<class Base,class Factory> std::unique_ptr<PoseCore<Base>> VerifyPoseCore(const NativeGenericMultisurfacePoseReviewInputs& in,const File* pigment,Factory&& factory,std::string& error){
     try{
-        const auto& n=in.neutral;const std::array<File,11> files{n.source,n.plan,n.glb,n.witness,n.source_map,n.export_map,n.stage_receipt,n.cold_receipt,in.spec,in.measured_pose,in.cold_pose_receipt};
-        constexpr std::array<std::size_t,11> caps{256*MiB,MiB,64*MiB,32*MiB,8*MiB,8*MiB,MiB,MiB,MiB,32*MiB,MiB};
-        std::array<Identity,11> identities{};std::set<std::pair<std::uintmax_t,std::uintmax_t>> unique;
+        const auto& n=in.neutral;std::vector<File> files{n.source,n.plan,n.glb,n.witness,n.source_map,n.export_map,n.stage_receipt,n.cold_receipt,in.spec,in.measured_pose,in.cold_pose_receipt};
+        std::vector<std::size_t> caps{256*MiB,MiB,64*MiB,32*MiB,8*MiB,8*MiB,MiB,MiB,MiB,32*MiB,MiB};
+        if(pigment){files.push_back(*pigment);caps.push_back(MiB);}
+        std::vector<Identity> identities(files.size());std::set<std::pair<std::uintmax_t,std::uintmax_t>> unique;
         Need(in.spec.path.extension()==".json"&&in.measured_pose.path.filename()=="evaluated-pose.json"&&in.cold_pose_receipt.path.filename()=="evaluated-pose-receipt.json"&&in.measured_pose.path.parent_path()==in.cold_pose_receipt.path.parent_path(),"Exact explicit independent pose input/receipt paths.");
         const auto pose_dir=in.measured_pose.path.parent_path();
         const auto within=[](const fs::path& a,const fs::path& b){const auto q=a.lexically_relative(b);return a==b||(!q.empty()&&!q.has_root_path()&&*q.begin()!="..");};
-        for(unsigned i=0;i<9;++i)Need(!within(files[i].path,pose_dir)&&!within(pose_dir,files[i].path.parent_path()),"Independent pose output outside every source/spec tree.");
+        for(unsigned i=0;i<files.size();++i)if(i!=9&&i!=10)
+            Need(!within(files[i].path,pose_dir)&&!within(pose_dir,files[i].path.parent_path()),"Independent pose output outside every source/spec tree.");
 #ifdef __linux__
         const auto pose_dir_id=Directory(pose_dir),stage_dir_id=Directory(n.stage_receipt.path.parent_path()),cold_dir_id=Directory(n.cold_receipt.path.parent_path());
 #else
@@ -478,28 +499,29 @@ PoseReview::Ptr VerifyNativeGenericMultisurfacePoseReview(const NativeGenericMul
         const auto inventory=[&]{Names expected{"evaluated-pose.json","evaluated-pose-receipt.json"};for(const auto& e:fs::directory_iterator(pose_dir))Need(expected.erase(e.path().filename().string())==1,"Unexpected independent pose output member.");Need(expected.empty(),"Incomplete independent pose output.");};
         const auto base_inventory=[&]{
             Names stage_names{"character.glb","source-witness.json","source-map.json","actual-export-map.json","stage-receipt.json"},cold_names{"cold-receipt.json"};
+            if(pigment)stage_names.insert("pigment-witness.json");
             for(const auto& e:fs::directory_iterator(n.stage_receipt.path.parent_path()))Need(stage_names.erase(e.path().filename().string())==1,"Unexpected neutral stage member during pose review.");
             for(const auto& e:fs::directory_iterator(n.cold_receipt.path.parent_path()))Need(cold_names.erase(e.path().filename().string())==1,"Unexpected neutral cold member during pose review.");
             Need(stage_names.empty()&&cold_names.empty(),"Incomplete neutral stage/cold inventory during pose review.");};
         inventory();base_inventory();const auto read=[&](unsigned i,bool retain=true){return Read(files[i],caps[i],identities[i],retain);};
-        auto base=VerifyNativeGenericMultisurfaceReview(n,error);if(!base)return {};
-        const auto plan=ParsePlan(Strict(read(1),caps[1]));const auto& a=base->Asset();const auto count=a.node_names.size();
+        auto base=factory();if(!base)return {};
+        const auto plan=ParsePlan(Strict(read(1),caps[1]),pigment!=nullptr);const auto& a=base->Asset();const auto count=a.node_names.size();
         std::map<std::string,U> nodes{{plan.rig,base->RigNode()}},bones;
         for(const auto& b:base->Joints()){Need(nodes.emplace(b.id,b.node).second&&bones.emplace(b.id,b.node).second,"Exact stable native deform pose IDs.");}
         for(const auto& o:base->Owners())Need(nodes.emplace(o.node_id,o.node).second,"Exact stable native surface pose IDs.");
         Need(nodes.size()==count,"Complete actual native stable pose node inventory.");
-        const auto spec=Strict(read(8),caps[8]);Keys(spec,{"schema","source_sha256","plan_sha256","stage_receipt_sha256","cold_receipt_sha256","rotations","required_moving_owners","require_mixed_positive"});
-        Need(spec.at("schema")=="fate.artist.generic-multisurface-pose-selection.v2","Separate explicit local pose spec.");Lineage(spec,in,false);
+        const auto spec=Strict(read(8),caps[8]);PoseKeys(spec,{"schema","source_sha256","plan_sha256","stage_receipt_sha256","cold_receipt_sha256","rotations","required_moving_owners","require_mixed_positive"},pigment,true);
+        Need(spec.at("schema")== (pigment?"fate.artist.generic-multisurface-textured-pose-selection.v2":"fate.artist.generic-multisurface-pose-selection.v2"),"Separate explicit local pose spec.");Lineage(spec,in,false,pigment);
         std::map<U,CharacterMatrix> rotations;
         for(const auto& r:Arr(spec.at("rotations"),1,std::min<std::size_t>(8,bones.size()))){Keys(r,{"bone_id","local_axis","degrees"});const auto id=Text(r.at("bone_id"),true);const auto& axis=r.at("local_axis");Arr(axis,3,3);double axis_square=0;for(const auto& x:axis){const auto v=Num(x);axis_square+=v*v;}Need(std::abs(axis_square-1.)<=PosePositionEps,"Explicit source local unit axis.");
             Need(bones.contains(id)&&rotations.emplace(bones.at(id),AxisRotation(Vec<3>(axis),Num(r.at("degrees")))).second,"Unique explicit existing deform rotation.");}
         const auto required=Set(Ids(spec.at("required_moving_owners"),base->Owners().size()));Names owners;for(const auto& o:base->Owners())owners.insert(o.id);Need(std::ranges::includes(owners,required)&&spec.at("require_mixed_positive").is_boolean(),"Explicit actual owner/mixed pose requirements.");
         const bool mixed_required=spec.at("require_mixed_positive").get<bool>();
         const auto payload=Strict(read(9),caps[9]),receipt=Strict(read(10),caps[10]);
-        Keys(payload,{"schema","source_sha256","plan_sha256","stage_receipt_sha256","cold_receipt_sha256","pose_spec_sha256","glb_sha256","source_witness_sha256","source_map_sha256","actual_export_map_sha256","rotations","required_moving_owners","require_mixed_positive","neutral","posed","restored_neutral","movement","actual_blender_evaluated","source_restored","native_verified","stageable","signed","art_accepted"});
-        Keys(receipt,{"schema","source_sha256","plan_sha256","stage_receipt_sha256","cold_receipt_sha256","pose_spec_sha256","glb_sha256","source_witness_sha256","source_map_sha256","actual_export_map_sha256","evaluated_pose_sha256","movement","independent_cold_source_witness_exact","actual_blender_evaluated","source_restored","native_verified","stageable","signed","art_accepted"});
-        Need(payload.at("schema")=="fate.artist.generic-multisurface-evaluated-pose.v2"&&receipt.at("schema")=="fate.artist.generic-multisurface-evaluated-pose-receipt.v2"&&receipt.at("evaluated_pose_sha256")==in.measured_pose.sha256&&payload.at("rotations")==spec.at("rotations")&&payload.at("required_moving_owners")==spec.at("required_moving_owners")&&payload.at("require_mixed_positive")==spec.at("require_mixed_positive")&&payload.at("movement")==receipt.at("movement"),"Exact separately authored pose spec/witness/cold receipt binding.");
-        Lineage(payload,in,true);Lineage(receipt,in,true);PoseFlags(payload);PoseFlags(receipt);Flag(receipt,"independent_cold_source_witness_exact",true);
+        PoseKeys(payload,{"schema","source_sha256","plan_sha256","stage_receipt_sha256","cold_receipt_sha256","pose_spec_sha256","glb_sha256","source_witness_sha256","source_map_sha256","actual_export_map_sha256","rotations","required_moving_owners","require_mixed_positive","neutral","posed","restored_neutral","movement","actual_blender_evaluated","source_restored","native_verified","stageable","signed","art_accepted"},pigment);
+        PoseKeys(receipt,{"schema","source_sha256","plan_sha256","stage_receipt_sha256","cold_receipt_sha256","pose_spec_sha256","glb_sha256","source_witness_sha256","source_map_sha256","actual_export_map_sha256","evaluated_pose_sha256","movement","independent_cold_source_witness_exact","actual_blender_evaluated","source_restored","native_verified","stageable","signed","art_accepted"},pigment);
+        Need(payload.at("schema")== (pigment?"fate.artist.generic-multisurface-textured-evaluated-pose.v2":"fate.artist.generic-multisurface-evaluated-pose.v2")&&receipt.at("schema")== (pigment?"fate.artist.generic-multisurface-textured-evaluated-pose-receipt.v2":"fate.artist.generic-multisurface-evaluated-pose-receipt.v2")&&receipt.at("evaluated_pose_sha256")==in.measured_pose.sha256&&payload.at("rotations")==spec.at("rotations")&&payload.at("required_moving_owners")==spec.at("required_moving_owners")&&payload.at("require_mixed_positive")==spec.at("require_mixed_positive")&&payload.at("movement")==receipt.at("movement"),"Exact separately authored pose spec/witness/cold receipt binding.");
+        Lineage(payload,in,true,pigment);Lineage(receipt,in,true,pigment);PoseFlags(payload);PoseFlags(receipt);Flag(receipt,"independent_cold_source_witness_exact",true);
         const auto neutral=State(payload.at("neutral"),nodes,*base),posed=State(payload.at("posed"),nodes,*base),restored=State(payload.at("restored_neutral"),nodes,*base);
         // Preserve the exact native neutral matrices for unrelated nodes.
         // Derive affected descendants independently from actual native parent
@@ -510,7 +532,7 @@ PoseReview::Ptr VerifyNativeGenericMultisurfacePoseReview(const NativeGenericMul
         for(U i=0;i<count;++i)ready[i]=!affected[i];
         for(std::size_t pass=0;pass<count;++pass){bool advanced=false;for(U i=0;i<count;++i)if(!ready[i]&&(!a.node_parents[i]||ready[*a.node_parents[i]])){world[i]=Multiply(a.node_parents[i]?world[*a.node_parents[i]]:I,local[i]);ready[i]=true;advanced=true;}if(!advanced)break;}
         Need(std::ranges::all_of(ready,[](bool v){return v;}),"Complete actual affected native pose graph propagation.");
-        auto out=std::unique_ptr<PoseReview>(new PoseReview);double dcc_restore_world=0,dcc_restore_position=0;
+        auto out=std::make_unique<PoseCore<Base>>();double dcc_restore_world=0,dcc_restore_position=0;
         for(U i=0;i<count;++i){
             const auto e0=MatrixError(a.bind_world[i],neutral.world[i]),e1=MatrixError(world[i],posed.world[i]);out->max_world_error_=std::max({out->max_world_error_,e0,e1});
             Need(e0<=PoseWorldEps&&e1<=PoseWorldEps,"Independent actual measured world differs from native local-rotation propagation.");
@@ -561,6 +583,7 @@ PoseReview::Ptr VerifyNativeGenericMultisurfacePoseReview(const NativeGenericMul
         // This pure validation owns its temporary pose. Explicitly reset
         // local/world arrays, then skin every indexed vertex again; no
         // runtime mutable pose state or animation playback is implied.
+        if(pigment)out->posed_world_=world; // immutable validated static value, not runtime authority
         local=a.bind_local;world=a.bind_world;
         for(U i=0;i<count;++i){Need(local[i]==a.bind_local[i]&&world[i]==a.bind_world[i],"Exact native neutral local/world reset.");out->restored_native_world_error_=std::max(out->restored_native_world_error_,MatrixError(world[i],a.bind_world[i]));Need(MatrixError(world[i],restored.world[i])<=PoseWorldEps,"Native reset/independent restored world agreement.");}
         for(const auto& o:base->Owners()){const auto& stream=a.vertex_streams[o.vertex_stream];const auto& skin=a.skins[o.skin];const auto& rows=natives.at(o.id);const auto& d=restored.owners.at(o.id);for(std::size_t i=0;i<stream.size();++i){const auto id=o.export_vertex_source_ids[i];const auto result=SkinPosition(stream[i],skin,world);Need(result&&*result==rows.neutral[id]&&Distance(*result,d[id])<=PosePositionEps,"Exact native restored indexed raw pose and DCC restored agreement.");out->restored_native_position_error_=std::max(out->restored_native_position_error_,Distance(*result,rows.neutral[id]));}}
@@ -568,6 +591,31 @@ PoseReview::Ptr VerifyNativeGenericMultisurfacePoseReview(const NativeGenericMul
 #ifdef __linux__
         Need(Directory(pose_dir)==pose_dir_id&&Directory(n.stage_receipt.path.parent_path())==stage_dir_id&&Directory(n.cold_receipt.path.parent_path())==cold_dir_id,"Independent final pose/neutral directory identity changed.");
 #endif
-        inventory();base_inventory();out->inputs_=in;out->neutral_=std::move(base);error.clear();return out;
+        inventory();base_inventory();out->base=std::move(base);error.clear();return out;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+}
+PoseReview::Ptr VerifyNativeGenericMultisurfacePoseReview(const NativeGenericMultisurfacePoseReviewInputs& in,std::string& error){
+    try{
+        auto core=VerifyPoseCore<Review>(in,nullptr,[&]{return VerifyNativeGenericMultisurfaceReview(in.neutral,error);},error);if(!core)return {};
+        auto out=std::unique_ptr<PoseReview>(new PoseReview);out->inputs_=in;out->neutral_=std::move(core->base);
+        out->owners_=std::move(core->owners_);out->protected_world_nodes_=core->protected_world_nodes_;out->protected_raw_vertices_=core->protected_raw_vertices_;
+        out->positive_mixed_raw_vertices_=core->positive_mixed_raw_vertices_;out->compared_export_vertices_=core->compared_export_vertices_;
+        out->max_world_error_=core->max_world_error_;out->max_local_error_=core->max_local_error_;out->max_position_error_=core->max_position_error_;
+        out->restored_native_world_error_=core->restored_native_world_error_;out->restored_native_position_error_=core->restored_native_position_error_;
+        error.clear();return out;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+using TexturedPoseReview=NativeGenericMultisurfaceTexturedPoseReview;
+TexturedPoseReview::Ptr VerifyNativeGenericMultisurfaceTexturedPoseReview(const NativeGenericMultisurfaceTexturedPoseReviewInputs& in,std::string& error){
+    try{
+        const NativeGenericMultisurfacePoseReviewInputs shared{in.textured.common,in.spec,in.measured_pose,in.cold_pose_receipt};
+        auto core=VerifyPoseCore<TexturedReview>(shared,&in.textured.pigment_witness,[&]{return VerifyNativeGenericMultisurfaceTexturedReview(in.textured,error);},error);if(!core)return {};
+        auto out=std::unique_ptr<TexturedPoseReview>(new TexturedPoseReview);out->inputs_=in;out->textured_=std::move(core->base);
+        out->posed_world_=std::move(core->posed_world_);out->owners_=std::move(core->owners_);out->protected_world_nodes_=core->protected_world_nodes_;out->protected_raw_vertices_=core->protected_raw_vertices_;
+        out->positive_mixed_raw_vertices_=core->positive_mixed_raw_vertices_;out->compared_export_vertices_=core->compared_export_vertices_;
+        out->max_world_error_=core->max_world_error_;out->max_local_error_=core->max_local_error_;out->max_position_error_=core->max_position_error_;
+        out->restored_native_world_error_=core->restored_native_world_error_;out->restored_native_position_error_=core->restored_native_position_error_;
+        error.clear();return out;
     }catch(const std::exception& e){error=e.what();return {};}
 }
