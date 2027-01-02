@@ -1,5 +1,6 @@
 #include "look_capture.h"
 #include "native_static_character_inspection_source.h"
+#include "native_static_face_light_profile.h"
 #include "native_project.h"
 #include "scene_renderer.h"
 #include "npr_stage_compare.h"
@@ -770,15 +771,19 @@ public:
   namespace fs=std::filesystem;
   const auto fail=[](std::string_view why){std::cerr<<"Static character inspection refused: "<<why<<'\n';return EXIT_FAILURE;};
   try{
-   if(argc<13||argc>15)return fail("exact source/roles/metric camera/output arguments required");
+   if(argc<13||argc>17)return fail("exact source/roles/metric camera/output arguments required");
    bool doubled=false,mask_on=false,mask_requested=false;
+   std::optional<fs::path> profile_path;std::string profile_pin,profile_bytes;
    for(int i=13;i<argc;++i){
     const std::string_view option=argv[i];
     if(option=="--supersample-2x"&&!doubled){doubled=true;continue;}
     if(!mask_requested&&(option=="--face-ownership-off"||option=="--face-ownership-on")){
         mask_requested=true;mask_on=option=="--face-ownership-on";continue;
     }
-    return fail("unknown or duplicate static inspection option");
+    if(!mask_requested&&option=="--face-light-profile"&&i+2<argc){
+        mask_requested=true;profile_path=fs::u8path(argv[++i]);profile_pin=argv[++i];continue;
+    }
+    return fail("unknown, incomplete or duplicate static inspection option");
    }
    const auto input=fs::u8path(argv[2]);
    const auto read=[&](){return fate::static_character_inspection::Read(input);};
@@ -787,6 +792,8 @@ public:
    auto source=DecodeNativeStaticCharacterInspection(bytes,argv[3],names,error,
        mask_requested?Asset::FaceOwnershipMode::Required:Asset::FaceOwnershipMode::Forbidden);
    if(!source)return fail(error);
+   std::optional<fate::static_character_inspection::NativeStaticFaceLightProfile> face_profile;
+   if(profile_path){profile_bytes=fate::static_character_inspection::ReadFaceLightProfile(*profile_path);face_profile=fate::static_character_inspection::ParseFaceLightProfile(profile_bytes,profile_pin,*source);}
    const auto value=[](const char* text){
     char* end=nullptr;const float x=std::strtof(text,&end);
     if(!end||end==text||*end||!std::isfinite(x))throw std::runtime_error("invalid metric camera argument");
@@ -797,7 +804,7 @@ public:
    const auto framing=fate::static_character_inspection::ValidateFrame(*source,pivot,radius,front_arg);
    const float front=framing.front;
    const auto output=fate::npr::StageReviewOutputPath(input,fs::u8path(argv[12]));
-   if(!output)return fail("new output directory outside source tree required");
+   if(!output||(profile_path&&fate::npr::StageReviewOutputPath(*profile_path,*output)!=output))return fail("new output directory outside source/profile trees required");
    const PrivateInspectionOutput private_output(*output);
    if(!private_output.Ready())return fail("fresh Linux owner-only 0700 output directory required");
    bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
@@ -811,9 +818,9 @@ public:
        report["resolve"]="native GPU four-tap linear RGBA8; same-frame raw and logical evidence";}
    if(mask_requested){
        const auto& weights=*source->AuthoredFaceOwnership();
-       report["face_ownership"]={{"mode",mask_on?"on":"off"},{"attribute","_FATE_FACE_OWNERSHIP"},
+       report["face_ownership"]={{"mode",face_profile?"authored-profile":(mask_on?"on":"off")},{"attribute","_FATE_FACE_OWNERSHIP"},
            {"excluded",weights.excluded},{"core",weights.core},{"transition",weights.transition},
-           {"scope","explicit unsigned static skin scalar and diagnostic opposite world face key; no anatomical validation or SDF"}};
+           {"scope",face_profile?"explicit unreviewed artist key on existing Skin ramp and authored scalar; no anatomical validation or SDF":"explicit unsigned static skin scalar and diagnostic opposite world face key; no anatomical validation or SDF"}};
    }
    for(const auto& s:source->Surfaces()){
     const auto& m=source->Materials().at(s.material);
@@ -836,7 +843,15 @@ public:
     // authored style recommendation. Ordinary actor key and outline stay
     // exactly as the existing shared Base style. No face SDF is invented.
     const NativeFaceKey witness_key{{0.F,0.F,-front},ActorKeySpace::World,std::nullopt};
-    if(mask_requested){
+    if(face_profile){
+        if(!renderer.SetFaceKeyLight(face_profile->key)||!renderer.face_key_)return fail("actual authored FaceKey refusal");
+        const auto& k=*renderer.face_key_;
+        report["face_light_profile"]={{"profile_sha256",face_profile->profile_sha256},{"asset_sha256",face_profile->asset_sha256},
+            {"geometry_mask_sha256",face_profile->geometry_mask_sha256},{"skin_material",face_profile->skin_material},
+            {"ramp_policy","existing_skin_ramp"},{"key_space",k.space==ActorKeySpace::Actor?"actor":"world"},
+            {"requested_direction",face_profile->key.direction},{"normalized_direction",k.direction},
+            {"tint_linear",k.tint_linear?json(*k.tint_linear):json(nullptr)}};
+    }else if(mask_requested){
         if(!renderer.SetFaceKeyLight(mask_on?std::optional{witness_key}:std::nullopt))
             return fail("actual optional masked face key refusal");
     }else if(renderer.SetFaceKeyLight(witness_key))
@@ -862,7 +877,7 @@ public:
      if(doubled)report["images"].back()["resolve"]=std::move(resolve);
     }
    }
-   if(read()!=bytes)return fail("source GLB bytes changed during capture");
+   if(read()!=bytes||(profile_path&&fate::static_character_inspection::ReadFaceLightProfile(*profile_path)!=profile_bytes))return fail("source GLB or exact face-light profile bytes changed during capture");
    report["source_unchanged"]=true;
    if(!private_output.Publish("static-character-inspection.json",report.dump(2)+'\n'))
        return fail("actual complete static inspection receipt publication failed");

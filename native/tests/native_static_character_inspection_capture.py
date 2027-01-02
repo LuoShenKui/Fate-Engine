@@ -105,10 +105,11 @@ def check_resolve(out,proof,png_pixels):
     assert all(abs(png_pixels[i]-lut[value])<=1 if i%4!=3 else png_pixels[i]==value for i,value in enumerate(low))
     return mixed,not_point,maximum
 
-def run(exe,source,out,digest,doubled=False,ownership_mode=None):
+def run(exe,source,out,digest,doubled=False,ownership_mode=None,face_profile=None):
     args=[exe,"--capture-static-character-inspection",str(source),digest,*NAMES,"0","0","0",".65","+z",str(out)]
     if doubled:args.append("--supersample-2x")
     if ownership_mode:args.append("--face-ownership-"+ownership_mode)
+    if face_profile:args.extend(("--face-light-profile",str(face_profile),sha(face_profile.read_bytes())))
     result=subprocess.run(args,capture_output=True,text=True,timeout=90)
     assert result.returncode==0,(result.stdout,result.stderr)
     assert stat.S_IMODE(out.stat().st_mode)==0o700 and out.stat().st_uid==os.geteuid()
@@ -121,11 +122,15 @@ def run(exe,source,out,digest,doubled=False,ownership_mode=None):
         assert report["raster_scale"]==2 and report["raw_resolution"]==[1280,960]
     else:
         assert "raster_scale" not in report and "resolve" not in report
-    if ownership_mode:
+    if ownership_mode or face_profile:
         witness=report["face_ownership"]
-        assert witness["mode"]==ownership_mode and witness["attribute"]=="_FATE_FACE_OWNERSHIP"
+        assert witness["mode"]==(ownership_mode or "authored-profile") and witness["attribute"]=="_FATE_FACE_OWNERSHIP"
         assert min(witness[k] for k in ("excluded","core","transition"))>0
     else:assert "face_ownership" not in report
+    if face_profile:
+        p=json.loads(face_profile.read_text());v=report["face_light_profile"]
+        assert v==dict(profile_sha256=sha(face_profile.read_bytes()),asset_sha256=digest,geometry_mask_sha256=p['geometry_mask_sha256'],skin_material=NAMES[0],ramp_policy='existing_skin_ramp',key_space=p['key_space'],requested_direction=p['direction'],normalized_direction=p['direction'],tint_linear=p['tint_linear'])
+    else:assert 'face_light_profile' not in report
     assert [r["material"] for r in report["roles"]]==list(NAMES)
     assert len({r["pigment_sha256"] for r in report["roles"]})==3
     assert [r["azimuth_degrees"] for r in report["images"]]==list(ANGLES)
@@ -162,13 +167,13 @@ def raw_front(out):
     row=next(x for x in r["images"] if x["azimuth_degrees"]==0)
     return (out/row["resolve"]["raw_file"]).read_bytes()
 
-def raw_mask_oracle(off,on):
+def raw_mask_oracle(off,on,shadow=(.56,.38,.43)):
     # Independently derive actual linear pigment and ordinary-vs-opposite
     # FaceKey ramp multipliers at known front grid core/transition samples.
     def linear(v):
         x=v/255
         return x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4
-    pigment=tuple(linear(v) for v in (220,158,110));shadow=(.56,.38,.43)
+    pigment=tuple(linear(v) for v in (220,158,110))
     w,h=1280,960;scale=h*.5/math.tan(math.radians(27.5))/(.65-.06)
     core=transition=excluded=0;maximum=0
     for y in range(h):
@@ -189,6 +194,48 @@ def raw_mask_oracle(off,on):
             assert on[i+3]==off[i+3]==255
     assert min(core,transition,excluded)>=16 and maximum<=1,(core,transition,excluded,maximum)
     return core,transition,excluded,maximum
+
+def indexed_mask_sha(source):
+    # Independent exact byte framing of the *actual* fixture dense scalar
+    # accessor + indexed geometry. Fixture Skin identity transform, no mirror.
+    raw=source.read_bytes();jlen=struct.unpack_from('<I',raw,12)[0];d=json.loads(raw[20:20+jlen]);buf=memoryview(raw)[28+jlen:]
+    p=d['meshes'][0]['primitives'][0]
+    def get(i,component,typ):
+        a=d['accessors'][i];v=d['bufferViews'][a['bufferView']]
+        assert a['componentType']==component and a['type']==typ and v['byteLength']==a['count']*4 and 'byteOffset' not in a
+        return a['count'],bytes(buf[v['byteOffset']:v['byteOffset']+v['byteLength']])
+    n,field=get(p['attributes']['_FATE_FACE_OWNERSHIP'],5126,'SCALAR');m,indices=get(p['indices'],5125,'SCALAR')
+    return sha(b'fate.static-inspection.geometry-mask.v1\n'+sha(raw).encode()+struct.pack('<II',n,m)+field+indices)
+
+def check_authored_face_lights(exe,src,root,blank,masked,off_raw,off_2x):
+    digest=sha(masked.read_bytes());mask=indexed_mask_sha(masked)
+    # Same explicit grade tint, independently contrasting front vs lateral
+    # virtual key. On flat +Z source skin normal the front is lit, lateral
+    # lies on the known shadow plateau; no arbitrary artistic claim.
+    tint=(.75,.875,1.)
+    base=dict(schema='fate.static-inspection.face-light.v1',asset_sha256=digest,geometry_mask_sha256=mask,skin_material=NAMES[0],ramp_policy='existing_skin_ramp',key_space='actor',direction=[0,0,1],tint_linear=list(tint))
+    for name,space,direction,mul in (('front','actor',[0,0,1],tint),('side','world',[1,0,0],tuple(a*b for a,b in zip(tint,(.56,.38,.43),strict=True)))):
+        profile=src/(name+'-artist-light.json');p=dict(base,key_space=space,direction=direction);profile.write_text(json.dumps(p,separators=(',',':')))
+        out=root/('artist-light-'+name);frames=run(exe,masked,out,digest,True,face_profile=profile);actual=raw_front(out)
+        assert off_2x[180]==frames[180], 'actual artist key leaves rear excluded exact'
+        changed=projected_mask_change(off_raw,actual,1280,960);changed_logical=projected_mask_change(off_2x[0],frames[0],640,480)
+        core=raw_mask_oracle(off_raw,actual,mul)
+        # The actual opaque colored independent eyes cannot be touched by a
+        # Skin-only artist key. Native sample centers, not AA mixtures.
+        for channel in (1,2):
+            def eye(q):return q[channel]>180 and all(q[channel]>2*q[k] for k in range(3) if k!=channel)
+            old={i for i in range(0,len(off_raw),4) if eye(off_raw[i:i+4])};new={i for i in range(0,len(actual),4) if eye(actual[i:i+4])}
+            assert len(old)>=16 and old==new and all(off_raw[i:i+4]==actual[i:i+4] for i in old)
+        print('StaticArtistFaceLight actual',space,name,'raw/logical positive',changed,changed_logical,'independent raw core/transition/excluded/max',core,'same eyes/rear')
+    # Every invalid profile/CLI case is refused before any output directory.
+    cases=[]
+    for key,val in (('asset_sha256','0'*64),('geometry_mask_sha256','0'*64),('skin_material',NAMES[1]),('key_space','camera'),('direction',[0,0,0]),('tint_linear',[1,1,3])):
+        path=src/('invalid-'+key+'.json');path.write_text(json.dumps(dict(base,**{key:val}),separators=(',',':')));cases.append((masked,['--face-light-profile',str(path),sha(path.read_bytes())]))
+    path=src/'front-artist-light.json';good=['--face-light-profile',str(path),sha(path.read_bytes())]
+    cases.extend(((blank,good),(masked,good+['--face-ownership-on']),(masked,['--face-ownership-off']+good),(masked,good+good),(masked,good[:-1]+['0'*64]),(masked,good[:-1])))
+    for i,(source,options) in enumerate(cases):
+        dest=root/('artist-light-negative-'+str(i));args=[exe,'--capture-static-character-inspection',str(source),sha(source.read_bytes()),*NAMES,'0','0','0','.65','+z',str(dest),*options]
+        denied=subprocess.run(args,capture_output=True,text=True,timeout=30);assert denied.returncode!=0 and not dest.exists(),(i,denied.stdout,denied.stderr)
 
 def check_face_ownership(exe,src,root):
     blank=src/"ownership-unmasked.glb";masked=src/"ownership-authored.glb"
@@ -217,6 +264,7 @@ def check_face_ownership(exe,src,root):
             sb={i for i in range(0,len(b),4) if eye(b[i:i+4],is_left)}
             assert len(sa)>=16 and sa==sb and all(a[i:i+4]==b[i:i+4] for i in sa)
     print("StaticFaceOwnership actual front change",changed,changed2,raw_changed,"CPU core/transition/excluded/max",raw_mask_oracle(raw_off,raw_on),"outside/rear/eye exact")
+    check_authored_face_lights(exe,src,root,blank,masked,raw_off,off2)
     # Actual same installed CLI must refuse absent opt-in/missing source or duplicate flags.
     for source,flags in ((masked,[]),(blank,["--face-ownership-on"]),(masked,["--face-ownership-on","--face-ownership-off"])):
         dest=root/("ownership-negative-"+str(len(flags)))

@@ -1,4 +1,5 @@
 #include "native_static_character_inspection.h"
+#include "native_static_face_light_profile.h"
 #include <json.hpp>
 #include <picosha2.h>
 #include <bit>
@@ -145,6 +146,32 @@ int main(){
   refuse(Masked(fixture,{0.F,.5F,1.F},0,"_FATE_UNKNOWN"));
   auto bad=mapped;bad.doc["accessors"].back()["componentType"]=5125;refuse(bad);
   auto normalized=mapped;normalized.doc["accessors"].back()["normalized"]=true;refuse(normalized);
+  using namespace fate::static_character_inspection;
+  std::string mask_bytes="fate.static-inspection.geometry-mask.v1\n"+owner->SourceSha256();U32(mask_bytes,3);U32(mask_bytes,3);
+  for(float value:{0.F,.5F,1.F})F32(mask_bytes,value);for(auto index:{0U,1U,2U})U32(mask_bytes,index);
+  Need(GeometryMaskSha256(*owner)==Sha(mask_bytes),"independent exact indexed source mask identity");
+  const json authored={{"schema","fate.static-inspection.face-light.v1"},{"asset_sha256",owner->SourceSha256()},
+      {"geometry_mask_sha256",Sha(mask_bytes)},{"skin_material",names[0]},{"ramp_policy","existing_skin_ramp"},
+      {"key_space","actor"},{"direction",{0,0,1}},{"tint_linear",{.75,.875,1.0}}};
+  auto profile=ParseFaceLightProfile(authored.dump(),Sha(authored.dump()),*owner);
+  Need(profile.profile_sha256==Sha(authored.dump())&&profile.geometry_mask_sha256==Sha(mask_bytes)&&profile.key.space==ActorKeySpace::Actor&&
+      profile.key.direction==std::array<float,3>{0,0,1}&&profile.key.tint_linear==std::optional{std::array<float,3>{.75F,.875F,1.F}},"actual typed independent artist FaceKey");
+  auto world=authored;world["key_space"]="world";world["tint_linear"]=nullptr;
+  const auto plain=ParseFaceLightProfile(world.dump(),Sha(world.dump()),*owner);
+  Need(plain.key.space==ActorKeySpace::World&&!plain.key.tint_linear,"explicit optional neutral world tint");
+  unsigned profile_negatives=0;
+  const auto denied=[&](const std::string& raw,std::string_view pin,const Asset& source){bool refused=false;try{(void)ParseFaceLightProfile(raw,pin,source);}catch(const std::exception&){refused=true;}Need(refused,"invalid exact face-light profile must refuse");++profile_negatives;};
+  const auto mutate=[&](auto change){auto q=authored;change(q);const auto raw=q.dump();denied(raw,Sha(raw),*owner);};
+  denied(authored.dump(),std::string(64,'0'),*owner);denied(authored.dump(),Sha(authored.dump()),*a);
+  auto unmasked=authored;unmasked["asset_sha256"]=a->SourceSha256();denied(unmasked.dump(),Sha(unmasked.dump()),*a);
+  mutate([](auto& j){j["asset_sha256"]=std::string(64,'0');});mutate([](auto& j){j["geometry_mask_sha256"]=std::string(64,'0');});
+  mutate([](auto& j){j["skin_material"]="LeftPigment";});mutate([](auto& j){j["key_space"]="camera";});
+  mutate([](auto& j){j["direction"]={0,0,0};});mutate([](auto& j){j["direction"]={1,1,1};});
+  mutate([](auto& j){j["direction"]={0,0,"1"};});mutate([](auto& j){j["tint_linear"]={.5,1,2.1};});
+  mutate([](auto& j){j["direction"]={0,1};});mutate([](auto& j){j["ramp_policy"]="invented_ramp";});
+  mutate([](auto& j){j["reviewed"]=true;});mutate([](auto& j){j.erase("tint_linear");});
+  const auto duplicate="{\"schema\":\"fate.static-inspection.face-light.v1\","+authored.dump().substr(1);denied(duplicate,Sha(duplicate),*owner);
+  std::cout<<"StaticFaceLightProfile actual parser typed actor/world mask pin, negatives="<<profile_negatives<<"\n";
   std::cout<<"StaticCharacterInspection actual decode roles=3 normals=1 mirror=1 negative="<<negatives
       <<",face_ownership=1,face_negative="<<mask_negatives<<",no rig/Project/renderer\n";
   return 0;

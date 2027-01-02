@@ -97,9 +97,9 @@ int Run(int argc, char** argv, Receipt* receipt)
     }
     if(mode=="--capture-static-character-inspection"){
 #ifdef FATE_NATIVE_EDITOR
-        if(!receipt&&argc>=13&&argc<=15)return CaptureNativeStaticCharacterInspection(argc,argv);
+        if(!receipt&&argc>=13&&argc<=17)return CaptureNativeStaticCharacterInspection(argc,argv);
 #endif
-        std::cerr<<"Static character inspection requires enabled Editor, embedded GLB SHA SKIN LEFT RIGHT PX PY PZ RADIUS +z|-z NEW_DIRECTORY [--supersample-2x] [--face-ownership-off|--face-ownership-on].\n";
+        std::cerr<<"Static character inspection requires enabled Editor, embedded GLB SHA SKIN LEFT RIGHT PX PY PZ RADIUS +z|-z NEW_DIRECTORY [--supersample-2x] [--face-ownership-off|--face-ownership-on|--face-light-profile PROFILE_JSON SHA].\n";
         return EXIT_FAILURE;
     }
     if(mode=="--local-draft-preview-window"){
