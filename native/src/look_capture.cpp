@@ -111,6 +111,23 @@ private:
     int fd_=-1;
 };
 
+bool PublishPrivateStaticPng(const PrivateInspectionOutput& private_output,const std::filesystem::path& file,
+    const std::vector<std::uint8_t>& pixels,std::string& digest)
+{
+        // Pinned bimg tagged PNG writer is used unchanged, but write to
+        // bounded memory then publish the exact complete bytes exclusively.
+        std::vector<std::uint8_t> png(2U*1024U*1024U);
+        bx::StaticMemoryBlockWriter writer(png.data(),static_cast<std::uint32_t>(png.size()));
+        bx::Error error;
+        const auto encoded=bimg::imageWritePng(&writer,width,height,std::uint32_t(width)*4,
+            pixels.data(),bimg::TextureFormat::RGBA8,bgfx::getCaps()->originBottomLeft,
+            bimg::ColorPrimaries::Bt709,bimg::ColorTransfer::Srgb,&error);
+        if(encoded<=0||!error.isOk()||writer.seek(0,bx::Whence::End)!=encoded||std::size_t(encoded)>png.size())return false;
+        const std::string_view bytes(reinterpret_cast<const char*>(png.data()),static_cast<std::size_t>(encoded));
+        if(!private_output.Publish(file.filename().string(),bytes))return false;
+        digest=picosha2::hash256_hex_string(bytes.begin(),bytes.end());return true;
+}
+
 bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
     const std::filesystem::path& file,std::string& digest,std::string& linear_digest,
     std::vector<std::uint8_t>* raw=nullptr,const PrivateInspectionOutput* private_output=nullptr)
@@ -133,20 +150,7 @@ bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
     linear_digest = picosha2::hash256_hex_string(pixels.begin(),pixels.end());
     if (raw) *raw=pixels;
     if(!fate::npr::EncodeLinearRgba8Srgb(pixels))return false;
-    if(private_output){
-        // Pinned bimg tagged PNG writer is used unchanged, but write to
-        // bounded memory then publish the exact complete bytes exclusively.
-        std::vector<std::uint8_t> png(2U*1024U*1024U);
-        bx::StaticMemoryBlockWriter writer(png.data(),static_cast<std::uint32_t>(png.size()));
-        bx::Error error;
-        const auto encoded=bimg::imageWritePng(&writer,width,height,std::uint32_t(width)*4,
-            pixels.data(),bimg::TextureFormat::RGBA8,bgfx::getCaps()->originBottomLeft,
-            bimg::ColorPrimaries::Bt709,bimg::ColorTransfer::Srgb,&error);
-        if(encoded<=0||!error.isOk()||writer.seek(0,bx::Whence::End)!=encoded||std::size_t(encoded)>png.size())return false;
-        const std::string_view bytes(reinterpret_cast<const char*>(png.data()),static_cast<std::size_t>(encoded));
-        if(!private_output->Publish(file.filename().string(),bytes))return false;
-        digest=picosha2::hash256_hex_string(bytes.begin(),bytes.end());return true;
-    }
+    if(private_output)return PublishPrivateStaticPng(*private_output,file,pixels,digest);
     bx::FileWriter writer;
     bx::Error error;
     const auto utf8 = file.u8string();
@@ -160,6 +164,84 @@ bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
     if (!input) return false;
     digest = picosha2::hash256_hex_string(std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>());
     return !input.bad();
+}
+
+// True 2x native character raster and existing GPU four-tap linear
+// resolve. Copy both same-frame images only after producer+resolve, before
+// resource reuse; retain private linear bytes for independent CPU oracle.
+bool WriteStaticResolvedLook(SceneRenderer& scene,SceneViewportTarget& raster,SceneViewportTarget& logical,
+    const PrivateInspectionOutput& output,const std::filesystem::path& file,std::string& digest,
+    std::string& linear_digest,std::vector<std::uint8_t>& low,json& proof)
+{
+    constexpr std::uint16_t rw=2*width,rh=2*height;
+    std::vector<std::uint8_t> high(std::size_t(rw)*rh*4);
+    low.resize(std::size_t(width)*height*4);
+    const auto make=[](unsigned w,unsigned h){return bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,
+        BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK);};
+    const auto high_read=make(rw,rh),low_read=make(width,height);
+    struct Targets{
+        bgfx::TextureHandle high,low;
+        ~Targets(){if(bgfx::isValid(high))bgfx::destroy(high);if(bgfx::isValid(low))bgfx::destroy(low);}
+    } targets{high_read,low_read};
+    if(!bgfx::isValid(high_read)||!bgfx::isValid(low_read)||high_read.idx==low_read.idx)return false;
+    const auto* caps=bgfx::getCaps();
+    if(!caps)return false;
+    const auto order=fate::npr::BuildNativePassOrder(caps->limits.maxViews,false);
+    constexpr auto copy_view=fate::npr::comparison_ui;
+    if(!order.valid||!fate::npr::Before(order,fate::npr::viewport_color,fate::npr::viewport_resolve)||
+        !fate::npr::Before(order,fate::npr::viewport_resolve,copy_view))return false;
+    // Any partial producer/resolve queue is consumed before target or
+    // readback resources are destroyed. No hidden frame inside renderer.
+    struct Drain {
+        bool done=false;
+        ~Drain(){if(!done)bgfx::frame();bgfx::resetView(fate::npr::comparison_ui);}
+    } drain;
+    const auto color=scene.SubmitResolvedViewport(raster,logical,width,height);
+    if(!bgfx::isValid(color)||!bgfx::isValid(raster.Color())||raster.Width()!=rw||raster.Height()!=rh||
+        logical.Width()!=width||logical.Height()!=height||raster.Samples()!=1||logical.Samples()!=1||
+        !raster.HasStencil()||color.idx!=logical.Color().idx||
+        raster.Framebuffer().idx==logical.Framebuffer().idx)return false;
+    // Strict attachment ownership, including depth/stencil and both copies.
+    const std::array attachments{raster.Color().idx,raster.DepthAttachment().idx,logical.Color().idx,logical.DepthAttachment().idx,
+        high_read.idx,low_read.idx};
+    for(unsigned i=0;i<attachments.size();++i){
+        if(attachments[i]==bgfx::kInvalidHandle)return false;
+        for(unsigned j=0;j<i;++j)if(attachments[i]==attachments[j])return false;
+    }
+    bgfx::setViewOrder(0,order.count,order.ids.data());bgfx::setViewMode(copy_view,bgfx::ViewMode::Sequential);
+    bgfx::blit(copy_view,{.handle=high_read},{.handle=raster.Color()});
+    bgfx::blit(copy_view,{.handle=low_read},{.handle=color});
+    auto frame=bgfx::frame();drain.done=true;
+    const auto hready=bgfx::read({.handle=high_read},high.data()),lready=bgfx::read({.handle=low_read},low.data());
+    // Both valid readback handles have queued actual reads. Pinned bgfx
+    // returns submitFrame+2 modulo uint32; UINT32_MAX is a real ready
+    // frame at wrap. Never free either staging texture/buffer early.
+    while(!fate::npr::TrioReadbackFrameReached(frame,hready)||
+          !fate::npr::TrioReadbackFrameReached(frame,lready))frame=bgfx::frame();
+    unsigned max_error=0,mixed=0,not_point=0;
+    for(unsigned y=0;y<height;++y)for(unsigned x=0;x<width;++x){
+        const auto at=(std::size_t(2*y)*rw+2*x)*4,low_at=(std::size_t(y)*width+x)*4;
+        bool cell_mixed=false,cell_not_point=false;
+        for(unsigned c=0;c<4;++c){
+            const unsigned a=high[at+c],b=high[at+4+c],d=high[at+std::size_t(rw)*4+c],e=high[at+std::size_t(rw)*4+4+c];
+            const unsigned mean=(a+b+d+e+2)/4;
+            max_error=std::max(max_error,static_cast<unsigned>(std::abs(int(low[low_at+c])-int(mean))));
+            if(c<3){cell_mixed|=a!=b||a!=d||a!=e;cell_not_point|=low[low_at+c]!=a;}
+        }
+        mixed+=cell_mixed;not_point+=cell_not_point;
+    }
+    if(max_error>1||mixed<16||not_point<16)return false;
+    const std::string high_name=file.stem().string()+"-raw-2x.rgba",low_name=file.stem().string()+"-logical.rgba";
+    const std::string_view high_bytes(reinterpret_cast<const char*>(high.data()),high.size()),low_bytes(reinterpret_cast<const char*>(low.data()),low.size());
+    linear_digest=picosha2::hash256_hex_string(low.begin(),low.end());
+    const auto high_sha=picosha2::hash256_hex_string(high.begin(),high.end());
+    if(!output.Publish(high_name,high_bytes)||!output.Publish(low_name,low_bytes))return false;
+    auto srgb=low;
+    if(!fate::npr::EncodeLinearRgba8Srgb(srgb)||!PublishPrivateStaticPng(output,file,srgb,digest))return false;
+    proof={{"raw_file",high_name},{"raw_sha256",high_sha},{"logical_file",low_name},{"logical_sha256",linear_digest},
+        {"raw_resolution",{rw,rh}},{"logical_resolution",{width,height}},{"max_rgba_lsb_error",max_error},
+        {"mixed_rgb_cells",mixed},{"not_point_rgb_cells",not_point},{"compared_rgba_channels",std::size_t(width)*height*4}};
+    return true;
 }
 
 // Fixed native bind-pose head inspection. No timeline, cloth, animation,
@@ -687,7 +769,8 @@ public:
   namespace fs=std::filesystem;
   const auto fail=[](std::string_view why){std::cerr<<"Static character inspection refused: "<<why<<'\n';return EXIT_FAILURE;};
   try{
-   if(argc!=13)return fail("exact source/roles/metric camera/output arguments required");
+   const bool doubled=argc==14&&std::string_view(argv[13])=="--supersample-2x";
+   if(argc!=13&&!doubled)return fail("exact source/roles/metric camera/output arguments required");
    const auto input=fs::u8path(argv[2]);
    if(!input.is_absolute()||fs::canonical(input)!=input||input.extension()!=".glb"||
       !fs::is_regular_file(fs::symlink_status(input))||fs::file_size(input)>128U*1024U*1024U)return fail("exact canonical bounded embedded GLB required");
@@ -730,6 +813,8 @@ public:
        {"source_sha256",source->SourceSha256()},{"roles",json::array()},{"pivot",pivot},{"radius_m",radius},{"front",front_arg},
        {"renderer","Vulkan offscreen"},{"resolution",{width,height}},{"raster_samples",1},{"pixel_encoding","sRGB from linear RGBA8"},
        {"reviewed",false},{"production",false},{"art_accepted",false},{"images",json::array()}};
+   if(doubled){report["raster_scale"]=2;report["raw_resolution"]={2*width,2*height};
+       report["resolve"]="native GPU four-tap linear RGBA8; same-frame raw and logical evidence";}
    for(const auto& s:source->Surfaces()){
     const auto& m=source->Materials().at(s.material);
     const auto& image=source->Images().at(source->Textures().at(*m.base_texture).image);
@@ -738,7 +823,7 @@ public:
       {"pigment_sha256",picosha2::hash256_hex_string(image.encoded.begin(),image.encoded.end())}});
    }
    {
-    SceneRenderer renderer;SceneViewportTarget viewport;
+    SceneRenderer renderer;SceneViewportTarget viewport,logical;
     if(bgfx::getRendererType()!=init.type)return fail("actual typed static character Vulkan backend mismatch");
     if(!renderer.InitializeStaticCharacterInspection(*source,error))return fail("actual typed static character raster initialization failed: "+error);
     if(renderer.SetCharacterPose({})||renderer.SetCharacterExpressionMix({})||renderer.SetCharacterGarmentSimulation(0,{})||
@@ -762,8 +847,10 @@ public:
      CameraPlacement camera{{pivot[0]+radius*a.s,pivot[1],pivot[2]+radius*front*a.c},pivot,true};
      renderer.SetCamera(camera);
      const auto name="head-"+std::to_string(a.degrees)+".png";
-     std::string digest,linear;std::vector<std::uint8_t> raw;
-     if(!WriteLook(renderer,viewport,*output/name,digest,linear,&raw,&private_output)||viewport.Samples()!=1||!viewport.HasStencil()||
+     std::string digest,linear;std::vector<std::uint8_t> raw;json resolve;
+     const bool rendered=doubled?WriteStaticResolvedLook(renderer,viewport,logical,private_output,*output/name,digest,linear,raw,resolve):
+         WriteLook(renderer,viewport,*output/name,digest,linear,&raw,&private_output);
+     if(!rendered||viewport.Samples()!=1||!viewport.HasStencil()||
         renderer.SceneShadowsActive()||renderer.ActorShadowActive()||raw.size()!=std::size_t(width)*height*4)
          return fail("actual static native color/outline raster failed");
      std::size_t changed=0;for(std::size_t i=0;i<raw.size();i+=4)
@@ -771,6 +858,7 @@ public:
      if(changed<16)return fail("actual empty static turntable frame");
      report["images"].push_back({{"file",name},{"azimuth_degrees",a.degrees},{"eye",camera.eye},{"target",camera.target},
          {"sha256",digest},{"linear_rgba_sha256",linear},{"nonuniform_rgb",changed}});
+     if(doubled)report["images"].back()["resolve"]=std::move(resolve);
     }
    }
    if(read()!=bytes)return fail("source GLB bytes changed during capture");

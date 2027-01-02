@@ -58,8 +58,38 @@ def glb(smooth):
     j+=b" "*((-len(j))%4)
     return struct.pack("<III",0x46546c67,2,28+len(j)+len(binary))+struct.pack("<II",len(j),0x4e4f534a)+j+struct.pack("<II",len(binary),0x004e4942)+binary
 
-def run(exe,source,out,digest):
+def check_resolve(out,proof,png_pixels):
+    # Independent raw actual 2x and resolved logical bytes; compare every
+    # channel to CPU integer four-tap mean, not to a sibling renderer.
+    high=(out/proof["raw_file"]).read_bytes();low=(out/proof["logical_file"]).read_bytes()
+    assert len(high)==1280*960*4 and len(low)==640*480*4
+    assert sha(high)==proof["raw_sha256"] and sha(low)==proof["logical_sha256"]
+    assert high[3::4]==b"\xff"*(1280*960) and low[3::4]==b"\xff"*(640*480)
+    assert proof["raw_resolution"]==[1280,960] and proof["logical_resolution"]==[640,480]
+    h=memoryview(high);l=memoryview(low);maximum=mixed=not_point=0
+    for y in range(480):
+        for x in range(640):
+            at=(2*y*1280+2*x)*4;dst=(y*640+x)*4
+            m=np=False
+            for c in range(4):
+                a,b,d,e=h[at+c],h[at+4+c],h[at+5120+c],h[at+5124+c]
+                value=l[dst+c];maximum=max(maximum,abs(value-(a+b+d+e+2)//4))
+                if c<3:
+                    m|=a!=b or a!=d or a!=e
+                    np|=value!=a
+            mixed+=m;not_point+=np
+    assert maximum<=1 and mixed>=16 and not_point>=16
+    assert (maximum,mixed,not_point)==(proof["max_rgba_lsb_error"],proof["mixed_rgb_cells"],proof["not_point_rgb_cells"])
+    assert proof["compared_rgba_channels"]==len(low)
+    # The published logical PNG is transfer-encoded once from resolved
+    # linear RGBA bytes (Vulkan top-left); alpha never color-converted.
+    lut=[int((v/255*12.92 if v/255<=.0031308 else 1.055*(v/255)**(1/2.4)-.055)*255+.5) for v in range(256)]
+    assert all(abs(png_pixels[i]-lut[value])<=1 if i%4!=3 else png_pixels[i]==value for i,value in enumerate(low))
+    return mixed,not_point,maximum
+
+def run(exe,source,out,digest,doubled=False):
     args=[exe,"--capture-static-character-inspection",str(source),digest,*NAMES,"0","0","0",".65","+z",str(out)]
+    if doubled:args.append("--supersample-2x")
     result=subprocess.run(args,capture_output=True,text=True,timeout=90)
     assert result.returncode==0,(result.stdout,result.stderr)
     assert stat.S_IMODE(out.stat().st_mode)==0o700 and out.stat().st_uid==os.geteuid()
@@ -68,6 +98,10 @@ def run(exe,source,out,digest):
     report=json.loads((out/"static-character-inspection.json").read_text())
     assert report["source_sha256"]==digest and report["source_unchanged"] and report["raster_samples"]==1
     assert report["reviewed"] is False and report["production"] is False and report["art_accepted"] is False
+    if doubled:
+        assert report["raster_scale"]==2 and report["raw_resolution"]==[1280,960]
+    else:
+        assert "raster_scale" not in report and "resolve" not in report
     assert [r["material"] for r in report["roles"]]==list(NAMES)
     assert len({r["pigment_sha256"] for r in report["roles"]})==3
     assert [r["azimuth_degrees"] for r in report["images"]]==list(ANGLES)
@@ -77,6 +111,11 @@ def run(exe,source,out,digest):
         assert sha(actual)==row["sha256"] and row["nonuniform_rgb"]>=16
         # Independent PNG decoding verifies actual color, not a report string.
         pixels[row["azimuth_degrees"]]=decode_png_rgba8(actual,(640,480))
+        if doubled:
+            assert row["linear_rgba_sha256"]==row["resolve"]["logical_sha256"]
+            counts=check_resolve(out,row["resolve"],pixels[row["azimuth_degrees"]])
+            print("StaticInspection2x actual yaw",row["azimuth_degrees"],"mixed/not-point/max",counts)
+        else:assert "resolve" not in row
     assert sha(source.read_bytes())==digest
     return pixels
 
@@ -86,6 +125,8 @@ def main(exe):
         smooth=src/"smooth.glb";flat=src/"flat.glb";smooth.write_bytes(glb(True));flat.write_bytes(glb(False))
         a=run(exe,smooth,root/"smooth-output",sha(smooth.read_bytes()))
         b=run(exe,flat,root/"flat-output",sha(flat.read_bytes()))
+        ss=run(exe,smooth,root/"smooth-2x-output",sha(smooth.read_bytes()),True)
+        assert sum(a[0][i:i+3]!=ss[0][i:i+3] for i in range(0,len(a[0]),4))>=16
         # Both source GLBs have identical positions, UV, indices, pigment and
         # transforms; only the authored skin front normals differ.
         pa,pb=a[0],b[0]
@@ -102,6 +143,10 @@ def main(exe):
         assert positive>=16,positive
         # Rear never sees front eye pigment; real depth, not overlaid cards.
         rear=tuples(a[180]);assert not any(left(q) or right(q) for q in rear)
+        front2=tuples(ss[0]);rear2=tuples(ss[180])
+        left2=sum(left(q) for q in front2);right2=sum(right(q) for q in front2)
+        assert min(left2,right2)>=16 and not any(left(q) or right(q) for q in rear2)
+        print("StaticInspection2x actual front separate eye pigment pixels",left2,right2,"rear absent")
         args=[exe,"--capture-static-character-inspection",str(smooth),"0"*64,*NAMES,"0","0","0",".65","+z",str(root/"wrong")]
         result=subprocess.run(args,capture_output=True,text=True,timeout=30)
         assert result.returncode!=0 and not (root/"wrong").exists()
@@ -113,5 +158,8 @@ def main(exe):
             result=subprocess.run(args,capture_output=True,text=True,timeout=30)
             assert result.returncode!=0 and not (bad/"static-character-inspection.json").exists()
         assert sentinel.read_bytes()==b"existing" and sentinel.stat().st_ino==before.st_ino and symlink.is_symlink() and symlink.resolve()==occupied and not (src/"under-source").exists()
-        print(f"StaticCharacterInspection actual native front normal RGB change={positive}, independent eyes exact, rear occlusion, 8+8 unsigned frames")
+        wrong_option=[exe,"--capture-static-character-inspection",str(smooth),sha(smooth.read_bytes()),*NAMES,"0","0","0",".65","+z",str(root/"wrong-option"),"--supersample-4x"]
+        denied=subprocess.run(wrong_option,capture_output=True,text=True,timeout=30)
+        assert denied.returncode!=0 and not (root/"wrong-option").exists()
+        print(f"StaticCharacterInspection actual native front normal RGB change={positive}, independent eyes exact, rear occlusion, 8+8 unsigned 1x and 8 actual 2x resolved frames")
 if __name__=="__main__":main(sys.argv[1])
