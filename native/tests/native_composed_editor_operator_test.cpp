@@ -4,6 +4,8 @@
 #include "editor_play.h"
 #include "native_session.h"
 #include "native_character_motion.h"
+#include "native_glb_motion.h"
+#include "native_motion_json.h"
 #include "native_npr_pass_schedule.h"
 #include "native_project_files.h"
 #include "world_kernel.h"
@@ -576,6 +578,18 @@ namespace {
 constexpr std::string_view motion_sentinel="FATE_SCENE_MOTION_OPERATOR_DISPOSABLE_V1\n";
 constexpr std::string_view shino_sha="1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5";
 constexpr std::string_view motion_sha="d861387b036211b68859c29d218a5538de35e7e425fb5d6700b4d286e53f94e2";
+constexpr std::string_view imported_motion_sha="804ec5124ef8874163f39441886c8ead96cab1d577831e07961aaeab68401786";
+constexpr std::string_view converted_sha="fe6cd588f114393b58dcd016b5209b21e0d5a272d771412e0deca943667150da";
+constexpr std::string_view import_motion_sentinel="FATE_SCENE_MOTION_IMPORT_OPERATOR_DISPOSABLE_V1\n";
+void ExactImportedTrack(const CharacterMotionClip& a,const CharacterMotionClip& b){
+    Need(a.duration_seconds==b.duration_seconds&&a.duration_seconds==1.F&&a.tracks.size()==1&&b.tracks.size()==1,
+        "Exact existing standalone technical clip.");
+    const auto& x=a.tracks.front();const auto& y=b.tracks.front();
+    Need(x.node==y.node&&x.keys.size()==3&&y.keys.size()==3,"Exact track owner and key count.");
+    for(unsigned i=0;i<3;++i)Need(x.keys[i].time_seconds==y.keys[i].time_seconds&&
+        x.keys[i].local_rotation_xyzw==y.keys[i].local_rotation_xyzw,"Exact existing local authored key.");
+}
+
 ImGuiWindow* MotionChild(){
     auto* scene=ImGui::FindWindowByName("Fate Scene");
     for(auto* w:ImGui::GetCurrentContext()->Windows)
@@ -609,48 +623,115 @@ bool MotionSlider(Ui& ui,const char* label,const char* value,const char* tree=nu
     SDL_Event e{};e.type=SDL_EVENT_TEXT_INPUT;e.text.windowID=1;e.text.text=value;
     return QueueEditorInput(e,1)&&ui.Draw()&&ui.Key(SDL_SCANCODE_RETURN,SDLK_RETURN)&&ui.Draw();
 }
-void SceneClipIdentity(const NativeProject& p,int rate,std::optional<NativeClipHitstop> marker){
+void SceneClipIdentity(const NativeProject& p,int rate,std::optional<NativeClipHitstop> marker,std::string_view digest=motion_sha){
     Need(p.character&&p.character_motion&&p.character_motion->duration_seconds==1.F&&
          !p.character_locomotion&&!p.character_binds_player&&!p.character_route_goal&&p.additional_actors.empty()&&
-         p.character_runtime_sha256==shino_sha&&p.character_motion_sha256==motion_sha&&
+         p.character_runtime_sha256==shino_sha&&p.character_motion_sha256==digest&&
          p.character_pose_hz==rate&&p.character_clip_hitstop==marker&&!p.character_clip_smear&&
          p.character_spring_roots.size()==2,"Exact ordinary Shino standalone clip, intended cadence and saved cue.");
 }
 }
-int RunSceneMotionOperatorFixture(const char* folder,const char* expected_inventory){
+int RunSceneMotionOperatorFixture(const char* folder,const char* expected_inventory,bool from_import){
  try{
     const auto base=fs::path(folder);struct stat st{};
     Need(base.is_absolute()&&fs::canonical(base)==base&&base.parent_path()==fs::canonical(fs::temp_directory_path())&&
-        base.filename().string().starts_with("fate-scene-motion-operator-")&&::lstat(base.c_str(),&st)==0&&
+        base.filename().string().starts_with(from_import?"fate-scene-motion-import-operator-":"fate-scene-motion-operator-")&&::lstat(base.c_str(),&st)==0&&
         S_ISDIR(st.st_mode)&&st.st_uid==::getuid()&&(st.st_mode&0777)==0700,
         "Exclusive disposable generated motion operator directory required.");
-    const auto root=base/"source",project=root/"native/fixtures/actor.project.json",
+    const auto root=base/"source",project=root/(from_import?"actor.project.json":"native/fixtures/actor.project.json"),
         recipe=project.parent_path()/"navigation.recipe.json",output=base/"game";
-    Need(BoundedRead(base/".operator-fixture",128)==motion_sentinel&&fs::canonical(root)==root&&
+    Need(BoundedRead(base/".operator-fixture",128)==(from_import?import_motion_sentinel:motion_sentinel)&&fs::canonical(root)==root&&
         fs::is_directory(root)&&!fs::exists(fs::symlink_status(output)),"Exact motion token and fresh output.");
     const auto pins=VerifyInventory(root,base/".operator-inventory.json",expected_inventory,
-        "fate.scene-motion-operator-fixture.v1",32*1024*1024);
+        from_import?"fate.scene-motion-import-operator-fixture.v1":"fate.scene-motion-operator-fixture.v1",32*1024*1024);
     Need(pins.contains(project)&&pins.contains(recipe)&&pins.at(project.parent_path()/"actor.vrm").sha==shino_sha&&
         pins.at(project.parent_path()/"shino_arm_motion_receipt.json").sha==motion_sha,"Pinned exact existing Shino and arm clip.");
     const auto original=BoundedRead(project,8*1024*1024),recipe_bytes=BoundedRead(recipe,8*1024*1024);
-    const auto j=nlohmann::json::parse(original);
+    auto j=nlohmann::json::parse(original);
     Need(j.at("recipe")=="navigation.recipe.json"&&j.at("asset_manifest")=="navigation.asset.json"&&
         j.at("brick_lockfile")=="navigation.brick.lock.json"&&
-        j.at("anime_ramp_profile")=="../../style/profiles/anime/programmable-cel-v1.json"&&
+        j.at("anime_ramp_profile")==(from_import?"style/profiles/anime/programmable-cel-v1.json":"../../style/profiles/anime/programmable-cel-v1.json")&&
         j.at("character").at("asset_manifest")=="actor.asset.json"&&
-        j.at("character").at("motion").at("path")=="shino_arm_motion_receipt.json", "Exact generated fixture descriptor.");
+        (from_import?!j.at("character").contains("motion"):j.at("character").at("motion").at("path")=="shino_arm_motion_receipt.json"), "Exact generated fixture descriptor.");
+    const auto digest=from_import?imported_motion_sha:motion_sha;
+    const auto staged_name="motion-"+std::string(imported_motion_sha)+".motion.json";
+    const auto input=root/"converted-existing-clip.glb";
+    if(from_import){
+        Need(pins.contains(input)&&pins.at(input).sha==converted_sha&&!fs::exists(fs::symlink_status(root/staged_name)),
+            "Exact prior actual converted source, no Stage output initially.");
+        const auto lock=nlohmann::json::parse(BoundedRead(root/"navigation.brick.lock.json",32768));
+        const auto& packages=lock.at("packages");
+        Need(packages.is_array()&&packages.size()==1&&packages[0].at("package")=="fate.door.basic"&&
+            packages[0].at("source").at("uri")=="file://systems/brick/packages/door","Exact localized Door lock path.");
+        const auto& presets=j.at("fidelity").at("presets");
+        const std::array<std::string,3> names{"classic-cel","bishoujo","volumetric-anime"};
+        Need(presets.size()==names.size(),"Exact localized Fidelity catalog.");
+        for(std::size_t i=0;i<names.size();++i){
+            const auto rel="style/profiles/anime/native-fidelity/"+names[i]+".json";
+            Need(presets[i].at("path")==rel&&pins.contains(root/rel)&&presets[i].at("sha256")==pins.at(root/rel).sha,
+                "Exact localized Fidelity path and digest.");
+        }
+    }
+
     std::string error;NativeProjectSource preflight;ConfinedRead gate(pins);
     const auto verified=LoadNativeProjectForEdit(project.string().c_str(),error,preflight,&gate);
     Need(bool(verified)&&preflight.project_path==project&&preflight.recipe_path==recipe&&
         preflight.project_bytes==original&&preflight.recipe_bytes==recipe_bytes,"Confined independent native cold input.");
-    SceneClipIdentity(*verified,0,std::nullopt);
+    if(from_import){
+        Need(verified->character&&!verified->character_motion&&!verified->character_locomotion&&
+            !verified->character_binds_player&&!verified->character_route_goal&&verified->additional_actors.empty()&&
+            verified->character_runtime_sha256==shino_sha&&verified->character_spring_roots.size()==2&&
+            verified->character_pose_hz==0&&!verified->character_clip_hitstop&&!verified->character_clip_smear,
+            "Actual initially unanimated stationary ordinary actor.");
+    }else SceneClipIdentity(*verified,0,std::nullopt);
     auto edit=NativeEditSession::Open(project.string().c_str(),error);Need(bool(edit)&&!edit->IsDirty(),"Actual saved mutable fixture open.");
     const auto material=edit->Project().character_material_sha256;
     const auto marker=NativeClipHitstop{.25,6};
-    std::string saved;
+    std::string saved, bound_descriptor=original;
+    const auto prior=from_import?std::optional(DecodeNativeMotionV1(nlohmann::json::parse(
+        BoundedRead(root/"shino_arm_motion_receipt.json",4096)),*edit->Project().character)):std::nullopt;
     {
         Backend backend;GuiContext context;Ui ui(*edit);
-        Need(ui.Draw()&&ui.Draw()&&ui.Key(SDL_SCANCODE_F10,SDLK_F10),"Actual actor camera.");
+        if(from_import){
+            Need(ui.Draw()&&ui.Draw(),"Actual initially unanimated ordinary scene frames.");
+            Need(edit->SceneMotionAuthoringBlocker()==nullptr&&!edit->Project().character_motion,
+                "Actual complete local ordinary Project revision seal before Stage.");
+            const auto old_target=ui.workspace.OrdinaryViewportTarget().Color().idx;
+            Need(ui.Menu("Actor","Scene Motion...")&&ui.Draw(true),"Actual Scene Motion modal.");
+            auto* modal=ImGui::FindWindowByName("Bind Scene Motion");
+            Need(ui.Field(modal,"##motion-glb-path",input.string().c_str())&&ui.Hit(modal,"Browse...##motion-glb"),
+                "Actual SDL typed source and Browse.");
+            auto* chooser=ImGui::FindWindowByName("Choose Motion GLB");
+            Need(ui.Hit(chooser,"Use File")&&ui.Draw()&&ui.Hit(modal,"Read Clips")&&ui.Draw(true),
+                "Actual SDL Use File and Read Clips.");
+            ImGuiWindow* child=nullptr;
+            const auto list_id=modal->GetID("Clip");
+            for(auto* w:ImGui::GetCurrentContext()->Windows)
+                if(w->Active&&w->ParentWindow==modal&&w->ChildId==list_id){child=w;break;}
+            Need(child&&ui.Hit(child,"##motion-clip",false,false,false,ImHashStr("##motion-clip",0,child->GetID(0)))&&ui.Draw(),
+                "Actual exact displayed clip row selection.");
+            Need(ui.Hit(modal,"Stage Scene Clip")&&ui.Draw(true)&&
+                ReadNativeSourceFile(project)==original&&ReadNativeSourceFile(recipe)==recipe_bytes&&
+                !edit->Project().character_motion&&Digest(BoundedRead(root/staged_name,4096))==imported_motion_sha&&
+                ui.logged.find("Staged immutable motion asset")!=std::string::npos,
+                "Actual immutable Stage only, saved Project unchanged.");
+            Need(ui.Hit(modal,"Validate and Bind Scene Clip")&&ui.Draw(true)&&
+                ui.logged.find("Current accepted native candidate frame (verified before Save)")!=std::string::npos&&
+                ui.workspace.OrdinaryViewportTarget().Color().idx!=old_target,
+                "Actual SDL Bind and completed accepted viewport before save.");
+            SceneClipIdentity(edit->Project(),0,std::nullopt,digest);
+            ExactImportedTrack(*prior,*edit->Project().character_motion);
+            NativeCharacterMotion oracle;Need(oracle.Initialize(*edit->Project().character,*prior)&&oracle.SampleLoop(0.F)&&
+                ui.workspace.PresentedCharacterPose().has_value()&&std::ranges::equal(*ui.workspace.PresentedCharacterPose(),oracle.WorldPose()),
+                "Actual accepted first pose matches old exact clip.");
+            j["character"]["motion"]={{"path",staged_name},{"sha256",std::string(imported_motion_sha)}};
+            bound_descriptor=ReadNativeSourceFile(project);
+            Need(nlohmann::json::parse(bound_descriptor)==j&&ReadNativeSourceFile(recipe)==recipe_bytes&&
+                edit->Project().character_material_sha256==material,"Only actual Bind adds motion reference.");
+            Need(ui.Hit(modal,"Close")&&ui.Draw()&&ui.Draw()&&ui.workspace.CanPlay(),"Actual accepted modal Close.");
+            std::cout<<"ACTUAL_SCENE_MOTION_INITIAL_IMPORT actual SDL Browse Read Clips Stage and Bind, first pose exact.\n";
+        }
+        Need((from_import||(ui.Draw()&&ui.Draw()))&&ui.Key(SDL_SCANCODE_F10,SDLK_F10),"Actual actor camera.");
         Need(ui.Key(SDL_SCANCODE_F11,SDLK_F11)&&ui.Key(SDL_SCANCODE_F11,SDLK_F11)&&MotionChild(),
             "Actual SDL opens and pauses motion preview.");
         Need(MotionHit(ui,"Pose cadence"),"Actual cadence combo.");
@@ -667,9 +748,9 @@ int RunSceneMotionOperatorFixture(const char* folder,const char* expected_invent
         const auto pose_12_id=ImHashStr("12 fps",0,cadence_popup->GetID(pose_12_index));
         Need(ui.Hit(cadence_popup,"12 fps",false,false,false,pose_12_id),
             "Actual SDL selects 12 fps.");
-        Need(edit->Project().character_pose_hz==0&&ReadNativeSourceFile(project)==original,"Unsaved cadence only preview.");
+        Need(edit->Project().character_pose_hz==0&&ReadNativeSourceFile(project)==bound_descriptor,"Unsaved cadence only preview.");
         Need(MotionHit(ui,"Save cadence to Project")&&ui.Draw(),"Actual SDL saves cadence.");
-        SceneClipIdentity(edit->Project(),12,std::nullopt);
+        SceneClipIdentity(edit->Project(),12,std::nullopt,digest);
         // Project adoption may reset the preview; open through the existing shortcut.
         if(!MotionChild())Need(ui.Key(SDL_SCANCODE_F11,SDLK_F11)&&ui.Key(SDL_SCANCODE_F11,SDLK_F11),"Reopen actual motion controls.");
         Need(MotionHit(ui,"Hitstop action marker")&&MotionSlider(ui,"Time in clip (%)","25","Hitstop action marker"),
@@ -677,17 +758,26 @@ int RunSceneMotionOperatorFixture(const char* folder,const char* expected_invent
         // The existing editor default is six ticks; the cold descriptor proves
         // it rather than pretending a drag adjusted a field that is unchanged.
         Need(MotionHit(ui,"Save hitstop marker","Hitstop action marker")&&ui.Draw(),"Actual SDL Save hitstop marker.");
-        SceneClipIdentity(edit->Project(),12,marker);
+        SceneClipIdentity(edit->Project(),12,marker,digest);
         saved=ReadNativeSourceFile(project);
         auto expected=j;expected["character"]["presentation_pose_hz"]=12;
         expected["character"]["clip_hitstop"]={{"at_seconds",.25},{"duration_ticks",6}};
         Need(nlohmann::json::parse(saved)==expected&&ReadNativeSourceFile(recipe)==recipe_bytes&&
             edit->Project().character_material_sha256==material,"Only authored cadence and marker descriptor changed.");
         auto cold=NativeEditSession::Open(project.string().c_str(),error);
-        Need(bool(cold)&&!cold->IsDirty(),"Independent cold saved motion descriptor.");SceneClipIdentity(cold->Project(),12,marker);
+        Need(bool(cold)&&!cold->IsDirty(),"Independent cold saved motion descriptor.");SceneClipIdentity(cold->Project(),12,marker,digest);
+        if(from_import){
+            ExactImportedTrack(*prior,*cold->Project().character_motion);
+            NativeCharacterMotion a,b;
+            Need(a.Initialize(*cold->Project().character,*prior)&&b.Initialize(*cold->Project().character,*cold->Project().character_motion),
+                "Actual cold prior/SDL-bound independent native samplers.");
+            for(float t:{0.F,.25F,.5F,.75F,1.F})
+                Need(a.SampleLoop(t)&&b.SampleLoop(t)&&std::ranges::equal(a.WorldPose(),b.WorldPose()),
+                    "Actual cold old exact prior clip vs imported bound full native world pose.");
+        }
         if(!MotionChild())Need(ui.Key(SDL_SCANCODE_F11,SDLK_F11)&&ui.Key(SDL_SCANCODE_F11,SDLK_F11),"Reopen saved motion preview.");
         NativeCharacterMotion independent;
-        Need(independent.Initialize(*cold->Project().character,*cold->Project().character_motion),"Independent existing native clip sampling.");
+        Need(independent.Initialize(*cold->Project().character,from_import?*prior:*cold->Project().character_motion),"Independent existing native clip sampling.");
         std::optional<std::vector<CharacterMatrix>> middle;
         for(float t:{.125F,.5F,.125F,.5F}){
             Need(MotionSlider(ui,"Seconds",t==.125F?"0.125":"0.5")&&ui.workspace.MotionPreviewTime()==t&&
@@ -707,7 +797,7 @@ int RunSceneMotionOperatorFixture(const char* folder,const char* expected_invent
     std::cout<<"SceneMotionOperatorFinitePlay,"<<ev.backend<<','<<ev.frames<<'\n';
     Need(ReadNativeSourceFile(project)==saved&&ReadNativeSourceFile(recipe)==recipe_bytes&&!edit->IsDirty(),
         "Finite Play leaves exact author descriptor and Recipe unchanged.");
-    SceneClipIdentity(edit->Project(),12,marker);
+    SceneClipIdentity(edit->Project(),12,marker,digest);
     {
         Backend backend;GuiContext context;Ui ui(*edit);
         Need(ui.Draw()&&ui.Draw()&&ui.workspace.CanPlay()&&!ui.workspace.PlayRequested(),"Actual reopened Editor after finite return.");

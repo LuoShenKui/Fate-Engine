@@ -1334,6 +1334,11 @@ if(FATE_NATIVE_SHADER_PROFILE)
                             "$<TARGET_FILE:fate_native_room>" "$<TARGET_FILE:fate_native_player>"
                             "${CMAKE_CURRENT_SOURCE_DIR}/.." "${FATE_NATIVE_TEST_SHINO_VRM}")
                     set_tests_properties(fate_native_vulkan_scene_motion_operator PROPERTIES TIMEOUT 850 LABELS graphics RUN_SERIAL TRUE)
+                    add_test(NAME fate_native_vulkan_scene_motion_import_operator
+                        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_motion_operator_fixture.py"
+                            "$<TARGET_FILE:fate_native_room>" "$<TARGET_FILE:fate_native_player>"
+                            "${CMAKE_CURRENT_SOURCE_DIR}/.." "${FATE_NATIVE_TEST_SHINO_VRM}" --from-import)
+                    set_tests_properties(fate_native_vulkan_scene_motion_import_operator PROPERTIES TIMEOUT 850 LABELS graphics RUN_SERIAL TRUE)
                 endif()
             endif()
             set(FATE_NATIVE_COMPOSED_ORIGINAL_PRIMARY "" CACHE FILEPATH "Optional owner-only original cooked Project for composed game")
