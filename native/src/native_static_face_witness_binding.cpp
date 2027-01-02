@@ -93,7 +93,7 @@ private:
 };
 class WitnessSax final:public nlohmann::json_sax<J>{
 public:
-    WitnessSax(const FaceWitnessBinding& b,FaceWitnessProof& p):binding_(b),proof_(p),table_seen_(b.selected_table.size()){}
+    WitnessSax(const FaceWitnessBinding& b,FaceWitnessProof& p,StaticWitnessSourceRows* rows=nullptr):binding_(b),proof_(p),rows_(rows),table_seen_(b.selected_table.size()){}
     bool null()override{return Scalar(nullptr);}
     bool boolean(bool v)override{return Scalar(v);}
     bool number_integer(number_integer_t v)override{return Scalar(v);}
@@ -138,7 +138,7 @@ private:
     enum class State{Start,Root,Surfaces,Role,Triangles,Triangle,Done};
     static constexpr std::array<std::string_view,5> RootFields{"evaluated_l2_sha256","mask_sha256","schema","source_sha256","surfaces"};
     static constexpr std::array<std::string_view,7> RoleFields{"image_sha256","material","mirrored","node","role","source_triangle_count","triangles"};
-    const FaceWitnessBinding& binding_;FaceWitnessProof& proof_;TriangleCollector collector_;
+    const FaceWitnessBinding& binding_;FaceWitnessProof& proof_;StaticWitnessSourceRows* rows_{};TriangleCollector collector_;
     State state_=State::Start;std::size_t root_field_{},role_field_{},role_{},triangle_{};bool pending_{};
     std::vector<bool> table_seen_,index_seen_;std::size_t next_index_{};
     std::vector<CornerKey> source_by_index_;
@@ -151,17 +151,22 @@ private:
             Need(v.is_string()&&v.get<std::string>()==expected[root_field_],"Measured witness exact source/selection/evaluation/schema mismatch.");++root_field_;pending_=false;return true;}
         if(state_==State::Role){Need(pending_&&role_field_<6,"Unexpected measured role value.");const auto& r=binding_.roles[role_];
             if(role_field_==2)Need(v.is_boolean()&&v.get<bool>()==r.mirrored_source,"Measured role mirrored source mismatch.");
-            else if(role_field_==5)Need(ID(v,MaxTriangles+1)==r.source_triangle_count,"Measured role source triangle count mismatch.");
+            else if(role_field_==5){
+                const auto n=ID(v,MaxTriangles+1);
+                if(rows_&&role_==0){Need(n>0&&binding_.skin_triangles.back()<n,"Bounded declared measured Skin source triangle count.");rows_->source_triangle_counts[role_]=n;}
+                else {Need(n==r.source_triangle_count,"Measured role source triangle count mismatch.");if(rows_)rows_->source_triangle_counts[role_]=n;}
+            }
             else{const std::array<std::string_view,5> expected{r.pigment_sha256,r.material,{},r.node,r.role};Need(v.is_string()&&v.get<std::string>()==expected[role_field_],"Measured role/pigment identity mismatch.");}
             ++role_field_;pending_=false;return true;}
         return false;
     }
     void StartRole(){const auto& r=binding_.roles[role_];triangle_=0;next_index_=0;index_seen_.assign(r.positions.size(),false);source_by_index_.resize(r.positions.size());index_by_corner_.clear();position_by_source_.clear();index_by_corner_.reserve(r.positions.size());position_by_source_.reserve(r.positions.size());}
     void CheckTriangle(const J& j){const auto& r=binding_.roles[role_];Keys(j,{"triangle","corners"});Need(triangle_<r.indices.size()/3,"Too many measured triangles for raw role.");
-        const auto expected=role_?static_cast<std::uint32_t>(triangle_):binding_.skin_triangles[triangle_];Need(ID(j.at("triangle"),r.source_triangle_count)==expected,"Measured source triangle selection/order mismatch.");
+        const auto expected=role_?static_cast<std::uint32_t>(triangle_):binding_.skin_triangles[triangle_];Need(ID(j.at("triangle"),rows_?rows_->source_triangle_counts[role_]:r.source_triangle_count)==expected,"Measured source triangle selection/order mismatch.");
         const auto& rows=j.at("corners");Need(rows.is_array()&&rows.size()==3,"Expected exactly three measured oriented corners.");
         std::array<CornerKey,3> corners{Corner(rows[0]),Corner(rows[1]),Corner(rows[2])};Need(corners[0].source!=corners[1].source&&corners[1].source!=corners[2].source&&corners[0].source!=corners[2].source,"Degenerate measured source triangle IDs.");
-        if(role_==0)Need(std::array{corners[0].source,corners[1].source,corners[2].source}==binding_.skin_source_corners[triangle_],"Measured Skin source corner order differs from actual full evaluated parent row.");
+        if(rows_)rows_->corners[role_].push_back({corners[0].source,corners[1].source,corners[2].source});
+        else if(role_==0)Need(std::array{corners[0].source,corners[1].source,corners[2].source}==binding_.skin_source_corners[triangle_],"Measured Skin source corner order differs from actual full evaluated parent row.");
         if(r.mirrored_source)std::swap(corners[1],corners[2]);
         for(unsigned k=0;k<3;++k){const auto& c=corners[k];const auto index=r.indices[3*triangle_+k];Need(index<r.positions.size(),"Raw GLB index bounds.");
             Need(r.positions[index]==c.position&&r.normals[index]==c.normal&&r.uv[index]==c.uv,"Raw oriented position/normal/UV corner mismatch.");
@@ -169,7 +174,7 @@ private:
             const auto [rev,new_corner]=index_by_corner_.emplace(c,index);Need(new_corner||rev->second==index,"Duplicate split index for same measured corner identity.");
             if(index_seen_[index])Need(source_by_index_[index]==c,"Raw index aliases distinct source seam identities.");
             else{Need(index==next_index_,"Raw index is not exact canonical first-encounter vertex order.");++next_index_;source_by_index_[index]=c;index_seen_[index]=true;}
-            if(role_==0){const auto table=binding_.selected_table;const auto it=std::lower_bound(table.begin(),table.end(),c.source,[](const auto& row,std::uint32_t id){return row.source_vertex<id;});
+            if(role_==0&&!rows_){const auto table=binding_.selected_table;const auto it=std::lower_bound(table.begin(),table.end(),c.source,[](const auto& row,std::uint32_t id){return row.source_vertex<id;});
                 Need(it!=table.end()&&it->source_vertex==c.source&&r.marked_scalars[index]==it->value,"Actual indexed Skin scalar differs from exact measured source vertex table.");table_seen_[static_cast<std::size_t>(it-table.begin())]=true;}
         }
         ++triangle_;
@@ -180,8 +185,9 @@ private:
 };
 }
 
-bool VerifyFaceWitnessBinding(std::istream& input,std::uintmax_t exact_bytes,
-    const FaceWitnessBinding& binding,FaceWitnessProof& proof,std::string& error)
+namespace {
+bool VerifyWitness(std::istream& input,std::uintmax_t exact_bytes,
+    const FaceWitnessBinding& binding,FaceWitnessProof& proof,StaticWitnessSourceRows* rows,std::string& error)
 {
     proof={};
     try{
@@ -190,15 +196,24 @@ bool VerifyFaceWitnessBinding(std::istream& input,std::uintmax_t exact_bytes,
         for(unsigned i=0;i<3;++i){const auto& r=binding.roles[i];Need(r.role==names[i]&&!r.node.empty()&&!r.material.empty()&&Pin(r.pigment_sha256)&&r.source_triangle_count>0&&r.source_triangle_count<=MaxTriangles,"Exact bounded expected raw role identity.");
             Need(!r.positions.empty()&&r.positions.size()<=MaxVertices-total_v&&r.positions.size()==r.normals.size()&&r.positions.size()==r.uv.size()&&!r.indices.empty()&&r.indices.size()%3==0&&r.indices.size()<=MaxIndices-total_i,"Bounded actual raw role streams.");
             total_v+=r.positions.size();total_i+=r.indices.size();
-            Need(i?(r.marked_scalars.empty()&&r.source_triangle_count==r.indices.size()/3):(r.marked_scalars.size()==r.positions.size()&&binding.skin_triangles.size()==r.indices.size()/3),"Exact actual Skin scalar/selection or complete separate eye streams.");
+            Need(i?(r.marked_scalars.empty()&&r.source_triangle_count==r.indices.size()/3):((rows?r.marked_scalars.empty():r.marked_scalars.size()==r.positions.size())&&binding.skin_triangles.size()==r.indices.size()/3),"Exact actual Skin scalar/selection or complete separate eye streams.");
         }
-        Need(!binding.skin_triangles.empty()&&binding.skin_source_corners.size()==binding.skin_triangles.size()&&std::ranges::is_sorted(binding.skin_triangles)&&std::adjacent_find(binding.skin_triangles.begin(),binding.skin_triangles.end())==binding.skin_triangles.end()&&binding.skin_triangles.back()<binding.roles[0].source_triangle_count,"Exact sorted Skin source triangle selection.");
-        const auto table=binding.selected_table;Need(!table.empty()&&table.size()<=MaxVertices,"Bounded complete selected source scalars.");bool zero=false,core=false,interior=false;
+        Need(!binding.skin_triangles.empty()&&(rows?binding.skin_source_corners.empty():binding.skin_source_corners.size()==binding.skin_triangles.size())&&std::ranges::is_sorted(binding.skin_triangles)&&std::adjacent_find(binding.skin_triangles.begin(),binding.skin_triangles.end())==binding.skin_triangles.end()&&binding.skin_triangles.back()<binding.roles[0].source_triangle_count,"Exact sorted Skin source triangle selection.");
+        const auto table=binding.selected_table;if(rows){Need(table.empty(),"Static witness must not contain selected scalar table.");}else{Need(!table.empty()&&table.size()<=MaxVertices,"Bounded complete selected source scalars.");bool zero=false,core=false,interior=false;
         for(std::size_t i=0;i<table.size();++i){const auto& r=table[i];Need(r.source_vertex<MaxVertices&&(!i||table[i-1].source_vertex<r.source_vertex)&&std::isfinite(r.value)&&r.value>=0.F&&r.value<=1.F,"Invalid sorted finite selected source scalar row.");zero|=r.value==0.F;core|=r.value==1.F;interior|=r.value>=.05F&&r.value<=.95F;}
-        Need(zero&&core&&interior,"Missing actual selected zero/core/transition samples.");
-        BoundedBuffer buffer(input,exact_bytes);std::istream bounded(&buffer);FaceWitnessProof candidate{};WitnessSax sax(binding,candidate);
+        Need(zero&&core&&interior,"Missing actual selected zero/core/transition samples.");}
+        BoundedBuffer buffer(input,exact_bytes);std::istream bounded(&buffer);FaceWitnessProof candidate{};StaticWitnessSourceRows candidate_rows;WitnessSax sax(binding,candidate,rows?&candidate_rows:nullptr);
         Need(J::sax_parse(bounded,&sax),"Measured witness strict streaming parse failed.");sax.Finish();Need(buffer.Finish()==binding.witness_sha256,"Exact measured witness stream SHA mismatch.");
-        proof=candidate;error.clear();return true;
+        proof=candidate;if(rows)*rows=std::move(candidate_rows);error.clear();return true;
     }catch(const std::exception& e){error=e.what();return false;}
+}
+}
+bool VerifyFaceWitnessBinding(std::istream& input,std::uintmax_t bytes,
+    const FaceWitnessBinding& binding,FaceWitnessProof& proof,std::string& error){
+    return VerifyWitness(input,bytes,binding,proof,nullptr,error);
+}
+bool VerifyStaticWitnessBinding(std::istream& input,std::uintmax_t bytes,
+    const FaceWitnessBinding& binding,StaticWitnessSourceRows& rows,std::string& error){
+    rows={};FaceWitnessProof proof;return VerifyWitness(input,bytes,binding,proof,&rows,error);
 }
 }

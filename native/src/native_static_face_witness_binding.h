@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // Independent bounded measured-corner checker; not an asset owner or a
 // companion verification API. Caller provides independently validated raw
@@ -37,6 +38,15 @@ struct FaceWitnessProof {
 // schema. One triangle DOM at a time; no full measured witness DOM.
 // SHA256 over all bounded bytes actually consumed; trailing bytes refuse.
 // Does NOT establish that Blender really measured the supplied witness.
+// Separate non-scalar snapshot proof. The same bounded canonical raw
+// corner check collects pre-mirror actual source IDs for each ordered role;
+// no face ownership table or companion admission is manufactured.
+struct StaticWitnessSourceRows {
+    std::array<std::vector<std::array<std::uint32_t,3>>,3> corners;
+    std::array<std::size_t,3> source_triangle_counts{};
+};
+bool VerifyStaticWitnessBinding(std::istream& input,std::uintmax_t exact_bytes,
+    const FaceWitnessBinding& binding,StaticWitnessSourceRows& rows,std::string& error);
 bool VerifyFaceWitnessBinding(std::istream& input,std::uintmax_t exact_bytes,
     const FaceWitnessBinding& binding,FaceWitnessProof& proof,std::string& error);
 }

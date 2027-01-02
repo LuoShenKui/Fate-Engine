@@ -20,5 +20,7 @@ struct RawAppendProof {
 // equality, not textual canonical reconstruction (key order, whitespace and
 // equivalent numeric spellings are not a byte-for-byte JSON proof). The
 // original BIN prefix is byte-for-byte exact. Does not replace typed actual decoding.
+// Strict unmarked writer geometry streams, no face ownership alias.
+std::array<RawRoleStreams,3> ReadRawStaticWriter(std::string_view original);
 RawAppendProof VerifyRawAppendOnly(std::string_view original,std::string_view marked);
 }

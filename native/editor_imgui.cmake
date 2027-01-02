@@ -120,10 +120,16 @@ option(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION "Build optional unsi
 if(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION)
     # Standalone strict private artist revision metadata/closure decoder.
     # Reused by the explicit two-stage local artist revision handoff form.
-    add_library(fate_native_static_character_revision_manifest STATIC src/native_static_character_revision_manifest.cpp src/native_static_face_companion_metadata.cpp src/native_static_face_witness_binding.cpp src/native_static_face_companion_graph.cpp src/native_static_face_companion_raw_glb.cpp src/native_static_face_companion_verify.cpp)
+    add_library(fate_native_static_character_revision_manifest STATIC src/native_static_character_revision_manifest.cpp src/native_static_face_companion_metadata.cpp src/native_static_face_witness_binding.cpp src/native_static_face_companion_graph.cpp src/native_static_face_companion_raw_glb.cpp src/native_static_face_companion_verify.cpp src/native_static_sculpt_comparison.cpp)
     target_include_directories(fate_native_static_character_revision_manifest PUBLIC src)
     target_include_directories(fate_native_static_character_revision_manifest SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
     target_link_libraries(fate_native_static_character_revision_manifest PUBLIC fate_native_project PRIVATE picosha2)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Python3_Interpreter_FOUND)
+        add_executable(fate_native_static_sculpt_comparison_test tests/native_static_sculpt_comparison_test.cpp)
+        target_link_libraries(fate_native_static_sculpt_comparison_test PRIVATE fate_native_static_character_revision_manifest)
+        add_test(NAME fate_native_static_sculpt_comparison COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_sculpt_comparison_fixture.py" "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_static_sculpt_comparison_test>)
+        set_tests_properties(fate_native_static_sculpt_comparison PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
+    endif()
     add_executable(fate_native_static_character_revision_manifest_test tests/native_static_character_revision_manifest_test.cpp)
     target_link_libraries(fate_native_static_character_revision_manifest_test PRIVATE fate_native_static_character_revision_manifest)
     add_executable(fate_native_static_face_witness_binding_test tests/native_static_face_witness_binding_test.cpp)
