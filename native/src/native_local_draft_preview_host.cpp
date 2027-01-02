@@ -260,7 +260,39 @@ public:
    std::cerr<<"Local draft preview refused: "<<e.what()<<'\n';return EXIT_FAILURE;
   }
  }
- static int RunWindow(const char* input,std::string_view expected)
+ static void ObserveWindowKernel(Preview& preview,const NativeLocalDraftPreviewSource& source)
+ {
+#ifdef __linux__
+  const auto pid=preview.KernelPidForHost();
+  const auto host_pid=::getpid();
+  Need(pid>0&&host_pid>0&&pid!=host_pid,"Actual parent-observed local WorldKernel identity missing.");
+  // This private diagnostic grants no review/Play authority. Parent must
+  // independently inspect actual child identities before sending ACK.
+  std::cout<<"LocalDraftWindowKernelStart {\"host_pid\":"<<host_pid
+    <<",\"kernel_pid\":"<<pid<<",\"local_sha256\":\""<<source.CandidateSha256()
+    <<"\",\"actors\":"<<source.ActorCount()<<"}"<<std::endl;
+  constexpr std::string_view token="OBSERVED\n";
+  const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+  for(char expected:token){
+   const auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-std::chrono::steady_clock::now()).count();
+   Need(remaining>0,"Local window parent observer timed out.");
+   pollfd p{STDIN_FILENO,POLLIN,0};
+   Need(::poll(&p,1,static_cast<int>(remaining))==1&&(p.revents&POLLIN)&&
+        !(p.revents&(POLLHUP|POLLERR|POLLNVAL)),"Local window parent observer missing or closed.");
+   char actual{};
+   Need(::read(STDIN_FILENO,&actual,1)==1&&actual==expected,"Local window parent observer ACK invalid.");
+  }
+  // Unlike finite headless observation, ACK must leave the private control
+  // pipe open for later STOP/EOF. No pipelining: parent waits for READY before
+  // sending STOP. Extra/trailing queued data or EOF rejects this handshake.
+  pollfd trailing{STDIN_FILENO,POLLIN,0};
+  Need(std::chrono::steady_clock::now()<deadline&&::poll(&trailing,1,0)==0,
+       "Local window parent observer ACK trailing data or closed control pipe.");
+#else
+  (void)preview;(void)source;throw std::runtime_error("Local window parent observer requires Linux.");
+#endif
+ }
+ static int RunWindow(const char* input,std::string_view expected,bool parent_observed)
  {
 #ifdef __linux__
   struct WindowLifetime {
@@ -323,6 +355,7 @@ public:
    const auto boot=preview->Advance(dt,0,0,false,error);
    if(!boot.ok)throw std::runtime_error(error);
    Need(boot.completed.size()==1&&preview->LastCompleteFrame()&&preview->LastCompleteFrame()->tick==1,"Actual local window boot tick.");
+   if(parent_observed)ObserveWindowKernel(*preview,*source);
    auto camera=preview->session_->CreateReviewedCamera();
    {
    SceneRenderer renderer;
@@ -409,11 +442,11 @@ public:
    std::cerr<<"Local draft window refused: "<<ex.what()<<'\n';return EXIT_FAILURE;
   }
 #else
-  (void)input;(void)expected;std::cerr<<"Local draft window requires Linux Vulkan companion.\n";return EXIT_FAILURE;
+  (void)input;(void)expected;(void)parent_observed;std::cerr<<"Local draft window requires Linux Vulkan companion.\n";return EXIT_FAILURE;
 #endif
  }
 };
 int RunLocalDraftPreviewHeadless(const char* path,std::string_view expected_local_sha,bool observe_kernel)
 {return NativeLocalDraftPreviewHost::Run(path,expected_local_sha,observe_kernel);}
-int RunLocalDraftPreviewWindow(const char* path,std::string_view expected_local_sha)
-{return NativeLocalDraftPreviewHost::RunWindow(path,expected_local_sha);}
+int RunLocalDraftPreviewWindow(const char* path,std::string_view expected_local_sha,bool parent_observed)
+{return NativeLocalDraftPreviewHost::RunWindow(path,expected_local_sha,parent_observed);}

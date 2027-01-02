@@ -98,6 +98,8 @@ int Run(int argc, char** argv, Receipt* receipt)
     if(mode=="--local-draft-preview-window"){
 #if defined(FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST) && defined(__linux__)
         if(!receipt&&argc==4)return RunLocalDraftPreviewWindow(argv[2],argv[3]);
+        if(!receipt&&argc==5&&std::string_view(argv[4])=="--parent-observed-kernel")
+            return RunLocalDraftPreviewWindow(argv[2],argv[3],true);
 #endif
         std::cerr<<"Editor local draft window requires enabled Linux Vulkan companion, exact saved candidate and LOCAL_SHA.\n";
         return EXIT_FAILURE;
