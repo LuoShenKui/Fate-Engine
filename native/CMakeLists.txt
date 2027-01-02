@@ -1052,6 +1052,12 @@ if(Python3_Interpreter_FOUND)
             add_test(NAME fate_native_reviewed_paired_mood_fidelity COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_paired_mood_fidelity_test.py" "$<TARGET_FILE:fate_native_paired_mood_fidelity_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
             set_tests_properties(fate_native_reviewed_paired_mood_fidelity PROPERTIES TIMEOUT 160 RUN_SERIAL TRUE)
+            add_executable(fate_native_cel_ramp_authoring_test tests/native_cel_ramp_authoring_test.cpp)
+            target_include_directories(fate_native_cel_ramp_authoring_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+            target_link_libraries(fate_native_cel_ramp_authoring_test PRIVATE fate_native_authoring picosha2)
+            add_test(NAME fate_native_cel_ramp_authoring COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_cel_ramp_authoring_fixture.py" "$<TARGET_FILE:fate_native_cel_ramp_authoring_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+            set_tests_properties(fate_native_cel_ramp_authoring PROPERTIES TIMEOUT 160 RUN_SERIAL TRUE)
             add_executable(fate_native_static_prop_layout_test tests/native_static_prop_layout_test.cpp)
             target_include_directories(fate_native_static_prop_layout_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
             target_link_libraries(fate_native_static_prop_layout_test PRIVATE fate_native_authoring picosha2)

@@ -1138,6 +1138,264 @@ std::optional<NativeEditSession> NativeEditSession::InstallReviewedPairedMoodFid
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }
 
+namespace {
+using CelReview=NativeEditSession::CelRampReview;
+bool CelSame(const AnimeRamp& a,const AnimeRamp& b){
+    if(a.count!=b.count||a.antialias!=b.antialias||a.count<1||a.count>8)return false;
+    for(int k=0;k<a.count;++k)if(a.colors[k]!=b.colors[k])return false;
+    for(int k=0;k<a.count-1;++k)if(a.stops[k]!=b.stops[k])return false;
+    return true;
+}
+bool CelSameReview(const CelReview& a,const CelReview& b){
+    return a.semantic==b.semantic&&a.region==b.region&&a.preset_sha256==b.preset_sha256&&
+        a.ramp_sha256==b.ramp_sha256&&a.project_sha256==b.project_sha256&&
+        a.source_closure_sha256==b.source_closure_sha256&&a.material_slots==b.material_slots&&CelSame(a.original,b.original);
+}
+J CelRampJson(const AnimeRamp& draft){
+    Need(draft.count>=1&&draft.count<=8,"Cel Ramp needs one to eight bands.");
+    auto colors=J::array(),thresholds=J::array(),softness=J::array();
+    float last=0;
+    for(int k=0;k<draft.count;++k){
+        const auto& c=draft.colors[k];
+        Need(c[3]==1.F&&std::ranges::all_of(c.begin(),c.begin()+3,[](float v){return std::isfinite(v)&&v>=0.F&&v<=4.F;}),
+            "Cel Ramp needs finite linear RGB in [0,4] and unchanged alpha.");
+        colors.push_back({{"r",c[0]},{"g",c[1]},{"b",c[2]}});
+        if(k+1==draft.count)continue;
+        const auto& t=draft.stops[k];
+        Need(std::isfinite(t[0])&&t[0]>last&&t[0]<1.F&&std::isfinite(t[1])&&t[1]>=0.F&&t[1]<=.5F&&
+            t[2]==0.F&&t[3]==0.F,"Cel Ramp thresholds must increase inside (0,1), softness [0,.5].");
+        last=t[0];thresholds.push_back(t[0]);softness.push_back(t[1]);
+    }
+    return {{"colors",colors},{"thresholds",thresholds},{"softness",softness},{"antialias",draft.antialias}};
+}
+const AnimeRampProfile::Override* CelOverride(const AnimeRampProfile& ramp,std::string_view semantic,std::string_view region){
+    auto it=std::ranges::find_if(ramp.overrides,[&](const auto& r){return r.semantic==semantic&&r.region==region;});
+    return it==ramp.overrides.end()?nullptr:&*it;
+}
+std::vector<std::string> CelSlots(const NativeProject& project,const AnimeRampProfile& ramp,
+    const AnimeRampProfile::Override& target){
+    // The ordinary world also shares the Ramp profile. Limit this first
+    // operation to actor-only material semantics, never Generic/Cloth/Stone.
+    if(target.semantic!="Skin"&&target.semantic!="Hair"&&target.semantic!="Eye")return {};
+    std::set<std::string> slots;
+    bool implicit_other_region=false;
+    const auto add=[&](std::string_view id,const NativeActorBinding& actor){
+        if(!actor.character||actor.character_material_sha256.empty())return;
+        for(const auto& primitive:actor.character->primitives){
+            if(!primitive.material||primitive.indices.empty())continue;
+            const auto& m=actor.character->materials.at(*primitive.material);
+            if(m.semantic!=target.semantic)continue;
+            if(&ramp.ForMaterial(m.semantic.c_str(),m.region.c_str())!=&target.ramp)continue;
+            // A semantic fallback may affect other regions. Refuse this
+            // initial single exact-region edit rather than hide consumers.
+            if(m.region!=target.region){implicit_other_region=true;continue;}
+            slots.insert(std::string(id)+" / "+m.name);
+        }
+    };
+    add("primary",project);
+    for(const auto& actor:project.additional_actors)add(actor.id,actor.binding);
+    if(implicit_other_region)return {};
+    return {slots.begin(),slots.end()};
+}
+bool CelProfileMatches(const AnimeRampProfile& a,const AnimeRampProfile& b){
+    if(a.id!=b.id||!CelSame(a.default_ramp,b.default_ramp)||a.overrides.size()!=b.overrides.size())return false;
+    for(std::size_t k=0;k<a.overrides.size();++k){
+        const auto& x=a.overrides[k];const auto& y=b.overrides[k];
+        if(x.semantic!=y.semantic||x.region!=y.region||!CelSame(x.ramp,y.ramp))return false;
+    }
+    return true;
+}
+#if defined(__linux__)
+// Trusted quiescent local Project only, exact operation-owned directory and
+// files. Failed validation never removes the prior source or foreign inode.
+struct CelFiles {
+    fs::path dir;
+    struct stat folder{};
+    std::map<fs::path,struct stat> files;
+    bool owned=false,keep=false;
+    static bool Same(const fs::path& p,const struct stat& id)noexcept{
+        struct stat x{};
+        return ::lstat(p.c_str(),&x)==0&&x.st_dev==id.st_dev&&x.st_ino==id.st_ino&&
+            x.st_mode==id.st_mode&&x.st_uid==id.st_uid&&x.st_uid==::geteuid()&&x.st_gid==id.st_gid&&
+            (S_ISDIR(x.st_mode)||x.st_nlink==1);
+    }
+    void Create(const fs::path& path){
+        dir=path;
+        Need(::mkdir(dir.c_str(),0700)==0,"New Cel Ramp revision directory already exists or unavailable.");
+        Need(::lstat(dir.c_str(),&folder)==0&&S_ISDIR(folder.st_mode)&&folder.st_uid==::geteuid()&&
+            (folder.st_mode&0777)==0700,"Cannot establish private Cel Ramp revision custody.");
+        owned=true;
+    }
+    void Write(std::string_view name,std::string_view bytes){
+        Need(owned&&Same(dir,folder),"Cel Ramp revision directory changed.");
+        const auto path=dir/fs::u8path(name);const int fd=::open(path.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
+        Need(fd>=0,"Cannot exclusively create Cel Ramp revision document.");
+        struct Close{int fd;~Close(){if(fd>=0)::close(fd);}} close{fd};
+        struct stat identity{};
+        Need(::fstat(fd,&identity)==0&&S_ISREG(identity.st_mode)&&identity.st_uid==::geteuid()&&
+            identity.st_nlink==1&&(identity.st_mode&0777)==0600,"Cannot establish private Cel Ramp file custody.");
+        files.emplace(path,identity);
+        std::size_t pos=0;
+        while(pos<bytes.size()){
+            const auto n=::write(fd,bytes.data()+pos,bytes.size()-pos);
+            if(n<0&&errno==EINTR)continue;
+            Need(n>0,"Cannot write complete Cel Ramp revision.");pos+=static_cast<std::size_t>(n);
+        }
+        Need(::fsync(fd)==0,"Cannot flush Cel Ramp revision.");
+        const auto rc=::close(fd);close.fd=-1;
+        Need(rc==0&&Same(dir,folder)&&Same(path,identity)&&FileStamp(path,bytes.size())==Stamp{Hash(bytes),bytes.size()},
+            "Cel Ramp revision changed after exclusive write.");
+    }
+    bool Owned()const{
+        return owned&&Same(dir,folder)&&files.size()==2&&std::ranges::all_of(files,[](const auto& p){return Same(p.first,p.second);});
+    }
+    ~CelFiles(){
+        if(keep||!owned||!Same(dir,folder))return;
+        for(const auto& [path,identity]:files)if(Same(path,identity))(void)::unlink(path.c_str());
+        if(Same(dir,folder))(void)::rmdir(dir.c_str());
+    }
+};
+#endif
+}
+std::vector<NativeEditSession::CelRampReview> NativeEditSession::ReviewCelRampTargets(std::string& error)const{
+    try{
+        RequireEnvironmentRevisionReady();
+        const auto doc=StrictMoodJson(source_->project_bytes);
+        RequireUncatalogued(project_,doc);
+        const auto* p=project_.SelectedFidelity();
+        Need(p&&p==SavedFidelity()&&p->viewport_samples==1&&!p->runtime_supersample&&
+            !project_.actor_key_light_overrides.contains(p->id)&&!project_.face_key_overrides.contains(p->id)&&
+            !project_.scene_key_light_overrides.contains(p->id)&&!project_.scene_shadow_overrides.contains(p->id),
+            "Use a saved ordinary Base 1x Fidelity without per-profile Recipe overrides.");
+        Need(project_.fidelity_profiles.size()<16&&std::ranges::all_of(project_.additional_actors,[](const auto& a){
+            return a.binding.character_identity_sha256.empty();}),"Cel Ramp requires local uncatalogued actor sources and room for a new preset.");
+        J pins=J::object();for(const auto& [name,stamp]:*opened_revision_seal_)pins[name]={stamp.first,stamp.second};
+        const auto closure=Hash(pins.dump()),descriptor=Hash(source_->project_bytes);
+        std::vector<CelRampReview> rows;
+        for(const auto& r:p->ramp.overrides){
+            auto slots=CelSlots(project_,p->ramp,r);
+            if(!slots.empty())rows.push_back({r.semantic,r.region,p->signed_preset_sha256,p->signed_ramp_sha256,descriptor,closure,std::move(slots),r.ramp});
+        }
+        error.clear();return rows;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+std::optional<AnimeRampProfile> NativeEditSession::PreviewCelRamp(const CelRampReview& reviewed,
+    const AnimeRamp& draft,std::string& error)const{
+    try{
+        // Pure in-memory candidate. The UI must retain its owner until it
+        // resets the ordinary SceneRenderer's borrowed profile pointer.
+        const auto* p=project_.SelectedFidelity();
+        Need(source_&&opened_revision_seal_&&!IsDirty()&&p&&p==SavedFidelity()&&
+            reviewed.project_sha256==Hash(source_->project_bytes)&&p->signed_preset_sha256==reviewed.preset_sha256&&
+            p->signed_ramp_sha256==reviewed.ramp_sha256,"Cel Ramp preview source changed.");
+        J pins=J::object();for(const auto& [name,stamp]:*opened_revision_seal_)pins[name]={stamp.first,stamp.second};
+        Need(Hash(pins.dump())==reviewed.source_closure_sha256,"Cel Ramp source closure changed.");
+        const auto* r=CelOverride(p->ramp,reviewed.semantic,reviewed.region);
+        Need(r&&CelSame(r->ramp,reviewed.original)&&!reviewed.material_slots.empty()&&
+            CelSlots(project_,p->ramp,*r)==reviewed.material_slots,"Cel Ramp requires the exact used actor material override.");
+        // Canonicalize unused rows and run the ordinary parser on the same
+        // numeric representation that will be saved.
+        const auto body=CelRampJson(draft);
+        J j={{"schemaVersion",1},{"id","cel-preview"},{"version","1"},{"track","NPR_ARTISTIC"},{"style","ANIME"},
+            {"defaultRamp",body},{"materialOverrides",J::array()}};
+        auto normalized=ParseAnimeRampProfile(j.dump(),"cel-preview.ramp.json").default_ramp;
+        auto next=p->ramp;
+        for(auto& row:next.overrides)if(row.semantic==reviewed.semantic&&row.region==reviewed.region)row.ramp=normalized;
+        error.clear();return next;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<NativeEditSession> NativeEditSession::SaveCelRamp(const CelRampReview& reviewed,
+    const AnimeRamp& draft,std::string_view id,std::string_view label,std::string& error,const DescriptorPreflight& prepare)const{
+#if !defined(__linux__)
+    (void)reviewed;(void)draft;(void)id;(void)label;(void)prepare;
+    error="Exclusive local Cel Ramp publication currently requires Linux.";return std::nullopt;
+#else
+    try{
+        Need(bool(prepare),"Cel Ramp Save requires a prepared ordinary renderer preflight.");
+        const auto rows=ReviewCelRampTargets(error);
+        Need(error.empty()&&std::ranges::any_of(rows,[&](const auto& r){return CelSameReview(r,reviewed);}),
+            error.empty()?"Cel Ramp review is stale or belongs to another source.":error);
+        auto expected=PreviewCelRamp(reviewed,draft,error);
+        if(!expected)return std::nullopt;
+        const auto* changed=CelOverride(*expected,reviewed.semantic,reviewed.region);
+        Need(changed&&!CelSame(changed->ramp,reviewed.original),"Cel Ramp edit is a no-op.");
+        Need(MoodId(id)&&std::ranges::none_of(project_.fidelity_profiles,[&](const auto& p){return p.id==id;}),
+            "Choose a distinct bounded local Fidelity ID.");
+        MoodLabel(J(std::string(label)));
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        auto descriptor=StrictMoodJson(source_->project_bytes);
+        auto& group=descriptor.at("fidelity");MoodKeys(group,{"default","presets"});
+        auto& presets=group.at("presets");
+        Need(presets.is_array()&&presets.size()==project_.fidelity_profiles.size()&&presets.size()<16&&
+            group.at("default")==project_.SelectedFidelity()->id,"Saved Fidelity roster changed.");
+        const auto& ref=presets.at(*project_.active_fidelity);MoodKeys(ref,{"path","sha256"});
+        Need(ref.at("sha256")==reviewed.preset_sha256,"Saved exact preset pin changed.");
+        const auto old_preset=Local(root,fs::u8path(ref.at("path").get<std::string>()));
+        auto preset=StrictMoodJson(ReadMoodDocument(old_preset,reviewed.preset_sha256));
+        Need(preset.at("version").is_number_integer()&&preset.at("version")==1&&preset.at("id")==project_.SelectedFidelity()->id&&
+            preset.at("ramp_sha256")==reviewed.ramp_sha256,"Saved exact v1 preset identity changed.");
+        const auto old_ramp=Local(root,old_preset.parent_path().lexically_relative(root)/fs::u8path(preset.at("ramp").get<std::string>()));
+        auto ramp=StrictMoodJson(ReadMoodDocument(old_ramp,reviewed.ramp_sha256));MoodRampShape(ramp);
+        Need(CelProfileMatches(ParseAnimeRampProfile(ramp.dump(),old_ramp),project_.SelectedFidelity()->ramp),
+            "Saved exact Ramp source differs from loaded profile.");
+        unsigned replaced=0;
+        for(auto& row:ramp.at("materialOverrides"))if(row.at("semantic")==reviewed.semantic&&row.at("region")==reviewed.region){
+            row.at("ramp")=CelRampJson(changed->ramp);++replaced;
+        }
+        Need(replaced==1,"Exactly one existing Ramp override must change.");
+        ramp.at("id")="fate.anime.local."+std::string(id);expected->id=ramp.at("id").get<std::string>();
+        const auto ramp_bytes=ramp.dump(2)+'\n',ramp_sha=Hash(ramp_bytes);
+        Need(CelProfileMatches(ParseAnimeRampProfile(ramp_bytes,"local.ramp.json"),*expected),"New Ramp round-trip differs.");
+        preset.at("id")=std::string(id);preset.at("label")=std::string(label);
+        preset.at("ramp")="ramp.json";preset.at("ramp_sha256")=ramp_sha;
+        const auto preset_bytes=preset.dump(2)+'\n',preset_sha=Hash(preset_bytes);
+        Need(preset_bytes.size()<=mood_document_limit&&ramp_bytes.size()<=mood_document_limit,"New Cel Ramp documents exceed bounded size.");
+        const auto parent=root/"fidelity";struct stat dir{};
+        Need(fs::canonical(parent)==parent&&::lstat(parent.c_str(),&dir)==0&&S_ISDIR(dir.st_mode)&&
+            dir.st_uid==::geteuid()&&(dir.st_mode&0022)==0,"Cel Ramp needs existing owner-local Fidelity directory.");
+        const auto relative=fs::path("fidelity")/("cel-"+std::string(id));
+        const auto preset_rel=relative/"preset.json",ramp_rel=relative/"ramp.json";
+        presets.push_back({{"path",Text(preset_rel)},{"sha256",preset_sha}});group.at("default")=std::string(id);
+        const auto proposed=descriptor.dump(2)+'\n';
+        Closure prior(root,true),candidate(root,true);
+        const auto path=source_->project_path.u8string();const auto project_name=Text(source_->project_path.lexically_relative(root));
+        auto existing=LoadNativeProjectWithFileAccess(reinterpret_cast<const char*>(path.c_str()),error,prior);
+        if(!existing)return std::nullopt;
+        OpenedRevisionSeal observed,prepared;for(const auto& [k,v]:prior.files)observed.emplace(k,std::pair{v.sha,v.bytes});
+        Need(observed==*opened_revision_seal_,"Saved source closure changed before creating Cel Ramp revision.");
+        CelFiles owned;owned.Create(root/relative);owned.Write("ramp.json",ramp_bytes);owned.Write("preset.json",preset_bytes);
+        auto next=PublishVerifiedDescriptor(proposed,error,[&](const NativeProject& decoded,std::string& diagnostic){
+            try{
+                auto closure=prior.files;Need(closure.erase(project_name)==1,"Original Project dependency not captured.");
+                Need(closure.emplace(Text(preset_rel),Stamp{preset_sha,preset_bytes.size()}).second&&
+                    closure.emplace(Text(ramp_rel),Stamp{ramp_sha,ramp_bytes.size()}).second&&closure==candidate.files,
+                    "Cel Ramp revision must append exactly two consumed documents.");
+                Need(decoded.fidelity_profiles.size()==existing->fidelity_profiles.size()+1&&
+                    decoded.active_fidelity==std::optional<std::size_t>(existing->fidelity_profiles.size()),"Cel Ramp revision must select only the appended preset.");
+                for(std::size_t k=0;k<existing->fidelity_profiles.size();++k){
+                    const auto& a=existing->fidelity_profiles[k];const auto& b=decoded.fidelity_profiles[k];
+                    Need(a.id==b.id&&a.signed_preset_sha256==b.signed_preset_sha256&&a.signed_ramp_sha256==b.signed_ramp_sha256,
+                        "An existing Fidelity changed.");
+                }
+                const auto* f=decoded.SelectedFidelity();
+                Need(f&&f->id==id&&f->label==label&&f->signed_preset_sha256==preset_sha&&f->signed_ramp_sha256==ramp_sha&&
+                    CelProfileMatches(f->ramp,*expected)&&CelSlots(decoded,f->ramp,*CelOverride(f->ramp,reviewed.semantic,reviewed.region))==reviewed.material_slots,
+                    "Native decoded Cel Ramp or used material roster differs.");
+                if(!prepare(decoded,diagnostic))return false;
+                for(const auto& [k,v]:candidate.files)prepared.emplace(k,std::pair{v.sha,v.bytes});
+                prepared.emplace(project_name,std::pair{Hash(proposed),static_cast<std::uintmax_t>(proposed.size())});
+                return true;
+            }catch(const std::exception& e){diagnostic=e.what();return false;}
+        },&candidate,[&](std::string& diagnostic){
+            try{Need(owned.Owned(),"New Cel Ramp file custody changed.");prior.Check();candidate.Check();return true;}
+            catch(const std::exception& e){diagnostic=e.what();return false;}
+        },&prepared);
+        if(next){owned.keep=true;next->selected_=selected_;}
+        return next;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+#endif
+}
+
 std::optional<NativeEditSession::PrimaryCharacterRevision> NativeEditSession::ReviewPrimaryCharacterRevision(
     const fs::path& manifest,std::string& error)const
 {

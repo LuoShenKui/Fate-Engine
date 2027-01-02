@@ -66,6 +66,23 @@ public:
     std::optional<NativeEditSession> InstallReviewedPairedMoodFidelity(
         const PairedMoodFidelityRevision& reviewed,std::string& error,const DescriptorPreflight& prepare={}) const;
 
+    // One existing actor-only semantic/region Ramp override. This token
+    // describes the exact saved local source, not signed authority.
+    struct CelRampReview {
+        std::string semantic,region,preset_sha256,ramp_sha256,project_sha256,source_closure_sha256;
+        std::vector<std::string> material_slots; // owner ID / exact used slot
+        AnimeRamp original;
+    };
+    std::vector<CelRampReview> ReviewCelRampTargets(std::string& error) const;
+    // Pure value-only in-memory preview. Does not re-read disk or grant
+    // publication authority; the UI must enforce clean Base/modal readiness.
+    // SaveCelRamp independently rechecks the full saved dependency seal.
+    std::optional<AnimeRampProfile> PreviewCelRamp(const CelRampReview& reviewed,
+        const AnimeRamp& draft,std::string& error) const;
+    std::optional<NativeEditSession> SaveCelRamp(const CelRampReview& reviewed,
+        const AnimeRamp& draft,std::string_view new_id,std::string_view label,
+        std::string& error,const DescriptorPreflight& prepare) const;
+
     // Explicit technical reviewed original CharacterAsset revision. Neither
     // authoring approval nor new signing is inferred from a manifest.
     struct PrimaryCharacterRevision {
