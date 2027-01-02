@@ -19,8 +19,16 @@ public:
     void RequestEditorClose()noexcept{editor_close_requested_=true;}
     bool EditorCloseConfirmed()const noexcept{return editor_close_confirmed_;}
     const NativeVerifiedGenericCreator* Owner()const noexcept{return owner_.get();}
-    const SceneRenderer* Renderer()const noexcept{return renderer_.get();}
-    const SceneViewportTarget& Target()const noexcept{return viewport_;}
+    const SceneRenderer* Renderer()const noexcept;
+    const SceneViewportTarget& Target()const noexcept;
+    const SceneRenderer* UnscaledRenderer()const noexcept{return renderer_.get();}
+    const SceneViewportTarget& UnscaledTarget()const noexcept{return viewport_;}
+    bool ScaleReviewActive()const noexcept{return bool(scale_review_);}
+    bool CanReviewScale()const noexcept;
+    bool ShowingScaledReview()const noexcept{return scale_review_show_scaled_;}
+    std::span<const std::array<float,3>> ScaleReviewPublishedSkin()const noexcept;
+    // Existing host invokes this after the completed ordinary/private frame.
+    void ProcessScaleReviewAfterFrame(std::uint32_t completed_frame);
     int SelectedKey()const noexcept{return selected_;}
     bool Submitted()const noexcept{return submitted_;}
     const std::string& Error()const noexcept{return error_;}
@@ -29,6 +37,11 @@ private:
     bool Select(int key);
     bool FrameCamera(std::uint16_t width,std::uint16_t height);
     const NativeReviewedGenericFrame& SelectedFrame()const;
+    struct ScaleReviewState;
+    std::shared_ptr<ScaleReviewState> scale_review_pending_,scale_review_;
+    bool scale_review_show_scaled_{},scale_review_clear_{},scale_review_close_after_{},scale_review_finish_outer_close_{};
+    std::string scale_review_error_;
+    void RequestScaleReview();
     std::array<char,4097> path_{};
     std::array<char,65> digest_{};
     std::string error_;

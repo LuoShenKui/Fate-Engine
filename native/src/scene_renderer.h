@@ -39,6 +39,7 @@ class SceneRenderer
     friend class NativeGenericTexturedRasterEvidence; // private exact abstract texture test only.
     friend class NativeLocalDraftViewportEvidence; // Integration-test private raster/point-copy evidence only, never UI/Play.
     friend class NativePresentedBodySkinAudit; // Editor-only read-only diagnostic; no runtime work.
+    friend class EditorGenericCreatorInspection; // Optional reviewed generic scale A/B base-stream witness.
 public:
     SceneRenderer() = default;
     ~SceneRenderer();

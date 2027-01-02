@@ -2192,6 +2192,9 @@ bool EditorWorkspace::ApplyEnvironmentRevision(const NativeEditSession::Environm
 void EditorWorkspace::ProcessEnvironmentRevisionAfterFrame(std::uint32_t completed_frame)
 {
     // Prepared descriptor and group-draft transactions share the exclusive completed host-frame boundary.
+#ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
+    if(generic_creator_active_&&generic_creator_){generic_creator_->ProcessScaleReviewAfterFrame(completed_frame);return;}
+#endif
     if(static_group_pending_){ProcessStaticGroupAfterFrame(completed_frame);return;}
     if(scene_motion_preview_clear_||scene_motion_preview_request_){ProcessSceneMotionPreviewAfterFrame(completed_frame);return;}
     if(scene_motion_pending_){ProcessSceneMotionAfterFrame(completed_frame);return;}

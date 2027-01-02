@@ -4,7 +4,7 @@
 
 void EditorGenericScaleLayerPanel::Draw(const std::filesystem::path& project,std::string_view sha,const NativeVerifiedGenericCreator& owner){
     if(!ImGui::CollapsingHeader("Local unsigned display-scale authoring"))return;
-    ImGui::TextWrapped("CPU key authoring of the retained reviewed source only. Save As revalidates current disk. The viewport stays unscaled; no edited render, physics, signing or Play.");
+    ImGui::TextWrapped("CPU key authoring of the retained reviewed source only. Save As revalidates current disk. The viewport stays unscaled until explicit A/B review; no physics, signing or Play.");
     if(!controller_){
         if(ImGui::Button("Create local unsigned scale layer"))controller_=EditorGenericScaleLayer::Open(project,sha,owner,error_);
         if(!error_.empty())ImGui::TextWrapped("%s",error_.c_str());

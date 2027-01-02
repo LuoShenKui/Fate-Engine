@@ -8,6 +8,8 @@ class EditorGenericScaleLayerPanel final
 public:
     void Draw(const std::filesystem::path&,std::string_view,const NativeVerifiedGenericCreator&);
     bool Dirty()const noexcept{return controller_&&controller_->Dirty();}
+    const NativeGenericDisplayScaleDraft::Evaluation* CurrentValidatedEvaluation()const noexcept
+    {return controller_&&controller_->CurrentValidated()?controller_->LastValid():nullptr;}
 private:
     std::optional<EditorGenericScaleLayer> controller_;
     std::array<char,4097> open_path_{},save_path_{};

@@ -92,6 +92,8 @@ bool ValidReviewedMoveVisualRootXCurve(std::span<const std::array<float,2>> keys
     std::span<const std::array<float,2>> height_keys);
 float SampleMoveVisualRootYCurve(std::span<const std::array<float,2>> keys,float phase);
 
+class NativeGenericFeatureComposition;
+
 class NativeCharacterMotion
 {
 public:
@@ -116,6 +118,9 @@ public:
     std::optional<CharacterWalkPoseSample> WalkPoseSample() const;
     std::optional<CharacterAirPoseSample> AirPoseSample() const;
 private:
+    friend class NativeGenericFeatureComposition;
+    bool InitializeFeatureComposition(const SkinnedCharacter&,std::span<const CharacterMotionClip>);
+    bool SampleFeatureComposition(std::span<const float>);
     bool InitializeClips(const SkinnedCharacter& character, std::span<const CharacterMotionClip> clips,
         const std::array<CharacterMotionClip,2>* turns=nullptr,NativeClipSamplingMode mode=NativeClipSamplingMode::Compressed);
     bool CopyWorldPose();

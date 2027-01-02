@@ -10,6 +10,9 @@
 #include <string_view>
 #include <vector>
 
+struct CharacterMotionClip;
+class NativeGenericFeatureComposition;
+
 // Inspection-only records: no playable project, editing, or signing authority.
 struct NativeReviewedGenericFrame
 {
@@ -49,16 +52,19 @@ public:
     std::span<const NativeReviewedGenericFrame> Keys()const noexcept{return keys_;}
     const NativeGenericInspectionBounds& Bounds()const noexcept{return bounds_;}
 private:
+    friend class NativeGenericFeatureComposition;
     friend std::shared_ptr<const NativeVerifiedGenericCreator> OpenReviewedGenericCreatorV2(
         const char*,std::string_view,std::string&);
     NativeVerifiedGenericCreator(std::shared_ptr<const SkinnedCharacter>,NativeGenericRigSemantics,
-        Provenance,NativeReviewedGenericFrame,std::vector<NativeReviewedGenericFrame>,NativeGenericInspectionBounds);
+        Provenance,NativeReviewedGenericFrame,std::vector<NativeReviewedGenericFrame>,NativeGenericInspectionBounds,
+        std::shared_ptr<const CharacterMotionClip>);
     const std::shared_ptr<const SkinnedCharacter> asset_;
     const NativeGenericRigSemantics semantics_;
     const Provenance source_;
     const NativeReviewedGenericFrame bind_;
     const std::vector<NativeReviewedGenericFrame> keys_;
     const NativeGenericInspectionBounds bounds_;
+    const std::shared_ptr<const CharacterMotionClip> motion_;
 };
 
 // Exact digest from explicit prior review is mandatory. Like the read-only

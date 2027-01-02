@@ -2,10 +2,14 @@
 #include "editor_imgui_renderer.h"
 #ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
 #include "editor_generic_scale_layer_panel.h"
+#include "editor_environment_revision_frame.h"
+#include <imgui_internal.h>
+#include <numeric>
 #endif
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <cstdio>
 #include <filesystem>
 
@@ -14,6 +18,184 @@ constexpr double pi=3.14159265358979323846;
 constexpr auto panel_flags=ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
     ImGuiWindowFlags_NoDocking|ImGuiWindowFlags_NoSavedSettings;
 }
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+struct EditorGenericCreatorInspection::ScaleReviewState
+{
+    explicit ScaleReviewState(std::shared_ptr<const NativeVerifiedGenericCreator> source,
+        const NativeGenericDisplayScaleDraft::Evaluation& e,int k,unsigned w,unsigned h)
+        :owner(std::move(source)),evaluation(e),key(k),width(w),height(h){}
+    // Independently retain the exact borrowed asset until both private
+    // renderer/target owners have been destroyed (reverse member order).
+    std::shared_ptr<const NativeVerifiedGenericCreator> owner;
+    NativeGenericDisplayScaleDraft::Evaluation evaluation;
+    int key;
+    unsigned width,height;
+    std::array<std::unique_ptr<SceneRenderer>,2> renderers;
+    std::array<SceneViewportTarget,2> targets;
+    std::array<std::vector<std::array<float,3>>,2> actual_skin;
+};
+#endif
+const SceneRenderer* EditorGenericCreatorInspection::Renderer()const noexcept
+{
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+    if(scale_review_)return scale_review_->renderers[scale_review_show_scaled_?1:0].get();
+#endif
+    return renderer_.get();
+}
+const SceneViewportTarget& EditorGenericCreatorInspection::Target()const noexcept
+{
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+    if(scale_review_)return scale_review_->targets[scale_review_show_scaled_?1:0];
+#endif
+    return viewport_;
+}
+std::span<const std::array<float,3>> EditorGenericCreatorInspection::ScaleReviewPublishedSkin()const noexcept
+{
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+    if(scale_review_)return scale_review_->actual_skin[scale_review_show_scaled_?1:0];
+#endif
+    return {};
+}
+bool EditorGenericCreatorInspection::CanReviewScale()const noexcept
+{
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+    return owner_&&renderer_&&scale_layer_&&!fatal_&&!scale_review_&&!scale_review_pending_&&!scale_review_clear_&&
+        selected_>=0&&selected_<static_cast<int>(owner_->Keys().size())&&
+        scale_layer_->CurrentValidatedEvaluation()&&
+        viewport_.Width()&&viewport_.Height()&&bgfx::isValid(viewport_.Color())&&viewport_.Samples()==1;
+#else
+    return false;
+#endif
+}
+void EditorGenericCreatorInspection::RequestScaleReview()
+{
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+    if(!CanReviewScale())return;
+    try{
+        scale_review_pending_=std::make_shared<ScaleReviewState>(owner_,*scale_layer_->CurrentValidatedEvaluation(),selected_,
+            viewport_.Width(),viewport_.Height());
+        scale_review_error_.clear();
+    }catch(const std::exception& e){scale_review_error_=e.what();}
+#endif
+}
+void EditorGenericCreatorInspection::ProcessScaleReviewAfterFrame(std::uint32_t completed_frame)
+{
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+    if(!scale_review_pending_&&!scale_review_clear_)return;
+    const auto* context=ImGui::GetCurrentContext();
+    if(!context||context->WithinFrameScope){scale_review_pending_.reset();scale_review_error_="Scale review requires completed host frame.";return;}
+    if(scale_review_clear_){
+        scale_review_pending_.reset();scale_review_.reset();scale_review_clear_=false;scale_review_show_scaled_=false;
+        if(scale_review_close_after_){scale_review_close_after_=false;scale_review_finish_outer_close_=true;}
+        return;
+    }
+    auto candidate=std::move(scale_review_pending_);
+    try{
+        const auto* current=scale_layer_?scale_layer_->CurrentValidatedEvaluation():nullptr;
+        if(!owner_||candidate->owner!=owner_||!renderer_||!current||selected_!=candidate->key||current->group_id!=candidate->evaluation.group_id||
+            current->scales!=candidate->evaluation.scales||candidate->width!=viewport_.Width()||candidate->height!=viewport_.Height()||
+            !fate::editor_environment_frame::Supports(candidate->width,candidate->height)){
+            scale_review_error_="Current validated scale layer, selected key or unscaled target changed; review refused.";return;
+        }
+        const auto exact_source=[&](){
+            const auto fresh=OpenReviewedGenericCreatorV2(path_.data(),digest_.data(),scale_review_error_);
+            return fresh&&fresh->Source().project_sha256==owner_->Source().project_sha256&&
+                fresh->Source().dependency_sha256==owner_->Source().dependency_sha256&&fresh->Semantics()==owner_->Semantics();
+        };
+        if(!exact_source()){if(scale_review_error_.empty())scale_review_error_="Current reviewed source differs.";return;}
+        const auto& e=candidate->evaluation;
+        const auto& asset=candidate->owner->Asset();const auto& semantics=candidate->owner->Semantics();
+        const auto group=std::ranges::find(semantics.groups,e.group_id,&NativeGenericRigSemantics::Group::id);
+        const auto& a=owner_->Keys()[static_cast<std::size_t>(selected_)];
+        const auto& b=e.frames[static_cast<std::size_t>(selected_)];
+        if(group==semantics.groups.end()||asset.primitives.size()!=1||asset.vertex_streams.size()!=1||asset.skins.size()!=1||
+            !asset.garment_contacts.empty()||!asset.expressions.empty()||a.skin.size()!=1||b.skin.size()!=1||
+            a.skin[0].stream!=0||b.skin[0].stream!=0||a.skin[0].skin!=0||b.skin[0].skin!=0||
+            a.skin[0].positions.size()!=asset.vertex_streams[0].size()||b.skin[0].positions.size()!=asset.vertex_streams[0].size()||
+            asset.vertex_streams[0].size()>4096||a.pose.size()!=asset.node_names.size()||b.pose.size()!=a.pose.size()||
+            a.seconds!=b.seconds){
+            scale_review_error_="Exact generic one-stream scale review scope refused.";return;
+        }
+        for(auto node:group->protected_nodes)if(node>=a.pose.size()||a.pose[node]!=b.pose[node]){
+            scale_review_error_="Protected actual branch pose differs.";return;
+        }
+        // Same explicit camera fitted to the union of bind, all old reviewed
+        // keys and all validated scaled keys. Do not edit ordinary camera.
+        const auto fit=e.bounds.FitDistance(double(candidate->width)/candidate->height);
+        if(!fit||(119.-e.bounds.radius)/ *fit<1.){scale_review_error_="Union scale review bounds cannot fit.";return;}
+        const double distance=*fit*std::clamp(zoom_,1.,(119.-e.bounds.radius)/ *fit),horizontal=distance*std::cos(pitch_);
+        std::array<float,3> eye{},target{};
+        const std::array<double,3> offset{horizontal*std::sin(yaw_),distance*std::sin(pitch_),horizontal*std::cos(yaw_)};
+        for(unsigned i=0;i<3;++i){target[i]=static_cast<float>(e.bounds.center[i]);eye[i]=static_cast<float>(e.bounds.center[i]+offset[i]);}
+        const double separation=std::hypot(double(eye[0])-target[0],double(eye[1])-target[1],double(eye[2])-target[2]);
+        if(!std::isfinite(separation)||separation-e.bounds.radius<=.05||separation+e.bounds.radius>=120.){
+            scale_review_error_="Union actual camera clip range refused.";return;
+        }
+        std::vector<std::uint32_t> indices(asset.vertex_streams[0].size());
+        std::iota(indices.begin(),indices.end(),0U);
+        for(unsigned i=0;i<2;++i){
+            auto r=std::make_unique<SceneRenderer>();const auto& frame=i?b:a;
+            auto& out=candidate->targets[i];
+            if(!r->Initialize(stage_,false,true)||!r->SetSceneShadowStyle(std::nullopt)||
+                !r->SetCharacter(asset,{0,0,0},false)||!r->SetCharacterPose(frame.pose)){
+                scale_review_error_="Actual scale review candidate renderer refused.";return;
+            }
+            r->SetViewportSamples(1);r->SetCamera({eye,target,true});
+            const auto matches=[&](const auto& f){
+                for(const auto& row:f.skin)for(const auto& p:row.positions){
+                    const auto uv=r->ProjectViewport(candidate->width,candidate->height,p);
+                    if(!uv||(*uv)[0]<=0||(*uv)[0]>=1||(*uv)[1]<=0||(*uv)[1]>=1)return false;
+                }
+                return true;
+            };
+            if(!matches(owner_->Bind())||!std::ranges::all_of(owner_->Keys(),matches)||!std::ranges::all_of(e.frames,matches)){
+                scale_review_error_="Actual union camera clips reviewed skin.";return;
+            }
+            const auto pose=r->SnapshotCharacterPublishedPose();
+            const auto& gpu=r->character_;const auto& primitive=asset.primitives.front();
+            if(!pose||*pose!=frame.pose||gpu.asset_!=&asset||gpu.expression_weights_.size()!=1||!gpu.expression_weights_[0].empty()||
+                !primitive.camera_morphs.empty()||gpu.draws_.size()!=1||gpu.draws_[0].primitive!=0||
+                gpu.draws_[0].stream!=0||gpu.draws_[0].expression_stream||gpu.draws_[0].camera_correction||
+                gpu.streams_.size()!=1||!bgfx::isValid(gpu.streams_[0])){
+                scale_review_error_="Actual reviewed generic renderer pose/base stream differs.";return;
+            }
+            const auto points=gpu.ReadPublishedBaseSkinPositions(0,indices);
+            if(!points||*points!=frame.skin[0].positions){
+                scale_review_error_="Actual renderer base-skin kernel differs from validated all-vertex witness.";return;
+            }
+            candidate->actual_skin[i]=*points;
+            const auto distinct=[&](const SceneViewportTarget& other){
+                return out.Color().idx!=other.Color().idx&&out.Framebuffer().idx!=other.Framebuffer().idx&&
+                    out.DepthAttachment().idx!=other.DepthAttachment().idx;
+            };
+            if(!fate::editor_environment_frame::Submit(*r,out,candidate->width,candidate->height,completed_frame,scale_review_error_)||
+                out.Samples()!=1||out.Width()!=candidate->width||out.Height()!=candidate->height||
+                !bgfx::isValid(out.Framebuffer())||!bgfx::isValid(out.DepthAttachment())||
+                (i&&(out.DepthFormat()!=candidate->targets[0].DepthFormat()||out.HasStencil()!=candidate->targets[0].HasStencil()))||
+                !distinct(viewport_)||(i&&!distinct(candidate->targets[0]))||
+                !fate::editor_environment_frame::Read(*r,out,completed_frame,scale_review_error_)){
+                if(scale_review_error_.empty())scale_review_error_="Actual isolated scale target refused.";return;
+            }
+            candidate->renderers[i]=std::move(r);
+        }
+        // Every point influenced only by protected nodes must remain exactly
+        // equal in the actual renderer kernel, not merely CPU predicted.
+        for(std::size_t v=0;v<asset.vertex_streams[0].size();++v){
+            const auto& point=asset.vertex_streams[0][v];bool affected=false;
+            for(std::size_t k=0;k<point.weights.size();++k)if(point.weights[k]>0)
+                affected=affected||std::ranges::find(group->nodes,asset.skins[0].at(point.joints[k]).node)!=group->nodes.end();
+            if(!affected&&candidate->actual_skin[0][v]!=candidate->actual_skin[1][v]){
+                scale_review_error_="Actual renderer changed protected branch vertex.";return;
+            }
+        }
+        if(!exact_source()){if(scale_review_error_.empty())scale_review_error_="Current reviewed source differs after rendering.";return;}
+        scale_review_=std::move(candidate);scale_review_show_scaled_=false;scale_review_error_.clear();
+    }catch(const std::exception& e){scale_review_error_=e.what();}
+#else
+    (void)completed_frame;
+#endif
+}
+
 void EditorGenericCreatorInspection::DrawOpen(bool show_button,bool requested,bool permitted)
 {
     ImGui::BeginDisabled(!permitted);
@@ -115,6 +297,7 @@ bool EditorGenericCreatorInspection::HasUnsavedScaleLayer()const noexcept
 bool EditorGenericCreatorInspection::DrawInspection()
 {
     submitted_=false;
+    if(scale_review_finish_outer_close_){scale_review_finish_outer_close_=false;return true;}
     if(!renderer_&&!fatal_)Prepare();
     const auto* main=ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(main->WorkPos,ImGuiCond_Always);
@@ -149,7 +332,8 @@ bool EditorGenericCreatorInspection::DrawInspection()
             }
             ImGui::EndPopup();
         }
-        ImGui::TextDisabled("Unscaled reviewed viewport | 5 reviewed keys + Bind | Technical lighting | No production admission");
+        ImGui::TextDisabled(scale_review_?"Retained local scale A/B | same camera | Technical lighting | No production admission":
+            "Unscaled reviewed viewport | 5 reviewed keys + Bind | Technical lighting | No production admission");
 #else
         ImGui::TextDisabled("Read-only | Authored precision: 5 reviewed keys + Bind | Technical lighting | No production admission");
 #endif
@@ -157,6 +341,7 @@ bool EditorGenericCreatorInspection::DrawInspection()
         const float panel=std::clamp(ImGui::GetContentRegionAvail().x*.32F,240.F,420.F);
         const float stage=std::max(120.F,ImGui::GetContentRegionAvail().x-panel-ImGui::GetStyle().ItemSpacing.x);
         if(ImGui::BeginChild("Generic inspection stage",{stage,0},ImGuiChildFlags_Borders)){
+            ImGui::BeginDisabled(bool(scale_review_)||bool(scale_review_pending_)||scale_review_clear_);
             if(ImGui::Button("+Z")){yaw_=pitch_=0.;}ImGui::SameLine();
             if(ImGui::Button("45 degrees")){yaw_=pi/4;pitch_=0;}ImGui::SameLine();
             if(ImGui::Button("+X")){yaw_=pi/2;pitch_=0;}ImGui::SameLine();
@@ -170,11 +355,31 @@ bool EditorGenericCreatorInspection::DrawInspection()
                     if(ImGui::Button(label))Select(k);
                 }
             }
+            ImGui::EndDisabled();
+#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+            ImGui::BeginDisabled(close||!CanReviewScale());
+            if(ImGui::Button("Review validated branch deformation"))RequestScaleReview();
+            ImGui::EndDisabled();
+            ImGui::BeginDisabled(close||!scale_review_||scale_review_clear_);
+            ImGui::SameLine();if(ImGui::Button("A: reviewed unscaled"))scale_review_show_scaled_=false;
+            ImGui::SameLine();if(ImGui::Button("B: validated scaled"))scale_review_show_scaled_=true;
+            if(ImGui::Button("Close scale review"))scale_review_clear_=true;
+            ImGui::EndDisabled();
+            ImGui::TextUnformatted(scale_review_pending_?"Waiting for completed host frame and independent actual A/B readback.":
+                scale_review_error_.empty()?" ":scale_review_error_.c_str());
+            if(!scale_review_error_.empty()&&ImGui::IsItemHovered())ImGui::SetTooltip("%s",scale_review_error_.c_str());
+#endif
             if(selected_<0)ImGui::TextUnformatted("Selected: Bind pose");
             else ImGui::Text("Selected reviewed key %d / %.3f seconds",selected_+1,SelectedFrame().seconds);
-            ImGui::TextDisabled("Right drag: orbit | Wheel: zoom out / return to fit");
+            ImGui::TextDisabled(scale_review_?"Matched retained A/B camera | Close review to orbit or edit":"Right drag: orbit | Wheel: zoom out / return to fit");
             const auto size=ImGui::GetContentRegionAvail();const auto scale=ImGui::GetIO().DisplayFramebufferScale;
-            if(!close&&!fatal_&&renderer_&&size.x>1&&size.y>1){
+            if(!close&&!fatal_&&scale_review_&&!scale_review_clear_&&size.x>1&&size.y>1){
+                const auto& review=Target();const float scale_factor=std::min(size.x/review.Width(),size.y/review.Height());
+                const auto flip=bgfx::getCaps()->originBottomLeft;
+                ImGui::Image(ImTextureRef(EditorImguiRenderer::TextureId(review.Color(),true)),
+                    {scale_factor*review.Width(),scale_factor*review.Height()},{0,flip?1.F:0.F},{1,flip?0.F:1.F});
+                submitted_=true;
+            }else if(!close&&!fatal_&&!scale_review_&&!scale_review_clear_&&renderer_&&size.x>1&&size.y>1){
                 const auto limit=std::min<std::uint32_t>(bgfx::getCaps()->limits.maxTextureSize,65535U);
                 // First inspection is 1x and bounded to avoid unreviewed
                 // high-resolution allocations. Preserve actual pixel aspect.
@@ -208,7 +413,9 @@ bool EditorGenericCreatorInspection::DrawInspection()
 #ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
             if(!close){
                 if(!scale_layer_)scale_layer_=std::make_shared<EditorGenericScaleLayerPanel>();
-                scale_layer_->Draw(std::filesystem::u8path(path_.data()),digest_.data(),*owner_);
+                if(scale_review_||scale_review_pending_||scale_review_clear_)
+                    ImGui::TextWrapped("Scale inputs and Save As wait until explicit Close scale review.");
+                else scale_layer_->Draw(std::filesystem::u8path(path_.data()),digest_.data(),*owner_);
                 ImGui::Separator();
             }
 #endif
@@ -242,5 +449,13 @@ bool EditorGenericCreatorInspection::DrawInspection()
             }
         }ImGui::EndChild();
     }
-    ImGui::End();return close;
+    ImGui::End();
+    // Confirmed outer Close must never destroy the borrowed owner or a
+    // texture referenced by this frame. With close=true no preview was
+    // submitted above; retire the independent pair at the host boundary,
+    // then return the already-confirmed Close on the next Draw.
+    if(close&&(scale_review_||scale_review_pending_||scale_review_clear_)){
+        scale_review_clear_=true;scale_review_close_after_=true;return false;
+    }
+    return close;
 }

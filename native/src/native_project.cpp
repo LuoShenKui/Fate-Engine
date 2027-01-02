@@ -3461,9 +3461,10 @@ std::optional<double> NativeGenericInspectionBounds::FitDistance(double aspect)c
 }
 NativeVerifiedGenericCreator::NativeVerifiedGenericCreator(std::shared_ptr<const SkinnedCharacter> asset,
     NativeGenericRigSemantics semantic,Provenance source,NativeReviewedGenericFrame bind,
-    std::vector<NativeReviewedGenericFrame> keys,NativeGenericInspectionBounds bounds)
+    std::vector<NativeReviewedGenericFrame> keys,NativeGenericInspectionBounds bounds,
+    std::shared_ptr<const CharacterMotionClip> motion)
     :asset_(std::move(asset)),semantics_(std::move(semantic)),source_(std::move(source)),
-     bind_(std::move(bind)),keys_(std::move(keys)),bounds_(bounds){}
+     bind_(std::move(bind)),keys_(std::move(keys)),bounds_(bounds),motion_(std::move(motion)){}
 std::shared_ptr<const NativeVerifiedGenericCreator> OpenReviewedGenericCreatorV2(const char* input,
     std::string_view reviewed_sha,std::string& error)
 {
@@ -3507,7 +3508,7 @@ std::shared_ptr<const NativeVerifiedGenericCreator> OpenReviewedGenericCreatorV2
             source.motion_track_bone_ids.push_back(it->id);
         }
         auto owner=std::shared_ptr<const NativeVerifiedGenericCreator>(new NativeVerifiedGenericCreator(
-            std::move(asset),std::move(g.semantic),std::move(source),std::move(bind),std::move(keys),bounds));
+            std::move(asset),std::move(g.semantic),std::move(source),std::move(bind),std::move(keys),bounds,p.character_motion));
         error.clear();return owner;
     }catch(const std::exception& e){error=e.what();return {};}
 }

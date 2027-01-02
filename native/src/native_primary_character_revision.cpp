@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cerrno>
 #include <fstream>
+#include <initializer_list>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -215,6 +216,168 @@ void ExactEnvironmentClosure(std::map<std::string,Stamp> prior,const Closure& ca
     // automatically; only these explicit old/new paths may enter/leave.
     for(const auto& k:{om,op,nm,np}){prior.erase(k);next.erase(k);}
     Need(prior==next,"Unexpected consumed dependency change in environment revision.");
+}
+// This review only binds locally installed, explicitly pinned v1 documents.
+// The native loader remains the sole decoder of the lighting values.
+using PairedMoodRevision=NativeEditSession::PairedMoodFidelityRevision;
+constexpr std::uintmax_t mood_document_limit=1024U*1024U;
+J StrictMoodJson(const std::string& bytes){
+    std::vector<std::set<std::string>> keys;
+    return J::parse(bytes,[&](int depth, J::parse_event_t event,J& value){
+        Need(depth<=32,"Reviewed JSON nesting exceeds budget.");
+        if(event==J::parse_event_t::object_start)keys.emplace_back();
+        if(event==J::parse_event_t::key)
+            Need(!keys.empty()&&keys.back().insert(value.get<std::string>()).second,"Duplicate reviewed JSON key.");
+        if(event==J::parse_event_t::object_end)keys.pop_back();
+        return true;
+    });
+}
+void MoodKeys(const J& j,std::initializer_list<std::string_view> required,
+    std::initializer_list<std::string_view> optional={}){
+    Need(j.is_object(),"Reviewed Fidelity object required.");
+    for(const auto key:required)Need(j.contains(std::string(key)),"Missing reviewed Fidelity field.");
+    for(auto it=j.begin();it!=j.end();++it)
+        Need(std::ranges::find(required,std::string_view(it.key()))!=required.end()||std::ranges::find(optional,std::string_view(it.key()))!=optional.end(),
+            "Unknown reviewed Fidelity field.");
+}
+std::string ReadMoodDocument(const fs::path& file,std::string_view pin){
+    Need(Digest(pin),"Explicit lowercase SHA256 required for reviewed Fidelity.");
+    const auto size=fs::file_size(file);
+    Need(size>0&&size<=mood_document_limit,"Reviewed Fidelity document exceeds bounded read budget.");
+    std::ifstream in(file,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
+    Need(bool(in.read(bytes.data(),static_cast<std::streamsize>(size)))&&in.peek()==std::char_traits<char>::eof()&&!in.bad()&&
+        fs::file_size(file)==size&&Hash(bytes)==pin,"Reviewed Fidelity document digest or size mismatch.");
+    return bytes;
+}
+bool MoodId(std::string_view id){
+    return !id.empty()&&id.size()<=32&&id!="base"&&std::ranges::all_of(id,[](char c){
+        return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-';
+    });
+}
+void MoodVector(const J& vec){
+    Need(vec.is_array()&&vec.size()==3&&std::ranges::all_of(vec,[](const auto& v){return v.is_number();}),
+        "Reviewed Fidelity vectors require exactly three numeric values.");
+}
+void MoodLabel(const J& field){
+    const auto label=field.get<std::string>();
+    Need(!label.empty()&&label.size()<=100&&std::ranges::none_of(label,[](unsigned char c){return c<32||c==127;}),
+        "Reviewed Fidelity label must be nonempty bounded text.");
+}
+const std::set<std::string> paired_mood_ids{"sunny-afternoon","sunset-backlight","oppressive-overcast","extreme-dramatic"};
+void MoodRampShape(const J& j){
+    MoodKeys(j,{"schemaVersion","id","version","track","style","defaultRamp","materialOverrides"});
+    Need(j.at("schemaVersion").is_number_integer()&&j.at("schemaVersion")==1,"Only exact existing integer ramp schemaVersion 1 is reviewable.");
+    const auto ramp=[](const J& r){
+        MoodKeys(r,{"colors","thresholds","softness","antialias"});
+        Need(r.at("colors").is_array(),"Reviewed ramp colors must be an array.");
+        for(const auto& c:r.at("colors")){
+            MoodKeys(c,{"r","g","b"});
+            Need(c.at("r").is_number()&&c.at("g").is_number()&&c.at("b").is_number(),"Reviewed ramp colors require numbers.");
+        }
+        for(const auto* key:{"thresholds","softness"})
+            Need(r.at(key).is_array()&&std::ranges::all_of(r.at(key),[](const auto& v){return v.is_number();}),"Reviewed ramp stops require numbers.");
+    };
+    ramp(j.at("defaultRamp"));
+    Need(j.at("materialOverrides").is_array(),"Reviewed ramp overrides must be an array.");
+    for(const auto& m:j.at("materialOverrides")){MoodKeys(m,{"semantic","region","ramp"});ramp(m.at("ramp"));}
+}
+struct ReviewedMoodDocuments{
+    PairedMoodRevision revision;
+    Stamp preset,ramp;
+};
+ReviewedMoodDocuments ReadMoodDocuments(const fs::path& root,const fs::path& relative,std::string_view pin){
+    const auto path=Local(root,relative);
+    const auto bytes=ReadMoodDocument(path,pin);const auto j=StrictMoodJson(bytes);
+    MoodKeys(j,{"version","id","label","ramp","ramp_sha256","key_light","features","actor_moods","scene_moods"},
+        {"face_key","actor_key_light","actor_key_space","actor_shadow_tint_linear","actor_exposure_linear",
+         "viewport_samples","runtime_supersample","scene_shadows","actor_outline"});
+    Need(j.at("version").is_number_integer()&&j.at("version")==1,"Only exact existing Fidelity v1 is reviewable.");
+    const auto id=j.at("id").get<std::string>();Need(MoodId(id),"New Fidelity requires a stable lowercase ID.");
+    MoodLabel(j.at("label"));MoodVector(j.at("key_light"));
+    for(const auto* key:{"actor_key_light","actor_shadow_tint_linear","actor_exposure_linear"})
+        if(j.contains(key))MoodVector(j.at(key));
+    MoodKeys(j.at("features"),{"outline","eye","hair","face"});
+    if(j.contains("actor_outline")){
+        const auto& o=j.at("actor_outline");MoodKeys(o,{"shadow_pixels","lit_pixels","linear_ink"});
+        Need(o.at("shadow_pixels").is_number()&&o.at("lit_pixels").is_number(),"Reviewed outline widths require numbers.");
+        MoodVector(o.at("linear_ink"));
+    }
+    const auto& actors=j.at("actor_moods");const auto& scenes=j.at("scene_moods");
+    Need(actors.is_array()&&actors.size()==4&&scenes.is_object()&&scenes.size()==4,
+        "Exactly four complete paired actor and scene moods are required.");
+    std::set<std::string> actor_ids,scene_ids;
+    for(const auto& a:actors){
+        MoodKeys(a,{"id","label","key","key_space","shadow_tint_linear"},{"face_key","exposure_linear"});
+        MoodLabel(a.at("label"));MoodVector(a.at("key"));MoodVector(a.at("shadow_tint_linear"));
+        if(a.contains("exposure_linear"))MoodVector(a.at("exposure_linear"));
+        Need(actor_ids.insert(a.at("id").get<std::string>()).second,"Duplicate paired actor mood.");
+    }
+    for(const auto& [id,s]:scenes.items()){
+        scene_ids.insert(id);
+        MoodKeys(s,{"key","environment_tint_linear","sky_tint_linear","shadows"});
+    }
+    Need(actor_ids==paired_mood_ids&&scene_ids==paired_mood_ids,"Four specific matching actor and scene mood IDs are required.");
+    const auto ramp_ref=fs::u8path(j.at("ramp").get<std::string>());
+    Need(!ramp_ref.empty()&&!ramp_ref.has_root_path()&&
+        std::ranges::all_of(ramp_ref,[](const auto& p){return p!="."&&p!=".."&&!p.empty();}),
+        "Reviewed ramp path must be relative without traversal.");
+    const auto ramp=Local(root,path.parent_path()==root?ramp_ref:path.parent_path().lexically_relative(root)/ramp_ref);
+    Need(path!=ramp,"Reviewed preset and ramp must be separate documents.");
+    const auto ramp_pin=j.at("ramp_sha256").get<std::string>();
+    const auto ramp_bytes=ReadMoodDocument(ramp,ramp_pin);MoodRampShape(StrictMoodJson(ramp_bytes));
+    return {{path.lexically_relative(root),ramp.lexically_relative(root),std::string(pin),ramp_pin,id,{},{}},
+        {Hash(bytes),bytes.size()},{Hash(ramp_bytes),ramp_bytes.size()}};
+}
+std::string MoodDescriptor(const NativeProjectSource& source,const NativeProject& old,const ReviewedMoodDocuments& docs){
+    auto doc=StrictMoodJson(source.project_bytes);
+    auto& fidelity=doc.at("fidelity");MoodKeys(fidelity,{"default","presets"});
+    auto& presets=fidelity.at("presets");
+    Need(presets.is_array()&&presets.size()==old.fidelity_profiles.size()&&presets.size()<16,
+         "Expected existing Fidelity roster with room for a new unique preset.");
+    for(const auto& ref:presets){
+        MoodKeys(ref,{"path","sha256"});
+        Need(ref.at("path").get<std::string>()!=Text(docs.revision.preset),"Reviewed preset is already linked.");
+    }
+    Need(std::ranges::find(old.fidelity_profiles,docs.revision.id,&NativeFidelityProfile::id)==old.fidelity_profiles.end(),
+        "Reviewed Fidelity ID is already installed; use a new unique ID.");
+    presets.push_back({{"path",Text(docs.revision.preset)},{"sha256",docs.revision.preset_sha256}});
+    fidelity.at("default")=docs.revision.id;
+    return doc.dump(2)+'\n';
+}
+void ExactMoodClosure(std::map<std::string,Stamp> prior,const Closure& candidate,const std::string& project_name,
+    const ReviewedMoodDocuments& docs){
+    Need(prior.erase(project_name)==1,"Original Project dependency was not captured.");
+    const auto preset=Text(docs.revision.preset),ramp=Text(docs.revision.ramp);
+    Need(prior.emplace(preset,docs.preset).second,"Reviewed preset already consumed by the Project.");
+    auto [it,added]=prior.emplace(ramp,docs.ramp);
+    Need(added||it->second==docs.ramp,"Reviewed shared ramp differs from saved source.");
+    Need(prior==candidate.files,"Unexpected consumed dependency change in reviewed Fidelity.");
+}
+void ExactMoodDecode(const NativeProject& old,const NativeProject& next,const ReviewedMoodDocuments& docs){
+    // Exact source/Recipe and complete consumed bytes independently protect
+    // every non-Fidelity binding. Check selected and prior decoded identities.
+    Need(next.recipe_sha256==old.recipe_sha256&&next.scene_runtime_sha256==old.scene_runtime_sha256&&
+        next.geometry.positions==old.geometry.positions&&next.geometry.triangles==old.geometry.triangles&&
+        next.geometry.color_ranges==old.geometry.color_ranges&&
+        std::ranges::equal(next.geometry.CollisionPositions(),old.geometry.CollisionPositions())&&
+        std::ranges::equal(next.geometry.CollisionTriangles(),old.geometry.CollisionTriangles())&&
+        std::ranges::equal(next.geometry.CollisionPartitions(),old.geometry.CollisionPartitions())&&
+        next.fidelity_profiles.size()==old.fidelity_profiles.size()+1&&
+        next.active_fidelity==std::optional<std::size_t>(old.fidelity_profiles.size()),
+        "Reviewed Fidelity must retain exact composed scene and select only the appended preset.");
+    for(std::size_t i=0;i<old.fidelity_profiles.size();++i){
+        const auto& a=old.fidelity_profiles[i];const auto& b=next.fidelity_profiles[i];
+        Need(a.id==b.id&&a.signed_preset_sha256==b.signed_preset_sha256&&a.signed_ramp_sha256==b.signed_ramp_sha256,
+             "An existing Fidelity profile changed.");
+    }
+    const auto* p=next.SelectedFidelity();
+    Need(p&&p->id==docs.revision.id&&p->signed_preset_sha256==docs.revision.preset_sha256&&
+        p->signed_ramp_sha256==docs.revision.ramp_sha256&&p->actor_moods.size()==4&&p->scene_moods.size()==4,
+        "Actual decoder did not select the exact complete paired Fidelity.");
+    std::set<std::string> actor,scene;
+    for(const auto& m:p->actor_moods)actor.insert(m.id);
+    for(const auto& m:p->scene_moods)scene.insert(m.id);
+    Need(actor==paired_mood_ids&&scene==paired_mood_ids,"Actual decoded paired channel IDs differ.");
 }
 void RequireUncatalogued(const NativeProject& p,const J& doc){
     Need(p.character&&!p.empty_scene&&p.character_identity_sha256.empty()&&
@@ -908,6 +1071,67 @@ std::optional<NativeEditSession> NativeEditSession::ReplaceReviewedEnvironment(
             try{prior.Check();candidate.Check();return true;}
             catch(const std::exception& e){diagnostic=e.what();return false;}
         },&prepared,&reviewed);
+        if(next)next->selected_=selected_;
+        return next;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
+std::optional<NativeEditSession::PairedMoodFidelityRevision> NativeEditSession::ReviewPairedMoodFidelity(
+    const fs::path& preset,std::string_view sha256,std::string& error) const
+{
+    try{
+        RequireEnvironmentRevisionReady(); // same saved, clean, local, uncatalogued transaction scope
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        auto docs=ReadMoodDocuments(root,preset,sha256);
+        docs.revision.project=source_->project_path;
+        J pins=J::object();
+        for(const auto& [name,stamp]:*opened_revision_seal_)pins[name]={stamp.first,stamp.second};
+        docs.revision.source_closure_sha256=Hash(pins.dump());
+        const auto proposed=MoodDescriptor(*source_,project_,docs);
+        const auto text=source_->project_path.u8string();Closure candidate(root,true);
+        NativeProjectSource proposed_source;
+        auto decoded=ValidateNativeProjectDescriptor(reinterpret_cast<const char*>(text.c_str()),proposed,error,proposed_source,&candidate);
+        if(!decoded)return std::nullopt;
+        Need(proposed_source.recipe_bytes==source_->recipe_bytes,"Reviewed Fidelity changed the Recipe.");
+        ExactMoodDecode(project_,*decoded,docs);
+        std::map<std::string,Stamp> prior;
+        for(const auto& [k,v]:*opened_revision_seal_)prior.emplace(k,Stamp{v.first,v.second});
+        ExactMoodClosure(std::move(prior),candidate,Text(source_->project_path.lexically_relative(root)),docs);
+        candidate.Check();VerifySavedStaticReviewSeal();
+        error.clear();return docs.revision;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<NativeEditSession> NativeEditSession::InstallReviewedPairedMoodFidelity(
+    const PairedMoodFidelityRevision& reviewed,std::string& error,const DescriptorPreflight& prepare)const
+{
+    try{
+        auto current=ReviewPairedMoodFidelity(reviewed.preset,reviewed.preset_sha256,error);
+        if(!current)return std::nullopt;
+        Need(*current==reviewed,"Reviewed Fidelity token is stale or belongs to another Project.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto docs=ReadMoodDocuments(root,reviewed.preset,reviewed.preset_sha256);
+        Need(docs.revision.ramp==reviewed.ramp&&docs.revision.ramp_sha256==reviewed.ramp_sha256&&
+            docs.revision.id==reviewed.id,"Reviewed Fidelity changed after review.");
+        const auto proposed=MoodDescriptor(*source_,project_,docs);
+        const auto text=source_->project_path.u8string();const auto project_name=Text(source_->project_path.lexically_relative(root));
+        Closure prior(root,true),candidate(root,true);OpenedRevisionSeal observed,prepared;
+        auto existing=LoadNativeProjectWithFileAccess(reinterpret_cast<const char*>(text.c_str()),error,prior);
+        if(!existing)return std::nullopt;
+        for(const auto& [k,v]:prior.files)observed.emplace(k,std::pair{v.sha,v.bytes});
+        Need(observed==*opened_revision_seal_,"Saved source closure changed before installing Fidelity.");
+        auto next=PublishVerifiedDescriptor(proposed,error,[&](const NativeProject& decoded,std::string& diagnostic){
+            try{
+                ExactMoodDecode(*existing,decoded,docs);
+                ExactMoodClosure(prior.files,candidate,project_name,docs);
+                if(prepare&&!prepare(decoded,diagnostic))return false;
+                for(const auto& [k,v]:candidate.files)prepared.emplace(k,std::pair{v.sha,v.bytes});
+                prepared.emplace(project_name,std::pair{Hash(proposed),static_cast<std::uintmax_t>(proposed.size())});
+                return true;
+            }catch(const std::exception& e){diagnostic=e.what();return false;}
+        },&candidate,[&](std::string& diagnostic){
+            try{prior.Check();candidate.Check();return true;}
+            catch(const std::exception& e){diagnostic=e.what();return false;}
+        },&prepared);
         if(next)next->selected_=selected_;
         return next;
     }catch(const std::exception& e){error=e.what();return std::nullopt;}

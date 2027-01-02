@@ -308,6 +308,11 @@ if(FATE_NATIVE_BUILD_GENERIC_CREATOR_INSPECTION)
                     "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>
                     --scale-ui $<TARGET_FILE:fate_native_generic_creator_inspection_ui_test>)
             set_tests_properties(fate_native_vulkan_generic_scale_editor_ui PROPERTIES TIMEOUT 300 LABELS graphics RUN_SERIAL TRUE)
+            add_test(NAME fate_native_vulkan_generic_scale_review_ui
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_project_v2_generic_creator_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_project_v2_audit_test>
+                    --scale-review-ui $<TARGET_FILE:fate_native_generic_creator_inspection_ui_test>)
+            set_tests_properties(fate_native_vulkan_generic_scale_review_ui PROPERTIES TIMEOUT 300 LABELS graphics RUN_SERIAL TRUE)
         endif()
     endif()
 endif()

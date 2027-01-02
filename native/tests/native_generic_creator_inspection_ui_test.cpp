@@ -21,6 +21,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include "native_generic_display_scale_draft.h"
 #endif
 
 namespace {
@@ -69,7 +70,7 @@ void WriteAcceptedCapture(const std::filesystem::path& output,const std::vector<
     }
     info.close();Need(bool(info),"capture metadata write failed");
 }
-bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* relocated,const char* foreign,const char* foreign_sha,std::vector<AcceptedCapture>* capture,bool scale_panel=false)
+bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* relocated,const char* foreign,const char* foreign_sha,std::vector<AcceptedCapture>* capture,bool scale_panel=false,bool scale_review=false)
 {
     std::string error;auto edit=NativeEditSession::Open(ordinary,error);Need(bool(edit),error);
     auto reference=OpenReviewedGenericCreatorV2(reviewed,sha,error);Need(bool(reference),error);
@@ -112,7 +113,8 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
             Need(scene_images==1&&panel_present,"exactly one active generic inspection scene texture");
         }
         bgfx::setViewFrameBuffer(4,composite.Framebuffer());
-        const bool result=gui.Submit(*ImGui::GetDrawData(),4,1440,900);bgfx::frame();return result;
+        const bool result=gui.Submit(*ImGui::GetDrawData(),4,1440,900);const auto completed=bgfx::frame();
+        if(result&&scale_review)workspace.ProcessEnvironmentRevisionAfterFrame(completed);return result;
     };
     const auto mouse=[&](SDL_EventType t,ImVec2 p,Uint8 button=SDL_BUTTON_LEFT){
         SDL_Event e{};e.type=t;
@@ -174,11 +176,12 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
             Need(uv&&(*uv)[0]>0&&(*uv)[0]<1&&(*uv)[1]>0&&(*uv)[1]<1,"actual matrix fit clipped a skin vertex");
         }
     };
-    const auto read=[&](bool verify_composite=false,bool retain=false){
-        const auto& s=state();const auto w=s.Target().Width(),h=s.Target().Height();
+    const auto read=[&](bool verify_composite=false,bool retain=false,const SceneViewportTarget* override_target=nullptr){
+        const auto& s=state();const auto& stage_target=override_target?*override_target:s.Target();
+        const auto w=stage_target.Width(),h=stage_target.Height();
         auto tex=bgfx::createTexture2D(w,h,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_READ_BACK|BGFX_TEXTURE_BLIT_DST);
         Need(bgfx::isValid(tex),"actual stage readback allocation");
-        bgfx::blit(5,{.handle=tex},{.handle=s.Target().Color()});bgfx::frame();
+        bgfx::blit(5,{.handle=tex},{.handle=stage_target.Color()});bgfx::frame();
         Pixels out(std::size_t(w)*h);const auto ready=bgfx::read({.handle=tex},out.data());
         if(ready!=UINT32_MAX){unsigned n=0;while(bgfx::frame()<ready&&++n<32){}Need(n<32,"bounded readback completion");}
         bgfx::destroy(tex);Need(ready!=UINT32_MAX,"actual stage readback");
@@ -372,6 +375,92 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
              button("Validate all five keys")&&says("Changed keys: 1")&&exact_stage(),"Actual independent XYZ key and CPU validation.");
         Need(button("Local Undo")&&says("Changed keys: 0")&&exact_stage()&&button("Local Redo")&&
              says("Changed keys: 1")&&exact_stage(),"Actual nonempty local Undo/Redo; unscaled stage exact.");
+        if(scale_review){
+            // Independent CPU oracle using the actual source owner and exact
+            // authored local XYZ values, not a workspace preview getter.
+            auto local=NativeGenericDisplayScaleDraft::OpenSource(project,sha,error);Need(bool(local),error);
+            NativeGenericDisplayScaleDraft::Scales scales;scales.fill({1.F,1.F,1.F});scales[2]={1.1F,.9F,1.05F};
+            const auto evaluation=local->Evaluate("wing-a",scales,error);Need(bool(evaluation),error);
+            Need(evaluation->affected_vertices==9&&evaluation->unaffected_vertices==45&&evaluation->changed_frames==1,
+                "Exact existing independent generic branch ownership.");
+            const auto actual_pair=[&](int k,bool visible){
+                const auto old_handle=state().UnscaledTarget().Color().idx;
+                const auto old_pose=state().UnscaledRenderer()->SnapshotCharacterPublishedPose();
+                const auto old_pixels=read();
+                Need(click_item(stage(),"Review validated branch deformation")&&draw()&&state().ScaleReviewActive()&&
+                    !state().ShowingScaledReview(),"Actual completed independent A/B review.");
+                const auto check=[&](const NativeReviewedGenericFrame& f,bool scaled){
+                    const auto& s=state();const auto pose=s.Renderer()->SnapshotCharacterPublishedPose();
+                    Need(s.ShowingScaledReview()==scaled&&s.SelectedKey()==k&&pose&&*pose==f.pose&&
+                        std::ranges::equal(s.ScaleReviewPublishedSkin(),f.skin.front().positions)&&
+                        s.UnscaledTarget().Color().idx==old_handle&&s.UnscaledRenderer()->SnapshotCharacterPublishedPose()==old_pose&&
+                        diff(old_pixels,read(false,false,&s.UnscaledTarget()))==0&&unchanged(),
+                        "Exact actual renderer pose and all 54 base-stream points; original accepted owner/pixels retained.");
+                };
+                check(reference->Keys()[k],false);
+                const auto aw=state().Target().Width(),ah=state().Target().Height();
+                const auto a_handle=state().Target().Color().idx;const auto cam_a=state().Renderer()->CurrentCamera();
+                const auto a_pixels=read();
+                Need(click_item(stage(),"B: validated scaled")&&draw(),"Actual explicit B selection.");
+                check(evaluation->frames[k],true);
+                const auto& camera=state().Renderer()->CurrentCamera();
+                Need(state().Target().Color().idx!=a_handle&&state().Target().Width()==aw&&state().Target().Height()==ah&&
+                    camera.eye==cam_a.eye&&camera.target==cam_a.target&&camera.follow==cam_a.follow&&!camera.stereo&&!cam_a.stereo,
+                    "Actual independent matched A/B native camera and raster.");
+                const auto delta=diff(a_pixels,read());
+                Need(visible?delta>=16:delta==0,"Actual nontrivial scale pixels or exact neutral endpoint.");
+                std::cout<<"GenericScaleReviewPixels,"<<k<<','<<delta<<'\n';
+                Need(click_item(stage(),"A: reviewed unscaled")&&draw(),"Actual explicit A return.");
+                check(reference->Keys()[k],false);
+                Need(state().Target().Color().idx==a_handle&&diff(a_pixels,read())==0,"Actual exact retained A pixels.");
+                Need(click_item(stage(),"Close scale review")&&draw()&&draw()&&!state().ScaleReviewActive()&&
+                    state().UnscaledTarget().Color().idx==old_handle&&diff(old_pixels,read())==0&&unchanged(),
+                    "Actual close retains exact old unscaled viewport and source.");
+            };
+            actual_pair(2,true);
+            Need(click_item(stage(),"Key 1")&&draw(),"Actual reviewed neutral endpoint selection.");selected(0);
+            actual_pair(0,false);
+            Need(click_item(stage(),"Key 3")&&draw()&&exact_stage(),"Return to original unscaled midpoint.");
+            // Invalid pending inputs cannot render or silently reuse the last
+            // valid evaluation; no file written.
+            Need(component(2,0,"1.9")&&button("Validate all five keys")&&says("Last valid CPU keys (not current input)")&&
+                !state().CanReviewScale()&&!state().ScaleReviewActive()&&exact_stage(),"Actual stale unvalidated local input refusal.");
+            Need(button("Discard unvalidated inputs")&&state().CanReviewScale()&&exact_stage(),"Explicit discard restores current validated draft.");
+            // Real resource exhaustion, not an injected renderer failure.
+            std::vector<bgfx::TextureHandle> occupied;
+            const auto cap=bgfx::getCaps()->limits.maxTextures;Need(cap>0&&cap<=8192,"Bounded actual resource capacity.");
+            struct Release{std::vector<bgfx::TextureHandle>& h;~Release(){for(auto t:h)bgfx::destroy(t);}} release{occupied};
+            for(unsigned i=0;i<cap;++i){auto tex=bgfx::createTexture2D(1,1,false,1,bgfx::TextureFormat::RGBA8);
+                if(!bgfx::isValid(tex))break;occupied.push_back(tex);}
+            Need(!occupied.empty()&&occupied.size()<cap,"Actual texture handle exhaustion.");
+            Need(click_item(stage(),"Review validated branch deformation")&&draw(true)&&!state().ScaleReviewActive()&&
+                (logged.find("candidate renderer refused")!=std::string::npos||
+                    logged.find("candidate native viewport submission refused")!=std::string::npos||
+                    logged.find("candidate native readback allocation refused")!=std::string::npos)&&unchanged(),
+                "Actual resource refusal preserves previous unscaled owner.");
+            for(auto tex:occupied)bgfx::destroy(tex);occupied.clear();for(unsigned i=0;i<4;++i)bgfx::frame();
+            Need(exact_stage()&&!fs::exists(output)&&!fs::exists(stale_output),"Actual drain retains old pixels and no saved layer.");
+            // Outer close while a fresh A/B pair is active and the local
+            // unsigned draft is dirty: keep editing first, then explicitly
+            // discard and defer retirement at the completed host boundary.
+            Need(click_item(stage(),"Review validated branch deformation")&&draw()&&state().ScaleReviewActive(),
+                "Actual active scale review before dirty outer Close.");
+            const auto active_handle=state().Target().Color().idx;const auto active_pixels=read();
+            Need(click_item(top(),"Close inspection")&&draw(),"Actual dirty active scale review close confirmation.");
+            auto* keep=ImGui::FindWindowByName("Discard unsaved scale layer and close inspection");
+            Need(keep&&hit(keep,keep->GetID("Keep editing scale layer"))&&draw()&&state().ScaleReviewActive()&&
+                state().Target().Color().idx==active_handle&&diff(active_pixels,read())==0&&unchanged(),
+                "Actual Keep Editing retains the active borrowed-source pair.");
+            Need(click_item(top(),"Close inspection")&&draw(),"Actual explicit outer close again while review active.");
+            auto* discard=ImGui::FindWindowByName("Discard unsaved scale layer and close inspection");
+            Need(discard&&hit(discard,discard->GetID("Discard and close inspection"))&&draw()&&draw()&&
+                (!workspace.GenericCreatorInspection()||!workspace.GenericCreatorInspection()->Active())&&
+                workspace.CanPlay()==was_playable&&workspace.ObservationCamera().eye==camera.eye&&
+                workspace.ObservationCamera().target==camera.target&&unchanged(),
+                "Actual discard local unsigned inputs and return to unchanged ordinary project.");
+            bgfx::resetView(4);std::cout<<"ACTUAL_GENERIC_SCALE_REVIEW_UI no Save As, exact independently validated branch pose/skin and fixed matched A/B pixels.\\n";
+            return true;
+        }
         Need(!workspace.MayClose(),"Dirty local scale must refuse direct host close.");
         workspace.RequestClose();Need(draw()&&draw(),"Actual host close request routed to dirty scale modal.");
         auto* close_modal=ImGui::FindWindowByName("Discard unsaved scale layer and close inspection");
@@ -516,11 +605,12 @@ int main(int argc,char** argv)
     std::vector<AcceptedCapture> capture;
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
     if(!bgfx::init(init))return 2;bool ok=false;
-    const bool scale_panel=argc==8&&std::string_view(argv[7])=="--scale-panel";
+    const bool scale_review=argc==8&&std::string_view(argv[7])=="--scale-review-panel";
+    const bool scale_panel=scale_review||(argc==8&&std::string_view(argv[7])=="--scale-panel");
 #ifndef FATE_TEST_GENERIC_SCALE_PANEL
     if(scale_panel){bgfx::shutdown();return 1;}
 #endif
-    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],argv[4],argv[5],argv[6],argc==8&&!scale_panel?&capture:nullptr,scale_panel);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
+    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],argv[4],argv[5],argv[6],argc==8&&!scale_panel?&capture:nullptr,scale_panel,scale_review);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();
     if(ok&&argc==8&&!scale_panel){
         try{

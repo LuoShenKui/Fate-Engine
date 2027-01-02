@@ -15,7 +15,7 @@ from native_project_v2_precision_fixture import sha, dump, inventory, call
 from native_project_v2_control_bake_fixture import verify_source, native_compare, GLB_SHA, NEUTRAL_PLAN, CLIPS
 
 
-def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,scale_controller_exe=None,scale_ui=False):
+def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,scale_controller_exe=None,scale_ui=False,scale_review_ui=False):
     if capture_dir is not None:
         from native_generic_creator_capture import validate_destination
         validate_destination(capture_dir,repo)
@@ -28,10 +28,10 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,
     # The scale-layer stale test retains its disposable local fixture even
     # on an abnormal subprocess outcome; no automatic cleanup of live inputs.
     scope=(nullcontext(tempfile.mkdtemp(prefix='fate-v2-generic-semantic-'))
-           if scale_exe is not None else tempfile.TemporaryDirectory(prefix='fate-v2-generic-semantic-'))
+           if scale_exe is not None or scale_review_ui else tempfile.TemporaryDirectory(prefix='fate-v2-generic-semantic-'))
     with scope as tmp:
         base=Path(tmp).resolve()
-        if scale_exe is not None:print(f"Owned scale fixture retained for explicit cleanup: {base}",flush=True)
+        if scale_exe is not None or scale_review_ui:print(f"Owned scale fixture retained for explicit cleanup: {base}",flush=True)
         root=base/'source';root.mkdir()
         (root/'semantics').mkdir()
         shutil.copyfile(asset,root/'character.glb');shutil.copyfile(source,root/'motion.json')
@@ -134,12 +134,22 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,
             command=[str(ui_exe),str(ordinary),str(project),reviewed,str(relocated/'project.json'),str(fd),sha(fd)]
             staged_capture=base/'accepted-capture'
             if capture_dir is not None:command.append(str(staged_capture))
-            if scale_ui:
+            if scale_ui or scale_review_ui:
                 sentinel=base/'scale-ui-disposable.txt'
                 with sentinel.open('x') as owned:owned.write('Fate generic scale UI disposable fixture v1')
                 scale_wrapper_stamp=w.stat().st_mtime_ns
-                command.append('--scale-panel')
-            ui_run=subprocess.run(command,capture_output=True,timeout=120)
+                command.append('--scale-review-panel' if scale_review_ui else '--scale-panel')
+            try:
+                ui_run=subprocess.run(command,capture_output=True,timeout=120)
+            except subprocess.TimeoutExpired as exc:
+                if scale_review_ui:
+                    (base/'scale-review.stdout').write_bytes(exc.stdout or b'')
+                    (base/'scale-review.stderr').write_bytes(exc.stderr or b'')
+                raise
+            if scale_review_ui:
+                (base/'scale-review.stdout').write_bytes(ui_run.stdout)
+                (base/'scale-review.stderr').write_bytes(ui_run.stderr)
+                (base/'scale-review.exit').write_text(str(ui_run.returncode)+'\n')
             # Preserve actual native UI stdout bytes before later legacy
             # probes. Do not hash a later subprocess (or normalized text).
             ui_stdout=ui_run.stdout
@@ -147,6 +157,19 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,
             print(ui_stdout.decode('utf-8'))
             assert ui_run.returncode==0,(ui_run.returncode,ui_stdout,ui_run.stderr)
             assert inventory(root)==inventory(relocated)==baseline and inventory(ordinary_root)==ordinary_before
+            if scale_review_ui:
+                assert b'ACTUAL_GENERIC_SCALE_REVIEW_UI' in ui_stdout
+                pixels=[line.split(',') for line in ui_stdout.decode('utf-8').splitlines() if line.startswith('GenericScaleReviewPixels,')]
+                assert len(pixels)==2 and [int(row[1]) for row in pixels]==[2,0] and int(pixels[0][2])>=16 and int(pixels[1][2])==0
+                assert not (base/'scale-ui.fate-display-scale.json').exists() and not (base/'stale-ui.fate-display-scale.json').exists()
+                assert w.stat().st_mtime_ns==scale_wrapper_stamp and sentinel.read_text()=='Fate generic scale UI disposable fixture v1'
+                proof={'actual_generic_branch_scale_ab':True,'branch':'wing-a','native_key_indices':[2,0],
+                       'changed_rgba_pixels':[int(row[2]) for row in pixels],'protected_vertices':45,
+                       'source_and_ordinary_unchanged':True,'no_save_as':True,'production_admitted':False,'art_accepted':False,
+                       'reviewed_project_sha256':reviewed,'raw_stdout_sha256':sha(base/'scale-review.stdout'),
+                       'raw_stderr_sha256':sha(base/'scale-review.stderr'),'raw_exit_sha256':sha(base/'scale-review.exit')}
+                dump(base/'scale-review-receipt.json',proof);print(json.dumps(proof,sort_keys=True))
+                return
             if scale_ui:
                 output=base/'scale-ui.fate-display-scale.json'
                 rows=[line.split() for line in ui_stdout.decode('utf-8').splitlines() if line.startswith('SCALE_UI_UNSIGNED ')]
@@ -288,10 +311,10 @@ def main(repo,exe,owner_check=False,ui_exe=None,capture_dir=None,scale_exe=None,
 
 if __name__=='__main__':
     args=sys.argv[3:]
-    assert args in ([],['--owner']) or (len(args)==2 and args[0] in ('--scale-layer','--scale-editor-controller')) or (len(args)==2 and args[0]=='--scale-ui') or (len(args) in (2,4) and args[0]=='--ui' and (len(args)==2 or args[2]=='--capture'))
+    assert args in ([],['--owner']) or (len(args)==2 and args[0] in ('--scale-layer','--scale-editor-controller')) or (len(args)==2 and args[0] in ('--scale-ui','--scale-review-ui')) or (len(args) in (2,4) and args[0]=='--ui' and (len(args)==2 or args[2]=='--capture'))
     main(*(Path(p).resolve() for p in sys.argv[1:3]),owner_check=args==['--owner'],
-        ui_exe=Path(args[1]).resolve() if len(args)>=2 and args[0] in ('--ui','--scale-ui') else None,
+        ui_exe=Path(args[1]).resolve() if len(args)>=2 and args[0] in ('--ui','--scale-ui','--scale-review-ui') else None,
         capture_dir=Path(args[3]) if len(args)==4 else None,
         scale_exe=Path(args[1]).resolve() if len(args)==2 and args[0]=='--scale-layer' else None,
         scale_controller_exe=Path(args[1]).resolve() if len(args)==2 and args[0]=='--scale-editor-controller' else None,
-        scale_ui=len(args)==2 and args[0]=='--scale-ui')
+        scale_ui=len(args)==2 and args[0]=='--scale-ui',scale_review_ui=len(args)==2 and args[0]=='--scale-review-ui')

@@ -50,6 +50,21 @@ public:
         const EnvironmentRevision& expected_current,const EnvironmentRevision& reviewed,
         std::string& error,const DescriptorPreflight& prepare={}) const;
 
+    // Existing local pinned paired v1 Fidelity only. Read-only review, then
+    // explicit append + make active/default in a verified descriptor CAS.
+    // No file import, signing, rendering/admission, or other asset/Recipe edit.
+    struct PairedMoodFidelityRevision {
+        std::filesystem::path preset,ramp;
+        std::string preset_sha256,ramp_sha256,id;
+        std::filesystem::path project;
+        std::string source_closure_sha256;
+        bool operator==(const PairedMoodFidelityRevision&) const = default;
+    };
+    std::optional<PairedMoodFidelityRevision> ReviewPairedMoodFidelity(
+        const std::filesystem::path& preset,std::string_view sha256,std::string& error) const;
+    std::optional<NativeEditSession> InstallReviewedPairedMoodFidelity(
+        const PairedMoodFidelityRevision& reviewed,std::string& error,const DescriptorPreflight& prepare={}) const;
+
     // Explicit technical reviewed original CharacterAsset revision. Neither
     // authoring approval nor new signing is inferred from a manifest.
     struct PrimaryCharacterRevision {

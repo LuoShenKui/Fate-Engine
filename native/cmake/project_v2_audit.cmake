@@ -37,6 +37,19 @@ if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
     add_executable(fate_native_generic_display_scale_draft_test tests/native_generic_display_scale_draft_test.cpp)
     target_include_directories(fate_native_generic_display_scale_draft_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
     target_link_libraries(fate_native_generic_display_scale_draft_test PRIVATE fate_native_generic_display_scale_draft fate_native_project picosha2)
+    # Separate explicit reviewed nonphysical continuous feature preview.
+    add_library(fate_native_generic_feature_composition STATIC src/native_generic_feature_composition.cpp)
+    target_include_directories(fate_native_generic_feature_composition PUBLIC src)
+    target_link_libraries(fate_native_generic_feature_composition PRIVATE fate_native_project fate_native_character_motion)
+    add_executable(fate_native_generic_feature_composition_test tests/native_generic_feature_composition_test.cpp)
+    target_include_directories(fate_native_generic_feature_composition_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+    target_link_libraries(fate_native_generic_feature_composition_test PRIVATE fate_native_generic_feature_composition)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME fate_native_generic_feature_composition COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_generic_feature_composition_fixture.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_generic_feature_composition_test>)
+        set_tests_properties(fate_native_generic_feature_composition PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+    endif()
     if(Python3_Interpreter_FOUND)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             add_test(NAME fate_native_generic_display_scale_draft

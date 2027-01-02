@@ -25,6 +25,9 @@ struct NativeCharacterMotion::Backend
     std::optional<ozz::animation::offline::RawAnimation> authored;
     std::vector<ozz::math::Transform> authored_locals;
     std::vector<CharacterMatrix> authored_candidate_world;
+    // Explicit independently clocked nonphysical feature sampling only.
+    std::vector<float> feature_durations;
+    std::vector<int> feature_by_joint;
     std::array<float,4> durations{}, clocks{};
     std::array<float,4> weights{1,0,0};
     CharacterMotionState state = CharacterMotionState::Idle;
@@ -290,6 +293,50 @@ bool NativeCharacterMotion::InitializeClips(const SkinnedCharacter& character, s
     return true;
 }
 
+bool NativeCharacterMotion::InitializeFeatureComposition(const SkinnedCharacter& character,
+    std::span<const CharacterMotionClip> clips)
+{
+    // The typed reviewed caller owns semantic confinement. Also validate
+    // disjoint actual track targets and original independent durations.
+    if(clips.empty()||clips.size()>3||character.bind_local.empty()||
+       character.bind_local.size()>ozz::animation::Skeleton::kMaxJoints)return false;
+    std::vector<int> feature_by_node(character.bind_local.size(),-1);
+    std::vector<float> durations;durations.reserve(clips.size());
+    CharacterMotionClip combined{};
+    for(std::size_t i=0;i<clips.size();++i)
+    {
+        const auto& clip=clips[i];
+        if(!std::isfinite(clip.duration_seconds)||clip.duration_seconds<=0.F||
+           clip.duration_seconds>120.F||clip.tracks.empty()||
+           clip.tracks.size()>feature_by_node.size())return false;
+        durations.push_back(clip.duration_seconds);
+        combined.duration_seconds=std::max(combined.duration_seconds,clip.duration_seconds);
+        for(const auto& track:clip.tracks)
+        {
+            if(track.node>=feature_by_node.size()||feature_by_node[track.node]>=0||
+               track.keys.empty()||track.keys.size()>240U)return false;
+            float prior=-1.F;
+            for(const auto& key:track.keys)
+            {
+                if(!std::isfinite(key.time_seconds)||key.time_seconds<0.F||
+                   key.time_seconds>clip.duration_seconds||key.time_seconds<=prior)return false;
+                prior=key.time_seconds;
+            }
+            feature_by_node[track.node]=static_cast<int>(i);
+            combined.tracks.push_back(track);
+        }
+    }
+    // One existing Ozz rig/raw animation. Original track time/key values
+    // are unchanged. Containing duration validates storage only.
+    if(!InitializeClips(character,std::span(&combined,1),nullptr,
+                        NativeClipSamplingMode::AuthoredPrecision))return false;
+    auto& b=*backend_;
+    b.feature_durations=std::move(durations);
+    b.feature_by_joint.reserve(b.joint_to_node.size());
+    for(auto node:b.joint_to_node)b.feature_by_joint.push_back(feature_by_node[node]);
+    return true;
+}
+
 namespace {
 // RawAnimation was completely validated at initialization. Its T/S tracks
 // contain exactly one bind value; rotations are finite normalized keys with
@@ -316,9 +363,38 @@ bool SampleAuthoredTrack(const ozz::animation::offline::RawAnimation::JointTrack
 }
 }
 
+bool NativeCharacterMotion::SampleFeatureComposition(std::span<const float> seconds)
+{
+    if(!backend_||!backend_->authored||backend_->feature_durations.empty()||
+       seconds.size()!=backend_->feature_durations.size()||
+       !std::ranges::all_of(seconds,[](float t){return std::isfinite(t)&&t>=0.F;}))return false;
+    auto& b=*backend_;
+    if(b.feature_by_joint.size()!=b.authored_locals.size())return false;
+    std::array<float,3> wrapped{};
+    for(std::size_t i=0;i<seconds.size();++i)wrapped[i]=std::fmod(seconds[i],b.feature_durations[i]);
+    for(std::size_t j=0;j<b.authored_locals.size();++j)
+    {
+        const int slot=b.feature_by_joint[j];
+        const float time=slot<0?0.F:wrapped[static_cast<std::size_t>(slot)];
+        if(!SampleAuthoredTrack(b.authored->tracks[j],time,b.authored_locals[j]))return false;
+    }
+    // All independently sampled locals feed exactly one existing Ozz model
+    // pass; no world matrix patches or default resets by subsequent layers.
+    if(!b.pose->SampleAuthoredLocals(b.authored_locals))return false;
+    const auto matrices=b.pose->ModelTransforms();
+    for(std::size_t j=0;j<matrices.size();++j)
+    {
+        auto& out=b.authored_candidate_world[b.joint_to_node[j]];
+        for(unsigned c=0;c<4;++c)ozz::math::StorePtrU(matrices[j].cols[c],out.data()+c*4);
+        if(!std::ranges::all_of(out,[](float x){return std::isfinite(x);}))return false;
+    }
+    b.world.swap(b.authored_candidate_world);
+    b.walk_pose.reset();b.air_pose.reset();return true;
+}
+
 bool NativeCharacterMotion::SampleLoop(float seconds)
 {
-    if (!backend_ || !std::isfinite(seconds) || seconds < 0) return false;
+    if (!backend_ || !backend_->feature_durations.empty() || !std::isfinite(seconds) || seconds < 0) return false;
     if(backend_->authored)
     {
         auto& b=*backend_;
