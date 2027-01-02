@@ -139,6 +139,32 @@ public:
     std::optional<std::filesystem::path> StagePlayerGlbMotion(const NativeGlbMotionSource& source,
         std::size_t clip_index, std::string& error) const;
 
+    // A staged scene clip is an in-process receipt from the existing same-rig
+    // importer, not a user-editable path/hash pair or an admission of arbitrary
+    // named JSON motion. Stage does not publish a Project descriptor.
+    class SceneMotionStage
+    {
+    public:
+        SceneMotionStage(const SceneMotionStage&)=default;
+        SceneMotionStage(SceneMotionStage&&)=default;
+        SceneMotionStage& operator=(const SceneMotionStage&)=default;
+        SceneMotionStage& operator=(SceneMotionStage&&)=default;
+        const std::filesystem::path& RelativePath() const { return relative_; }
+        const std::string& Sha256() const { return sha256_; }
+    private:
+        friend class NativeEditSession;
+        SceneMotionStage()=default;
+        std::filesystem::path relative_,project_path_;
+        std::string sha256_,project_sha_,recipe_sha_,rig_sha_;
+        std::map<std::string,std::pair<std::string,std::uintmax_t>> source_seal_;
+    };
+    std::optional<SceneMotionStage> StageSceneGlbMotion(const NativeGlbMotionSource& source,
+        std::size_t clip_index,std::string& error) const;
+    // Only the bound primary scene clip changes. Authored markers must be
+    // cleared separately before a replacement; old content stays on disk.
+    std::optional<NativeEditSession> ConfigureSceneClip(const SceneMotionStage& staged,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
     // Publish three cooked project-local motion clips together or leave the
     // saved descriptor unchanged. The source clips themselves are read-only.
     std::optional<NativeEditSession> ConfigurePlayerLocomotion(
@@ -620,6 +646,7 @@ private:
         const std::function<bool(std::string&)>& before_publish,OpenedRevisionSeal* prepared_seal=nullptr,
         const EnvironmentRevision* reviewed_environment=nullptr) const;
     void RequireEnvironmentRevisionReady() const;
+    void RequireSceneMotionRevisionReady() const;
 
     // Editor-only reviewed descriptor transaction: compare actual opened
     // and proposed consumed dependencies, permit only explicit added/removed

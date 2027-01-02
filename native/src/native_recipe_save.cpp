@@ -950,6 +950,124 @@ std::optional<fs::path> NativeEditSession::StagePlayerGlbMotion(const NativeGlbM
     }
 }
 
+void NativeEditSession::RequireSceneMotionRevisionReady() const
+{
+    if(!source_||project_.empty_scene||!project_.character||project_.character_binds_player||
+       project_.character_route_goal||project_.character_locomotion||!project_.additional_actors.empty()||
+       IsDirty()||project_.active_fidelity!=saved_fidelity_||actor_outline_preview_||
+       !presentation_mood_preview_.empty()||actor_light_preview_||scene_light_preview_||
+       actor_key_space_preview_||face_key_preview_||scene_shadow_preview_||scene_wind_preview_||
+       !undo_.empty()||!redo_.empty())
+        throw std::runtime_error("Open a saved ordinary Project with one stationary scene character, no unsaved edits, presentation preview or retained Undo/Redo history.");
+    if(!opened_revision_seal_)
+        throw std::runtime_error("Reopen a saved Project with a complete local consumed dependency seal before editing scene motion.");
+    const auto doc=nlohmann::ordered_json::parse(source_->project_bytes);
+    if(doc.at("version")!=1)
+        throw std::runtime_error("Scene motion authoring requires ordinary Project v1.");
+    VerifySavedStaticReviewSeal();
+}
+
+namespace {
+// The Stage receipt authorizes one canonical, content-addressed file only.
+// Keep the independently opened Project/Recipe/rig pins attached to it.
+std::string ReadStagedSceneMotionDigest(const fs::path& root,const fs::path& relative)
+{
+    constexpr std::string_view prefix="motion-",suffix=".motion.json";
+    const auto name=relative.generic_string();
+    if(relative.has_parent_path()||relative.has_root_path()||
+       name.size()!=prefix.size()+64+suffix.size()||!name.starts_with(prefix)||!name.ends_with(suffix))
+        throw std::runtime_error("Choose the canonical scene clip staged by the same-rig importer.");
+    const auto expected=name.substr(prefix.size(),64);
+    if(!std::ranges::all_of(expected,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');}))
+        throw std::runtime_error("Invalid staged scene motion digest.");
+    const auto file=RequirePortablePeerFile(root,root,relative,"Staged scene motion");
+    if(fs::hard_link_count(file)!=1)
+        throw std::runtime_error("Staged scene motion must not be a linked file.");
+    const auto bytes=ReadBoundedPeerJson(file,4U*1024U*1024U);
+    if(picosha2::hash256_hex_string(bytes.begin(),bytes.end())!=expected)
+        throw std::runtime_error("Staged scene motion bytes changed; stage the clip again.");
+    return expected;
+}
+}
+
+std::optional<NativeEditSession::SceneMotionStage> NativeEditSession::StageSceneGlbMotion(
+    const NativeGlbMotionSource& source,std::size_t clip_index,std::string& error) const
+{
+    try{
+        RequireSceneMotionRevisionReady();
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto relative=source.Stage(root,clip_index,*project_.character,error);
+        if(!relative)return std::nullopt;
+        SceneMotionStage staged;
+        staged.relative_=*relative;
+        staged.sha256_=ReadStagedSceneMotionDigest(root,*relative);
+        staged.project_path_=source_->project_path;
+        staged.project_sha_=picosha2::hash256_hex_string(source_->project_bytes);
+        staged.recipe_sha_=picosha2::hash256_hex_string(source_->recipe_bytes);
+        staged.rig_sha_=project_.character_runtime_sha256;
+        staged.source_seal_=*opened_revision_seal_;
+        // Stage may leave a complete unbound digest asset if the Project
+        // changed in the meantime; it must not return a valid stale receipt.
+        RequireSceneMotionRevisionReady();
+        error.clear();return staged;
+    }catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+
+std::optional<NativeEditSession> NativeEditSession::ConfigureSceneClip(const SceneMotionStage& staged,
+    std::string& error,const DescriptorPreflight& prepare) const
+{
+    try{
+        RequireSceneMotionRevisionReady();
+        if(staged.project_path_!=source_->project_path||
+           staged.project_sha_!=picosha2::hash256_hex_string(source_->project_bytes)||
+           staged.recipe_sha_!=picosha2::hash256_hex_string(source_->recipe_bytes)||
+           staged.rig_sha_!=project_.character_runtime_sha256||staged.source_seal_!=*opened_revision_seal_)
+            throw std::runtime_error("Staged scene motion belongs to a different saved Project revision; stage again.");
+        if(project_.character_motion_sha256==staged.sha256_)
+            throw std::runtime_error("The scene motion binding has not changed.");
+        if(project_.character_clip_hitstop||project_.character_clip_smear)
+            throw std::runtime_error("Clear saved hitstop and smear markers explicitly before replacing their scene clip.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto digest=ReadStagedSceneMotionDigest(root,staged.relative_);
+        if(digest!=staged.sha256_)throw std::runtime_error("Staged scene motion receipt digest differs.");
+        const auto file=RequirePortablePeerFile(root,root,staged.relative_,"Staged scene motion");
+        auto doc=nlohmann::ordered_json::parse(source_->project_bytes);
+        auto& placement=doc.at("character");
+        std::vector<fs::path> removed;
+        if(placement.contains("motion"))
+            removed.push_back(RequirePortablePeerFile(root,root,
+                fs::u8path(placement.at("motion").at("path").get<std::string>()),"Prior scene motion"));
+        placement["motion"]={{"path",PeerRelativePath(root,file)},{"sha256",digest}};
+        return PublishReviewedDependencyDescriptor(doc.dump(2)+'\n',error,
+            [&](const NativeProject& candidate,std::string& diagnostic){
+                if(!candidate.character||candidate.character_binds_player||candidate.character_route_goal||
+                   candidate.character_locomotion||!candidate.additional_actors.empty()||
+                   !candidate.character_motion||candidate.character_motion_sha256!=digest||
+                   candidate.character_runtime_sha256!=project_.character_runtime_sha256||
+                   candidate.character_material_sha256!=project_.character_material_sha256||
+                   candidate.character_identity_sha256!=project_.character_identity_sha256||
+                   candidate.character_position!=project_.character_position||
+                   candidate.character_clip_hitstop||candidate.character_clip_smear||
+                   candidate.character_pose_hz!=project_.character_pose_hz)
+                {
+                    diagnostic="The scene actor or unrelated presentation binding changed before saving its clip.";
+                    return false;
+                }
+                NativeCharacterMotion sampler;
+                if(!sampler.Initialize(*candidate.character,*candidate.character_motion))
+                {
+                    diagnostic="The staged scene clip could not initialize on this actor.";
+                    return false;
+                }
+                if(prepare&&!prepare(candidate,diagnostic))return false;
+                // The reviewed transaction also rechecks every consumed prior
+                // and candidate dependency while the descriptor write slots
+                // are held; refuse if the staged file was swapped/linked.
+                return ReadStagedSceneMotionDigest(root,staged.relative_)==digest;
+            },removed,{file});
+    }catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+
 std::optional<NativeEditSession> NativeEditSession::ConfigurePlayerLocomotion(
     const std::array<fs::path,3>& clips,float speed,float blend,
     std::string& error,const DescriptorPreflight& prepare,std::optional<bool> air_one_shot,

@@ -460,6 +460,17 @@ target_include_directories(fate_native_authoring PRIVATE "${CMAKE_CURRENT_BINARY
 target_include_directories(fate_native_authoring SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_authoring PUBLIC fate_native_project
     PRIVATE picosha2 fate_native_character_motion fate_native_navigation)
+if(Python3_Interpreter_FOUND AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(fate_native_scene_motion_bind_test tests/native_scene_motion_bind_test.cpp)
+    target_link_libraries(fate_native_scene_motion_bind_test PRIVATE fate_native_authoring picosha2)
+    target_include_directories(fate_native_scene_motion_bind_test SYSTEM PRIVATE
+        "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+    add_test(NAME fate_native_scene_motion_bind
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_motion_bind_fixture.py"
+            "$<TARGET_FILE:fate_native_scene_motion_bind_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    set_tests_properties(fate_native_scene_motion_bind PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+endif()
+
 # Actual private original asset revision exercise (no fixture redistribution).
 option(FATE_NATIVE_BUILD_PRIMARY_CHARACTER_REVISION_TEST "Build reviewed primary revision transaction test" OFF)
 if(FATE_NATIVE_BUILD_PRIMARY_CHARACTER_REVISION_TEST)
