@@ -118,6 +118,57 @@ def run(repo,exe):
         r["serializer"]["role_counts"]["Skin"]["png_sha256"]="0"*64
         update_file(o,d,"receipt.json",canonical(r));write_marker(m,d)
         invoke(m,"verify",False,"embedded role pigment digest mismatch");cases.append("rehash foreign actual GLB pigment")
+        # Companion is separately selected metadata only: no dependency
+        # exists, and even the explicitly selected BASE external source may
+        # be missing. Old v1 Verify must still fail on that missing source.
+        # The new parser must never read any of these declared external refs.
+        s,q,o,m,d=fresh();companion_root=o.parent/"companion";companion_root.mkdir();external=o.parent/"future-artifacts" # intentionally absent
+        marker2=companion_root/"artist-face-companion.json"
+        keys=("authored_source","raw_inventory","raw_proposal","declaration","raw_point","evaluated_values","evaluated_parent_rows","author_receipt","cold_receipt","selected_table","derivative_receipt","marked_glb")
+        deps={k:{"path":str(external/(k+(".blend" if k=="authored_source" else ".glb" if k=="marked_glb" else ".json"))),"sha256":sha(k.encode()),"size_bytes":1} for k in keys}
+        base={"marker_sha256":sha(m.read_bytes()),"source_sha256":d["source"]["sha256"],"selection_sha256":d["files"]["selection.json"]["sha256"],"measured_witness_sha256":d["files"]["measured.json"]["sha256"],"glb_sha256":d["files"]["inspection.glb"]["sha256"],"evaluated_skin_sha256":d["roles"][0]["evaluated_sha256"]}
+        valid={"schema":"fate.static-inspection.artist-face-companion.v1","base":base,"skin_material":d["roles"][0]["material"],"geometry_mask_sha256":sha(b"opaque absent indexed mask pin"),"scalar_dependencies":deps,"face_light_profile":None,"unsigned":True,"native_verified":False,"stageable":False,"art_accepted":False}
+        def companion_invoke(path,doc=None,ok=True,expected=None,pin=None):
+            if doc is not None:path.write_bytes(canonical(doc))
+            r=subprocess.run([str(exe),"companion-metadata",str(m),sha(m.read_bytes()),str(path),pin or sha(path.read_bytes())],capture_output=True,text=True,timeout=30)
+            if ok:assert r.returncode==0 and r.stdout.strip()==("COMPANION_METADATA_ONLY_OK explicit-light" if doc and doc["face_light_profile"] else "COMPANION_METADATA_ONLY_OK no-light"),(r.returncode,r.stdout,r.stderr)
+            else:
+                assert r.returncode==6,(r.returncode,r.stdout,r.stderr)
+                if expected:assert expected in r.stderr,(expected,r.stderr)
+        initial_base=inventory(o.parent);companion_invoke(marker2,valid);assert not external.exists();assert inventory(o)=={k[len("output/"):]:v for k,v in initial_base.items() if k.startswith("output/")}
+        with_light=copy.deepcopy(valid);with_light["face_light_profile"]={"path":str(external/"light.json"),"sha256":sha(b"separate artist light"),"size_bytes":1};companion_invoke(marker2,with_light);assert not external.exists()
+        s.unlink();companion_invoke(marker2,valid);invoke(m,"verify",False,"canonical regular single-link");cases.append("companion metadata-only all external refs absent")
+        def companion_bad(label,change,expected):
+            doc2=copy.deepcopy(valid);change(doc2);companion_invoke(marker2,doc2,False,expected);cases.append("companion "+label)
+        companion_bad("wrong base marker",lambda v:v["base"].update(marker_sha256="0"*64),"differs from exact")
+        companion_bad("wrong base source",lambda v:v["base"].update(source_sha256="0"*64),"differs from exact")
+        companion_bad("wrong selection",lambda v:v["base"].update(selection_sha256="0"*64),"differs from exact")
+        companion_bad("wrong witness",lambda v:v["base"].update(measured_witness_sha256="0"*64),"differs from exact")
+        companion_bad("wrong exact unmarked GLB",lambda v:v["base"].update(glb_sha256="0"*64),"differs from exact")
+        companion_bad("wrong evaluated Skin",lambda v:v["base"].update(evaluated_skin_sha256="0"*64),"differs from exact")
+        companion_bad("wrong Skin name",lambda v:v.update(skin_material="foreign"),"differs from exact selected base Skin")
+        companion_bad("bad indexed mask digest",lambda v:v.update(geometry_mask_sha256="bad"),"lowercase companion digest")
+        companion_bad("unknown schema",lambda v:v.update(schema="face-atlas"),"Unsupported artist-face")
+        companion_bad("extra atlas field",lambda v:v.update(atlas=True),"Unexpected or missing")
+        companion_bad("fake reviewed",lambda v:v.update(native_verified=True),"must remain unsigned")
+        companion_bad("missing scalar role",lambda v:v["scalar_dependencies"].pop("cold_receipt"),"role inventory")
+        companion_bad("same original source bytes",lambda v:v["scalar_dependencies"]["authored_source"].update(sha256=base["source_sha256"]),"distinct derivative")
+        companion_bad("same unmarked GLB bytes",lambda v:v["scalar_dependencies"]["marked_glb"].update(sha256=base["glb_sha256"]),"must differ")
+        companion_bad("same author/cold receipt",lambda v:v["scalar_dependencies"]["cold_receipt"].update(sha256=v["scalar_dependencies"]["author_receipt"]["sha256"]),"must be distinct")
+        companion_bad("relative dep path",lambda v:v["scalar_dependencies"]["raw_point"].update(path="raw.json"),"canonical-form")
+        companion_bad("non-normal dep path",lambda v:v["scalar_dependencies"]["raw_point"].update(path=str(external)+"/../raw.json"),"canonical-form")
+        companion_bad("duplicate dep alias",lambda v:v["scalar_dependencies"]["raw_point"].update(path=v["scalar_dependencies"]["declaration"]["path"]),"aliases another path")
+        companion_bad("base inventory alias",lambda v:v["scalar_dependencies"]["marked_glb"].update(path=str(o/"inspection.glb")),"aliases another path")
+        companion_bad("declared oversize",lambda v:v["scalar_dependencies"]["raw_point"].update(size_bytes=16*1024*1024+1),"byte budget")
+        companion_bad("invalid profile extension",lambda v:v.update(face_light_profile=dict(with_light["face_light_profile"],path=str(external/"light.blend"))),"canonical-form")
+        companion_bad("profile alias",lambda v:v.update(face_light_profile=dict(with_light["face_light_profile"],path=v["scalar_dependencies"]["raw_point"]["path"])),"profile alias")
+        companion_bad("profile size",lambda v:v.update(face_light_profile=dict(with_light["face_light_profile"],size_bytes=16385)),"byte budget")
+        companion_invoke(marker2,valid,False,"marker digest mismatch",pin="0"*64);cases.append("companion wrong marker pin")
+        raw=canonical(valid);marker2.write_bytes(raw[:-1]+b',"unsigned":true}');companion_invoke(marker2,None,False,"Duplicate companion JSON");cases.append("companion duplicate member")
+        # Explicit companion cannot live inside the strict base inventory.
+        within=o/"artist-face-companion.json";companion_invoke(within,valid,False,"outside exact unmarked base");within.unlink();cases.append("companion v1 inventory insertion refused")
+        # A successful metadata check has never loaded/created dependency data.
+        assert not external.exists();companion_invoke(marker2,valid)
         print(json.dumps({"native_decoder_and_explicit_hash_closure":True,"metadata_only":True,"abstract_source_token_only":True,
                           "blender_execution":False,"art_accepted":False,"stageable":False,"negative_cases":cases},sort_keys=True))
 

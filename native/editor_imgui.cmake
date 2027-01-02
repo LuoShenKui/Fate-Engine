@@ -120,7 +120,7 @@ option(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION "Build optional unsi
 if(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION)
     # Standalone strict private artist revision metadata/closure decoder.
     # Reused by the explicit two-stage local artist revision handoff form.
-    add_library(fate_native_static_character_revision_manifest STATIC src/native_static_character_revision_manifest.cpp)
+    add_library(fate_native_static_character_revision_manifest STATIC src/native_static_character_revision_manifest.cpp src/native_static_face_companion_metadata.cpp)
     target_include_directories(fate_native_static_character_revision_manifest PUBLIC src)
     target_include_directories(fate_native_static_character_revision_manifest SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
     target_link_libraries(fate_native_static_character_revision_manifest PUBLIC fate_native_project PRIVATE picosha2)
