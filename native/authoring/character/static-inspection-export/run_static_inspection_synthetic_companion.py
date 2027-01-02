@@ -1,5 +1,5 @@
 """Actual abstract real DCC companion closure; no native verification here."""
-import json,stat,sys
+import json,stat,sys,struct
 from pathlib import Path
 from static_inspection_request import canonical,sha,need,exclusive,regular
 from static_inspection_artist_revision import publish_revision
@@ -8,12 +8,30 @@ from static_inspection_raw_check import raw_check
 from static_inspection_face_companion_writer import publish_companion
 from run_static_inspection_synthetic import invoke
 def inventory(p):return {q.name:sha(q.read_bytes()) for q in p.iterdir()}
-def main():
-    need(len(sys.argv)==3,"explicit trusted Blender binary/fresh root")
-    b,o=map(Path,sys.argv[1:]);need(b.is_absolute() and b.resolve()==b and b.is_file() and o.is_absolute() and o.resolve()==o and not o.exists(),"canonical binary/fresh root")
+def front_source_witness(raw,frame):
+    """Actual raw source normal/camera visibility prerequisite, not raster proof."""
+    n=struct.unpack_from("<I",raw,12)[0];d=json.loads(raw[20:20+n]);blob=raw[28+n:]
+    p=d["meshes"][0]["primitives"][0]
+    def stream(attr,fmt):
+        a=d["accessors"][p["attributes"][attr]];v=d["bufferViews"][a["bufferView"]]
+        return list(struct.iter_unpack(fmt,blob[v["byteOffset"]:v["byteOffset"]+v["byteLength"]]))
+    pos=stream("POSITION","<3f");normal=stream("NORMAL","<3f");scalar=stream("_FATE_FACE_OWNERSHIP","<f")
+    need(frame["front"]=="+z" and len(pos)==len(normal)==len(scalar),"actual front frame and scalar/geometry streams")
+    eye=list(frame["pivot"]);eye[2]+=frame["radius"]
+    counts={"core_total":0,"core_front_facing":0,"positive_front_facing":0,"zero_front_facing":0}
+    for v,n,(w,) in zip(pos,normal,scalar,strict=True):
+        facing=sum(a*(b-c) for a,b,c in zip(n,eye,v))>0 and n[2]>.9
+        if w==1:counts["core_total"]+=1;counts["core_front_facing"]+=int(facing)
+        if w>0:counts["positive_front_facing"]+=int(facing)
+        if w==0:counts["zero_front_facing"]+=int(facing)
+    need(counts["core_front_facing"]>=16 and counts["positive_front_facing"]>=16 and counts["zero_front_facing"]>=16,"actual abstract source front-facing core/positive/zero support; no raster claimed")
+    return counts
+
+def run(b,o,*,front=False):
+    b,o=map(Path,(b,o));need(b.is_absolute() and b.resolve()==b and b.is_file() and o.is_absolute() and o.resolve()==o and not o.exists(),"canonical binary/fresh root")
     o.mkdir(mode=0o700);need(stat.S_IMODE(o.stat().st_mode)==0o700,"private actual fixture")
     h=Path(__file__).resolve().parent;script=h/"static_inspection_synthetic_companion_blender.py";src=o/"source";base=o/"base";author=o/"author";cold=o/"cold";der=o/"derivative";comp=o/"companion"
-    need(invoke(b,script,["create",src],o/"create.log")==0,"actual abstract neutral source")
+    need(invoke(b,script,["create-front" if front else "create",src],o/"create.log")==0,"actual abstract neutral source")
     sr=json.loads((src/"source-receipt.json").read_bytes());si=inventory(src);srp=si["source-receipt.json"];s=src/"abstract-companion-base.blend";q=src/"request.json"
     need(si[s.name]==sr["source_sha256"] and si[q.name]==sr["request_sha256"],"actual source receipt pins")
     need(invoke(b,h/"static_inspection_child.py",[s,q,base,sr["request_sha256"]],o/"base-cold.log")==0,"actual base cold export")
@@ -44,4 +62,22 @@ def main():
     need(inventory(src)==si and inventory(base)==bi and inventory(author)==ai and inventory(cold)==ci and inventory(der)==di,"all actual base/authored/capture/derivative inventories unchanged")
     exclusive(o/"actual-summary.json",canonical({"base_marker_sha256":mp,"companion_marker_sha256":cp,"authored_source_sha256":ar["authored_source_sha256"],"marked_glb_sha256":dr["derived_glb_sha256"],"geometry_mask_sha256":cm["geometry_mask_sha256"],"actual_counts":counts,"actual_skin_split_vertices":splits,"source_inventories_unchanged":True,"foreground_verified":False,"native_verified":False}))
     print("ACTUAL ABSTRACT COMPANION PASS",cp,json.dumps(counts,sort_keys=True),"split",splits)
+    if front:
+        # Separate actual explicit technical +Z key for newly authored front
+        # source, never change original no-light marker or geometry.
+        source_facing=front_source_witness(actual,bm["frame"])
+        profile_dir=o/"light-profile";light_comp=o/"light-companion"
+        profile_dir.mkdir(mode=0o700);light_comp.mkdir(mode=0o700)
+        profile={"schema":"fate.static-inspection.face-light.v1","asset_sha256":dr["derived_glb_sha256"],"geometry_mask_sha256":cm["geometry_mask_sha256"],"skin_material":cm["skin_material"],"ramp_policy":"existing_skin_ramp","key_space":"actor","direction":[0,0,1],"tint_linear":[.70,1,.80]}
+        p=profile_dir/"face-light-profile.json";pb=canonical(profile);exclusive(p,pb);ph=sha(pb)
+        prior=(comp/"artist-face-companion.json").read_bytes()
+        lp=publish_companion(marker,mp,paths,light_comp,light=(p,ph))
+        actual=(light_comp/"artist-face-companion.json").read_bytes();expected=dict(cm,face_light_profile={"path":str(p),"sha256":ph,"size_bytes":len(pb)})
+        need(sha(actual)==lp and json.loads(actual)==expected and p.read_bytes()==pb and (comp/"artist-face-companion.json").read_bytes()==prior,"actual explicit front light variant only profile changed")
+        need(inventory(src)==si and inventory(base)==bi and inventory(author)==ai and inventory(cold)==ci and inventory(der)==di,"all original front no-light source/field/derivative unchanged")
+        exclusive(o/"actual-front-light-summary.json",canonical({"base_marker_sha256":mp,"no_light_companion_sha256":cp,"light_companion_sha256":lp,"profile_sha256":ph,"marked_glb_sha256":dr["derived_glb_sha256"],"geometry_mask_sha256":cm["geometry_mask_sha256"],"front_fixture":True,"actual_front_source_facing":source_facing,"only_profile_reference_changed":True,"source_inventories_unchanged":True,"native_verified":False,"stageable":False,"art_accepted":False}))
+        print("ACTUAL ABSTRACT FRONT OPTIONAL FACE LIGHT",lp,ph,flush=True)
+def main():
+    need(len(sys.argv)==3,"explicit trusted Blender binary/fresh root")
+    run(*sys.argv[1:])
 if __name__=="__main__":main()

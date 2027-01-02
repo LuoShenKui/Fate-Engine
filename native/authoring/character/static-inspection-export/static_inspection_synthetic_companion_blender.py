@@ -17,7 +17,9 @@ def fresh(out):
     out.mkdir(mode=0o700);need(stat.S_IMODE(out.stat().st_mode)==0o700,"private output")
 def read(p,pin,limit=256*1024*1024):
     b=regular(p,limit);need(sha(b)==pin,"exact independently pinned fixture input");return b
-def grid():
+def grid(front=False):
+    # Existing top fixture stays the default; front is a separate source.
+    selected_axis,selected_side=(1,0) if front else (2,N)
     vertices=[];lookup={};faces=[];charts=[];selected=[];owners=[]
     for axis,side,uaxis,vaxis in ((0,0,2,1),(0,N,1,2),(1,0,0,2),(1,N,2,0),(2,0,1,0),(2,N,0,1)):
         for u in range(N):
@@ -27,7 +29,7 @@ def grid():
                     q=[0,0,0];q[axis]=side;q[uaxis]=a;q[vaxis]=b;q=tuple(q)
                     if q not in lookup:lookup[q]=len(vertices);vertices.append(q)
                     corners.append(lookup[q])
-                if axis==2 and side==N:
+                if axis==selected_axis and side==selected_side:
                     selected.append(len(faces))
                     if 2<=u<14 and 2<=v<14:owners.append(len(faces))
                 faces.append(corners);charts.append((axis,side,u,v))
@@ -45,10 +47,11 @@ def grid():
     need(len(vertices)==6*N*N+2 and len(selected)==N*N and len(owners)==144,"exact explicit authored lattice topology")
     # Explicit analytic lattice boundary/rings, independent of graph validator.
     ring={d:[] for d in range(7)}
+    lattice=lambda x,y:(x,0,y) if front else (x,y,N)
     for x in range(2,15):
-        for y in range(2,15):ring[min(x-2,14-x,y-2,14-y)].append(lookup[(x,y,N)])
+        for y in range(2,15):ring[min(x-2,14-x,y-2,14-y)].append(lookup[lattice(x,y)])
     for v in ring.values():v.sort()
-    cycle=[(x,2,N) for x in range(2,14)]+[(14,y,N) for y in range(2,14)]+[(x,14,N) for x in range(14,2,-1)]+[(2,y,N) for y in range(14,2,-1)]
+    cycle=[lattice(x,2) for x in range(2,14)]+[lattice(14,y) for y in range(2,14)]+[lattice(x,14) for x in range(14,2,-1)]+[lattice(2,y) for y in range(14,2,-1)]
     edges=[sorted((lookup[a],lookup[b])) for a,b in zip(cycle,cycle[1:]+cycle[:1])]
     declaration={"boundary_vertex_ids":ring[0],"zero_guard_rings":[{"distance":1,"vertex_ids":ring[1]},{"distance":2,"vertex_ids":ring[2]}],"transition_rings":[{"distance":3,"weight":.25,"vertex_ids":ring[3]},{"distance":4,"weight":.75,"vertex_ids":ring[4]}],"core_vertex_ids":sorted(ring[5]+ring[6])}
     return ob,selected,owners,edges,declaration
@@ -59,10 +62,10 @@ def inventory(skin,source_sha):
         need(v.value in (1,2),"exact actual raw face-set value")
         groups["owner" if v.value==1 else "excluded"]["faces"].append(i)
     return {"source_sha256":source_sha,"raw_vertices_world":[list(skin.matrix_world@v.co) for v in m.vertices],"raw_faces":[list(p.vertices) for p in m.polygons],"raw_face_sets":groups}
-def create(out):
+def create(out,front=False):
     need(out.name=="source" and out.is_absolute() and out.resolve()==out and out.parent.is_dir() and stat.S_IMODE(out.parent.stat().st_mode)==0o700,"explicit fresh synthetic fixture source sibling")
     startup();need(bpy.ops.wm.read_factory_settings(use_empty=True)=={"FINISHED"} and not bpy.data.filepath and not bpy.context.preferences.filepaths.use_scripts_auto_execute and not bpy.context.scene.objects,"actual isolated empty factory")
-    fresh(out);skin,selected,owner,edges,decl=grid();l=cube("AbstractCompanionLeft",(.112,-.1925,.07),.07);r=cube("AbstractCompanionRight",(-.112,-.1925,.07),.07)
+    fresh(out);skin,selected,owner,edges,decl=grid(front);l=cube("AbstractCompanionLeft",(.112,-.1925,.07),.07);r=cube("AbstractCompanionRight",(-.112,-.1925,.07),.07)
     l.parent=skin;r.parent=skin
     mat(skin,"AbstractCompanionSkinPigment",(110,120,130,255),out);mat(l,"AbstractCompanionLeftPigment",(72,83,94,255),out);mat(r,"AbstractCompanionRightPigment",(105,116,127,255),out)
     bpy.context.view_layer.objects.active=skin;skin.select_set(True);mod=skin.modifiers.new("Abstract companion L2","MULTIRES")
@@ -76,7 +79,7 @@ def create(out):
     pb=canonical(prop);decl.update(schema="fate.static-inspection.artist-raw-topology-rings.v1",source_sha256=sh,inventory_sha256=sha(ib),proposal_sha256=sha(pb));db=canonical(decl)
     for name,data in (("request.json",canonical(req)),("raw-inventory.json",ib),("raw-proposal.json",pb),("declaration.json",db)):exclusive(out/name,data)
     need(sha(source.read_bytes())==sh and skin.data.attributes.get(FIELD) is None,"actual original base unmarked/unchanged")
-    exclusive(out/"source-receipt.json",canonical({"source_sha256":sh,"request_sha256":sha(canonical(req)),"inventory_sha256":sha(ib),"proposal_sha256":sha(pb),"declaration_sha256":sha(db),"frame":{"pivot":[0,.10,.04],"radius":.9,"front":"+z"}}))
+    exclusive(out/"source-receipt.json",canonical({"source_sha256":sh,"request_sha256":sha(canonical(req)),"inventory_sha256":sha(ib),"proposal_sha256":sha(pb),"declaration_sha256":sha(db),"frame":{"pivot":[0,.03,.17] if front else [0,.10,.04],"radius":.9,"front":"+z"}}))
 def same(a,b):
     need(a[1]==b[1] and all(np.array_equal(x,y) for x,y in zip(a[0],b[0])),"actual same full evaluated topology/positions/UV/normals")
 def point(mesh):
@@ -148,7 +151,7 @@ def capture(mode,marker,marker_sha,srsha,out,authored_path=None,authored_pin=Non
     exclusive(out/"capture-receipt.json",canonical(receipt));print("ACTUAL ABSTRACT COMPANION FIELD",mode,json.dumps(graph,sort_keys=True),flush=True)
 def main():
     args=sys.argv[sys.argv.index("--")+1:];mode=args[0]
-    if mode=="create":need(len(args)==2,"create arguments");create(Path(args[1]))
+    if mode in ("create","create-front"):need(len(args)==2,"create arguments");create(Path(args[1]),front=mode=="create-front")
     elif mode=="author":need(len(args)==5,"author arguments");capture(mode,Path(args[1]),args[2],args[3],Path(args[4]))
     elif mode=="cold":need(len(args)==7,"cold arguments");capture(mode,Path(args[1]),args[2],args[3],Path(args[4]),Path(args[5]),args[6])
     else:raise ValueError("explicit fixture mode")
