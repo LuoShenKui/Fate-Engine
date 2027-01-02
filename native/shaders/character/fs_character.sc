@@ -1,4 +1,4 @@
-$input v_normal, v_uv, v_world, v_shadow_bias
+$input v_normal, v_uv, v_world, v_shadow_bias, v_face_ownership
 #include <bgfx_shader.sh>
 #include "FateRamp.hlsl"
 #include "FateCharacterDetail.hlsl"
@@ -24,6 +24,8 @@ uniform vec4 u_characterImpact;
 uniform vec4 u_characterInkParams; // width, max distance, strength, resolution
 uniform vec4 u_characterInkTint;
 uniform vec4 u_characterShadowBias;
+uniform vec4 u_staticFaceOwnershipKey; // actual static-only normalized virtual key, w enables
+uniform vec4 u_staticFaceOwnershipTint; // linear RGB, alpha untouched
 uniform vec4 u_characterRampNormalGuide; // resolved world direction, ordinary diffuse-ramp blend
 uniform vec4 u_rampColors[8];
 uniform vec4 u_rampStops[7];
@@ -100,6 +102,17 @@ void main()
             float lift = saturate(max(0.0,u_characterFaceRight.w-y) /
                 max(dot(ceiling,lumaWeights)-y,0.001));
             ramp = mix(ramp,ceiling,lift*faceRegionWeight);
+        }
+        // Explicit static artist ownership, unrelated to signed Face SDF.
+        // Blend resolved ramp multipliers (not light directions/stops), so
+        // a topology transition remains continuous even across cel bands.
+        if (u_staticFaceOwnershipKey.w > 0.5)
+        {
+            float faceD = saturate(dot(normalize(v_normal),u_staticFaceOwnershipKey.xyz)*0.5+0.5);
+            float faceDerivative = abs(dFdx(faceD))+abs(dFdy(faceD));
+            vec3 faceRamp = FateSampleRamp(faceD,faceDerivative,int(u_rampOptions.x),u_rampColors,edges,widths,u_rampOptions.y)
+                *u_staticFaceOwnershipTint.rgb;
+            ramp = mix(ramp,faceRamp,saturate(v_face_ownership));
         }
         color.rgb *= ramp;
         // The signed face atlas R/G still controls the directional SDF.

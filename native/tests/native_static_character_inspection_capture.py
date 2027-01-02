@@ -2,6 +2,7 @@
 """Actual same Editor Vulkan capture; independent source normals and pigment controls."""
 import hashlib
 import json
+import math
 import os
 import stat
 from pathlib import Path
@@ -18,7 +19,15 @@ def sha(data):return hashlib.sha256(data).hexdigest()
 def png(rgb):
     def chunk(kind,data):return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
     return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(bytes((0,*rgb))))+chunk(b"IEND",b"")
-def glb(smooth):
+def glb(smooth,ownership_grid=False,include_mask=False):
+    # Synthetic technical source: explicit broad rectangle transition on
+    # front skin topology only, not inferred human anatomy.
+    gx=(-.14,-.11,-.07,-.035,.035,.07,.11,.14)
+    gy=(-.13,-.10,-.07,-.04,.04,.07,.10,.13)
+    weights=(0,0,.5,1,1,.5,0,0)
+    def ownership(p):
+        x,y,z=p
+        return min(weights[gx.index(x)],weights[gy.index(y)]) if z==.06 else 0
     doc={"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1,2]}]}
     for key in ("bufferViews","accessors","images","textures","materials","nodes","meshes"):doc[key]=[]
     binary=bytearray()
@@ -40,7 +49,10 @@ def glb(smooth):
         ix_id=len(doc["accessors"]);doc["accessors"].append({"bufferView":view(struct.pack("<"+"I"*len(ix),*ix)),"componentType":5125,"count":len(ix),"type":"SCALAR"})
         doc["images"].append({"bufferView":view(png(rgb)),"mimeType":"image/png"});doc["textures"].append({"source":i})
         doc["materials"].append({"name":NAMES[i],"pbrMetallicRoughness":{"baseColorTexture":{"index":i},"metallicFactor":0,"roughnessFactor":.8}})
-        doc["meshes"].append({"name":"Surface"+str(i),"primitives":[{"attributes":{"POSITION":p,"NORMAL":n,"TEXCOORD_0":u},"indices":ix_id,"material":i}]})
+        attributes={"POSITION":p,"NORMAL":n,"TEXCOORD_0":u}
+        if i==0 and ownership_grid and include_mask:
+            attributes["_FATE_FACE_OWNERSHIP"]=attr([(ownership(v),) for v in pos],"SCALAR")
+        doc["meshes"].append({"name":"Surface"+str(i),"primitives":[{"attributes":attributes,"indices":ix_id,"material":i}]})
         doc["nodes"].append({"name":"Object"+str(i),"mesh":i})
     l,r,b,t,z,f=-.14,.14,-.13,.13,-.06,.06
     front_normal=(-.95,0,(1-.95**2)**.5)
@@ -51,6 +63,12 @@ def glb(smooth):
         (((r,b,f),(r,b,z),(r,t,z),(r,t,f)),((1,0,0),)*4),
         (((l,t,f),(r,t,f),(r,t,z),(l,t,z)),((0,1,0),)*4),
         (((l,b,z),(r,b,z),(r,b,f),(l,b,f)),((0,-1,0),)*4)]
+    if ownership_grid:
+        front_faces=[]
+        for y0,y1 in zip(gy,gy[1:]):
+            for x0,x1 in zip(gx,gx[1:]):
+                front_faces.append((((x0,y0,f),(x1,y0,f),(x1,y1,f),(x0,y1,f)),((0,0,1),)*4))
+        box=front_faces+box[1:]
     mesh(0,box,(220,158,110))
     for i,x,color in ((1,-.065,(40,20,240)),(2,.065,(10,230,30))):
         mesh(i,[(((x-.030,.005,.075),(x+.030,.005,.075),(x+.030,.045,.075),(x-.030,.045,.075)),((0,0,1),)*4)],color)
@@ -87,9 +105,10 @@ def check_resolve(out,proof,png_pixels):
     assert all(abs(png_pixels[i]-lut[value])<=1 if i%4!=3 else png_pixels[i]==value for i,value in enumerate(low))
     return mixed,not_point,maximum
 
-def run(exe,source,out,digest,doubled=False):
+def run(exe,source,out,digest,doubled=False,ownership_mode=None):
     args=[exe,"--capture-static-character-inspection",str(source),digest,*NAMES,"0","0","0",".65","+z",str(out)]
     if doubled:args.append("--supersample-2x")
+    if ownership_mode:args.append("--face-ownership-"+ownership_mode)
     result=subprocess.run(args,capture_output=True,text=True,timeout=90)
     assert result.returncode==0,(result.stdout,result.stderr)
     assert stat.S_IMODE(out.stat().st_mode)==0o700 and out.stat().st_uid==os.geteuid()
@@ -102,6 +121,11 @@ def run(exe,source,out,digest,doubled=False):
         assert report["raster_scale"]==2 and report["raw_resolution"]==[1280,960]
     else:
         assert "raster_scale" not in report and "resolve" not in report
+    if ownership_mode:
+        witness=report["face_ownership"]
+        assert witness["mode"]==ownership_mode and witness["attribute"]=="_FATE_FACE_OWNERSHIP"
+        assert min(witness[k] for k in ("excluded","core","transition"))>0
+    else:assert "face_ownership" not in report
     assert [r["material"] for r in report["roles"]]==list(NAMES)
     assert len({r["pigment_sha256"] for r in report["roles"]})==3
     assert [r["azimuth_degrees"] for r in report["images"]]==list(ANGLES)
@@ -118,6 +142,87 @@ def run(exe,source,out,digest,doubled=False):
         else:assert "resolve" not in row
     assert sha(source.read_bytes())==digest
     return pixels
+
+def projected_mask_change(off,on,w,h):
+    # Front face plane z=.06, camera .65, FOV55, real pixel centers.
+    # Independent support of the source grid interior (not image mask).
+    scale=h*.5/math.tan(math.radians(27.5))/(.65-.06)
+    changed=outside=0
+    for i in range(0,len(off),4):
+        if off[i:i+4]==on[i:i+4]:continue
+        assert off[i+3]==on[i+3]
+        changed+=1
+        y,x=divmod(i//4,w)
+        if abs(x+.5-w*.5)>.11*scale+2 or abs(y+.5-h*.5)>.10*scale+2:outside+=1
+    assert changed>=16 and outside==0,(changed,outside)
+    return changed
+
+def raw_front(out):
+    r=json.loads((out/"static-character-inspection.json").read_text())
+    row=next(x for x in r["images"] if x["azimuth_degrees"]==0)
+    return (out/row["resolve"]["raw_file"]).read_bytes()
+
+def raw_mask_oracle(off,on):
+    # Independently derive actual linear pigment and ordinary-vs-opposite
+    # FaceKey ramp multipliers at known front grid core/transition samples.
+    def linear(v):
+        x=v/255
+        return x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4
+    pigment=tuple(linear(v) for v in (220,158,110));shadow=(.56,.38,.43)
+    w,h=1280,960;scale=h*.5/math.tan(math.radians(27.5))/(.65-.06)
+    core=transition=excluded=0;maximum=0
+    for y in range(h):
+        wy=(h*.5-y-.5)/scale
+        if not -.03<wy<-.015:continue
+        for x in range(w):
+            wx=abs((x+.5-w*.5)/scale)
+            if wx<.03:weight=1.;core+=1
+            elif .042<wx<.063:weight=1-(wx-.035)/.035*.5;transition+=1
+            elif .115<wx<.125:weight=0.;excluded+=1
+            else:continue
+            i=(y*w+x)*4
+            for c in range(3):
+                expected=int(pigment[c]*(1-weight+weight*shadow[c])*255+.5)
+                baseline=int(pigment[c]*255+.5)
+                assert abs(off[i+c]-baseline)<=1,(x,y,c,off[i+c],baseline)
+                maximum=max(maximum,abs(on[i+c]-expected))
+            assert on[i+3]==off[i+3]==255
+    assert min(core,transition,excluded)>=16 and maximum<=1,(core,transition,excluded,maximum)
+    return core,transition,excluded,maximum
+
+def check_face_ownership(exe,src,root):
+    blank=src/"ownership-unmasked.glb";masked=src/"ownership-authored.glb"
+    blank.write_bytes(glb(False,True,False));masked.write_bytes(glb(False,True,True))
+    bs=sha(blank.read_bytes());ms=sha(masked.read_bytes())
+    legacy=run(exe,blank,root/"ownership-blank",bs)
+    off=run(exe,masked,root/"ownership-off",ms,False,"off")
+    on=run(exe,masked,root/"ownership-on",ms,False,"on")
+    assert legacy==off,"optional authored field with key off must preserve actual old output at all angles"
+    assert off[180]==on[180],"actual rear excluded"
+    changed=projected_mask_change(off[0],on[0],640,480)
+    off2=run(exe,masked,root/"ownership-off2x",ms,True,"off")
+    on2=run(exe,masked,root/"ownership-on2x",ms,True,"on")
+    assert off2[180]==on2[180],"actual rear excluded in logical 2x"
+    changed2=projected_mask_change(off2[0],on2[0],640,480)
+    raw_off=raw_front(root/"ownership-off2x");raw_on=raw_front(root/"ownership-on2x")
+    raw_changed=projected_mask_change(raw_off,raw_on,1280,960)
+    # Eye colors have independent actual opaque source textures. Raw
+    # sample centers reject contamination, without interpreting AA mixtures.
+    def eye(q,left):return (q[2]>180 and q[2]>q[0]*2 and q[2]>q[1]*2) if left else (q[1]>180 and q[1]>q[0]*2 and q[1]>q[2]*2)
+    for is_left in (True,False):
+        # 1x PNG and actual 2x raw are separate evidence; classify each
+        # independently rather than claim equality between resolutions.
+        for a,b in ((off[0],on[0]),(raw_off,raw_on)):
+            sa={i for i in range(0,len(a),4) if eye(a[i:i+4],is_left)}
+            sb={i for i in range(0,len(b),4) if eye(b[i:i+4],is_left)}
+            assert len(sa)>=16 and sa==sb and all(a[i:i+4]==b[i:i+4] for i in sa)
+    print("StaticFaceOwnership actual front change",changed,changed2,raw_changed,"CPU core/transition/excluded/max",raw_mask_oracle(raw_off,raw_on),"outside/rear/eye exact")
+    # Actual same installed CLI must refuse absent opt-in/missing source or duplicate flags.
+    for source,flags in ((masked,[]),(blank,["--face-ownership-on"]),(masked,["--face-ownership-on","--face-ownership-off"])):
+        dest=root/("ownership-negative-"+str(len(flags)))
+        args=[exe,"--capture-static-character-inspection",str(source),sha(source.read_bytes()),*NAMES,"0","0","0",".65","+z",str(dest),*flags]
+        denied=subprocess.run(args,capture_output=True,text=True,timeout=30)
+        assert denied.returncode!=0 and not dest.exists()
 
 def main(exe):
     with tempfile.TemporaryDirectory(prefix="fate-static-character-capture-") as d:
@@ -162,4 +267,5 @@ def main(exe):
         denied=subprocess.run(wrong_option,capture_output=True,text=True,timeout=30)
         assert denied.returncode!=0 and not (root/"wrong-option").exists()
         print(f"StaticCharacterInspection actual native front normal RGB change={positive}, independent eyes exact, rear occlusion, 8+8 unsigned 1x and 8 actual 2x resolved frames")
+        check_face_ownership(exe,src,root)
 if __name__=="__main__":main(sys.argv[1])

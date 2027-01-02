@@ -2701,11 +2701,15 @@ bool SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
         const auto& a=actors[i];const auto& l=lighting[i];
         const std::array settings{1.F/width,1.F/height,bgfx::getCaps()->originBottomLeft ? 1.F : 0.F,1.F};
         const bool styled=!plain_character_presentation_;
+        const bool static_mask=a.actor->static_asset_&&a.actor->static_asset_->AuthoredFaceOwnership();
+        std::optional<CharacterGpu::StaticFaceOwnershipLight> ownership_light;
+        if(styled&&static_mask&&l.face)
+            ownership_light=CharacterGpu::StaticFaceOwnershipLight{*l.face,face_key_->tint_linear.value_or(std::array{1.F,1.F,1.F})};
         return a.actor->Submit(view,a.position,a.yaw,eye,forward,transparent,
             styled&&character_eye_detail_enabled_,styled&&character_hair_detail_enabled_,
             styled&&character_face_detail_enabled_,perspective,
-            [this,&l](const float* color,const char* semantic,const char* region) {
-                const bool face=l.face&&std::string_view(semantic)=="Skin"&&std::string_view(region)=="Face";
+            [this,&l,static_mask](const float* color,const char* semantic,const char* region) {
+                const bool face=!static_mask&&l.face&&std::string_view(semantic)=="Skin"&&std::string_view(region)=="Face";
                 if(face&&face_key_->tint_linear)
                 {
                     const auto& t=*face_key_->tint_linear;
@@ -2713,7 +2717,7 @@ bool SceneRenderer::Draw(bgfx::ViewId view, int width, int height, bool has_sten
                     BindColor(graded,semantic,region,&*l.face);
                 }
                 else BindColor(color,semantic,region,face?&*l.face:&l.direction);
-            },pass,a.hard_depth,settings,a.geometry,styled,a.owner,styled);
+            },pass,a.hard_depth,settings,a.geometry,styled,a.owner,styled,ownership_light?&*ownership_light:nullptr);
     };
     if(display_scene)
         for(std::size_t i=0;i<actor_count;++i)
@@ -3478,7 +3482,7 @@ std::optional<NativeFaceKey> NormalizedFaceKey(std::optional<NativeFaceKey> key)
 bool SceneRenderer::SetFaceKeyLight(std::optional<NativeFaceKey> key)
 {
     if(FreezeOwnedTrioMutation())return false;
-    if(!ValidFaceKey(key))return false;
+    if(!ValidFaceKey(key)||(key&&character_.static_asset_&&!character_.static_asset_->AuthoredFaceOwnership()))return false;
     face_key_=NormalizedFaceKey(key);
     return true;
 }
@@ -3488,7 +3492,8 @@ bool SceneRenderer::ApplyActorMood(const NativeFidelityProfile& profile,std::str
     if(RejectOwnedTrioLegacy())return false;
     if (id.empty())
     {
-        if (!ValidFaceKey(profile.face_key) || !ValidActorExposure(profile.actor_exposure_linear) || !SetActorKeyLight(profile.IndependentActorKeyLight(),profile.actor_key_space)) return false;
+        if ((profile.face_key&&character_.static_asset_&&!character_.static_asset_->AuthoredFaceOwnership())||
+            !ValidFaceKey(profile.face_key) || !ValidActorExposure(profile.actor_exposure_linear) || !SetActorKeyLight(profile.IndependentActorKeyLight(),profile.actor_key_space)) return false;
         actor_shadow_tint_linear_=profile.actor_shadow_tint_linear;
         character_.SetExposure(profile.actor_exposure_linear);
         if(additional_actor_)SetAdditionalActorExposure(actor_slots_.PeerId(),profile.actor_exposure_linear);
@@ -3498,7 +3503,8 @@ bool SceneRenderer::ApplyActorMood(const NativeFidelityProfile& profile,std::str
     const auto mood=std::ranges::find(profile.actor_moods,id,&NativeActorMood::id);
     if (mood==profile.actor_moods.end()) return false;
     const auto face=mood->face_key ? mood->face_key : profile.face_key;
-    if (!ValidFaceKey(face) || !ValidActorExposure(mood->exposure_linear) ||
+    if ((face&&character_.static_asset_&&!character_.static_asset_->AuthoredFaceOwnership())||
+        !ValidFaceKey(face) || !ValidActorExposure(mood->exposure_linear) ||
         !std::ranges::all_of(mood->shadow_tint_linear,[](float v) { return std::isfinite(v) && v>=0.F && v<=2.F; }) ||
         !SetActorKeyLight(mood->key,mood->space)) return false;
     actor_shadow_tint_linear_=mood->shadow_tint_linear;

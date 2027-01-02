@@ -284,15 +284,12 @@ void Verify(const std::array<NativeProject,6>& p)
     Need(h.Copy(prior.color,true)==baseline&&current().revision==prior.revision,"disabled morph rejection preserves front");
     renderer.SetCharacterCameraMorphEnabled(true);
     // Real pinned bgfx handle/resource exhaustion, no artificial capacity override.
-    bgfx::VertexLayout layout;
-    layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float).add(bgfx::Attrib::Normal,3,bgfx::AttribType::Float)
-        .add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord1,1,bgfx::AttribType::Float)
-        .add(bgfx::Attrib::TexCoord2,1,bgfx::AttribType::Float).end();
+    const auto layout=CharacterRasterVertexLayout();
     {
         struct Handles {std::vector<bgfx::VertexBufferHandle> all;~Handles(){for(auto h:all)bgfx::destroy(h);}} occupied;
-        std::array<float,10> point{};const auto cap=bgfx::getCaps()->limits.maxVertexBuffers;
+        CharacterRasterVertex point{};const auto cap=bgfx::getCaps()->limits.maxVertexBuffers;
         Need(cap>0&&cap<=8192,"bounded actual backend handle capacity");occupied.all.reserve(cap);
-        for(std::uint32_t i=0;i<cap;++i){const auto v=bgfx::createVertexBuffer(bgfx::copy(point.data(),sizeof(point)),layout);
+        for(std::uint32_t i=0;i<cap;++i){const auto v=bgfx::createVertexBuffer(bgfx::copy(&point,sizeof(point)),layout);
             if(!bgfx::isValid(v))break;occupied.all.push_back(v);}
         Need(!occupied.all.empty(),"actual occupied vertex handles");
         std::uint32_t lo=0,hi=(1U<<30)/layout.getStride();

@@ -134,23 +134,20 @@ Image Capture(const Assets& assets,const Positions& positions,const AnimeRampPro
         // Actual pinned bgfx grows transient chunks, so a fixed byte
         // reservation alone is not exhaustion. Occupy the backend vertex
         // handle pool and then consume any remaining current transient chunk.
-        bgfx::VertexLayout layout;
-        layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
-            .add(bgfx::Attrib::Normal,3,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float)
-            .add(bgfx::Attrib::TexCoord1,1,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord2,1,bgfx::AttribType::Float).end();
+        const auto layout=CharacterRasterVertexLayout();
         struct Handles {
             std::vector<bgfx::VertexBufferHandle> all;
             ~Handles(){for(auto h:all)bgfx::destroy(h);}
         };
         {
             Handles occupied;
-            std::array<float,10> point{};
+            CharacterRasterVertex point{};
             const auto cap=bgfx::getCaps()->limits.maxVertexBuffers;
             Need(cap>0&&cap<=8192,"bounded real backend handle capacity");
             occupied.all.reserve(cap);
             for(std::uint32_t i=0;i<cap;++i)
             {
-                const auto h=bgfx::createVertexBuffer(bgfx::copy(point.data(),sizeof(point)),layout);
+                const auto h=bgfx::createVertexBuffer(bgfx::copy(&point,sizeof(point)),layout);
                 if(!bgfx::isValid(h))break;
                 occupied.all.push_back(h);
             }

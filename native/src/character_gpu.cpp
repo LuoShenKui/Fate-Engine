@@ -30,16 +30,6 @@ namespace
 {
 using Vertex=CharacterRasterVertex;
 
-bgfx::VertexLayout CharacterVertexLayout()
-{
-    bgfx::VertexLayout layout;
-    layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
-        .add(bgfx::Attrib::Normal,3,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float)
-        .add(bgfx::Attrib::TexCoord1,1,bgfx::AttribType::Float)
-        .add(bgfx::Attrib::TexCoord2,1,bgfx::AttribType::Float).end();
-    return layout;
-}
-
 bgfx::IndexBufferHandle UploadCharacterIndices(std::span<const std::uint32_t> indices)
 {
     if(indices.empty()||indices.size()>std::numeric_limits<std::uint32_t>::max()/sizeof(std::uint32_t))
@@ -238,7 +228,7 @@ CharacterGpu::~CharacterGpu()
     for (const auto& m : hair_cutout_textures_) if (bgfx::isValid(m.handle)) bgfx::destroy(m.handle);
     for (auto h : mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : mip_hair_mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
-    for (auto u : {hair_sampler_,hair_band_,hair_art_,view_,hard_depth_sampler_,face_reveal_,face_sampler_,face_field_,face_paint_,face_uv_rect_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_,impact_,shadow_bias_,ink_sampler_,ink_params_,ink_tint_,ramp_normal_guide_}) if (bgfx::isValid(u)) bgfx::destroy(u);
+    for (auto u : {hair_sampler_,hair_band_,hair_art_,view_,hard_depth_sampler_,face_reveal_,face_sampler_,face_field_,face_paint_,face_uv_rect_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_,impact_,shadow_bias_,ink_sampler_,ink_params_,ink_tint_,ramp_normal_guide_,static_face_key_,static_face_tint_}) if (bgfx::isValid(u)) bgfx::destroy(u);
     if (bgfx::isValid(white_)) bgfx::destroy(white_);
     if (bgfx::isValid(program_)) bgfx::destroy(program_);
     if (bgfx::isValid(outline_program_)) bgfx::destroy(outline_program_);
@@ -290,6 +280,8 @@ bool CharacterGpu::InitializePrograms()
     impact_ = bgfx::createUniform("u_characterImpact",bgfx::UniformType::Vec4);
     shadow_bias_ = bgfx::createUniform("u_characterShadowBias",bgfx::UniformType::Vec4);
     ramp_normal_guide_=bgfx::createUniform("u_characterRampNormalGuide",bgfx::UniformType::Vec4);
+    static_face_key_=bgfx::createUniform("u_staticFaceOwnershipKey",bgfx::UniformType::Vec4);
+    static_face_tint_=bgfx::createUniform("u_staticFaceOwnershipTint",bgfx::UniformType::Vec4);
     options_ = bgfx::createUniform("u_characterOptions",bgfx::UniformType::Vec4);
     camera_correction_ = bgfx::createUniform("u_cameraCorrection",bgfx::UniformType::Vec4,4);
     hair_sampler_ = bgfx::createUniform("s_characterHair",bgfx::UniformType::Sampler);
@@ -310,7 +302,7 @@ bool CharacterGpu::InitializePrograms()
     constexpr std::uint32_t white = 0xffffffff;
     white_ = bgfx::createTexture2D(1,1,false,1,bgfx::TextureFormat::RGBA8,0,bgfx::copy(&white,4));
     if (!bgfx::isValid(program_) || !bgfx::isValid(sampler_) || !bgfx::isValid(options_) || !bgfx::isValid(white_)) return false;
-    for (auto u : {hair_sampler_,hair_band_,hair_art_,view_,hard_depth_sampler_,face_reveal_,face_sampler_,face_field_,face_paint_,face_uv_rect_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_,impact_,shadow_bias_,ink_sampler_,ink_params_,ink_tint_,ramp_normal_guide_}) if (!bgfx::isValid(u)) return false;
+    for (auto u : {hair_sampler_,hair_band_,hair_art_,view_,hard_depth_sampler_,face_reveal_,face_sampler_,face_field_,face_paint_,face_uv_rect_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_,impact_,shadow_bias_,ink_sampler_,ink_params_,ink_tint_,ramp_normal_guide_,static_face_key_,static_face_tint_}) if (!bgfx::isValid(u)) return false;
     return true;
 #endif
 }
@@ -380,7 +372,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     streams_.resize(asset.vertex_streams.size(), BGFX_INVALID_HANDLE);
     bind_points_.resize(asset.vertex_streams.size());
     std::size_t bind_budget=32U*1024U*1024U;
-    const auto layout=CharacterVertexLayout();
+    const auto layout=CharacterRasterVertexLayout();
     std::size_t budget = 256U*1024U*1024U;
     for (std::size_t primitive = 0; primitive < asset.primitives.size(); ++primitive)
     {
@@ -509,7 +501,7 @@ bool CharacterGpu::InitializeStaticInspection(const NativeStaticCharacterInspect
     if(!InitializePrograms())return fail("actual character shader programs/uniforms/white texture allocation");
     images_.resize(source.Images().size(),BGFX_INVALID_HANDLE);
     streams_.resize(source.Surfaces().size(),BGFX_INVALID_HANDLE);
-    const auto layout=CharacterVertexLayout();
+    const auto layout=CharacterRasterVertexLayout();
     std::size_t budget=256U*1024U*1024U;
     for(std::size_t i=0;i<source.Surfaces().size();++i){
         const auto& s=source.Surfaces()[i];const auto& m=source.Materials().at(s.material);
@@ -524,7 +516,7 @@ bool CharacterGpu::InitializeStaticInspection(const NativeStaticCharacterInspect
         if(s.vertices.empty()||s.vertices.size()>std::numeric_limits<std::uint32_t>::max()/sizeof(Vertex))
             return fail(prefix+"vertex size budget");
         std::vector<Vertex> vertices;vertices.reserve(s.vertices.size());
-        for(const auto& v:s.vertices)vertices.push_back({v.position,v.normal,v.uv0,1.F,0.F});
+        for(const auto& v:s.vertices)vertices.push_back({v.position,v.normal,v.uv0,1.F,0.F,v.face_ownership});
         streams_[i]=bgfx::createDynamicVertexBuffer(static_cast<std::uint32_t>(vertices.size()),layout);
         if(!bgfx::isValid(streams_[i]))return fail(prefix+"bgfx dynamic vertex buffer allocation");
         bgfx::update(streams_[i],0,bgfx::copy(vertices.data(),static_cast<std::uint32_t>(vertices.size()*sizeof(Vertex))));
@@ -1048,7 +1040,7 @@ bool CharacterGpu::Update(std::span<const CharacterMatrix> world,bool preserve_g
     struct ExpressionWork { DeformedKey key; std::size_t slot; std::vector<Vertex> vertices; };
     std::vector<ExpressionWork> work;
     std::size_t vertices=0;
-    const auto layout=CharacterVertexLayout();
+    const auto layout=CharacterRasterVertexLayout();
     for (auto& draw:draws_)
     {
         if (!active(draw)) continue;
@@ -1327,7 +1319,7 @@ bool CharacterGpu::MaterializeCameraGeometry(std::span<const CameraGeometryPlan>
         for(std::size_t j=0;j<i;++j)if(plans[j].owner_==p.owner_)return false;
         total+=p.count_;
     }
-    const auto layout=CharacterVertexLayout();
+    const auto layout=CharacterRasterVertexLayout();
     if(layout.getStride()!=sizeof(Vertex))return false;
     // Prepare result storage before acquiring the GPU reservation. A single
     // allocation prevents a partial per-actor reservation if bgfx must grow
@@ -1369,7 +1361,7 @@ CharacterGpu::CameraGeometry CharacterGpu::BuildCameraGeometry(const std::array<
 {
     auto plan=PrepareCameraGeometry(position,yaw,eye,perspective,false,evaluations);
     if(plan.Status()!=CameraPlanStatus::Ready)return {};
-    const auto layout=CharacterVertexLayout();
+    const auto layout=CharacterRasterVertexLayout();
     if(bgfx::getAvailTransientVertexBuffer(plan.count_,layout)!=plan.count_)return {};
     CameraGeometry geometry(asset_->primitives.size());
     for(std::size_t j=0;j<plan.streams_.size();++j)
@@ -1576,8 +1568,18 @@ bool CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
     const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,
     const std::function<void(const float*,const char*,const char*)>& bind_ramp,Pass pass,
     bgfx::TextureHandle hard_depth,const std::array<float,4>& depth_uv,const CameraGeometry* geometry,
-    bool camera_correction,unsigned bangs_owner,bool styled_material_art) const
+    bool camera_correction,unsigned bangs_owner,bool styled_material_art,const StaticFaceOwnershipLight* static_face_ownership) const
 {
+    // Explicit static-only typed source; no legacy pose, SDF, alpha or
+    // material guide may reinterpret this additional scalar.
+    if(static_face_ownership){
+        const auto& key=static_face_ownership->direction;
+        if(!static_asset_||!static_asset_->AuthoredFaceOwnership()||asset_||
+           !std::ranges::all_of(key,[](float v){return std::isfinite(v);})||
+           std::abs(std::hypot(key[0],key[1],key[2])-1.F)>.002F||
+           !std::ranges::all_of(static_face_ownership->tint,[](float v){return std::isfinite(v)&&v>=0.F&&v<=2.F;}))
+            return false;
+    }
     const bool hard=pass==Pass::HardDepth || pass==Pass::HardDepthAll, mark=pass==Pass::BangsStencil, reveal=pass==Pass::Reveal;
     const auto owner=NprStencil::BangsOwner(bangs_owner);
     if ((mark || reveal) && !owner) return true; // Invalid or unassigned owner must not reveal.
@@ -1634,6 +1636,17 @@ bool CharacterGpu::Submit(bgfx::ViewId view, const std::array<float,3>& position
         const auto guide=use_material_art&&d.ramp_normal_guide ?
             ResolveRampNormalGuide(*d.ramp_normal_guide,model,current_pose_) : std::array<float,4>{};
         bgfx::setUniform(ramp_normal_guide_,guide.data());
+        const bool requested_face=static_face_ownership&&use_material_art&&d.semantic=="Skin"&&d.region=="Face";
+        const bool owned_face=requested_face&&!d.face_field&&!d.camera_correction&&!d.ramp_normal_guide&&
+            d.shadow_bias_strength==0.F&&d.face_layer==FaceLayerRole::None&&!d.eye_overlay_stack;
+        if(requested_face&&!owned_face)return false;
+        const auto key=owned_face?static_face_ownership->direction:std::array<float,3>{};
+        const auto tint=owned_face?static_face_ownership->tint:std::array<float,3>{1.F,1.F,1.F};
+        const float ownership_key[]{key[0],key[1],key[2],owned_face?1.F:0.F};
+        const float ownership_tint[]{tint[0],tint[1],tint[2],1.F};
+        // Reset every character-shader draw, including legacy/depth/alpha.
+        // Outline and cast shader programs have no ownership inputs.
+        bgfx::setUniform(static_face_key_,ownership_key);bgfx::setUniform(static_face_tint_,ownership_tint);
         const float impact[]{impact_amount_,exposure_linear_[0],exposure_linear_[1],exposure_linear_[2]};
         bgfx::setUniform(impact_,impact);
         BindCameraCorrection(d,model,eye,perspective && camera_correction);

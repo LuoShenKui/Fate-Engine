@@ -13,7 +13,19 @@ struct CharacterRasterVertex
     std::array<float,3> position,normal;
     std::array<float,2> uv;
     float outline_vertex_alpha,shadow_bias;
+    float face_ownership{}; // static artist ownership; legacy skin always zero
 };
+static_assert(sizeof(CharacterRasterVertex)==11*sizeof(float));
+// Actual production layout also used by resource exhaustion tests.
+inline bgfx::VertexLayout CharacterRasterVertexLayout()
+{
+    bgfx::VertexLayout layout;
+    layout.begin().add(bgfx::Attrib::Position,3,bgfx::AttribType::Float)
+        .add(bgfx::Attrib::Normal,3,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord0,2,bgfx::AttribType::Float)
+        .add(bgfx::Attrib::TexCoord1,1,bgfx::AttribType::Float).add(bgfx::Attrib::TexCoord2,1,bgfx::AttribType::Float)
+        .add(bgfx::Attrib::TexCoord3,1,bgfx::AttribType::Float).end();
+    return layout;
+}
 
 class CharacterGpu
 {
@@ -155,12 +167,14 @@ public:
     // Preflight complete actor-local Color blend order without GPU submission.
     bool CanOrderEyeOverlays(const std::array<float,3>& position,float yaw,
         const std::array<float,3>& eye,const std::array<float,3>& forward,const CameraGeometry* geometry) const;
+    struct StaticFaceOwnershipLight {std::array<float,3> direction,tint;};
     bool Submit(bgfx::ViewId view, const std::array<float, 3>& position, float yaw,
         const std::array<float,3>& eye, const std::array<float,3>& forward, bool transparent, bool eye_detail, bool hair_detail, bool face_detail, bool perspective,
         const std::function<void(const float*,const char*,const char*)>& bind_ramp,
         Pass pass = Pass::Color,bgfx::TextureHandle hard_depth = BGFX_INVALID_HANDLE,
         const std::array<float,4>& depth_uv = {},const CameraGeometry* geometry = nullptr,
-        bool camera_correction = true,unsigned bangs_owner = 1,bool styled_material_art = false) const;
+        bool camera_correction = true,unsigned bangs_owner = 1,bool styled_material_art = false,
+        const StaticFaceOwnershipLight* static_face_ownership=nullptr) const;
 
 private:
     bool InitializePrograms();
@@ -266,6 +280,7 @@ private:
     bgfx::UniformHandle impact_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle shadow_bias_=BGFX_INVALID_HANDLE;
     bgfx::UniformHandle ramp_normal_guide_=BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle static_face_key_=BGFX_INVALID_HANDLE,static_face_tint_=BGFX_INVALID_HANDLE;
     bgfx::UniformHandle options_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle hair_sampler_ = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle hair_band_ = BGFX_INVALID_HANDLE;

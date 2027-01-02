@@ -770,13 +770,23 @@ public:
   namespace fs=std::filesystem;
   const auto fail=[](std::string_view why){std::cerr<<"Static character inspection refused: "<<why<<'\n';return EXIT_FAILURE;};
   try{
-   const bool doubled=argc==14&&std::string_view(argv[13])=="--supersample-2x";
-   if(argc!=13&&!doubled)return fail("exact source/roles/metric camera/output arguments required");
+   if(argc<13||argc>15)return fail("exact source/roles/metric camera/output arguments required");
+   bool doubled=false,mask_on=false,mask_requested=false;
+   for(int i=13;i<argc;++i){
+    const std::string_view option=argv[i];
+    if(option=="--supersample-2x"&&!doubled){doubled=true;continue;}
+    if(!mask_requested&&(option=="--face-ownership-off"||option=="--face-ownership-on")){
+        mask_requested=true;mask_on=option=="--face-ownership-on";continue;
+    }
+    return fail("unknown or duplicate static inspection option");
+   }
    const auto input=fs::u8path(argv[2]);
    const auto read=[&](){return fate::static_character_inspection::Read(input);};
    const auto bytes=read();std::string error;
    const std::array<std::string,3> names{argv[4],argv[5],argv[6]};
-   auto source=DecodeNativeStaticCharacterInspection(bytes,argv[3],names,error);if(!source)return fail(error);
+   auto source=DecodeNativeStaticCharacterInspection(bytes,argv[3],names,error,
+       mask_requested?Asset::FaceOwnershipMode::Required:Asset::FaceOwnershipMode::Forbidden);
+   if(!source)return fail(error);
    const auto value=[](const char* text){
     char* end=nullptr;const float x=std::strtof(text,&end);
     if(!end||end==text||*end||!std::isfinite(x))throw std::runtime_error("invalid metric camera argument");
@@ -799,6 +809,12 @@ public:
        {"reviewed",false},{"production",false},{"art_accepted",false},{"images",json::array()}};
    if(doubled){report["raster_scale"]=2;report["raw_resolution"]={2*width,2*height};
        report["resolve"]="native GPU four-tap linear RGBA8; same-frame raw and logical evidence";}
+   if(mask_requested){
+       const auto& weights=*source->AuthoredFaceOwnership();
+       report["face_ownership"]={{"mode",mask_on?"on":"off"},{"attribute","_FATE_FACE_OWNERSHIP"},
+           {"excluded",weights.excluded},{"core",weights.core},{"transition",weights.transition},
+           {"scope","explicit unsigned static skin scalar and diagnostic opposite world face key; no anatomical validation or SDF"}};
+   }
    for(const auto& s:source->Surfaces()){
     const auto& m=source->Materials().at(s.material);
     const auto& image=source->Images().at(source->Textures().at(*m.base_texture).image);
@@ -816,6 +832,15 @@ public:
         return fail("unrigged static surface must never publish pose or owned/cast/face authority");
     const auto style=fate::static_character_inspection::Fidelity(front);
     renderer.ApplyFidelity(style);
+    // Fixed opposing world key is a controlled off/on diagnostic, not an
+    // authored style recommendation. Ordinary actor key and outline stay
+    // exactly as the existing shared Base style. No face SDF is invented.
+    const NativeFaceKey witness_key{{0.F,0.F,-front},ActorKeySpace::World,std::nullopt};
+    if(mask_requested){
+        if(!renderer.SetFaceKeyLight(mask_on?std::optional{witness_key}:std::nullopt))
+            return fail("actual optional masked face key refusal");
+    }else if(renderer.SetFaceKeyLight(witness_key))
+        return fail("unmasked static source cannot accept regional face key");
     constexpr float q=.7071067811865475F;
     struct Angle{int degrees;float s,c;};
     constexpr std::array angles{Angle{0,0,1},Angle{45,q,q},Angle{90,1,0},Angle{135,q,-q},Angle{180,0,-1},Angle{-135,-q,-q},Angle{-90,-1,0},Angle{-45,-q,q}};
