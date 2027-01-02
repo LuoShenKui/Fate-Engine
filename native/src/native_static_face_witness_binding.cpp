@@ -161,6 +161,7 @@ private:
         const auto expected=role_?static_cast<std::uint32_t>(triangle_):binding_.skin_triangles[triangle_];Need(ID(j.at("triangle"),r.source_triangle_count)==expected,"Measured source triangle selection/order mismatch.");
         const auto& rows=j.at("corners");Need(rows.is_array()&&rows.size()==3,"Expected exactly three measured oriented corners.");
         std::array<CornerKey,3> corners{Corner(rows[0]),Corner(rows[1]),Corner(rows[2])};Need(corners[0].source!=corners[1].source&&corners[1].source!=corners[2].source&&corners[0].source!=corners[2].source,"Degenerate measured source triangle IDs.");
+        if(role_==0)Need(std::array{corners[0].source,corners[1].source,corners[2].source}==binding_.skin_source_corners[triangle_],"Measured Skin source corner order differs from actual full evaluated parent row.");
         if(r.mirrored_source)std::swap(corners[1],corners[2]);
         for(unsigned k=0;k<3;++k){const auto& c=corners[k];const auto index=r.indices[3*triangle_+k];Need(index<r.positions.size(),"Raw GLB index bounds.");
             Need(r.positions[index]==c.position&&r.normals[index]==c.normal&&r.uv[index]==c.uv,"Raw oriented position/normal/UV corner mismatch.");
@@ -191,7 +192,7 @@ bool VerifyFaceWitnessBinding(std::istream& input,std::uintmax_t exact_bytes,
             total_v+=r.positions.size();total_i+=r.indices.size();
             Need(i?(r.marked_scalars.empty()&&r.source_triangle_count==r.indices.size()/3):(r.marked_scalars.size()==r.positions.size()&&binding.skin_triangles.size()==r.indices.size()/3),"Exact actual Skin scalar/selection or complete separate eye streams.");
         }
-        Need(!binding.skin_triangles.empty()&&std::ranges::is_sorted(binding.skin_triangles)&&std::adjacent_find(binding.skin_triangles.begin(),binding.skin_triangles.end())==binding.skin_triangles.end()&&binding.skin_triangles.back()<binding.roles[0].source_triangle_count,"Exact sorted Skin source triangle selection.");
+        Need(!binding.skin_triangles.empty()&&binding.skin_source_corners.size()==binding.skin_triangles.size()&&std::ranges::is_sorted(binding.skin_triangles)&&std::adjacent_find(binding.skin_triangles.begin(),binding.skin_triangles.end())==binding.skin_triangles.end()&&binding.skin_triangles.back()<binding.roles[0].source_triangle_count,"Exact sorted Skin source triangle selection.");
         const auto table=binding.selected_table;Need(!table.empty()&&table.size()<=MaxVertices,"Bounded complete selected source scalars.");bool zero=false,core=false,interior=false;
         for(std::size_t i=0;i<table.size();++i){const auto& r=table[i];Need(r.source_vertex<MaxVertices&&(!i||table[i-1].source_vertex<r.source_vertex)&&std::isfinite(r.value)&&r.value>=0.F&&r.value<=1.F,"Invalid sorted finite selected source scalar row.");zero|=r.value==0.F;core|=r.value==1.F;interior|=r.value>=.05F&&r.value<=.95F;}
         Need(zero&&core&&interior,"Missing actual selected zero/core/transition samples.");

@@ -120,7 +120,7 @@ option(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION "Build optional unsi
 if(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION)
     # Standalone strict private artist revision metadata/closure decoder.
     # Reused by the explicit two-stage local artist revision handoff form.
-    add_library(fate_native_static_character_revision_manifest STATIC src/native_static_character_revision_manifest.cpp src/native_static_face_companion_metadata.cpp src/native_static_face_witness_binding.cpp)
+    add_library(fate_native_static_character_revision_manifest STATIC src/native_static_character_revision_manifest.cpp src/native_static_face_companion_metadata.cpp src/native_static_face_witness_binding.cpp src/native_static_face_companion_graph.cpp src/native_static_face_companion_raw_glb.cpp src/native_static_face_companion_verify.cpp)
     target_include_directories(fate_native_static_character_revision_manifest PUBLIC src)
     target_include_directories(fate_native_static_character_revision_manifest SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
     target_link_libraries(fate_native_static_character_revision_manifest PUBLIC fate_native_project PRIVATE picosha2)
@@ -131,6 +131,12 @@ if(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION)
     target_link_libraries(fate_native_static_face_witness_binding_test PRIVATE fate_native_static_character_revision_manifest picosha2)
     add_test(NAME fate_native_static_face_witness_binding COMMAND fate_native_static_face_witness_binding_test)
     set_tests_properties(fate_native_static_face_witness_binding PROPERTIES TIMEOUT 30)
+    add_executable(fate_native_static_face_companion_verify_test tests/native_static_face_companion_verify_test.cpp)
+    target_link_libraries(fate_native_static_face_companion_verify_test PRIVATE fate_native_static_character_revision_manifest)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME fate_native_static_face_companion_verify COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_face_companion_verify_fixture.py" "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_static_face_companion_verify_test>)
+        set_tests_properties(fate_native_static_face_companion_verify PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
+    endif()
     if(Python3_Interpreter_FOUND)
         add_test(NAME fate_native_static_character_revision_manifest
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_character_revision_manifest_fixture.py"

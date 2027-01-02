@@ -25,6 +25,7 @@ struct FaceWitnessRawRole {
 struct FaceWitnessBinding {
     std::string_view witness_sha256,source_sha256,evaluated_l2_sha256,selection_sha256;
     std::span<const std::uint32_t> skin_triangles;
+    std::span<const std::array<std::uint32_t,3>> skin_source_corners; // exact selected full evaluated parent rows, pre-mirror
     std::array<FaceWitnessRawRole,3> roles;
     std::span<const FaceWitnessScalar> selected_table;
 };

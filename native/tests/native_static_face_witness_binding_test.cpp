@@ -23,6 +23,7 @@ struct Fixture {
     std::array<float,5> scalars{.5F,1.F,0.F,.5F,.25F};
     std::array<FaceWitnessScalar,4> table{{{0,.5F},{1,0.F},{2,1.F},{3,.25F}}};
     std::array<std::uint32_t,2> selected{3,7};
+    std::array<std::array<std::uint32_t,3>,2> selected_corners{{{0,1,2},{0,2,3}}};
     J witness;
     Fixture(){
         const auto row=[](unsigned v,std::array<float,3> p,std::array<float,2> u){return J{{"vertex",v},{"position",p},{"normal",{0,-1,0}},{"uv",u}};};
@@ -33,7 +34,7 @@ struct Fixture {
             {"surfaces",J::array({role(0,"Skin","skin-node","skin-mat",true,10,J::array({tri(3,c0,c1,c2),tri(7,split,c2,c3)})),
                 role(1,"LeftEye","eye-L","left-mat",false,1,J::array({tri(0,c0,c1,c2)})),role(2,"RightEye","eye-R","right-mat",false,1,J::array({tri(0,c0,c1,c2)}))})}};
     }
-    FaceWitnessBinding Bind(std::string_view raw){digest=Sha(raw);return {digest,source,eval,selection,selected,{{
+    FaceWitnessBinding Bind(std::string_view raw){digest=Sha(raw);return {digest,source,eval,selection,selected,selected_corners,{{
         {"Skin","skin-node","skin-mat",pigments[0],true,10,positions,normals,uv,skin_indices,scalars},
         {"LeftEye","eye-L","left-mat",pigments[1],false,1,eye_positions,eye_normals,eye_uv,eye_indices,{}},
         {"RightEye","eye-R","right-mat",pigments[2],false,1,eye_positions,eye_normals,eye_uv,eye_indices,{}}
@@ -65,6 +66,7 @@ int main(){try{
     {Fixture q;q.uv[0]={0,129.F};q.witness["surfaces"][0]["triangles"][0]["corners"][0]["uv"]={0,-128};refuse(q,q.witness.dump(),noop);} // source UV allowed but actual flipped UV exceeds bound
     {Fixture q;std::swap(q.positions[0],q.positions[1]);std::swap(q.normals[0],q.normals[1]);std::swap(q.uv[0],q.uv[1]);std::swap(q.scalars[0],q.scalars[1]);for(auto& i:q.skin_indices){if(i==0)i=1;else if(i==1)i=0;}refuse(q,q.witness.dump(),noop);} // oriented geometry unchanged, global raw index order noncanonical
     {Fixture q;q.witness["surfaces"][0]["node"]=std::string(2049,'x');refuse(q,q.witness.dump(),noop);} // lexical bound before JSON string allocation
+    {Fixture q;q.selected_corners[1]={0,3,2};refuse(q,q.witness.dump(),noop);} // actual full evaluated source row order must agree pre-mirror
     {Fixture q;q.scalars[3]=.75F;refuse(q,q.witness.dump(),noop);} // UV split differs from same source scalar
     {Fixture q;q.table[3].source_vertex=4;refuse(q,q.witness.dump(),noop);} // missing source ID and unused row
     {Fixture q;q.scalars[4]=.5F;q.table[3].value=.5F; // equal actual scalar still must not alias distinct source seam
