@@ -13,7 +13,13 @@
 class EditorStaticCharacterInspection final
 {
 public:
-    enum class Phase { Idle, PendingEnter, Active, PendingRestore, RestoreBlocked };
+    enum class Phase { Idle, PendingEnter, Active, PendingRestore, RestoreBlocked,
+        PendingCompareSwitch, CompareCandidate, PendingCompareRecovery, CompareRecoveryBlocked };
+    struct ComparisonFrame {
+        std::uint16_t width{},height{};
+        float azimuth{};
+        unsigned scale{};
+    };
     struct Frame
     {
         bgfx::TextureHandle color = BGFX_INVALID_HANDLE, raster_color = BGFX_INVALID_HANDLE;
@@ -24,10 +30,17 @@ public:
 
     Phase State()const noexcept{return phase_;}
     bool Busy()const noexcept{return phase_!=Phase::Idle;}
-    const NativeStaticCharacterInspectionAsset* Asset()const noexcept{return revision_owner_?&revision_owner_->Asset():asset_.get();}
-    const NativeVerifiedStaticCharacterRevision* Revision()const noexcept{return revision_owner_.get();}
-    const fate::static_character_inspection::MetricFrame* Framing()const noexcept{return Asset()?&framing_:nullptr;}
-    const std::filesystem::path& SourcePath()const noexcept{return source_;}
+    const NativeStaticCharacterInspectionAsset* Asset()const noexcept{return Revision()?&Revision()->Asset():asset_.get();}
+    const NativeVerifiedStaticCharacterRevision* Revision()const noexcept{return active_b_?comparison_owner_.get():revision_owner_.get();}
+    const NativeVerifiedStaticCharacterRevision* RevisionA()const noexcept{return revision_owner_.get();}
+    const NativeVerifiedStaticCharacterRevision* RevisionB()const noexcept{return comparison_owner_.get();}
+    bool ShowingB()const noexcept{return active_b_;}
+    const std::string& ComparisonStatus()const noexcept{return comparison_status_;}
+    const std::optional<ComparisonFrame>& LockedComparisonFrame()const noexcept{return switch_frame_;}
+    const fate::static_character_inspection::MetricFrame* Framing()const noexcept{
+        return Revision()?&Revision()->Framing():(asset_?&framing_:nullptr);
+    }
+    const std::filesystem::path& SourcePath()const noexcept{return active_b_?comparison_source_:source_;}
 
     // Only the owning workspace may call: busy includes any other modal,
     // export, audition, Play, drag, character Creator or moving preview.
@@ -41,6 +54,17 @@ public:
     // NEXT Draw only. Current source and original session checked before
     // releasing ordinary renderer. Failed static init schedules restore.
     bool Enter(const NativeEditSession&,bool workspace_busy,std::unique_ptr<SceneRenderer>& ordinary,std::string& error);
+    // B is explicit immutable local review, only while A is the active
+    // accepted typed artist snapshot. Identical metric frame, no autofit.
+    bool RequestComparison(const NativeEditSession&,const NativeStaticCharacterRevisionMetadata::Ptr&,
+        float azimuth,unsigned raster_scale,std::string& error);
+    bool RequestCompareSlot(const NativeEditSession&,bool show_b,float azimuth,unsigned raster_scale,std::string& error);
+    bool ClearComparison(std::string& error);
+    // NEXT Draw only, after the previous outer bgfx frame. Full B closure
+    // rechecked before retiring A on its initial switch. Recovery never
+    // recreates a lost source from disk: it uses retained exact prior owner.
+    void PrepareComparison(const NativeEditSession&,std::string& error);
+    void RetryComparison()noexcept;
     // No destruction on the frame that drew the static texture. Caller
     // stops drawing it, and invokes Restore on a later Draw.
     void RequestReturn()noexcept;
@@ -55,6 +79,11 @@ private:
     static bool OrdinaryRenderer(const SceneRenderer&)noexcept;
     static bool Eligible(const NativeEditSession&,bool workspace_busy,std::string&);
     bool SameSession(const NativeEditSession&)const;
+    bool PrepareRenderer(const NativeStaticCharacterInspectionAsset&,std::string& error);
+    bool MatchesMetric(const NativeStaticCharacterRevisionMetadata&)const noexcept;
+    bool MatchesCurrentFrame(float azimuth,unsigned scale)const noexcept;
+    void ComparisonFailed(std::string_view error);
+    std::optional<Frame> SubmitFrame(const NativeStaticCharacterInspectionAsset&,std::uint16_t,std::uint16_t,float,unsigned,std::string&);
     void DropStatic()noexcept;
     void Clear()noexcept;
 
@@ -70,6 +99,12 @@ private:
     NativeStaticCharacterInspectionAsset::Ptr asset_;
     NativeStaticCharacterRevisionMetadata::Ptr revision_metadata_;
     NativeVerifiedStaticCharacterRevision::Ptr revision_owner_;
+    NativeStaticCharacterRevisionMetadata::Ptr comparison_metadata_;
+    NativeVerifiedStaticCharacterRevision::Ptr comparison_owner_;
+    std::filesystem::path comparison_source_;
+    bool active_b_{},target_b_{},recovering_{};
+    std::optional<ComparisonFrame> last_frame_,switch_frame_;
+    std::string comparison_status_;
     std::optional<NativeFidelityProfile> style_;
     std::unique_ptr<SceneViewportTarget> raster_,logical_;
     std::unique_ptr<SceneRenderer> renderer_;

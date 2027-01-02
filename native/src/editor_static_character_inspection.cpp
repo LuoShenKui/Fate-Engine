@@ -86,24 +86,135 @@ bool EditorStaticCharacterInspection::Enter(const NativeEditSession& edit,bool b
         // registration guard. No ordinary scene may coexist with this owner.
         ordinary.reset();
         phase_=Phase::PendingRestore; // any subsequent failure requires restore
-        renderer_=std::make_unique<SceneRenderer>();
-        if(!renderer_->InitializeStaticCharacterInspection(*Asset(),error)){
-            DropStatic();return false;
-        }
-        renderer_->ApplyFidelity(*style_);
-        if(renderer_->SetCharacterPose({})||renderer_->SetCharacterExpressionMix({})||
-           renderer_->SetCharacterGarmentSimulation(0,{})||renderer_->SnapshotCharacterPublishedPose()||
-           renderer_->character_.HasFaceLayers()||renderer_->character_.HasEyeOverlayStacks()||
-           renderer_->character_.SupportsCastShadow()||renderer_->character_.ReadyForTrioMonoDiagnostic()||
-           renderer_->SceneShadowsActive()||renderer_->ActorShadowActive()){
-            error="Static inspection acquired unexpected pose or shadow authority.";DropStatic();return false;
-        }
-        raster_=std::make_unique<SceneViewportTarget>();logical_=std::make_unique<SceneViewportTarget>();
+        if(!PrepareRenderer(*Asset(),error))return false;
         phase_=Phase::Active;error.clear();return true;
     }catch(const std::exception& e){
         if(ordinary)Clear();else{DropStatic();phase_=Phase::PendingRestore;}
         error=e.what();return false;
     }
+}
+bool EditorStaticCharacterInspection::PrepareRenderer(const NativeStaticCharacterInspectionAsset& asset,std::string& error)
+{
+    renderer_=std::make_unique<SceneRenderer>();
+    if(!renderer_->InitializeStaticCharacterInspection(asset,error)){
+        DropStatic();return false;
+    }
+    renderer_->ApplyFidelity(*style_);
+    if(renderer_->SetCharacterPose({})||renderer_->SetCharacterExpressionMix({})||
+       renderer_->SetCharacterGarmentSimulation(0,{})||renderer_->SnapshotCharacterPublishedPose()||
+       renderer_->character_.HasFaceLayers()||renderer_->character_.HasEyeOverlayStacks()||
+       renderer_->character_.SupportsCastShadow()||renderer_->character_.ReadyForTrioMonoDiagnostic()||
+       renderer_->SceneShadowsActive()||renderer_->ActorShadowActive()){
+        error="Static inspection acquired unexpected pose or shadow authority.";DropStatic();return false;
+    }
+    raster_=std::make_unique<SceneViewportTarget>();logical_=std::make_unique<SceneViewportTarget>();
+    return true;
+}
+bool EditorStaticCharacterInspection::MatchesMetric(const NativeStaticCharacterRevisionMetadata& m)const noexcept
+{
+    return m.Pivot()==framing_.pivot&&m.Radius()==framing_.radius&&m.Front()==(framing_.front>0.F?"+z":"-z");
+}
+bool EditorStaticCharacterInspection::MatchesCurrentFrame(float azimuth,unsigned scale)const noexcept
+{
+    return last_frame_&&last_frame_->azimuth==azimuth&&last_frame_->scale==scale;
+}
+bool EditorStaticCharacterInspection::RequestComparison(const NativeEditSession& edit,
+    const NativeStaticCharacterRevisionMetadata::Ptr& metadata,float azimuth,unsigned scale,std::string& error)
+{
+    if(phase_!=Phase::Active||!revision_owner_||active_b_||comparison_owner_||!metadata||
+       !SameSession(edit)||!MatchesCurrentFrame(azimuth,scale)){
+        error="Show the accepted artist revision A at the requested camera/raster before selecting a new B.";return false;
+    }
+    if(metadata->MarkerSha256()==revision_owner_->Metadata().MarkerSha256()||!MatchesMetric(*metadata)){
+        error="Comparison B requires a distinct revision and exactly the same native metric pivot, radius and front as A.";return false;
+    }
+    try{
+        auto b=VerifyNativeStaticCharacterRevision(metadata,error);if(!b)return false;
+        comparison_source_=b->Metadata().Marker().parent_path()/"inspection.glb";
+        comparison_metadata_=metadata;comparison_owner_=std::move(b);
+        target_b_=true;recovering_=false;switch_frame_=last_frame_;comparison_status_.clear();
+        phase_=Phase::PendingCompareSwitch;error.clear();return true;
+    }catch(const std::exception& e){error=e.what();return false;}
+}
+bool EditorStaticCharacterInspection::RequestCompareSlot(const NativeEditSession& edit,bool show_b,float azimuth,unsigned scale,std::string& error)
+{
+    if(phase_!=Phase::Active||!revision_owner_||!comparison_owner_||show_b==active_b_||
+       !SameSession(edit)||!MatchesCurrentFrame(azimuth,scale)){
+        error="Render the current retained revision at the requested camera/raster before switching.";comparison_status_=error;return false;
+    }
+    target_b_=show_b;recovering_=false;switch_frame_=last_frame_;comparison_status_.clear();
+    phase_=Phase::PendingCompareSwitch;error.clear();return true;
+}
+bool EditorStaticCharacterInspection::ClearComparison(std::string& error)
+{
+    if(phase_!=Phase::Active||active_b_||!comparison_owner_){
+        error="Show revision A before clearing retained comparison B.";comparison_status_=error;return false;
+    }
+    comparison_owner_.reset();comparison_metadata_.reset();comparison_source_.clear();
+    comparison_status_="Comparison B released; retained revision A unchanged.";error.clear();return true;
+}
+void EditorStaticCharacterInspection::PrepareComparison(const NativeEditSession& edit,std::string& error)
+{
+    if(phase_!=Phase::PendingCompareSwitch&&phase_!=Phase::PendingCompareRecovery)return;
+    const bool recovery=phase_==Phase::PendingCompareRecovery;
+    if(!SameSession(edit)||!switch_frame_){
+        error="Original ordinary workspace changed; comparison cannot continue.";
+        comparison_status_=error;
+        if(!recovery&&comparison_metadata_){comparison_owner_.reset();comparison_metadata_.reset();comparison_source_.clear();}
+        phase_=recovery?Phase::CompareRecoveryBlocked:Phase::Active;
+        if(!recovery)switch_frame_.reset();
+        return;
+    }
+    bool retired=false;
+    const auto refuse_before_retire=[&](std::string_view reason){
+        if(comparison_metadata_){comparison_owner_.reset();comparison_metadata_.reset();comparison_source_.clear();}
+        comparison_status_="Comparison refused before retiring current revision: "+std::string(reason);
+        phase_=Phase::Active;switch_frame_.reset();
+    };
+    try{
+        if(!recovery&&comparison_metadata_){
+            // The initial B source must still match its reviewed bytes. Drop
+            // pending CPU B before re-decoding to bound owner memory. The
+            // accepted A renderer and its owner remain alive throughout.
+            comparison_owner_.reset();
+            auto fresh=VerifyNativeStaticCharacterRevision(comparison_metadata_,error);
+            if(!fresh||!MatchesMetric(fresh->Metadata())){
+                if(error.empty())error="Comparison B metric changed before entry.";
+                comparison_metadata_.reset();comparison_source_.clear();
+                comparison_status_="Comparison B refused before retiring A: "+error;
+                phase_=Phase::Active;switch_frame_.reset();return;
+            }
+            comparison_owner_=std::move(fresh);comparison_metadata_.reset();
+        }
+        if(recovery){target_b_=active_b_;recovering_=true;}
+        const auto* target=target_b_?comparison_owner_.get():revision_owner_.get();
+        if(!target){
+            error="Retained comparison target missing.";
+            if(recovery)ComparisonFailed(error);else refuse_before_retire(error);
+            return;
+        }
+        // No submitted texture survives this Draw boundary. Exactly one
+        // registered SceneRenderer; immutable CPU owners remain live.
+        DropStatic();retired=true;
+        phase_=recovery?Phase::CompareRecoveryBlocked:Phase::PendingCompareRecovery;
+        if(!PrepareRenderer(target->Asset(),error)){ComparisonFailed(error);return;}
+        phase_=Phase::CompareCandidate;error.clear();
+    }catch(const std::exception& e){
+        error=e.what();
+        if(!recovery&&!retired)refuse_before_retire(error);
+        else ComparisonFailed(error);
+    }
+}
+void EditorStaticCharacterInspection::ComparisonFailed(std::string_view error)
+{
+    comparison_status_=std::string(recovering_?"Could not restore retained revision: ":"Comparison switch refused: ")+std::string(error);
+    // Submit may have queued partial passes. No destruction inside that
+    // Draw: next transition runs only after the outer frame has drained.
+    phase_=recovering_?Phase::CompareRecoveryBlocked:Phase::PendingCompareRecovery;
+}
+void EditorStaticCharacterInspection::RetryComparison()noexcept
+{
+    if(phase_==Phase::CompareRecoveryBlocked)phase_=Phase::PendingCompareRecovery;
 }
 void EditorStaticCharacterInspection::DropStatic()noexcept
 {
@@ -111,14 +222,17 @@ void EditorStaticCharacterInspection::DropStatic()noexcept
 }
 void EditorStaticCharacterInspection::Clear()noexcept
 {
-    DropStatic();style_.reset();asset_.reset();revision_owner_.reset();revision_metadata_.reset();std::string{}.swap(source_bytes_);
+    DropStatic();style_.reset();asset_.reset();revision_owner_.reset();revision_metadata_.reset();
+    comparison_owner_.reset();comparison_metadata_.reset();comparison_source_.clear();comparison_status_.clear();
+    active_b_=target_b_=recovering_=false;last_frame_.reset();switch_frame_.reset();std::string{}.swap(source_bytes_);
     edit_=nullptr;project_.clear();source_.clear();recipe_sha_.clear();scene_sha_.clear();
     selected_.reset();phase_=Phase::Idle;
 }
 void EditorStaticCharacterInspection::RequestReturn()noexcept
 {
     if(phase_==Phase::PendingEnter)Clear();
-    else if(phase_==Phase::Active)phase_=Phase::PendingRestore;
+    else if(phase_==Phase::Active||phase_==Phase::PendingCompareSwitch||phase_==Phase::CompareCandidate||
+            phase_==Phase::PendingCompareRecovery||phase_==Phase::CompareRecoveryBlocked)phase_=Phase::PendingRestore;
 }
 bool EditorStaticCharacterInspection::Restore(const NativeEditSession& edit,
     std::unique_ptr<SceneRenderer>& ordinary,const RestoreOrdinary& prepare,std::string& error)
@@ -143,7 +257,34 @@ bool EditorStaticCharacterInspection::Restore(const NativeEditSession& edit,
 std::optional<EditorStaticCharacterInspection::Frame> EditorStaticCharacterInspection::Submit(
     std::uint16_t width,std::uint16_t height,float degrees,unsigned scale,std::string& error)
 {
-    if(phase_!=Phase::Active||!renderer_||!raster_||!logical_||!width||!height||
+    const bool candidate=phase_==Phase::CompareCandidate;
+    if(phase_!=Phase::Active&&!candidate){error="Static inspection renderer is not ready to submit.";return {};}
+    const auto* candidate_owner=target_b_?comparison_owner_.get():revision_owner_.get();
+    const auto* target=candidate?(candidate_owner?&candidate_owner->Asset():nullptr):Asset();
+    if(!target){error="Retained static asset unavailable.";if(candidate)ComparisonFailed(error);return {}; }
+    if(candidate&&(!switch_frame_||switch_frame_->width!=width||switch_frame_->height!=height||
+        switch_frame_->azimuth!=degrees||switch_frame_->scale!=scale)){
+        error="Comparison requires the exact retained camera and raster frame.";ComparisonFailed(error);return {};
+    }
+    std::optional<Frame> frame;
+    try{frame=SubmitFrame(*target,width,height,degrees,scale,error);}
+    catch(const std::exception& e){error=e.what();}
+    if(!frame){
+        last_frame_.reset();if(candidate)ComparisonFailed(error);return {};
+    }
+    last_frame_=ComparisonFrame{width,height,degrees,scale};
+    if(candidate){
+        active_b_=target_b_;phase_=Phase::Active;switch_frame_.reset();
+        if(recovering_)comparison_status_="Prior retained revision restored. "+comparison_status_;
+        else comparison_status_=active_b_?"Showing retained revision B.":"Showing retained revision A.";
+        recovering_=false;
+    }
+    return frame;
+}
+std::optional<EditorStaticCharacterInspection::Frame> EditorStaticCharacterInspection::SubmitFrame(
+    const NativeStaticCharacterInspectionAsset& asset,std::uint16_t width,std::uint16_t height,float degrees,unsigned scale,std::string& error)
+{
+    if(!renderer_||!raster_||!logical_||!width||!height||
        width>1280||height>800||!std::isfinite(degrees)||std::abs(degrees)>180.F||(scale!=1&&scale!=2)){
         error="Active static inspection requires bounded dimensions, angle and explicit 1x or 2x raster.";return {};
     }
@@ -156,7 +297,7 @@ std::optional<EditorStaticCharacterInspection::Frame> EditorStaticCharacterInspe
     const CameraPlacement camera{{p[0]+framing_.radius*direction[0],p[1],
         p[2]+framing_.radius*framing_.front*direction[1]},p,true};
     renderer_->SetCamera(camera);
-    for(const auto& s:Asset()->Surfaces())for(const auto& v:s.vertices){
+    for(const auto& s:asset.Surfaces())for(const auto& v:s.vertices){
         const auto q=renderer_->ProjectViewport(width,height,v.position);
         if(!q||!((*q)[0]>0.F&&(*q)[0]<1.F&&(*q)[1]>0.F&&(*q)[1]<1.F)){
             error="Actual static camera clips source vertices at this aspect; resize or select a wider metric frame.";return {};

@@ -418,6 +418,8 @@ private:
     std::string static_inspection_error_;
     std::optional<StaticInspectionPresentation> static_inspection_presented_;
     std::string StaticInspectionBlockReason()const;
+    bool DrawStaticRevisionFields(std::string_view blocked);
+    bool DrawStaticComparisonModal();
     bool DrawStaticInspectionOpen(bool show_button,bool requested);
     void DrawStaticInspectionMode();
     std::shared_ptr<EditorGenericCreatorInspection> generic_creator_;

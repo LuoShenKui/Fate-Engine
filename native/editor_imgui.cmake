@@ -156,6 +156,10 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN AND Python3_Interpreter_FOUND)
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_editor_static_character_inspection_ui_test> manifest)
         set_tests_properties(fate_native_vulkan_editor_static_artist_revision_ui PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
+        add_test(NAME fate_native_vulkan_editor_static_artist_comparison_ui
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_editor_static_character_inspection_ui_test> compare)
+        set_tests_properties(fate_native_vulkan_editor_static_artist_comparison_ui PROPERTIES TIMEOUT 240 LABELS graphics RUN_SERIAL TRUE)
         set(FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_MARKER "" CACHE FILEPATH "Optional actual private saved/cold abstract artist revision marker")
         set(FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_SHA256 "" CACHE STRING "Independent actual private artist revision marker content SHA256")
         if(FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_MARKER AND FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_SHA256)
@@ -166,6 +170,20 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN AND Python3_Interpreter_FOUND)
             set_tests_properties(fate_native_vulkan_editor_static_real_artist_revision_ui PROPERTIES TIMEOUT 180 LABELS graphics RUN_SERIAL TRUE)
         elseif(FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_MARKER OR FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_SHA256)
             message(FATAL_ERROR "Actual static artist revision UI fixture requires both exact marker and independent SHA256")
+        endif()
+        set(FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_B_MARKER "" CACHE FILEPATH "Optional second exact saved/cold Blender abstract marker")
+        set(FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_B_SHA256 "" CACHE STRING "Independent second actual abstract marker content SHA256")
+        if(FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_B_MARKER OR FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_B_SHA256)
+            if(NOT FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_MARKER OR NOT FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_SHA256 OR
+               NOT FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_B_MARKER OR NOT FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_B_SHA256)
+                message(FATAL_ERROR "Actual static paired artist revision UI requires both exact marker paths and both independent SHA256 values")
+            endif()
+            add_test(NAME fate_native_vulkan_editor_static_real_artist_comparison_ui
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_editor_static_character_inspection_ui_test>
+                    compare-real "${FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_MARKER}" "${FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_SHA256}"
+                    "${FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_B_MARKER}" "${FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_B_SHA256}")
+            set_tests_properties(fate_native_vulkan_editor_static_real_artist_comparison_ui PROPERTIES TIMEOUT 180 LABELS graphics RUN_SERIAL TRUE)
         endif()
     else()
         add_test(NAME fate_native_vulkan_editor_static_character_inspection_default_off

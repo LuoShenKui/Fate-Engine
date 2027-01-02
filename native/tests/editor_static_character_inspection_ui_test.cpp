@@ -65,9 +65,9 @@ Pixels Read(bgfx::TextureHandle source,unsigned w,unsigned h)
     const std::array requests{ReadSource{source,w,h}};
     auto images=ReadTogether(requests);return std::move(images.front());
 }
-bool Test(const char* ordinary,const char* source,const char* sha,std::string_view mode,std::span<char*> expected)
+bool Test(const char* ordinary,const char* source,const char* sha,std::string_view mode,std::span<char*> expected,std::span<char*> comparison)
 {
-    const bool manifest=mode.starts_with("manifest");
+    const bool manifest=mode.starts_with("manifest")||mode=="compare"||mode=="compare-real";
     const bool enabled=mode!="off";
     std::string error;auto edit=NativeEditSession::Open(ordinary,error);Need(bool(edit),error);
     Need(edit->HasSource()&&!edit->IsDirty()&&!edit->Project().character&&edit->Project().additional_actors.empty(),
@@ -160,11 +160,12 @@ bool Test(const char* ordinary,const char* source,const char* sha,std::string_vi
     };
     const auto modal=[](){return ImGui::FindWindowByName("Local Static Character Inspection");};
     const auto top=[](){return ImGui::FindWindowByName("Fate Creator - Local Static Character");};
-    const auto field=[&](const char* label,const char* value){
-        if(!hit(modal(),label)||!key(SDL_SCANCODE_A,SDLK_A,SDL_KMOD_CTRL))return false;
+    const auto enter_field=[&](ImGuiWindow* window,const char* label,const char* value){
+        if(!hit(window,label)||!key(SDL_SCANCODE_A,SDLK_A,SDL_KMOD_CTRL))return false;
         SDL_Event e{};e.type=SDL_EVENT_TEXT_INPUT;e.text.windowID=1;e.text.text=value;
         return QueueEditorInput(e,1)&&draw()&&key(SDL_SCANCODE_RETURN,SDLK_RETURN,SDL_KMOD_NONE)&&draw();
     };
+    const auto field=[&](const char* label,const char* value){return enter_field(modal(),label,value);};
     const auto menu=[&](){
         return hit(ImGui::FindWindowByName("##MainMenuBar"),"View",true)&&draw(true);
     };
@@ -270,6 +271,132 @@ bool Test(const char* ordinary,const char* source,const char* sha,std::string_vi
                 Need(draw()&&workspace.StaticInspectionPresented()&&
                      Read(workspace.StaticInspectionPresented()->color,frame.width,frame.height)==snapshot,
                      "Actual immutable revision repeat native texture.");
+                if(mode=="compare"||mode=="compare-real"){
+                    const bool real_pair=mode=="compare-real";
+                    Need(comparison.size()==(real_pair?3:7),"Exact independent paired marker fixture paths/pins.");
+                    using Phase=EditorStaticCharacterInspection::Phase;
+                    const auto* inspection=workspace.StaticCharacterInspection();
+                    const auto bmodal=[](){return ImGui::FindWindowByName("Compare Artist Revision B");};
+                    const auto open_b=[&](const char* p,const char* pin){
+                        return hit(top(),"Review comparison B...")&&draw()&&bmodal()&&bmodal()->Active&&
+                            enter_field(bmodal(),"Absolute artist-revision.json",p)&&
+                            enter_field(bmodal(),"Expected revision SHA-256",pin)&&
+                            hit(bmodal(),"Read pinned revision metadata")&&draw(true);
+                    };
+                    const auto bconfirm=[&](){return hit(bmodal(),"Confirm displayed local paths and exact revision closure");};
+                    const auto bverify=[&](bool disabled=false){return hit(bmodal(),"Verify and compare B",false,disabled);};
+                    const auto finish_switch=[&](bool showing_b){
+                        return draw()&&draw()&&draw(true)&&inspection->State()==Phase::Active&&
+                            inspection->ShowingB()==showing_b&&workspace.StaticInspectionPresented().has_value();
+                    };
+                    struct PairFrame{Pixels pixels;unsigned w,h,scale;};
+                    const auto capture=[&](unsigned scale){
+                        Need(draw(true)&&workspace.StaticInspectionPresented(),"Actual paired native texture.");
+                        const auto f=*workspace.StaticInspectionPresented();
+                        Need(f.raster_scale==scale&&f.raster_width==f.width*scale&&f.raster_height==f.height*scale,
+                             "Actual same requested paired raster dimensions.");
+                        const std::array sources{ReadSource{f.color,f.width,f.height},ReadSource{f.raster_color,f.raster_width,f.raster_height}};
+                        auto images=ReadTogether(std::span(sources).first(scale==2?2:1));
+                        if(scale==2){
+                            unsigned mixed=0,not_point=0,maximum=0;
+                            for(unsigned y=0;y<f.height;++y)for(unsigned x=0;x<f.width;++x){
+                                const auto a=(std::size_t(2*y)*f.raster_width+2*x)*4,b=(std::size_t(y)*f.width+x)*4;
+                                bool varied=false,different=false;
+                                for(unsigned c=0;c<4;++c){
+                                    const unsigned p=images[1][a+c],q=images[1][a+c+4],
+                                      r=images[1][a+c+std::size_t(f.raster_width)*4],t=images[1][a+c+std::size_t(f.raster_width)*4+4];
+                                    maximum=std::max(maximum,unsigned(std::abs(int((p+q+r+t+2)/4)-int(images[0][b+c]))));
+                                    if(c<3){varied|=p!=q||p!=r||p!=t;different|=p!=images[0][b+c];}
+                                }mixed+=varied;not_point+=different;
+                            }
+                            std::cerr<<"Comparison actual 2x "<<f.raster_width<<'x'<<f.raster_height<<" -> "<<f.width<<'x'<<f.height
+                                     <<" mixed="<<mixed<<" not-point="<<not_point<<" max="<<maximum<<'\n';
+                            Need(maximum<=1&&mixed>=16&&not_point>=16,"Actual paired native 2x four-tap resolve.");
+                        }
+                        return PairFrame{std::move(images[0]),f.width,f.height,scale};
+                    };
+                    const auto exact=[&](const PairFrame& a,const PairFrame& b){return a.w==b.w&&a.h==b.h&&a.scale==b.scale&&a.pixels==b.pixels;};
+                    const auto changed=[&](const PairFrame& a,const PairFrame& b){
+                        Need(a.w==b.w&&a.h==b.h&&a.scale==b.scale,"Matched actual paired dimensions and scale.");
+                        // Independently known explicit fixture PNG RGB, not
+                        // inferred from the displayed texture or renderer.
+                        // The fixed +Z front lit ramp is unit RGB; Eye always
+                        // uses a unit ramp. Decode the sRGB PNG to linear
+                        // RGBA8 independently of the GPU upload/render.
+                        const auto linear=[](std::array<unsigned,3> rgb){
+                            for(auto& c:rgb){const double v=c/255.;c=unsigned(std::lround(255.*(v<=.04045?v/12.92:std::pow((v+.055)/1.055,2.4))));}
+                            return rgb;
+                        };
+                        const auto skin_a=linear(real_pair?std::array<unsigned,3>{21,32,43}:std::array<unsigned,3>{220,158,110});
+                        const auto skin_b=linear(real_pair?std::array<unsigned,3>{210,90,55}:std::array<unsigned,3>{130,190,170});
+                        const auto eye_l=linear(real_pair?std::array<unsigned,3>{72,83,94}:std::array<unsigned,3>{40,20,240});
+                        const auto eye_r=linear(real_pair?std::array<unsigned,3>{105,116,127}:std::array<unsigned,3>{10,230,30});
+                        const auto pixel_matches=[](const Pixels& p,std::size_t i,const std::array<unsigned,3>& rgb){
+                            for(unsigned c=0;c<3;++c)if(std::abs(int(p[i+c])-int(rgb[c]))>1)return false;
+                            return true;
+                        };
+                        const auto homogeneous=[&](const PairFrame& f,unsigned x,unsigned y,const std::array<unsigned,3>& rgb){
+                            const auto i=(std::size_t(y)*f.w+x)*4;
+                            if(!pixel_matches(f.pixels,i,rgb))return false;
+                            for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){
+                                const auto j=(std::size_t(int(y)+dy)*f.w+int(x)+dx)*4;
+                                if(!std::equal(f.pixels.begin()+i,f.pixels.begin()+i+4,f.pixels.begin()+j))return false;
+                            }
+                            return true;
+                        };
+                        unsigned different=0,skin=0,left=0,right=0;
+                        for(unsigned y=1;y+1<a.h;++y)for(unsigned x=1;x+1<a.w;++x){
+                            const auto i=(std::size_t(y)*a.w+x)*4;
+                            const bool differs=!std::equal(a.pixels.begin()+i,a.pixels.begin()+i+4,b.pixels.begin()+i);
+                            different+=differs;
+                            // Observe both predicted pigment values at the
+                            // same interior pixel, not arbitrary differences.
+                            skin+=differs&&homogeneous(a,x,y,skin_a)&&homogeneous(b,x,y,skin_b);
+                            const bool l=homogeneous(a,x,y,eye_l),r=homogeneous(a,x,y,eye_r);
+                            if(l||r){
+                                Need(!differs,"Actual unrelated eye core unchanged.");
+                                left+=l;right+=r;
+                            }
+                        }
+                        std::cerr<<"Comparison actual "<<a.scale<<"x difference="<<different<<" predicted changed skin cores="<<skin
+                                 <<" independent left/right eye cores="<<left<<'/'<<right<<'\n';
+                        Need(different>100&&skin>=16&&left>16&&right>16,
+                             "Actual predicted Skin pigment change and distinct exact retained eye pigment cores.");
+                    };
+                    const auto a1=capture(1);
+                    if(!real_pair){
+                    Need(open_b(comparison[3],std::string(64,'0').c_str())&&logged.find("marker digest mismatch")!=std::string::npos,
+                         "Actual B wrong marker SHA refuse.");
+                    Need(enter_field(bmodal(),"Expected revision SHA-256",comparison[4])&&
+                         hit(bmodal(),"Read pinned revision metadata")&&draw(true)&&bverify(true),
+                         "Actual B metadata-only and explicit consent guard.");
+                    Need(bconfirm()&&bverify()&&draw(true)&&logged.find("exactly the same native metric")!=std::string::npos&&
+                         !inspection->ShowingB()&&inspection->State()==Phase::Active,
+                         "Actual mismatched B frame refused while A still active.");
+                    Need(hit(bmodal(),"Cancel comparison")&&draw()&&exact(a1,capture(1)),"Actual mismatched B leaves A exact.");
+                    Need(open_b(comparison[5],comparison[6])&&bconfirm()&&bverify()&&inspection->State()==Phase::PendingCompareSwitch,
+                         "Actual B accepted for next-Draw closure recheck.");
+                    std::cout<<"ARTIST_COMPARE_PENDING_SWITCH\n"<<std::flush;
+                    std::string ack;Need(bool(std::getline(std::cin,ack))&&ack=="comparison-source-changed","Actual B stale fixture signal.");
+                    Need(draw()&&draw()&&draw(true)&&inspection->State()==Phase::Active&&!inspection->ShowingB()&&!inspection->RevisionB()&&
+                         inspection->ComparisonStatus().find("Stale saved Blender source")!=std::string::npos&&exact(a1,capture(1)),
+                         "Actual late-stale B refused before A retirement; exact prior A pixels.");
+                    }
+                    Need(open_b(comparison[0],comparison[1])&&bconfirm()&&bverify()&&finish_switch(true),
+                         "Actual accepted B sequential native switch.");
+                    Need(inspection->Revision()->Metadata().MarkerSha256()==comparison[1]&&inspection->Asset()->SourceSha256()==comparison[2],
+                         "Actual current B exact typed source pins.");
+                    changed(a1,capture(1));
+                    Need(hit(top(),"Show A")&&finish_switch(false)&&exact(a1,capture(1)),"Actual exact A 1x return.");
+                    Need(hit(top(),"2x native resolved raster")&&draw(),"Actual A 2x control.");
+                    const auto a2=capture(2);
+                    Need(hit(top(),"Show B")&&finish_switch(true),"Actual B 2x same-camera switch.");
+                    changed(a2,capture(2));
+                    Need(hit(top(),"Show A")&&finish_switch(false)&&exact(a2,capture(2)),"Actual exact A 2x return.");
+                    Need(hit(top(),"1x native raster")&&draw()&&hit(top(),"Clear B")&&draw()&&
+                         !inspection->RevisionB()&&exact(a1,capture(1))&&unchanged(),
+                         "Actual clear B retains A and original workspace.");
+                }
                 Need(key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&
                      key(SDL_SCANCODE_F8,SDLK_F8,SDL_KMOD_NONE)&&unchanged(),"Manifest inspection blocks ordinary redo/save/reload.");
                 Need(hit(top(),"Return to ordinary Project")&&draw()&&draw()&&draw()&&inactive()&&unchanged(),
@@ -284,7 +411,7 @@ bool Test(const char* ordinary,const char* source,const char* sha,std::string_vi
         Need(edit->Redo(&error)&&edit->IsDirty()&&edit->Undo(&error)&&!edit->IsDirty(),"Original ordinary undo/redo history survived revision inspection.");
         bgfx::resetView(panel_view);
         std::cout<<"ACTUAL_STATIC_ARTIST_REVISION_UI "<<mode
-            <<(mode=="manifest-real"?" real saved/cold Blender abstract revision":" portable abstract source token")
+            <<((mode=="manifest-real"||mode=="compare-real")?" real saved/cold Blender abstract revision":" portable abstract source token")
             <<"; no Blender execution in Editor, rig/sign/art.\n";return true;
     }
     const auto fill=[&](const char* digest,const char* right){
@@ -400,13 +527,15 @@ bool Test(const char* ordinary,const char* source,const char* sha,std::string_vi
 }
 int main(int argc,char** argv)
 {
-    if(argc!=5&&argc!=11)return 1;
+    if(argc!=5&&argc!=11&&argc!=14&&argc!=18)return 1;
     const std::string_view mode=argv[4];
-    const bool manifest=mode=="manifest"||mode=="manifest-stale"||mode=="manifest-late-stale"||mode=="manifest-real";
-    if((manifest&&argc!=11)||(!manifest&&(argc!=5||(mode!="on"&&mode!="off"))))return 1;
+    const bool paired=mode=="compare"||mode=="compare-real";
+    const int comparison_count=mode=="compare-real"?3:7;
+    const bool manifest=mode=="manifest"||mode=="manifest-stale"||mode=="manifest-late-stale"||mode=="manifest-real"||paired;
+    if((paired&&argc!=11+comparison_count)||(manifest&&!paired&&argc!=11)||(!manifest&&(argc!=5||(mode!="on"&&mode!="off"))))return 1;
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
     if(!bgfx::init(init))return 2;bool ok=false;
-    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],mode,manifest?std::span<char*>(argv+5,6):std::span<char*>{});}
+    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],mode,manifest?std::span<char*>(argv+5,6):std::span<char*>{},paired?std::span<char*>(argv+11,comparison_count):std::span<char*>{});}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(panel_view);bgfx::shutdown();return ok?0:3;
 }

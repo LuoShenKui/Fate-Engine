@@ -6449,6 +6449,71 @@ std::string EditorWorkspace::StaticInspectionBlockReason()const
         return "The ordinary scene renderer must be current before static inspection.";
     return {};
 }
+bool EditorWorkspace::DrawStaticRevisionFields(std::string_view blocked)
+{
+    const auto reset_revision=[&]{
+        static_inspection_metadata_.reset();static_inspection_revision_confirmed_=false;static_inspection_error_.clear();
+    };
+    ImGui::TextWrapped("Private unsigned artist revision. Read the exact marker metadata first. External saved source and request are not read until you explicitly confirm the displayed paths.");
+    ImGui::SetNextItemWidth(620.F);
+    bool changed=ImGui::InputText("Absolute artist-revision.json",static_inspection_marker_.data(),static_inspection_marker_.size());
+    ImGui::SetNextItemWidth(620.F);
+    changed|=ImGui::InputText("Expected revision SHA-256",static_inspection_marker_sha_.data(),static_inspection_marker_sha_.size());
+    if(changed)reset_revision();
+    ImGui::BeginDisabled(!blocked.empty()||!static_inspection_marker_[0]||!static_inspection_marker_sha_[0]);
+    if(ImGui::Button("Read pinned revision metadata")){
+        reset_revision();
+        try{
+            static_inspection_metadata_=ReadNativeStaticCharacterRevisionMetadata(
+                std::filesystem::u8path(static_inspection_marker_.data()),static_inspection_marker_sha_.data(),static_inspection_error_);
+        }catch(const std::exception& e){static_inspection_error_=e.what();}
+    }
+    ImGui::EndDisabled();
+    if(static_inspection_metadata_){
+        const auto& m=*static_inspection_metadata_;
+        const auto source=m.Source().path.generic_u8string(),request=m.Request().path.generic_u8string();
+        ImGui::TextUnformatted("Pinned metadata only (external files not yet read)");
+        if(ImGui::BeginChild("Artist revision locked metadata",{700.F,270.F},ImGuiChildFlags_Borders)){
+            ImGui::TextWrapped("Saved Blender source: %s",reinterpret_cast<const char*>(source.c_str()));
+            ImGui::TextWrapped("Source SHA-256: %s",m.Source().sha256.c_str());
+            ImGui::TextWrapped("Explicit request: %s",reinterpret_cast<const char*>(request.c_str()));
+            ImGui::TextWrapped("Request SHA-256: %s",m.Request().sha256.c_str());
+            ImGui::Text("Metric pivot (native Y-up meters): %.4f, %.4f, %.4f",m.Pivot()[0],m.Pivot()[1],m.Pivot()[2]);
+            ImGui::Text("Metric radius: %.4f m | Front %s",m.Radius(),m.Front().c_str());
+            for(const auto& role:m.Roles())ImGui::TextWrapped("%s | object %s | material %s",role.role.c_str(),role.object.c_str(),role.material.c_str());
+            for(const auto& member:m.Files()){
+                ImGui::TextWrapped("%s (%zu bytes)",member.name.c_str(),static_cast<std::size_t>(member.bytes));
+                ImGui::TextWrapped("SHA-256: %s",member.sha256.c_str());
+            }
+        }
+        ImGui::EndChild();
+        ImGui::TextWrapped("The roles, metric frame and dependency pins are locked to this marker. Verification hashes the displayed local inputs; it never opens Blender, executes scripts, signs or approves art.");
+        ImGui::Checkbox("Confirm displayed local paths and exact revision closure",&static_inspection_revision_confirmed_);
+    }
+    if(!blocked.empty())ImGui::TextWrapped("%.*s",static_cast<int>(blocked.size()),blocked.data());
+    return blocked.empty()&&static_inspection_metadata_&&static_inspection_revision_confirmed_;
+}
+bool EditorWorkspace::DrawStaticComparisonModal()
+{
+    if(!ImGui::BeginPopupModal("Compare Artist Revision B",nullptr,ImGuiWindowFlags_AlwaysAutoResize))return false;
+    const auto& inspection=*static_inspection_;
+    ImGui::TextWrapped("B must use exactly A's native metric pivot, radius and front. Same camera, raster and unsigned NPR style; no simultaneous renderer or Project adoption.");
+    const bool available=inspection.State()==EditorStaticCharacterInspection::Phase::Active&&inspection.RevisionA()&&!inspection.ShowingB()&&!inspection.RevisionB();
+    const bool ready=DrawStaticRevisionFields(available?std::string_view{}:std::string_view("Return to retained A before reviewing B."));
+    ImGui::BeginDisabled(!ready);
+    if(ImGui::Button("Verify and compare B")){
+        if(static_inspection_->RequestComparison(edit_,static_inspection_metadata_,static_inspection_azimuth_,
+            static_cast<unsigned>(static_inspection_scale_),static_inspection_error_)){
+            static_inspection_metadata_.reset();static_inspection_revision_confirmed_=false;ImGui::CloseCurrentPopup();
+        }
+    }
+    ImGui::EndDisabled();ImGui::SameLine();
+    if(ImGui::Button("Cancel comparison")){
+        static_inspection_metadata_.reset();static_inspection_revision_confirmed_=false;static_inspection_error_.clear();ImGui::CloseCurrentPopup();
+    }
+    if(!static_inspection_error_.empty())ImGui::TextWrapped("Comparison B refused: %s",static_inspection_error_.c_str());
+    ImGui::EndPopup();return true;
+}
 bool EditorWorkspace::DrawStaticInspectionOpen(bool show_button,bool requested)
 {
     const auto blocked=StaticInspectionBlockReason();
@@ -6485,44 +6550,8 @@ bool EditorWorkspace::DrawStaticInspectionOpen(bool show_button,bool requested)
         static_inspection_marker_.fill(0);static_inspection_marker_sha_.fill(0);
     }
     if(static_inspection_revision_mode_){
-        ImGui::TextWrapped("Private unsigned artist revision. Read the exact marker metadata first. External saved source and request are not read until you explicitly confirm the displayed paths.");
-        ImGui::SetNextItemWidth(620.F);
-        bool changed=ImGui::InputText("Absolute artist-revision.json",static_inspection_marker_.data(),static_inspection_marker_.size());
-        ImGui::SetNextItemWidth(620.F);
-        changed|=ImGui::InputText("Expected revision SHA-256",static_inspection_marker_sha_.data(),static_inspection_marker_sha_.size());
-        if(changed)reset_revision();
-        ImGui::BeginDisabled(!blocked.empty()||!static_inspection_marker_[0]||!static_inspection_marker_sha_[0]);
-        if(ImGui::Button("Read pinned revision metadata")){
-            reset_revision();
-            try{
-                static_inspection_metadata_=ReadNativeStaticCharacterRevisionMetadata(
-                    std::filesystem::u8path(static_inspection_marker_.data()),static_inspection_marker_sha_.data(),static_inspection_error_);
-            }catch(const std::exception& e){static_inspection_error_=e.what();}
-        }
-        ImGui::EndDisabled();
-        if(static_inspection_metadata_){
-            const auto& m=*static_inspection_metadata_;
-            const auto source=m.Source().path.generic_u8string(),request=m.Request().path.generic_u8string();
-            ImGui::TextUnformatted("Pinned metadata only (external files not yet read)");
-            if(ImGui::BeginChild("Artist revision locked metadata",{700.F,270.F},ImGuiChildFlags_Borders)){
-                ImGui::TextWrapped("Saved Blender source: %s",reinterpret_cast<const char*>(source.c_str()));
-                ImGui::TextWrapped("Source SHA-256: %s",m.Source().sha256.c_str());
-                ImGui::TextWrapped("Explicit request: %s",reinterpret_cast<const char*>(request.c_str()));
-                ImGui::TextWrapped("Request SHA-256: %s",m.Request().sha256.c_str());
-                ImGui::Text("Metric pivot (native Y-up meters): %.4f, %.4f, %.4f",m.Pivot()[0],m.Pivot()[1],m.Pivot()[2]);
-                ImGui::Text("Metric radius: %.4f m | Front %s",m.Radius(),m.Front().c_str());
-                for(const auto& role:m.Roles())ImGui::TextWrapped("%s | object %s | material %s",role.role.c_str(),role.object.c_str(),role.material.c_str());
-                for(const auto& member:m.Files()){
-                    ImGui::TextWrapped("%s (%zu bytes)",member.name.c_str(),static_cast<std::size_t>(member.bytes));
-                    ImGui::TextWrapped("SHA-256: %s",member.sha256.c_str());
-                }
-            }
-            ImGui::EndChild();
-            ImGui::TextWrapped("The roles, metric frame and dependency pins are locked to this marker. Verification hashes the displayed local inputs; it never opens Blender, executes scripts, signs or approves art.");
-            ImGui::Checkbox("Confirm displayed local paths and exact revision closure",&static_inspection_revision_confirmed_);
-        }
-        if(!blocked.empty())ImGui::TextWrapped("%s",blocked.c_str());
-        ImGui::BeginDisabled(!blocked.empty()||!static_inspection_metadata_||!static_inspection_revision_confirmed_);
+        const bool ready=DrawStaticRevisionFields(blocked);
+        ImGui::BeginDisabled(!ready);
         if(ImGui::Button("Verify and inspect artist revision")){
             try{
                 if(!static_inspection_)static_inspection_=std::make_shared<EditorStaticCharacterInspection>();
@@ -6579,7 +6608,9 @@ void EditorWorkspace::DrawStaticInspectionMode()
     ImGui::DockSpaceOverViewport(0,nullptr,ImGuiDockNodeFlags_KeepAliveOnly);
     if(close_requested_){
         close_requested_=false;
-        if(inspection.State()==Phase::PendingEnter||inspection.State()==Phase::Active){
+        if(inspection.State()==Phase::PendingEnter||inspection.State()==Phase::Active||
+           inspection.State()==Phase::PendingCompareSwitch||inspection.State()==Phase::CompareCandidate||
+           inspection.State()==Phase::PendingCompareRecovery||inspection.State()==Phase::CompareRecoveryBlocked){
             inspection.RequestReturn();
             if(!inspection.Busy()){static_inspection_busy_=false;return;}
             return; // restore NEXT Draw, never retire a just-submitted texture
@@ -6593,6 +6624,9 @@ void EditorWorkspace::DrawStaticInspectionMode()
         // Whether entry succeeded or failed after renderer retirement, the
         // current transition owns this Draw. Never dispatch ordinary work.
         return;
+    }
+    if(inspection.State()==Phase::PendingCompareSwitch||inspection.State()==Phase::PendingCompareRecovery){
+        inspection.PrepareComparison(edit_,static_inspection_error_);return;
     }
     if(inspection.State()==Phase::PendingRestore||(inspection.State()==Phase::RestoreBlocked&&static_inspection_retry_)){
         static_inspection_retry_=false;
@@ -6632,17 +6666,51 @@ void EditorWorkspace::DrawStaticInspectionMode()
             }
             if(!edit_.IsDirty()&&!export_.Running()&&ImGui::Button("Quit editor without restoring viewport"))
                 discard_=true;
-        }else if(inspection.State()==Phase::Active){
+        }else if(inspection.State()==Phase::CompareRecoveryBlocked){
+            ImGui::TextWrapped("%s",inspection.ComparisonStatus().c_str());
+            ImGui::TextDisabled("No static viewport available; original Project remains retained.");
+            if(ImGui::Button("Retry prior retained revision"))inspection.RetryComparison();
+            ImGui::SameLine();if(ImGui::Button("Return to ordinary Project"))inspection.RequestReturn();
+        }else if(inspection.State()==Phase::Active||inspection.State()==Phase::CompareCandidate){
             const bool back=ImGui::Button("Return to ordinary Project");
+            const bool candidate=inspection.State()==Phase::CompareCandidate;
             ImGui::TextDisabled("Unreviewed static surface | No rig, physics, Play, signing or art acceptance");
             if(back)inspection.RequestReturn();
             else{
+                bool comparing_modal=false;
+                if(inspection.RevisionA()){
+                    ImGui::TextUnformatted(candidate?"Preparing comparison at locked camera/raster":
+                        inspection.ShowingB()?"Showing retained revision B":"Showing retained revision A");
+                    ImGui::BeginDisabled(candidate||inspection.ShowingB()||inspection.RevisionB());
+                    if(ImGui::Button("Review comparison B...")){
+                        static_inspection_marker_.fill(0);static_inspection_marker_sha_.fill(0);
+                        static_inspection_metadata_.reset();static_inspection_revision_confirmed_=false;static_inspection_error_.clear();
+                        ImGui::OpenPopup("Compare Artist Revision B");
+                    }
+                    ImGui::EndDisabled();ImGui::SameLine();
+                    ImGui::BeginDisabled(candidate||!inspection.ShowingB());
+                    if(ImGui::Button("Show A"))inspection.RequestCompareSlot(edit_,false,static_inspection_azimuth_,static_inspection_scale_,static_inspection_error_);
+                    ImGui::EndDisabled();ImGui::SameLine();
+                    ImGui::BeginDisabled(candidate||inspection.ShowingB()||!inspection.RevisionB());
+                    if(ImGui::Button("Show B"))inspection.RequestCompareSlot(edit_,true,static_inspection_azimuth_,static_inspection_scale_,static_inspection_error_);
+                    ImGui::EndDisabled();ImGui::SameLine();
+                    ImGui::BeginDisabled(candidate||inspection.ShowingB()||!inspection.RevisionB());
+                    if(ImGui::Button("Clear B"))inspection.ClearComparison(static_inspection_error_);
+                    ImGui::EndDisabled();
+                    // One fixed-height status line so switching never
+                    // changes logical target dimensions due to text wrap.
+                    ImGui::TextUnformatted(inspection.ComparisonStatus().empty()?"Retained local snapshots, not live disk.":inspection.ComparisonStatus().c_str());
+                    if(ImGui::IsItemHovered()&&!inspection.ComparisonStatus().empty())ImGui::SetTooltip("%s",inspection.ComparisonStatus().c_str());
+                    comparing_modal=DrawStaticComparisonModal();
+                }
+                ImGui::BeginDisabled(candidate||comparing_modal||inspection.State()!=Phase::Active);
                 constexpr float angles[]{0,45,90,135,180,-135,-90,-45};
                 constexpr const char* labels[]{"Front","45 degrees","Right side","Rear 45","Rear","Rear -45","Left side","-45 degrees"};
                 for(unsigned i=0;i<8;++i){if(i)ImGui::SameLine();if(ImGui::Button(labels[i]))static_inspection_azimuth_=angles[i];}
                 ImGui::SetNextItemWidth(250.F);ImGui::SliderFloat("Azimuth",&static_inspection_azimuth_,-180.F,180.F,"%.1f");
                 ImGui::RadioButton("1x native raster",&static_inspection_scale_,1);ImGui::SameLine();
                 ImGui::RadioButton("2x native resolved raster",&static_inspection_scale_,2);
+                ImGui::EndDisabled();
                 ImGui::TextUnformatted("Fixed unsigned NPR pigment and authored-normal lighting.");
                 const auto available=ImGui::GetContentRegionAvail();
                 const float info_width=std::clamp(available.x*.32F,240.F,420.F);
@@ -6656,8 +6724,18 @@ void EditorWorkspace::DrawStaticInspectionMode()
                     if(display_w>8.F&&display_h>6.F&&pixel.x>0.F&&pixel.y>0.F){
                         const float pixels=std::min({display_w*pixel.x,display_h*pixel.y*4.F/3.F,1064.F});
                         const unsigned w=4U*static_cast<unsigned>(std::max(0.F,pixels)/4.F),h=w*3U/4U;
-                        if(auto frame=inspection.Submit(static_cast<std::uint16_t>(w),static_cast<std::uint16_t>(h),
-                            static_inspection_azimuth_,static_cast<unsigned>(static_inspection_scale_),static_inspection_error_)){
+                        const auto locked=candidate?inspection.LockedComparisonFrame():std::optional<EditorStaticCharacterInspection::ComparisonFrame>{};
+                        // Pending switch owns the next Draw; never try to
+                        // submit a second route or report a stale handle.
+                        std::optional<EditorStaticCharacterInspection::Frame> frame;
+                        std::string raster_error;
+                        if(inspection.State()==Phase::Active||candidate)
+                            frame=inspection.Submit(locked?locked->width:static_cast<std::uint16_t>(w),
+                                locked?locked->height:static_cast<std::uint16_t>(h),locked?locked->azimuth:static_inspection_azimuth_,
+                                locked?locked->scale:static_cast<unsigned>(static_inspection_scale_),raster_error);
+                        if(!comparing_modal&&!raster_error.empty())static_inspection_error_=raster_error;
+                        else if(!comparing_modal&&frame)static_inspection_error_.clear();
+                        if(frame){
                             static_inspection_presented_=StaticInspectionPresentation{frame->color,frame->raster_color,
                                 frame->width,frame->height,frame->raster_width,frame->raster_height,frame->raster_scale};
                             const auto flip=bgfx::getCaps()->originBottomLeft;
