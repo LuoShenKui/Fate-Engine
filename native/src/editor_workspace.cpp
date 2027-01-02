@@ -225,7 +225,7 @@ bool EditorWorkspace::MayClose() const
 #ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
     if(generic_creator_active_&&generic_creator_&&generic_creator_->HasUnsavedScaleLayer())return false;
 #endif
-    return !scene_motion_modal_&&!environment_revision_modal_&&!paired_mood_modal_&&!static_group_modal_&&!static_prop_layout_modal_&&!static_group_pending_&&!local_draft_check_busy_&&!static_inspection_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
+    return !scene_motion_modal_&&!environment_revision_modal_&&!paired_mood_modal_&&!cel_ramp_modal_&&!static_group_modal_&&!static_prop_layout_modal_&&!static_group_pending_&&!local_draft_check_busy_&&!static_inspection_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
 }
 
 EditorWorkspace::EditorWorkspace(NativeEditSession& edit)
@@ -328,6 +328,7 @@ void EditorWorkspace::RestoreDockState(const EditorDockState& state)
 
 bool EditorWorkspace::OpenProject(const std::filesystem::path& path,std::string& error)
 {
+    if(cel_ramp_modal_){error="Close Cel Ramp Authoring before opening another Project.";return false;}
     if(paired_mood_modal_||paired_mood_pending_){error="Close the reviewed paired Mood Fidelity operation before opening another Project.";return false;}
     if(scene_motion_modal_||scene_motion_pending_){error="Close Scene Motion before opening another Project.";return false;}
     if(static_inspection_busy_||static_inspection_modal_){error="Return to the ordinary Project before opening another.";return false;}
@@ -437,6 +438,7 @@ void EditorWorkspace::AdoptPreparedProject(NativeEditSession next,std::unique_pt
     scene_.reset(); // Its borrowed asset/profile storage belongs to the still-live old edit.
     environment_revision_history_.reset(); // A different descriptor/session adoption invalidates this separate revision history.
     environment_revision_frame_accepted_=false;environment_revision_pending_.reset();
+    ClearCelRamp();
     paired_mood_modal_=paired_mood_pending_=paired_mood_ack_=paired_mood_accepted_=false;
     paired_mood_reviewed_.reset();paired_mood_profile_.reset();paired_mood_frames_.clear();paired_mood_error_.clear();
     static_prop_layout_modal_=false;static_prop_layout_reviewed_.reset();static_prop_layout_mapping_.clear();
@@ -2214,6 +2216,7 @@ void EditorWorkspace::ProcessEnvironmentRevisionAfterFrame(std::uint32_t complet
     if(static_group_pending_){ProcessStaticGroupAfterFrame(completed_frame);return;}
     if(scene_motion_preview_clear_||scene_motion_preview_request_){ProcessSceneMotionPreviewAfterFrame(completed_frame);return;}
     if(scene_motion_pending_){ProcessSceneMotionAfterFrame(completed_frame);return;}
+    if(cel_ramp_action_!=CelRampAction::None){ProcessCelRampAfterFrame(completed_frame);return;}
     if(paired_mood_pending_){ProcessPairedMoodAfterFrame(completed_frame);return;}
     if(!environment_revision_pending_)return;
     auto pending=std::move(*environment_revision_pending_);environment_revision_pending_.reset();
@@ -2552,6 +2555,263 @@ bool EditorWorkspace::DrawPairedMoodFidelity(bool show_button,bool requested)
     if(ImGui::Button("Close")||close_requested_){
         close_requested_=false;paired_mood_modal_=paired_mood_pending_=paired_mood_ack_=false;
         paired_mood_reviewed_.reset();paired_mood_profile_.reset();ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();return true;
+}
+
+std::string EditorWorkspace::CelRampBlockReason()const
+{
+    // Reuse the existing ordinary completed-viewport and transient editor
+    // busy checks. This operator alone may own the modal while processing.
+    if(paired_mood_modal_||paired_mood_pending_)return "Close the paired Mood operation.";
+    return PairedMoodBlockReason();
+}
+void EditorWorkspace::ClearCelRamp()
+{
+    // The ordinary SceneRenderer is never left borrowing a candidate.
+    // Only call after the host completed the ImGui frame referencing the
+    // private target, or during a separate already-safe Project adoption.
+    cel_ramp_modal_=cel_ramp_preview_current_=cel_ramp_saved_=false;
+    cel_ramp_action_=CelRampAction::None;
+    cel_ramp_profile_.reset();cel_ramp_rows_.clear();cel_ramp_pixels_.clear();
+    SceneViewportTarget retired;cel_ramp_target_.Swap(retired);
+    cel_ramp_changed_=0;cel_ramp_error_.clear();
+}
+void EditorWorkspace::ProcessCelRampAfterFrame(std::uint32_t completed_frame)
+{
+    const auto action=cel_ramp_action_;cel_ramp_action_=CelRampAction::None;
+    if(action==CelRampAction::Cancel){ClearCelRamp();return;}
+    const auto* context=ImGui::GetCurrentContext();
+    if(!cel_ramp_modal_||!context||context->WithinFrameScope||cel_ramp_selected_>=cel_ramp_rows_.size()){
+        cel_ramp_preview_current_=false;cel_ramp_error_="Cel Ramp requires an exclusive completed ordinary host frame.";return;
+    }
+    if(const auto blocked=CelRampBlockReason();!blocked.empty()){cel_ramp_preview_current_=false;cel_ramp_error_=blocked;return;}
+    const auto* old=edit_.Project().SelectedFidelity();
+    const auto& row=cel_ramp_rows_[cel_ramp_selected_];
+    if(!old){cel_ramp_preview_current_=false;return;}
+    try{
+        using Pixel=fate::editor_environment_frame::RgbaPixel;
+        const auto w=viewport_.Width(),h=viewport_.Height();
+        const auto camera=ObservationCamera();
+        const auto pose=scene_->SnapshotCharacterPublishedPose();
+        const auto& peers=edit_.Project().additional_actors;
+        const std::string peer=peers.empty()?std::string{}:peers.front().id;
+        const auto peer_pose=peer.empty()?std::nullopt:scene_->SnapshotAdditionalActorPublishedPose(peer);
+        if(!pose||(!peer.empty()&&!peer_pose)){cel_ramp_error_="Actual ordinary actor pose unavailable.";cel_ramp_preview_current_=false;return;}
+        const auto same_camera=[](const CameraPlacement& a,const CameraPlacement& b){
+            return a.eye==b.eye&&a.target==b.target&&a.follow==b.follow&&a.stereo.has_value()==b.stereo.has_value()&&
+                (!a.stereo||(a.stereo->horizontal_shift_tangent==b.stereo->horizontal_shift_tangent&&
+                    a.stereo->vertical_fov_degrees==b.stereo->vertical_fov_degrees&&a.stereo->observer_eye==b.stereo->observer_eye));
+        };
+        const auto matched_pose=[&](const SceneRenderer& renderer){
+            return renderer.SnapshotCharacterPublishedPose()==pose&&
+                (peer.empty()||renderer.SnapshotAdditionalActorPublishedPose(peer)==peer_pose);
+        };
+        if(!same_camera(scene_->CurrentCamera(),camera)||!matched_pose(*scene_)){
+            cel_ramp_preview_current_=false;cel_ramp_error_="Actual ordinary camera or published pose differs.";return;
+        }
+        const auto recheck_source=[&](){
+            const auto fresh=edit_.ReviewCelRampTargets(cel_ramp_error_);
+            if(!cel_ramp_error_.empty())return false;
+            const auto match=std::ranges::any_of(fresh,[&](const auto& r){
+                return r.semantic==row.semantic&&r.region==row.region&&r.preset_sha256==row.preset_sha256&&
+                    r.ramp_sha256==row.ramp_sha256&&r.project_sha256==row.project_sha256&&
+                    r.source_closure_sha256==row.source_closure_sha256&&r.material_slots==row.material_slots&&
+                    r.original.count==row.original.count&&r.original.antialias==row.original.antialias&&
+                    r.original.colors==row.original.colors&&r.original.stops==row.original.stops;
+            });
+            if(!match)cel_ramp_error_="Saved Cel Ramp source or exact used material review is stale; reopen.";
+            return match;
+        };
+        const auto capture=[&](SceneRenderer& renderer,SceneViewportTarget& target,std::vector<Pixel>& pixels,std::string& error){
+            if(!same_camera(renderer.CurrentCamera(),camera)||!matched_pose(renderer)){
+                error="Actual Cel Ramp pre-submission camera or published pose differs.";return false;
+            }
+            if(!fate::editor_environment_frame::Submit(renderer,target,w,h,completed_frame,error)||
+               target.Width()!=w||target.Height()!=h||target.Samples()!=1||
+               target.HasStencil()!=viewport_.HasStencil()||target.DepthFormat()!=viewport_.DepthFormat()||
+               !bgfx::isValid(target.Framebuffer())||!bgfx::isValid(target.DepthAttachment())||
+               target.Framebuffer().idx==viewport_.Framebuffer().idx||target.Color().idx==viewport_.Color().idx||
+               target.DepthAttachment().idx==viewport_.DepthAttachment().idx||
+               !fate::editor_environment_frame::Read(renderer,target,completed_frame,error,&pixels)||
+               !matched_pose(renderer)||!same_camera(renderer.CurrentCamera(),camera)){
+                if(error.empty())error="Actual Cel Ramp candidate attachments or exact actor pose unavailable.";
+                return false;
+            }
+            return true;
+        };
+        if(action==CelRampAction::Preview){
+            cel_ramp_preview_current_=false;
+            // Pure Preview is not disk authority. Re-derive the complete
+            // local source token immediately before actual candidate work.
+            if(!recheck_source())return;
+            auto proposed=edit_.PreviewCelRamp(row,cel_ramp_draft_,cel_ramp_error_);
+            if(!proposed)return;
+            std::vector<Pixel> base,pixels;SceneViewportTarget target;
+            // Read the retained ordinary front without drawing into it.
+            if(!fate::editor_environment_frame::Read(*scene_,viewport_,completed_frame,cel_ramp_error_,&base))return;
+            // Stable candidate owner for this complete private GPU epoch.
+            // The old ordinary profile is restored before either optional
+            // source owner or target can be replaced/destroyed.
+            {
+                struct Restore{SceneRenderer& scene;const AnimeRampProfile& old;~Restore(){scene.SetAnimeProfile(&old);}} restore{*scene_,old->ramp};
+                scene_->SetAnimeProfile(&*proposed);
+                if(!capture(*scene_,target,pixels,cel_ramp_error_))return;
+            }
+            if(base.size()!=pixels.size()){cel_ramp_error_="Cel Ramp actual prior/candidate raster sizes differ.";return;}
+            std::size_t changed=0;
+            for(std::size_t i=0;i<pixels.size();++i){
+                if(base[i][3]!=pixels[i][3]){cel_ramp_error_="Cel Ramp changed actual alpha; prior retained.";return;}
+                if(base[i]!=pixels[i])++changed;
+            }
+            if(changed<16){cel_ramp_error_="No visible Cel Ramp change of at least 16 pixels at this camera; prior retained.";return;}
+            // Do not promote a completed image if its exact source was
+            // changed during the GPU epoch. Keep the previous preview/front.
+            if(!recheck_source())return;
+            cel_ramp_target_.Swap(target);cel_ramp_profile_=std::move(proposed);
+            cel_ramp_pixels_=std::move(pixels);cel_ramp_changed_=changed;
+            cel_ramp_preview_current_=true;cel_ramp_error_.clear();return;
+        }
+        if(action!=CelRampAction::Save||!cel_ramp_preview_current_||!cel_ramp_profile_||
+            !bgfx::isValid(cel_ramp_target_.Color())||cel_ramp_pixels_.empty()){
+            cel_ramp_error_="Preview the exact visible current Ramp before saving.";return;
+        }
+        auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+        SceneViewportTarget accepted;
+        auto next=edit_.SaveCelRamp(row,cel_ramp_draft_,cel_ramp_id_.data(),cel_ramp_label_.data(),cel_ramp_error_,
+            [&](const NativeProject& candidate,std::string& diagnostic){
+                const auto* f=candidate.SelectedFidelity();
+                if(!f){diagnostic="Saved candidate Fidelity unavailable.";return false;}
+                if(!PrepareScene(candidate,*renderer,doors)){
+                    diagnostic="Actual candidate renderer initialization or GPU resource acquisition refused; ordinary front retained.";return false;
+                }
+                if(doors!=editable_doors_||!matched_pose(*renderer)){
+                    diagnostic="Actual saved candidate Door inventory or published actor pose differs; ordinary front retained.";return false;
+                }
+                // The candidate Project belongs to the transactional core.
+                // Restore to a retained local profile on every callback
+                // exit, even if the core later rejects the descriptor CAS.
+                struct Restore{SceneRenderer& renderer;const AnimeRampProfile& retained;~Restore(){renderer.SetAnimeProfile(&retained);}} restore{*renderer,*cel_ramp_profile_};
+                renderer->ApplyFidelity(*f);
+                if(!renderer->SetAnimeEnabled(true)||renderer->RuntimeSupersampling()||
+                   renderer->SceneShadowsActive()!=scene_->SceneShadowsActive()||
+                   renderer->ActorShadowActive()!=scene_->ActorShadowActive()){
+                    diagnostic="Exact saved Base capability refused; ordinary front retained.";return false;
+                }
+                renderer->SetCamera(camera);renderer->SetCharacterFaceLayersEnabled(preview_face_layers_);
+                std::vector<Pixel> pixels;
+                if(!capture(*renderer,accepted,pixels,diagnostic)||pixels!=cel_ramp_pixels_){
+                    if(diagnostic.empty())diagnostic="Actual saved candidate does not reproduce the visible preview; ordinary front retained.";
+                    return false;
+                }
+                return true;
+            });
+        if(!next)return;
+        scene_.reset();edit_=std::move(*next);scene_=std::move(renderer);editable_doors_=std::move(doors);
+        rendered_geometry_revision_=edit_.GeometryRevision();viewport_.Swap(accepted);
+        scene_->SetAnimeProfile(&edit_.Project().SelectedFidelity()->ramp);
+        cel_ramp_saved_=true;cel_ramp_preview_current_=false;
+        cel_ramp_profile_.reset();cel_ramp_pixels_.clear();
+        SceneViewportTarget retired;cel_ramp_target_.Swap(retired);
+        cel_ramp_error_.clear();status_="New local Cel Ramp saved as Project default; exact visible preview reproduced.";
+    }catch(const std::exception& e){cel_ramp_error_=e.what();cel_ramp_preview_current_=false;}
+}
+bool EditorWorkspace::DrawCelRamp(bool show_button,bool requested)
+{
+    const auto blocked=CelRampBlockReason();
+    ImGui::BeginDisabled(!blocked.empty());
+    const bool open=show_button&&ImGui::Button("Author Cel Ramp...");
+    ImGui::EndDisabled();
+    if(show_button&&!blocked.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))ImGui::SetTooltip("%s",blocked.c_str());
+    if((open||requested)&&blocked.empty()){
+        cel_ramp_rows_=edit_.ReviewCelRampTargets(cel_ramp_error_);
+        cel_ramp_modal_=true;cel_ramp_selected_=0;cel_ramp_saved_=cel_ramp_preview_current_=false;
+        cel_ramp_id_.fill(0);cel_ramp_label_.fill(0);
+        if(!cel_ramp_rows_.empty())cel_ramp_draft_=cel_ramp_rows_.front().original;
+        ImGui::OpenPopup("Native Cel Ramp Authoring");
+    }
+    if(!cel_ramp_modal_)return false;
+    const auto* main=ImGui::GetMainViewport();
+    const ImVec2 size{std::max(1.F,std::min(1000.F,main->WorkSize.x-24.F)),std::max(1.F,std::min(800.F,main->WorkSize.y-24.F))};
+    ImGui::SetNextWindowPos({main->WorkPos.x+main->WorkSize.x*.5F,main->WorkPos.y+main->WorkSize.y*.5F},ImGuiCond_Always,{.5F,.5F});
+    ImGui::SetNextWindowSize(size,ImGuiCond_Always);
+    if(!ImGui::BeginPopupModal("Native Cel Ramp Authoring",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize)){
+        cel_ramp_action_=CelRampAction::Cancel;return true;
+    }
+    if(!cel_ramp_saved_){
+        ImGui::TextWrapped("Local unsigned derivative. Edit one existing used actor material region in the saved Base; the original preset, geometry and Recipe stay unchanged.");
+        if(cel_ramp_rows_.empty())ImGui::TextWrapped("No supported existing exact Skin, Hair or Eye Ramp override is used by this Project.");
+        else{
+            const auto label=[](const auto& r){return r.semantic+" / "+(r.region.empty()?std::string("Default region"):r.region);};
+            if(ImGui::BeginCombo("Material region",label(cel_ramp_rows_[cel_ramp_selected_]).c_str())){
+                for(std::size_t k=0;k<cel_ramp_rows_.size();++k)
+                    if(ImGui::Selectable(label(cel_ramp_rows_[k]).c_str(),k==cel_ramp_selected_)){
+                        cel_ramp_selected_=k;cel_ramp_draft_=cel_ramp_rows_[k].original;cel_ramp_preview_current_=false;
+                    }
+                ImGui::EndCombo();
+            }
+            for(const auto& slot:cel_ramp_rows_[cel_ramp_selected_].material_slots)ImGui::TextUnformatted(slot.c_str());
+            bool changed=false;
+            if(ImGui::BeginChild("Cel band controls",{size.x*.53F,320.F},ImGuiChildFlags_Borders)){
+                const int previous=cel_ramp_draft_.count;
+                if(ImGui::InputInt("Band count",&cel_ramp_draft_.count)){
+                    changed=true;
+                    const int now=cel_ramp_draft_.count;
+                    if(now>previous&&now>=1&&now<=8&&previous>=1&&previous<=8){
+                        for(int i=previous;i<now;++i)cel_ramp_draft_.colors[i]=cel_ramp_draft_.colors[previous-1];
+                        // New band count uses explicitly displayed evenly
+                        // spaced starting transitions; artist can edit them.
+                        for(int i=0;i<now-1;++i)cel_ramp_draft_.stops[i]={float(i+1)/now,.012F,0,0};
+                    }
+                }
+                changed|=ImGui::Checkbox("Antialias transitions",&cel_ramp_draft_.antialias);
+                for(int i=0;i<std::clamp(cel_ramp_draft_.count,0,8);++i){
+                    const auto prefix="Band "+std::to_string(i+1);
+                    const auto& c=cel_ramp_draft_.colors[i];
+                    const auto display=[](float x){if(!std::isfinite(x))return 0.F;x=std::clamp(x,0.F,1.F);return x<=.0031308F?12.92F*x:1.055F*std::pow(x,1.F/2.4F)-.055F;};
+                    ImGui::ColorButton((prefix+" swatch").c_str(),{display(c[0]),display(c[1]),display(c[2]),1.F},ImGuiColorEditFlags_NoTooltip,{32,18});
+                    ImGui::SameLine();ImGui::TextUnformatted(prefix.c_str());
+                    for(int channel=0;channel<3;++channel){
+                        const auto field=prefix+" "+std::string(1,"RGB"[channel]);
+                        changed|=ImGui::InputFloat(field.c_str(),&cel_ramp_draft_.colors[i][channel],0.F,0.F,"%.4f");
+                    }
+                    if(i+1<cel_ramp_draft_.count){
+                        changed|=ImGui::InputFloat((prefix+" transition").c_str(),&cel_ramp_draft_.stops[i][0],0.F,0.F,"%.4f");
+                        changed|=ImGui::InputFloat((prefix+" softness").c_str(),&cel_ramp_draft_.stops[i][1],0.F,0.F,"%.4f");
+                    }
+                }
+            }
+            ImGui::EndChild();
+            ImGui::SameLine();
+            if(ImGui::BeginChild("Cel native preview",{0,320.F},ImGuiChildFlags_Borders)){
+                const auto& target=bgfx::isValid(cel_ramp_target_.Color())?cel_ramp_target_:viewport_;
+                if(bgfx::isValid(target.Color())&&target.Width()&&target.Height()){
+                    const float width=std::max(1.F,ImGui::GetContentRegionAvail().x);
+                    const bool flip=bgfx::getCaps()->originBottomLeft;
+                    ImGui::Image(ImTextureRef(EditorImguiRenderer::TextureId(target.Color(),true)),
+                        {width,width*target.Height()/target.Width()},{0,flip?1.F:0.F},{1,flip?0.F:1.F});
+                }
+                if(cel_ramp_preview_current_)ImGui::Text("%zu actual changed pixels; alpha exact",cel_ramp_changed_);
+                else ImGui::TextWrapped("Retained image only; preview the current draft before Save.");
+            }
+            ImGui::EndChild();
+            if(changed)cel_ramp_preview_current_=false;
+            if(ImGui::Button("Reset draft")){cel_ramp_draft_=cel_ramp_rows_[cel_ramp_selected_].original;cel_ramp_preview_current_=false;}
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!blocked.empty()||cel_ramp_action_!=CelRampAction::None);
+            if(ImGui::Button("Preview Ramp"))cel_ramp_action_=CelRampAction::Preview;
+            ImGui::EndDisabled();
+            ImGui::InputText("New local preset ID",cel_ramp_id_.data(),cel_ramp_id_.size());
+            ImGui::InputText("New local preset label",cel_ramp_label_.data(),cel_ramp_label_.size());
+            ImGui::BeginDisabled(!cel_ramp_preview_current_||!cel_ramp_id_[0]||!cel_ramp_label_[0]||!blocked.empty()||cel_ramp_action_!=CelRampAction::None);
+            if(ImGui::Button("Save New Cel Ramp"))cel_ramp_action_=CelRampAction::Save;
+            ImGui::EndDisabled();
+        }
+        if(!cel_ramp_error_.empty())ImGui::TextWrapped("%s",cel_ramp_error_.c_str());
+        if(ImGui::Button("Cancel")||close_requested_){close_requested_=false;cel_ramp_action_=CelRampAction::Cancel;ImGui::CloseCurrentPopup();}
+    }else{
+        ImGui::TextWrapped("New local preset saved. Actual visible Base reproduced; prior preset and Recipe unchanged.");
+        if(ImGui::Button("Close")||close_requested_){close_requested_=false;cel_ramp_action_=CelRampAction::Cancel;ImGui::CloseCurrentPopup();}
     }
     ImGui::EndPopup();return true;
 }
@@ -8145,12 +8405,16 @@ void EditorWorkspace::Draw()
         return; // Never submit both views in one Draw.
     }
 #endif
+    if(cel_ramp_modal_){
+        ImGui::DockSpaceOverViewport(0,nullptr,ImGuiDockNodeFlags_KeepAliveOnly);
+        ImGui::Begin("Fate Scene");DrawCelRamp(false,false);ImGui::End();return;
+    }
     if(paired_mood_modal_||paired_mood_pending_){
         ImGui::DockSpaceOverViewport(0,nullptr,ImGuiDockNodeFlags_KeepAliveOnly);
         ImGui::Begin("Fate Scene");DrawPairedMoodFidelity(false,false);ImGui::End();return;
     }
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},scene_motion{},replace_environment{},paired_mood{},duplicate_static_group{},save_prop_layout{},place_prop_layout{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},inspect_static_character{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},scene_motion{},replace_environment{},paired_mood{},cel_ramp{},duplicate_static_group{},save_prop_layout{},place_prop_layout{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},inspect_static_character{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -8186,6 +8450,8 @@ void EditorWorkspace::Draw()
             if(!edit_.Project().empty_scene){
                 const auto mood_block=PairedMoodBlockReason();
                 menu.paired_mood=ImGui::MenuItem("Install Reviewed Paired Mood Fidelity...",nullptr,false,mood_block.empty());
+                menu.cel_ramp=ImGui::MenuItem("Author Cel Ramp...",nullptr,false,CelRampBlockReason().empty());
+
                 if(!mood_block.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                     ImGui::SetTooltip("%s",mood_block.c_str());
             }
@@ -8266,6 +8532,9 @@ void EditorWorkspace::Draw()
             if(DrawEnvironmentRevision(!use_menu,menu.replace_environment)){ImGui::End();return;}
             if(!use_menu)toolbar_next(100.F);
             if(DrawPairedMoodFidelity(!use_menu,menu.paired_mood)){ImGui::End();return;}
+            if(!use_menu)toolbar_next(100.F);
+            if(DrawCelRamp(!use_menu,menu.cel_ramp)){ImGui::End();return;}
+
             if(!use_menu)toolbar_next(100.F);
         }
         if(SceneMotionAvailable()||scene_motion_modal_)

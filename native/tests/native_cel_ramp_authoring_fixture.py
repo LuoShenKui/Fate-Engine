@@ -40,7 +40,7 @@ def snapshot(root):
             rows[key]=("file",hashlib.sha256(raw).hexdigest(),len(raw));stamps[key]=stamp
     return rows,stamps
 
-def main(exe,source):
+def main(exe,source,ui=False):
     root,project,original,recipe=create_fixture(source)
     for binding,name,semantic,region in (
         (original["character"],"AuthoredFace","Skin","Face"),
@@ -48,13 +48,23 @@ def main(exe,source):
         manifest=root/binding["asset_manifest"]
         data=json.loads(manifest.read_bytes());glb=manifest.parent/data["runtime"]["entry"]
         def assign(j):
-            j["materials"]=[{"name":name,"pbrMetallicRoughness":{"baseColorFactor":[.8,.4,.2,1],"metallicFactor":0,"roughnessFactor":1}}]
+            pigment=([.9,0,.8,1] if semantic=="Skin" else [0,.42,.95,1]) if ui else [.8,.4,.2,1]
+            j["materials"]=[{"name":name,"pbrMetallicRoughness":{"baseColorFactor":pigment,"metallicFactor":0,"roughnessFactor":1}}]
             for mesh in j["meshes"]:
                 for primitive in mesh["primitives"]:primitive["material"]=0
         glb.write_bytes(glb_variant(glb.read_bytes(),assign));data["runtime"]["sha256"]=sha(glb);dump(manifest,data)
         material=manifest.parent/(name+".material.json")
         dump(material,{"version":1,"materials":{name:{"semantic":semantic,"region":region}}})
         binding["material_profile"]={"path":material.relative_to(root).as_posix(),"sha256":sha(material)}
+        if ui:binding["position_meters"][1]=.12
+    if ui:
+        world_manifest=root/original["asset_manifest"];data=json.loads(world_manifest.read_bytes())
+        world_glb=world_manifest.parent/data["runtime"]["entry"]
+        def world_paint(j):
+            j["materials"]=[{"pbrMetallicRoughness":{"baseColorFactor":[.05,.82,.47,1]}}]
+            for mesh in j["meshes"]:
+                for primitive in mesh["primitives"]:primitive["material"]=0
+        world_glb.write_bytes(glb_variant(world_glb.read_bytes(),world_paint));data["runtime"]["sha256"]=sha(world_glb);dump(world_manifest,data)
     # Genuine predeclared exact artist override in this separate disposable
     # fixture. No change to repository stock preset or other existing tests.
     ramp=root/"fidelity/classic-cel.ramp.json";r=json.loads(ramp.read_bytes())
@@ -83,7 +93,7 @@ def main(exe,source):
     result={"status":"launch_failed","inventory_sha256":hashlib.sha256(bounded(marker,128*1024)[0]).hexdigest()}
     try:
         with (evidence/"stdout.bin").open("xb") as out,(evidence/"stderr.bin").open("xb") as err:
-            q=subprocess.run([str(exe),str(project),result["inventory_sha256"]],stdout=out,stderr=err,timeout=120)
+            q=subprocess.run([str(exe),str(project),result["inventory_sha256"]]+(["--cel-ramp-ui"] if ui else []),stdout=out,stderr=err,timeout=180 if ui else 120)
         result.update(status="exited",exit=q.returncode)
     except subprocess.TimeoutExpired:
         result.update(status="timeout");raise
@@ -114,7 +124,8 @@ def main(exe,source):
             with (evidence/"result.json").open("x") as f:json.dump(result,f,sort_keys=True)
     assert q.returncode==0
     stdout,_=bounded(evidence/"stdout.bin",4*1024*1024,allow_empty=True)
-    assert b"Actual Native Cel Ramp authoring CPU" in stdout and b"Actual late candidate refusal" in stdout
+    if ui:assert b"Actual Native Cel Ramp authoring SDL/Vulkan" in stdout
+    else:assert b"Actual Native Cel Ramp authoring CPU" in stdout and b"Actual late candidate refusal" in stdout
     new_preset=root/"fidelity/cel-local-test/preset.json";new_ramp=new_preset.with_name("ramp.json")
     expected=copy.deepcopy(original);expected["fidelity"]["presets"].append({"path":new_preset.relative_to(root).as_posix(),"sha256":sha(new_preset)})
     expected["fidelity"]["default"]="local-test";assert json.loads(project.read_bytes())==expected
@@ -122,11 +133,18 @@ def main(exe,source):
     assert json.loads(new_preset.read_bytes())==p
     actual=json.loads(new_ramp.read_bytes());r["id"]="fate.anime.local.local-test"
     changed=actual["materialOverrides"][0]["ramp"]
-    assert changed["antialias"] is False and len(changed["colors"])==3
     def close(a,b):return abs(a-b)<1e-6
-    assert all(close(changed["colors"][i][c],v) for i,col in enumerate(((.12,.22,.31),(.47,.56,.67),(.8,.9,1.1))) for c,v in zip("rgb",col,strict=True))
-    assert all(close(a,b) for a,b in zip(changed["thresholds"],(.32,.71),strict=True))
-    assert all(close(a,b) for a,b in zip(changed["softness"],(.04,.08),strict=True))
+    if ui:
+        expected_ramp=copy.deepcopy(r["materialOverrides"][0]["ramp"])
+        for color in expected_ramp["colors"]:color["r"]=.2
+        assert len(changed["colors"])==2 and changed["antialias"] is expected_ramp["antialias"]
+        for a,b in zip(changed["colors"],expected_ramp["colors"],strict=True):assert all(close(a[c],b[c]) for c in "rgb")
+        for key in ("thresholds","softness"):assert all(close(a,b) for a,b in zip(changed[key],expected_ramp[key],strict=True))
+    else:
+        assert changed["antialias"] is False and len(changed["colors"])==3
+        assert all(close(changed["colors"][i][c],v) for i,col in enumerate(((.12,.22,.31),(.47,.56,.67),(.8,.9,1.1))) for c,v in zip("rgb",col,strict=True))
+        assert all(close(a,b) for a,b in zip(changed["thresholds"],(.32,.71),strict=True))
+        assert all(close(a,b) for a,b in zip(changed["softness"],(.04,.08),strict=True))
     r["materialOverrides"][0]["ramp"]=changed;assert actual==r
     after,after_stamps=snapshot(root)
     assert set(after)-set(before)=={marker.name,new_preset.parent.relative_to(root).as_posix(),new_preset.relative_to(root).as_posix(),new_ramp.relative_to(root).as_posix()}
@@ -135,4 +153,4 @@ def main(exe,source):
         if key!=project.name:assert after_stamps[key]==st
     assert stat.S_IMODE(new_preset.parent.stat().st_mode)==0o700 and all(stat.S_IMODE(x.stat().st_mode)==0o600 for x in (new_preset,new_ramp))
 if __name__=="__main__":
-    main(Path(sys.argv[1]),Path(sys.argv[2]))
+    main(Path(sys.argv[1]),Path(sys.argv[2]),len(sys.argv)==4 and sys.argv[3]=="--ui")

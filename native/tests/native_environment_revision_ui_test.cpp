@@ -849,11 +849,117 @@ void TestPairedMoodUi(const char* project_path,const char* inventory_pin)
     std::cout<<"Actual reviewed paired Mood Fidelity SDL/Vulkan,4 actor/scene pairs, exact Base and candidate pixels, source retained.\n";
 }
 
+void TestCelRampUi(const char* project_path,const char* inventory_pin)
+{
+    const auto fixture=VerifyFixture(project_path,inventory_pin);
+    const auto& [p,root,recipe,descriptor,recipe_before]=fixture;
+    std::string error;auto edit=NativeEditSession::Open(project_path,error);Need(bool(edit),error);
+    const auto unchanged=[&](){return edit->SavedFidelity()&&edit->SavedFidelity()->id=="classic-cel"&&!edit->IsDirty()&&
+        edit->Project().fidelity_profiles.size()==3&&ReadNativeSourceFile(p)==descriptor&&ReadNativeSourceFile(recipe)==recipe_before;};
+    Backend backend;GuiContext context;Ui ui(*edit);
+    Need(ui.Draw()&&ui.Draw()&&ui.Draw()&&unchanged()&&ui.workspace.CanPlay(),"Actual ordinary Base before Cel Ramp.");
+    const auto camera=ui.workspace.ObservationCamera();const auto pose=ui.workspace.PresentedCharacterPose();
+    const auto actual_camera=ui.workspace.CelRampPresentedCamera();
+    const auto same_camera=[](const CameraPlacement& a,const CameraPlacement& b){
+        return a.eye==b.eye&&a.target==b.target&&a.follow==b.follow&&a.stereo.has_value()==b.stereo.has_value()&&
+            (!a.stereo||(a.stereo->horizontal_shift_tangent==b.stereo->horizontal_shift_tangent&&
+                a.stereo->vertical_fov_degrees==b.stereo->vertical_fov_degrees&&a.stereo->observer_eye==b.stereo->observer_eye));
+    };
+    Need(actual_camera&&same_camera(*actual_camera,camera),"Actual initial full renderer camera.");
+    const auto camera_retained=[&](){const auto c=ui.workspace.CelRampPresentedCamera();return c&&same_camera(*c,*actual_camera)&&same_camera(ui.workspace.ObservationCamera(),camera);};
+    const auto w=ui.workspace.OrdinaryViewportTarget().Width(),h=ui.workspace.OrdinaryViewportTarget().Height();
+    Need(w&&h&&pose,"Actual ordinary camera and pose.");
+    const auto before=Read(ui.workspace.OrdinaryViewportTarget());
+    const auto modal=[](){return ImGui::FindWindowByName("Native Cel Ramp Authoring");};
+    const auto open=[&](){return ui.Menu("File","Author Cel Ramp...")&&ui.Draw(true)&&modal()&&modal()->Active;};
+    const auto hit=[&](const char* label,bool disabled=false){return ui.Hit(modal(),label,false,false,disabled)&&ui.Draw(true);};
+    const auto child=[](){
+        for(auto* win:ImGui::GetCurrentContext()->Windows)
+            if(win->Active&&std::string_view(win->Name).find("Cel band controls")!=std::string_view::npos)return win;
+        return static_cast<ImGuiWindow*>(nullptr);
+    };
+    const auto child_field=[&](const char* label,const char* text){
+        auto* win=child();if(!win)return false;
+        // Scroll the real child, not a hidden item or programmatic state.
+        auto point=ImVec2{(win->InnerClipRect.Min.x+win->InnerClipRect.Max.x)*.5F,(win->InnerClipRect.Min.y+win->InnerClipRect.Max.y)*.5F};
+        if(!ui.Mouse(SDL_EVENT_MOUSE_MOTION,point))return false;
+        SDL_Event scroll{};scroll.type=SDL_EVENT_MOUSE_WHEEL;scroll.wheel.windowID=1;scroll.wheel.y=std::string_view(label).starts_with("Band 2")?-5.F:5.F;
+        if(!QueueEditorInput(scroll,1)||!ui.Draw())return false;
+        return ui.Field(win,label,text)&&ui.Draw(true);
+    };
+    const auto edit_colors=[&](){return child_field("Band 1 R","0.20")&&child_field("Band 2 R","0.20");};
+    Need(open()&&ui.logged.find("primary / AuthoredFace")!=std::string::npos&&!ui.workspace.CanPlay()&&unchanged(),"Actual used region and exclusive modal.");
+    Need(child_field("Band 1 R","-1")&&hit("Preview Ramp")&&!ui.workspace.CelRampPreviewCurrent()&&unchanged()&&
+        ui.logged.find("finite linear RGB")!=std::string::npos,"Actual invalid edited value refused.");
+    Need(hit("Reset draft")&&edit_colors()&&hit("Preview Ramp")&&ui.workspace.CelRampPreviewCurrent()&&unchanged(),"Actual visible candidate preview from SDL band fields.");
+    auto* target=ui.workspace.CelRampPreviewTarget();Need(target&&target->Width()==w&&target->Height()==h,"Actual separate completed preview target.");
+    const auto first=Read(*target);
+    Need(Read(ui.workspace.OrdinaryViewportTarget())==before&&ui.workspace.PresentedCharacterPose()==pose&&camera_retained(),"Actual ordinary retained unchanged during preview.");
+    // Independently known role pigments: primary magenta, peer cyan
+    // (blue > green), world green-teal (green > blue). Homogeneous
+    // interior counts are independent of UI's total RGB change gate.
+    const auto same=[&](const Bytes& v,std::size_t a,std::size_t b){return std::equal(v.begin()+a,v.begin()+a+4,v.begin()+b);};
+    const auto core=[&](const Bytes& v,std::size_t i){return same(v,i,i-4)&&same(v,i,i+4)&&same(v,i,i-4*w)&&same(v,i,i+4*w);};
+    const auto primary=[](const Bytes& v,std::size_t i){return v[i]>20&&v[i+1]<=3&&v[i+2]>20&&v[i+3]==255;};
+    const auto peer=[](const Bytes& v,std::size_t i){return v[i]<=3&&v[i+1]>20&&v[i+2]>v[i+1]+10&&v[i+3]==255;};
+    const auto world=[](const Bytes& v,std::size_t i){return v[i+1]>40&&v[i+1]>=int(v[i])+20&&v[i+2]>20&&v[i+1]>=v[i+2]&&v[i+3]==255;};
+    std::size_t positive=0,peer_core=0,world_core=0,unrelated=0,alpha=0;
+    Need(first.size()==before.size(),"Actual same raster size.");
+    for(unsigned y=0;y<h;++y)for(unsigned x=0;x<w;++x){
+        const auto i=4*(std::size_t(y)*w+x);alpha+=before[i+3]!=first[i+3];
+        const bool diff=!std::equal(before.begin()+i,before.begin()+i+4,first.begin()+i);
+        unrelated+=diff&&!primary(before,i);
+        if(x==0||y==0||x+1==w||y+1==h||!core(before,i))continue;
+        if(peer(before,i))++peer_core;
+        if(world(before,i))++world_core;
+        if(primary(before,i)&&diff&&core(first,i))++positive;
+    }
+    std::cout<<"Actual Cel Ramp target core "<<positive<<" peer core "<<peer_core<<" world core "<<world_core<<" unrelated "<<unrelated<<" alpha "<<alpha<<'\n';
+    Need(positive>=16&&peer_core>=16&&world_core>=16&&unrelated==0&&alpha==0,"Exact selected actor only, peer/world and alpha unchanged.");
+    Need(hit("Cancel")&&ui.Draw()&&ui.Draw()&&unchanged()&&!ui.workspace.CelRampPreviewTarget()&&
+        Read(ui.workspace.OrdinaryViewportTarget())==before&&camera_retained(),"Actual Cancel retained exact Base pixels.");
+    Need(open()&&edit_colors()&&hit("Preview Ramp")&&ui.workspace.CelRampPreviewCurrent()&&
+        Read(*ui.workspace.CelRampPreviewTarget())==first,"Actual reopened same edit reproduces pixels.");
+    Need(ui.Field(modal(),"New local preset ID","occupied")&&ui.Field(modal(),"New local preset label","Local test palette")&&
+        hit("Save New Cel Ramp")&&unchanged()&&ui.workspace.CelRampPreviewCurrent()&&
+        Read(*ui.workspace.CelRampPreviewTarget())==first,"Actual occupied revision refusal retains preview.");
+    Need(ui.Field(modal(),"New local preset ID","local-test"),"Actual new local ID.");
+    {
+        OccupiedTextures resources;resources.Exhaust();
+        Need(hit("Save New Cel Ramp")&&unchanged()&&ui.workspace.CelRampPreviewTarget()&&
+            !fs::exists(root/"fidelity/cel-local-test")&&camera_retained()&&
+            (ui.logged.find("GPU resource acquisition refused")!=std::string::npos||
+             ui.logged.find("actual native viewport submission refused")!=std::string::npos||
+             ui.logged.find("Actual candidate native viewport submission refused")!=std::string::npos||
+             ui.logged.find("Actual candidate native readback allocation refused")!=std::string::npos),
+             "Actual GPU capacity-specific refusal retains prior and preview, no staged revision.");
+    }
+    DrainReleasedTextures();
+    Need(Read(ui.workspace.OrdinaryViewportTarget())==before&&Read(*ui.workspace.CelRampPreviewTarget())==first&&
+        ui.workspace.CelRampPreviewCurrent()&&ui.workspace.PresentedCharacterPose()==pose&&camera_retained(),"Actual old and candidate targets exact after failure.");
+    Need(ui.Key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&unchanged()&&hit("Save New Cel Ramp")&&
+        ui.logged.find("New local preset saved")!=std::string::npos,"Actual explicit save after resource recovery.");
+    Need(edit->SavedFidelity()&&edit->SavedFidelity()->id=="local-test"&&edit->Project().fidelity_profiles.size()==4&&
+        ui.workspace.PresentedCharacterPose()==pose&&ui.workspace.ObservationCamera().eye==camera.eye&&
+        ui.workspace.ObservationCamera().target==camera.target&&camera_retained()&&ReadNativeSourceFile(recipe)==recipe_before&&
+        Read(ui.workspace.OrdinaryViewportTarget())==first,"Actual saved front reproduces visible candidate exactly.");
+    Need(hit("Close")&&ui.Draw()&&ui.Draw()&&ui.workspace.CanPlay()&&Read(ui.workspace.OrdinaryViewportTarget())==first,
+        "Actual ordinary renderer retains new default.");
+    const auto cold=NativeEditSession::Open(project_path,error);
+    Need(cold&&cold->SavedFidelity()&&cold->SavedFidelity()->id=="local-test"&&
+        cold->SavedFidelity()->ramp.ForMaterial("Skin","Face").colors[0][0]==.2F&&
+        cold->SavedFidelity()->ramp.ForMaterial("Skin","Face").colors[1][0]==.2F,"Actual independently cold decoded new Ramp.");
+    Need(ui.Menu("File","Reload from Disk")&&ui.Draw()&&ui.Draw()&&
+        ui.workspace.OrdinaryViewportTarget().Width()==w&&ui.workspace.OrdinaryViewportTarget().Height()==h&&
+        Read(ui.workspace.OrdinaryViewportTarget())==first&&camera_retained(),"Actual cold-reloaded ordinary pixels and full camera exact.");
+    std::cout<<"Actual Native Cel Ramp authoring SDL/Vulkan, visible target, Cancel, resource refusal, save and cold exact\n";
+}
+
 }
 int main(int argc,char** argv)
 {
-    if(argc!=3&&!(argc==4&&(std::string_view(argv[3])=="--group-ui"||std::string_view(argv[3])=="--paired-mood-ui"))&&
+    if(argc!=3&&!(argc==4&&(std::string_view(argv[3])=="--group-ui"||std::string_view(argv[3])=="--paired-mood-ui"||std::string_view(argv[3])=="--cel-ramp-ui"))&&
        !(argc==6&&std::string_view(argv[5])=="--layout-ui"))return 1;
-    try{if(argc==6)TestLayoutUi(argv[1],argv[2],argv[3],argv[4]);else if(argc==4&&std::string_view(argv[3])=="--paired-mood-ui")TestPairedMoodUi(argv[1],argv[2]);else if(argc==4)TestGroupUi(argv[1],argv[2]);else TestUi(argv[1],argv[2]);return 0;}
+    try{if(argc==6)TestLayoutUi(argv[1],argv[2],argv[3],argv[4]);else if(argc==4&&std::string_view(argv[3])=="--paired-mood-ui")TestPairedMoodUi(argv[1],argv[2]);else if(argc==4&&std::string_view(argv[3])=="--cel-ramp-ui")TestCelRampUi(argv[1],argv[2]);else if(argc==4)TestGroupUi(argv[1],argv[2]);else TestUi(argv[1],argv[2]);return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

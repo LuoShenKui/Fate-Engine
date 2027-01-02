@@ -66,7 +66,7 @@ public:
     void PollLocalDraftWindow();
     bool MayClose() const;
     void RequestClose() { close_requested_ = true; }
-    bool PlayRequested() const { return !scene_motion_modal_ && !environment_revision_modal_ && !paired_mood_modal_ && !static_group_modal_ && !static_prop_layout_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
+    bool PlayRequested() const { return !scene_motion_modal_ && !environment_revision_modal_ && !paired_mood_modal_ && !cel_ramp_modal_ && !static_group_modal_ && !static_prop_layout_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
     const EditorGenericCreatorInspection* GenericCreatorInspection()const noexcept{return generic_creator_.get();}
     const EditorStaticCharacterInspection* StaticCharacterInspection()const noexcept{return static_inspection_.get();}
     const std::string& StaticInspectionDiagnostic()const noexcept{return static_inspection_error_;}
@@ -83,6 +83,17 @@ public:
     // readbacks. Cleared on a new install or different Project; no texture/approval authority.
     struct PairedMoodFrameWitness {std::string id,rgba_sha256;std::size_t changed_pixels{};};
     const std::vector<PairedMoodFrameWitness>& PairedMoodFrames()const noexcept{return paired_mood_frames_;}
+    // Read-only observation of actual completed local preview; no save or
+    // renderer authority. The retained ordinary front remains separate.
+    const SceneViewportTarget* CelRampPreviewTarget()const noexcept
+    {return cel_ramp_profile_&&bgfx::isValid(cel_ramp_target_.Color())?&cel_ramp_target_:nullptr;}
+    bool CelRampPreviewCurrent()const noexcept{return cel_ramp_preview_current_;}
+    // Value-only actual ordinary renderer camera, including any stereo
+    // frustum; distinct from the intended observation input.
+    std::optional<CameraPlacement> CelRampPresentedCamera()const
+    {return scene_?std::optional{scene_->CurrentCamera()}:std::nullopt;}
+
+
     // Read-only observation of an independently accepted import audition.
     const SceneViewportTarget* SceneMotionAuditionTarget() const
     {return scene_motion_preview_renderer_?&scene_motion_preview_target_:nullptr;}
@@ -95,7 +106,7 @@ public:
     std::string_view StaticPlacementManifestDraft() const {return environment_manifest_.data();}
     bool CanPlay() const
     {
-        return !scene_motion_modal_ && !environment_revision_modal_ && !paired_mood_modal_ && !static_group_modal_ && !static_prop_layout_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
+        return !scene_motion_modal_ && !environment_revision_modal_ && !paired_mood_modal_ && !cel_ramp_modal_ && !static_group_modal_ && !static_prop_layout_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
@@ -165,6 +176,24 @@ private:
     std::vector<PairedMoodFrameWitness> paired_mood_frames_;
     bool paired_mood_modal_{},paired_mood_ack_{},paired_mood_pending_{},paired_mood_accepted_{};
     std::string paired_mood_error_;
+    enum class CelRampAction{None,Preview,Save,Cancel};
+    std::string CelRampBlockReason()const;
+    bool DrawCelRamp(bool show_button,bool requested);
+    void ProcessCelRampAfterFrame(std::uint32_t completed_frame);
+    void ClearCelRamp();
+    std::vector<NativeEditSession::CelRampReview> cel_ramp_rows_;
+    std::size_t cel_ramp_selected_{};
+    AnimeRamp cel_ramp_draft_{};
+    std::optional<AnimeRampProfile> cel_ramp_profile_;
+    SceneViewportTarget cel_ramp_target_;
+    std::vector<std::array<std::uint8_t,4>> cel_ramp_pixels_;
+    std::array<char,33> cel_ramp_id_{};
+    std::array<char,101> cel_ramp_label_{};
+    std::string cel_ramp_error_;
+    std::size_t cel_ramp_changed_{};
+    bool cel_ramp_modal_{},cel_ramp_preview_current_{},cel_ramp_saved_{};
+    CelRampAction cel_ramp_action_{CelRampAction::None};
+
     enum class StaticGroupAction{Duplicate,Undo,Redo,PlaceLayout};
     struct PendingStaticGroup{
         StaticGroupAction action;

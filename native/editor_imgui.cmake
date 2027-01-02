@@ -432,6 +432,10 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
                 add_test(NAME fate_native_vulkan_paired_mood_fidelity_ui COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_paired_mood_fidelity_test.py" "$<TARGET_FILE:fate_native_environment_revision_ui_test>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --ui)
                 set_tests_properties(fate_native_vulkan_paired_mood_fidelity_ui PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE LABELS graphics)
+                add_test(NAME fate_native_vulkan_cel_ramp_authoring_ui COMMAND "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_cel_ramp_authoring_fixture.py" "$<TARGET_FILE:fate_native_environment_revision_ui_test>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --ui)
+                set_tests_properties(fate_native_vulkan_cel_ramp_authoring_ui PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE LABELS graphics)
+
                 add_test(NAME fate_native_vulkan_static_prop_layout_ui COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_prop_layout_test.py" "$<TARGET_FILE:fate_native_environment_revision_ui_test>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --ui)
                 set_tests_properties(fate_native_vulkan_static_prop_layout_ui PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE LABELS graphics)
