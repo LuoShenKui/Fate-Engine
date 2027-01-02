@@ -1,4 +1,5 @@
 #include "native_generic_feature_composition.h"
+#include "native_generic_feature_tracks.h"
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -39,40 +40,8 @@ bool NativeGenericFeatureComposition::Configure(std::span<const Selection> reque
             if(!owner)return false;
             Need(candidate.owners_.empty()||SameRig(*candidate.owners_.front(),*owner),
                  "Feature clips must share the exact reviewed asset/material/semantic rig.");
-            const auto& semantics=owner->Semantics();
-            const auto group=std::ranges::find(semantics.groups,s.group,&NativeGenericRigSemantics::Group::id);
-            Need(group!=semantics.groups.end(),"Select an exact reviewed semantic group.");
-            const auto root=std::ranges::find(semantics.bones,group->root,&NativeGenericRigSemantics::Bone::node);
-            Need(root!=semantics.bones.end()&&root->parent_id.has_value()&&!group->nodes.empty()&&
-                 !group->protected_nodes.empty(),"Feature group must be a complete non-root deform subtree.");
-            std::set<std::uint32_t> members(group->nodes.begin(),group->nodes.end());
-            const auto& parents=owner->Asset().node_parents;
-            Need(members.size()==group->nodes.size()&&members.contains(group->root)&&
-                 group->nodes.size()+group->protected_nodes.size()==parents.size(),
-                 "Exact complete reviewed feature subtree and complement required.");
-            for(auto n:members)Need(n<parents.size()&&occupied.insert(n).second,
-                 "Overlapping feature subtree refused.");
-            std::set<std::uint32_t> complement(group->protected_nodes.begin(),group->protected_nodes.end());
-            Need(complement.size()==group->protected_nodes.size(),"Duplicate protected feature node.");
-            for(std::uint32_t n=0;n<parents.size();++n)
-            {
-                bool inside=false;
-                // Already verified acyclic source; retain a bounded ascent.
-                auto k=std::optional<std::uint32_t>{n};
-                for(std::size_t steps=0;k;++steps)
-                {
-                    Need(steps<parents.size()&&*k<parents.size(),"Invalid actual source ancestry.");
-                    if(*k==group->root){inside=true;break;}
-                    k=parents[*k];
-                }
-                Need(inside==members.contains(n)&&inside!=complement.contains(n),
-                     "Actual full subtree/protected node inventory differs.");
-            }
-            Need(bool(owner->motion_)&&!owner->motion_->tracks.empty(),"Reviewed source motion absent.");
-            for(const auto& t:owner->motion_->tracks)
-                Need(members.contains(t.node)&&
-                     std::ranges::find(semantics.bones,t.node,&NativeGenericRigSemantics::Bone::node)!=semantics.bones.end(),
-                     "Actual clip track escapes its explicit semantic feature.");
+            Need(bool(owner->motion_),"Reviewed source motion absent.");
+            ValidateNativeGenericFeatureTracks(owner->Asset(),owner->Semantics(),s.group,*owner->motion_,occupied);
             clips.push_back(*owner->motion_);
             candidate.sources_.push_back({s.group,owner->Source().project_sha256,owner->Source().motion_sha256,
                                           owner->motion_->duration_seconds});

@@ -19,6 +19,14 @@
 #include "native_support_pivot_geometry.h"
 #include "native_motion_json.h"
 #include "native_eye_overlay_profile.h"
+#include "native_generic_feature_tracks.h"
+#include <map>
+#ifdef __linux__
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <cerrno>
+#include <unistd.h>
+#endif
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
 #include "native_project_v2_audit.h"
 #include "native_bounded_actor_draft.h"
@@ -77,14 +85,54 @@ json ParseSource(const std::string& bytes, const path& file)
     }
 }
 
+// The new diagnostic's real byte reads are bounded, descriptor-pinned
+// and O_NOFOLLOW. This is trusted quiescent local custody, not a sandbox
+// against adversarial concurrent parent-directory renames.
+bool IsSceneFeatureGate(NativeProjectFileAccess*);
+std::string ReadOwnerLocalSceneFeatureBytes(const path& file,std::size_t cap)
+{
+#ifdef __linux__
+    const auto fail=[](){throw std::runtime_error("Scene feature bounded owner-local file read failed or source changed");};
+    const auto valid=[&](const struct stat& st){
+        return S_ISREG(st.st_mode)&&st.st_uid==::geteuid()&&st.st_nlink==1&&
+            !(st.st_mode&(S_IWGRP|S_IWOTH))&&st.st_size>0&&static_cast<std::uintmax_t>(st.st_size)<=cap;
+    };
+    const auto same=[](const struct stat& a,const struct stat& b){
+        return a.st_dev==b.st_dev&&a.st_ino==b.st_ino&&a.st_mode==b.st_mode&&a.st_uid==b.st_uid&&a.st_nlink==b.st_nlink&&
+            a.st_size==b.st_size&&a.st_mtim.tv_sec==b.st_mtim.tv_sec&&a.st_mtim.tv_nsec==b.st_mtim.tv_nsec&&
+            a.st_ctim.tv_sec==b.st_ctim.tv_sec&&a.st_ctim.tv_nsec==b.st_ctim.tv_nsec;
+    };
+    struct stat before{},opened{},after{},path_after{};
+    if(::lstat(file.c_str(),&before)!=0||!valid(before))fail();
+    struct Fd{int n;~Fd(){if(n>=0)::close(n);}}fd{::open(file.c_str(),O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK)};
+    if(fd.n<0||::fstat(fd.n,&opened)!=0||!valid(opened)||!same(before,opened))fail();
+    std::string bytes;bytes.reserve(static_cast<std::size_t>(opened.st_size));
+    std::array<char,8192> block{};
+    for(;;){
+        const auto got=::read(fd.n,block.data(),std::min(block.size(),cap-bytes.size()+1));
+        if(got<0){if(errno==EINTR)continue;fail();}
+        if(got==0)break;
+        if(static_cast<std::size_t>(got)>cap-bytes.size())fail();
+        bytes.append(block.data(),static_cast<std::size_t>(got));
+    }
+    if(::fstat(fd.n,&after)!=0||::lstat(file.c_str(),&path_after)!=0||!same(opened,after)||!same(opened,path_after)||
+        bytes.size()!=static_cast<std::size_t>(opened.st_size))fail();
+    return bytes;
+#else
+    (void)file;(void)cap;
+    throw std::runtime_error("Scene feature source audit requires Linux owner-local custody");
+#endif
+}
+
 std::string ReadSource(const path& file,NativeProjectFileAccess* gate)
 {
     if (gate) gate->BeforeRead(file);
-    #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
-    auto bytes=dynamic_cast<V2Closure*>(gate) ? V2ReadBounded(file,V2FileLimit) : ReadNativeSourceFile(file);
-#else
-    auto bytes=ReadNativeSourceFile(file);
+    std::string bytes;
+    if(IsSceneFeatureGate(gate))bytes=ReadOwnerLocalSceneFeatureBytes(file,128U*1024U*1024U);
+#ifdef FATE_NATIVE_PROJECT_V2_AUDIT
+    else if(dynamic_cast<V2Closure*>(gate))bytes=V2ReadBounded(file,V2FileLimit);
 #endif
+    else bytes=ReadNativeSourceFile(file);
     if (gate) gate->AfterRead(file,bytes);
     return bytes;
 }
@@ -163,6 +211,12 @@ std::string ReadVerified(const path& file, const json& claimed, std::size_t budg
         return std::runtime_error(std::string(role) + " " + reason + ": " + file.string());
     };
     if (gate) gate->BeforeRead(file);
+    if(IsSceneFeatureGate(gate)){
+        auto bytes=ReadOwnerLocalSceneFeatureBytes(file,budget);
+        if(claimed!=picosha2::hash256_hex_string(bytes.begin(),bytes.end()))throw fail("checksum mismatch");
+        gate->AfterRead(file,bytes);
+        return bytes;
+    }
     std::ifstream stream(file,std::ios::binary);
     if (!stream) throw fail("could not be opened");
     std::array<char,8192> block{};
@@ -181,9 +235,14 @@ std::string ReadVerified(const path& file, const json& claimed, std::size_t budg
     return bytes;
 }
 
-path ResolveStaticInstanceFile(const path& root,const path& document,const std::string& reference)
+#include "native_scene_feature_binding.inc"
+bool IsSceneFeatureGate(NativeProjectFileAccess* gate){return dynamic_cast<SceneFeatureClosure*>(gate)!=nullptr;}
+
+path ResolveStaticInstanceFile(const path& root,const path& document,const std::string& reference,NativeProjectFileAccess* gate=nullptr)
 {
-    const auto resolved=std::filesystem::canonical(Resolve(document,reference));
+    const auto logical=Resolve(document,reference);
+    if(auto* scoped=dynamic_cast<SceneFeatureClosure*>(gate))scoped->BeforeRead(logical);
+    const auto resolved=std::filesystem::canonical(logical);
     const auto relative=resolved.lexically_relative(root);
     if (relative.empty() || *relative.begin()==".." || !std::filesystem::is_regular_file(resolved))
         throw std::runtime_error("Static instance asset must be a regular file inside the project.");
@@ -317,7 +376,7 @@ void LoadStaticInstances(const json& entries,const path& project_path,NativeProj
             return c<=32 || c==127;
         }) || std::ranges::any_of(result.static_instances,[&](const auto& old) {return old.id==instance.id;}))
             throw std::runtime_error("Expected a unique, nonempty static instance ID.");
-        const auto manifest_path=ResolveStaticInstanceFile(root,descriptor,instance.manifest);
+        const auto manifest_path=ResolveStaticInstanceFile(root,descriptor,instance.manifest,gate);
         auto asset=assets.find(manifest_path);
         if (asset==assets.end())
         {
@@ -331,7 +390,7 @@ void LoadStaticInstances(const json& entries,const path& project_path,NativeProj
                 throw std::runtime_error("Unsupported static instance Scene Asset metadata.");
             if (runtime.at("sha256")!=instance.runtime_sha256)
                 throw std::runtime_error("Static instance manifest does not match the Recipe's asset revision.");
-            const auto glb_path=ResolveStaticInstanceFile(root,manifest_path,runtime.at("entry").get<std::string>());
+            const auto glb_path=ResolveStaticInstanceFile(root,manifest_path,runtime.at("entry").get<std::string>(),gate);
             const auto bytes=ReadVerified(glb_path,runtime.at("sha256"),64U*1024U*1024U,"Static instance GLB",gate);
             std::string error;
             auto geometry=LoadGlbGeometryBytes(bytes,error);
@@ -516,7 +575,7 @@ json ParseDoorAudioManifest(const std::string& bytes,const path& file)
     catch(const json::exception& ex){throw std::runtime_error(file.string()+": "+ex.what());}
 }
 // Strict new audio slot only. Do not broaden legacy local Brick/asset rules.
-path ResolveDoorAudioFile(const path& project_path,const path& document,const std::string& reference)
+path ResolveDoorAudioFile(const path& project_path,const path& document,const std::string& reference,NativeProjectFileAccess* gate)
 {
     const auto rel=std::filesystem::u8path(reference);
     if(rel.empty()||rel.is_absolute()||rel.has_root_path()||reference.find('\\')!=std::string::npos||
@@ -526,7 +585,10 @@ path ResolveDoorAudioFile(const path& project_path,const path& document,const st
     const auto root=std::filesystem::canonical(project_path.parent_path());
     const auto candidate=std::filesystem::absolute(document.parent_path()/rel).lexically_normal();
     const auto local=candidate.lexically_relative(root);
-    if(local.empty()||*local.begin()==".."||!std::filesystem::is_regular_file(std::filesystem::symlink_status(candidate))||
+    if(local.empty()||*local.begin()=="..")
+        throw std::runtime_error("Door audio dependency must be a regular Project-local file without symlinks.");
+    if(auto* scoped=dynamic_cast<SceneFeatureClosure*>(gate))scoped->BeforeRead(candidate);
+    if(!std::filesystem::is_regular_file(std::filesystem::symlink_status(candidate))||
         std::filesystem::canonical(candidate)!=candidate)
         throw std::runtime_error("Door audio dependency must be a regular Project-local file without symlinks.");
     return candidate;
@@ -536,7 +598,7 @@ NativeDoorAudioCue LoadDoorAudioSlot(const json& slot,const path& project_path,N
     if(!slot.is_object()||slot.size()!=3||!slot.at("version").is_number_integer()||slot.at("version")!=1||!slot.at("asset_manifest").is_string()||
         !slot.at("sha256").is_string())
         throw std::runtime_error("Door audio slot v1 requires asset_manifest and manifest sha256.");
-    const auto manifest_path=ResolveDoorAudioFile(project_path,project_path,slot.at("asset_manifest").get<std::string>());
+    const auto manifest_path=ResolveDoorAudioFile(project_path,project_path,slot.at("asset_manifest").get<std::string>(),gate);
     const auto asset=ParseDoorAudioManifest(ReadVerified(manifest_path,slot.at("sha256"),1024U*1024U,"Door AudioAsset manifest",gate),manifest_path);
     const auto& id=asset.at("asset");const auto& run=asset.at("runtime");const auto& compat=asset.at("compatibility");
     if(id.at("type")!="AudioAsset"||!id.at("id").is_string()||id.at("id").get<std::string>().empty()||
@@ -546,7 +608,7 @@ NativeDoorAudioCue LoadDoorAudioSlot(const json& slot,const path& project_path,N
         compat.at("engine")!=">=0.1.0"||compat.at("fate_asset_protocol")!=">=0.1 <0.2"||
         !asset.at("dependencies").is_array()||!asset.at("dependencies").empty())
         throw std::runtime_error("Unsupported Door AudioAsset manifest.");
-    const auto wav=ResolveDoorAudioFile(project_path,manifest_path,run.at("entry").get<std::string>());
+    const auto wav=ResolveDoorAudioFile(project_path,manifest_path,run.at("entry").get<std::string>(),gate);
     auto cue=DecodeNativeDoorAudioWav(ReadVerified(wav,run.at("sha256"),NativeDoorAudioCue::max_bytes,"Door AudioAsset WAV",gate));
     if(!cue)throw std::runtime_error("Door audio v1 requires canonical mono PCM16 48 kHz WAV at most 2 seconds.");
     return std::move(*cue);
@@ -2542,6 +2604,78 @@ static void VerifyNativeRoutedActorSupport(const NativeActorBinding& b,bool rout
     }
 }
 
+namespace {
+std::shared_ptr<const NativeSceneFeatureBinding> ValidateSceneFeatureBinding(const json& placement,
+    const path& project,NativeActorBinding& actor,NativeProjectFileAccess* gate,std::string& error)
+{
+    FeatureKeys(placement,{"asset_manifest","asset_manifest_sha256","binding","position_meters","material_profile","scene_feature_motion"});
+    FeatureRequire(placement.at("binding")=="scene","Scene feature requires explicit stationary scene binding");
+    const auto& spec=placement.at("scene_feature_motion");
+    FeatureKeys(spec,{"version","rig_semantics","features"});
+    FeatureRequire(spec.at("version").is_number_integer()&&spec.at("version")==1,"Unsupported scene feature version");
+    const auto& features=spec.at("features");
+    FeatureRequire(features.is_array()&&!features.empty()&&features.size()<=3,"Scene feature requires one to three authored feature clips");
+    SceneFeatureFiles files{project.parent_path(),gate,{}};
+    const auto [manifest_path,manifest_raw]=files.Read(project,{{"path",placement.at("asset_manifest")},{"sha256",placement.at("asset_manifest_sha256")}},1024U*1024U);
+    const auto manifest=FeatureStrict(manifest_raw);
+    const auto& runtime=manifest.at("runtime");
+    const auto [glb_path,glb_raw]=files.Read(manifest_path,{{"path",runtime.at("entry")},{"sha256",runtime.at("sha256")}},128U*1024U*1024U);
+    FeatureRequire(!manifest.contains("camera_morph_guard"),"Scene feature camera morph guard is unsupported");
+    const auto [material_path,material_raw]=files.Read(project,placement.at("material_profile"),8U*1024U*1024U);
+    const auto material=FeatureStrict(material_raw);FeatureKeys(material,{"version","materials"});
+    FeatureRequire(material.at("version").is_number_integer()&&material.at("version")==1&&material.at("materials").is_object(),"Scene feature exact generic material required");
+    for(const auto& slot:material.at("materials")){
+        FeatureKeys(slot,{"semantic"});FeatureRequire(slot.at("semantic")=="Generic","Scene feature requires generic opaque materials");
+    }
+    // Reuse real existing ordinary binding importer with exact manifest pin.
+    // The asset/material bytes consumed there must match the above checked pins.
+    auto normalized=placement;normalized.erase("scene_feature_motion");normalized.erase("asset_manifest_sha256");
+    if(!LoadCharacterBinding(normalized,project,actor,false,error,gate,false,&placement.at("asset_manifest_sha256")))throw std::runtime_error(error);
+    FeatureRequire(actor.character&&!actor.character_binds_player&&!actor.character_motion&&!actor.character_locomotion&&
+        !actor.character_route_goal&&!actor.character_walk_support&&actor.character_spring_roots.empty()&&
+        !actor.character_facial_presentation&&actor.character_identity_sha256.empty()&&
+        actor.character_runtime_sha256==runtime.at("sha256")&&actor.character_material_sha256==placement.at("material_profile").at("sha256"),
+        "Scene feature actual display-only asset binding mismatch");
+    const auto [wrapper_path,wrapper_raw]=files.Read(project,spec.at("rig_semantics"),64U*1024U);
+    auto wrapper=FeatureStrict(wrapper_raw);FeatureKeys(wrapper,{"version","asset_sha256","plan"});
+    FeatureRequire(wrapper.at("version").is_number_integer()&&wrapper.at("version")==1&&wrapper.at("asset_sha256")==actor.character_runtime_sha256,
+        "Scene feature semantic wrapper asset identity mismatch");
+    const auto [plan_path,plan_raw]=files.Read(wrapper_path,wrapper.at("plan"),1024U*1024U);
+    auto semantic=InspectNativeGenericRigSemantics(*actor.character,plan_raw,error);
+    FeatureRequire(semantic.has_value(),error);
+    // Existing semantic validator permits only zero-default neutral position targets; no active morph binding is accepted here.
+    FeatureRequire(std::ranges::all_of(actor.character->materials,[](const auto& m){return !m.camera_correction;}),"Scene feature active camera corrections unsupported");
+    std::vector<NativeSceneFeatureBinding::Track> tracks;
+    std::set<std::uint32_t> occupied;std::set<std::string> groups,motions;
+    for(const auto& row:features){
+        FeatureKeys(row,{"group","motion","rate","initial_seconds"});
+        const auto id=row.at("group").get<std::string>();
+        FeatureRequire(groups.insert(id).second&&row.at("rate").is_number()&&row.at("initial_seconds").is_number(),"Scene feature distinct groups and numeric clocks required");
+        const auto [file,raw]=files.Read(project,row.at("motion"),64U*1024U*1024U);
+        const auto hash=FeatureHash(raw);
+        FeatureRequire(motions.insert(hash).second,"Scene feature duplicate motion digest");
+        const auto motion=FeatureStrict(raw);FeatureKeys(motion,{"version","duration_seconds","tracks"});
+        FeatureRequire(motion.at("version").is_number_integer()&&motion.at("version")==1&&motion.at("duration_seconds").is_number()&&motion.at("tracks").is_array(),"Scene feature exact authored precision clip required");
+        for(const auto& t:motion.at("tracks"))FeatureKeys(t,{"node","rotation_xyzw"});
+        auto clip=DecodeNativeMotionV1(motion,*actor.character);
+        ValidateNativeGenericFeatureTracks(*actor.character,*semantic,id,clip,occupied);
+        const double rate=row.at("rate").get<double>(),initial=row.at("initial_seconds").get<double>();
+        FeatureRequire(std::isfinite(rate)&&rate>=0&&rate<=4&&std::isfinite(initial)&&initial>=0&&initial<=clip.duration_seconds,"Scene feature clock outside bounded duration/rate");
+        tracks.push_back({id,hash,static_cast<float>(rate),static_cast<float>(initial),std::move(clip)});
+    }
+    std::ranges::sort(tracks,{},&NativeSceneFeatureBinding::Track::group);
+    const auto fingerprint=FeatureHash(json{{"placement",placement},{"dependencies",files.pins}}.dump());
+    return std::make_shared<const NativeSceneFeatureBinding>(NativeSceneFeatureBinding{
+        actor.character,std::move(*semantic),std::move(tracks),std::move(files.pins),fingerprint});
+}
+std::size_t SceneFeatureMemberCount(const json& j)
+{
+    std::size_t n=0;
+    if(j.is_object()){n=j.contains("scene_feature_motion");for(const auto& x:j)n+=SceneFeatureMemberCount(x);}
+    else if(j.is_array())for(const auto& x:j)n+=SceneFeatureMemberCount(x);
+    return n;
+}
+}
 // Selected asset dependency inspection uses this same decoder on a saved
 // actor placement. It does not perform descriptor publication or scene edits.
 bool fate::asset_inspection_detail::VerifySavedActorBinding(const std::filesystem::path& project,std::string_view placement_json,
@@ -2552,6 +2686,7 @@ bool fate::asset_inspection_detail::VerifySavedActorBinding(const std::filesyste
     try
     {
         const auto placement=nlohmann::json::parse(placement_json);
+        FeatureRequire(!SceneFeatureMemberCount(placement),"Scene feature runtime not ready");
         const bool routed=placement.contains("route_goal_meters");
         if(additional&&placement.value("binding",std::string("scene"))!="scene")
             throw std::runtime_error("Additional actor must be scene-bound, not a second player.");
@@ -2566,13 +2701,32 @@ bool fate::asset_inspection_detail::VerifySavedActorBinding(const std::filesyste
 
 static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std::string& error,NativeProjectSource* source,
     NativeProjectFileAccess* gate,bool allow_empty = false,const std::string* proposed_project = nullptr,
-    const std::string* proposed_recipe = nullptr,bool audit_v2=false)
+    const std::string* proposed_recipe = nullptr,bool audit_v2=false,
+    std::optional<NativeSceneFeatureAudit>* feature_audit=nullptr)
 {
     try
     {
         const auto project_path = std::filesystem::absolute(std::filesystem::u8path(input));
         const auto project_bytes = proposed_project ? *proposed_project : ReadSource(project_path,gate);
-        const auto project = ParseSource(project_bytes, project_path);
+        // Preserve legacy parsing/error behavior without a second full DOM.
+        // The callback also sees keys shadowed by duplicate JSON members.
+        std::size_t seen_features=0;
+        const auto project = [&]{
+            try{return json::parse(project_bytes,[&](int,json::parse_event_t event,json& value){
+                if(event==json::parse_event_t::key&&value=="scene_feature_motion")++seen_features;
+                return true;
+            });}catch(const json::exception& ex){throw std::runtime_error(project_path.string()+": "+ex.what());}
+        }();
+        if(seen_features||feature_audit){
+            FeatureRequire(project_bytes.size()<=1024U*1024U,"Scene feature Project byte budget");
+            (void)FeatureStrict(project_bytes);
+            FeatureRequire(seen_features==1&&SceneFeatureMemberCount(project)==1&&!audit_v2&&project.at("version").is_number_integer()&&project.at("version")==1,"Scene feature requires exactly one ordinary V1 additional actor");
+            FeatureRequire(project.contains("additional_actors")&&project.at("additional_actors").is_array()&&project.at("additional_actors").size()==1&&
+                project.at("additional_actors").at(0).at("character").contains("scene_feature_motion"),"Scene feature is only supported on one additional scene actor");
+            FeatureRequire(feature_audit!=nullptr,"Scene feature runtime not ready");
+        }
+        std::shared_ptr<const NativeSceneFeatureBinding> validated_feature;
+        std::string feature_actor;
         bool precision_v2=false,physical_v2=false,bounded_physical_v2=false;
 #ifdef FATE_NATIVE_PROJECT_V2_AUDIT
         if(audit_v2){
@@ -3006,6 +3160,13 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                         throw std::runtime_error("Additional actor yaw outside [-180,180].");
                 }
                 const auto& placement=entry.at("character");
+                if(placement.contains("scene_feature_motion")){
+                    FeatureRequire(feature_audit&&!entry.contains("support_sole_material"),"Scene feature runtime not ready or physical support conflict");
+                    validated_feature=ValidateSceneFeatureBinding(placement,project_path,actor.binding,gate,error);
+                    feature_actor=actor.id;
+                    result.additional_actors.push_back(std::move(actor));
+                    continue;
+                }
                 for(auto member=placement.begin();member!=placement.end();++member)
                 {
                     if(member.key()!="asset_manifest"&&member.key()!="position_meters"&&member.key()!="binding"&&
@@ -3089,6 +3250,19 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                 !std::ranges::any_of(result.bricks,[](const auto& brick){return brick.locked.has_value();}))
                 throw std::runtime_error("Door use feedback requires an authored door, linear RGB in [0,1], and 0.05 to 2 seconds.");
             result.door_use_feedback=DoorUseFeedbackStyle{open_color,close_color,seconds};
+        }
+        if(feature_audit){
+            FeatureRequire(validated_feature!=nullptr,"Missing scene feature validated binding");
+            NativeSceneFeatureAudit audit;
+            audit.actor_id=feature_actor;
+            audit.project_sha256=FeatureHash(project_bytes);
+            audit.binding_sha256=validated_feature->binding_sha256;
+            audit.dependency_sha256=validated_feature->pins;
+            for(const auto& t:validated_feature->tracks)
+                audit.features.push_back({t.group,t.motion_sha256,t.rate,t.initial_seconds,t.clip.duration_seconds});
+            *feature_audit=std::move(audit);
+            error.clear();
+            return std::nullopt; // Never return a partially playable NativeProject.
         }
         if (source != nullptr)
         {
@@ -3562,6 +3736,30 @@ std::optional<std::string> AuditNativeProjectV2(const char* input,std::string_vi
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }
 #endif
+
+std::optional<NativeSceneFeatureAudit> AuditNativeSceneFeatureMotionV1(const char* input,std::string_view expected_sha,
+    const std::map<std::string,std::string>& expected_dependencies,std::string& error)
+{
+    try{
+        FeatureRequire(FeatureDigest(expected_sha),"Scene feature requires explicit Project digest");
+        const auto file=std::filesystem::u8path(input);
+        FeatureRequire(file.is_absolute()&&file.lexically_normal()==file,"Scene feature requires canonical Project file");
+        FeatureLocalDirectory(file.parent_path());
+        (void)FeatureLocalFile(file,1024U*1024U);
+        const auto raw=ReadOwnerLocalSceneFeatureBytes(file,1024U*1024U);
+        FeatureRequire(FeatureHash(raw)==expected_sha,"Scene feature Project checksum mismatch");
+        SceneFeatureClosure gate(file,expected_dependencies);
+        std::optional<NativeSceneFeatureAudit> audit;
+        (void)LoadNativeProjectImpl(input,error,nullptr,&gate,false,&raw,nullptr,false,&audit);
+        if(audit){
+            gate.Complete();
+            (void)FeatureLocalFile(file,1024U*1024U);
+            FeatureRequire(ReadOwnerLocalSceneFeatureBytes(file,1024U*1024U)==raw,"Scene feature Project changed during audit");
+            audit->project_dependency_sha256=gate.seen;
+        }
+        return audit;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
 
 std::optional<NativeProject> LoadNativeProject(const char* path,std::string& error,NativeProjectSource* source)
 {

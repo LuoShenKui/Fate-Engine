@@ -62,6 +62,108 @@ def _strict_audio_manifest(raw):
     return json.loads(raw, object_pairs_hook=unique)
 
 
+def _scene_feature_count(value):
+    if isinstance(value,_Pairs):
+        return sum((k=="scene_feature_motion")+_scene_feature_count(v) for k,v in value.pairs)
+    if isinstance(value,dict):
+        return sum((k=="scene_feature_motion")+_scene_feature_count(v) for k,v in value.items())
+    if isinstance(value,list):return sum(_scene_feature_count(v) for v in value)
+    return 0
+
+def _strict_feature_json(raw):
+    def unique(pairs):
+        data=dict(pairs)
+        if len(data)!=len(pairs):raise ValueError("Scene feature duplicate JSON member")
+        return data
+    return json.loads(raw,object_pairs_hook=unique)
+
+def _feature_keys(spec,keys):
+    if not isinstance(spec,dict) or set(spec)!=set(keys):
+        raise ValueError("Scene feature exact object shape required")
+
+def _feature_digest(value):
+    return isinstance(value,str) and len(value)==64 and all(c in "0123456789abcdef" for c in value)
+
+def _feature_portable(value):
+    return (isinstance(value,str) and 0<len(value)<=1024 and
+        not any(c in value for c in '\\:"<>|?*') and not any(ord(c)<32 or ord(c)==127 for c in value) and
+        all(x not in ("",".","..") for x in value.split("/")))
+
+def collect_scene_feature_dependencies(project,expected_sha):
+    """Value-only feature binding closure discovery. Not native/renderer validation
+    or staging authority; normal Closure.collect still refuses the field.
+    Trusted quiescent local source only, no copy/publish."""
+    project=Path(project)
+    if not project.is_absolute() or project.resolve(strict=True)!=project or not project.is_file() or not _feature_digest(expected_sha):
+        raise ValueError("Scene feature requires canonical Project and explicit digest")
+    pins={}
+    def pinned(path,sha,cap):
+        if not _feature_digest(sha) or path.resolve(strict=True)!=path or not path.is_file() or not path.is_relative_to(project.parent):
+            raise ValueError("Scene feature requires canonical Project-local pinned file")
+        size=path.stat().st_size
+        if not 0<size<=cap:raise ValueError("Scene feature file budget")
+        with path.open("rb") as stream:raw=stream.read(cap+1)
+        if len(raw)!=size or path.stat().st_size!=size or hashlib.sha256(raw).hexdigest()!=sha:
+            raise ValueError("Scene feature file checksum mismatch")
+        return raw
+    def take(parent,link,cap):
+        _feature_keys(link,("path","sha256"))
+        if not _feature_portable(link["path"]):raise ValueError("Invalid scene feature portable reference")
+        path=parent.parent/link["path"]
+        name=path.relative_to(project.parent).as_posix()
+        if name in pins:raise ValueError("Scene feature dependency alias refused")
+        raw=pinned(path,link["sha256"],cap)
+        pins[name]=link["sha256"]
+        return path,raw
+    raw=pinned(project,expected_sha,1024*1024);doc=_strict_feature_json(raw)
+    if doc.get("version")!=1 or type(doc.get("version")) is not int or _scene_feature_count(doc)!=1 or not isinstance(doc.get("additional_actors"),list) or len(doc["additional_actors"])!=1 or "character" not in doc:
+        raise ValueError("Scene feature requires exact ordinary V1 additional actor")
+    entry=doc["additional_actors"][0]
+    if not isinstance(entry,dict) or set(entry)-{"id","character","yaw_degrees"} or not {"id","character"}<=set(entry):
+        raise ValueError("Scene feature additional actor fields")
+    actor=entry["character"]
+    _feature_keys(actor,("asset_manifest","asset_manifest_sha256","binding","position_meters","material_profile","scene_feature_motion"))
+    if actor["binding"]!="scene":raise ValueError("Scene feature stationary scene binding required")
+    spec=actor["scene_feature_motion"]
+    _feature_keys(spec,("version","rig_semantics","features"))
+    if type(spec["version"]) is not int or spec["version"]!=1 or not isinstance(spec["features"],list) or not 1<=len(spec["features"])<=3:
+        raise ValueError("Scene feature bounded authored clip list")
+    manifest,mraw=take(project,{"path":actor["asset_manifest"],"sha256":actor["asset_manifest_sha256"]},1024*1024)
+    m=_strict_feature_json(mraw);runtime=m["runtime"]
+    if runtime["format"]!="glb" or m["dependencies"] or "camera_morph_guard" in m:
+        raise ValueError("Unsupported scene feature asset metadata")
+    take(manifest,{"path":runtime["entry"],"sha256":runtime["sha256"]},128*1024*1024)
+    _,mat=take(project,actor["material_profile"],8*1024*1024)
+    mat=_strict_feature_json(mat);_feature_keys(mat,("version","materials"))
+    if type(mat["version"]) is not int or mat["version"]!=1 or not isinstance(mat["materials"],dict) or any(s!={"semantic":"Generic"} for s in mat["materials"].values()):
+        raise ValueError("Scene feature generic material required")
+    wrapper,wraw=take(project,spec["rig_semantics"],64*1024)
+    w=_strict_feature_json(wraw);_feature_keys(w,("version","asset_sha256","plan"))
+    if type(w["version"]) is not int or w["version"]!=1 or w["asset_sha256"]!=runtime["sha256"]:
+        raise ValueError("Scene feature semantic wrapper identity mismatch")
+    take(wrapper,w["plan"],1024*1024)
+    groups=set();motions=set()
+    for row in spec["features"]:
+        _feature_keys(row,("group","motion","rate","initial_seconds"))
+        group=row["group"]
+        if not isinstance(group,str) or not 0<len(group)<=128 or group in groups:
+            raise ValueError("Scene feature distinct groups required")
+        groups.add(group)
+        _,mraw=take(project,row["motion"],64*1024*1024)
+        h=row["motion"]["sha256"]
+        if h in motions:raise ValueError("Scene feature duplicate motion digest")
+        motions.add(h)
+        motion=_strict_feature_json(mraw);_feature_keys(motion,("version","duration_seconds","tracks"))
+        if type(motion["version"]) is not int or motion["version"]!=1 or not isinstance(motion["tracks"],list) or not motion["tracks"]:
+            raise ValueError("Scene feature exact authored precision clip")
+        for t in motion["tracks"]:_feature_keys(t,("node","rotation_xyzw"))
+        rate,initial,duration=row["rate"],row["initial_seconds"],motion["duration_seconds"]
+        if any(type(n) not in (int,float) or not math.isfinite(n) for n in (rate,initial,duration)) or not (0<=rate<=4 and 0<=initial<=duration and 0<duration<=120):
+            raise ValueError("Scene feature clock outside bounded duration/rate")
+    for name,sha in pins.items():pinned(project.parent/name,sha,128*1024*1024)
+    if pinned(project,expected_sha,1024*1024)!=raw:raise ValueError("Scene feature Project changed")
+    return dict(sorted(pins.items()))
+
 class Closure:
     def __init__(self, root, *, owner_internal_original=False):
         self.owner_internal_original = owner_internal_original
@@ -175,6 +277,13 @@ class Closure:
     def collect(self, source):
         project = self.add(source)
         data = self.read(project)
+        # Inspect duplicate keys too; normal publication must never silently
+        # omit a newly declared feature while its runtime path is unavailable.
+        raw=project.read_bytes()
+        if hashlib.sha256(raw).hexdigest()!=self.inputs[project.relative_to(self.root)]:
+            raise ValueError("Project changed during collection")
+        if _scene_feature_count(json.loads(raw,object_pairs_hook=_Pairs)):
+            raise ValueError("Scene feature runtime not ready")
         if data.get("version") == 2:
             raise ValueError("Project v2 is review-only; native staging/export does not admit it")
         self.project_recipe = self.ref(project,data["recipe"]).relative_to(self.root)

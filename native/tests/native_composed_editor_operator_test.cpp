@@ -313,9 +313,9 @@ ActualLayoutSource SaveLayoutSource(const fs::path& root,const fs::path& marker,
     return {rows,bytes,sha};
 }
 }
-int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inventory,bool active_stop,bool environment_revision,bool static_prop_group,bool static_prop_layout){
+int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inventory,bool active_stop,bool environment_revision,bool static_prop_group,bool static_prop_layout,bool paired_mood){
  try{
-    Need(unsigned(active_stop)+unsigned(environment_revision)+unsigned(static_prop_group)+unsigned(static_prop_layout)<=1,"Separate operator fixture modes.");
+    Need(unsigned(active_stop)+unsigned(environment_revision)+unsigned(static_prop_group)+unsigned(static_prop_layout)+unsigned(paired_mood)<=1,"Separate operator fixture modes.");
     if(active_stop){
         struct stat in{};
         Need(::fstat(STDIN_FILENO,&in)==0&&S_ISFIFO(in.st_mode),"Active Stop fixture requires explicit inherited control pipe.");
@@ -334,8 +334,19 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
     const auto original_project=BoundedRead(project,8*1024*1024),original_recipe=BoundedRead(recipe,8*1024*1024);
     const auto j=nlohmann::json::parse(original_project);
     Need(j.at("recipe")=="navigation.recipe.json"&&
-        j.at("asset_manifest")=="navigation.asset.json"&&j.at("anime_ramp_profile")== ((environment_revision||static_prop_group||static_prop_layout)?"ramp.json":"../../style/profiles/anime/programmable-cel-v1.json"),
+        j.at("asset_manifest")=="navigation.asset.json"&&j.at("anime_ramp_profile")== ((environment_revision||static_prop_group||static_prop_layout||paired_mood)?"ramp.json":"../../style/profiles/anime/programmable-cel-v1.json"),
          "Generated Project descriptor must name exact fixture Recipe and environment.");
+    if(paired_mood){
+        const auto& fidelity=j.at("fidelity");
+        const auto& refs=fidelity.at("presets");
+        const auto base_preset=project.parent_path()/"composed-base.json";
+        const auto candidate=project.parent_path()/"paired-mood.json";
+        const auto ramp=project.parent_path()/"paired-mood.ramp.json";
+        Need(fidelity.at("default")=="composed-base-fixture"&&refs.is_array()&&refs.size()==1&&
+             refs[0].at("path")=="composed-base.json"&&pins.contains(base_preset)&&pins.contains(candidate)&&pins.contains(ramp)&&
+             refs[0].at("sha256")==pins.at(base_preset).sha,
+             "Exact generated old Fidelity and separately prepared paired local candidate required.");
+    }
     // The existing API seed installs the signed TriggerZone Brick and
     // publishes a versioned, content-addressed local lock revision, not the
     // initial uncomposed navigation lock. Do not allow an arbitrary path.
@@ -408,6 +419,67 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         auto* h=ImGui::FindWindowByName("Scene Hierarchy");
         Need(ui.Field(h,"##FilterInstances",prop.c_str())&&ui.Hit(h,prop.c_str(),false,true)&&ui.Draw()&&
              ui.workspace.SelectedStaticId()==prop,"Actual SDL prop selection.");
+        if(paired_mood){
+            const auto preset=project.parent_path()/"paired-mood.json",ramp=project.parent_path()/"paired-mood.ramp.json";
+            Need(pins.contains(preset)&&pins.contains(ramp)&&edit->Project().fidelity_profiles.size()==1&&
+                edit->SavedFidelity()&&edit->SavedFidelity()->id=="composed-base-fixture"&&
+                std::string_view(std::getenv("FATE_NATIVE_SMOKE_PAIRED_MOOD_PRESET_SHA256")?
+                    std::getenv("FATE_NATIVE_SMOKE_PAIRED_MOOD_PRESET_SHA256"):"")==pins.at(preset).sha,
+                "Exact original saved Fidelity and explicit new local preset/ramp pins.");
+            const auto& g=edit->Project().geometry;
+            const auto cpos=std::vector<float>(g.CollisionPositions().begin(),g.CollisionPositions().end());
+            const auto cidx=std::vector<int>(g.CollisionTriangles().begin(),g.CollisionTriangles().end());
+            const auto positions=g.positions;const auto triangles=g.triangles;
+            const auto camera_before=ui.workspace.ObservationCamera();
+            const auto pose_before=ui.workspace.PresentedCharacterPose();
+            const auto modal=[](){return ImGui::FindWindowByName("Reviewed Paired Mood Fidelity");};
+            const auto hit=[&](const char* label,bool disabled=false){return ui.Hit(modal(),label,false,false,disabled)&&ui.Draw(true);};
+            Need(ui.Menu("File","Install Reviewed Paired Mood Fidelity...")&&ui.Draw()&&modal()&&modal()->Active,
+                "Actual product reviewed paired Mood operator.");
+            Need(ui.Field(modal(),"Project-relative Fidelity preset","paired-mood.json")&&
+                 ui.Field(modal(),"Reviewed preset SHA-256",pins.at(preset).sha.c_str())&&hit("Review exact paired Mood Fidelity")&&
+                 ui.logged.find(pins.at(preset).sha)!=std::string::npos&&ui.logged.find(pins.at(ramp).sha)!=std::string::npos&&
+                 ui.logged.find("New Fidelity ID: paired-composed-fixture")!=std::string::npos,
+                 "Actual read-only UI pinned reviewed paired source and ramp.");
+            Need(hit("Install and Save Paired Mood Fidelity",true)&&ReadNativeSourceFile(project)==original_project&&
+                 ReadNativeSourceFile(recipe)==original_recipe,
+                 "Actual mandatory consent before descriptor CAS.");
+            Need(hit("Confirm exact paired channels and make this the Project default")&&hit("Install and Save Paired Mood Fidelity")&&
+                 ui.logged.find("Actual Base + four paired mood readbacks accepted")!=std::string::npos&&
+                 ui.workspace.PairedMoodFrames().size()==5,
+                 "Actual reviewed paired candidate native frames before CAS.");
+            saved_project=ReadNativeSourceFile(project);
+            auto expected=j;expected["fidelity"]["presets"].push_back({{"path","paired-mood.json"},{"sha256",pins.at(preset).sha}});
+            expected["fidelity"]["default"]="paired-composed-fixture";
+            const auto* selected_f=edit->SavedFidelity();
+            Need(nlohmann::json::parse(saved_project)==expected&&ReadNativeSourceFile(recipe)==original_recipe&&selected_f&&
+                 selected_f==edit->Project().SelectedFidelity()&&selected_f->signed_preset_sha256==pins.at(preset).sha&&
+                 selected_f->signed_ramp_sha256==pins.at(ramp).sha&&selected_f->actor_moods.size()==4&&selected_f->scene_moods.size()==4&&
+                 edit->Project().geometry.positions==positions&&edit->Project().geometry.triangles==triangles&&
+                 std::ranges::equal(edit->Project().geometry.CollisionPositions(),cpos)&&
+                 std::ranges::equal(edit->Project().geometry.CollisionTriangles(),cidx)&&!edit->IsDirty(),
+                 "Only actual paired Fidelity append/default changed; original composed source and collision exact.");
+            SameIdentity(edit->Project(),primary,peer,prop,.15F);
+            const auto image=Read(ui.workspace.OrdinaryViewportTarget());
+            const auto& rows=ui.workspace.PairedMoodFrames();
+            Need(Digest({reinterpret_cast<const char*>(image.data()),image.size()})==rows.front().rgba_sha256&&
+                 rows.front().id=="base"&&rows.front().changed_pixels==0&&hit("Close")&&ui.Draw()&&ui.Draw()&&
+                 ui.workspace.SelectedStaticId()==prop&&ui.workspace.PresentedCharacterPose()==pose_before&&
+                 ui.workspace.ObservationCamera().eye==camera_before.eye&&ui.workspace.ObservationCamera().target==camera_before.target&&
+                 ui.workspace.ObservationCamera().follow==camera_before.follow,
+                 "Exact accepted Base target/camera/pose/selection retained after product UI install.");
+            // The initial selected side panel remains Inspector; explicitly
+            // select it through the same View menu before the old prop edit.
+            Need(ui.Menu("View","Inspector")&&ui.Draw()&&ui.Draw(),"Actual restored selected Inspector before ordinary transform.");
+            auto* inspector=ImGui::FindWindowByName("Inspector");
+            Need(inspector&&inspector->Active&&!inspector->SkipItems&&ui.workspace.SelectedStaticId()==prop,
+                 "Actual ordinary selected Inspector is visible.");
+            auto cold=NativeEditSession::Open(project.string().c_str(),error);
+            Need(cold&&cold->SavedFidelity()&&cold->SavedFidelity()->signed_preset_sha256==pins.at(preset).sha&&
+                cold->SavedFidelity()->signed_ramp_sha256==pins.at(ramp).sha&&cold->PresentationMoodPreview().empty(),
+                "Actual independent cold paired default.");
+            std::cout<<"ComposedOperatorPairedMood,"<<pins.at(preset).sha<<','<<pins.at(ramp).sha<<','<<rows.size()<<'\n';
+        }
         if(environment_revision){
             const auto candidate=project.parent_path()/"candidate/navigation.asset.json";
             const auto payload=candidate.parent_path()/"navigation_ring.glb";
@@ -604,7 +676,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         std::cout<<(static_prop_layout?"ComposedOperatorLayoutCheckpointRefused,":"ComposedOperatorGroupCheckpointRefused,")<<Digest(previous_checkpoint_bytes)<<'\n';
     }
     NativeSmokeEvidence evidence;
-    Need(RunEditorPlay(*edit,true,&evidence)==EXIT_SUCCESS&&evidence.frames>0&&(!group_edit||evidence.frames==132)&&evidence.backend=="Vulkan",
+    Need(RunEditorPlay(*edit,true,&evidence)==EXIT_SUCCESS&&evidence.frames>0&&(!(group_edit||paired_mood)||evidence.frames==132)&&evidence.backend=="Vulkan",
         "Actual production finite headless Play returned successfully.");
     std::cout<<"ComposedOperatorFinitePlay,"<<evidence.backend<<','<<evidence.frames<<'\n';
     Need(edit->GeometryRevision()==revision&&edit->SelectedStep()==selected&&edit->IsDirty()&&
@@ -653,6 +725,10 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         auto cold=NativeEditSession::Open(project.string().c_str(),error);Need(bool(cold)&&!cold->IsDirty(),"Actual cold native reload.");
         same(cold->Project(),true);
         Need(cold->Project().scene_runtime_sha256==environment_digest,"Exact environment persists through Play and Save.");
+        if(paired_mood)Need(cold->SavedFidelity()&&cold->SavedFidelity()->id=="paired-composed-fixture"&&
+            cold->SavedFidelity()->signed_preset_sha256==pins.at(project.parent_path()/"paired-mood.json").sha&&
+            cold->SavedFidelity()->signed_ramp_sha256==pins.at(project.parent_path()/"paired-mood.ramp.json").sha&&
+            cold->PresentationMoodPreview().empty(),"Exact installed paired default survives ordinary Play, Recipe Save and cold.");
         Need(ui.Menu("File","Export Standalone..."),"Actual saved Project export menu.");
         auto* modal=ImGui::FindWindowByName("Standalone Export");
         Need(ui.Field(modal,"Project root",root.string().c_str())&&ui.Field(modal,"New output folder",output.string().c_str())&&

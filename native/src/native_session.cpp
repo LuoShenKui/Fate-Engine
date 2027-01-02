@@ -28,6 +28,7 @@
 #include "player_camera.h"
 #include "scene_geometry.h"
 #include "scene_renderer.h"
+#include "editor_environment_revision_frame.h" // shared completed native frame/readback helper, no ImGui
 #include "world_kernel.h"
 
 #define SDL_MAIN_HANDLED
@@ -127,6 +128,34 @@ int RunNativeSession(
     const bool preview_probe=operator_stop || (project && !door_brick && (requested_smoke || (editor_preview && headless_smoke)));
     const bool smoke_test=requested_smoke && !preview_probe;
     if (preview_probe && (!geometry || !world_kernel)) return EXIT_FAILURE;
+    // Read-only extension of the existing explicit headless smoke path.
+    // Never changes its 132 world steps, gameplay input, old pixel probes,
+    // project files or production/window launch. Require an external pin of
+    // the actual selected Fidelity, not a profile name or implicit default.
+    const char* paired_smoke_pin=std::getenv("FATE_NATIVE_SMOKE_PAIRED_MOOD_PRESET_SHA256");
+    const bool paired_smoke=paired_smoke_pin!=nullptr;
+    constexpr std::array<std::string_view,4> paired_ids{"sunny-afternoon","sunset-backlight","oppressive-overcast","extreme-dramatic"};
+    if(paired_smoke){
+        const std::string_view pin(paired_smoke_pin);
+        const auto* selected=project?project->SelectedFidelity():nullptr;
+        if(!smoke_test||!requested_smoke||!headless_smoke||!door_brick||operator_stop||!geometry||!world_kernel||
+           !project||!project->character||!project->character_binds_player||!project->player_spawn||
+           project->additional_actors.size()!=1||project->character_route_goal||
+           project->additional_actors.front().binding.character_route_goal||!selected||
+           selected->signed_preset_sha256!=pin||pin.size()!=64||
+           !std::ranges::all_of(pin,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');})||
+           selected->viewport_samples!=1||selected->runtime_supersample||selected->EffectiveSceneShadows()||
+           !selected->IndependentActorKeyLight()||selected->actor_moods.size()!=paired_ids.size()||
+           selected->scene_moods.size()!=paired_ids.size()){
+            std::cerr<<"Paired mood smoke requires the exact selected paired preset pin and ordinary two-actor 132-frame Door headless smoke (1x, no Base world cast).\n";return EXIT_FAILURE;
+        }
+        for(std::size_t i=0;i<paired_ids.size();++i)
+            if(selected->actor_moods[i].id!=paired_ids[i]||
+               std::ranges::find(selected->scene_moods,paired_ids[i],&NativeSceneMood::id)==selected->scene_moods.end()){
+                std::cerr<<"Paired mood smoke requires all four specific ordered actor/scene pairs.\n";return EXIT_FAILURE;
+            }
+    }
+
     if(peer_garment_audit_flag&&(!preview_probe||!requested_smoke||!headless_smoke||editor_preview))
     {std::cerr<<"Peer garment audit requires native doorless headless smoke.\n";return EXIT_FAILURE;}
 
@@ -2882,6 +2911,24 @@ int RunNativeSession(
     };
     if (window && renderer && project && project->character && ramp)
         std::cout << "F10: compare the authored NPR character with ordinary continuous 3D. B: binocular observer.\n";
+    const auto handle_presentation_mood=[&](const SDL_Event& event) -> bool {
+        if (renderer && !plain_presentation && fidelity && !fidelity->actor_moods.empty() && event.type==SDL_EVENT_KEY_DOWN &&
+            !event.key.repeat && event.key.key==SDLK_F7)
+        {
+            const auto next=(mood_cycle+1)%(fidelity->actor_moods.size()+1);
+            const auto* mood=next ? &fidelity->actor_moods[next-1] : nullptr;
+            if (renderer->ApplyPresentationMood(*fidelity,mood ? std::string_view(mood->id) : std::string_view{}))
+            {
+                mood_cycle=next;
+                std::cout << "Character mood: " << (mood ? mood->id : "base") << std::endl;
+                if (!fidelity->scene_moods.empty())
+                    std::cout << "Scene mood: " << (mood ? mood->id : "base") << std::endl;
+                return true;
+            }
+            else std::cerr << "Requested emotion lighting is unavailable; prior mood retained.\n";
+        }
+        return false;
+    };
     bool running = door_ok;
     while (running)
     {
@@ -3103,20 +3150,7 @@ int RunNativeSession(
                 anime_active = true;
                 std::cout << "Fidelity: " << fidelity->label << '\n';
             }
-            if (renderer && !plain_presentation && fidelity && !fidelity->actor_moods.empty() && event.type==SDL_EVENT_KEY_DOWN &&
-                !event.key.repeat && event.key.key==SDLK_F7)
-            {
-                const auto next=(mood_cycle+1)%(fidelity->actor_moods.size()+1);
-                const auto* mood=next ? &fidelity->actor_moods[next-1] : nullptr;
-                if (renderer->ApplyPresentationMood(*fidelity,mood ? std::string_view(mood->id) : std::string_view{}))
-                {
-                    mood_cycle=next;
-                    std::cout << "Character mood: " << (mood ? mood->id : "base") << std::endl;
-                    if (!fidelity->scene_moods.empty())
-                        std::cout << "Scene mood: " << (mood ? mood->id : "base") << std::endl;
-                }
-                else std::cerr << "Requested emotion lighting is unavailable; prior mood retained.\n";
-            }
+            (void)handle_presentation_mood(event);
             if (renderer && !plain_presentation && ramp && event.type == SDL_EVENT_KEY_DOWN &&
                 !event.key.repeat && event.key.key == SDLK_N)
             {
@@ -3411,6 +3445,116 @@ int RunNativeSession(
         // ordering rejection before preview evidence or renderer destruction.
         reject_eye_overlay_submission();
         bgfx::resetView(SceneRenderer::viewport_view+1);
+    }
+    // The old scripted smoke has completed its existing 132 gameplay frames
+    // and captured all original floor/band/perspective/Door pixel assertions.
+    // This separate explicitly pinned witness performs render-only epochs on
+    // that SAME runtime renderer, not the Editor's viewport or a new scene.
+    bool paired_smoke_ok=!paired_smoke;
+    if(paired_smoke){
+        const auto check=[&]() -> bool {
+            if(!smoke_test||smoke_frames!=132||smoke_frame_count!=132||!pixels_verified||!door_ok||!physics_ok||
+               !eye_overlay_render_ok||!renderer||!world_kernel||!fidelity||fidelity!=project->SelectedFidelity()||
+               mood_cycle!=0||plain_presentation||bgfx::getRendererType()!=bgfx::RendererType::Vulkan)
+                return false;
+            const auto world_snapshot=world_kernel->Request({{"op","snapshot"}});
+            const auto tick=physics.SimulationTick();const auto feet=physics.PlayerFeet();const auto movement=physics.ReadPlayerMotion();
+            const auto sprint=physics.PlayerSprintSequence();const auto sprint_applied=physics.PlayerSprintApplied();
+            const auto pose=renderer->SnapshotCharacterPublishedPose();
+            const auto& peer_id=project->additional_actors.front().id;
+            const auto peer_pose=renderer->SnapshotAdditionalActorPublishedPose(peer_id);
+            if(!world_snapshot.value("ok",false)||!pose||!peer_pose)return false;
+            const auto old_camera=renderer->CurrentCamera();
+            // Use the existing ordinary overview camera to keep the authored
+            // scene and real already-placed actors visible. No pose/root,
+            // world, or controller advances across the review frames.
+            const CameraPlacement frozen{};
+            renderer->SetCamera(frozen);
+            struct RestoreCamera{SceneRenderer& renderer;CameraPlacement camera;~RestoreCamera(){renderer.SetCamera(camera);}} restore{*renderer,old_camera};
+            renderer->ApplyFidelity(*fidelity);
+            if(!renderer->SetAnimeEnabled(true)||!renderer->ApplyPresentationMood(*fidelity,{})||renderer->RuntimeSupersampling())return false;
+            using Pixel=fate::editor_environment_frame::RgbaPixel;
+            using Raster=std::vector<Pixel>;
+            SceneViewportTarget target;std::uint32_t completed=0;unsigned readbacks=0;
+            std::string diagnostic;
+            constexpr unsigned width=640,height=480;
+            const auto frozen_state=[&](){
+                const auto& camera=renderer->CurrentCamera();const auto step=physics.ReadPlayerMotion();
+                return camera.eye==frozen.eye&&camera.target==frozen.target&&camera.follow==frozen.follow&&!camera.stereo&&
+                    renderer->SnapshotCharacterPublishedPose()==pose&&renderer->SnapshotAdditionalActorPublishedPose(peer_id)==peer_pose&&
+                    physics.SimulationTick()==tick&&physics.PlayerFeet()==feet&&step.world_x==movement.world_x&&
+                    step.world_z==movement.world_z&&step.grounded==movement.grounded&&physics.PlayerSprintSequence()==sprint&&
+                    physics.PlayerSprintApplied()==sprint_applied&&world_kernel->Request({{"op","snapshot"}})==world_snapshot;
+            };
+            const auto take=[&](const std::optional<NativeSceneShadowStyle>& shadow,Raster& out){
+                if(!frozen_state()||!fate::editor_environment_frame::Submit(*renderer,target,width,height,completed,diagnostic)||
+                   !fate::editor_environment_frame::Read(*renderer,target,completed,diagnostic,&out)){
+                    std::cerr<<"Paired mood actual native frame/readback refused: "<<diagnostic<<'\n';return false;
+                }
+                const bool cast=shadow&&shadow->strength>0.F;
+                if(renderer->SceneShadowsActive()!=cast||renderer->ActorShadowActive()!=(cast&&shadow->actor_cast)||
+                   reject_eye_overlay_submission()||!frozen_state())return false;
+                ++readbacks;return true;
+            };
+            const auto sha=[](const Raster& raster){
+                const auto* first=reinterpret_cast<const std::uint8_t*>(raster.data());
+                return picosha2::hash256_hex_string(first,first+raster.size()*sizeof(Pixel));
+            };
+            const auto emit=[&](std::string_view id,const Raster& raster,std::size_t actors,std::size_t world_pixels,std::size_t changed,
+                                const Raster* actor_control,const Raster* world_control,const Raster* full_restored){
+                // The Base witnesses have no control frames; every non-Base
+                // row includes the actual three extra readback digests.
+                std::cout<<"NativePairedMoodPost132,"<<fidelity->signed_preset_sha256<<','<<fidelity->signed_ramp_sha256
+                    <<','<<id<<','<<sha(raster)<<','<<actors<<','<<world_pixels<<','<<changed<<','<<tick
+                    <<','<<(actor_control?sha(*actor_control):"-")<<','<<(world_control?sha(*world_control):"-")
+                    <<','<<(full_restored?sha(*full_restored):"-")<<'\n';
+            };
+            const auto f7=[&](){
+                SDL_Event queued{};queued.type=SDL_EVENT_KEY_DOWN;queued.key.key=SDLK_F7;queued.key.scancode=SDL_SCANCODE_F7;queued.key.down=true;
+                if(!SDL_PushEvent(&queued))return false;
+                // Headless event queue: require exactly this one synthetic
+                // key event; never accept a direct setter as a key gesture.
+                SDL_Event actual{};
+                if(!SDL_PollEvent(&actual)||actual.type!=SDL_EVENT_KEY_DOWN||actual.key.key!=SDLK_F7||
+                   actual.key.scancode!=SDL_SCANCODE_F7||actual.key.repeat||!actual.key.down||!handle_presentation_mood(actual))return false;
+                return !SDL_PollEvent(&actual);
+            };
+            Raster base,full,actor_base,world_base,restored;
+            if(!take(fidelity->EffectiveSceneShadows(),base))return false;
+            emit("base-start",base,0,0,0,nullptr,nullptr,nullptr);
+            for(std::size_t i=0;i<paired_ids.size();++i){
+                const auto id=paired_ids[i];
+                const auto scene=std::ranges::find(fidelity->scene_moods,id,&NativeSceneMood::id);
+                if(scene==fidelity->scene_moods.end()||!f7()||mood_cycle!=i+1||!take(scene->shadows,full))return false;
+                // Independent causal controls on EXACT same source and
+                // pose/camera. First undo only actor lighting while retaining
+                // the current world (including cast maps). Then restore actor
+                // mood and undo only the world. These are real draws, not
+                // inferred color regions, geometry filtering or mock pixels.
+                if(!renderer->ApplyActorMood(*fidelity,{})||!take(scene->shadows,actor_base)||
+                   !renderer->ApplyActorMood(*fidelity,id)||!renderer->ApplySceneMood(*fidelity,{})||
+                   !take(fidelity->EffectiveSceneShadows(),world_base)||
+                   !renderer->ApplyPresentationMood(*fidelity,id)||!take(scene->shadows,restored)||
+                   restored!=full||full.size()!=base.size()||actor_base.size()!=full.size()||world_base.size()!=full.size())return false;
+                const auto differs=[](const Pixel& a,const Pixel& b){return a[0]!=b[0]||a[1]!=b[1]||a[2]!=b[2];};
+                std::size_t actors=0,world_pixels=0,changed=0;
+                for(std::size_t p=0;p<full.size();++p){
+                    changed+=differs(full[p],base[p]);
+                    if(full[p][3]!=255||actor_base[p][3]!=255||world_base[p][3]!=255)continue;
+                    const bool a=differs(full[p],actor_base[p]),w=differs(full[p],world_base[p]);
+                    actors+=a&&!w;world_pixels+=w&&!a;
+                }
+                emit(id,full,actors,world_pixels,changed,&actor_base,&world_base,&restored);
+                if(actors<16||world_pixels<16||changed<=100||full==base)return false;
+            }
+            if(!f7()||mood_cycle!=0||!take(fidelity->EffectiveSceneShadows(),restored)||restored!=base||readbacks!=18||!frozen_state())return false;
+            emit("base-return",restored,0,0,0,nullptr,nullptr,nullptr);
+            std::cout<<"NativePairedMoodFrozen,"<<smoke_frames<<','<<tick<<','<<readbacks<<",5\n";
+            return true;
+        };
+        try{paired_smoke_ok=check();}
+        catch(const std::exception& ex){std::cerr<<"Paired mood native causal witness error: "<<ex.what()<<'\n';}
+        if(!paired_smoke_ok)std::cerr<<"Exact post-132 paired mood causal witness failed; ordinary smoke gates remain unchanged.\n";
     }
     bool preview_pixels_ok = !preview_probe;
     bool complete_preview=preview_frames==preview_frame_count;
@@ -3772,6 +3916,7 @@ int RunNativeSession(
         if(!complete)return EXIT_FAILURE;
     }
 #endif
+    if (!paired_smoke_ok) return EXIT_FAILURE;
     std::cout << "Fate Native Room GPU bootstrap exited cleanly.\n";
     return EXIT_SUCCESS;
 }

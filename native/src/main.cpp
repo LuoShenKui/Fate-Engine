@@ -26,7 +26,7 @@
 #include "native_local_draft_preview_host.h"
 #endif
 #ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
-int RunComposedEditorOperatorFixture(const char*,const char*,bool,bool,bool,bool);
+int RunComposedEditorOperatorFixture(const char*,const char*,bool,bool,bool,bool,bool);
 int RunSceneMotionOperatorFixture(const char*,const char*,bool);
 #endif
 #ifdef FATE_NATIVE_LOCAL_DRAFT_PARENT_UI_TEST
@@ -94,8 +94,8 @@ int Run(int argc, char** argv, Receipt* receipt)
 #else
     if(mode=="--smoke-test-composed-editor-operator"){
 #ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
-        if(!receipt&&(argc==4||(argc==5&&(std::string_view(argv[4])=="--active-stop"||std::string_view(argv[4])=="--environment-revision"||std::string_view(argv[4])=="--static-prop-group"||std::string_view(argv[4])=="--static-prop-layout"))))
-            return RunComposedEditorOperatorFixture(argv[2],argv[3],argc==5&&std::string_view(argv[4])=="--active-stop",argc==5&&std::string_view(argv[4])=="--environment-revision",argc==5&&std::string_view(argv[4])=="--static-prop-group",argc==5&&std::string_view(argv[4])=="--static-prop-layout");
+        if(!receipt&&(argc==4||(argc==5&&(std::string_view(argv[4])=="--active-stop"||std::string_view(argv[4])=="--environment-revision"||std::string_view(argv[4])=="--static-prop-group"||std::string_view(argv[4])=="--static-prop-layout"||std::string_view(argv[4])=="--paired-mood-fidelity"))))
+            return RunComposedEditorOperatorFixture(argv[2],argv[3],argc==5&&std::string_view(argv[4])=="--active-stop",argc==5&&std::string_view(argv[4])=="--environment-revision",argc==5&&std::string_view(argv[4])=="--static-prop-group",argc==5&&std::string_view(argv[4])=="--static-prop-layout",argc==5&&std::string_view(argv[4])=="--paired-mood-fidelity");
 #endif
         std::cerr<<"Composed Editor operator requires the disabled-by-default disposable test fixture.\n";
         return EXIT_FAILURE;

@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <memory>
 #include <map>
+#include <string_view>
 
 struct NativeTriggerZone
 {
@@ -201,6 +202,20 @@ struct NativeProjectSource
     std::filesystem::path recipe_path;
     std::string recipe_bytes;
 };
+
+// Value-only intermediate source audit. Never returns an actor binding,
+// NativeProject, playable owner, stageable bundle, or reviewed V2 authority.
+struct NativeSceneFeatureAudit
+{
+    struct Feature {std::string group,motion_sha256;float rate{},initial_seconds{},duration_seconds{};};
+    std::string actor_id,project_sha256,binding_sha256;
+    std::map<std::string,std::string> dependency_sha256; // exact feature binding subset
+    std::map<std::string,std::string> project_dependency_sha256; // independently pinned complete consumed Project
+    std::vector<Feature> features;
+    bool runtime_ready=false;
+};
+std::optional<NativeSceneFeatureAudit> AuditNativeSceneFeatureMotionV1(const char*,std::string_view expected_sha,
+    const std::map<std::string,std::string>& expected_dependencies,std::string& error);
 
 // Optional exact source revisions for editor saves. Populated only on success.
 std::optional<NativeProject> LoadNativeProject(const char* path, std::string& error,

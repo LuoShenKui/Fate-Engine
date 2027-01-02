@@ -53,7 +53,7 @@ def pin_inventory(base, root):
     return sha(marker)
 
 
-def reject_repointed_recipe(room, root, env, logs, environment_revision=False, static_prop_group=False, static_prop_layout=False):
+def reject_repointed_recipe(room, root, env, logs, environment_revision=False, static_prop_group=False, static_prop_layout=False, paired_mood=False):
     # Separate generated test-only sibling; marker itself is legitimately
     # repinned to prove descriptor confinement, not merely stale-pin refusal.
     wrong = Path(tempfile.mkdtemp(prefix="fate-composed-operator-")).resolve()
@@ -69,7 +69,7 @@ def reject_repointed_recipe(room, root, env, logs, environment_revision=False, s
     pin = pin_inventory(wrong, wrong_root)
     before = tree(wrong)
     out = run_capture(logs / "repointed-recipe", room, "--smoke-test-composed-editor-operator",
-                      wrong, pin, *(["--environment-revision"] if environment_revision else ["--static-prop-group"] if static_prop_group else ["--static-prop-layout"] if static_prop_layout else []),
+                      wrong, pin, *(["--environment-revision"] if environment_revision else ["--static-prop-group"] if static_prop_group else ["--static-prop-layout"] if static_prop_layout else ["--paired-mood-fidelity"] if paired_mood else []),
                       env=env, expected=1, timeout=30)
     assert "Generated Project descriptor must name exact fixture Recipe" in out
     assert tree(wrong) == before and not (wrong / "game").exists()
@@ -284,7 +284,80 @@ def prepare_layout_source(root,project,repo):
     return group,data["static_instances"]
 
 
-def run(driver, room, player, repo, base, active_stop=False, environment_revision=False, static_prop_group=False, static_prop_layout=False):
+def prepare_paired_mood(project, root, repo):
+    """Local fixture-only prerequisite: one existing v1 base plus separately
+    prepared unbound paired preset. Original rig, scene, Recipe and legacy
+    ramp bytes remain unchanged; actual new binding must happen in Editor."""
+    folder = localize_bound_scene(project, root)
+    old_ramp = folder / "ramp.json"
+    assert sha(old_ramp) == sha(repo / "style/profiles/anime/programmable-cel-v1.json")
+    base = {"version": 1, "id": "composed-base-fixture", "label": "Existing composed Base",
+            "ramp": old_ramp.name, "ramp_sha256": sha(old_ramp), "key_light": [0, .8, -.6],
+            "features": {"outline": True, "eye": False, "hair": False, "face": False}}
+    old_preset = folder / "composed-base.json"
+    with old_preset.open("x") as stream:
+        json.dump(base, stream, indent=2)
+    document = json.loads(project.read_bytes())
+    assert "fidelity" not in document and document["anime_ramp_profile"] == old_ramp.name
+    document["fidelity"] = {"default": base["id"], "presets": [{"path": old_preset.name, "sha256": sha(old_preset)}]}
+    project.write_text(json.dumps(document))
+    # Actual previously authored street palette and stock actor palette.
+    # Same legacy ramp pixels required by the old 132-frame smoke.
+    sys.path.insert(0, str(repo / "native/tools"))
+    from author_street_moods import SCENE_MOODS
+    actor = json.loads((repo / "style/profiles/anime/native-fidelity/bishoujo.json").read_bytes())["actor_moods"]
+    for mood, exposure in zip(actor, ([.65, .85, .55], [.8, .7, .6], [.55, .6, .7], [.75, .55, .9])):
+        mood["exposure_linear"] = exposure
+    new_ramp = folder / "paired-mood.ramp.json"
+    assert not new_ramp.exists()
+    shutil.copyfile(old_ramp, new_ramp)
+    paired = copy.deepcopy(base)
+    paired.update(id="paired-composed-fixture", label="Reviewed four paired moods",
+                  ramp=new_ramp.name, ramp_sha256=sha(new_ramp), actor_moods=actor,
+                  scene_moods=copy.deepcopy(SCENE_MOODS), actor_key_light=[0, .8, -.6], actor_key_space="world")
+    candidate = folder / "paired-mood.json"
+    with candidate.open("x") as stream:
+        json.dump(paired, stream, indent=2)
+    assert sha(old_ramp) == sha(new_ramp)
+    return {name.name: sha(name) for name in (old_preset, old_ramp, candidate, new_ramp)}
+
+
+def paired_trace(log, pins):
+    """Real SDL handler and independently causal readback evidence; the
+    original 132 gameplay-frame counters remain separate and exact."""
+    ids = ["sunny-afternoon", "sunset-backlight", "oppressive-overcast", "extreme-dramatic"]
+    rows = [line.split(",") for line in log.splitlines() if line.startswith("NativePairedMoodPost132,")]
+    assert len(rows) == 6 and all(len(row) == 12 for row in rows), rows
+    assert [row[3] for row in rows] == ["base-start", *ids, "base-return"]
+    assert all(row[1] == pins["paired-mood.json"] and row[2] == pins["paired-mood.ramp.json"] for row in rows)
+    def digest(value):
+        return len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+    assert all(digest(row[4]) for row in rows)
+    assert rows[0][9:] == rows[-1][9:] == ["-", "-", "-"]
+    assert all(all(digest(value) for value in row[9:]) and row[11] == row[4] and
+               len({row[4], row[9], row[10]}) == 3 for row in rows[1:5])
+    # All 18 frame digests (six main/base and three causal/restored
+    # controls for each actual mood) are independently compared below.
+    assert sum(digest(row[4]) + sum(digest(value) for value in row[9:]) for row in rows) == 18
+    assert rows[0][4] == rows[-1][4] and len({row[4] for row in rows[:-1]}) == 5
+    assert rows[0][5:8] == rows[-1][5:8] == ["0", "0", "0"]
+    assert all(int(row[5]) >= 16 and int(row[6]) >= 16 and int(row[7]) > 100 for row in rows[1:5])
+    tick = rows[0][8]
+    assert tick.isdigit() and int(tick) > 0 and all(row[8] == tick for row in rows)
+    assert [line for line in log.splitlines() if line.startswith("NativePairedMoodFrozen,")] == [
+        f"NativePairedMoodFrozen,132,{tick},18,5"]
+    for prefix in ("Character mood: ", "Scene mood: "):
+        assert [line.removeprefix(prefix) for line in log.splitlines() if line.startswith(prefix)] == [*ids, "base"]
+    assert log.count("GPU smoke test submitted 132 frames.") == 1
+    return {"frozen_tick": int(tick), "render_only_readbacks": 18, "actual_f7_events": 5,
+            "rows": [{"id": row[3], "rgba_sha256": row[4], "actor_only_pixels": int(row[5]),
+                      "world_only_pixels": int(row[6]), "changed_from_base": int(row[7]),
+                      "actor_base_rgba_sha256": row[9] if row[9] != "-" else None,
+                      "world_base_rgba_sha256": row[10] if row[10] != "-" else None,
+                      "restored_full_rgba_sha256": row[11] if row[11] != "-" else None} for row in rows]}
+
+
+def run(driver, room, player, repo, base, active_stop=False, environment_revision=False, static_prop_group=False, static_prop_layout=False, paired_mood=False):
     token = base / ".operator-fixture"
     token.write_bytes(b"FATE_COMPOSED_EDITOR_OPERATOR_DISPOSABLE_V1\n")
     root = base / "source"
@@ -293,6 +366,7 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     assert assets[0][1] != assets[1][1]
     environment = prepare_environment(project, root) if environment_revision else None
     if static_prop_group or static_prop_layout:localize_bound_scene(project,root)
+    paired_pins = prepare_paired_mood(project, root, repo) if paired_mood else None
     out = base / "game"
     # This setup is real native authoring API execution, not a mouse gesture.
     seed = run_capture(base / "seed", driver, project, root, out,
@@ -313,7 +387,7 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     initial_project_sha = sha(project)
     inventory_pin = pin_inventory(base, root)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("FATE_NATIVE_SMOKE_", "FATE_NATIVE_QA_"))}
-    if active_stop or environment_revision or static_prop_group or static_prop_layout:
+    if active_stop or environment_revision or static_prop_group or static_prop_layout or paired_mood:
         # This run is the explicit composed Stop fixture, never a blend with
         # inherited unrelated GPU, camera, actor-prep or audit probes.
         env = {k: v for k, v in env.items() if not k.startswith("FATE_NATIVE_")}
@@ -322,13 +396,15 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     xdg = base / "xdg"
     xdg.mkdir(mode=0o700)
     env.update(FATE_NATIVE_RENDERER="vulkan", LP_NUM_THREADS="1", XDG_RUNTIME_DIR=str(xdg))
-    rejected_pin = reject_repointed_recipe(room, root, env, base, environment_revision, static_prop_group, static_prop_layout)
+    if paired_mood:
+        env["FATE_NATIVE_SMOKE_PAIRED_MOOD_PRESET_SHA256"] = paired_pins["paired-mood.json"]
+    rejected_pin = reject_repointed_recipe(room, root, env, base, environment_revision, static_prop_group, static_prop_layout, paired_mood)
     stop_receipt = None
     if active_stop:
         operator, stop_receipt = run_active_stop(base, room, inventory_pin, env)
     else:
         operator = run_capture(base / "operator", room, "--smoke-test-composed-editor-operator",
-                               base, inventory_pin, *(["--environment-revision"] if environment_revision else ["--static-prop-group"] if static_prop_group else ["--static-prop-layout"] if static_prop_layout else []), env=env, timeout=360)
+                               base, inventory_pin, *(["--environment-revision"] if environment_revision else ["--static-prop-group"] if static_prop_group else ["--static-prop-layout"] if static_prop_layout else ["--paired-mood-fidelity"] if paired_mood else []), env=env, timeout=360)
     assert "ACTUAL_COMPOSED_EDITOR_OPERATOR" in operator
     rows = [l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorFinitePlay,")]
     assert len(rows) == 1 and rows[0][1] == "Vulkan" and int(rows[0][2]) > 0
@@ -341,6 +417,17 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     added = set(after) - set(before)
     expected_changed = {recipe_rel.as_posix()}
     environment_receipt = None
+    paired_receipt = None
+    if paired_mood:
+        expected_changed.add(project_rel.as_posix())
+        expected_doc = copy.deepcopy(doc)
+        expected_doc["fidelity"]["presets"].append({"path": "paired-mood.json", "sha256": paired_pins["paired-mood.json"]})
+        expected_doc["fidelity"]["default"] = "paired-composed-fixture"
+        assert json.loads(project.read_bytes()) == expected_doc and sha(project) != initial_project_sha
+        assert int(rows[0][2]) == 132
+        assert [line for line in operator.splitlines() if line.startswith("ComposedOperatorPairedMood,")] == [
+            f"ComposedOperatorPairedMood,{paired_pins['paired-mood.json']},{paired_pins['paired-mood.ramp.json']},5"]
+        paired_receipt = {"pins": paired_pins, "editor_play": paired_trace(operator, paired_pins)}
     if environment_revision:
         expected_changed.add(project_rel.as_posix())
         expected_doc = copy.deepcopy(doc)
@@ -355,7 +442,7 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
         environment_receipt = {"old_runtime_sha256":environment[0],"new_runtime_sha256":environment[1],
             "new_manifest_sha256":environment[2],"changed_pixels":int(env_rows[0][4]),"known_pigment_pixels":int(env_rows[0][5]),
             "previous_checkpoint_sha256":sha(previous),"previous_checkpoint_refused_before_prop_edit":True}
-    else:
+    elif not paired_mood:
         assert sha(project) == initial_project_sha
     assert changed == expected_changed and not added, (changed, added)
     saved_recipe = json.loads(recipe.read_bytes())
@@ -453,10 +540,32 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
         assert sha(base/"composed-arrangement.fate-prop-layout.json")==group_receipt["external_layout_sha256"]
         group_receipt["unique_prop_dependency_files"]=len(expected_assets)
         group_receipt["layout_marker_and_source_a_excluded"]=True
+    if paired_mood:
+        folder = Path("project") / project_rel.parent
+        for name, digest in paired_pins.items():
+            assert bundles[(folder / name).as_posix()] == digest and sha(out / folder / name) == digest
+        # Exact locally referenced old/new preset and ramp inventory only;
+        # no unbound upstream ramp location or extra preset library.
+        assert {path: digest for path, digest in bundles.items()
+                if Path(path).name in paired_pins} == {(folder / name).as_posix(): digest for name, digest in paired_pins.items()}
+        assert "project/style/profiles/anime/programmable-cel-v1.json" not in bundles
+        paired_receipt["exact_local_profile_dependencies"] = len(paired_pins)
+        # Separate explicit wrong pin and non-smoke scope negative. They must
+        # refuse before a product graphics loop, without changing bound files.
+        bad_env = dict(env, FATE_NATIVE_SMOKE_PAIRED_MOOD_PRESET_SHA256="0" * 64)
+        bad = run_capture(base / "paired-wrong-pin", room, "--smoke-project-headless", project, env=bad_env, expected=1, timeout=60)
+        wrong_scope = run_capture(base / "paired-wrong-scope", room, "--view-project", project, env=env, expected=1, timeout=60)
+        assert all("Paired mood smoke requires the exact selected paired preset pin" in log
+                   and "NativePairedMoodPost132," not in log and "GPU smoke test submitted" not in log
+                   for log in (bad, wrong_scope)) and tree(root) == after
+        paired_receipt["wrong_pin_and_non_smoke_refused"] = True
     # This direct runtime is separate from the finite editor Play, and uses
     # the same exact saved project after real UI Save/Export.
     direct = run_capture(base / "direct", room, "--smoke-project-headless", project, env=env)
     assert actions(direct) == play_edges
+    if paired_mood:
+        paired_receipt["direct"] = paired_trace(direct, paired_pins)
+        assert paired_receipt["direct"] == paired_receipt["editor_play"]
     snap1 = base / "world-direct.json"
     assert "restored a disk snapshot in a new process" in run_capture(base / "save-direct", room, "--check-save", project, snap1)
     hidden = root.rename(base / "source-hidden")
@@ -467,6 +576,9 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     run_capture(base / "bundle", packaged, "--check-bundle", env=env)
     packed = run_capture(base / "relocated", packaged, "--smoke-bundle-headless", env=env)
     assert actions(packed) == play_edges
+    if paired_mood:
+        paired_receipt["relocated"] = paired_trace(packed, paired_pins)
+        assert paired_receipt["relocated"] == paired_receipt["editor_play"]
     cold_project = relocated / meta["project"]
     assert cold_project.read_bytes() == (hidden / project_rel).read_bytes()
     assert (cold_project.parent / doc["recipe"]).read_bytes() == (hidden / recipe_rel).read_bytes()
@@ -492,6 +604,8 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
         "physical_os_window": False,
         "art_accepted": False,
     }
+    if paired_mood:
+        result["paired_mood_fidelity"] = paired_receipt
     if active_stop:
         result["active_preview_stop"] = stop_receipt
     if static_prop_group:
@@ -509,11 +623,11 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
 
 
 if __name__ == "__main__":
-    assert len(sys.argv) == 5 or (len(sys.argv) == 6 and sys.argv[5] in ("--active-stop","--environment-revision","--static-prop-group","--static-prop-layout"))
+    assert len(sys.argv) == 5 or (len(sys.argv) == 6 and sys.argv[5] in ("--active-stop","--environment-revision","--static-prop-group","--static-prop-layout","--paired-mood-fidelity"))
     driver, room, player, repo = (Path(p).resolve(strict=True) for p in sys.argv[1:5])
     base = Path(tempfile.mkdtemp(prefix="fate-composed-operator-")).resolve()
     try:
-        run(driver, room, player, repo, base, active_stop=sys.argv[5:] == ["--active-stop"], environment_revision=sys.argv[5:] == ["--environment-revision"], static_prop_group=sys.argv[5:] == ["--static-prop-group"], static_prop_layout=sys.argv[5:] == ["--static-prop-layout"])
+        run(driver, room, player, repo, base, active_stop=sys.argv[5:] == ["--active-stop"], environment_revision=sys.argv[5:] == ["--environment-revision"], static_prop_group=sys.argv[5:] == ["--static-prop-group"], static_prop_layout=sys.argv[5:] == ["--static-prop-layout"], paired_mood=sys.argv[5:] == ["--paired-mood-fidelity"])
     except BaseException:
         print(f"Retained generated failed operator fixture: {base}", file=sys.stderr)
         raise

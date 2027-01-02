@@ -701,6 +701,18 @@ endif()
 
 # Generic nonhumanoid rig CPU/reload acceptance, separate from legacy Creator.
 include(cmake/nonhuman_rig_probe.cmake)
+# Ordinary display-feature source audit shares the existing generic semantic validator.
+target_link_libraries(fate_native_project PRIVATE fate_native_generic_rig_semantics)
+if(Python3_Interpreter_FOUND AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(fate_native_scene_feature_audit_test tests/native_scene_feature_audit_test.cpp)
+    target_include_directories(fate_native_scene_feature_audit_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+    target_link_libraries(fate_native_scene_feature_audit_test PRIVATE fate_native_project picosha2)
+    add_test(NAME fate_native_scene_feature_audit COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_feature_audit_fixture.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_scene_feature_audit_test>)
+    set_tests_properties(fate_native_scene_feature_audit PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+endif()
+
 
 add_executable(fate_native_character_pose_exposure_test tests/character_pose_exposure_test.cpp)
 target_include_directories(fate_native_character_pose_exposure_test PRIVATE src)
@@ -1339,6 +1351,11 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         "$<TARGET_FILE:fate_native_composed_editor_game_test>" "$<TARGET_FILE:fate_native_room>"
                         "$<TARGET_FILE:fate_native_player>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --static-prop-layout)
                 set_tests_properties(fate_native_vulkan_composed_editor_static_prop_layout PROPERTIES TIMEOUT 1100 LABELS graphics RUN_SERIAL TRUE)
+                add_test(NAME fate_native_vulkan_composed_editor_paired_mood_fidelity
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_composed_editor_operator_fixture.py"
+                        "$<TARGET_FILE:fate_native_composed_editor_game_test>" "$<TARGET_FILE:fate_native_room>"
+                        "$<TARGET_FILE:fate_native_player>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --paired-mood-fidelity)
+                set_tests_properties(fate_native_vulkan_composed_editor_paired_mood_fidelity PROPERTIES TIMEOUT 1100 LABELS graphics RUN_SERIAL TRUE)
                 if(FATE_NATIVE_TEST_SHINO_VRM)
                     add_test(NAME fate_native_vulkan_scene_motion_operator
                         COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_motion_operator_fixture.py"
