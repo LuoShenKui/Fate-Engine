@@ -126,6 +126,20 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
       $<TARGET_FILE:fate_native_generic_multisurface_pose_review_test> "${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_REVIEW_ROOT}" "${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_POSE_ROOT}" ${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_REVIEW_PINS} ${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_POSE_PINS})
     set_tests_properties(fate_native_generic_multisurface_pose_review PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
   endif()
+  add_executable(fate_native_generic_multisurface_textured_review_test tests/native_generic_multisurface_textured_review_test.cpp)
+  target_link_libraries(fate_native_generic_multisurface_textured_review_test PRIVATE fate_native_generic_multisurface_review)
+  set(FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_ROOT "" CACHE PATH "Explicit genuine local textured V2 source/stage/cold root")
+  set(FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_PINS "" CACHE STRING "Nine independent SHA256 pins in source,plan,GLB,witness,source-map,pigment,export-map,stage,cold order")
+  if(FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_ROOT OR FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_PINS)
+    list(LENGTH FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_PINS generic_texture_pin_count)
+    if(NOT Python3_Interpreter_FOUND OR NOT FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_ROOT OR NOT generic_texture_pin_count EQUAL 9)
+      message(FATAL_ERROR "Explicit textured generic V2 test needs root, nine independent pins and Python")
+    endif()
+    add_test(NAME fate_native_generic_multisurface_textured_review COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_generic_multisurface_textured_review_fixture.py"
+      $<TARGET_FILE:fate_native_generic_multisurface_textured_review_test> "${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_ROOT}" ${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_PINS})
+    set_tests_properties(fate_native_generic_multisurface_textured_review PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+  endif()
 endif()
 
 # Original abstract multi-surface skinning prerequisite; no generic V2

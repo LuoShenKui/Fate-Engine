@@ -1,4 +1,5 @@
 #include "native_generic_multisurface_review.h"
+#include "native_generic_multisurface_textured_review.h"
 #include "native_generic_multisurface_pose_review.h"
 #include <numbers>
 #include <json.hpp>
@@ -17,7 +18,7 @@
 #endif
 namespace {
 using J=nlohmann::json;namespace fs=std::filesystem;
-using Review=NativeGenericMultisurfaceReview;using U=std::uint32_t;
+using Review=NativeGenericMultisurfaceReview;using TexturedReview=NativeGenericMultisurfaceTexturedReview;using U=std::uint32_t;
 constexpr std::size_t MaxNodes=1024,MaxOwners=8,MaxVertices=196608,MaxIndices=393216,MiB=1024*1024;
 constexpr double Eps=2e-5,WeightEps=2e-6;
 using Names=std::set<std::string>;
@@ -92,13 +93,13 @@ std::string Read(const File& f,std::size_t cap,const Identity& id,bool retain){
 U RawUInt(std::string_view b,std::size_t at,unsigned width){Need(width<=4&&at<=b.size()&&width<=b.size()-at,"Raw generic byte bounds.");U v=0;for(unsigned i=0;i<width;++i)v|=U(static_cast<unsigned char>(b[at+i]))<<(8*i);return v;}
 struct RawGlb{
     J doc;std::string_view bin;std::size_t length{};
-    explicit RawGlb(std::string_view raw){Need(raw.size()>=28&&raw.size()<=64*MiB&&RawUInt(raw,0,4)==0x46546c67&&RawUInt(raw,4,4)==2&&RawUInt(raw,8,4)==raw.size()&&RawUInt(raw,16,4)==0x4e4f534a,"Exact bounded generic GLB header.");const auto n=RawUInt(raw,12,4);Need(n>0&&n%4==0&&n<=raw.size()-28&&RawUInt(raw,24+n,4)==0x004e4942&&RawUInt(raw,20+n,4)==raw.size()-28-n,"Exact generic GLB chunks.");doc=Strict(raw.substr(20,n),64*MiB);bin=raw.substr(28+n);
-        Keys(doc,{"asset","scene","scenes","nodes","meshes","skins","materials","buffers","bufferViews","accessors"});const auto& a=doc.at("asset");Keys(a,{"version"},{"generator","copyright"});Need(a.at("version")=="2.0"&&doc.at("scene").is_number_integer()&&doc.at("scene")==0,"Exact generic stock asset/scene.");for(auto k:{"generator","copyright"})if(a.contains(k))(void)Text(a.at(k));
+    explicit RawGlb(std::string_view raw,bool textured){Need(raw.size()>=28&&raw.size()<=64*MiB&&RawUInt(raw,0,4)==0x46546c67&&RawUInt(raw,4,4)==2&&RawUInt(raw,8,4)==raw.size()&&RawUInt(raw,16,4)==0x4e4f534a,"Exact bounded generic GLB header.");const auto n=RawUInt(raw,12,4);Need(n>0&&n%4==0&&n<=raw.size()-28&&RawUInt(raw,24+n,4)==0x004e4942&&RawUInt(raw,20+n,4)==raw.size()-28-n,"Exact generic GLB chunks.");doc=Strict(raw.substr(20,n),64*MiB);bin=raw.substr(28+n);
+        if(textured)Keys(doc,{"asset","scene","scenes","nodes","meshes","skins","materials","buffers","bufferViews","accessors","images","textures","samplers"});else Keys(doc,{"asset","scene","scenes","nodes","meshes","skins","materials","buffers","bufferViews","accessors"});const auto& a=doc.at("asset");Keys(a,{"version"},{"generator","copyright"});Need(a.at("version")=="2.0"&&doc.at("scene").is_number_integer()&&doc.at("scene")==0,"Exact generic stock asset/scene.");for(auto k:{"generator","copyright"})if(a.contains(k))(void)Text(a.at(k));
         const auto& b=Arr(doc.at("buffers"),1,1)[0];Keys(b,{"byteLength"});length=Int(b.at("byteLength"),U(bin.size()));Need(length>0&&bin.size()-length<=3&&std::ranges::all_of(bin.substr(length),[](char x){return x==0;}),"Exact generic embedded BIN padding.");}
 };
 class RawStreams{
 public:
-    explicit RawStreams(const RawGlb& g):g_(g){Arr(g.doc.at("accessors"),1,MaxOwners*7);Arr(g.doc.at("bufferViews"),1,MaxOwners*7);}
+    explicit RawStreams(const RawGlb& g,bool textured):g_(g),textured_(textured){Arr(g.doc.at("accessors"),1,MaxOwners*7);Arr(g.doc.at("bufferViews"),1,MaxOwners*(textured?8:7));}
     struct View{std::string_view data;unsigned component,width;std::size_t count;const J* metadata;};
     View Get(U index,std::string_view kind,unsigned dim,std::initializer_list<unsigned> allowed,std::size_t limit,std::string_view role){
         const auto& a=g_.doc.at("accessors").at(index);Keys(a,{"bufferView","componentType","count","type"},{"byteOffset","min","max","normalized"});Need(a.at("type")==std::string(kind)&&(!a.contains("normalized")||(a.at("normalized").is_boolean()&&!a.at("normalized").get<bool>())),"Exact raw dense unnormalized generic accessor.");
@@ -117,10 +118,17 @@ public:
         for(std::size_t j=0;j<out.size();++j)for(unsigned k=0;k<N;++k){const auto f=std::bit_cast<float>(RawUInt(v.data,(j*N+k)*4,4));Need(std::isfinite(f)&&std::abs(f)<=1e12F,"Finite bounded raw float.");out[j][k]=f;}
         Extents(out,*v.metadata,position);return out;}
     template<unsigned N>std::vector<std::array<U,N>> UInts(const View& v){Need(v.component!=5126,"Expected raw unsigned accessor.");std::vector<std::array<U,N>> out(v.count);for(std::size_t j=0;j<out.size();++j)for(unsigned k=0;k<N;++k)out[j][k]=RawUInt(v.data,(j*N+k)*v.width,v.width);Extents(out,*v.metadata,false);return out;}
+    std::string_view Image(U view){
+        Need(textured_&&views_.emplace(view,UINT32_MAX).second,"Distinct actual embedded PNG bufferView; no geometry/image alias.");
+        const auto& b=g_.doc.at("bufferViews").at(view);Keys(b,{"buffer","byteLength"},{"byteOffset"});Need(Int(b.at("buffer"),0)==0,"Exact embedded PNG buffer.");
+        const auto start=Int(b.value("byteOffset",J(0)),U(g_.length)),len=Int(b.at("byteLength"),32*MiB);
+        Need(start%4==0&&len>0&&len<=g_.length-start,"Exact bounded embedded PNG range.");
+        ranges_[view]={start,start+len};return g_.bin.substr(start,len);
+    }
     void Finish(){Need(access_.size()==g_.doc.at("accessors").size()&&views_.size()==g_.doc.at("bufferViews").size(),"No hidden unused generic raw accessor/view.");std::vector<std::pair<std::size_t,std::size_t>> r;for(auto [_,q]:ranges_)r.push_back(q);std::ranges::sort(r);std::size_t end=0;for(auto [a,b]:r){Need(a>=end&&a-end<=3&&std::ranges::all_of(g_.bin.substr(end,a-end),[](char x){return x==0;}),"No overlapping/unconsumed raw generic payload.");end=b;}Need(g_.length>=end&&g_.length-end<=3&&std::ranges::all_of(g_.bin.substr(end),[](char x){return x==0;}),"Exact raw generic payload end.");}
 private:
     template<class T,std::size_t N>void Extents(const std::vector<std::array<T,N>>& out,const J& a,bool pos){Need(!pos||(a.contains("min")&&a.contains("max")),"Raw POSITION bounds required.");for(auto k:{"min","max"})if(a.contains(k)){Arr(a.at(k),N,N);for(unsigned i=0;i<N;++i){T v=out[0][i];for(const auto& x:out)v=std::string_view(k)=="min"?std::min(v,x[i]):std::max(v,x[i]);Need(std::abs(Num(a.at(k)[i])-double(v))<=Eps,"Exact raw generic accessor bounds.");}}}
-    const RawGlb& g_;std::map<U,std::string> access_;std::map<U,U> views_;std::map<U,std::pair<std::size_t,std::size_t>> ranges_;
+    const RawGlb& g_;bool textured_{};std::map<U,std::string> access_;std::map<U,U> views_;std::map<U,std::pair<std::size_t,std::size_t>> ranges_;
 };
 using Corner=std::array<float,8>;using Weights=std::map<std::string,float>;using Tri=std::array<U,3>;using TriKey=std::array<Corner,3>;
 Corner CornerOf(const std::array<float,3>& p,const std::array<float,3>& n,const std::array<float,2>& uv){return {p[0],p[1],p[2],n[0],n[1],n[2],uv[0],uv[1]};}
@@ -137,11 +145,12 @@ CharacterMatrix Local(const J& n){
     CharacterMatrix m{1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y),0,2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x),0,2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y),0,t[0],t[1],t[2],1};
     Need(Rigid(m),"Actual raw rigid TRS.");return m;
 }
-struct PlanSurface{std::string id,node,object,role,material;std::vector<std::string> allowed;std::optional<std::string> exclusive;};
+struct PlanSurface{std::string id,node,object,role,material;std::vector<std::string> allowed;std::optional<std::string> exclusive;std::string image;};
 struct Plan {std::string rig,rig_name;std::map<std::string,std::string> bones;std::vector<PlanSurface> surfaces;std::vector<Review::SemanticGroup> groups;Names exclusive;};
-Plan ParsePlan(const J& p){Keys(p,{"schema","rig","bones","surfaces","semantic_groups"});Need(p.at("schema")=="fate.artist.generic-deform-rig.v2","Separate generic V2 plan only.");Plan out;const auto& r=p.at("rig");Keys(r,{"id","object"});out.rig=Text(r.at("id"),true);out.rig_name=Text(r.at("object"));Names ids{out.rig},names{out.rig_name},roles,materials;
+Plan ParsePlan(const J& p,bool textured=false){Keys(p,{"schema","rig","bones","surfaces","semantic_groups"});Need(p.at("schema")== (textured?"fate.artist.generic-deform-rig-textured.v2":"fate.artist.generic-deform-rig.v2"),textured?"Separate generic textured V2 plan only.":"Separate generic V2 plan only.");Plan out;const auto& r=p.at("rig");Keys(r,{"id","object"});out.rig=Text(r.at("id"),true);out.rig_name=Text(r.at("object"));Names ids{out.rig},names{out.rig_name},roles,materials,images;
     for(const auto& b:Arr(p.at("bones"),1,MaxNodes-3)){Keys(b,{"id","bone"});auto id=Text(b.at("id"),true),name=Text(b.at("bone"));Need(ids.insert(id).second&&names.insert(name).second,"Unique explicit deform IDs/names.");out.bones.emplace(id,name);}
-    for(const auto& s:Arr(p.at("surfaces"),2,MaxOwners)){Keys(s,{"id","node_id","object","role","material","allowed_bones","exclusive_bone"});PlanSurface x{Text(s.at("id"),true),Text(s.at("node_id"),true),Text(s.at("object")),Text(s.at("role"),true),Text(s.at("material")),Ids(s.at("allowed_bones"),out.bones.size()),OptionalId(s.at("exclusive_bone"))};
+    for(const auto& s:Arr(p.at("surfaces"),2,MaxOwners)){if(textured)Keys(s,{"id","node_id","object","role","material","allowed_bones","exclusive_bone","image"});else Keys(s,{"id","node_id","object","role","material","allowed_bones","exclusive_bone"});PlanSurface x{Text(s.at("id"),true),Text(s.at("node_id"),true),Text(s.at("object")),Text(s.at("role"),true),Text(s.at("material")),Ids(s.at("allowed_bones"),out.bones.size()),OptionalId(s.at("exclusive_bone")),textured?Text(s.at("image")):std::string{}};
+        if(textured)Need(x.image!="Render Result"&&images.insert(x.image).second,"Distinct explicit actual packed image owner.");
         Need(ids.insert(x.id).second&&ids.insert(x.node).second&&names.insert(x.object).second&&roles.insert(x.role).second&&materials.insert(x.material).second,"Unique planned surface/node/role/material owners.");for(const auto& k:x.allowed)Need(out.bones.contains(k),"Planned owner has foreign deform ID.");
         if(x.exclusive)Need(x.allowed==std::vector<std::string>{*x.exclusive}&&out.exclusive.insert(*x.exclusive).second,"Exact distinct rigid exclusive owner.");out.surfaces.push_back(std::move(x));}
     Need(1+out.bones.size()+out.surfaces.size()<=MaxNodes,"Aggregate actual node plan budget.");
@@ -160,28 +169,131 @@ std::map<std::string,WitnessNode> WitnessNodes(const J& w,const Plan& p){std::ma
 }
 std::vector<U> UIntList(const J& j,std::size_t lo,std::size_t hi,U max){std::vector<U> a;for(const auto& x:Arr(j,lo,hi))a.push_back(Int(x,max));return a;}
 std::map<std::string,const J*> OwnerRows(const J& j,std::size_t n){std::map<std::string,const J*> rows;for(const auto& x:Arr(j,n,n))Need(rows.emplace(Text(x.at("id"),true),&x).second,"Duplicate actual source/export owner row.");return rows;}
+void GeometryReceipt(const J& p,const NativeGenericMultisurfaceReviewInputs& in,std::size_t nodes,std::size_t surfaces,std::size_t skins,std::size_t vertices,std::size_t indices){
+    Keys(p,{"schema","glb_sha256","witness_sha256","source_sha256","source_kind","nodes","surfaces","skins","vertices","triangles","corner_matches","raw_source_witness_matched","native_import_verified","blender_verified","signed","production_admitted","art_accepted"});
+    Need(p.at("schema")=="fate.generic-multisurface-raw-comparison.v1"&&p.at("glb_sha256")==in.glb.sha256&&p.at("witness_sha256")==in.witness.sha256&&p.at("source_sha256")==in.source.sha256&&p.at("source_kind")=="externally-measured"&&Int(p.at("nodes"),MaxNodes)==nodes&&Int(p.at("surfaces"),MaxOwners)==surfaces&&Int(p.at("skins"),MaxOwners)==skins&&Int(p.at("vertices"),MaxVertices)==vertices&&Int(p.at("triangles"),MaxIndices/3)==indices/3&&Int(p.at("corner_matches"),MaxIndices)==indices,"Exact independently observed generic raw inventory/receipt.");
+    Flag(p,"raw_source_witness_matched",true);for(auto k:{"native_import_verified","blender_verified","signed","production_admitted","art_accepted"})Flag(p,k,false);
+}
 void Receipt(const J& stage,const J& cold,const NativeGenericMultisurfaceReviewInputs& in,std::size_t nodes,std::size_t surfaces,std::size_t skins,std::size_t vertices,std::size_t indices){
     Keys(stage,{"schema","source_blend_sha256","plan_sha256","source_witness_sha256","source_map_sha256","actual_export_map_sha256","proof","source_unchanged","strict_stock_raw_pass","native_verified","signed","stageable","art_accepted"});
     Keys(cold,{"schema","source_blend_sha256","plan_sha256","source_witness_sha256","source_map_sha256","actual_export_map_sha256","proof","exact_cold_review","stage_receipt_sha256","native_verified","signed","stageable","art_accepted"});
     for(const auto* r:{&stage,&cold}){Need(r->at("schema")=="fate.artist.generic-deform-rig.v2"&&r->at("source_blend_sha256")==in.source.sha256&&r->at("plan_sha256")==in.plan.sha256&&r->at("source_witness_sha256")==in.witness.sha256&&r->at("source_map_sha256")==in.source_map.sha256&&r->at("actual_export_map_sha256")==in.export_map.sha256,"Exact generic stage/cold independent source pins.");for(auto k:{"native_verified","signed","stageable","art_accepted"})Flag(*r,k,false);}
     Flag(stage,"source_unchanged",true);Flag(stage,"strict_stock_raw_pass",true);Flag(cold,"exact_cold_review",true);Need(cold.at("stage_receipt_sha256")==in.stage_receipt.sha256&&cold.at("proof")==stage.at("proof"),"Exact independent cold review stage/proof pin.");
-    const auto& p=stage.at("proof");Keys(p,{"schema","glb_sha256","witness_sha256","source_sha256","source_kind","nodes","surfaces","skins","vertices","triangles","corner_matches","raw_source_witness_matched","native_import_verified","blender_verified","signed","production_admitted","art_accepted"});
-    Need(p.at("schema")=="fate.generic-multisurface-raw-comparison.v1"&&p.at("glb_sha256")==in.glb.sha256&&p.at("witness_sha256")==in.witness.sha256&&p.at("source_sha256")==in.source.sha256&&p.at("source_kind")=="externally-measured"&&Int(p.at("nodes"),MaxNodes)==nodes&&Int(p.at("surfaces"),MaxOwners)==surfaces&&Int(p.at("skins"),MaxOwners)==skins&&Int(p.at("vertices"),MaxVertices)==vertices&&Int(p.at("triangles"),MaxIndices/3)==indices/3&&Int(p.at("corner_matches"),MaxIndices)==indices,"Exact independently observed generic raw inventory/receipt.");
-    Flag(p,"raw_source_witness_matched",true);for(auto k:{"native_import_verified","blender_verified","signed","production_admitted","art_accepted"})Flag(p,k,false);
+    GeometryReceipt(stage.at("proof"),in,nodes,surfaces,skins,vertices,indices);
 }
+void TexturedReceipt(const J& stage,const J& cold,const NativeGenericMultisurfaceReviewInputs& in,const File& pigment,
+    const J& actual,std::size_t nodes,std::size_t surfaces,std::size_t skins,std::size_t vertices,std::size_t indices){
+    Keys(stage,{"schema","source_blend_sha256","plan_sha256","source_witness_sha256","source_map_sha256","pigment_witness_sha256","actual_export_map_sha256","proof","source_unchanged","strict_stock_raw_pass","native_verified","signed","stageable","art_accepted"});
+    Keys(cold,{"schema","source_blend_sha256","plan_sha256","source_witness_sha256","source_map_sha256","pigment_witness_sha256","actual_export_map_sha256","proof","exact_cold_review","stage_receipt_sha256","native_verified","signed","stageable","art_accepted"});
+    for(const auto* r:{&stage,&cold}){
+        Need(r->at("schema")=="fate.artist.generic-deform-rig-textured.v2"&&r->at("source_blend_sha256")==in.source.sha256&&r->at("plan_sha256")==in.plan.sha256&&r->at("source_witness_sha256")==in.witness.sha256&&r->at("source_map_sha256")==in.source_map.sha256&&r->at("pigment_witness_sha256")==pigment.sha256&&r->at("actual_export_map_sha256")==in.export_map.sha256,"Exact separate textured stage/cold source pins.");
+        for(auto k:{"native_verified","signed","stageable","art_accepted"})Flag(*r,k,false);}
+    Flag(stage,"source_unchanged",true);Flag(stage,"strict_stock_raw_pass",true);Flag(cold,"exact_cold_review",true);
+    Need(cold.at("stage_receipt_sha256")==in.stage_receipt.sha256&&cold.at("proof")==stage.at("proof"),"Exact textured cold stage/proof identity.");
+    const auto& r=stage.at("proof");Keys(r,{"schema","geometry","pigment_witness_sha256","actual_texture_owners","native_verified","stageable","art_accepted"});
+    Need(r.at("schema")=="fate.generic-multisurface-textured-raw-comparison.v2"&&r.at("pigment_witness_sha256")==pigment.sha256&&r.at("actual_texture_owners")==actual,"Exact independently observed raw texture owner receipt.");
+    for(auto k:{"native_verified","stageable","art_accepted"})Flag(r,k,false);
+    GeometryReceipt(r.at("geometry"),in,nodes,surfaces,skins,vertices,indices);
 }
-Review::Ptr VerifyNativeGenericMultisurfaceReview(const NativeGenericMultisurfaceReviewInputs& in,std::string& error){
+
+U Big32(std::string_view b,std::size_t p){Need(p<=b.size()&&b.size()-p>=4,"Bounded PNG uint32.");U v=0;for(unsigned i=0;i<4;++i)v=(v<<8)|static_cast<unsigned char>(b[p+i]);return v;}
+U PngCrc(std::string_view bytes){
+    static const auto table=[](){std::array<U,256> t{};for(U i=0;i<t.size();++i){U v=i;for(unsigned k=0;k<8;++k)v=(v>>1)^((v&1)?0xedb88320U:0U);t[i]=v;}return t;}();
+    U crc=0xffffffffU;for(unsigned char c:bytes)crc=(crc>>8)^table[(crc^c)&255U];return crc^0xffffffffU;
+}
+// Independent encoded PNG structure/CRC and source dimension check.
+// Deliberately no inflate/decode: exact full pixel decompression is the
+// separately pinned, independently cold DCC proof, not native rendering.
+std::array<U,2> CheckRgbPng(std::string_view b){
+    constexpr std::array<unsigned char,8> sig{137,80,78,71,13,10,26,10};
+    Need(b.size()>=45&&b.size()<=32*MiB&&std::equal(sig.begin(),sig.end(),b.begin(),[](unsigned char a,char c){return a==static_cast<unsigned char>(c);}),"Bounded original packed RGB8 PNG signature.");
+    std::size_t at=8;std::array<U,2> dims{};bool data=false,ended=false;Names ancillary;std::size_t idat_bytes=0;
+    while(at<b.size()){
+        Need(b.size()-at>=12,"Truncated original PNG chunk.");const auto n=Big32(b,at);Need(n<=b.size()-at-12,"Bounded original PNG chunk.");
+        const auto kind=b.substr(at+4,4),payload=b.substr(at+8,n);const auto end=at+12+std::size_t(n);
+        Need(PngCrc(b.substr(at+4,4+std::size_t(n)))==Big32(b,end-4),"Actual embedded PNG chunk CRC.");
+        if(!dims[0]){Need(kind=="IHDR"&&n==13,"Actual first PNG header.");dims={Big32(payload,0),Big32(payload,4)};Need(dims[0]>0&&dims[0]<=4096&&dims[1]>0&&dims[1]<=4096&&static_cast<unsigned char>(payload[8])==8&&static_cast<unsigned char>(payload[9])==2&&payload[10]==0&&payload[11]==0&&payload[12]==0,"Opaque RGB8 noninterlaced PNG only.");}
+        else if(kind=="IDAT"){Need(!ended,"Contiguous PNG data.");data=true;idat_bytes+=n;}
+        else if(kind=="IEND"){Need(n==0&&data&&idat_bytes>0&&end==b.size(),"Exact complete PNG end.");ended=true;break;}
+        else{
+            Need(!data&&ancillary.insert(std::string(kind)).second,"Unexpected or noncontiguous PNG metadata.");
+            if(kind=="sRGB")Need(n==1&&static_cast<unsigned char>(payload[0])<=3,"Valid PNG sRGB intent.");
+            else if(kind=="gAMA")Need(n==4&&Big32(payload,0)==45455,"Exact supported sRGB PNG gamma.");
+            else if(kind=="cHRM"){constexpr std::array<U,8> x{31270,32900,64000,33000,30000,60000,15000,6000};Need(n==32,"Exact PNG chromaticity length.");for(unsigned i=0;i<8;++i)Need(Big32(payload,4*i)==x[i],"Exact supported sRGB PNG chromaticities.");}
+            else if(kind=="pHYs")Need(n==9&&Big32(payload,0)>0&&Big32(payload,4)>0&&static_cast<unsigned char>(payload[8])<=1,"Valid PNG physical pixel metadata.");
+            else Need(false,"Unsupported PNG metadata, transparency or hidden payload.");
+        }
+        at=end;
+    }
+    Need(ended&&dims[0]&&dims[1],"Complete embedded original RGB PNG.");return dims;
+}
+struct PigmentRow {std::string material,image,sha;U bytes{},width{},height{};bool double_sided{};};
+std::map<std::string,PigmentRow> Pigments(const J& p,const Plan& plan,const NativeGenericMultisurfaceReviewInputs& in){
+    Keys(p,{"schema","source_sha256","plan_sha256","geometry_witness_sha256","surfaces"});
+    Need(p.at("schema")=="fate.artist.generic-multisurface-pigment-witness.v1"&&p.at("source_sha256")==in.source.sha256&&p.at("plan_sha256")==in.plan.sha256&&p.at("geometry_witness_sha256")==in.witness.sha256,"Exact independent measured pigment/geometry/source pins.");
+    std::map<std::string,PigmentRow> out;Names names,hashes;std::size_t total=0;
+    for(const auto& r:Arr(p.at("surfaces"),plan.surfaces.size(),plan.surfaces.size())){
+        Keys(r,{"id","material","image","png_sha256","size_bytes","width","height","uv_set","projection","wrap","interpolation","double_sided"});
+        const auto id=Text(r.at("id"),true);const auto it=std::ranges::find(plan.surfaces,id,&PlanSurface::id);Need(it!=plan.surfaces.end(),"Actual pigment source owner.");
+        PigmentRow row{Text(r.at("material")),Text(r.at("image")),r.at("png_sha256").get<std::string>(),Int(r.at("size_bytes"),32*MiB),Int(r.at("width"),4096),Int(r.at("height"),4096),false};
+        Need(row.material==it->material&&row.image==it->image&&Pin(row.sha)&&row.bytes>0&&row.width>0&&row.height>0&&r.at("double_sided").is_boolean()&&names.insert(row.image).second&&hashes.insert(row.sha).second&&row.bytes<=64*MiB-total,"Distinct exact measured packed pigment/owner/dimensions.");
+        Need(Int(r.at("uv_set"),0)==0&&r.at("projection")=="FLAT"&&r.at("wrap")=="REPEAT"&&r.at("interpolation")=="Linear","Explicit source UV0 flat/repeat/linear pigment sampling.");row.double_sided=r.at("double_sided").get<bool>();total+=row.bytes;Need(out.emplace(id,std::move(row)).second,"Duplicate actual pigment owner.");
+    }
+    return out;
+}
+class TextureBindings {
+public:
+    TextureBindings(const RawGlb& raw,RawStreams& decoder,const SkinnedCharacter& asset,std::size_t count):d_(raw.doc),decoder_(decoder),asset_(asset){
+        Arr(d_.at("textures"),count,count);Arr(d_.at("images"),count,count);Arr(d_.at("samplers"),1,count);
+        Need(asset_.textures.size()==count&&asset_.images.size()==count,"Exact native textured resource inventory.");
+    }
+    TexturedReview::TextureOwner Check(const PlanSurface& s,const PigmentRow& p,const J& material,const J& pbr,U mat_id){
+        Need(material.value("doubleSided",J(false))==p.double_sided,"Exact raw source double-sided material flag.");
+        const auto& binding=pbr.at("baseColorTexture");Keys(binding,{"index"},{"texCoord"});Need(Int(binding.value("texCoord",J(0)),0)==0,"Actual base pigment UV0 only/no transform.");
+        const auto ti=Int(binding.at("index"),U(d_.at("textures").size()-1));Need(textures_.insert(ti).second,"Distinct actual texture owner.");
+        const auto& t=d_.at("textures").at(ti);Keys(t,{"source","sampler"},{"name"});if(t.contains("name"))(void)Text(t.at("name"));
+        const auto si=Int(t.at("sampler"),U(d_.at("samplers").size()-1));samplers_.insert(si);const auto& sampler=d_.at("samplers").at(si);Keys(sampler,{"magFilter","minFilter"},{"wrapS","wrapT","name"});if(sampler.contains("name"))(void)Text(sampler.at("name"));
+        const int mag=Int(sampler.at("magFilter"),9987),min=Int(sampler.at("minFilter"),9987),wrap_s=Int(sampler.value("wrapS",J(10497)),10497),wrap_t=Int(sampler.value("wrapT",J(10497)),10497);
+        Need(mag==9729&&(min==9729||min==9987)&&wrap_s==10497&&wrap_t==10497,"Actual explicit linear/repeat stock sampler.");
+        const auto ii=Int(t.at("source"),U(d_.at("images").size()-1));Need(images_.insert(ii).second,"Distinct actual embedded image owner.");const auto& im=d_.at("images").at(ii);Keys(im,{"name","mimeType","bufferView"});Need(im.at("name")==p.image&&im.at("mimeType")=="image/png","Exact named embedded PNG owner.");
+        const auto vi=Int(im.at("bufferView"),U(d_.at("bufferViews").size()-1));const auto bytes=decoder_.Image(vi);const auto dims=CheckRgbPng(bytes);
+        Need(bytes.size()==p.bytes&&dims==std::array{p.width,p.height}&&picosha2::hash256_hex_string(bytes.begin(),bytes.end())==p.sha,"Actual embedded PNG differs from measured original pigment hash/size/dimensions.");
+        const auto& nm=asset_.materials.at(mat_id);Need(nm.base_texture==ti&&nm.base_texcoord==0,"Exact native actual material-to-texture UV0 owner.");
+        const auto& nt=asset_.textures.at(ti);Need(nt.image==ii&&nt.wrap_s==wrap_s&&nt.wrap_t==wrap_t&&nt.mag_filter==mag&&nt.min_filter==min,"Exact native texture image and sampler fields.");
+        const auto& ni=asset_.images.at(ii);Need(ni.name==p.image&&ni.media_type=="image/png"&&std::string_view(reinterpret_cast<const char*>(ni.encoded.data()),ni.encoded.size())==bytes,"Exact native encoded PNG bytes and image owner.");
+        return {s.id,s.material,p.image,p.sha,ti,ii,si,vi,p.width,p.height,bytes.size(),wrap_s,wrap_t,mag,min,p.double_sided};
+    }
+    void Finish(){Need(textures_.size()==d_.at("textures").size()&&images_.size()==d_.at("images").size()&&samplers_.size()==d_.at("samplers").size(),"Complete actual texture/image/sampler inventory.");}
+private:
+    const J& d_;RawStreams& decoder_;const SkinnedCharacter& asset_;std::set<U> textures_,images_,samplers_;
+};
+J TextureReceipts(const std::vector<TexturedReview::TextureOwner>& rows){
+    J out=J::array();for(const auto& r:rows)out.push_back({{"id",r.id},{"material",r.material},{"image",r.image},{"texture_index",r.texture_index},{"image_index",r.image_index},{"buffer_view",r.buffer_view},{"png_sha256",r.png_sha256},{"size_bytes",r.size_bytes},{"sampler",{{"wrap_s",r.wrap_s},{"wrap_t",r.wrap_t},{"mag_filter",r.mag_filter},{"min_filter",r.min_filter}}}});return out;
+}
+struct CoreReview {
+    SkinnedCharacter asset_;U rig_node_{};
+    std::vector<Review::Joint> joints_;std::vector<Review::Owner> owners_;std::vector<Review::SemanticGroup> groups_;
+    std::vector<TexturedReview::TextureOwner> textures_;
+};
+
+}
+namespace {
+std::unique_ptr<CoreReview> VerifyGenericCore(const NativeGenericMultisurfaceReviewInputs& in,const File* pigment,std::string& error){
     try{
-        const std::array<File,8> files{in.source,in.plan,in.glb,in.witness,in.source_map,in.export_map,in.stage_receipt,in.cold_receipt};
-        constexpr std::array<std::size_t,8> caps{256*MiB,MiB,64*MiB,32*MiB,8*MiB,8*MiB,MiB,MiB};std::array<Identity,8> identities{};
+        const bool textured=pigment!=nullptr;
+        std::vector<File> files{in.source,in.plan,in.glb,in.witness,in.source_map,in.export_map,in.stage_receipt,in.cold_receipt};
+        std::vector<std::size_t> caps{256*MiB,MiB,64*MiB,32*MiB,8*MiB,8*MiB,MiB,MiB};
+        if(textured){files.push_back(*pigment);caps.push_back(MiB);}
+        std::vector<Identity> identities(files.size());
         constexpr std::array<std::string_view,8> names{"","", "character.glb","source-witness.json","source-map.json","actual-export-map.json","stage-receipt.json","cold-receipt.json"};
         Need(in.source.path.extension()==".blend"&&in.plan.path.extension()==".json","Explicit saved Blender and plan files.");
         const auto stage=in.stage_receipt.path.parent_path(),cold=in.cold_receipt.path.parent_path();
         Need(stage!=cold,"Distinct actual stage and cold trees.");for(unsigned i=2;i<=6;++i)Need(files[i].path.parent_path()==stage&&files[i].path.filename()==names[i],"Exact stage member location/name.");Need(in.cold_receipt.path.filename()==names[7],"Exact cold receipt filename.");
+        if(textured)Need(pigment->path.parent_path()==stage&&pigment->path.filename()=="pigment-witness.json","Exact separate stage pigment witness location/name.");
         const auto within=[](const fs::path& a,const fs::path& b){const auto r=a.lexically_relative(b);return a==b||(!r.empty()&&!r.has_root_path()&&*r.begin()!="..");};
         Need(!within(stage,cold)&&!within(cold,stage),"Separate stage/cold trees.");
         for(unsigned i=0;i<2;++i)for(const auto& d:{stage,cold})Need(!within(files[i].path,d)&&!within(d,files[i].path.parent_path()),"Separate source/plan and output trees.");
-        const auto inventory=[&]{Names a{"character.glb","source-witness.json","source-map.json","actual-export-map.json","stage-receipt.json"},b{"cold-receipt.json"};for(const auto& e:fs::directory_iterator(stage))Need(a.erase(e.path().filename().string())==1,"Unexpected stage member.");for(const auto& e:fs::directory_iterator(cold))Need(b.erase(e.path().filename().string())==1,"Unexpected cold member.");Need(a.empty()&&b.empty(),"Incomplete stage/cold inventory.");};
+        const auto inventory=[&]{Names a{"character.glb","source-witness.json","source-map.json","actual-export-map.json","stage-receipt.json"},b{"cold-receipt.json"};if(textured)a.insert("pigment-witness.json");for(const auto& e:fs::directory_iterator(stage))Need(a.erase(e.path().filename().string())==1,"Unexpected stage member.");for(const auto& e:fs::directory_iterator(cold))Need(b.erase(e.path().filename().string())==1,"Unexpected cold member.");Need(a.empty()&&b.empty(),"Incomplete stage/cold inventory.");};
 #ifdef __linux__
         const auto stage_id=Directory(stage),cold_id=Directory(cold);
 #else
@@ -194,15 +306,16 @@ Review::Ptr VerifyNativeGenericMultisurfaceReview(const NativeGenericMultisurfac
 #endif
         inventory();
         const auto read=[&](unsigned i,bool retain=true){return Read(files[i],caps[i],identities[i],retain);};
-        (void)read(0,false);const auto pjson=Strict(read(1),caps[1]);const auto plan=ParsePlan(pjson);
-        const auto gb=read(2);const RawGlb raw(gb);const auto w=Strict(read(3),caps[3]),sm=Strict(read(4),caps[4]),em=Strict(read(5),caps[5]),sr=Strict(read(6),caps[6]),cr=Strict(read(7),caps[7]);
+        (void)read(0,false);const auto pjson=Strict(read(1),caps[1]);const auto plan=ParsePlan(pjson,textured);
+        const auto gb=read(2);const RawGlb raw(gb,textured);const auto w=Strict(read(3),caps[3]),sm=Strict(read(4),caps[4]),em=Strict(read(5),caps[5]),sr=Strict(read(6),caps[6]),cr=Strict(read(7),caps[7]);
+        const auto pigments=textured?Pigments(Strict(read(8),caps[8]),plan,in):std::map<std::string,PigmentRow>{};
         Keys(w,{"schema","source_kind","source_sha256","nodes","surfaces"});Need(w.at("schema")=="fate.artist.generic-multisurface-source-witness.v1"&&w.at("source_kind")=="externally-measured"&&w.at("source_sha256")==in.source.sha256,"Exact measured source witness.");
         Keys(sm,{"schema","source_sha256","surfaces","semantic_groups"});Need(sm.at("schema")=="fate.artist.generic-multisurface-source-map.v2"&&sm.at("source_sha256")==in.source.sha256&&sm.at("semantic_groups")==pjson.at("semantic_groups"),"Exact source seam/semantic map pin.");
         Keys(em,{"schema","source_sha256","glb_sha256","witness_sha256","source_map_sha256","surfaces"});Need(em.at("schema")=="fate.artist.generic-multisurface-export-map.v2"&&em.at("source_sha256")==in.source.sha256&&em.at("glb_sha256")==in.glb.sha256&&em.at("witness_sha256")==in.witness.sha256&&em.at("source_map_sha256")==in.source_map.sha256,"Exact measured export map provenance.");
         const auto wn=WitnessNodes(w,plan);const auto ws=OwnerRows(w.at("surfaces"),plan.surfaces.size()),sms=OwnerRows(sm.at("surfaces"),plan.surfaces.size()),ems=OwnerRows(em.at("surfaces"),plan.surfaces.size());
-        const auto& rawdoc=raw.doc;Arr(rawdoc.at("nodes"),wn.size(),wn.size());Arr(rawdoc.at("meshes"),plan.surfaces.size(),plan.surfaces.size());Arr(rawdoc.at("materials"),plan.surfaces.size(),plan.surfaces.size());Arr(rawdoc.at("skins"),1,plan.surfaces.size());Arr(rawdoc.at("accessors"),1,MaxOwners*7);Arr(rawdoc.at("bufferViews"),1,MaxOwners*7);
+        const auto& rawdoc=raw.doc;Arr(rawdoc.at("nodes"),wn.size(),wn.size());Arr(rawdoc.at("meshes"),plan.surfaces.size(),plan.surfaces.size());Arr(rawdoc.at("materials"),plan.surfaces.size(),plan.surfaces.size());Arr(rawdoc.at("skins"),1,plan.surfaces.size());Arr(rawdoc.at("accessors"),1,MaxOwners*7);Arr(rawdoc.at("bufferViews"),1,MaxOwners*(textured?8:7));if(textured){Arr(rawdoc.at("textures"),plan.surfaces.size(),plan.surfaces.size());Arr(rawdoc.at("images"),plan.surfaces.size(),plan.surfaces.size());Arr(rawdoc.at("samplers"),1,plan.surfaces.size());}
         auto asset=LoadSkinnedCharacterBytes(gb,error);if(!asset)return {};
-        const auto node_count=wn.size();Need(asset->node_names.size()==node_count&&asset->node_parents.size()==node_count&&asset->bind_world.size()==node_count&&asset->bind_local.size()==node_count&&!asset->authored_vrm0_springs&&!asset->face_width_identity&&!asset->appearance_identity&&asset->images.empty()&&asset->textures.empty()&&asset->expressions.empty()&&asset->garment_contacts.empty()&&asset->morph_delta_streams.empty(),"Exact native neutral no hidden extended feature.");
+        const auto node_count=wn.size();Need(asset->node_names.size()==node_count&&asset->node_parents.size()==node_count&&asset->bind_world.size()==node_count&&asset->bind_local.size()==node_count&&!asset->authored_vrm0_springs&&!asset->face_width_identity&&!asset->appearance_identity&&(textured?(asset->images.size()==plan.surfaces.size()&&asset->textures.size()==plan.surfaces.size()):(asset->images.empty()&&asset->textures.empty()))&&asset->expressions.empty()&&asset->garment_contacts.empty()&&asset->morph_delta_streams.empty(),"Exact native neutral no hidden extended feature.");
         const auto& d=raw.doc;const auto& nd=Arr(d.at("nodes"),node_count,node_count);std::map<std::string,U> id_to_node;std::map<std::string,std::string> name_to_id;for(const auto& [k,n]:wn)name_to_id.emplace(n.name,k);
         std::vector<std::string> node_ids;std::vector<std::optional<U>> parents(node_count);std::set<U> raw_roots;
         for(U i=0;i<node_count;++i){const auto& n=nd[i];Keys(n,{"name"},{"children","matrix","translation","rotation","scale","mesh","skin"});const auto name=Text(n.at("name"));const auto& id=name_to_id.at(name);
@@ -213,12 +326,12 @@ Review::Ptr VerifyNativeGenericMultisurfaceReview(const NativeGenericMultisurfac
         const auto& scene=Arr(d.at("scenes"),1,1)[0];Keys(scene,{"nodes"},{"name"});if(scene.contains("name"))(void)Text(scene.at("name"));const auto roots=UIntList(scene.at("nodes"),1,MaxNodes,U(node_count-1));Need(std::set<U>(roots.begin(),roots.end())==raw_roots&&roots.size()==raw_roots.size(),"Exact selected raw scene root closure.");
         const auto count=plan.surfaces.size();const auto& meshes=Arr(d.at("meshes"),count,count);const auto& mats=Arr(d.at("materials"),count,count);const auto& skins=Arr(d.at("skins"),1,count);
         Need(asset->primitives.size()==count&&asset->vertex_streams.size()==count&&asset->materials.size()==count&&asset->skins.size()==skins.size(),"Exact actual native mesh/stream/material/skin inventory.");
-        RawStreams decoder(raw);std::vector<std::vector<U>> palettes;std::vector<std::vector<CharacterMatrix>> inverse;Names all_deform;for(const auto& [k,_]:plan.bones)all_deform.insert(k);
+        RawStreams decoder(raw,textured);std::optional<TextureBindings> texture_bindings;if(textured)texture_bindings.emplace(raw,decoder,*asset,count);std::vector<std::vector<U>> palettes;std::vector<std::vector<CharacterMatrix>> inverse;Names all_deform;for(const auto& [k,_]:plan.bones)all_deform.insert(k);
         for(unsigned si=0;si<skins.size();++si){const auto& s=skins[si];Keys(s,{"joints","inverseBindMatrices"},{"skeleton","name"});if(s.contains("name"))(void)Text(s.at("name"));auto pal=UIntList(s.at("joints"),1,MaxNodes,U(node_count-1));std::set<U> unique;for(auto n:pal)Need(unique.insert(n).second&&all_deform.contains(node_ids[n]),"Actual unique deform palette, no structural promotion.");
             if(s.contains("skeleton")){const auto root=Int(s.at("skeleton"),U(node_count-1));for(auto n:pal){while(n!=root&&parents[n])n=*parents[n];Need(n==root,"Actual common skeleton ancestor.");}}
             auto ib=decoder.Floats<16>(decoder.Get(Int(s.at("inverseBindMatrices"),U(d.at("accessors").size()-1)),"MAT4",16,{5126},MaxNodes,"inverse-bind"));
             Need(ib.size()==pal.size()&&asset->skins[si].size()==pal.size(),"Exact native/raw inverse bind inventory.");for(std::size_t k=0;k<pal.size();++k)Need(Rigid(ib[k])&&asset->skins[si][k].node==pal[k]&&Near(asset->skins[si][k].inverse_bind,ib[k]),"Exact native actual palette/IBM.");palettes.push_back(std::move(pal));inverse.push_back(std::move(ib));}
-        auto out=std::unique_ptr<Review>(new Review);out->rig_node_=id_to_node.at(plan.rig);for(const auto& [k,_]:plan.bones)out->joints_.push_back({k,id_to_node.at(k)});out->groups_=plan.groups;
+        auto out=std::make_unique<CoreReview>();out->rig_node_=id_to_node.at(plan.rig);for(const auto& [k,_]:plan.bones)out->joints_.push_back({k,id_to_node.at(k)});out->groups_=plan.groups;
         std::set<U> mesh_seen,skin_seen,material_seen,primitive_seen,stream_seen;Names positive_all,palette_all;std::size_t total_v=0,total_i=0,total_witness_v=0,total_witness_i=0;
         for(const auto& s:plan.surfaces){
             const auto& sw=*ws.at(s.id);const auto& map=*sms.at(s.id);const auto& export_map=*ems.at(s.id);
@@ -228,7 +341,12 @@ Review::Ptr VerifyNativeGenericMultisurfaceReview(const NativeGenericMultisurfac
             Names pal;for(auto j:palettes[si])pal.insert(node_ids[j]);palette_all.insert(pal.begin(),pal.end());Need(pal==Set(Ids(sw.at("palette"),MaxNodes))&&std::ranges::includes(pal,allowed),"Exact actual owner palette.");for(std::size_t i=0;i<palettes[si].size();++i)Need(Product(asset->bind_world[palettes[si][i]],inverse[si][i],asset->bind_world[node]),"Actual inverse bind equals identity owner world.");
             const auto& mesh=meshes[mi];Keys(mesh,{"primitives"},{"name"});if(mesh.contains("name"))(void)Text(mesh.at("name"));const auto& prim=Arr(mesh.at("primitives"),1,1)[0];Keys(prim,{"attributes","indices","material"},{"mode"});Need(Int(prim.value("mode",J(4)),4)==4,"Indexed raw triangles only.");
             const auto mat_id=Int(prim.at("material"),U(count-1));Need(material_seen.insert(mat_id).second,"Distinct actual material owner.");const auto& mat=mats[mat_id];Keys(mat,{"name"},{"alphaMode","doubleSided","pbrMetallicRoughness"});Need(mat.at("name")==s.material&&mat.value("alphaMode",J("OPAQUE"))=="OPAQUE"&&(!mat.contains("doubleSided")||mat.at("doubleSided").is_boolean()),"Exact raw neutral opaque material.");
-            const auto pbr=mat.value("pbrMetallicRoughness",J::object());Keys(pbr,{},{"baseColorFactor","metallicFactor","roughnessFactor"});Need(Num(pbr.value("metallicFactor",J(1)))==0&&Num(pbr.value("roughnessFactor",J(1)))==.5,"Exact selected neutral material factors.");const auto rgba=Vec<4>(pbr.value("baseColorFactor",J::array({1,1,1,1})));const auto& wm=sw.at("material");Keys(wm,{"name","base_color"});Need(wm.at("name")==s.material&&Near(rgba,Vec<4>(wm.at("base_color")),WeightEps)&&rgba[3]==1.F&&std::ranges::all_of(rgba,[](float x){return x>=0&&x<=1;}),"Exact source/raw neutral RGBA.");
+            const auto pbr=mat.value("pbrMetallicRoughness",J::object());
+            if(textured){Keys(pbr,{"baseColorTexture"},{"baseColorFactor","metallicFactor","roughnessFactor"});Need(std::abs(Num(pbr.value("metallicFactor",J(1))))<=WeightEps&&std::abs(Num(pbr.value("roughnessFactor",J(1)))-.5)<=WeightEps,"Exact selected textured neutral material factors.");}
+            else{Keys(pbr,{},{"baseColorFactor","metallicFactor","roughnessFactor"});Need(Num(pbr.value("metallicFactor",J(1)))==0&&Num(pbr.value("roughnessFactor",J(1)))==.5,"Exact selected neutral material factors.");}
+            const auto rgba=Vec<4>(pbr.value("baseColorFactor",J::array({1,1,1,1})));const auto& wm=sw.at("material");Keys(wm,{"name","base_color"});Need(wm.at("name")==s.material&&Near(rgba,Vec<4>(wm.at("base_color")),WeightEps)&&rgba[3]==1.F&&std::ranges::all_of(rgba,[](float x){return x>=0&&x<=1;}),"Exact source/raw neutral RGBA.");
+            if(textured){Need(wm.at("base_color")==J::array({1,1,1,1})&&Near(rgba,std::array{1.F,1.F,1.F,1.F},WeightEps),"Exact independently measured textured white base factor.");
+                out->textures_.push_back(texture_bindings->Check(s,pigments.at(s.id),mat,pbr,mat_id));}
             const auto& attrs=prim.at("attributes");Keys(attrs,{"POSITION","NORMAL","TEXCOORD_0","JOINTS_0","WEIGHTS_0"});
             const auto acc=[&](std::string_view k){return Int(attrs.at(std::string(k)),U(d.at("accessors").size()-1));};
             const auto pos=decoder.Floats<3>(decoder.Get(acc("POSITION"),"VEC3",3,{5126},MaxVertices,"POSITION"),true),norm=decoder.Floats<3>(decoder.Get(acc("NORMAL"),"VEC3",3,{5126},MaxVertices,"NORMAL"));
@@ -252,12 +370,13 @@ Review::Ptr VerifyNativeGenericMultisurfaceReview(const NativeGenericMultisurfac
             Need(export_raw==UIntList(export_map.at("export_vertex_source_ids"),nv,nv,raw_count-1)&&export_witness==UIntList(export_map.at("export_vertex_witness_indices"),nv,nv,U(vv.size()-1)),"Independent actual exported-index source map mismatch.");
             const auto found=std::ranges::find(asset->primitives,node,&SkinnedPrimitive::node);Need(found!=asset->primitives.end(),"Exact actual native primitive owner.");const auto pi=U(found-asset->primitives.begin());
             Need(primitive_seen.insert(pi).second&&found->mesh==mi&&found->skin==si&&found->material==mat_id&&found->indices==indices&&found->morph_targets.empty()&&found->camera_morphs.empty()&&!found->has_shadow_bias&&found->vertex_stream<asset->vertex_streams.size()&&stream_seen.insert(found->vertex_stream).second,"Distinct exact native actual primitive/stream/material/skin binding.");
-            const auto& nm=asset->materials[mat_id];Need(nm.name==s.material&&nm.alpha==CharacterMaterial::Alpha::Opaque&&!nm.base_texture&&Near(nm.base_color,rgba,WeightEps)&&nm.face_layer==FaceLayerRole::None&&!nm.face_field&&!nm.camera_correction&&!nm.eye_overlay_stack,"Exact native neutral material identity.");
+            const auto& nm=asset->materials[mat_id];Need(nm.name==s.material&&nm.alpha==CharacterMaterial::Alpha::Opaque&&(textured?nm.base_texture.has_value():!nm.base_texture)&&Near(nm.base_color,rgba,WeightEps)&&nm.face_layer==FaceLayerRole::None&&!nm.face_field&&!nm.camera_correction&&!nm.eye_overlay_stack,"Exact native neutral material identity.");
             const auto& native=asset->vertex_streams[found->vertex_stream];Need(native.size()==nv,"Exact native raw vertex count.");for(std::size_t i=0;i<nv;++i){const auto& v=native[i];Need(v.position==pos[i]&&v.normal&&Near(*v.normal,norm[i])&&v.uv0&&*v.uv0==uv[i]&&v.joints==joints[i]&&Near(v.weights,weights[i],WeightEps),"Exact native imported raw corner/four-slot stream.");const auto neutral=SkinPosition(v,asset->skins[si],asset->bind_world);Need(neutral&&Near(*neutral,pos[i]),"Actual neutral native indexed position from real IBM.");}
             out->owners_.push_back({s.id,s.node,s.role,node,pi,si,found->vertex_stream,mat_id,s.allowed,s.exclusive,raw_count,std::move(export_raw),std::move(export_witness)});
         }
-        Need(mesh_seen.size()==count&&material_seen.size()==count&&primitive_seen.size()==count&&stream_seen.size()==count&&skin_seen.size()==skins.size()&&positive_all==all_deform&&palette_all==all_deform,"Complete exact no unowned native mesh/skin/positive deform node.");decoder.Finish();
-        Receipt(sr,cr,in,node_count,count,skins.size(),total_v,total_i);
+        Need(mesh_seen.size()==count&&material_seen.size()==count&&primitive_seen.size()==count&&stream_seen.size()==count&&skin_seen.size()==skins.size()&&positive_all==all_deform&&palette_all==all_deform,"Complete exact no unowned native mesh/skin/positive deform node.");if(textured){texture_bindings->Finish();Need(out->textures_.size()==count,"Complete distinct actual pigment owners.");}decoder.Finish();
+        if(textured)TexturedReceipt(sr,cr,in,*pigment,TextureReceipts(out->textures_),node_count,count,skins.size(),total_v,total_i);
+        else Receipt(sr,cr,in,node_count,count,skins.size(),total_v,total_i);
         // Independent byte closure remains owner-local trusted quiescent;
         // native does not reopen Blender or infer an independent posed state.
         for(unsigned i=0;i<files.size();++i)(void)read(i,false);
@@ -265,7 +384,24 @@ Review::Ptr VerifyNativeGenericMultisurfaceReview(const NativeGenericMultisurfac
         Need(Directory(stage)==stage_id&&Directory(cold)==cold_id,"Generic final stage/cold directory identity changed.");
 #endif
         inventory();
-        out->inputs_=in;out->asset_=std::move(*asset);error.clear();return out;
+        out->asset_=std::move(*asset);error.clear();return out;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+}
+Review::Ptr VerifyNativeGenericMultisurfaceReview(const NativeGenericMultisurfaceReviewInputs& in,std::string& error){
+    try{
+        auto core=VerifyGenericCore(in,nullptr,error);if(!core)return {};
+        Need(core->textures_.empty()&&core->asset_.images.empty()&&core->asset_.textures.empty(),"Neutral public review never admits textured assets.");
+        auto out=std::unique_ptr<Review>(new Review);out->inputs_=in;out->asset_=std::move(core->asset_);out->rig_node_=core->rig_node_;
+        out->joints_=std::move(core->joints_);out->owners_=std::move(core->owners_);out->groups_=std::move(core->groups_);error.clear();return out;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+TexturedReview::Ptr VerifyNativeGenericMultisurfaceTexturedReview(const NativeGenericMultisurfaceTexturedReviewInputs& in,std::string& error){
+    try{
+        auto core=VerifyGenericCore(in.common,&in.pigment_witness,error);if(!core)return {};
+        Need(core->textures_.size()==core->owners_.size()&&!core->textures_.empty(),"Separate textured review requires complete actual pigment owners.");
+        auto out=std::unique_ptr<TexturedReview>(new TexturedReview);out->inputs_=in;out->asset_=std::move(core->asset_);out->rig_node_=core->rig_node_;
+        out->joints_=std::move(core->joints_);out->owners_=std::move(core->owners_);out->groups_=std::move(core->groups_);out->textures_=std::move(core->textures_);error.clear();return out;
     }catch(const std::exception& e){error=e.what();return {};}
 }
 
