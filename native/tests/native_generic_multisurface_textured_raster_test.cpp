@@ -60,9 +60,9 @@ class NativeGenericTexturedRasterEvidence {
     // image, CPU witness, sampler result or render target. Pinned Vulkan
     // uses vkCmdCopyImage for equal-format texture regions. Destination is
     // readback-only, same SRGB format/extent, and lives until actual ready.
-    static void ReadMip(SceneRenderer& scene,bgfx::TextureHandle source,unsigned level,std::span<std::uint8_t> pixels){
-        Need(level<3&&bgfx::isValid(source),"actual source mip owner");
-        const std::uint16_t side=static_cast<std::uint16_t>(4U>>level);
+    static void ReadMip(SceneRenderer& scene,bgfx::TextureHandle source,unsigned level,std::span<std::uint8_t> pixels,unsigned base_side=4){
+        Need(((base_side==4&&level<3)||(base_side==128&&level<8))&&bgfx::isValid(source),"actual source mip owner");
+        const std::uint16_t side=static_cast<std::uint16_t>(base_side>>level);
         Need(pixels.size()==std::size_t(side)*side*4,"exact mip output extent");
         constexpr auto flags=BGFX_TEXTURE_SRGB|BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK;
         Need(bgfx::isTextureValid(0,false,1,bgfx::TextureFormat::RGBA8,flags),"actual SRGB mip readback capability");
@@ -84,7 +84,130 @@ class NativeGenericTexturedRasterEvidence {
         drain.done=true;
         Need(waits<=8,"unexpected actual mip readback frame latency");
     }
+    static void Check128Pair(const NativeGenericMultisurfaceTexturedReview& prior,const NativeGenericMultisurfaceTexturedReview& source){
+        const auto& a=prior.Asset();const auto& b=source.Asset();
+        Need(prior.RequiresExternalReview()&&source.RequiresExternalReview()&&!prior.NativePngPixelsDecoded()&&!source.NativePngPixelsDecoded()&&
+            prior.Inputs().common.plan.sha256==source.Inputs().common.plan.sha256&&
+            prior.Inputs().common.glb.sha256!=source.Inputs().common.glb.sha256&&
+            prior.Inputs().common.source.sha256!=source.Inputs().common.source.sha256&&
+            prior.RigNode()==source.RigNode()&&prior.Owners().size()==4&&source.Owners().size()==4&&
+            prior.TextureOwners().size()==4&&source.TextureOwners().size()==4&&
+            prior.Joints().size()==source.Joints().size()&&prior.SemanticGroups().size()==source.SemanticGroups().size()&&
+            a.node_names==b.node_names&&a.node_parents==b.node_parents&&a.bind_local==b.bind_local&&a.bind_world==b.bind_world&&
+            a.faces_negative_z==b.faces_negative_z&&a.skins.size()==b.skins.size()&&a.primitives.size()==b.primitives.size()&&
+            a.vertex_streams.size()==b.vertex_streams.size()&&a.images.size()==4&&b.images.size()==4&&
+            a.textures.size()==4&&b.textures.size()==4&&a.materials.size()==4&&b.materials.size()==4&&
+            a.garment_contacts.empty()&&b.garment_contacts.empty()&&a.expressions.empty()&&b.expressions.empty(),
+            "exact prior/new independently typed local source geometry and material roster");
+        for(std::size_t i=0;i<prior.Joints().size();++i){
+            const auto& x=prior.Joints()[i];const auto& y=source.Joints()[i];
+            Need(x.id==y.id&&x.node==y.node,"exact prior/new stable deform joint IDs");
+        }
+        for(std::size_t i=0;i<prior.SemanticGroups().size();++i){
+            const auto& x=prior.SemanticGroups()[i];const auto& y=source.SemanticGroups()[i];
+            Need(x.id==y.id&&x.kind==y.kind&&x.root==y.root&&x.bones==y.bones,"exact prior/new stable semantic subtree");
+        }
+        for(std::size_t i=0;i<a.skins.size();++i){
+            Need(a.skins[i].size()==b.skins[i].size(),"exact prior/new actual skin palette size");
+            for(std::size_t k=0;k<a.skins[i].size();++k)
+                Need(a.skins[i][k].node==b.skins[i][k].node&&a.skins[i][k].inverse_bind==b.skins[i][k].inverse_bind,"exact prior/new named actual skin palette and IBM");
+        }
+        for(std::size_t i=0;i<a.vertex_streams.size();++i){
+            Need(a.vertex_streams[i].size()==b.vertex_streams[i].size(),"exact prior/new native stream count");
+            for(std::size_t k=0;k<a.vertex_streams[i].size();++k){
+                const auto& x=a.vertex_streams[i][k];const auto& y=b.vertex_streams[i][k];
+                Need(x.position==y.position&&x.normal==y.normal&&x.uv0==y.uv0&&x.weights==y.weights&&x.joints==y.joints&&
+                    x.outline_vertex_alpha==y.outline_vertex_alpha&&x.shadow_bias==y.shadow_bias,"exact prior/new source vertex/UV/normal/weights");
+            }
+        }
+        for(std::size_t i=0;i<a.primitives.size();++i){
+            const auto& x=a.primitives[i];const auto& y=b.primitives[i];
+            Need(x.node==y.node&&x.skin==y.skin&&x.material==y.material&&x.vertex_stream==y.vertex_stream&&
+                x.indices==y.indices&&x.mesh==y.mesh&&x.has_shadow_bias==y.has_shadow_bias&&
+                x.morph_targets.empty()&&y.morph_targets.empty()&&x.camera_morphs.empty()&&y.camera_morphs.empty(),
+                "exact prior/new actual indexed primitives");
+        }
+        for(std::size_t i=0;i<4;++i){
+            const auto& x=prior.Owners()[i];const auto& y=source.Owners()[i];
+            Need(x.id==y.id&&x.node_id==y.node_id&&x.role==y.role&&x.node==y.node&&x.primitive==y.primitive&&
+                x.skin==y.skin&&x.vertex_stream==y.vertex_stream&&x.material==y.material&&x.allowed_bones==y.allowed_bones&&
+                x.exclusive_bone==y.exclusive_bone&&x.raw_vertex_count==y.raw_vertex_count&&
+                x.export_vertex_source_ids==y.export_vertex_source_ids&&x.export_vertex_witness_indices==y.export_vertex_witness_indices,
+                "exact prior/new oriented raw source owner and seam map");
+            const auto& u=prior.TextureOwners()[i];const auto& v=source.TextureOwners()[i];
+            Need(u.id==v.id&&u.material==v.material&&u.image==v.image&&u.texture_index==v.texture_index&&
+                u.image_index==v.image_index&&u.sampler_index==v.sampler_index&&u.buffer_view==v.buffer_view&&
+                u.raw_double_sided==v.raw_double_sided&&u.width==4&&u.height==4&&v.width==128&&v.height==128&&u.png_sha256!=v.png_sha256&&
+                u.wrap_s==10497&&u.wrap_t==10497&&u.mag_filter==9729&&u.min_filter==9987&&
+                v.wrap_s==u.wrap_s&&v.wrap_t==u.wrap_t&&v.mag_filter==u.mag_filter&&v.min_filter==u.min_filter,
+                "exact four independently typed old/new distinct pigment sizes and same sampler");
+        }
+    }
+    // Separate private explicit 128 proof. Both sequential isolated
+    // renderers use the SAME immutable new owner. The ordinary control
+    // allocates level zero, while the reviewed full-chain owner invokes
+    // the existing typed opaque path (no 4x4 observation or fixture bypass).
+    static void MinifiedCapture(const NativeGenericMultisurfaceTexturedReview& source,bool full,
+        Image& empty,Image& raster,Image& stored){
+        constexpr std::size_t base_bytes=128U*128*4,chain_bytes=87380;
+        const auto& asset=source.Asset();
+        SceneRenderer scene;SceneViewportTarget target;
+        struct Mode{
+            SceneRenderer& scene;CharacterGpu& gpu;
+            ~Mode(){scene.EndFrame(bgfx::frame());gpu.reviewed_opaque_mip_source_=nullptr;}
+        } mode{scene,scene.character_};
+        Need(scene.Initialize(SceneGeometry{},false,true),"actual isolated mip128 scene");
+        scene.SetCamera({{.625F,1.125F,3.2F},{.625F,1.125F,0.F},true});
+        scene.SetAnimeEnabled(false);scene.SetPlainCharacterPresentation(false);scene.SetActorOutlineReviewEnabled(false);
+        scene.SetCharacterEyeDetailEnabled(false);scene.SetCharacterHairDetailEnabled(false);scene.SetCharacterFaceDetailEnabled(false);
+        scene.SetCharacterCameraMorphEnabled(false);scene.SetCharacterFaceLayersEnabled(false);scene.SetCharacterTransparencyEnabled(false);
+        Need(scene.SetSceneShadowStyle(std::nullopt),"explicit no shadow");
+        empty=Capture(scene,target);
+        auto& gpu=scene.character_;
+        if(full)gpu.reviewed_opaque_mip_source_=&source;
+        Need(scene.SetCharacter(asset,{0.F,0.F,0.F}),"actual new source real character upload");
+        Need(gpu.asset_==&asset&&gpu.images_.size()==4&&gpu.draws_.size()==4&&
+            gpu.SnapshotPublishedPose()==std::optional{asset.bind_world}&&gpu.PoseRevision()>0&&
+            !gpu.HasAuthoredCameraMorph()&&!gpu.HasFaceLayers()&&!gpu.HasEyeOverlayStacks()&&gpu.Exposure()==std::array{1.F,1.F,1.F}&&
+            !scene.SceneShadowsActive()&&!scene.ActorShadowActive()&&!scene.anime_enabled_&&!scene.plain_character_presentation_&&
+            (full?gpu.reviewed_opaque_mip_images_.size()==4:gpu.reviewed_opaque_mip_images_.empty()),
+            "actual same neutral pose and isolated mip policy");
+        std::set<std::uint16_t> distinct;
+        for(const auto& owner:source.Owners()){
+            const auto& m=asset.materials.at(owner.material);const auto& draw=gpu.draws_.at(owner.primitive);
+            Need(m.base_texture.has_value(),"actual source base pigment");
+            const auto image=asset.textures.at(*m.base_texture).image;
+            const auto texture=(full?gpu.reviewed_opaque_mip_images_:gpu.images_).at(image);
+            Need(bgfx::isValid(texture)&&distinct.insert(texture.idx).second&&draw.texture.idx==texture.idx&&
+                draw.sampler_flags==0&&draw.stream==owner.vertex_stream&&draw.primitive==owner.primitive&&
+                bgfx::isValid(draw.index)&&bgfx::isValid(gpu.streams_.at(owner.vertex_stream))&&
+                !draw.transparent&&draw.cutoff<0.F&&draw.color==std::array{1.F,1.F,1.F,1.F}&&
+                (!full||!bgfx::isValid(gpu.images_.at(image))),"actual same-owner separate level-zero/full mip cache binding");
+        }
+        raster=Capture(scene,target);
+        stored.resize(4*(full?chain_bytes:base_bytes));
+        for(const auto& owner:source.Owners()){
+            const auto& m=asset.materials.at(owner.material);const auto image=asset.textures.at(*m.base_texture).image;
+            const auto texture=(full?gpu.reviewed_opaque_mip_images_:gpu.images_).at(image);
+            std::size_t budget=0;bgfx::TextureHandle reuse=BGFX_INVALID_HANDLE;std::uint32_t flags=1;
+            Need(gpu.PrepareBaseTexture(&m,asset.images,asset.textures,budget,reuse,flags)&&budget==0&&
+                reuse.idx==texture.idx&&flags==0,"actual same resident source texture cache reuse");
+            std::size_t offset=image*(full?chain_bytes:base_bytes),sum=0;
+            for(unsigned level=0;level<(full?8U:1U);++level){
+                const auto dim=128U>>level;const std::size_t n=std::size_t(dim)*dim*4;
+                ReadMip(scene,texture,level,std::span(stored).subspan(offset+sum,n),128);sum+=n;
+            }
+            Need(sum==(full?chain_bytes:base_bytes),"exact 128 actual storage extent");
+        }
+    }
 public:
+    static void Run128(const NativeGenericMultisurfaceTexturedReview& prior,const NativeGenericMultisurfaceTexturedReview& source,
+        Image& empty_base,Image& base,Image& empty_full,Image& full,Image& stored_base,Image& stored_full){
+        Check128Pair(prior,source);
+        MinifiedCapture(source,false,empty_base,base,stored_base);
+        bgfx::frame(); // old isolated SceneRenderer destroyed before next
+        MinifiedCapture(source,true,empty_full,full,stored_full);
+    }
     static void Run(const NativeGenericMultisurfaceTexturedReview& source,Decoded& decoded,Image& empty,Image& raster,
         const NativeGenericMultisurfaceTexturedPoseReview* pose=nullptr,Image* posed=nullptr,Image* restored=nullptr,
         MipChains* uploaded_mips=nullptr,MipChains* stored_mips=nullptr){
@@ -229,6 +352,35 @@ public:
 };
 
 int main(int argc,char** argv){
+    // Independent test-only explicit same prior/new 9-pin local closure.
+    // The external fixture runner also checks both actual DCC receipt pins.
+    if(argc==38&&std::string_view(argv[37])=="--mip128-minified"){
+        try{
+            const auto file=[&](unsigned i){return NativeGenericMultisurfaceReviewInputs::File{std::filesystem::path(argv[1+2*i]),argv[2+2*i]};};
+            const auto input=[&](unsigned i){return NativeGenericMultisurfaceTexturedReviewInputs{
+                {file(i),file(i+1),file(i+2),file(i+3),file(i+4),file(i+6),file(i+7),file(i+8)},file(i+5)};};
+            std::string error;const auto source=VerifyNativeGenericMultisurfaceTexturedReview(input(0),error);
+            if(!source)throw std::runtime_error(error);
+            const auto prior=VerifyNativeGenericMultisurfaceTexturedReview(input(9),error);
+            if(!prior)throw std::runtime_error(error);
+            std::vector<std::uint8_t> empty_base,base,empty_full,full,stored_base,stored_full;
+            {
+                bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
+                if(!bgfx::init(init))throw std::runtime_error("actual mip128 Vulkan init failed");
+                struct Graphics{~Graphics(){bgfx::shutdown();}} guard;
+                if(bgfx::getRendererType()!=bgfx::RendererType::Vulkan||bgfx::getCaps()->originBottomLeft)
+                    throw std::runtime_error("actual Vulkan top-left offscreen backend required");
+                NativeGenericTexturedRasterEvidence::Run128(*prior,*source,empty_base,base,empty_full,full,stored_base,stored_full);
+            }
+            if(stored_base.size()!=4U*128*128*4||stored_full.size()!=4U*87380||
+                empty_base.size()!=1280U*720*4||base.size()!=empty_base.size()||empty_full.size()!=empty_base.size()||full.size()!=empty_base.size())
+                throw std::runtime_error("complete mip128 readback");
+            std::cout<<"\nNATIVE_GENERIC_TEXTURED_MIP128_MINIFIED_V1 Vulkan RGBA8 SRGB\n";
+            for(const auto* bytes:{&stored_base,&stored_full,&empty_base,&base,&empty_full,&full})
+                std::cout.write(reinterpret_cast<const char*>(bytes->data()),bytes->size());
+            return std::cout?0:3;
+        }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 2;}
+    }
     const bool mip_storage=argc==20&&std::string_view(argv[19])=="--opaque-mip-storage";
     if(argc!=19&&argc!=25&&!mip_storage)return 2;
     const auto file=[&](unsigned i){return NativeGenericMultisurfaceReviewInputs::File{std::filesystem::path(argv[1+2*i]),argv[2+2*i]};};
