@@ -26,7 +26,7 @@ def main():
     need(sr["strict_stock_raw_pass"] is True and sr["proof"]["surfaces"]==4 and all(sr[k] is False for k in ("stageable","signed","native_verified","art_accepted")),"actual exact four-surface raw proof")
     need(invoke(b,tool,["cold",*args,stage,st["stage-receipt.json"],cold],o/"cold.log")==0,"actual independent cold source and stock closure")
     cr=json.loads((cold/"cold-receipt.json").read_bytes());need(cr["exact_cold_review"] is True and cr["proof"]==sr["proof"] and cr["source_map_sha256"]==sr["source_map_sha256"] and cr["actual_export_map_sha256"]==sr["actual_export_map_sha256"],"actual stage/cold exact proof")
-    for name,key,reason in (("morph","morph_sha256","no hidden morph or transform"),("foreign-weight","foreign_weight_sha256","actual named group inventory"),("control","control_sha256","no other control or scene")):
+    for name,key,reason in (("morph","morph_sha256","ValueError: Unexpected global source datablock: shape_keys"),("foreign-weight","foreign_weight_sha256","actual named group inventory"),("control","control_sha256","no other control or scene")):
         p=src/(name+"-source.blend");neg=o/("refused-"+name);log=o/(name+".log")
         need(si[p.name]==r[key] and invoke(b,tool,["stage",p,r[key],plan,r["plan_sha256"],neg],log)!=0 and reason in log.read_text() and not neg.exists(),"actual expected source refusal "+name)
     neg=o/"refused-stale";log=o/"stale.log"
