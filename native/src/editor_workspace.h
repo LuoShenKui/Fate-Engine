@@ -111,6 +111,8 @@ public:
     std::string_view MotionAuditionDigest() const { return motion_audition_?std::string_view(motion_audition_->sha256):std::string_view{}; }
     std::optional<std::vector<CharacterMatrix>> PresentedCharacterPose() const
     {return scene_?scene_->SnapshotCharacterPublishedPose():std::nullopt;}
+    std::optional<std::vector<CharacterMatrix>> PresentedAdditionalActorPose(std::string_view id)const
+    {return scene_?scene_->SnapshotAdditionalActorPublishedPose(id):std::nullopt;}
     // Inspection-only distinction between newer solver state and the exact
     // published held pose. Never samples, advances or mutates either.
     std::optional<bool> MotionPreviewSpringMatchesPublished() const

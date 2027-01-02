@@ -191,7 +191,7 @@ void VisualEnvironmentOnly(const NativeProject& old,const NativeProject& next){
     const auto actor=[](const NativeActorBinding& x,const NativeActorBinding& y){
         return bool(x.character)==bool(y.character)&&x.character_runtime_sha256==y.character_runtime_sha256&&
             x.character_material_sha256==y.character_material_sha256&&x.character_identity_sha256==y.character_identity_sha256&&
-            x.character_motion_sha256==y.character_motion_sha256&&x.character_binds_player==y.character_binds_player&&
+            x.character_motion_sha256==y.character_motion_sha256&&x.character_scene_feature_sha256==y.character_scene_feature_sha256&&x.character_binds_player==y.character_binds_player&&
             x.character_position==y.character_position&&x.character_route_goal==y.character_route_goal;
     };
     Need(actor(old,next)&&old.additional_actors.size()==next.additional_actors.size(),"Environment revision changed an actor binding.");
@@ -475,7 +475,7 @@ void Compatibility(const NativeProject& old,const NativeProject& next){
         const auto& a=old.additional_actors[i];const auto& b=next.additional_actors[i];
         Need(a.id==b.id&&a.yaw_degrees==b.yaw_degrees&&a.binding.character_runtime_sha256==b.binding.character_runtime_sha256&&
              a.binding.character_material_sha256==b.binding.character_material_sha256&&a.binding.character_identity_sha256==b.binding.character_identity_sha256&&
-             a.binding.character_motion_sha256==b.binding.character_motion_sha256&&a.binding.character_position==b.binding.character_position&&
+             a.binding.character_motion_sha256==b.binding.character_motion_sha256&&a.binding.character_scene_feature_sha256==b.binding.character_scene_feature_sha256&&a.binding.character_position==b.binding.character_position&&
              a.binding.character_binds_player==b.binding.character_binds_player&&a.binding.character_pose_hz==b.binding.character_pose_hz&&
              a.binding.character_pose_hz_by_state==b.binding.character_pose_hz_by_state&&a.binding.character_route_goal==b.binding.character_route_goal&&
              a.support_sole_material==b.support_sole_material,

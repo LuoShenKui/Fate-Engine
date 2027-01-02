@@ -605,6 +605,7 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureAdditionalActorPlac
                 next==candidate.additional_actors.end()||next->binding.character_runtime_sha256!=previous->binding.character_runtime_sha256||
                 next->binding.character_material_sha256!=previous->binding.character_material_sha256||
                 next->binding.character_motion_sha256!=previous->binding.character_motion_sha256||
+                next->binding.character_scene_feature_sha256!=previous->binding.character_scene_feature_sha256||
                 next->binding.character_position!=position||next->yaw_degrees!=yaw_degrees||
                 next->binding.character_route_goal!=previous->binding.character_route_goal)
             {diagnostic="An actor dependency or transform changed unexpectedly; the Project was not written.";return false;}
@@ -642,6 +643,7 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureAdditionalActorRout
                 next==candidate.additional_actors.end()||next->binding.character_runtime_sha256!=previous->binding.character_runtime_sha256||
                 next->binding.character_material_sha256!=previous->binding.character_material_sha256||
                 next->binding.character_motion_sha256!=previous->binding.character_motion_sha256||
+                next->binding.character_scene_feature_sha256!=previous->binding.character_scene_feature_sha256||
                 next->binding.character_position!=previous->binding.character_position||next->yaw_degrees!=previous->yaw_degrees||
                 next->binding.character_route_goal!=std::optional{goal}||!next->binding.character_locomotion)
             {diagnostic="An actor dependency or route binding changed unexpectedly; the Project was not written.";return false;}
@@ -703,6 +705,7 @@ std::optional<NativeEditSession> NativeEditSession::ConfigureAdditionalActorSupp
                 next->binding.character_runtime_sha256!=previous->binding.character_runtime_sha256||
                 next->binding.character_material_sha256!=previous->binding.character_material_sha256||
                 next->binding.character_motion_sha256!=previous->binding.character_motion_sha256||
+                next->binding.character_scene_feature_sha256!=previous->binding.character_scene_feature_sha256||
                 next->binding.character_position!=previous->binding.character_position||
                 next->yaw_degrees!=previous->yaw_degrees||
                 next->binding.character_route_goal!=previous->binding.character_route_goal||

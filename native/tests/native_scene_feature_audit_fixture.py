@@ -115,7 +115,7 @@ def main(repo,exe):
     try:
         for n,f in enumerate(positives,1):
             pins=full_pins(n);receipt=actual(f,"pass",pins)
-            assert receipt["project_sha256"]==sha(f) and receipt["actor_id"]=="display-actor" and receipt["runtime_ready"] is False
+            assert receipt["project_sha256"]==sha(f) and receipt["actor_id"]=="display-actor" and receipt["runtime_ready"] is False and receipt["product_ready"] is True and receipt["publication_retained"] is True
             expected={name:sha(room/name) for name in ["actor.asset.json","character.glb","material.json","semantics/rig-semantics.json","semantics/rig-plan.json",*[g+".json" for g in GROUPS[:n]]]}
             assert receipt["dependency_sha256"]==stage.collect_scene_feature_dependencies(f,sha(f))==expected
             assert receipt["project_dependency_sha256"]==pins
@@ -130,13 +130,17 @@ def main(repo,exe):
         # Exact complete consumed set, not merely a subset. A real additional
         # pinned but unused local source must refuse after all actual reads.
         extra=full_pins(3);extra["active-morph.glb"]=sha(active)
-        assert actual(positives[-1],"unconsumed Project closure dependency",extra,"unconsumed-pin")["audit_refused"]
+        assert actual(positives[-1],"audit-only:unconsumed Project closure dependency",extra,"unconsumed-pin")["audit_refused"]
         omitted=full_pins(3);del omitted["recipe.json"]
-        assert actual(positives[-1],"outside pinned Project-local closure",omitted,"omitted-pin")["audit_refused"]
-        for f in positives:
-            try:stage.Closure(room).collect(f)
-            except ValueError as e:assert str(e)=="Scene feature runtime not ready"
-            else:raise AssertionError("ordinary staging admitted feature")
+        assert actual(positives[-1],"audit-only:outside pinned Project-local closure",omitted,"omitted-pin")["audit_refused"]
+        for n,f in enumerate(positives,1):
+            collector=stage.Closure(room)
+            assert collector.collect(f)==f.relative_to(room)
+            assert {k.as_posix():v for k,v in collector.inputs.items()}=={f.name:sha(f),**full_pins(n)}
+            no_verify=evidence/("unverified-stage-"+str(n))
+            try:stage.stage(room,f,exe,exe,no_verify,verify=False)
+            except ValueError as e:assert str(e)=="Scene feature staging requires actual relocated native verification" and not no_verify.exists()
+            else:raise AssertionError("feature staging bypassed relocated validation")
         bad=next(f for f,_ in negatives if f.stem=="stale-motion")
         try:stage.collect_scene_feature_dependencies(bad,sha(bad))
         except ValueError as e:assert "checksum mismatch" in str(e)
@@ -144,5 +148,5 @@ def main(repo,exe):
     finally:
         dump(evidence/"after.json",inventory(inputs));assert inventory(inputs)==before
         verify_source(repo)
-    print("Actual scene feature source-only audit: 3 positive, 18 rejected, ordinary staging refused; runtime not ready")
+    print("Actual scene feature source-only audit: 3 positive, 18 rejected, ordinary product binding+clock verified; unverified staging refused; diagnostic remains value-only")
 if __name__=="__main__":main(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve())

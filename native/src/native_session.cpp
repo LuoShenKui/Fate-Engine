@@ -111,6 +111,14 @@ int RunNativeSession(
     std::array<bool,2> peer_positive_detected{};
     unsigned peer_positive_cases=0;
 
+    const char* feature_probe_pin=std::getenv("FATE_NATIVE_SMOKE_SCENE_FEATURE_BINDING_SHA256");
+    const bool feature_probe=feature_probe_pin!=nullptr&&!operator_stop;
+    if(feature_probe_pin&&((!requested_smoke&&!operator_stop)||!headless_smoke||!door_brick||!geometry||!world_kernel||
+        !project||project->additional_actors.size()!=1||!project->additional_actors.front().binding.character_scene_features||
+        project->additional_actors.front().binding.character_scene_feature_sha256!=feature_probe_pin||
+        std::getenv("FATE_NATIVE_SMOKE_PAIRED_MOOD_PRESET_SHA256"))){
+        std::cerr<<"Scene feature causal smoke requires exact ordinary stationary feature binding pin and finite Door headless smoke.\n";return EXIT_FAILURE;
+    }
     const auto* cost_flag=std::getenv("FATE_NATIVE_FRAME_COST_TRACE");
     if(cost_flag && std::string_view(cost_flag)!="1")
     {
@@ -840,6 +848,7 @@ int RunNativeSession(
     auto& primary_pose=primary_state?*primary_state:no_primary_actor;
     auto& motion=primary_pose.motion;
     const auto* additional_clip=additional?additional->binding.character_motion.get():nullptr;
+    const auto additional_features=additional?additional->binding.character_scene_features:nullptr;
     const auto* additional_locomotion=additional?additional->binding.character_locomotion.get():nullptr;
     if(additional_state)additional_state->yaw=additional->yaw_degrees*.017453292519943295F;
     const bool additional_spring_enabled=additional&&!additional->binding.character_spring_roots.empty();
@@ -1065,6 +1074,8 @@ int RunNativeSession(
             !player_ribbon.Bind(*project->character,*sprint_ribbon,physics.PlayerSprintSequence()))) ||
         (sprint_smear && (!project->character || !player_smear.Bind(*project->character,sprint_smear->attachment_node,sprint_smear->offset))) ||
         (clip && (!project->character || !motion.Initialize(*project->character,*clip))) ||
+        (additional_features&&(!additional_state||!additional_state->scene_features.Initialize(additional_features,
+            additional->binding.character,additional->binding.character_scene_feature_sha256))) ||
         (additional_clip&&(!additional->binding.character||!additional_state->motion.Initialize(*additional->binding.character,*additional_clip))) ||
         (additional_locomotion&&(!additional->binding.character||!additional_state->motion.InitializeLocomotion(*additional->binding.character,*additional_locomotion))) ||
         (additional_spring_enabled&&!additional_state->spring.Bind(*additional->binding.character,additional->binding.character_spring_roots,
@@ -1513,6 +1524,30 @@ int RunNativeSession(
                         }
                     }
                     else publish_additional(compute());
+                }
+                else if(additional_features)
+                {
+                    if(!physics_ok)return;
+                    auto& features=additional_state->scene_features;
+                    if(!features.Publish(delta,[&](auto pose){
+                        if(!renderer->SetAdditionalActorPose(additional->id,pose))return false;
+                        const auto actual=renderer->SnapshotAdditionalActorPublishedPose(additional->id);
+                        return actual&&std::ranges::equal(*actual,pose);
+                    })){physics_ok=false;return;}
+                    if(smoke_test||headless_smoke||preview_probe){
+                        const auto pose=features.PublishedPose();
+                        nlohmann::json clocks=nlohmann::json::array(),skin=nlohmann::json::array();
+                        const auto rows=additional_features->Sources();
+                        for(std::size_t i=0;i<rows.size();++i)clocks.push_back({{"group",rows[i].group},{"seconds",features.PublishedSeconds()[i]},
+                            {"next_seconds",features.NextSeconds()[i]},{"rate",rows[i].rate}});
+                        const auto& asset=*additional->binding.character;
+                        for(const auto& v:asset.vertex_streams.front()){
+                            auto point=SkinPosition(v,asset.skins.front(),pose);
+                            if(!point){physics_ok=false;return;}skin.push_back(*point);
+                        }
+                        std::cout<<"AdditionalSceneFeatureFrame,"<<nlohmann::json{{"actor",additional->id},{"binding_sha256",additional_features->Fingerprint()},
+                            {"publication",features.Publications()},{"delta",delta},{"clocks",clocks},{"pose",std::vector<CharacterMatrix>(pose.begin(),pose.end())},{"skin",skin}}.dump()<<'\n';
+                    }
                 }
                 else if(additional_clip)
                 {
@@ -3641,6 +3676,84 @@ int RunNativeSession(
         // ordering rejection before preview evidence or renderer destruction.
         reject_eye_overlay_submission();
         bgfx::resetView(SceneRenderer::viewport_view+1);
+    }
+    // Explicit smoke-only causal observation at the completed ordinary
+    // frame boundary. Same actual renderer, fixed physical world and primary
+    // pose; only this exact display peer is temporarily returned to its
+    // authored initial sample. Restore actual final pose/camera afterwards.
+    if(feature_probe){
+        const auto prove=[&]()->bool{
+            if(!renderer||!additional||!additional_features||!additional_state||!physics_ok||!door_ok||
+                !eye_overlay_render_ok||!pixels_verified||!smoke_test||smoke_frames!=132||
+                bgfx::getRendererType()!=bgfx::RendererType::Vulkan||renderer->RuntimeSupersampling())return false;
+            const auto final=renderer->SnapshotAdditionalActorPublishedPose(additional->id);
+            const auto primary=renderer->SnapshotCharacterPublishedPose();
+            const auto world_before=world_kernel->Request({{"op","snapshot"}});
+            const auto feet=physics.PlayerFeet();const auto tick=physics.SimulationTick();
+            const auto old_camera=renderer->CurrentCamera();
+            if(!final||!primary||!world_before.value("ok",false)||!std::ranges::equal(*final,additional_state->scene_features.PublishedPose()))return false;
+            const auto fixed=additional->binding.character_position;
+            const float yaw=additional_state->yaw;
+            const CameraPlacement camera{{fixed[0]-6.5F*std::sin(yaw),fixed[1]+.2F,fixed[2]+6.5F*std::cos(yaw)},fixed,true};
+            struct Restore{
+                SceneRenderer& renderer;std::string_view actor;const std::vector<CharacterMatrix>& pose;CameraPlacement camera;
+                bool attempted=false;
+                bool Now(){
+                    attempted=true;renderer.SetCamera(camera);
+                    const auto restored=renderer.SetAdditionalActorPose(actor,pose);
+                    const auto observed=renderer.CurrentCamera();
+                    const auto peer=renderer.SnapshotAdditionalActorPublishedPose(actor);
+                    const auto same_stereo=bool(observed.stereo)==bool(camera.stereo)&&(!camera.stereo||
+                        (observed.stereo->horizontal_shift_tangent==camera.stereo->horizontal_shift_tangent&&
+                         observed.stereo->vertical_fov_degrees==camera.stereo->vertical_fov_degrees&&observed.stereo->observer_eye==camera.stereo->observer_eye));
+                    return restored&&peer&&*peer==pose&&observed.eye==camera.eye&&observed.target==camera.target&&observed.follow==camera.follow&&same_stereo;
+                }
+                ~Restore(){if(!attempted){try{if(!Now())std::cerr<<"Scene feature probe restoration failed after rejection.\n";}
+                    catch(...){std::cerr<<"Scene feature probe restoration threw after rejection.\n";}}}
+            }restore{*renderer,additional->id,*final,old_camera};
+            renderer->SetCamera(camera);
+            using Pixel=fate::editor_environment_frame::RgbaPixel;
+            using Raster=std::vector<Pixel>;
+            SceneViewportTarget target;std::uint32_t completed=0;std::string diagnostic;
+            const auto same_world=[&](){
+                const auto observed=renderer->CurrentCamera();
+                return observed.eye==camera.eye&&observed.target==camera.target&&observed.follow==camera.follow&&!observed.stereo&&
+                    physics.SimulationTick()==tick&&physics.PlayerFeet()==feet&&renderer->SnapshotCharacterPublishedPose()==primary&&
+                    world_kernel->Request({{"op","snapshot"}})==world_before;
+            };
+            const auto take=[&](Raster& pixels){
+                renderer->ResetEyeOverlaySubmissionFailure();
+                return same_world()&&fate::editor_environment_frame::Submit(*renderer,target,640,480,completed,diagnostic)&&
+                    fate::editor_environment_frame::Read(*renderer,target,completed,diagnostic,&pixels)&&same_world();
+            };
+            Raster actual,initial,replay;
+            if(!take(actual))return false;
+            NativeSceneFeatureMotionPlayer base;
+            if(!base.Initialize(additional_features,additional->binding.character,additional_features->Fingerprint())||
+                !base.Publish(0.F,[&](auto pose){
+                    if(!renderer->SetAdditionalActorPose(additional->id,pose))return false;
+                    auto actual=renderer->SnapshotAdditionalActorPublishedPose(additional->id);
+                    return actual&&std::ranges::equal(*actual,pose);
+                })||
+                std::ranges::equal(base.PublishedPose(),*final)||!take(initial))return false;
+            if(!renderer->SetAdditionalActorPose(additional->id,*final)||renderer->SnapshotAdditionalActorPublishedPose(additional->id)!=final||
+                !take(replay)||replay!=actual||actual.size()!=initial.size())return false;
+            std::size_t changed=0,alpha=0;
+            for(std::size_t i=0;i<actual.size();++i){
+                changed+=actual[i][0]!=initial[i][0]||actual[i][1]!=initial[i][1]||actual[i][2]!=initial[i][2];
+                alpha+=actual[i][3]!=initial[i][3];
+            }
+            const auto sha=[](const Raster& pixels){const auto* p=reinterpret_cast<const std::uint8_t*>(pixels.data());return picosha2::hash256_hex_string(p,p+pixels.size()*sizeof(Pixel));};
+            const bool causal=changed>=16&&alpha==0&&same_world();
+            const bool restored=restore.Now()&&physics.SimulationTick()==tick&&physics.PlayerFeet()==feet&&
+                renderer->SnapshotCharacterPublishedPose()==primary&&world_kernel->Request({{"op","snapshot"}})==world_before;
+            if(!restored)std::cerr<<"Scene feature probe did not restore actual camera/peer and frozen world.\n";
+            if(!causal||!restored)return false;
+            std::cout<<"AdditionalSceneFeatureRaster,"<<additional_features->Fingerprint()<<','<<changed<<','<<alpha<<','<<sha(actual)<<','<<sha(initial)<<','<<sha(replay)<<'\n';
+            return true;
+        };
+        bool ok=false;try{ok=prove();}catch(const std::exception& e){std::cerr<<"Scene feature causal witness: "<<e.what()<<'\n';}
+        if(!ok){std::cerr<<"Scene feature same-world actual visible/replay gate failed.\n";physics_ok=false;}
     }
     bool preview_pixels_ok = !preview_probe;
     bool complete_preview=preview_frames==preview_frame_count;

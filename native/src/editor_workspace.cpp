@@ -1,3 +1,4 @@
+#include "native_scene_feature_motion.h"
 #include "native_impact_frame.h"
 #include "actor_hitstop.h"
 #include "native_character_spring_pose.h"
@@ -142,6 +143,16 @@ bool PrepareScene(const NativeProject& project, SceneRenderer& scene, std::vecto
         const auto& actor=entry.binding;
         if(!actor.character||!scene.SetAdditionalActor(entry.id,*actor.character,actor.character_position,
             entry.yaw_degrees*.017453292519943295F))return false;
+        if(actor.character_scene_features){
+            NativeSceneFeatureMotionPlayer features;
+            if(!features.Initialize(actor.character_scene_features,actor.character,actor.character_scene_feature_sha256)||
+                !features.Publish(0.F,[&](auto pose){
+                    if(!scene.SetAdditionalActorPose(entry.id,pose))return false;
+                    const auto witness=scene.SnapshotAdditionalActorPublishedPose(entry.id);
+                    return witness&&std::ranges::equal(*witness,pose);
+                }))return false;
+            continue;
+        }
         const auto* initial=actor.character_motion.get();
         if(actor.character_route_goal)
         {

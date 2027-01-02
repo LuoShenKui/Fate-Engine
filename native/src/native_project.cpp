@@ -20,6 +20,7 @@
 #include "native_motion_json.h"
 #include "native_eye_overlay_profile.h"
 #include "native_generic_feature_tracks.h"
+#include "native_scene_feature_motion.h"
 #include <map>
 #ifdef __linux__
 #include <sys/stat.h>
@@ -2604,6 +2605,13 @@ static void VerifyNativeRoutedActorSupport(const NativeActorBinding& b,bool rout
     }
 }
 
+struct NativeSceneFeatureBindingFactory
+{
+    static std::shared_ptr<const NativeSceneFeatureBinding> Make(std::shared_ptr<const SkinnedCharacter> asset,
+        NativeGenericRigSemantics semantics,std::vector<NativeSceneFeatureBinding::Track> tracks,
+        std::map<std::string,std::string> pins,std::string identity)
+    {return std::shared_ptr<const NativeSceneFeatureBinding>(new NativeSceneFeatureBinding(std::move(asset),std::move(semantics),std::move(tracks),std::move(pins),std::move(identity)));}
+};
 namespace {
 std::shared_ptr<const NativeSceneFeatureBinding> ValidateSceneFeatureBinding(const json& placement,
     const path& project,NativeActorBinding& actor,NativeProjectFileAccess* gate,std::string& error)
@@ -2665,9 +2673,9 @@ std::shared_ptr<const NativeSceneFeatureBinding> ValidateSceneFeatureBinding(con
         tracks.push_back({id,hash,static_cast<float>(rate),static_cast<float>(initial),std::move(clip)});
     }
     std::ranges::sort(tracks,{},&NativeSceneFeatureBinding::Track::group);
-    const auto fingerprint=FeatureHash(json{{"placement",placement},{"dependencies",files.pins}}.dump());
-    return std::make_shared<const NativeSceneFeatureBinding>(NativeSceneFeatureBinding{
-        actor.character,std::move(*semantic),std::move(tracks),std::move(files.pins),fingerprint});
+    auto source=placement;source.erase("position_meters");
+    const auto fingerprint=FeatureHash(json{{"binding",source},{"dependencies",files.pins}}.dump());
+    return NativeSceneFeatureBindingFactory::Make(actor.character,std::move(*semantic),std::move(tracks),std::move(files.pins),fingerprint);
 }
 std::size_t SceneFeatureMemberCount(const json& j)
 {
@@ -2686,8 +2694,22 @@ bool fate::asset_inspection_detail::VerifySavedActorBinding(const std::filesyste
     if(inspected_character)inspected_character->reset();
     try
     {
-        const auto placement=nlohmann::json::parse(placement_json);
-        FeatureRequire(!SceneFeatureMemberCount(placement),"Scene feature runtime not ready");
+        std::size_t observed_features=0;
+        const auto placement=nlohmann::json::parse(placement_json,[&](int,json::parse_event_t event,json& value){
+            if(event==json::parse_event_t::key&&value=="scene_feature_motion")++observed_features;
+            return true;
+        });
+        if(observed_features){
+            (void)FeatureStrict(placement_json);
+            FeatureRequire(additional&&support_sole_material.empty()&&observed_features==1&&SceneFeatureMemberCount(placement)==1&&placement.contains("scene_feature_motion"),
+                "Scene feature only supports stationary additional scene actor");
+            SceneFeatureClosure scope(project,&gate);NativeActorBinding binding;
+            auto owner=ValidateSceneFeatureBinding(placement,project,binding,&scope,error);
+            FeatureRequire(owner&&owner->MatchesAsset(binding.character),"Scene feature asset inspection owner mismatch");
+            scope.Complete();
+            if(inspected_character)*inspected_character=binding.character;
+            return true;
+        }
         const bool routed=placement.contains("route_goal_meters");
         if(additional&&placement.value("binding",std::string("scene"))!="scene")
             throw std::runtime_error("Additional actor must be scene-bound, not a second player.");
@@ -2708,7 +2730,24 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
     try
     {
         const auto project_path = std::filesystem::absolute(std::filesystem::u8path(input));
-        const auto project_bytes = proposed_project ? *proposed_project : ReadSource(project_path,gate);
+        // The feature profile must originate in an actual bounded owner-local
+        // Project bootstrap. Preserve legacy explicit descriptor loading for
+        // non-feature V1 files which cannot use this Linux custody profile;
+        // a feature key in that fallback is refused before any dependencies.
+        bool bounded_feature_bootstrap=false;
+        std::string project_bytes;
+        if(proposed_project)project_bytes=*proposed_project;
+        else{
+            bool eligible=false;
+            try{FeatureLocalDirectory(project_path.parent_path());(void)FeatureLocalFile(project_path,1024U*1024U);eligible=true;}
+            catch(const std::exception&){}
+            if(eligible){
+                if(gate)gate->BeforeRead(project_path);
+                project_bytes=ReadOwnerLocalSceneFeatureBytes(project_path,1024U*1024U);
+                if(gate)gate->AfterRead(project_path,project_bytes);
+                bounded_feature_bootstrap=true;
+            }else project_bytes=ReadSource(project_path,gate);
+        }
         // Preserve legacy parsing/error behavior without a second full DOM.
         // The callback also sees keys shadowed by duplicate JSON members.
         std::size_t seen_features=0;
@@ -2718,13 +2757,21 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                 return true;
             });}catch(const json::exception& ex){throw std::runtime_error(project_path.string()+": "+ex.what());}
         }();
+        std::unique_ptr<SceneFeatureClosure> product_feature_scope;
         if(seen_features||feature_audit){
             FeatureRequire(project_bytes.size()<=1024U*1024U,"Scene feature Project byte budget");
             (void)FeatureStrict(project_bytes);
             FeatureRequire(seen_features==1&&SceneFeatureMemberCount(project)==1&&!audit_v2&&project.at("version").is_number_integer()&&project.at("version")==1,"Scene feature requires exactly one ordinary V1 additional actor");
             FeatureRequire(project.contains("additional_actors")&&project.at("additional_actors").is_array()&&project.at("additional_actors").size()==1&&
                 project.at("additional_actors").at(0).at("character").contains("scene_feature_motion"),"Scene feature is only supported on one additional scene actor");
-            FeatureRequire(feature_audit!=nullptr,"Scene feature runtime not ready");
+            if(!feature_audit){
+                FeatureRequire(proposed_project||bounded_feature_bootstrap,"Scene feature requires bounded owner-local Project bootstrap");
+                FeatureLocalDirectory(project_path.parent_path());
+                (void)FeatureLocalFile(project_path,1024U*1024U);
+                if(!proposed_project)FeatureRequire(ReadOwnerLocalSceneFeatureBytes(project_path,1024U*1024U)==project_bytes,"Scene feature Project changed during loading");
+                product_feature_scope=std::make_unique<SceneFeatureClosure>(project_path,gate);
+                gate=product_feature_scope.get();
+            }
         }
         std::shared_ptr<const NativeSceneFeatureBinding> validated_feature;
         std::string feature_actor;
@@ -3162,9 +3209,16 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
                 }
                 const auto& placement=entry.at("character");
                 if(placement.contains("scene_feature_motion")){
-                    FeatureRequire(feature_audit&&!entry.contains("support_sole_material"),"Scene feature runtime not ready or physical support conflict");
+                    FeatureRequire((feature_audit||product_feature_scope)&&!entry.contains("support_sole_material"),"Scene feature physical support conflict");
                     validated_feature=ValidateSceneFeatureBinding(placement,project_path,actor.binding,gate,error);
                     feature_actor=actor.id;
+                    if(product_feature_scope){
+                        NativeSceneFeatureMotionPlayer prepared;
+                        FeatureRequire(prepared.Initialize(validated_feature,actor.binding.character,validated_feature->Fingerprint())&&
+                            prepared.Publish(0.F,[](auto){return true;}),"Scene feature initial authored pose refused");
+                        actor.binding.character_scene_features=validated_feature;
+                        actor.binding.character_scene_feature_sha256=validated_feature->Fingerprint();
+                    }
                     result.additional_actors.push_back(std::move(actor));
                     continue;
                 }
@@ -3257,13 +3311,18 @@ static std::optional<NativeProject> LoadNativeProjectImpl(const char* input,std:
             NativeSceneFeatureAudit audit;
             audit.actor_id=feature_actor;
             audit.project_sha256=FeatureHash(project_bytes);
-            audit.binding_sha256=validated_feature->binding_sha256;
-            audit.dependency_sha256=validated_feature->pins;
-            for(const auto& t:validated_feature->tracks)
-                audit.features.push_back({t.group,t.motion_sha256,t.rate,t.initial_seconds,t.clip.duration_seconds});
+            audit.binding_sha256=validated_feature->Fingerprint();
+            audit.dependency_sha256=validated_feature->Dependencies();
+            for(const auto& t:validated_feature->Sources())
+                audit.features.push_back({t.group,t.motion_sha256,t.rate,t.initial_seconds,t.duration_seconds});
             *feature_audit=std::move(audit);
             error.clear();
             return std::nullopt; // Never return a partially playable NativeProject.
+        }
+        if(product_feature_scope){
+            FeatureRequire(validated_feature!=nullptr,"Missing complete scene feature binding");
+            product_feature_scope->Complete();
+            if(!proposed_project)FeatureRequire(ReadOwnerLocalSceneFeatureBytes(project_path,1024U*1024U)==project_bytes,"Scene feature Project changed during loading");
         }
         if (source != nullptr)
         {

@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -89,22 +90,43 @@ def _feature_portable(value):
         not any(c in value for c in '\\:"<>|?*') and not any(ord(c)<32 or ord(c)==127 for c in value) and
         all(x not in ("",".","..") for x in value.split("/")))
 
+def _feature_local_bytes(path, root, cap):
+    """Trusted quiescent same-owner source; no adversarial rename sandbox."""
+    if os.name!="posix" or not hasattr(os,"O_NOFOLLOW") or not hasattr(os,"geteuid"):
+        raise ValueError("Scene feature source requires owner-local nofollow custody")
+    if not path.is_absolute() or not path.is_relative_to(root):
+        raise ValueError("Scene feature dependency outside Project-local closure")
+    for directory in (root,*[p for p in path.parents if p!=root and p.is_relative_to(root)]):
+        d=directory.lstat()
+        if not stat.S_ISDIR(d.st_mode) or d.st_uid!=os.geteuid() or d.st_mode&(stat.S_IWGRP|stat.S_IWOTH):
+            raise ValueError("Scene feature owner-local directory required")
+    if path.resolve(strict=True)!=path:
+        raise ValueError("Scene feature canonical file required")
+    def stamp(st):
+        return (st.st_dev,st.st_ino,st.st_mode,st.st_uid,st.st_nlink,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+    before=path.lstat()
+    if not stat.S_ISREG(before.st_mode) or before.st_uid!=os.geteuid() or before.st_nlink!=1 or before.st_mode&(stat.S_IWGRP|stat.S_IWOTH) or not 0<before.st_size<=cap:
+        raise ValueError("Scene feature owner-local regular file/byte budget")
+    with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC),"rb") as stream:
+        if stamp(os.fstat(stream.fileno()))!=stamp(before):raise ValueError("Scene feature source changed before read")
+        raw=stream.read(cap+1)
+        if len(raw)!=before.st_size or stamp(os.fstat(stream.fileno()))!=stamp(before) or stamp(path.lstat())!=stamp(before):
+            raise ValueError("Scene feature source changed during read")
+    return raw
+
 def collect_scene_feature_dependencies(project,expected_sha):
     """Value-only feature binding closure discovery. Not native/renderer validation
-    or staging authority; normal Closure.collect still refuses the field.
+    or staging authority; normal staging additionally requires the same
+    complete ordinary dependency collection and relocated native verifier.
     Trusted quiescent local source only, no copy/publish."""
     project=Path(project)
     if not project.is_absolute() or project.resolve(strict=True)!=project or not project.is_file() or not _feature_digest(expected_sha):
         raise ValueError("Scene feature requires canonical Project and explicit digest")
     pins={}
     def pinned(path,sha,cap):
-        if not _feature_digest(sha) or path.resolve(strict=True)!=path or not path.is_file() or not path.is_relative_to(project.parent):
-            raise ValueError("Scene feature requires canonical Project-local pinned file")
-        size=path.stat().st_size
-        if not 0<size<=cap:raise ValueError("Scene feature file budget")
-        with path.open("rb") as stream:raw=stream.read(cap+1)
-        if len(raw)!=size or path.stat().st_size!=size or hashlib.sha256(raw).hexdigest()!=sha:
-            raise ValueError("Scene feature file checksum mismatch")
+        if not _feature_digest(sha):raise ValueError("Scene feature requires exact digest")
+        raw=_feature_local_bytes(path,project.parent,cap)
+        if hashlib.sha256(raw).hexdigest()!=sha:raise ValueError("Scene feature file checksum mismatch")
         return raw
     def take(parent,link,cap):
         _feature_keys(link,("path","sha256"))
@@ -170,6 +192,9 @@ class Closure:
         self.root = root.resolve(strict=True)
         self.inputs = {}
         self.project_recipe = None
+        self.feature_project_root = None
+        self.feature_sizes = {}
+        self.feature_total = 0
 
     def add(self, file):
         # Preserve the same lexical path behavior as NativeProject's Resolve.
@@ -178,10 +203,19 @@ class Closure:
             relative = logical.relative_to(self.root)
         except ValueError:
             raise ValueError(f"Project dependency is outside the staging root: {file}") from None
-        if logical.resolve(strict=True) != logical or not logical.is_file():
-            raise ValueError(f"Expected ordinary, non-symlink Project file: {relative}")
-        if relative not in self.inputs:
-            self.inputs[relative] = digest(logical)
+        if self.feature_project_root is not None:
+            raw=_feature_local_bytes(logical,self.feature_project_root,128*1024*1024)
+            h=hashlib.sha256(raw).hexdigest()
+            if relative in self.inputs and self.inputs[relative]!=h:raise ValueError("Scene feature source changed")
+            if relative not in self.feature_sizes:
+                if len(self.feature_sizes)>=513 or len(raw)>512*1024*1024-self.feature_total:raise ValueError("Scene feature closure budget")
+                self.feature_sizes[relative]=len(raw);self.feature_total+=len(raw)
+            self.inputs[relative]=h
+        else:
+            if logical.resolve(strict=True) != logical or not logical.is_file():
+                raise ValueError(f"Expected ordinary, non-symlink Project file: {relative}")
+            if relative not in self.inputs:
+                self.inputs[relative] = digest(logical)
         return logical
 
     def ref(self, parent, relative):
@@ -191,7 +225,7 @@ class Closure:
 
     def read(self, file):
         logical = self.add(file)
-        raw = logical.read_bytes()
+        raw = (_feature_local_bytes(logical,self.feature_project_root,128*1024*1024) if self.feature_project_root is not None else logical.read_bytes())
         if hashlib.sha256(raw).hexdigest() != self.inputs[logical.relative_to(self.root)]:
             raise ValueError(f"Input changed while reading: {logical.name}")
         return json.loads(raw.decode("utf-8"))
@@ -209,6 +243,7 @@ class Closure:
             if not isinstance(name, str) or not name or ":" in name or "\\" in name or any(x in ("", ".", "..") for x in name.split("/")):
                 raise ValueError("Door audio requires a portable Project-local relative path")
             file = Path(os.path.abspath(parent.parent / name))
+            if self.feature_project_root is not None:self.add(file)
             if not file.is_relative_to(project.parent) or not file.is_relative_to(self.root) or file.resolve(strict=True) != file or not file.is_file():
                 raise ValueError("Door audio dependency must be a regular Project-local file without symlinks")
             size = file.stat().st_size
@@ -275,20 +310,38 @@ class Closure:
         self.checked(path,binding["path"],binding["sha256"])
 
     def collect(self, source):
-        project = self.add(source)
-        data = self.read(project)
-        # Inspect duplicate keys too; normal publication must never silently
-        # omit a newly declared feature while its runtime path is unavailable.
-        raw=project.read_bytes()
-        if hashlib.sha256(raw).hexdigest()!=self.inputs[project.relative_to(self.root)]:
-            raise ValueError("Project changed during collection")
-        if _scene_feature_count(json.loads(raw,object_pairs_hook=_Pairs)):
-            raise ValueError("Scene feature runtime not ready")
+        # For the new opt-in profile, read and hash the explicit Project
+        # through owner-local nofollow custody before any profile/dependency
+        # reads. Non-feature legacy descriptors may retain their original
+        # trusted bootstrap path, but it cannot admit a feature source.
+        logical=Path(os.path.abspath(source))
+        try:relative=logical.relative_to(self.root)
+        except ValueError:raise ValueError("Project dependency outside staging root") from None
+        try:bootstrap=_feature_local_bytes(logical,logical.parent,1024*1024)
+        except (OSError,ValueError):bootstrap=None
+        if bootstrap is None:
+            project=self.add(source);data=self.read(project);raw=project.read_bytes()
+            if hashlib.sha256(raw).hexdigest()!=self.inputs[project.relative_to(self.root)]:raise ValueError("Project changed during collection")
+        else:
+            project=logical;raw=bootstrap;data=json.loads(raw.decode("utf-8"))
+            self.inputs[relative]=hashlib.sha256(raw).hexdigest()
+        # Inspect duplicate keys too; never silently omit feature sources.
+        feature_count=_scene_feature_count(json.loads(raw,object_pairs_hook=_Pairs))
+        if feature_count:
+            if bootstrap is None:raise ValueError("Scene feature requires bounded owner-local Project bootstrap")
+            if feature_count!=1:raise ValueError("Scene feature requires exactly one ordinary additional actor")
+            self.feature_project_root=project.parent
+            if _feature_local_bytes(project,project.parent,1024*1024)!=raw:raise ValueError("Scene feature Project changed")
+            self.add(project)
+            exact=collect_scene_feature_dependencies(project,self.inputs[project.relative_to(self.root)])
+            for name,h in exact.items():
+                q=self.add(project.parent/name)
+                if self.inputs[q.relative_to(self.root)]!=h:raise ValueError("Scene feature exact closure changed")
         if data.get("version") == 2:
             raise ValueError("Project v2 is review-only; native staging/export does not admit it")
         self.project_recipe = self.ref(project,data["recipe"]).relative_to(self.root)
         recipe_file = self.root / self.project_recipe
-        recipe_raw = recipe_file.read_bytes()
+        recipe_raw = (_feature_local_bytes(recipe_file,self.feature_project_root,128*1024*1024) if self.feature_project_root is not None else recipe_file.read_bytes())
         if hashlib.sha256(recipe_raw).hexdigest() != self.inputs[self.project_recipe]:
             raise ValueError("Recipe changed during collection")
         recipe = _audio_recipe(recipe_raw)
@@ -362,6 +415,13 @@ class Closure:
                 if isinstance(yaw,bool) or not isinstance(yaw,(int,float)) or not math.isfinite(yaw) or not -180<=yaw<=180:
                     raise ValueError("Additional actor yaw outside [-180,180]")
                 actor=entry["character"]
+                if "scene_feature_motion" in actor:
+                    # The exact feature source subset was already collected
+                    # above. Still apply ordinary asset/license/material checks.
+                    _feature_keys(actor,("asset_manifest","asset_manifest_sha256","binding","position_meters","material_profile","scene_feature_motion"))
+                    if "support_sole_material" in entry or actor["binding"]!="scene":raise ValueError("Scene feature physical support conflict")
+                    actors.append(actor)
+                    continue
                 if (set(actor)-{"asset_manifest","position_meters","binding","material_profile","identity_profile","motion","route_goal_meters","locomotion",
                                    "presentation_pose_hz","secondary_spring_roots","secondary_spring_root_motion_scale",
                                    "secondary_spring_bend_preference_degrees","facial_presentation","original_iris_palette","original_hair_palette","original_skin_palette"}
@@ -411,12 +471,18 @@ class Closure:
                         self.checked(profile,field["png"],field["sha256"])
                     if ink := slot.get("internal_ink_distance"):
                         self.checked(profile,ink["png"],ink["sha256"])
+        if self.feature_project_root is not None:
+            for relative,h in self.inputs.items():
+                if hashlib.sha256(_feature_local_bytes(self.root/relative,self.feature_project_root,128*1024*1024)).hexdigest()!=h:
+                    raise ValueError("Scene feature complete closure changed")
         return project.relative_to(self.root)
 
 
 def stage(root, project, runtime, kernel, output, *, verify, expected_project=None, expected_recipe=None, owner_internal_original=False):
     deps = Closure(root,owner_internal_original=owner_internal_original)
     entry = deps.collect(project)
+    if deps.feature_project_root is not None and not verify:
+        raise ValueError("Scene feature staging requires actual relocated native verification")
     if expected_project is not None and deps.inputs[entry] != expected_project:
         raise ValueError("Project changed on disk. Reload it before exporting.")
     if expected_recipe is not None and deps.inputs[deps.project_recipe] != expected_recipe:
@@ -434,7 +500,11 @@ def stage(root, project, runtime, kernel, output, *, verify, expected_project=No
             target = Path("project")/relative
             dest = tmp/target
             dest.parent.mkdir(parents=True,exist_ok=True)
-            shutil.copyfile(deps.root/relative,dest)
+            if deps.feature_project_root is not None:
+                raw=_feature_local_bytes(deps.root/relative,deps.feature_project_root,128*1024*1024)
+                if hashlib.sha256(raw).hexdigest()!=expected:raise ValueError("Scene feature source changed during staging")
+                with dest.open("xb") as output_file:output_file.write(raw)
+            else:shutil.copyfile(deps.root/relative,dest)
             if digest(dest) != expected:
                 raise ValueError(f"Input changed while staging: {relative}")
             metadata["files"].append({"path": target.as_posix(),"sha256": expected})
@@ -451,6 +521,10 @@ def stage(root, project, runtime, kernel, output, *, verify, expected_project=No
                                     cwd=tmp,check=False,timeout=30)
             if launch.returncode:
                 raise ValueError("Relocated native runtime rejected the staged Project")
+        if deps.feature_project_root is not None:
+            for relative,h in deps.inputs.items():
+                if hashlib.sha256(_feature_local_bytes(deps.root/relative,deps.feature_project_root,128*1024*1024)).hexdigest()!=h:
+                    raise ValueError("Scene feature source closure changed before publication")
         output.mkdir(exist_ok=False)
         # The new output directory is reserved exclusively above. Publish
         # project first, then binaries, then the integrity receipt as the

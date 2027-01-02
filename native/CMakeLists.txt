@@ -419,6 +419,7 @@ add_library(fate_native_project STATIC
     src/anime_ramp.cpp
     src/native_owned_fidelity_grade.cpp
     src/native_project.cpp
+    src/native_scene_feature_motion.cpp
     src/native_glb_motion.cpp
     src/native_skinned_character.cpp
     src/native_character_identity.cpp
@@ -1356,6 +1357,11 @@ if(FATE_NATIVE_SHADER_PROFILE)
                         "$<TARGET_FILE:fate_native_composed_editor_game_test>" "$<TARGET_FILE:fate_native_room>"
                         "$<TARGET_FILE:fate_native_player>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
                 set_tests_properties(fate_native_vulkan_composed_editor_operator PROPERTIES TIMEOUT 1100 LABELS graphics RUN_SERIAL TRUE)
+                add_test(NAME fate_native_vulkan_scene_feature_product
+                    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_feature_product_fixture.py"
+                        "$<TARGET_FILE:fate_native_composed_editor_game_test>" "$<TARGET_FILE:fate_native_room>"
+                        "$<TARGET_FILE:fate_native_player>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+                set_tests_properties(fate_native_vulkan_scene_feature_product PROPERTIES TIMEOUT 1100 LABELS graphics RUN_SERIAL TRUE)
                 add_test(NAME fate_native_vulkan_composed_editor_active_stop
                     COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_composed_editor_operator_fixture.py"
                         "$<TARGET_FILE:fate_native_composed_editor_game_test>" "$<TARGET_FILE:fate_native_room>"

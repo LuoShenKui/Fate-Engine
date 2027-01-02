@@ -304,9 +304,11 @@ int Run(int argc, char** argv, Receipt* receipt)
         std::cout << "Fate Recipe " << project->recipe_id << " loaded asset " << project->asset_id
                   << " and " << project->bricks.size() << " verified Brick instance(s).\n";
         if (mode == "--check-project")
-            for(const auto& actor:project->additional_actors)
+            for(const auto& actor:project->additional_actors){
                 std::cout<<"Additional actor "<<actor.id<<" motion "<<actor.binding.character_motion_sha256
                     <<" clip "<<bool(actor.binding.character_motion)<<'\n';
+                if(actor.binding.character_scene_features)std::cout<<"Additional scene feature binding "<<actor.id<<' '<<actor.binding.character_scene_feature_sha256<<'\n';
+            }
         if (mode == "--check-project" && project->character)
         {
             std::size_t count=0;

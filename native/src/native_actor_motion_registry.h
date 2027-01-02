@@ -3,6 +3,7 @@
 #include "character_secondary_clock.h"
 #include "native_character_spring_pose.h"
 #include "native_project.h"
+#include "native_scene_feature_motion.h"
 
 #include <algorithm>
 #include <functional>
@@ -20,6 +21,7 @@ struct NativeActorMotionState
     explicit NativeActorMotionState(int pose_hz) : exposure(pose_hz) {}
 
     NativeCharacterMotion motion;
+    NativeSceneFeatureMotionPlayer scene_features;
     CharacterPoseExposure exposure;
     CharacterSecondaryClock spring_clock;
     NativeCharacterSpringPose spring;
@@ -92,9 +94,17 @@ private:
                 (!project->character&&!project->additional_actors.empty())||
                 (multi&&(project->character_route_goal||
                     (project->character&&!CharacterPoseExposure::Accepts(project->character_pose_hz)))))return false;
+            if(project->character_scene_features||!project->character_scene_feature_sha256.empty())return false;
             if(project->character)next.try_emplace(std::string(PrimaryId),project->character_pose_hz);
             for(const auto& actor:project->additional_actors)
             {
+                if(actor.binding.character_scene_features){
+                    const auto& a=actor.binding;
+                    if(multi||a.character_binds_player||a.character_route_goal||a.character_locomotion||a.character_motion||
+                        a.character_walk_support||a.character_facial_presentation||!a.character_spring_roots.empty()||
+                        !actor.support_sole_material.empty()||!a.character_scene_features->MatchesAsset(a.character)||
+                        a.character_scene_features->Fingerprint()!=a.character_scene_feature_sha256)return false;
+                }else if(!actor.binding.character_scene_feature_sha256.empty())return false;
                 if(!actor.binding.character||actor.id.empty()||actor.id.size()>64||actor.id==PrimaryId||
                     (multi&&(actor.binding.character_binds_player||
                         !CharacterPoseExposure::Accepts(actor.binding.character_pose_hz)))||

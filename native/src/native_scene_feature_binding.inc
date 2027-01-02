@@ -1,5 +1,5 @@
-// Private ordinary V1 scene display source validation. No Player, Editor,
-// bundle or physics capability is minted by this source-only intermediate.
+// Private ordinary V1 scene display source scope. Independent audit pins
+// remain distinct from normal discovery; no physical actor authority.
 namespace {
 void FeatureRequire(bool ok,std::string_view why){if(!ok)throw std::runtime_error(std::string(why));}
 bool FeatureDigest(std::string_view x)
@@ -43,9 +43,9 @@ void FeatureLink(const json& j)
 void FeatureLocalDirectory(const path& directory)
 {
 #ifdef __linux__
-    struct stat info{};
+    struct stat info{};std::error_code ec;
     FeatureRequire(directory.is_absolute()&&directory.lexically_normal()==directory&&
-        std::filesystem::canonical(directory)==directory&&::lstat(directory.c_str(),&info)==0&&S_ISDIR(info.st_mode)&&
+        std::filesystem::canonical(directory,ec)==directory&&!ec&&::lstat(directory.c_str(),&info)==0&&S_ISDIR(info.st_mode)&&
         info.st_uid==::geteuid()&&!(info.st_mode&(S_IWGRP|S_IWOTH)),"Scene feature requires owner-local canonical directory");
 #else
     (void)directory;
@@ -55,9 +55,9 @@ void FeatureLocalDirectory(const path& directory)
 std::size_t FeatureLocalFile(const path& file,std::size_t cap)
 {
 #ifdef __linux__
-    struct stat info{};
+    struct stat info{};std::error_code ec;
     FeatureRequire(file.is_absolute()&&file.lexically_normal()==file&&
-        std::filesystem::canonical(file)==file&&::lstat(file.c_str(),&info)==0&&S_ISREG(info.st_mode)&&
+        std::filesystem::canonical(file,ec)==file&&!ec&&::lstat(file.c_str(),&info)==0&&S_ISREG(info.st_mode)&&
         info.st_uid==::geteuid()&&info.st_nlink==1&&!(info.st_mode&(S_IWGRP|S_IWOTH)),
         "Scene feature dependency must be exclusive owner-local canonical regular file");
     FeatureRequire(info.st_size>0&&static_cast<std::uintmax_t>(info.st_size)<=cap,"Scene feature dependency byte budget");
@@ -72,44 +72,54 @@ struct SceneFeatureClosure final:NativeProjectFileAccess
     static constexpr std::size_t FileLimit=128U*1024U*1024U,TotalLimit=512U*1024U*1024U;
     const path root,project;
     const std::map<std::string,std::string> expected;
+    const bool discover;
+    NativeProjectFileAccess* const observer;
     std::map<std::string,std::string> seen;
     std::map<std::string,std::size_t> sizes;
     std::size_t total=0;
     SceneFeatureClosure(const path& file,const std::map<std::string,std::string>& pins):
-        root(file.parent_path()),project(file),expected(pins)
+        root(file.parent_path()),project(file),expected(pins),discover(false),observer(nullptr)
     {
         FeatureLocalDirectory(root);
         FeatureRequire(!expected.empty()&&expected.size()<=512,"Scene feature complete Project closure inventory budget");
         for(const auto& [name,digest]:expected)FeatureRequire(FeaturePortable(name)&&FeatureDigest(digest)&&
             root/std::filesystem::u8path(name)!=project,"Scene feature invalid complete Project closure member");
     }
+    SceneFeatureClosure(const path& file,NativeProjectFileAccess* outer):
+        root(file.parent_path()),project(file),expected{},discover(true),observer(outer)
+    {FeatureLocalDirectory(root);}
     std::string Name(const path& file)const
     {
         const auto relative=file.lexically_relative(root).generic_string();
         // Validate lexical scope and independent pin BEFORE any filesystem
         // query on a dependency. Even an existing absolute/escape path is refused.
-        FeatureRequire(file.is_absolute()&&file.lexically_normal()==file&&FeaturePortable(relative)&&expected.contains(relative),
+        FeatureRequire(file.is_absolute()&&file.lexically_normal()==file&&FeaturePortable(relative)&&file!=project&&(discover||expected.contains(relative)),
             "Scene feature dependency outside pinned Project-local closure: "+relative);
         return relative;
     }
     void BeforeRead(const path& file)override
     {
         const auto name=Name(file);
+        if(observer)observer->BeforeRead(file);
         for(auto parent=file.parent_path();parent!=root;parent=parent.parent_path())FeatureLocalDirectory(parent);
         FeatureLocalDirectory(root);
         const auto size=FeatureLocalFile(file,FileLimit);
         const auto old=sizes.find(name);
         if(old==sizes.end()){
-            FeatureRequire(size<=TotalLimit-total,"Scene feature complete Project closure byte budget");
+            FeatureRequire(sizes.size()<512&&size<=TotalLimit-total,"Scene feature complete Project closure byte budget");
             sizes.emplace(name,size);total+=size;
         }else FeatureRequire(old->second==size,"Scene feature dependency size changed");
     }
     void AfterRead(const path& file,std::string_view bytes)override
     {
         const auto name=Name(file);
+        const auto digest=FeatureHash(bytes);
         FeatureRequire(sizes.contains(name)&&sizes.at(name)==bytes.size()&&FeatureLocalFile(file,FileLimit)==bytes.size()&&
-            FeatureHash(bytes)==expected.at(name),"Scene feature dependency digest or size mismatch");
-        if(seen.emplace(name,expected.at(name)).second){
+            (discover||digest==expected.at(name)),"Scene feature dependency digest or size mismatch");
+        if(observer)observer->AfterRead(file,bytes);
+        const auto [it,inserted]=seen.emplace(name,digest);
+        FeatureRequire(it->second==digest,"Scene feature dependency changed during load");
+        if(inserted){
             auto text=bytes;if(text.starts_with("\xef\xbb\xbf"))text.remove_prefix(3);
             const auto p=text.find_first_not_of(" \t\r\n");
             if(p!=text.npos&&(text[p]=='{'||text[p]=='['))(void)FeatureStrict(text);
@@ -117,8 +127,8 @@ struct SceneFeatureClosure final:NativeProjectFileAccess
     }
     void Complete()
     {
-        FeatureRequire(seen==expected,"Scene feature unconsumed Project closure dependency");
-        for(const auto& [name,digest]:expected)
+        FeatureRequire(seen.size()==sizes.size()&&(discover||seen==expected),"Scene feature unconsumed Project closure dependency");
+        for(const auto& [name,digest]:seen)
             (void)ReadVerified(root/std::filesystem::u8path(name),digest,FileLimit,"Scene feature whole Project final pin",this);
     }
 };
@@ -137,15 +147,5 @@ struct SceneFeatureFiles
         FeatureRequire(pins.emplace(name,digest).second,"Scene feature dependency alias refused");
         return {file,ReadVerified(file,link.at("sha256"),cap,"Scene feature",gate)};
     }
-};
-// Kept internal until the actual additional-actor session owns this binding.
-struct NativeSceneFeatureBinding final
-{
-    struct Track {std::string group,motion_sha256;float rate{},initial_seconds{};CharacterMotionClip clip;};
-    const std::shared_ptr<const SkinnedCharacter> asset;
-    const NativeGenericRigSemantics semantics;
-    const std::vector<Track> tracks;
-    const std::map<std::string,std::string> pins;
-    const std::string binding_sha256;
 };
 }

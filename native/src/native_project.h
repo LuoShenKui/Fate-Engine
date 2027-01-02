@@ -106,6 +106,8 @@ struct NativePracticeHitstop
     bool operator==(const NativePracticeHitstop&) const = default;
 };
 
+class NativeSceneFeatureBinding;
+
 struct NativeActorBinding
 {
     std::shared_ptr<const SkinnedCharacter> character;
@@ -142,6 +144,8 @@ struct NativeActorBinding
     std::string character_material_sha256;
     std::string character_identity_sha256; // signed per-actor neutral geometry identity (optional)
     std::string character_motion_sha256;
+    std::shared_ptr<const NativeSceneFeatureBinding> character_scene_features;
+    std::string character_scene_feature_sha256;
 };
 
 struct NativeActorInstance

@@ -4,6 +4,7 @@
 #include "editor_play.h"
 #include "native_session.h"
 #include "native_character_motion.h"
+#include "native_scene_feature_motion.h"
 #include "native_glb_motion.h"
 #include "native_motion_json.h"
 #include "native_npr_pass_schedule.h"
@@ -333,8 +334,11 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
     Need(pins.contains(project)&&pins.contains(recipe),"Exact generated Project and Recipe required.");
     const auto original_project=BoundedRead(project,8*1024*1024),original_recipe=BoundedRead(recipe,8*1024*1024);
     const auto j=nlohmann::json::parse(original_project);
+    const bool feature_scene=j.contains("additional_actors")&&j.at("additional_actors").is_array()&&j.at("additional_actors").size()==1&&
+        j.at("additional_actors").at(0).at("character").contains("scene_feature_motion");
+    Need(!feature_scene||(!environment_revision&&!static_prop_group&&!static_prop_layout&&!paired_mood),"Separate scene feature operator fixture.");
     Need(j.at("recipe")=="navigation.recipe.json"&&
-        j.at("asset_manifest")=="navigation.asset.json"&&j.at("anime_ramp_profile")== ((environment_revision||static_prop_group||static_prop_layout||paired_mood)?"ramp.json":"../../style/profiles/anime/programmable-cel-v1.json"),
+        j.at("asset_manifest")=="navigation.asset.json"&&j.at("anime_ramp_profile")== ((environment_revision||static_prop_group||static_prop_layout||paired_mood||feature_scene)?"ramp.json":"../../style/profiles/anime/programmable-cel-v1.json"),
          "Generated Project descriptor must name exact fixture Recipe and environment.");
     if(paired_mood){
         const auto& fidelity=j.at("fidelity");
@@ -369,6 +373,12 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
     Need(bool(edit)&&!edit->IsDirty()&&edit->Project().character&&edit->Project().additional_actors.size()==1&&edit->Project().static_instances.size()==(static_prop_group?2:1),
         "Actual API-seeded public composition source.");
     const auto primary=edit->Project().character_runtime_sha256,peer=edit->Project().additional_actors.front().binding.character_runtime_sha256;
+    const auto feature_fingerprint=edit->Project().additional_actors.front().binding.character_scene_feature_sha256;
+    Need(feature_scene==!feature_fingerprint.empty(),"Exact feature source fixture binding.");
+    if(feature_scene)Need(edit->Project().additional_actors.front().binding.character_position==std::array{2.F,1.65F,.8F}&&
+        edit->Project().additional_actors.front().binding.character_scene_features&&
+        std::string_view(std::getenv("FATE_NATIVE_SMOKE_SCENE_FEATURE_BINDING_SHA256")?std::getenv("FATE_NATIVE_SMOKE_SCENE_FEATURE_BINDING_SHA256"):"")==feature_fingerprint,
+        "Exact authored feature fixture transform and independent source pin.");
     const auto prop=edit->Project().static_instances.front().id;
     const bool group_edit=static_prop_group||static_prop_layout;
     const auto layout_marker=base/"composed-arrangement.fate-prop-layout.json";
@@ -401,6 +411,8 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
     const auto same=[&](const NativeProject& p,bool applied){
         SameIdentity(p,primary,peer,prop,group_edit?.15F:(applied?.14F:.15F),
                      group_edit?(applied?&copied_group:&initial_group):nullptr);
+        Need(p.additional_actors.front().binding.character_scene_feature_sha256==feature_fingerprint&&
+            bool(p.additional_actors.front().binding.character_scene_features)==feature_scene,"Exact unrelated feature identity retained");
     };
     Need(primary!=peer,"Distinct source actor assets.");same(edit->Project(),false);
     const auto previous_checkpoint=base/(static_prop_layout?"world-previous-layout.json":static_prop_group?"world-previous-group.json":"world-previous-environment.json");
@@ -412,7 +424,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         previous_checkpoint_bytes=BoundedRead(previous_checkpoint,1024*1024);
     }
     EditorWorkspace::PresentationState presentation;CameraPlacement camera;std::string layout;
-    Bytes before_play;std::string saved_project=original_project;std::string environment_digest=edit->Project().scene_runtime_sha256;std::size_t revision{};std::optional<std::size_t> selected;
+    Bytes before_play;std::optional<std::vector<CharacterMatrix>> before_feature_pose;std::string saved_project=original_project;std::string environment_digest=edit->Project().scene_runtime_sha256;std::size_t revision{};std::optional<std::size_t> selected;
     {
         Backend backend;GuiContext context;Ui ui(*edit);
         Need(ui.Draw()&&ui.Draw()&&ui.Draw(),"Actual initial ordinary editor frames.");
@@ -640,6 +652,11 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         Need(ReadNativeSourceFile(project)==saved_project&&ReadNativeSourceFile(recipe)==original_recipe,"Actual dirty edit not saved.");
         Need(ui.Draw()&&ui.workspace.CanPlay(),"Actual edited renderer ready for Play.");
         before_play=Read(ui.workspace.OrdinaryViewportTarget());
+        if(feature_scene){
+            before_feature_pose=ui.workspace.PresentedAdditionalActorPose("composition_npc");
+            Need(before_feature_pose&&before_feature_pose->size()==edit->Project().additional_actors.front().binding.character->node_names.size(),"Actual Editor feature initial published pose");
+            std::cout<<"ComposedOperatorFeatureInitial,"<<nlohmann::json(*before_feature_pose).dump()<<'\n';
+        }
         Need(!before_play.empty(),"Actual pre-Play ordinary pixels.");
         Need(ui.Menu("Run","Play Project")&&ui.workspace.PlayRequested(),"Actual Run menu Play request.");
         presentation=ui.workspace.CapturePresentation();camera=ui.workspace.ObservationCamera();
@@ -740,6 +757,10 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
             ui.workspace.ObservationCamera().target==camera.target&&ui.workspace.ObservationCamera().follow==camera.follow&&
             !ui.workspace.PlayRequested()&&ui.workspace.CanPlay(),"Actual restored ordinary editor presentation.");
         Need(Read(ui.workspace.OrdinaryViewportTarget())==before_play,"Actual exact ordinary viewport pixels after finite return.");
+        if(feature_scene){
+            Need(ui.workspace.PresentedAdditionalActorPose("composition_npc")==before_feature_pose,"Actual Editor initial feature pose restored after Play/Stop.");
+            std::cout<<"ComposedOperatorFeatureRestored,"<<feature_fingerprint<<'\n';
+        }
         Need(ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&!edit->IsDirty(),"Actual retained nonempty Undo after Play.");
         same(edit->Project(),false);
         Need(ui.Key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&edit->IsDirty(),"Actual retained nonempty Redo after Play.");
