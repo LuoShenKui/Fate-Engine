@@ -14,26 +14,56 @@
 namespace {
 void Need(bool ok,std::string_view why){if(!ok)throw std::runtime_error(std::string(why));}
 using Pixels=std::vector<std::uint8_t>;
-Pixels Read(bgfx::TextureHandle source,unsigned w,unsigned h)
+constexpr auto panel_view=fate::npr::comparison_ui,copy_view=fate::npr::probe_copy;
+constexpr auto pass_order=fate::npr::BuildNativePassOrder(256,false);
+static_assert(fate::npr::Before(pass_order,fate::npr::viewport_color,fate::npr::viewport_resolve)&&
+              fate::npr::Before(pass_order,fate::npr::viewport_resolve,panel_view)&&
+              fate::npr::Before(pass_order,panel_view,copy_view));
+struct ReadSource{bgfx::TextureHandle texture;unsigned w,h;};
+std::vector<Pixels> ReadTogether(std::span<const ReadSource> sources)
 {
-    Need(bgfx::isValid(source)&&w&&h&&w<=2560&&h<=1600,"Actual bounded readback source.");
-    // Allocate CPU storage before submitting anything. Pinned bgfx's
-    // actual read returns submitFrame+2 modulo uint32; UINT32_MAX can be
-    // a legitimate completion frame. Never return or throw while a queued
-    // read still has a pointer into this vector, including on a late frame.
-    Pixels bytes(std::size_t(w)*h*4);
-    const auto tex=bgfx::createTexture2D(static_cast<std::uint16_t>(w),static_cast<std::uint16_t>(h),
-        false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_READ_BACK|BGFX_TEXTURE_BLIT_DST);
-    Need(bgfx::isValid(tex),"Actual readback allocation.");
-    bgfx::blit(5,{.handle=tex},{.handle=source});
-    auto frame=bgfx::frame();const auto ready=bgfx::read({.handle=tex},bytes.data());
+    Need(!sources.empty()&&sources.size()<=3,"Actual bounded readback inventory.");
+    const auto order=fate::npr::BuildNativePassOrder(bgfx::getCaps()->limits.maxViews,false);
+    Need(fate::npr::Before(order,fate::npr::viewport_color,fate::npr::viewport_resolve)&&
+         fate::npr::Before(order,fate::npr::viewport_resolve,panel_view)&&
+         fate::npr::Before(order,panel_view,copy_view),"Actual backend distinct producer/resolve/UI/copy order.");
+    std::vector<Pixels> bytes;bytes.reserve(sources.size());
+    struct Targets {
+        std::array<bgfx::TextureHandle,3> handles{bgfx::TextureHandle BGFX_INVALID_HANDLE,
+            bgfx::TextureHandle BGFX_INVALID_HANDLE,bgfx::TextureHandle BGFX_INVALID_HANDLE};
+        ~Targets(){for(auto handle:handles)if(bgfx::isValid(handle))bgfx::destroy(handle);}
+    } targets;
+    // Allocate every CPU array and staging texture before any queued copies
+    // or reads. Each valid read returns submitFrame+2 modulo uint32.
+    for(std::size_t i=0;i<sources.size();++i){
+        const auto& s=sources[i];
+        Need(bgfx::isValid(s.texture)&&s.w&&s.h&&s.w<=2560&&s.h<=1600,"Actual bounded readback source.");
+        for(std::size_t j=0;j<i;++j)Need(s.texture.idx!=sources[j].texture.idx,"Actual distinct readback sources.");
+        bytes.emplace_back(std::size_t(s.w)*s.h*4);
+        targets.handles[i]=bgfx::createTexture2D(static_cast<std::uint16_t>(s.w),static_cast<std::uint16_t>(s.h),
+            false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_READ_BACK|BGFX_TEXTURE_BLIT_DST);
+        Need(bgfx::isValid(targets.handles[i]),"Actual readback allocation.");
+        for(const auto& source:sources)Need(targets.handles[i].idx!=source.texture.idx,"Readback staging cannot alias renderer or GUI source.");
+        for(std::size_t j=0;j<i;++j)Need(targets.handles[i].idx!=targets.handles[j].idx,"Distinct readback staging handles.");
+    }
+    bgfx::setViewOrder(0,order.count,order.ids.data());bgfx::setViewMode(copy_view,bgfx::ViewMode::Sequential);
+    for(std::size_t i=0;i<sources.size();++i)bgfx::blit(copy_view,{.handle=targets.handles[i]},{.handle=sources[i].texture});
+    auto frame=bgfx::frame();std::array<std::uint32_t,3> ready{};
+    for(std::size_t i=0;i<sources.size();++i)ready[i]=bgfx::read({.handle=targets.handles[i]},bytes[i].data());
+    // Drain every queued CPU destination before release, including legitimate
+    // UINT32_MAX wrap. The expected frame bound is diagnostic only after drain.
     unsigned count=0;
-    while(!fate::npr::TrioReadbackFrameReached(frame,ready)){
+    while(!std::all_of(ready.begin(),ready.begin()+sources.size(),[&](auto r){return fate::npr::TrioReadbackFrameReached(frame,r);})){
         frame=bgfx::frame();if(count<33)++count;
     }
-    bgfx::destroy(tex);
+    bgfx::resetView(copy_view);
     Need(count<=32,"Actual readback exceeded expected frame advance after complete safe drain.");
     return bytes;
+}
+Pixels Read(bgfx::TextureHandle source,unsigned w,unsigned h)
+{
+    const std::array requests{ReadSource{source,w,h}};
+    auto images=ReadTogether(requests);return std::move(images.front());
 }
 bool Test(const char* ordinary,const char* source,const char* sha,bool enabled)
 {
@@ -79,9 +109,13 @@ bool Test(const char* ordinary,const char* source,const char* sha,bool enabled)
             Need(scene_images==1&&scene_id==EditorImguiRenderer::TextureId(frame->color,true),
                  "Exactly one actual static logical texture displayed, no ordinary producer.");
             Need(!workspace.CanPlay()&&!workspace.PlayRequested(),"Static inspection cannot launch Play.");
+            const auto order=fate::npr::BuildNativePassOrder(bgfx::getCaps()->limits.maxViews,false);
+            Need(fate::npr::Before(order,fate::npr::viewport_color,fate::npr::viewport_resolve)&&
+                 fate::npr::Before(order,fate::npr::viewport_resolve,panel_view),"Actual static native producer/resolve/UI order.");
+            bgfx::setViewOrder(0,order.count,order.ids.data());
         }
-        bgfx::setViewFrameBuffer(4,composite.Framebuffer());
-        const bool ok=gui.Submit(*ImGui::GetDrawData(),4,1440,900);bgfx::frame();return ok;
+        bgfx::setViewFrameBuffer(panel_view,composite.Framebuffer());
+        const bool ok=gui.Submit(*ImGui::GetDrawData(),panel_view,1440,900);bgfx::frame();return ok;
     };
     const auto mouse=[&](SDL_EventType t,ImVec2 p){
         SDL_Event e{};e.type=t;
@@ -150,7 +184,7 @@ bool Test(const char* ordinary,const char* source,const char* sha,bool enabled)
     if(!enabled){
         Need(menu()&&logged.find("Inspect Local Static Character...")==std::string::npos&&
              !workspace.StaticCharacterInspection()&&unchanged(),"Default-off static inspection menu absence.");
-        bgfx::resetView(4);return true;
+        bgfx::resetView(panel_view);return true;
     }
     const auto fill=[&](const char* digest,const char* right){
         return field("Absolute local GLB",source)&&field("Expected GLB SHA-256",digest)&&
@@ -178,13 +212,19 @@ bool Test(const char* ordinary,const char* source,const char* sha,bool enabled)
         Need(logged.find("Actual raster ")!=std::string::npos&&logged.find("SkinSource")!=std::string::npos&&
              logged.find("LeftPigment")!=std::string::npos&&logged.find("RightPigment")!=std::string::npos,
              "Actual displayed source roles and raster state.");
-        const auto pixels=Read(f.color,f.width,f.height);
+        // Copy the actual logical image and GUI composite (and raw 2x
+        // raster when selected) in one dedicated copy pass after the same
+        // accepted Draw; no subsequent workspace Draw or resource resize.
+        const std::array requests{ReadSource{f.color,f.width,f.height},ReadSource{composite.Color(),1440,900},
+            ReadSource{f.raster_color,f.raster_width,f.raster_height}};
+        const auto images=ReadTogether(std::span(requests).first(scale==2?3:2));
+        const auto& pixels=images[0];
         unsigned foreground=0;for(std::size_t i=0;i<pixels.size();i+=4)
             foreground+=!std::equal(pixels.begin()+i,pixels.begin()+i+4,pixels.begin());
         Need(foreground>100,"Actual nonempty native static pixels.");
         // Read the actual GUI composite, matching homogeneous local stage
         // samples after exactly one linear->sRGB display transfer.
-        const auto gui_pixels=Read(composite.Color(),1440,900);
+        const auto& gui_pixels=images[1];
         const auto encode=[](unsigned value){const float v=value/255.F;return int(std::lround(255.F*(v<=.0031308F?12.92F*v:1.055F*std::pow(v,1.F/2.4F)-.055F)));};
         unsigned covered=0,matched=0;
         for(int y=int(std::ceil(image_lo.y))+2;y<int(image_hi.y)-2;y+=3)for(int x=int(std::ceil(image_lo.x))+2;x<int(image_hi.x)-2;x+=3){
@@ -204,17 +244,22 @@ bool Test(const char* ordinary,const char* source,const char* sha,bool enabled)
         Need(covered>50&&matched*100U>=covered*95U,"Actual static logical pixels visible in GUI composite.");
         if(scale==2){
             Need(f.color.idx!=f.raster_color.idx,"Actual distinct raw/resolved textures.");
-            const auto raw=Read(f.raster_color,f.raster_width,f.raster_height);unsigned mixed=0,max_error=0;
+            const auto& raw=images[2];unsigned mixed=0,max_error=0,not_point=0,bad=0;
             for(unsigned y=0;y<f.height;++y)for(unsigned x=0;x<f.width;++x){
                 const auto a=(std::size_t(2*y)*f.raster_width+2*x)*4,b=(std::size_t(y)*f.width+x)*4;
-                bool varied=false;
+                bool varied=false,differs_from_point=false;
                 for(unsigned c=0;c<4;++c){
                     const unsigned p=raw[a+c],q=raw[a+c+4],r=raw[a+c+std::size_t(f.raster_width)*4],s=raw[a+c+std::size_t(f.raster_width)*4+4];
-                    max_error=std::max(max_error,unsigned(std::abs(int((p+q+r+s+2)/4)-int(pixels[b+c]))));
-                    if(c<3)varied|=p!=q||p!=r||p!=s;
-                }mixed+=varied;
+                    const auto delta=unsigned(std::abs(int((p+q+r+s+2)/4)-int(pixels[b+c])));
+                    max_error=std::max(max_error,delta);bad+=delta>1;
+                    if(c<3){varied|=p!=q||p!=r||p!=s;differs_from_point|=p!=pixels[b+c];}
+                }mixed+=varied;not_point+=differs_from_point;
             }
-            Need(max_error<=1&&mixed>=16,"Actual native 2x four-tap resolve, no point or 1x fallback.");
+            std::cerr<<"Static GUI 2x actual "<<f.raster_width<<'x'<<f.raster_height<<" -> "<<f.width<<'x'<<f.height
+                <<" raw="<<f.raster_color.idx<<" logical="<<f.color.idx<<" GUI="<<composite.Color().idx
+                <<" mixed="<<mixed<<" not-point="<<not_point<<" max-RGBA-LSB="<<max_error<<" bad-channels="<<bad
+                <<" GUI-match="<<matched<<'/'<<covered<<'\n';
+            Need(max_error<=1&&mixed>=16&&not_point>=16,"Actual native 2x four-tap resolve, no point or 1x fallback.");
         }
         return pixels;
     };
@@ -248,7 +293,7 @@ bool Test(const char* ordinary,const char* source,const char* sha,bool enabled)
          Read(ordinary_target.Color(),ow,oh)==before,"Actual host-close restored ordinary unchanged.");
     Need(edit->Redo(&error)&&edit->IsDirty()&&edit->Undo(&error)&&!edit->IsDirty(),"Original real local history survived inspection.");
     Need(fate::static_character_inspection::Read(std::filesystem::u8path(source))==source_bytes,"Static source unchanged.");
-    bgfx::resetView(4);std::cout<<"Actual SDL/Vulkan static source modal, exact refusal/confirmation, native 1x/2x readback and GUI transfer, return/host-close ordinary restoration. No OS window, rig, art or production.\n";
+    bgfx::resetView(panel_view);std::cout<<"Actual SDL/Vulkan static source modal, exact refusal/confirmation, native 1x/2x readback and GUI transfer, return/host-close ordinary restoration. No OS window, rig, art or production.\n";
     return true;
 }
 }
@@ -261,5 +306,5 @@ int main(int argc,char** argv)
     if(!bgfx::init(init))return 2;bool ok=false;
     try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],enabled);}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
-    bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();return ok?0:3;
+    bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(panel_view);bgfx::shutdown();return ok?0:3;
 }

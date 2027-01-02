@@ -3,6 +3,7 @@
 #include "native_session.h"
 #include "editor_workspace.h"
 #include "editor_imgui_renderer.h"
+#include "native_npr_pass_schedule.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -59,14 +60,14 @@ bool SubmitEditorBeforeOrAfterPlay(NativeEditSession& edit)
             ImGui::NewFrame();
             workspace.Draw();
             ImGui::Render();
-            bgfx::setViewFrameBuffer(4, surface.Framebuffer());
-            ok = gui.Submit(*ImGui::GetDrawData(), 4, 640, 400);
+            bgfx::setViewFrameBuffer(fate::npr::comparison_ui, surface.Framebuffer());
+            ok = gui.Submit(*ImGui::GetDrawData(), fate::npr::comparison_ui, 640, 400);
             bgfx::frame();
         }
     }
     ImGui::DestroyContext();
     bgfx::resetView(SceneRenderer::viewport_view);
-    bgfx::resetView(4);
+    bgfx::resetView(fate::npr::comparison_ui);
     bgfx::shutdown();
     return ok;
 }

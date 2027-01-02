@@ -3,6 +3,7 @@
 #include "editor_imgui_renderer.h"
 #include "editor_sdl_input.h"
 #include "native_window.h"
+#include "native_npr_pass_schedule.h"
 
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL.h>
@@ -62,7 +63,11 @@ HostExit RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, i
     bool closing = false;
     auto last = SDL_GetTicksNS();
     const auto id = SDL_GetWindowID(window);
-    constexpr bgfx::ViewId panel = 4;
+    // Native static inspection can submit an actual 2x resolve at view 4.
+    // The Editor compositor must own the distinct declared consumer slot.
+    constexpr bgfx::ViewId panel=fate::npr::comparison_ui;
+    static_assert(fate::npr::Before(fate::npr::BuildNativePassOrder(256,false),
+        fate::npr::viewport_resolve,panel));
     bgfx::setViewClear(panel, BGFX_CLEAR_COLOR, 0x172332ff);
     while (!closing)
     {
@@ -101,6 +106,16 @@ HostExit RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, i
         workspace.Draw();
         ImGui::Render();
         SyncEditorTextInput(window);
+        if(workspace.StaticInspectionPresented()){
+            const auto order=fate::npr::BuildNativePassOrder(bgfx::getCaps()->limits.maxViews,false);
+            if(!fate::npr::Before(order,fate::npr::viewport_color,fate::npr::viewport_resolve)||
+               !fate::npr::Before(order,fate::npr::viewport_resolve,panel)){
+                std::cerr<<"Static inspection native producer/resolve/Editor view order unavailable.\n";
+                bgfx::frame();return HostExit::Error;
+            }
+            bgfx::setViewOrder(0,order.count,order.ids.data());
+        }
+        bgfx::setViewFrameBuffer(panel,BGFX_INVALID_HANDLE); // actual Editor backbuffer
         if (!gui.Submit(*ImGui::GetDrawData(), panel, width, height))
         {
             std::cerr << "Editor draw submission failed.\n";
