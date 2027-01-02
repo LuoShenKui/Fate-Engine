@@ -225,9 +225,22 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
     Need(pins.contains(project)&&pins.contains(recipe),"Exact generated Project and Recipe required.");
     const auto original_project=BoundedRead(project,8*1024*1024),original_recipe=BoundedRead(recipe,8*1024*1024);
     const auto j=nlohmann::json::parse(original_project);
-    Need(j.at("recipe")=="navigation.recipe.json"&&j.at("brick_lockfile")=="navigation.brick.lock.json"&&
+    Need(j.at("recipe")=="navigation.recipe.json"&&
         j.at("asset_manifest")=="navigation.asset.json"&&j.at("anime_ramp_profile")=="../../style/profiles/anime/programmable-cel-v1.json",
          "Generated Project descriptor must name exact fixture Recipe and environment.");
+    // The existing API seed installs the signed TriggerZone Brick and
+    // publishes a versioned, content-addressed local lock revision, not the
+    // initial uncomposed navigation lock. Do not allow an arbitrary path.
+    constexpr std::string_view prefix="brick-trigger-",suffix=".lock.json";
+    const auto lock_name=j.at("brick_lockfile").get<std::string>();
+    Need(lock_name.size()==prefix.size()+64+suffix.size()&&lock_name.starts_with(prefix)&&lock_name.ends_with(suffix),
+         "Generated Project requires content-addressed TriggerZone lock revision.");
+    const std::string digest=lock_name.substr(prefix.size(),64);
+    Need(HexSha(digest),"Generated TriggerZone lock revision has invalid exact digest.");
+    const auto lock_path=project.parent_path()/lock_name;
+    const auto lock_pin=pins.find(lock_path);
+    Need(lock_pin!=pins.end()&&lock_pin->second.sha==digest,
+         "Generated TriggerZone lock revision must be exact pinned content.");
     std::string error;NativeProjectSource preflight;ConfinedRead gate(pins);
     const auto verified=LoadNativeProjectForEdit(project.string().c_str(),error,preflight,&gate);
     Need(bool(verified)&&preflight.project_path==project&&preflight.recipe_path==recipe&&
