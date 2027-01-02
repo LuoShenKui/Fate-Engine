@@ -578,6 +578,46 @@ public:
         const std::array<float,3>& translation,std::size_t expected_geometry_revision,std::string& error,
         const DescriptorPreflight& prepare={});
 
+    // Unsigned editor-only reusable local layout. The record carries only
+    // relative transforms and exact asset pins, never source paths or payloads.
+    class StaticPropLayout {
+    public:
+        struct AssetSlot {
+            std::string asset_id,manifest_sha256,runtime_sha256;
+            std::uintmax_t manifest_bytes{},runtime_bytes{};
+            bool operator==(const AssetSlot&)const=default;
+        };
+        struct Row {
+            std::size_t slot{};
+            std::array<float,3> offset{};
+            float yaw{},scale{1.F};
+            std::optional<std::array<float,3>> color;
+            bool mesh_collision=true,casts_scene_shadow=true;
+        };
+        const auto& Slots()const{return slots_;}
+        const auto& Rows()const{return rows_;}
+        const auto& Path()const{return path_;}
+        const auto& Sha256()const{return sha_;}
+    private:
+        friend class NativeEditSession;
+        StaticPropLayout()=default;
+        std::vector<AssetSlot> slots_;
+        std::vector<Row> rows_;
+        std::filesystem::path path_;
+        std::string sha_;
+    };
+    struct StaticPropLayoutMapping {
+        std::size_t slot{};
+        std::filesystem::path manifest; // already installed target-local asset
+    };
+    std::optional<std::string> SaveStaticPropLayout(std::span<const std::string> ids,
+        std::size_t expected_geometry_revision,const std::filesystem::path& destination,std::string& error)const;
+    static std::optional<StaticPropLayout> OpenStaticPropLayout(const std::filesystem::path& path,
+        std::string_view expected_sha,std::string& error);
+    std::optional<std::vector<std::string>> PlaceStaticPropLayout(const StaticPropLayout& layout,
+        std::span<const StaticPropLayoutMapping> mapping,const std::array<float,3>& anchor,
+        std::size_t expected_geometry_revision,std::string& error,const DescriptorPreflight& prepare={});
+
     bool MoveStaticInstance(std::string_view id,const std::array<float,3>& position,std::string& error);
     bool TransformStaticInstance(std::string_view id,const std::array<float,3>& position,
         float yaw_degrees,float uniform_scale,std::string& error);
@@ -749,19 +789,33 @@ private:
         std::optional<NativeStaticInstance> before,after;
         std::optional<std::pair<StaticAssetRevision,StaticAssetRevision>> reviewed_revision;
     };
+    struct ResolvedStaticLayoutAsset {
+        StaticPropLayout::AssetSlot slot;
+        StaticAssetRevision revision;
+        OpenedRevisionSeal dependencies;
+    };
+    std::optional<ResolvedStaticLayoutAsset> ResolveStaticLayoutAsset(const std::filesystem::path&,std::string& error)const;
+    void RequireStaticPropLayoutReady()const;
+    static std::string EncodeStaticPropLayout(const StaticPropLayout&);
+    std::optional<std::string> PublishStaticPropLayout(const StaticPropLayout&,const std::filesystem::path&,std::string& error)const;
+    struct StaticLayoutPlacement {
+        std::vector<NativeStaticInstance> relative_rows;
+        OpenedRevisionSeal mapped_dependencies;
+    };
     struct StaticGroupEdit
     {
         std::vector<NativeStaticInstance> before,after;
         std::vector<StaticAssetRevision> asset_pins;
         std::vector<std::size_t> source_indices;
         std::array<float,3> translation;
+        std::optional<StaticLayoutPlacement> layout; // Explicit different closure contract.
     };
     bool HasReviewedStaticHistory() const;
     void VerifySavedStaticReviewSeal() const;
     void VerifyReviewedStaticRevision(const StaticAssetRevision& revision) const;
     void VerifyReviewedStaticHistory() const;
     void VerifyPreparedStaticRecipeSeal(const OpenedRevisionSeal& prepared) const;
-    std::optional<NativeProject> ValidateReviewedStaticRecipe(const std::string& recipe,std::string& error,OpenedRevisionSeal& prepared) const;
+    std::optional<NativeProject> ValidateReviewedStaticRecipe(const std::string& recipe,std::string& error,OpenedRevisionSeal& prepared,bool bounded=false) const;
     struct SpawnEdit
     {
         std::optional<std::array<float,3>> before;
@@ -773,7 +827,7 @@ private:
     bool RecordStaticEdit(StaticEdit change,std::string& error);
     bool ApplyStaticEdit(const StaticEdit& change,bool backwards,std::string& error);
     bool ApplyStaticGroupEdit(const StaticGroupEdit& change,bool backwards,std::string& error,bool initial=false,
-        const DescriptorPreflight& prepare={});
+        const DescriptorPreflight& prepare={},const StaticPropLayout* marker=nullptr);
     std::optional<NativeProject> ValidateStaticPlacement(
         const std::vector<NativeStaticInstance>& instances,std::string& error) const;
     void EraseBrickStep(std::size_t step);

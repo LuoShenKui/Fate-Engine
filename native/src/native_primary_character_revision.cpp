@@ -3,6 +3,8 @@
 #include <json.hpp>
 #include <picosha2.h>
 #include <algorithm>
+#include <cmath>
+#include <cerrno>
 #include <fstream>
 #include <map>
 #include <set>
@@ -12,6 +14,7 @@
 #include <fcntl.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #include <linux/fs.h>
 #elif defined(__APPLE__)
 #include <stdio.h>
@@ -1065,10 +1068,10 @@ void NativeEditSession::VerifyPreparedStaticRecipeSeal(const OpenedRevisionSeal&
     const auto root=fs::canonical(source_->project_path.parent_path());const auto recipe=Text(source_->recipe_path.lexically_relative(root));
     for(const auto& [name,stamp]:prepared)if(name!=recipe){auto actual=FileStamp(Local(root,fs::u8path(name)),stamp.second);Need(actual.sha==stamp.first&&actual.bytes==stamp.second,"Prepared static scene dependency changed before publication.");}
 }
-std::optional<NativeProject> NativeEditSession::ValidateReviewedStaticRecipe(const std::string& recipe,std::string& error,OpenedRevisionSeal& prepared) const
+std::optional<NativeProject> NativeEditSession::ValidateReviewedStaticRecipe(const std::string& recipe,std::string& error,OpenedRevisionSeal& prepared,bool bounded) const
 {
     try{
-        VerifySavedStaticReviewSeal();const auto root=fs::canonical(source_->project_path.parent_path());Closure gate(root);
+        VerifySavedStaticReviewSeal();const auto root=fs::canonical(source_->project_path.parent_path());Closure gate(root,bounded);
         auto next=ValidateNativeProjectRecipe(*source_,recipe,error,&gate);if(!next)return std::nullopt;
         gate.Check();VerifySavedStaticReviewSeal();
         // In-memory descriptor/Recipe overrides are intentionally not observed
@@ -1078,5 +1081,228 @@ std::optional<NativeProject> NativeEditSession::ValidateReviewedStaticRecipe(con
         prepared.emplace(key(source_->project_path),std::pair{Hash(source_->project_bytes),source_->project_bytes.size()});
         prepared.emplace(key(source_->recipe_path),std::pair{Hash(recipe),recipe.size()});
         return next;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
+namespace {
+constexpr std::uintmax_t prop_layout_bytes=64U*1024U;
+bool PropLayoutPath(const fs::path& p){
+    return p.is_absolute()&&p==p.lexically_normal()&&!p.filename().empty()&&
+        Text(p.filename()).ends_with(".fate-prop-layout.json")&&
+        fs::is_directory(fs::symlink_status(p.parent_path()))&&fs::canonical(p.parent_path())==p.parent_path();
+}
+bool OutsidePropProject(const fs::path& path,const fs::path& root){
+    const auto rel=path.lexically_relative(root);
+    return !rel.empty()&&*rel.begin()=="..";
+}
+#if defined(__linux__)
+bool PropLayoutIdentity(const struct stat& a,const struct stat& b){
+    return a.st_dev==b.st_dev&&a.st_ino==b.st_ino&&a.st_mode==b.st_mode&&a.st_uid==b.st_uid&&
+        a.st_gid==b.st_gid&&a.st_nlink==b.st_nlink&&a.st_size==b.st_size&&
+        a.st_mtim.tv_sec==b.st_mtim.tv_sec&&a.st_mtim.tv_nsec==b.st_mtim.tv_nsec&&
+        a.st_ctim.tv_sec==b.st_ctim.tv_sec&&a.st_ctim.tv_nsec==b.st_ctim.tv_nsec;
+}
+bool PropLayoutOwner(const struct stat& st){
+    return S_ISREG(st.st_mode)&&st.st_uid==::geteuid()&&st.st_nlink==1&&(st.st_mode&0022)==0;
+}
+#endif
+std::string ReadPropLayout(const fs::path& path){
+#if !defined(__linux__)
+    throw std::runtime_error("Owner-local static prop layout reading currently requires Linux.");
+#else
+    // Trusted quiescent local paths, actual opened descriptor identity;
+    // no claim of a hardened OS sandbox against hostile concurrent rename.
+    struct stat before{},opened{},after{},named{};
+    Need(PropLayoutPath(path)&&fs::canonical(path)==path&&::lstat(path.c_str(),&before)==0&&PropLayoutOwner(before)&&
+         before.st_size>0&&static_cast<std::uintmax_t>(before.st_size)<=prop_layout_bytes,
+         "Choose an owner-local canonical regular single-link .fate-prop-layout.json within 64KiB.");
+    const int fd=::open(path.c_str(),O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    Need(fd>=0,"Cannot open exact static prop layout marker.");
+    struct Close{int fd;~Close(){::close(fd);}} close{fd};
+    Need(::fstat(fd,&opened)==0&&PropLayoutOwner(opened)&&PropLayoutIdentity(before,opened),
+         "Static prop layout marker identity changed on open.");
+    std::string bytes(static_cast<std::size_t>(opened.st_size),'\0');
+    std::size_t offset=0;
+    while(offset<bytes.size()){
+        const auto n=::read(fd,bytes.data()+offset,bytes.size()-offset);
+        if(n<0&&errno==EINTR)continue;
+        Need(n>0,"Static prop layout changed while reading.");offset+=static_cast<std::size_t>(n);
+    }
+    char extra{};ssize_t tail;do{tail=::read(fd,&extra,1);}while(tail<0&&errno==EINTR);
+    Need(tail==0&&::fstat(fd,&after)==0&&PropLayoutIdentity(opened,after)&&PropLayoutOwner(after)&&
+         PropLayoutPath(path)&&fs::canonical(path)==path&&::lstat(path.c_str(),&named)==0&&
+         PropLayoutOwner(named)&&PropLayoutIdentity(opened,named),"Static prop layout marker changed while reading.");
+    return bytes;
+#endif
+}
+
+bool LayoutAssetId(std::string_view id){
+    return !id.empty()&&id.size()<=128&&std::ranges::all_of(id,[](unsigned char c){
+        return (c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='.'||c=='-'||c=='_';
+    });
+}
+bool LayoutCoordinate(float x){return std::isfinite(x)&&std::abs(x)<=1000.F;}
+#if defined(__linux__)
+// Trusted quiescent local destination only. Exclusive private stage,
+// exact inode-checked one-file cleanup, no removal of published result.
+struct PropLayoutSlot{
+    fs::path dir,file;
+    struct stat di{},fi{};
+    bool owned_dir=false,owned_file=false;
+    static bool Same(const fs::path& p,const struct stat& id)noexcept{
+        struct stat now{};
+        return ::lstat(p.c_str(),&now)==0&&now.st_dev==id.st_dev&&now.st_ino==id.st_ino&&
+            now.st_mode==id.st_mode&&now.st_uid==id.st_uid&&now.st_uid==::geteuid()&&now.st_gid==id.st_gid;
+    }
+    void Create(const fs::path& path,std::string_view bytes){
+        dir=path;file=dir/"layout.fate-prop-layout.json";
+        Need(::mkdir(dir.c_str(),0700)==0,"Static layout staging slot occupied or unavailable.");
+        Need(::lstat(dir.c_str(),&di)==0&&S_ISDIR(di.st_mode)&&di.st_uid==::geteuid()&&(di.st_mode&0777)==0700,
+             "Cannot identify private owner static layout stage.");
+        owned_dir=true;
+        const int fd=::open(file.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
+        Need(fd>=0,"Cannot exclusively create static layout marker.");
+        struct Close{int fd;~Close(){if(fd>=0)::close(fd);}} close{fd};
+        Need(::fstat(fd,&fi)==0&&PropLayoutOwner(fi)&&(fi.st_mode&0777)==0600,"Cannot identify staged owner static layout marker.");
+        owned_file=true;
+        std::size_t written=0;
+        while(written<bytes.size()){
+            const auto n=::write(fd,bytes.data()+written,bytes.size()-written);
+            if(n<0&&errno==EINTR)continue;
+            Need(n>0,"Cannot write complete static layout marker.");
+            written+=static_cast<std::size_t>(n);
+        }
+        Need(::fsync(fd)==0,"Cannot flush static layout marker.");
+        const auto result=::close(fd);close.fd=-1;
+        Need(result==0&&OwnsFile(),"Staged static layout marker changed.");
+    }
+    bool OwnsFile()const noexcept{return owned_dir&&owned_file&&Same(dir,di)&&Same(file,fi);}
+    bool UnlinkFile()noexcept{
+        if(!OwnsFile()||::unlink(file.c_str())!=0)return false;
+        owned_file=false;return true;
+    }
+    ~PropLayoutSlot(){
+        if(owned_file)(void)UnlinkFile();
+        if(owned_dir&&Same(dir,di))(void)::rmdir(dir.c_str());
+    }
+};
+#endif
+}
+
+void NativeEditSession::RequireStaticPropLayoutReady()const
+{
+    Need(source_&&!project_.empty_scene&&!IsDirty()&&opened_revision_seal_&&project_.active_fidelity==saved_fidelity_&&
+        !actor_outline_preview_&&presentation_mood_preview_.empty()&&!actor_light_preview_&&!scene_light_preview_&&
+        !actor_key_space_preview_&&!face_key_preview_&&!scene_shadow_preview_&&!scene_wind_preview_,
+        "Use a saved local Project with no active preview or unsaved Recipe; reopen if needed.");
+    VerifyReviewedStaticHistory();
+}
+std::optional<NativeEditSession::ResolvedStaticLayoutAsset> NativeEditSession::ResolveStaticLayoutAsset(
+    const fs::path& manifest,std::string& error)const
+{
+    try{
+        Need(source_&&opened_revision_seal_,"A saved local Project dependency seal is required.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto asset=ReadStaticAsset(root,manifest);
+        const auto id=asset.metadata.at("asset").at("id").get<std::string>();
+        Need(LayoutAssetId(id),"Static prop layout requires a portable asset ID.");
+        const auto m=FileStamp(Local(root,asset.revision.manifest),1024U*1024U);
+        const auto b=FileStamp(Local(root,asset.payload),64U*1024U*1024U);
+        Need(m.sha==asset.revision.manifest_sha256&&b.sha==asset.revision.runtime_sha256,
+             "Exact installed static asset changed during layout review.");
+        OpenedRevisionSeal pins;
+        pins.emplace(Text(asset.revision.manifest),std::pair{m.sha,m.bytes});
+        Need(pins.emplace(Text(asset.payload),std::pair{b.sha,b.bytes}).second,"Static layout asset manifest and payload overlap.");
+        error.clear();
+        return ResolvedStaticLayoutAsset{{id,m.sha,b.sha,m.bytes,b.bytes},asset.revision,std::move(pins)};
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::string NativeEditSession::EncodeStaticPropLayout(const StaticPropLayout& layout)
+{
+    auto slots=J::array(),rows=J::array();
+    for(const auto& s:layout.slots_)slots.push_back({{"asset_id",s.asset_id},{"manifest_sha256",s.manifest_sha256},
+        {"runtime_sha256",s.runtime_sha256},{"manifest_bytes",s.manifest_bytes},{"runtime_bytes",s.runtime_bytes}});
+    for(const auto& r:layout.rows_)rows.push_back({{"slot",r.slot},{"offset_meters",r.offset},{"yaw_degrees",r.yaw},
+        {"uniform_scale",r.scale},{"base_color_linear",r.color?J(*r.color):J(nullptr)},
+        {"mesh_collision",r.mesh_collision},{"casts_scene_shadow",r.casts_scene_shadow}});
+    return J{{"schema","fate.local.static-prop-layout.v1"},{"unsigned",true},{"stageable",false},
+        {"asset_slots",std::move(slots)},{"rows",std::move(rows)}}.dump(2)+'\n';
+}
+std::optional<NativeEditSession::StaticPropLayout> NativeEditSession::OpenStaticPropLayout(
+    const fs::path& path,std::string_view expected_sha,std::string& error)
+{
+    try{
+        const auto bytes=ReadPropLayout(path);
+        Need(Digest(expected_sha)&&Hash(bytes)==expected_sha,"Exact static prop layout digest mismatch.");
+        const auto j=J::parse(bytes);
+        const auto& slots=j.at("asset_slots");const auto& rows=j.at("rows");
+        Need(slots.is_array()&&slots.size()>=1&&slots.size()<=8&&rows.is_array()&&rows.size()>=2&&rows.size()<=8,
+             "Static prop layout requires 2..8 rows and 1..8 asset slots.");
+        StaticPropLayout out;
+        std::uintmax_t total=0;
+        std::set<std::pair<std::string,std::string>> unique;
+        for(const auto& s:slots){
+            Need(s.at("manifest_bytes").is_number_unsigned()&&s.at("runtime_bytes").is_number_unsigned(),
+                 "Static prop layout requires exact unsigned asset byte counts.");
+            StaticPropLayout::AssetSlot slot{s.at("asset_id").get<std::string>(),s.at("manifest_sha256").get<std::string>(),
+                s.at("runtime_sha256").get<std::string>(),s.at("manifest_bytes").get<std::uintmax_t>(),s.at("runtime_bytes").get<std::uintmax_t>()};
+            Need(LayoutAssetId(slot.asset_id)&&Digest(slot.manifest_sha256)&&Digest(slot.runtime_sha256)&&
+                 unique.emplace(slot.manifest_sha256,slot.runtime_sha256).second&&slot.manifest_bytes>0&&slot.manifest_bytes<=1024U*1024U&&
+                 slot.runtime_bytes>0&&slot.runtime_bytes<=64U*1024U*1024U&&
+                 slot.manifest_bytes+slot.runtime_bytes<=512U*1024U*1024U-total,"Invalid or duplicate static prop asset slot.");
+            total+=slot.manifest_bytes+slot.runtime_bytes;out.slots_.push_back(std::move(slot));
+        }
+        std::set<std::size_t> used;
+        for(const auto& r:rows){
+            Need(r.at("slot").is_number_unsigned()&&r.at("offset_meters").is_array()&&r.at("offset_meters").size()==3&&
+                 std::ranges::all_of(r.at("offset_meters"),[](const auto& x){return x.is_number();})&&
+                 r.at("yaw_degrees").is_number()&&r.at("uniform_scale").is_number()&&r.at("mesh_collision").is_boolean()&&r.at("casts_scene_shadow").is_boolean(),
+                 "Invalid typed static prop layout row.");
+            StaticPropLayout::Row row{r.at("slot").get<std::size_t>(),r.at("offset_meters").get<std::array<float,3>>(),
+                r.at("yaw_degrees").get<float>(),r.at("uniform_scale").get<float>(),std::nullopt,
+                r.at("mesh_collision").get<bool>(),r.at("casts_scene_shadow").get<bool>()};
+            const auto& color=r.at("base_color_linear");
+            if(!color.is_null()){
+                Need(color.is_array()&&color.size()==3&&std::ranges::all_of(color,[](const auto& x){return x.is_number();}),"Invalid typed layout color.");
+                row.color=color.get<std::array<float,3>>();
+            }
+            Need(row.slot<out.slots_.size()&&
+                 (used.contains(row.slot)||row.slot==used.size())&&
+                 std::ranges::all_of(row.offset,LayoutCoordinate)&&IsStaticTransformValid(row.offset,row.yaw,row.scale)&&
+                 (!row.color||IsStaticLinearColorValid(*row.color)),"Invalid layout asset index or relative transform.");
+            used.insert(row.slot);out.rows_.push_back(std::move(row));
+        }
+        Need(used.size()==out.slots_.size()&&out.rows_.front().offset==std::array<float,3>{}&&
+             EncodeStaticPropLayout(out)==bytes,"Static layout must be canonical, unsigned, exact fields and all slots used.");
+        out.sha_=std::string(expected_sha);out.path_=path;error.clear();return out;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<std::string> NativeEditSession::PublishStaticPropLayout(const StaticPropLayout& layout,
+    const fs::path& path,std::string& error)const
+{
+    try{
+        RequireStaticPropLayoutReady();
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        Need(PropLayoutPath(path)&&OutsidePropProject(path,root)&&fs::symlink_status(path).type()==fs::file_type::not_found,
+             "Choose a fresh canonical .fate-prop-layout.json outside the source Project.");
+        const auto bytes=EncodeStaticPropLayout(layout);const auto sha=Hash(bytes);
+        Need(bytes.size()<=prop_layout_bytes,"Static prop layout marker exceeds byte budget.");
+#if !defined(__linux__)
+        error="Exclusive local static layout publication currently requires Linux.";return std::nullopt;
+#else
+        auto pending=path;pending+=".pending";PropLayoutSlot slot;slot.Create(pending,bytes);
+        Need(OpenStaticPropLayout(slot.file,sha,error).has_value()&&slot.OwnsFile(),"Staged static prop layout did not validate.");
+        RequireStaticPropLayoutReady();
+        Need(PropLayoutPath(path)&&OutsidePropProject(path,root)&&slot.OwnsFile(),"Static layout destination or stage changed.");
+        fs::create_hard_link(slot.file,path); // atomic no replace
+        try{
+            Need(slot.UnlinkFile(),"Could not release owned staging link.");
+            Need(OpenStaticPropLayout(path,sha,error).has_value(),"Published static prop layout cold validation failed.");
+            RequireStaticPropLayoutReady();
+        }catch(const std::exception& e){
+            error="Static prop layout published but final validation failed; destination retained. "+std::string(e.what());return std::nullopt;
+        }
+        error.clear();return sha;
+#endif
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }

@@ -4656,8 +4656,48 @@ bool GroupOffset(float a,float b,float copied_a,float copied_b)
     return (before==0.?after==0.:after!=0.&&std::signbit(before)==std::signbit(after))&&
         std::abs(after-before)<=GroupTolerance(a,copied_a)+GroupTolerance(b,copied_b);
 }
+void VerifyPropCorners(const NativeProject& original,const NativeProject& next,std::size_t source,std::size_t copy,
+    const std::array<float,3>& translation,std::size_t* collision_corner)
+{
+    const auto& a=original.geometry;const auto& b=next.geometry;
+    const auto new_collision=b.CollisionPositions();const auto new_ci=b.CollisionTriangles();
+    const auto sa=original.static_triangle_starts.at(source);
+    const auto ea=source+1<original.static_instances.size()?original.static_triangle_starts[source+1]:a.triangles.size();
+    const auto sb=next.static_triangle_starts.at(copy);
+    const auto eb=copy+1<next.static_triangle_starts.size()?next.static_triangle_starts[copy+1]:b.triangles.size();
+    if(sa>=ea||sb>=eb||(ea-sa)%3||ea-sa!=eb-sb)
+        throw std::runtime_error("Copied static prop index span differs.");
+    // Compare actual indexed corner positions and all three edge vectors
+    // of every triangle, so a small but nonzero edge cannot collapse.
+    for(std::size_t j=0;j<ea-sa;j+=3){
+        std::array<std::size_t,3> av{},bv{};
+        for(unsigned corner=0;corner<3;++corner){
+            av[corner]=3*static_cast<std::size_t>(a.triangles[sa+j+corner]);
+            bv[corner]=3*static_cast<std::size_t>(b.triangles[sb+j+corner]);
+            if(av[corner]+2>=a.positions.size()||bv[corner]+2>=b.positions.size())
+                throw std::runtime_error("Copied static prop corner is invalid.");
+            for(unsigned axis=0;axis<3;++axis)
+                if(!GroupTranslated(a.positions[av[corner]+axis],b.positions[bv[corner]+axis],translation[axis]))
+                    throw std::runtime_error("Copied static prop vertex exceeds bounded translation precision.");
+            if(collision_corner&&original.static_instances[source].mesh_collision){
+                if(*collision_corner>=new_ci.size())throw std::runtime_error("Copied mesh collision span is missing.");
+                const auto cv=3*static_cast<std::size_t>(new_ci[(*collision_corner)++]);
+                if(cv+2>=new_collision.size()||
+                   !std::equal(b.positions.begin()+bv[corner],b.positions.begin()+bv[corner]+3,new_collision.begin()+cv))
+                    throw std::runtime_error("Copied mesh collision corner differs from actual rendered corner.");
+            }
+        }
+        for(unsigned edge=0;edge<3;++edge){
+            const unsigned to=(edge+1)%3;
+            for(unsigned axis=0;axis<3;++axis)
+                if(!GroupOffset(a.positions[av[edge]+axis],a.positions[av[to]+axis],
+                                b.positions[bv[edge]+axis],b.positions[bv[to]+axis]))
+                    throw std::runtime_error("Copied static prop edge collapsed or lost relative shape.");
+        }
+    }
+}
 void VerifyGroupGeometry(const NativeProject& old,const NativeProject& next,
-    const std::vector<std::size_t>& source_indices,const std::array<float,3>& translation)
+    const std::vector<std::size_t>& source_indices,const std::array<float,3>& translation,const NativeProject* relative_reference=nullptr)
 {
     const auto& a=old.geometry;const auto& b=next.geometry;
     const auto count=old.static_instances.size();
@@ -4678,40 +4718,8 @@ void VerifyGroupGeometry(const NativeProject& old,const NativeProject& next,
     std::size_t collision_corner=old_ci.size();
     for(std::size_t i=0;i<source_indices.size();++i){
         const auto source=source_indices[i],copy=count+i;
-        const auto sa=old.static_triangle_starts.at(source);
-        const auto ea=source+1<count?old.static_triangle_starts[source+1]:a.triangles.size();
-        const auto sb=next.static_triangle_starts.at(copy);
-        const auto eb=copy+1<next.static_triangle_starts.size()?next.static_triangle_starts[copy+1]:b.triangles.size();
-        if(sa>=ea||sb>=eb||(ea-sa)%3||ea-sa!=eb-sb)
-            throw std::runtime_error("Copied static prop index span differs.");
-        // Compare actual indexed corner positions and all three edge vectors
-        // of every triangle, so a small but nonzero edge cannot collapse.
-        for(std::size_t j=0;j<ea-sa;j+=3){
-            std::array<std::size_t,3> av{},bv{};
-            for(unsigned corner=0;corner<3;++corner){
-                av[corner]=3*static_cast<std::size_t>(a.triangles[sa+j+corner]);
-                bv[corner]=3*static_cast<std::size_t>(b.triangles[sb+j+corner]);
-                if(av[corner]+2>=a.positions.size()||bv[corner]+2>=b.positions.size())
-                    throw std::runtime_error("Copied static prop corner is invalid.");
-                for(unsigned axis=0;axis<3;++axis)
-                    if(!GroupTranslated(a.positions[av[corner]+axis],b.positions[bv[corner]+axis],translation[axis]))
-                        throw std::runtime_error("Copied static prop vertex exceeds bounded translation precision.");
-                if(old.static_instances[source].mesh_collision){
-                    if(collision_corner>=new_ci.size())throw std::runtime_error("Copied mesh collision span is missing.");
-                    const auto cv=3*static_cast<std::size_t>(new_ci[collision_corner++]);
-                    if(cv+2>=new_collision.size()||
-                       !std::equal(b.positions.begin()+bv[corner],b.positions.begin()+bv[corner]+3,new_collision.begin()+cv))
-                        throw std::runtime_error("Copied mesh collision corner differs from actual rendered corner.");
-                }
-            }
-            for(unsigned edge=0;edge<3;++edge){
-                const unsigned to=(edge+1)%3;
-                for(unsigned axis=0;axis<3;++axis)
-                    if(!GroupOffset(a.positions[av[edge]+axis],a.positions[av[to]+axis],
-                                    b.positions[bv[edge]+axis],b.positions[bv[to]+axis]))
-                        throw std::runtime_error("Copied static prop edge collapsed or lost relative shape.");
-            }
-        }
+        VerifyPropCorners(relative_reference?*relative_reference:old,next,source,copy,translation,&collision_corner);
+
     }
     if(collision_corner!=new_ci.size())
         throw std::runtime_error("Static group candidate has unexpected collision corners.");
@@ -4719,7 +4727,7 @@ void VerifyGroupGeometry(const NativeProject& old,const NativeProject& next,
 }
 
 bool NativeEditSession::ApplyStaticGroupEdit(const StaticGroupEdit& change,bool backwards,std::string& error,bool initial,
-    const DescriptorPreflight& prepare)
+    const DescriptorPreflight& prepare,const StaticPropLayout* marker)
 {
     try
     {
@@ -4732,21 +4740,45 @@ bool NativeEditSession::ApplyStaticGroupEdit(const StaticGroupEdit& change,bool 
         auto recipe=nlohmann::ordered_json::parse(source_->recipe_bytes);
         WriteStaticInstances(recipe,replacement);
         OpenedRevisionSeal prepared;
-        auto next=ValidateReviewedStaticRecipe(recipe.dump(),error,prepared);
+        auto next=ValidateReviewedStaticRecipe(recipe.dump(),error,prepared,change.layout.has_value());
         if(!next)return false;
         if(next->static_instances!=replacement||next->scene_runtime_sha256!=project_.scene_runtime_sha256)
             throw std::runtime_error("Static group candidate changed another placement or environment.");
-        if(!backwards)VerifyGroupGeometry(project_,*next,change.source_indices,change.translation);
-        if(initial){
-            // Duplication must consume the exact same set of immutable
-            // dependencies; no new asset, descriptor or manifest is admitted.
+        const auto recipe_key=[&]{
             const auto root=fs::canonical(source_->project_path.parent_path());
             const auto u8=source_->recipe_path.lexically_relative(root).generic_u8string();
-            const std::string key(u8.begin(),u8.end());
-            auto prior=*opened_revision_seal_;prior.erase(key);
-            auto observed=prepared;observed.erase(key);
-            if(prior!=observed)
-                throw std::runtime_error("Static group changed the saved immutable dependency closure.");
+            return std::string(u8.begin(),u8.end());
+        }();
+        const auto same_closure=[&](OpenedRevisionSeal a,OpenedRevisionSeal b){
+            a.erase(recipe_key);b.erase(recipe_key);return a==b;
+        };
+        std::optional<OpenedRevisionSeal> reference_seal;
+        if(!backwards){
+            if(change.layout){
+                auto relative_rows=change.before;
+                relative_rows.insert(relative_rows.end(),change.layout->relative_rows.begin(),change.layout->relative_rows.end());
+                auto relative_recipe=nlohmann::ordered_json::parse(source_->recipe_bytes);WriteStaticInstances(relative_recipe,relative_rows);
+                reference_seal.emplace();
+                const auto relative=ValidateReviewedStaticRecipe(relative_recipe.dump(),error,*reference_seal,true);
+                if(!relative)return false;
+                if(relative->static_instances!=relative_rows||relative->scene_runtime_sha256!=project_.scene_runtime_sha256||
+                   !same_closure(prepared,*reference_seal))
+                    throw std::runtime_error("Static layout relative reference closure differs.");
+                VerifyGroupGeometry(project_,*next,change.source_indices,change.translation,&*relative);
+            }else VerifyGroupGeometry(project_,*next,change.source_indices,change.translation);
+        }
+        if(initial){
+            // Old duplicate must consume the exact same closure. The
+            // explicit layout variant may add only exact mapped local assets.
+            auto expected_closure=*opened_revision_seal_;
+            if(change.layout){
+                for(const auto& [name,stamp]:change.layout->mapped_dependencies){
+                    auto [it,added]=expected_closure.emplace(name,stamp);
+                    if(!added&&it->second!=stamp)throw std::runtime_error("Mapped static layout asset conflicts with saved closure.");
+                }
+            }
+            if(!same_closure(expected_closure,prepared))
+                throw std::runtime_error("Static group/layout changed the authorized immutable dependency closure.");
         }
         if(prepare){
             // Preserve the exact current non-static Recipe/actor state,
@@ -4766,6 +4798,10 @@ bool NativeEditSession::ApplyStaticGroupEdit(const StaticGroupEdit& change,bool 
         VerifyReviewedStaticHistory();
         for(const auto& pin:change.asset_pins)VerifyReviewedStaticRevision(pin);
         VerifyPreparedStaticRecipeSeal(prepared);
+        if(reference_seal)VerifyPreparedStaticRecipeSeal(*reference_seal);
+        // External marker is only an input to the initial local draft. Once
+        // incorporated, undo/save depend on installed assets, not that file.
+        if(marker&&!OpenStaticPropLayout(marker->Path(),marker->Sha256(),error))return false;
         // Only validated composed static geometry is adopted. Other Recipe
         // drafts, actor bindings, selection and presentation remain intact.
         project_.geometry=std::move(next->geometry);
@@ -4849,6 +4885,127 @@ std::optional<std::vector<std::string>> NativeEditSession::DuplicateStaticPropGr
         return std::optional<std::vector<std::string>>(std::move(result));
     }
     catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
+std::optional<std::string> NativeEditSession::SaveStaticPropLayout(std::span<const std::string> ids,
+    std::size_t expected_geometry_revision,const fs::path& destination,std::string& error)const
+{
+    try{
+        RequireStaticPropLayoutReady();
+        if(expected_geometry_revision!=geometry_revision_||ids.size()<2||ids.size()>8)
+            throw std::runtime_error("Select 2..8 current committed static props.");
+        const std::set<std::string> selected(ids.begin(),ids.end());
+        if(selected.size()!=ids.size())throw std::runtime_error("Select distinct static props.");
+        const auto authored=nlohmann::ordered_json::parse(source_->recipe_bytes).at("static_instances");
+        const std::set<std::string> known{"id","asset_manifest","runtime_sha256","position_meters","yaw_degrees","uniform_scale",
+            "base_color_linear","collision_mode","collision_box","collision_partition","presentation_background","casts_scene_shadow"};
+        StaticPropLayout layout;
+        std::vector<NativeStaticInstance> relative_rows;
+        std::vector<std::size_t> selected_indices;
+        std::array<float,3> anchor{};
+        for(std::size_t i=0;i<project_.static_instances.size();++i){
+            const auto& row=project_.static_instances[i];if(!selected.contains(row.id))continue;
+            if(row.presentation_background||row.collision_partition||row.collision_box)
+                throw std::runtime_error("Static layout excludes backgrounds, collision partitions and manual boxes.");
+            const auto original=std::ranges::find_if(authored,[&](const auto& item){return item.at("id")==row.id;});
+            if(original==authored.end()||!original->is_object())throw std::runtime_error("Static layout prop is not committed.");
+            for(auto f=original->begin();f!=original->end();++f)
+                if(!known.contains(f.key()))throw std::runtime_error("Static layout prop has unsupported authored fields.");
+            const auto resolved=ResolveStaticLayoutAsset(fs::u8path(row.manifest),error);
+            if(!resolved)return std::nullopt;
+            if(resolved->revision.runtime_sha256!=row.runtime_sha256)
+                throw std::runtime_error("Static layout source asset changed; reopen.");
+            for(const auto& [name,stamp]:resolved->dependencies){
+                const auto it=opened_revision_seal_->find(name);
+                if(it==opened_revision_seal_->end()||it->second!=stamp)
+                    throw std::runtime_error("Static layout source asset is not in the saved exact closure.");
+            }
+            const auto found=std::ranges::find(layout.slots_,resolved->slot);
+            const auto slot=static_cast<std::size_t>(found-layout.slots_.begin());
+            if(found==layout.slots_.end())layout.slots_.push_back(resolved->slot);
+            if(relative_rows.empty())anchor=row.position;
+            auto relative=row;
+            for(unsigned axis=0;axis<3;++axis){
+                relative.position[axis]-=anchor[axis];
+                if(!GroupTranslated(row.position[axis],relative.position[axis],-anchor[axis]))
+                    throw std::runtime_error("Static layout relative position exceeds bounded precision.");
+            }
+            for(std::size_t n=0;n<relative_rows.size();++n)for(unsigned axis=0;axis<3;++axis)
+                if(!GroupOffset(project_.static_instances[selected_indices[n]].position[axis],row.position[axis],
+                    relative_rows[n].position[axis],relative.position[axis]))
+                    throw std::runtime_error("Static layout relative placement collapsed.");
+            layout.rows_.push_back({slot,relative.position,row.yaw_degrees,row.uniform_scale,row.base_color_linear,row.mesh_collision,row.casts_scene_shadow});
+            selected_indices.push_back(i);relative_rows.push_back(std::move(relative));
+        }
+        if(selected_indices.size()!=ids.size())throw std::runtime_error("Unknown selected static layout prop.");
+        auto recipe=nlohmann::ordered_json::parse(source_->recipe_bytes);WriteStaticInstances(recipe,relative_rows);
+        OpenedRevisionSeal relative_seal;
+        const auto relative=ValidateReviewedStaticRecipe(recipe.dump(),error,relative_seal,true);
+        if(!relative)return std::nullopt;
+        if(relative->static_instances!=relative_rows||relative->scene_runtime_sha256!=project_.scene_runtime_sha256)
+            throw std::runtime_error("Static layout reference geometry did not retain selected source roles.");
+        const std::array<float,3> shift{-anchor[0],-anchor[1],-anchor[2]};
+        for(std::size_t i=0;i<relative_rows.size();++i)VerifyPropCorners(project_,*relative,selected_indices[i],i,shift,nullptr);
+        VerifyPreparedStaticRecipeSeal(relative_seal);VerifyReviewedStaticHistory();
+        return PublishStaticPropLayout(layout,destination,error);
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
+std::optional<std::vector<std::string>> NativeEditSession::PlaceStaticPropLayout(const StaticPropLayout& layout,
+    std::span<const StaticPropLayoutMapping> mapping,const std::array<float,3>& anchor,
+    std::size_t expected_geometry_revision,std::string& error,const DescriptorPreflight& prepare)
+{
+    try{
+        RequireStaticPropLayoutReady();
+        if(expected_geometry_revision!=geometry_revision_||!std::ranges::all_of(anchor,GroupCoordinate))
+            throw std::runtime_error("Static layout placement is stale or outside the +/-1000m bound.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto rel=layout.Path().lexically_relative(root);
+        if(rel.empty()||*rel.begin()!="..")throw std::runtime_error("Use an explicit static layout marker outside the target Project.");
+        const auto current=OpenStaticPropLayout(layout.Path(),layout.Sha256(),error);
+        if(!current)return std::nullopt;
+        if(mapping.size()!=current->Slots().size()||project_.static_instances.size()+current->Rows().size()>64)
+            throw std::runtime_error("Explicitly map every asset slot and remain within 64 static instances.");
+        std::vector<std::optional<ResolvedStaticLayoutAsset>> resolved(mapping.size());
+        StaticGroupEdit change{project_.static_instances,project_.static_instances,{},{},anchor,StaticLayoutPlacement{}};
+        for(const auto& item:mapping){
+            if(item.slot>=resolved.size()||resolved[item.slot]||item.manifest.empty())
+                throw std::runtime_error("Unknown or duplicate static layout asset mapping.");
+            auto asset=ResolveStaticLayoutAsset(item.manifest,error);if(!asset)return std::nullopt;
+            if(asset->slot!=current->Slots()[item.slot])
+                throw std::runtime_error("Mapped static layout asset does not match exact manifest and runtime pins.");
+            for(const auto& [name,stamp]:asset->dependencies){
+                auto [it,added]=change.layout->mapped_dependencies.emplace(name,stamp);
+                if(!added&&it->second!=stamp)throw std::runtime_error("Mapped static layout asset dependency conflict.");
+            }
+            change.asset_pins.push_back(asset->revision);resolved[item.slot]=std::move(asset);
+        }
+        std::vector<std::string> result;result.reserve(current->Rows().size());
+        for(const auto& row:current->Rows()){
+            const auto& asset=*resolved.at(row.slot);
+            const auto text=asset.revision.manifest.generic_u8string();std::string manifest(text.begin(),text.end());
+            NativeStaticInstance relative{NextStaticInstanceId(change.after),std::move(manifest),asset.revision.runtime_sha256,
+                row.offset,row.yaw,row.scale,row.color,row.mesh_collision};
+            relative.casts_scene_shadow=row.casts_scene_shadow;
+            auto placed=relative;
+            for(unsigned axis=0;axis<3;++axis){
+                placed.position[axis]+=anchor[axis];
+                if(!GroupTranslated(relative.position[axis],placed.position[axis],anchor[axis]))
+                    throw std::runtime_error("Static layout target position exceeds bounded precision.");
+            }
+            for(std::size_t i=0;i<change.layout->relative_rows.size();++i)for(unsigned axis=0;axis<3;++axis)
+                if(!GroupOffset(change.layout->relative_rows[i].position[axis],row.offset[axis],
+                    change.after[change.before.size()+i].position[axis],placed.position[axis]))
+                    throw std::runtime_error("Static layout target relative placement collapsed.");
+            change.source_indices.push_back(change.after.size());
+            result.push_back(placed.id);change.layout->relative_rows.push_back(std::move(relative));
+            change.after.push_back(std::move(placed));
+        }
+        undo_.reserve(undo_.size()+1);
+        if(!ApplyStaticGroupEdit(change,false,error,true,prepare,&*current))return std::nullopt;
+        undo_.push_back(std::move(change));redo_.clear();
+        return std::optional<std::vector<std::string>>(std::move(result));
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }
 
 bool NativeEditSession::MoveStaticInstance(std::string_view id,const std::array<float,3>& position,std::string& error)
