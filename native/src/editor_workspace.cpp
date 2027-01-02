@@ -212,7 +212,7 @@ bool EditorWorkspace::MayClose() const
 #ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
     if(generic_creator_active_&&generic_creator_&&generic_creator_->HasUnsavedScaleLayer())return false;
 #endif
-    return !scene_motion_modal_&&!environment_revision_modal_&&!static_group_modal_&&!static_group_pending_&&!local_draft_check_busy_&&!static_inspection_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
+    return !scene_motion_modal_&&!environment_revision_modal_&&!static_group_modal_&&!static_prop_layout_modal_&&!static_group_pending_&&!local_draft_check_busy_&&!static_inspection_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
 }
 
 EditorWorkspace::EditorWorkspace(NativeEditSession& edit)
@@ -423,6 +423,9 @@ void EditorWorkspace::AdoptPreparedProject(NativeEditSession next,std::unique_pt
     scene_.reset(); // Its borrowed asset/profile storage belongs to the still-live old edit.
     environment_revision_history_.reset(); // A different descriptor/session adoption invalidates this separate revision history.
     environment_revision_frame_accepted_=false;environment_revision_pending_.reset();
+    static_prop_layout_modal_=false;static_prop_layout_reviewed_.reset();static_prop_layout_mapping_.clear();
+    static_prop_layout_ids_.clear();static_prop_layout_ack_=false;static_prop_layout_mapped_=false;
+    static_prop_layout_result_.clear();static_prop_layout_error_.clear();
     edit_ = std::move(next);
     scene_ = std::move(next_scene);
     rendered_geometry_revision_=edit_.GeometryRevision();
@@ -2768,7 +2771,7 @@ void EditorWorkspace::RawAssetImport::SelectFile(const std::filesystem::path& pa
     }
 }
 
-bool EditorWorkspace::ReadImportDirectory(ImportDirectory& form,const std::filesystem::path& directory,bool character,bool project_files)
+bool EditorWorkspace::ReadImportDirectory(ImportDirectory& form,const std::filesystem::path& directory,bool character,bool project_files,std::string_view suffix)
 {
     namespace fs = std::filesystem;
     std::error_code ec;
@@ -2791,12 +2794,14 @@ bool EditorWorkspace::ReadImportDirectory(ImportDirectory& form,const std::files
     for (; entry!=end && !ec && scanned<scan_limit; entry.increment(ec),++scanned)
     {
         std::error_code status_error;
-        const auto status=entry->status(status_error);
+        const auto status=suffix.empty()?entry->status(status_error):entry->symlink_status(status_error);
         if (status_error) continue;
         const auto path=entry->path();
         const bool folder=fs::is_directory(status);
-        if (!folder && !(fs::is_regular_file(status) && (project_files ? path.extension()==".json" : NativeEditSession::AcceptsRawAssetFile(path,character)))) continue;
         const auto label=path.filename().u8string();
+        const bool matches=suffix.empty()?(project_files ? path.extension()==".json" : NativeEditSession::AcceptsRawAssetFile(path,character)):
+            std::string_view(reinterpret_cast<const char*>(label.data()),label.size()).ends_with(suffix);
+        if(!folder&&!(fs::is_regular_file(status)&&matches))continue;
         choices.push_back({path,std::string(label.begin(),label.end()),folder});
     }
     std::ranges::sort(choices,[](const auto& a,const auto& b){
@@ -2813,14 +2818,14 @@ bool EditorWorkspace::ReadImportDirectory(ImportDirectory& form,const std::files
 }
 
 std::optional<std::filesystem::path> EditorWorkspace::DrawImportDirectory(ImportDirectory& form,
-    const std::filesystem::path& selected,bool character,bool project_files)
+    const std::filesystem::path& selected,bool character,bool project_files,std::string_view suffix)
 {
     ImGui::SetNextItemWidth(440.F);
     const bool folder_enter=ImGui::InputText("##ImportFolder",form.folder.data(),form.folder.size(),ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
     std::optional<std::filesystem::path> selection;
     const auto navigate=[&](const std::filesystem::path& folder) {
-        if (ReadImportDirectory(form,folder,character,project_files)) selection.emplace();
+        if (ReadImportDirectory(form,folder,character,project_files,suffix)) selection.emplace();
     };
     if (ImGui::Button("Go") || folder_enter)
     {
@@ -2980,10 +2985,10 @@ void EditorWorkspace::DrawSceneAssetPicker()
 }
 
 void EditorWorkspace::DrawCookedAssetPicker(std::array<char,1024>& manifest,
-    std::vector<std::string>& choices,const char* hint,const char* browse,const char* popup,bool characters_only)
+    std::vector<std::string>& choices,const char* hint,const char* browse,const char* popup,bool characters_only,const char* field_label)
 {
     ImGui::SetNextItemWidth(370.F);
-    ImGui::InputTextWithHint("##CookedAssetManifest",hint,manifest.data(),manifest.size());
+    ImGui::InputTextWithHint(field_label,hint,manifest.data(),manifest.size());
     ImGui::SameLine();
     if (ImGui::Button(browse))
     {
@@ -4193,7 +4198,7 @@ bool EditorWorkspace::SyncStaticGeometry()
     return true;
 }
 
-std::string EditorWorkspace::StaticGroupBlockReason(bool creating)const
+std::string EditorWorkspace::StaticGroupBlockReason(bool creating,bool need_frame)const
 {
     if(!edit_.HasSource()||edit_.Project().empty_scene||(creating&&edit_.IsDirty()))
         return "Use a saved Project and committed static props; save and reopen if needed.";
@@ -4204,9 +4209,9 @@ std::string EditorWorkspace::StaticGroupBlockReason(bool creating)const
        edit_.FaceKeyPreview()||edit_.SceneKeyLightPreview()||edit_.SceneShadowPreview()||
        edit_.SceneWindPreview()||!edit_.PresentationMoodPreview().empty())
         return "Resolve active presentation previews before duplicating or changing group history.";
-    if(!scene_||rendered_geometry_revision_!=edit_.GeometryRevision()||!viewport_.Width()||!viewport_.Height()||
+    if(need_frame&&(!scene_||rendered_geometry_revision_!=edit_.GeometryRevision()||!viewport_.Width()||!viewport_.Height()||
        !bgfx::isValid(viewport_.Color())||preview_outline_supersample_||viewport_.Samples()!=1||
-       !fate::editor_environment_frame::Supports(viewport_.Width(),viewport_.Height()))
+       !fate::editor_environment_frame::Supports(viewport_.Width(),viewport_.Height())))
         return "Static prop group requires a current supported ordinary 1x viewport.";
     return {};
 }
@@ -4214,13 +4219,15 @@ std::string EditorWorkspace::StaticGroupBlockReason(bool creating)const
 void EditorWorkspace::ProcessStaticGroupAfterFrame(std::uint32_t completed_frame)
 {
     auto pending=std::move(*static_group_pending_);static_group_pending_.reset();
-    const bool creating=pending.action==StaticGroupAction::Duplicate;
+    const bool placing=pending.action==StaticGroupAction::PlaceLayout;
+    const bool creating=pending.action==StaticGroupAction::Duplicate||placing;
     const auto report=[&](std::string error){
-        if(creating)static_group_error_=error;
+        if(placing)static_prop_layout_error_=error;else if(creating)static_group_error_=error;
         status_=std::move(error);
     };
     const auto* context=ImGui::GetCurrentContext();
-    if(!context||context->WithinFrameScope||(creating&&!static_group_modal_)||
+    if(!context||context->WithinFrameScope||(creating&&!placing&&!static_group_modal_)||
+       (placing&&(!static_prop_layout_modal_||!pending.layout))||
        pending.project!=edit_.ProjectFile()||pending.geometry_revision!=edit_.GeometryRevision()||
        (pending.action==StaticGroupAction::Undo&&!edit_.NextUndoIsStaticPropGroup())||
        (pending.action==StaticGroupAction::Redo&&!edit_.NextRedoIsStaticPropGroup())){
@@ -4265,7 +4272,12 @@ void EditorWorkspace::ProcessStaticGroupAfterFrame(std::uint32_t completed_frame
             return true;
         };
         std::string error;
-        if(creating){
+        if(placing){
+            if(!edit_.PlaceStaticPropLayout(*pending.layout,pending.layout_mapping,pending.translation,pending.geometry_revision,error,prepare)){
+                static_prop_layout_ack_=false;static_prop_layout_mapped_=false;
+                report(error.empty()?"Static prop layout candidate refused. Recipe unchanged.":error+" Recipe and history unchanged.");return;
+            }
+        }else if(creating){
             if(!edit_.DuplicateStaticPropGroup(pending.ids,pending.translation,pending.geometry_revision,error,prepare)){
                 report(error.empty()?"Static group candidate refused. Recipe unchanged.":error+" Recipe and history unchanged.");return;
             }
@@ -4284,7 +4296,11 @@ void EditorWorkspace::ProcessStaticGroupAfterFrame(std::uint32_t completed_frame
         // Other rows were untouched, so an existing Inspector draft is not
         // silently reset on the new geometry revision.
         static_inspector_revision_=edit_.GeometryRevision();
-        if(creating){
+        if(placing){
+            static_prop_layout_ack_=false;static_prop_layout_mapped_=false;
+            static_prop_layout_result_="Static prop layout draft accepted after actual native frame. Use Undo or Save Recipe.";
+            static_prop_layout_error_.clear();status_=static_prop_layout_result_;
+        }else if(creating){
             static_group_ids_.clear();static_group_ack_=false;
             static_group_error_="Static group draft accepted after actual native frame. Use Undo or Save Recipe.";
             status_=static_group_error_;
@@ -4357,6 +4373,217 @@ bool EditorWorkspace::DrawStaticPropGroup(bool show_button,bool requested)
     if(ImGui::Button("Close")){
         static_group_modal_=false;static_group_ids_.clear();static_group_ack_=false;ImGui::CloseCurrentPopup();
     }
+    ImGui::EndDisabled();ImGui::EndPopup();return true;
+}
+
+bool EditorWorkspace::DrawStaticPropLayout(bool show_button,bool save_requested,bool place_requested)
+{
+    const auto save_block=StaticGroupBlockReason(true,false),place_block=StaticGroupBlockReason(true);
+    if(show_button){
+        ImGui::BeginDisabled(!save_block.empty());
+        save_requested|=ImGui::Button("Save Prop Layout...");
+        ImGui::EndDisabled();ImGui::SameLine();
+        ImGui::BeginDisabled(!place_block.empty());
+        place_requested|=ImGui::Button("Place Prop Layout...");
+        ImGui::EndDisabled();
+    }
+    if((save_requested&&save_block.empty())||(place_requested&&place_block.empty())){
+        static_prop_layout_modal_=true;static_prop_layout_saving_=save_requested;
+        static_prop_layout_project_=edit_.ProjectFile();static_prop_layout_revision_=edit_.GeometryRevision();
+        static_prop_layout_ids_.clear();static_prop_layout_path_.fill(0);static_prop_layout_sha_.fill(0);
+        static_prop_layout_reviewed_.reset();static_prop_layout_mapping_.clear();static_prop_layout_anchor_={};
+        static_prop_layout_result_.clear();static_prop_layout_error_.clear();
+        static_prop_layout_ack_=false;static_prop_layout_mapped_=false;
+        static_layout_browser_={};static_layout_browse_selection_.clear();
+        ImGui::OpenPopup("Static Prop Layout");
+    }
+    if(!static_prop_layout_modal_)return false;
+    if(!ImGui::BeginPopupModal("Static Prop Layout",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+        static_prop_layout_modal_=false;return true;
+    }
+    const auto close=[&]{
+        static_prop_layout_modal_=false;static_prop_layout_reviewed_.reset();static_prop_layout_mapping_.clear();
+        static_prop_layout_ids_.clear();static_prop_layout_ack_=false;static_prop_layout_mapped_=false;
+        ImGui::CloseCurrentPopup();
+    };
+    if(close_requested_&&!static_group_pending_){close_requested_=false;close();ImGui::EndPopup();return true;}
+    const bool fresh=static_prop_layout_project_==edit_.ProjectFile()&&static_prop_layout_revision_==edit_.GeometryRevision();
+    const auto& blocked=static_prop_layout_saving_?save_block:place_block;
+    const bool can_edit=fresh&&blocked.empty()&&!static_group_pending_&&static_prop_layout_result_.empty();
+    if(static_prop_layout_saving_){
+        ImGui::TextWrapped("Save 2 to 8 committed ordinary props as a reusable unsigned local arrangement. First selected row in Recipe order is the anchor. No asset bytes, source paths, or changes to this Project.");
+        ImGui::BeginDisabled(!can_edit);
+        ImGui::BeginChild("##LayoutSaveRows",{500.F,185.F},ImGuiChildFlags_Borders);
+        for(const auto& row:edit_.Project().static_instances){
+            const bool supported=!row.presentation_background&&!row.collision_partition&&!row.collision_box;
+            const auto found=std::ranges::find(static_prop_layout_ids_,row.id);bool selected=found!=static_prop_layout_ids_.end();
+            ImGui::BeginDisabled(!supported||(!selected&&static_prop_layout_ids_.size()>=8));
+            if(ImGui::Checkbox(row.id.c_str(),&selected)){
+                if(selected)static_prop_layout_ids_.push_back(row.id);else static_prop_layout_ids_.erase(found);
+                static_prop_layout_ack_=false;
+            }
+            ImGui::SameLine();ImGui::TextDisabled("%s | %.2f, %.2f, %.2f",supported?"ordinary prop":"unsupported",
+                row.position[0],row.position[1],row.position[2]);
+            ImGui::EndDisabled();
+        }
+        ImGui::EndChild();
+        ImGui::Text("%zu selected of 2 to 8",static_prop_layout_ids_.size());
+        ImGui::SetNextItemWidth(510.F);
+        if(ImGui::InputText("New layout file",static_prop_layout_path_.data(),static_prop_layout_path_.size()))static_prop_layout_ack_=false;
+        ImGui::TextDisabled("Fresh absolute .fate-prop-layout.json outside the source Project.");
+        ImGui::Checkbox("Confirm save selected props to new unsigned layout",&static_prop_layout_ack_);
+        ImGui::BeginDisabled(static_prop_layout_ids_.size()<2||!static_prop_layout_ack_||!static_prop_layout_path_[0]);
+        if(ImGui::Button("Save selected prop layout")){
+            try{
+                const auto digest=edit_.SaveStaticPropLayout(static_prop_layout_ids_,static_prop_layout_revision_,
+                    std::filesystem::u8path(static_prop_layout_path_.data()),static_prop_layout_error_);
+                if(digest){
+                    static_prop_layout_sha_.fill(0);std::ranges::copy(*digest,static_prop_layout_sha_.begin());
+                    static_prop_layout_result_="Unsigned static prop layout saved. Source Project unchanged.";
+                    status_=static_prop_layout_result_;
+                }
+            }catch(const std::exception& e){static_prop_layout_error_=e.what();}
+        }
+        ImGui::EndDisabled();ImGui::EndDisabled();
+        if(!static_prop_layout_result_.empty()){
+            ImGui::TextWrapped("%s",static_prop_layout_path_.data());
+            ImGui::TextWrapped("Layout SHA-256: %s",static_prop_layout_sha_.data());
+            if(ImGui::Button("Copy layout SHA-256"))ImGui::SetClipboardText(static_prop_layout_sha_.data());
+        }
+    }else{
+        ImGui::TextWrapped("Open an explicitly pinned unsigned local arrangement; map each asset to an already installed exact Project-local cooked SceneAsset. No asset copies or signing. Choose a world anchor and create one unsaved Recipe draft.");
+        const auto reset_review=[&]{
+            static_prop_layout_reviewed_.reset();static_prop_layout_mapping_.clear();static_prop_layout_ack_=false;
+            static_prop_layout_mapped_=false;static_prop_layout_error_.clear();
+        };
+        ImGui::BeginDisabled(!can_edit);
+        ImGui::SetNextItemWidth(510.F);
+        if(ImGui::InputText("Layout marker path",static_prop_layout_path_.data(),static_prop_layout_path_.size()))reset_review();
+        ImGui::SameLine();
+        if(ImGui::Button("Browse layout file...")){
+            static_layout_browser_={};static_layout_browse_selection_.clear();
+            try{
+                const auto path=std::filesystem::u8path(static_prop_layout_path_.data());
+                const auto directory=path.is_absolute()?path.parent_path():edit_.ProjectFolder().parent_path();
+                ReadImportDirectory(static_layout_browser_,directory,false,false,".fate-prop-layout.json");
+            }catch(const std::exception& e){static_layout_browser_.error=e.what();}
+            ImGui::OpenPopup("Browse Prop Layout");
+        }
+        if(ImGui::BeginPopupModal("Browse Prop Layout",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+            if(const auto chosen=DrawImportDirectory(static_layout_browser_,static_layout_browse_selection_,false,false,".fate-prop-layout.json"))
+                static_layout_browse_selection_=*chosen;
+            const auto selected=static_layout_browse_selection_.u8string();
+            ImGui::BeginDisabled(selected.empty()||selected.size()>=static_prop_layout_path_.size());
+            if(ImGui::Button("Use layout file")){
+                const std::string bytes(selected.begin(),selected.end());
+                if(bytes!=static_prop_layout_path_.data()){
+                    static_prop_layout_path_.fill(0);std::ranges::copy(bytes,static_prop_layout_path_.begin());reset_review();
+                }
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndDisabled();ImGui::SameLine();
+            if(ImGui::Button("Cancel"))ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+        ImGui::SetNextItemWidth(510.F);
+        if(ImGui::InputText("Expected layout SHA-256",static_prop_layout_sha_.data(),static_prop_layout_sha_.size()))reset_review();
+        ImGui::BeginDisabled(!static_prop_layout_path_[0]||std::string_view(static_prop_layout_sha_.data()).size()!=64);
+        if(ImGui::Button("Review exact layout marker")){
+            reset_review();
+            try{
+                const auto path=std::filesystem::u8path(static_prop_layout_path_.data());
+                const auto rel=path.lexically_relative(edit_.ProjectFolder());
+                if(rel.empty()||*rel.begin()!="..")static_prop_layout_error_="Choose a layout marker outside the target Project.";
+                else static_prop_layout_reviewed_=NativeEditSession::OpenStaticPropLayout(path,static_prop_layout_sha_.data(),static_prop_layout_error_);
+                if(static_prop_layout_reviewed_)static_prop_layout_mapping_.resize(static_prop_layout_reviewed_->Slots().size());
+            }catch(const std::exception& e){static_prop_layout_error_=e.what();}
+        }
+        ImGui::EndDisabled();
+        if(static_prop_layout_reviewed_){
+            const auto& layout=*static_prop_layout_reviewed_;
+            ImGui::Text("Verified layout: %zu rows / %zu immutable asset slots",layout.Rows().size(),layout.Slots().size());
+            ImGui::BeginChild("##LayoutMappingRows",{660.F,245.F},ImGuiChildFlags_Borders);
+            for(std::size_t i=0;i<layout.Slots().size();++i){
+                auto& form=static_prop_layout_mapping_[i];const auto& slot=layout.Slots()[i];
+                ImGui::SeparatorText(("Slot "+std::to_string(i+1)+" | "+slot.asset_id).c_str());
+                ImGui::TextWrapped("Manifest SHA-256: %s",slot.manifest_sha256.c_str());
+                ImGui::TextWrapped("Runtime SHA-256: %s",slot.runtime_sha256.c_str());
+                const auto old=form.manifest;
+                const auto label="Installed manifest slot "+std::to_string(i+1);
+                const auto browse="Browse slot "+std::to_string(i+1),popup="Installed SceneAsset slot "+std::to_string(i+1);
+                DrawCookedAssetPicker(form.manifest,form.choices,"Project-relative installed SceneAsset",browse.c_str(),popup.c_str(),false,label.c_str());
+                if(old!=form.manifest){static_prop_layout_mapped_=false;static_prop_layout_ack_=false;}
+            }
+            ImGui::EndChild();
+            const bool all_mapped=std::ranges::all_of(static_prop_layout_mapping_,[](const auto& x){return x.manifest[0]!=0;});
+            ImGui::BeginDisabled(!all_mapped);
+            if(ImGui::Button("Verify installed mappings")){
+                static_prop_layout_ack_=false;static_prop_layout_mapped_=false;static_prop_layout_error_.clear();
+                bool valid=true;
+                for(std::size_t i=0;i<layout.Slots().size();++i){
+                    try{
+                        const auto pin=edit_.ReviewStaticAssetRevision(std::filesystem::u8path(static_prop_layout_mapping_[i].manifest.data()),static_prop_layout_error_);
+                        if(!pin||pin->manifest_sha256!=layout.Slots()[i].manifest_sha256||pin->runtime_sha256!=layout.Slots()[i].runtime_sha256){
+                            static_prop_layout_error_="Slot "+std::to_string(i+1)+" must map to the exact installed asset bytes. "+static_prop_layout_error_;
+                            valid=false;break;
+                        }
+                    }catch(const std::exception& e){static_prop_layout_error_=e.what();valid=false;break;}
+                }
+                static_prop_layout_mapped_=valid;
+            }
+            ImGui::EndDisabled();
+            if(static_prop_layout_mapped_)ImGui::TextUnformatted("Exact installed asset mappings verified.");
+            else ImGui::TextDisabled("Map every slot explicitly. Install missing cooked assets separately.");
+            const char* anchors[]{"Anchor X (m)","Anchor Y (m)","Anchor Z (m)"};
+            for(unsigned axis=0;axis<3;++axis)
+                if(ImGui::InputFloat(anchors[axis],&static_prop_layout_anchor_[axis],0.F,0.F,"%.4f"))static_prop_layout_ack_=false;
+            // Explicit reviewed rows, not blind slot-count confirmation.
+            // The displayed world result uses the same float placement
+            // addition as the core; exact decoded closure/corners are still
+            // independently revalidated before the candidate frame.
+            bool preview_inside_bound=true;
+            ImGui::BeginChild("##ReviewedLayoutRows",{660.F,220.F},ImGuiChildFlags_Borders);
+            for(std::size_t i=0;i<layout.Rows().size();++i){
+                const auto& row=layout.Rows()[i];
+                const auto& slot=layout.Slots().at(row.slot);
+                std::array<float,3> world{};
+                for(unsigned axis=0;axis<3;++axis)world[axis]=row.offset[axis]+static_prop_layout_anchor_[axis];
+                preview_inside_bound&=std::ranges::all_of(world,[](float x){return std::isfinite(x)&&std::abs(x)<=1000.F;});
+                ImGui::SeparatorText(("Row "+std::to_string(i+1)+" | Slot "+std::to_string(row.slot+1)+" | "+slot.asset_id).c_str());
+                const auto& mapped=static_prop_layout_mapping_.at(row.slot).manifest;
+                ImGui::TextWrapped("Mapped: %s",mapped[0]?mapped.data():"not mapped");
+                ImGui::Text("Offset (m): %.4f, %.4f, %.4f | World (m): %.4f, %.4f, %.4f",
+                    row.offset[0],row.offset[1],row.offset[2],world[0],world[1],world[2]);
+                ImGui::Text("Yaw %.2f | Scale %.4f | %s | %s",row.yaw,row.scale,
+                    row.mesh_collision?"mesh collision":"visual only",row.casts_scene_shadow?"casts shadow":"no shadow cast");
+                if(row.color)ImGui::Text("Linear RGB: %.4f, %.4f, %.4f",(*row.color)[0],(*row.color)[1],(*row.color)[2]);
+                else ImGui::TextUnformatted("Linear RGB: authored asset default");
+            }
+            ImGui::EndChild();
+            if(!preview_inside_bound)ImGui::TextDisabled("A target row is outside the +/-1000m placement bound.");
+            ImGui::Checkbox("Confirm exact layout, mappings and world anchor",&static_prop_layout_ack_);
+            const bool valid=preview_inside_bound&&static_prop_layout_mapped_&&static_prop_layout_ack_&&edit_.Project().static_instances.size()+layout.Rows().size()<=64&&
+                std::ranges::all_of(static_prop_layout_anchor_,[](float x){return std::isfinite(x)&&std::abs(x)<=1000.F;});
+            ImGui::BeginDisabled(!valid);
+            if(ImGui::Button("Place reviewed prop layout")){
+                try{
+                    PendingStaticGroup pending{StaticGroupAction::PlaceLayout,static_prop_layout_revision_,static_prop_layout_project_,{},static_prop_layout_anchor_};
+                    pending.layout=layout;
+                    for(std::size_t i=0;i<static_prop_layout_mapping_.size();++i)
+                        pending.layout_mapping.push_back({i,std::filesystem::u8path(static_prop_layout_mapping_[i].manifest.data())});
+                    static_group_pending_=std::move(pending);
+                }catch(const std::exception& e){static_prop_layout_error_=e.what();}
+            }
+            ImGui::EndDisabled();
+        }
+        ImGui::EndDisabled();
+    }
+    if(!static_prop_layout_result_.empty())ImGui::TextWrapped("%s",static_prop_layout_result_.c_str());
+    if(!static_prop_layout_error_.empty())ImGui::TextWrapped("%s",static_prop_layout_error_.c_str());
+    if(!blocked.empty()&&static_prop_layout_result_.empty())ImGui::TextDisabled("%s",blocked.c_str());
+    if(!fresh&&static_prop_layout_result_.empty())ImGui::TextDisabled("Layout form is stale. Reopen the tool.");
+    ImGui::BeginDisabled(static_group_pending_.has_value());
+    if(ImGui::Button("Close"))close();
     ImGui::EndDisabled();ImGui::EndPopup();return true;
 }
 
@@ -7480,7 +7707,7 @@ void EditorWorkspace::DrawStaticInspectionMode()
 void EditorWorkspace::Draw()
 {
     export_.Poll(export_status_);
-    if(static_group_pending_&&!static_group_modal_){
+    if(static_group_pending_&&!static_group_modal_&&!static_prop_layout_modal_){
         ImGui::DockSpaceOverViewport(0,nullptr,ImGuiDockNodeFlags_KeepAliveOnly);
         ImGui::Begin("Fate Scene");ImGui::TextUnformatted("Preparing static group history after the completed native host frame.");ImGui::End();
         return;
@@ -7537,7 +7764,7 @@ void EditorWorkspace::Draw()
     }
 #endif
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},scene_motion{},replace_environment{},duplicate_static_group{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},inspect_static_character{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},scene_motion{},replace_environment{},duplicate_static_group{},save_prop_layout{},place_prop_layout{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},inspect_static_character{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -7584,6 +7811,9 @@ void EditorWorkspace::Draw()
             menu.duplicate_static_group=ImGui::MenuItem("Duplicate Static Prop Group...",nullptr,false,group_block.empty());
             if(!group_block.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                 ImGui::SetTooltip("%s",group_block.c_str());
+            const auto layout_save_block=StaticGroupBlockReason(true,false);
+            menu.save_prop_layout=ImGui::MenuItem("Save Prop Layout...",nullptr,false,layout_save_block.empty());
+            menu.place_prop_layout=ImGui::MenuItem("Place Prop Layout...",nullptr,false,group_block.empty());
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("View"))
@@ -7651,6 +7881,8 @@ void EditorWorkspace::Draw()
         }
         if(edit_.HasSource()&&!edit_.Project().empty_scene){
             if(DrawStaticPropGroup(!use_menu,menu.duplicate_static_group)){ImGui::End();return;}
+            if(!use_menu)toolbar_next(132.F);
+            if(DrawStaticPropLayout(!use_menu,menu.save_prop_layout,menu.place_prop_layout)){ImGui::End();return;}
             if(!use_menu)toolbar_next(132.F);
         }
         DrawNewProject(!use_menu,menu.new_project);

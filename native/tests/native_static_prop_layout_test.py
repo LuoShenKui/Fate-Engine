@@ -126,5 +126,53 @@ def main(exe,source):
     print("Exact source/target/private unsigned marker inventory and malformed cases verified.")
 
 
+def main_ui(exe,source):
+    a,ap,ar,adoc=prepare(source,"--group-ui")
+    b,bp,_,br=create_fixture(source)
+    target=json.loads(br.read_bytes())
+    # Independent target already has its own unselected, higher ordinary
+    # visual prop. Both mapped placements stay within prior native bounds.
+    existing=target["static_instances"][0]
+    existing.update(position_meters=[8,1.25,0],uniform_scale=.25)
+    dump(br,target)
+    shutil.copytree(a/"props",b/"installed/alpha")
+    shutil.copytree(a/"candidate",b/"installed/beta")
+    holder=a.parent/(a.name+".layout-files")
+    print(f"Retained private layout UI fixtures {a}, {b}, and {holder}",flush=True)
+    before_a,before_b=inventory(a),inventory(b)
+    am,ah,astat=pin(a);bm,bh,bstat=pin(b)
+    r=capture(a.parent/(a.name+"-layout-ui-native"),180,str(exe),str(ap),ah,str(bp),bh,"--layout-ui")
+    print((r.stdout+r.stderr).decode(errors="replace"),end="");assert r.returncode==0,r.returncode
+    for marker,digest,identity in ((am,ah,astat),(bm,bh,bstat)):
+        now=marker.lstat()
+        assert marker.resolve()==marker and stat.S_ISREG(now.st_mode) and now.st_uid==os.getuid() and now.st_nlink==1
+        assert identity_fields(now)==identity_fields(identity) and sha(marker)==digest
+        assert identity_fields(marker.lstat())==identity_fields(identity)
+        marker.unlink()
+    assert inventory(a)==before_a
+    after_b=inventory(b)
+    assert before_b.keys()==after_b.keys() and {k for k in before_b if before_b[k]!=after_b[k]}=={br.name}
+    expected=copy.deepcopy(target)
+    for i,source_row in enumerate(adoc["static_instances"][:2]):
+        row=copy.deepcopy(source_row)
+        row.update(id=f"static-{i+1}",asset_manifest=f"installed/{('alpha','beta')[i]}/navigation.asset.json",
+            position_meters=[v-av+anchor for v,av,anchor in zip(source_row["position_meters"],adoc["static_instances"][0]["position_meters"],(1,.75,4))])
+        if row.get("collision_mode")=="mesh":row.pop("collision_mode")
+        if row.get("casts_scene_shadow") is True:row.pop("casts_scene_shadow")
+        if row.get("yaw_degrees")==0:row.pop("yaw_degrees")
+        expected["static_instances"].append(row)
+    assert json.loads(br.read_bytes())==expected
+    marker=holder/"arrangement.fate-prop-layout.json"
+    assert list(holder.iterdir())==[marker] and marker.stat().st_nlink==1
+    data=json.loads(marker.read_bytes())
+    assert data["schema"]=="fate.local.static-prop-layout.v1" and data["unsigned"] and not data["stageable"]
+    assert len(data["rows"])==2 and len(data["asset_slots"])==2
+    assert data["rows"][0]["offset_meters"]==[0,0,0] and data["rows"][1]["offset_meters"]==[4,0,0]
+    assert all(data["asset_slots"][i]["runtime_sha256"]==adoc["static_instances"][i]["runtime_sha256"] for i in range(2))
+    assert str(a) not in marker.read_text() and str(b) not in marker.read_text()
+    print("Actual layout UI source and exact target Recipe inventory verified.")
+
+
 if __name__=="__main__":
-    main(*(Path(x).resolve(strict=True) for x in sys.argv[1:]))
+    assert len(sys.argv)==3 or (len(sys.argv)==4 and sys.argv[3]=="--ui")
+    (main_ui if len(sys.argv)==4 else main)(*(Path(x).resolve(strict=True) for x in sys.argv[1:3]))

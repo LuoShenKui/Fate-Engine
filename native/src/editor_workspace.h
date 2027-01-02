@@ -66,7 +66,7 @@ public:
     void PollLocalDraftWindow();
     bool MayClose() const;
     void RequestClose() { close_requested_ = true; }
-    bool PlayRequested() const { return !scene_motion_modal_ && !environment_revision_modal_ && !static_group_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
+    bool PlayRequested() const { return !scene_motion_modal_ && !environment_revision_modal_ && !static_group_modal_ && !static_prop_layout_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
     const EditorGenericCreatorInspection* GenericCreatorInspection()const noexcept{return generic_creator_.get();}
     const EditorStaticCharacterInspection* StaticCharacterInspection()const noexcept{return static_inspection_.get();}
     const std::string& StaticInspectionDiagnostic()const noexcept{return static_inspection_error_;}
@@ -82,7 +82,7 @@ public:
     std::string_view StaticPlacementManifestDraft() const {return environment_manifest_.data();}
     bool CanPlay() const
     {
-        return !scene_motion_modal_ && !environment_revision_modal_ && !static_group_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
+        return !scene_motion_modal_ && !environment_revision_modal_ && !static_group_modal_ && !static_prop_layout_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
@@ -140,13 +140,15 @@ private:
     };
     std::optional<PendingEnvironmentRevision> environment_revision_pending_;
     bool environment_revision_modal_{},environment_revision_checkpoint_ack_{},environment_revision_reversal_ack_{},environment_revision_frame_accepted_{};
-    enum class StaticGroupAction{Duplicate,Undo,Redo};
+    enum class StaticGroupAction{Duplicate,Undo,Redo,PlaceLayout};
     struct PendingStaticGroup{
         StaticGroupAction action;
         std::size_t geometry_revision;
         std::filesystem::path project;
         std::vector<std::string> ids;
         std::array<float,3> translation{};
+        std::optional<NativeEditSession::StaticPropLayout> layout;
+        std::vector<NativeEditSession::StaticPropLayoutMapping> layout_mapping;
     };
     std::optional<PendingStaticGroup> static_group_pending_;
     std::vector<std::string> static_group_ids_;
@@ -155,9 +157,22 @@ private:
     std::filesystem::path static_group_project_;
     std::string static_group_error_;
     bool static_group_modal_{},static_group_ack_{};
-    std::string StaticGroupBlockReason(bool creating)const;
+    std::string StaticGroupBlockReason(bool creating,bool need_frame=true)const;
     bool DrawStaticPropGroup(bool show_button,bool requested);
     void ProcessStaticGroupAfterFrame(std::uint32_t completed_frame);
+    bool DrawStaticPropLayout(bool show_button,bool save_requested,bool place_requested);
+    bool static_prop_layout_modal_{},static_prop_layout_saving_{},static_prop_layout_ack_{},static_prop_layout_mapped_{};
+    std::size_t static_prop_layout_revision_{};
+    std::filesystem::path static_prop_layout_project_;
+    std::array<char,4096> static_prop_layout_path_{};
+    std::array<char,65> static_prop_layout_sha_{};
+    std::vector<std::string> static_prop_layout_ids_;
+    std::array<float,3> static_prop_layout_anchor_{};
+    std::optional<NativeEditSession::StaticPropLayout> static_prop_layout_reviewed_;
+    struct StaticLayoutMappingForm {std::array<char,1024> manifest{};std::vector<std::string> choices;};
+    std::vector<StaticLayoutMappingForm> static_prop_layout_mapping_;
+    std::string static_prop_layout_result_,static_prop_layout_error_;
+
     struct BoundedDraftPeerForm {
         std::array<char,129> id{};
         std::array<float,3> start{},goal{};
@@ -245,7 +260,7 @@ private:
     void DrawPlayerFacing();
     void DrawAssignPlayer();
     void DrawCookedAssetPicker(std::array<char,1024>& manifest,std::vector<std::string>& choices,
-        const char* hint,const char* browse,const char* popup,bool characters_only);
+        const char* hint,const char* browse,const char* popup,bool characters_only,const char* field_label="##CookedAssetManifest");
     std::array<char,1024> character_manifest_{};
     std::vector<std::string> character_choices_;
     std::array<float,3> character_position_{};
@@ -331,9 +346,9 @@ private:
         std::array<char,4096> folder{};
         std::string error;
     };
-    static bool ReadImportDirectory(ImportDirectory& form,const std::filesystem::path& directory,bool character,bool project_files=false);
+    static bool ReadImportDirectory(ImportDirectory& form,const std::filesystem::path& directory,bool character,bool project_files=false,std::string_view suffix={});
     static std::optional<std::filesystem::path> DrawImportDirectory(ImportDirectory& form,
-        const std::filesystem::path& selected,bool character,bool project_files=false);
+        const std::filesystem::path& selected,bool character,bool project_files=false,std::string_view suffix={});
     struct RawAssetImport
     {
         ImportDirectory browser;
@@ -345,6 +360,8 @@ private:
         void SelectFile(const std::filesystem::path& path);
     };
     RawAssetImport raw_import_;
+    ImportDirectory static_layout_browser_;
+    std::filesystem::path static_layout_browse_selection_;
     ImportDirectory project_browser_;
     std::filesystem::path project_browse_selection_;
     std::array<char,4096> open_project_path_{};

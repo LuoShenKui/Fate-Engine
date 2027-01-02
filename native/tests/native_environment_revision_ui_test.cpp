@@ -427,10 +427,215 @@ void TestGroupUi(const char* project_path,const char* inventory_pin)
     std::cout<<"Actual static group SDL/Vulkan pixels changed="<<changed<<" known pigment="<<known
              <<"; renderer refusal, atomic group Undo/Redo, Save/cold, untouched unrelated draft.\n";
 }
+void TestLayoutUi(const char* source_path,const char* source_inventory,const char* target_path,const char* target_inventory)
+{
+    const auto a=VerifyFixture(source_path,source_inventory),b=VerifyFixture(target_path,target_inventory);
+    Need(a.root!=b.root,"Distinct private source and target Projects.");
+    const auto holder=a.root.parent_path()/(a.root.filename().string()+".layout-files");
+    struct stat hs{};
+    Need(::mkdir(holder.c_str(),0700)==0&&::lstat(holder.c_str(),&hs)==0&&S_ISDIR(hs.st_mode)&&hs.st_uid==::getuid()&&
+         (hs.st_mode&0777)==0700&&fs::canonical(holder)==holder,"Fresh private exact layout destination directory.");
+    const auto marker=holder/"arrangement.fate-prop-layout.json";
+    std::string error;auto edit=NativeEditSession::Open(source_path,error);Need(bool(edit),error);
+    const auto original=edit->Project().static_instances;
+    Need(original.size()==4&&original[0].id=="prop"&&original[1].id=="visual"&&
+         original[0].runtime_sha256!=original[1].runtime_sha256,"Exact two distinct authored source prop assets.");
+    Backend backend;GuiContext context;Ui ui(*edit);
+    Need(ui.Draw()&&ui.Draw()&&ui.Draw()&&ui.workspace.CanPlay(),"Actual source ordinary native viewport.");
+    const auto select_prop=[&](){
+        auto* hierarchy=ImGui::FindWindowByName("Scene Hierarchy");
+        return ui.Field(hierarchy,"##FilterInstances","prop")&&ui.Hit(hierarchy,"prop",false,true)&&ui.Draw()&&
+            ui.workspace.SelectedStaticId()=="prop";
+    };
+    Need(select_prop()&&ui.Field(ImGui::FindWindowByName("Inspector"),"Uniform scale","0.375")&&!edit->IsDirty(),
+         "Actual source independent unapplied Inspector draft.");
+    const auto old_source_pixels=Read(ui.workspace.OrdinaryViewportTarget());
+    const auto modal=[](){return ImGui::FindWindowByName("Static Prop Layout");};
+    const auto child=[&](std::string_view name,ImGuiWindow* parent)->ImGuiWindow*{
+        for(auto* win:ImGui::GetCurrentContext()->Windows)
+            if(win->Active&&win->ParentWindow==parent&&std::string_view(win->Name).find(name)!=std::string_view::npos)return win;
+        return nullptr;
+    };
+    const auto hit=[&](const char* label,bool disabled=false){return ui.Hit(modal(),label,false,false,disabled)&&ui.Draw(true);};
+    const auto source_unchanged=[&](){
+        return ReadNativeSourceFile(a.project)==a.descriptor&&ReadNativeSourceFile(a.recipe)==a.recipe_before;
+    };
+    Need(ui.Menu("Edit","Save Prop Layout...")&&ui.Draw()&&modal()&&modal()->Active&&
+         ui.Hit(child("##LayoutSaveRows",modal()),"box",false,false,true)&&
+         ui.Hit(child("##LayoutSaveRows",modal()),"prop")&&ui.Hit(child("##LayoutSaveRows",modal()),"visual")&&
+         ui.Field(modal(),"New layout file",marker.string().c_str())&&ui.Draw(true)&&
+         ui.logged.find("2 selected of 2 to 8")!=std::string::npos,
+         "Actual eligible source selection and explicit marker destination.");
+    Need(hit("Save selected prop layout",true)&&!fs::exists(marker)&&source_unchanged()&&!edit->IsDirty(),
+         "Actual save acknowledgment required.");
+    Need(hit("Confirm save selected props to new unsigned layout")&&hit("Save selected prop layout")&&
+         ui.logged.find("Unsigned static prop layout saved. Source Project unchanged.")!=std::string::npos&&fs::is_regular_file(marker),
+         "Actual native authored layout marker publication.");
+    const auto marker_bytes=BoundedRead(marker,64*1024);const auto digest=Hash(marker_bytes);
+    Need(ui.logged.find(digest)!=std::string::npos&&hit("Close")&&ui.Draw()&&ui.Draw()&&
+         edit->Project().static_instances==original&&!edit->IsDirty()&&source_unchanged()&&
+         Read(ui.workspace.OrdinaryViewportTarget())==old_source_pixels,
+         "Actual exact exported marker digest, source scene and old pixels retained.");
+    Need(ui.Hit(ImGui::FindWindowByName("Inspector"),"Apply Transform")&&ui.Draw()&&
+         edit->Project().static_instances[0].uniform_scale==.375F&&edit->IsDirty()&&
+         ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&!edit->IsDirty()&&edit->Project().static_instances==original&&source_unchanged(),
+         "Source layout save retained actual independent Inspector form.");
+    // Actual ordinary operator switches the clean source to independent B.
+    Need(ui.Menu("File","Open Project...")&&ui.Draw(),"Actual File Open target Project.");
+    auto* open_modal=ImGui::FindWindowByName("Open Existing Project");
+    Need(ui.Field(open_modal,"Project path",b.project.string().c_str()),"Actual target descriptor text.");
+    if(edit->ProjectFile()!=b.project)
+        Need(ui.Hit(ImGui::FindWindowByName("Open Existing Project"),"Open")&&ui.Draw(),"Actual open target button.");
+    Need(edit->ProjectFile()==b.project&&ui.Draw()&&ui.Draw()&&ui.Draw()&&ui.workspace.CanPlay()&&!edit->IsDirty(),
+         "Actual independent target active after ordinary Open.");
+    const auto before_rows=edit->Project().static_instances;
+    const auto original_geometry=edit->Project().geometry.positions;
+    const auto original_triangles=edit->Project().geometry.triangles;
+    const auto cpos=std::vector<float>(edit->Project().geometry.CollisionPositions().begin(),edit->Project().geometry.CollisionPositions().end());
+    const auto cidx=std::vector<int>(edit->Project().geometry.CollisionTriangles().begin(),edit->Project().geometry.CollisionTriangles().end());
+    const auto rev=edit->GeometryRevision();
+    Need(before_rows.size()==1&&before_rows[0].id=="prop"&&!before_rows[0].mesh_collision&&select_prop()&&
+         ui.Field(ImGui::FindWindowByName("Inspector"),"Uniform scale","0.375")&&!edit->IsDirty(),
+         "Actual target existing unrelated prop and independent unsaved Inspector form.");
+    const auto camera=ui.workspace.ObservationCamera();
+    const auto w=ui.workspace.OrdinaryViewportTarget().Width(),h=ui.workspace.OrdinaryViewportTarget().Height();
+    const auto take=[&](){
+        Need(ui.Draw()&&ui.Draw()&&ui.Draw()&&ui.workspace.CanPlay()&&
+             ui.workspace.OrdinaryViewportTarget().Width()==w&&ui.workspace.OrdinaryViewportTarget().Height()==h&&
+             ui.workspace.ObservationCamera().eye==camera.eye&&ui.workspace.ObservationCamera().target==camera.target&&
+             ui.workspace.ObservationCamera().follow==camera.follow&&ui.workspace.SelectedStaticId()=="prop",
+             "Actual retained target viewport dimensions, camera and independent selection.");
+        return Read(ui.workspace.OrdinaryViewportTarget());
+    };
+    const auto before=take();
+    const auto unchanged=[&](){
+        return edit->Project().static_instances==before_rows&&edit->Project().geometry.positions==original_geometry&&
+            edit->Project().geometry.triangles==original_triangles&&
+            std::ranges::equal(edit->Project().geometry.CollisionPositions(),cpos)&&
+            std::ranges::equal(edit->Project().geometry.CollisionTriangles(),cidx)&&
+            edit->GeometryRevision()==rev&&!edit->IsDirty()&&!edit->NextUndoIsStaticPropGroup()&&
+            ReadNativeSourceFile(b.project)==b.descriptor&&ReadNativeSourceFile(b.recipe)==b.recipe_before&&
+            BoundedRead(marker,64*1024)==marker_bytes&&source_unchanged();
+    };
+    Need(ui.Menu("Edit","Place Prop Layout...")&&ui.Draw()&&modal()&&modal()->Active&&
+         ui.Field(modal(),"Layout marker path",marker.string().c_str())&&hit("Browse layout file..."),
+         "Actual explicit placement form and marker browser.");
+    auto* browser=ImGui::FindWindowByName("Browse Prop Layout");
+    auto* list=child("ImportFolderEntries",browser);
+    Need(list,"Actual marker browser entries.");
+    const int entry_index=0;const auto entry_id=ImHashStr("##entry",0,ImHashData(&entry_index,sizeof(entry_index),list->ID));
+    Need(ui.Hit(list,"##entry",false,false,false,entry_id)&&ui.Hit(browser,"Use layout file")&&ui.Draw(),
+         "Actual explicitly browsed sole marker in private directory.");
+    Need(ui.Field(modal(),"Expected layout SHA-256",std::string(64,'0').c_str())&&hit("Review exact layout marker")&&unchanged()&&
+         ui.logged.find("digest mismatch")!=std::string::npos,"Actual wrong marker digest refused.");
+    Need(ui.Field(modal(),"Expected layout SHA-256",digest.c_str())&&hit("Review exact layout marker")&&
+         ui.logged.find("Verified layout: 2 rows / 2 immutable asset slots")!=std::string::npos&&
+         ui.logged.find(original[0].runtime_sha256)!=std::string::npos&&ui.logged.find(original[1].runtime_sha256)!=std::string::npos,
+         "Actual pinned marker slot identities displayed.");
+    const auto mappings=[&](){return child("##LayoutMappingRows",modal());};
+    Need(ui.Field(mappings(),"Installed manifest slot 1","installed/alpha/navigation.asset.json")&&
+         ui.Field(mappings(),"Installed manifest slot 2","installed/alpha/navigation.asset.json")&&
+         hit("Verify installed mappings")&&ui.logged.find("Slot 2 must map to the exact installed asset bytes")!=std::string::npos&&
+         hit("Place reviewed prop layout",true)&&unchanged(),"Actual wrong explicit installed mapping refuses placement.");
+    Need(ui.Field(mappings(),"Installed manifest slot 2","installed/beta/navigation.asset.json")&&
+         hit("Verify installed mappings")&&ui.logged.find("Exact installed asset mappings verified.")!=std::string::npos,
+         "Actual exact distinct local-path mapping verified.");
+    Need(ui.Field(modal(),"Anchor X (m)","1")&&ui.Field(modal(),"Anchor Y (m)","0.75")&&ui.Field(modal(),"Anchor Z (m)","4")&&
+         ui.Draw(true),"Actual explicit anchor and visible reviewed row data.");
+    auto* preview=child("##ReviewedLayoutRows",modal());
+    Need(preview&&preview->ScrollMax.y<=1.F&&
+         ui.logged.find("Row 1 | Slot 1 | fate.scene.navigation.ring")!=std::string::npos&&
+         ui.logged.find("Row 2 | Slot 2 | fate.scene.navigation.ring")!=std::string::npos&&
+         ui.logged.find("Mapped: installed/alpha/navigation.asset.json")!=std::string::npos&&
+         ui.logged.find("Mapped: installed/beta/navigation.asset.json")!=std::string::npos&&
+         ui.logged.find("Offset (m): 0.0000, 0.0000, 0.0000 | World (m): 1.0000, 0.7500, 4.0000")!=std::string::npos&&
+         ui.logged.find("Offset (m): 4.0000, 0.0000, 0.0000 | World (m): 5.0000, 0.7500, 4.0000")!=std::string::npos&&
+         ui.logged.find("Yaw 0.00 | Scale 0.2500 | mesh collision | no shadow cast")!=std::string::npos&&
+         ui.logged.find("Yaw 0.00 | Scale 0.2500 | visual only | casts shadow")!=std::string::npos&&
+         ui.logged.find("Linear RGB: 0.2500, 0.5000, 0.7500")!=std::string::npos&&
+         ui.logged.find("Linear RGB: 0.7500, 0.2500, 0.5000")!=std::string::npos,
+         "Actual both visible reviewed rows show independently known offsets, mapped slots, world transforms and flags.");
+    Need(hit("Place reviewed prop layout",true)&&unchanged()&&!ui.workspace.CanPlay(),
+         "Actual explicit acknowledgment gate.");
+    Need(ui.Key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&unchanged(),
+         "Actual layout modal blocks ordinary Save/Undo.");
+    Need(hit("Confirm exact layout, mappings and world anchor"),"Actual explicit placement confirmation.");
+    {
+        OccupiedTextures resources;resources.Exhaust();
+        Need(hit("Place reviewed prop layout")&&unchanged(),"Actual exhausted native candidate refuses layout before history.");
+    }
+    DrainReleasedTextures();
+    Need(Read(ui.workspace.OrdinaryViewportTarget())==before&&unchanged(),"Actual failed candidate retained target raw pixels.");
+    Need(hit("Verify installed mappings")&&hit("Confirm exact layout, mappings and world anchor")&&
+         hit("Place reviewed prop layout")&&ui.logged.find("Static prop layout draft accepted after actual native frame")!=std::string::npos&&hit("Close"),
+         "Actual retry uses retained explicit marker/mapping/anchor and accepted native frame.");
+    auto expected=before_rows;
+    for(unsigned i=0;i<2;++i){
+        auto row=original[i];row.id="static-"+std::to_string(i+1);
+        row.manifest=i==0?"installed/alpha/navigation.asset.json":"installed/beta/navigation.asset.json";
+        constexpr std::array<float,3> anchor{1.F,.75F,4.F};
+        for(unsigned axis=0;axis<3;++axis)row.position[axis]=row.position[axis]-original[0].position[axis]+anchor[axis];
+        expected.push_back(std::move(row));
+    }
+    const auto after=take();
+    const auto positions=edit->Project().geometry.positions;
+    const auto triangles=edit->Project().geometry.triangles;
+    const auto cp=std::vector<float>(edit->Project().geometry.CollisionPositions().begin(),edit->Project().geometry.CollisionPositions().end());
+    const auto ci=std::vector<int>(edit->Project().geometry.CollisionTriangles().begin(),edit->Project().geometry.CollisionTriangles().end());
+    const auto accepted=[&](){return edit->Project().static_instances==expected&&edit->Project().geometry.positions==positions&&
+        edit->Project().geometry.triangles==triangles&&std::ranges::equal(edit->Project().geometry.CollisionPositions(),cp)&&
+        std::ranges::equal(edit->Project().geometry.CollisionTriangles(),ci);};
+    Need(accepted()&&edit->GeometryRevision()==rev+1&&edit->IsDirty()&&edit->NextUndoIsStaticPropGroup()&&
+         ReadNativeSourceFile(b.recipe)==b.recipe_before&&ReadNativeSourceFile(b.project)==b.descriptor&&
+         positions.size()==original_geometry.size()+192&&triangles.size()==original_triangles.size()+96&&
+         cp.size()==cpos.size()+96&&ci.size()==cidx.size()+48&&after.size()==before.size(),
+         "Actual cross-scene mapped render and mesh collision streams, one Recipe draft.");
+    unsigned changed=0,known=0;
+    constexpr std::array<std::array<float,3>,2> colors{{{.25F,.5F,.75F},{.75F,.25F,.5F}}};
+    constexpr std::array<std::array<float,3>,2> ramp{{{.36F,.4F,.57F},{.98F,.98F,1.F}}};
+    for(std::size_t i=0;i<after.size();i+=4){
+        if(std::equal(after.begin()+i,after.begin()+i+4,before.begin()+i))continue;
+        ++changed;bool match=false;
+        for(const auto& color:colors)for(const auto& band:ramp){
+            bool within=true;for(unsigned c=0;c<3;++c)within&=std::abs(int(after[i+c])-std::lround(255.F*color[c]*band[c]))<=2;
+            match|=within;
+        }
+        if(match)++known;
+    }
+    Need(changed>100&&known>=16,"Actual changed native target pixels including independent layout pigment.");
+    for(std::size_t i=0;i<48;++i){
+        const auto x=3*static_cast<std::size_t>(triangles[original_triangles.size()+i]);
+        const auto y=3*static_cast<std::size_t>(ci[cidx.size()+i]);
+        Need(std::equal(positions.begin()+x,positions.begin()+x+3,cp.begin()+y),"Actual target mesh collision matches mapped rendered corners.");
+    }
+    {
+        OccupiedTextures resources;resources.Exhaust();
+        Need(ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&accepted()&&edit->GeometryRevision()==rev+1&&
+             edit->NextUndoIsStaticPropGroup()&&edit->IsDirty(),"Actual exhausted layout Undo refuses before history.");
+    }
+    DrainReleasedTextures();
+    Need(take()==after,"Actual failed layout Undo retains accepted pixels.");
+    Need(ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&!edit->IsDirty()&&edit->Project().static_instances==before_rows&&
+         edit->GeometryRevision()==rev+2&&edit->NextRedoIsStaticPropGroup()&&take()==before,"Actual one layout Undo restores exact target pixels.");
+    Need(ui.Key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&accepted()&&edit->IsDirty()&&
+         edit->GeometryRevision()==rev+3&&take()==after,"Actual one layout Redo restores mapped pixels and geometry.");
+    Need(ui.Key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&!edit->IsDirty()&&ReadNativeSourceFile(b.recipe)!=b.recipe_before&&
+         ReadNativeSourceFile(b.project)==b.descriptor&&source_unchanged()&&BoundedRead(marker,64*1024)==marker_bytes,
+         "Actual explicit target Save only; source and external marker unchanged.");
+    const auto cold=NativeEditSession::Open(target_path,error);
+    Need(cold&&cold->Project().static_instances==expected&&cold->Project().geometry.positions==positions&&
+         std::ranges::equal(cold->Project().geometry.CollisionPositions(),cp),"Actual independent cold mapped target.");
+    Need(ui.Hit(ImGui::FindWindowByName("Inspector"),"Apply Transform")&&ui.Draw()&&edit->IsDirty()&&
+         edit->Project().static_instances[0].uniform_scale==.375F&&ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&
+         !edit->IsDirty()&&accepted(),"Actual unrelated target Inspector draft survives layout/history/Save.");
+    std::cout<<"Actual static layout SDL/Vulkan marker "<<digest<<" changed pixels="<<changed<<" known pigment="<<known
+             <<"; explicit A to B, native refusal, exact UndoRedo and Save/cold.\n";
+}
 }
 int main(int argc,char** argv)
 {
-    if(argc!=3&&!(argc==4&&std::string_view(argv[3])=="--group-ui"))return 1;
-    try{if(argc==4)TestGroupUi(argv[1],argv[2]);else TestUi(argv[1],argv[2]);return 0;}
+    if(argc!=3&&!(argc==4&&std::string_view(argv[3])=="--group-ui")&&
+       !(argc==6&&std::string_view(argv[5])=="--layout-ui"))return 1;
+    try{if(argc==6)TestLayoutUi(argv[1],argv[2],argv[3],argv[4]);else if(argc==4)TestGroupUi(argv[1],argv[2]);else TestUi(argv[1],argv[2]);return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
