@@ -19,7 +19,15 @@ inline bool Supports(unsigned w,unsigned h)
     const auto* caps=bgfx::getCaps();
     return caps&&w&&h&&w<=caps->limits.maxTextureSize&&h<=caps->limits.maxTextureSize&&
         w<=UINT16_MAX&&h<=UINT16_MAX&&std::uint64_t(w)*h<=1280ULL*800&&
-        (caps->supported&BGFX_CAPS_TEXTURE_BLIT)&&(caps->supported&BGFX_CAPS_TEXTURE_READ_BACK)&&
+        // Pinned bgfx exposes format/usage validation, not the older
+        // global BLIT/READ_BACK capability bits. Check both actual RGBA8
+        // render-target and exact copy/readback creation usages, matching
+        // the existing native diagnostic admission; actual allocation,
+        // submission and completed readback are still separately required.
+        (caps->formats[bgfx::TextureFormat::RGBA8]&BGFX_CAPS_FORMAT_TEXTURE_2D)&&
+        (caps->formats[bgfx::TextureFormat::RGBA8]&BGFX_CAPS_FORMAT_TEXTURE_FRAMEBUFFER)&&
+        bgfx::isTextureValid(0,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_RT)&&
+        bgfx::isTextureValid(0,false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK)&&
         fate::npr::Before(fate::npr::BuildNativePassOrder(caps->limits.maxViews,true),
             fate::npr::viewport_color,fate::npr::probe_copy);
 }
