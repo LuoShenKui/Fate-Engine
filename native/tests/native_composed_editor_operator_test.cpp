@@ -3,6 +3,7 @@
 #include "editor_sdl_input.h"
 #include "editor_play.h"
 #include "native_session.h"
+#include "native_character_motion.h"
 #include "native_npr_pass_schedule.h"
 #include "native_project_files.h"
 #include <SDL3/SDL.h>
@@ -56,11 +57,13 @@ std::string BoundedRead(const fs::path& p,std::size_t limit){
 bool HexSha(std::string_view s){
     return s.size()==64&&std::ranges::all_of(s,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');});
 }
-Pins VerifyInventory(const fs::path& root,const fs::path& marker,std::string_view marker_sha){
+Pins VerifyInventory(const fs::path& root,const fs::path& marker,std::string_view marker_sha,
+    std::string_view kind="fate.composed-editor-operator-fixture.v1",std::size_t max_file=8*1024*1024){
+    Need(max_file<=32*1024*1024,"Bounded test inventory profile.");
     const auto bytes=BoundedRead(marker,128*1024);
     Need(HexSha(marker_sha)&&Digest(bytes)==marker_sha,"Exact inventory SHA mismatch.");
     const auto doc=nlohmann::json::parse(bytes);
-    Need(doc.is_object()&&doc.size()==2&&doc.at("schema")=="fate.composed-editor-operator-fixture.v1"&&
+    Need(doc.is_object()&&doc.size()==2&&doc.at("schema")==kind&&
         doc.at("files").is_array()&&!doc.at("files").empty()&&doc.at("files").size()<=256,"Exact bounded generated closure schema.");
     Pins pins;std::size_t total=0;
     for(const auto& row:doc.at("files")){
@@ -71,7 +74,7 @@ Pins VerifyInventory(const fs::path& root,const fs::path& marker,std::string_vie
              !rel.is_absolute()&&rel.lexically_normal()==rel&&
              std::ranges::none_of(rel,[](const auto& p){return p.empty()||p=="."||p=="..";}),"Generated inventory path not confined.");
         const auto size=row.at("size").get<std::size_t>();const auto digest=row.at("sha256").get<std::string>();
-        Need(size>0&&size<=8*1024*1024&&total<=32*1024*1024-size&&HexSha(digest),"Generated input budget or digest.");
+        Need(size>0&&size<=max_file&&total<=32*1024*1024-size&&HexSha(digest),"Generated input budget or digest.");
         total+=size;Need(pins.emplace(root/rel,InputPin{size,digest}).second,"Duplicate generated inventory path.");
     }
     std::set<fs::path> seen;std::size_t directories=0;
@@ -83,7 +86,7 @@ Pins VerifyInventory(const fs::path& root,const fs::path& marker,std::string_vie
         Need(S_ISREG(st.st_mode)&&st.st_nlink==1,"Generated inventory contains a symlink, special or linked file.");
         const auto found=pins.find(path);
         Need(found!=pins.end()&&seen.insert(path).second&&static_cast<std::size_t>(st.st_size)==found->second.size&&
-             Digest(BoundedRead(path,8*1024*1024))==found->second.sha,"Generated closure member differs from pinned inventory.");
+             Digest(BoundedRead(path,max_file))==found->second.sha,"Generated closure member differs from pinned inventory.");
     }
     Need(seen.size()==pins.size(),"Generated closure inventory incomplete.");
     return pins;
@@ -158,10 +161,11 @@ struct Ui {
         else{e.button.windowID=1;e.button.button=SDL_BUTTON_LEFT;e.button.x=p.x;e.button.y=p.y;}
         return QueueEditorInput(e,1)&&Draw();
     }
-    bool Hit(ImGuiWindow* w,const char* label,bool menu=false,bool nested=false,bool disabled=false){
+    bool Hit(ImGuiWindow* w,const char* label,bool menu=false,bool nested=false,bool disabled=false,
+             ImGuiID explicit_id=0,bool control=false){
         if(!w||!w->Active){std::cerr<<"Inactive actual item "<<label<<'\n';return false;}
-        auto id=menu?ImHashStr(label,0,ImHashStr("##MenuBar",0,w->ID)):
-            nested?ImHashStr(label,0,ImHashStr(label,0,w->ID)):w->GetID(label);
+        auto id=explicit_id?explicit_id:(menu?ImHashStr(label,0,ImHashStr("##MenuBar",0,w->ID)):
+            nested?ImHashStr(label,0,ImHashStr(label,0,w->ID)):w->GetID(label));
         const auto old=ImGui::GetIO().MousePos;
         ImGui::DebugLocateItem(id);
         if(!Draw()||ImGui::GetCurrentContext()->DebugLocateId!=0){std::cerr<<"Unresolved actual item "<<label<<'\n';return false;}
@@ -178,7 +182,13 @@ struct Ui {
             ImVec2 p{x0+x*(x1-x0),(y0+y1)*.5F};if(!Mouse(SDL_EVENT_MOUSE_MOTION,p))return false;
             auto& g=*ImGui::GetCurrentContext();
             if(g.HoveredWindow!=w||g.HoveredId!=id||g.HoveredIdIsDisabled!=disabled)continue;
-            return Mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,p)&&Mouse(SDL_EVENT_MOUSE_BUTTON_UP,p);
+            if(!control)return Mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,p)&&Mouse(SDL_EVENT_MOUSE_BUTTON_UP,p);
+            SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.windowID=1;e.key.scancode=SDL_SCANCODE_LCTRL;
+            e.key.key=SDLK_LCTRL;e.key.mod=SDL_KMOD_CTRL;
+            if(!QueueEditorInput(e,1)||!Draw())return false;
+            const bool clicked=Mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,p)&&Mouse(SDL_EVENT_MOUSE_BUTTON_UP,p);
+            e.type=SDL_EVENT_KEY_UP;e.key.mod=SDL_KMOD_NONE;
+            return QueueEditorInput(e,1)&&Draw()&&clicked;
         }
         std::cerr<<"Actual item hover/ID mismatch "<<label<<'\n';return false;
     }
@@ -372,5 +382,150 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
     }
     std::cout<<"ACTUAL_COMPOSED_EDITOR_OPERATOR public API-seeded source; SDL prop edit/undo/redo/Play request, actual finite headless Play return, SDL save/cold/export. No OS window or art admission.\n";
     return 0;
+ }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+}
+
+// Separate test-only scene-clip fixture; the original composed operator test,
+// default limits and production Editor/Player behavior remain unchanged.
+namespace {
+constexpr std::string_view motion_sentinel="FATE_SCENE_MOTION_OPERATOR_DISPOSABLE_V1\n";
+constexpr std::string_view shino_sha="1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5";
+constexpr std::string_view motion_sha="d861387b036211b68859c29d218a5538de35e7e425fb5d6700b4d286e53f94e2";
+ImGuiWindow* MotionChild(){
+    auto* scene=ImGui::FindWindowByName("Fate Scene");
+    for(auto* w:ImGui::GetCurrentContext()->Windows)
+        if(w->Active&&w->ParentWindow==scene&&std::string_view(w->Name).find("##CharacterMotionControls")!=std::string_view::npos)return w;
+    return nullptr;
+}
+bool Wheel(Ui& ui,ImGuiWindow* w,float delta){
+    if(!w)return false;
+    const auto r=w->InnerClipRect;
+    if(!ui.Mouse(SDL_EVENT_MOUSE_MOTION,{(r.Min.x+r.Max.x)*.5F,(r.Min.y+r.Max.y)*.5F}))return false;
+    if(ImGui::GetCurrentContext()->HoveredWindow!=w)return false;
+    SDL_Event e{};e.type=SDL_EVENT_MOUSE_WHEEL;e.wheel.windowID=1;e.wheel.y=delta;
+    return QueueEditorInput(e,1)&&ui.Draw()&&ui.Draw();
+}
+bool MotionHit(Ui& ui,const char* label,const char* tree=nullptr,bool control=false){
+    // Use actual item locator, clipping and SDL wheel; never set Scroll or
+    // widget values directly. Reacquire the current child after a transaction.
+    for(float dir:{-3.F,3.F})for(unsigned k=0;k<24;++k){
+        auto* w=MotionChild();if(!w)return false;
+        const auto id=ImHashStr(label,0,tree?ImHashStr(tree,0,w->ID):w->ID);
+        if(ui.Hit(w,label,false,false,false,id,control))return true;
+        if(!Wheel(ui,w,dir))return false;
+    }
+    return false;
+}
+bool MotionSlider(Ui& ui,const char* label,const char* value,const char* tree=nullptr){
+    auto* w=MotionChild();if(!w)return false;
+    const auto id=ImHashStr(label,0,tree?ImHashStr(tree,0,w->ID):w->ID);
+    if(!MotionHit(ui,label,tree,true)||ImGui::GetCurrentContext()->ActiveId!=id)return false;
+    if(!ui.Key(SDL_SCANCODE_A,SDLK_A,SDL_KMOD_CTRL))return false;
+    SDL_Event e{};e.type=SDL_EVENT_TEXT_INPUT;e.text.windowID=1;e.text.text=value;
+    return QueueEditorInput(e,1)&&ui.Draw()&&ui.Key(SDL_SCANCODE_RETURN,SDLK_RETURN)&&ui.Draw();
+}
+void SceneClipIdentity(const NativeProject& p,int rate,std::optional<NativeClipHitstop> marker){
+    Need(p.character&&p.character_motion&&p.character_motion->duration_seconds==1.F&&
+         !p.character_locomotion&&!p.character_binds_player&&!p.character_route_goal&&p.additional_actors.empty()&&
+         p.character_runtime_sha256==shino_sha&&p.character_motion_sha256==motion_sha&&
+         p.character_pose_hz==rate&&p.character_clip_hitstop==marker&&!p.character_clip_smear&&
+         p.character_spring_roots.size()==2,"Exact ordinary Shino standalone clip, intended cadence and saved cue.");
+}
+}
+int RunSceneMotionOperatorFixture(const char* folder,const char* expected_inventory){
+ try{
+    const auto base=fs::path(folder);struct stat st{};
+    Need(base.is_absolute()&&fs::canonical(base)==base&&base.parent_path()==fs::canonical(fs::temp_directory_path())&&
+        base.filename().string().starts_with("fate-scene-motion-operator-")&&::lstat(base.c_str(),&st)==0&&
+        S_ISDIR(st.st_mode)&&st.st_uid==::getuid()&&(st.st_mode&0777)==0700,
+        "Exclusive disposable generated motion operator directory required.");
+    const auto root=base/"source",project=root/"native/fixtures/actor.project.json",
+        recipe=project.parent_path()/"navigation.recipe.json",output=base/"game";
+    Need(BoundedRead(base/".operator-fixture",128)==motion_sentinel&&fs::canonical(root)==root&&
+        fs::is_directory(root)&&!fs::exists(fs::symlink_status(output)),"Exact motion token and fresh output.");
+    const auto pins=VerifyInventory(root,base/".operator-inventory.json",expected_inventory,
+        "fate.scene-motion-operator-fixture.v1",32*1024*1024);
+    Need(pins.contains(project)&&pins.contains(recipe)&&pins.at(project.parent_path()/"actor.vrm").sha==shino_sha&&
+        pins.at(project.parent_path()/"shino_arm_motion_receipt.json").sha==motion_sha,"Pinned exact existing Shino and arm clip.");
+    const auto original=BoundedRead(project,8*1024*1024),recipe_bytes=BoundedRead(recipe,8*1024*1024);
+    const auto j=nlohmann::json::parse(original);
+    Need(j.at("recipe")=="navigation.recipe.json"&&j.at("asset_manifest")=="navigation.asset.json"&&
+        j.at("brick_lockfile")=="navigation.brick.lock.json"&&
+        j.at("anime_ramp_profile")=="../../style/profiles/anime/programmable-cel-v1.json"&&
+        j.at("character").at("asset_manifest")=="actor.asset.json"&&
+        j.at("character").at("motion").at("path")=="shino_arm_motion_receipt.json", "Exact generated fixture descriptor.");
+    std::string error;NativeProjectSource preflight;ConfinedRead gate(pins);
+    const auto verified=LoadNativeProjectForEdit(project.string().c_str(),error,preflight,&gate);
+    Need(bool(verified)&&preflight.project_path==project&&preflight.recipe_path==recipe&&
+        preflight.project_bytes==original&&preflight.recipe_bytes==recipe_bytes,"Confined independent native cold input.");
+    SceneClipIdentity(*verified,0,std::nullopt);
+    auto edit=NativeEditSession::Open(project.string().c_str(),error);Need(bool(edit)&&!edit->IsDirty(),"Actual saved mutable fixture open.");
+    const auto material=edit->Project().character_material_sha256;
+    const auto marker=NativeClipHitstop{.25,6};
+    std::string saved;
+    {
+        Backend backend;GuiContext context;Ui ui(*edit);
+        Need(ui.Draw()&&ui.Draw()&&ui.Key(SDL_SCANCODE_F10,SDLK_F10),"Actual actor camera.");
+        Need(ui.Key(SDL_SCANCODE_F11,SDLK_F11)&&ui.Key(SDL_SCANCODE_F11,SDLK_F11)&&MotionChild(),
+            "Actual SDL opens and pauses motion preview.");
+        Need(MotionHit(ui,"Pose cadence"),"Actual cadence combo.");
+        auto& pop=ImGui::GetCurrentContext()->OpenPopupStack;
+        Need(!pop.empty()&&ui.Hit(pop.back().Window,"12 fps"),"Actual SDL selects 12 fps.");
+        Need(edit->Project().character_pose_hz==0&&ReadNativeSourceFile(project)==original,"Unsaved cadence only preview.");
+        Need(MotionHit(ui,"Save cadence to Project")&&ui.Draw(),"Actual SDL saves cadence.");
+        SceneClipIdentity(edit->Project(),12,std::nullopt);
+        // Project adoption may reset the preview; open through the existing shortcut.
+        if(!MotionChild())Need(ui.Key(SDL_SCANCODE_F11,SDLK_F11)&&ui.Key(SDL_SCANCODE_F11,SDLK_F11),"Reopen actual motion controls.");
+        Need(MotionHit(ui,"Hitstop action marker")&&MotionSlider(ui,"Time in clip (%)","25","Hitstop action marker"),
+            "Actual SDL hitstop marker .25s (25 percent of 1s).");
+        // The existing editor default is six ticks; the cold descriptor proves
+        // it rather than pretending a drag adjusted a field that is unchanged.
+        Need(MotionHit(ui,"Save hitstop marker","Hitstop action marker")&&ui.Draw(),"Actual SDL Save hitstop marker.");
+        SceneClipIdentity(edit->Project(),12,marker);
+        saved=ReadNativeSourceFile(project);
+        auto expected=j;expected["character"]["presentation_pose_hz"]=12;
+        expected["character"]["clip_hitstop"]={{"at_seconds",.25},{"duration_ticks",6}};
+        Need(nlohmann::json::parse(saved)==expected&&ReadNativeSourceFile(recipe)==recipe_bytes&&
+            edit->Project().character_material_sha256==material,"Only authored cadence and marker descriptor changed.");
+        auto cold=NativeEditSession::Open(project.string().c_str(),error);
+        Need(bool(cold)&&!cold->IsDirty(),"Independent cold saved motion descriptor.");SceneClipIdentity(cold->Project(),12,marker);
+        if(!MotionChild())Need(ui.Key(SDL_SCANCODE_F11,SDLK_F11)&&ui.Key(SDL_SCANCODE_F11,SDLK_F11),"Reopen saved motion preview.");
+        NativeCharacterMotion independent;
+        Need(independent.Initialize(*cold->Project().character,*cold->Project().character_motion),"Independent existing native clip sampling.");
+        std::optional<std::vector<CharacterMatrix>> middle;
+        for(float t:{.125F,.5F,.125F,.5F}){
+            Need(MotionSlider(ui,"Seconds",t==.125F?"0.125":"0.5")&&ui.workspace.MotionPreviewTime()==t&&
+                independent.SampleLoop(t)&&ui.workspace.PresentedCharacterPose().has_value()&&
+                std::ranges::equal(*ui.workspace.PresentedCharacterPose(),independent.WorldPose()),
+                "Actual signed scrub uses exact base sample, not cadence-quantized or held marker playback.");
+            const auto pose=ui.workspace.PresentedCharacterPose();
+            if(t==.125F&&middle)Need(pose!=middle,"Actual scrub changes authored arm pose.");
+            if(t==.5F){if(middle)Need(pose==middle,"Repeated same exact scrub pose across saved marker.");middle=pose;}
+            Need(ReadNativeSourceFile(project)==saved&&!edit->IsDirty(),"Scrub cannot rewrite cue or descriptor.");
+        }
+        Need(ui.Menu("Run","Play Project")&&ui.workspace.PlayRequested(),"Actual SDL Play request, not live window.");
+    }
+    NativeSmokeEvidence ev;
+    Need(RunEditorPlay(*edit,true,&ev)==EXIT_SUCCESS&&ev.backend=="Vulkan"&&ev.frames==132,
+        "Actual finite production Editor Play 132 frames.");
+    std::cout<<"SceneMotionOperatorFinitePlay,"<<ev.backend<<','<<ev.frames<<'\n';
+    Need(ReadNativeSourceFile(project)==saved&&ReadNativeSourceFile(recipe)==recipe_bytes&&!edit->IsDirty(),
+        "Finite Play leaves exact author descriptor and Recipe unchanged.");
+    SceneClipIdentity(edit->Project(),12,marker);
+    {
+        Backend backend;GuiContext context;Ui ui(*edit);
+        Need(ui.Draw()&&ui.Draw()&&ui.workspace.CanPlay()&&!ui.workspace.PlayRequested(),"Actual reopened Editor after finite return.");
+        Need(ui.Menu("File","Export Standalone..."),"Actual saved motion export menu.");
+        auto* modal=ImGui::FindWindowByName("Standalone Export");
+        Need(ui.Field(modal,"Project root",root.string().c_str())&&ui.Field(modal,"New output folder",output.string().c_str())&&
+            ui.Hit(modal,"Build Standalone"),"Actual SDL standalone Build.");
+        const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(125);bool finished=false;
+        do{Need(ui.Draw(true),"Actual export wait frames.");if(ui.logged.find("Verified standalone bundle exported.")!=std::string::npos){finished=true;break;}
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));}while(std::chrono::steady_clock::now()<end);
+        Need(finished&&fs::is_regular_file(output/"bundle.json")&&ui.Hit(modal,"Close")&&ui.Draw(),
+            "Actual verified same saved descriptor export.");
+    }
+    Need(ReadNativeSourceFile(project)==saved&&ReadNativeSourceFile(recipe)==recipe_bytes,"Source remains saved marker lineage.");
+    std::cout<<"ACTUAL_SCENE_MOTION_OPERATOR signed scrub, 12Hz UI cadence, .25/6 UI hitstop, cold, finite Play and export; no live Stop or art.\n";return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

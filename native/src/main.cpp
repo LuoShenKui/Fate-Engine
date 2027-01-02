@@ -27,6 +27,7 @@
 #endif
 #ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
 int RunComposedEditorOperatorFixture(const char*,const char*,bool);
+int RunSceneMotionOperatorFixture(const char*,const char*);
 #endif
 #ifdef FATE_NATIVE_LOCAL_DRAFT_PARENT_UI_TEST
 int RunLocalDraftParentOperatorFixture(const char*,const char*);
@@ -97,6 +98,13 @@ int Run(int argc, char** argv, Receipt* receipt)
             return RunComposedEditorOperatorFixture(argv[2],argv[3],argc==5);
 #endif
         std::cerr<<"Composed Editor operator requires the disabled-by-default disposable test fixture.\n";
+        return EXIT_FAILURE;
+    }
+    if(mode=="--smoke-test-scene-motion-operator"){
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+        if(!receipt&&argc==4)return RunSceneMotionOperatorFixture(argv[2],argv[3]);
+#endif
+        std::cerr<<"Scene motion operator requires the disabled-by-default disposable test fixture.\n";
         return EXIT_FAILURE;
     }
     if(mode=="--smoke-test-local-draft-parent-operator"){
