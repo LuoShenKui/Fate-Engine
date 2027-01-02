@@ -8,8 +8,8 @@ from static_inspection_export import export,SCHEMA,png
 from capture_static_inspection_rows import measure_surface
 from static_inspection_raw_check import raw_check
 
-def actual_material(obj,material):
-    need(obj.type=="MESH" and obj.library is None and obj.data.library is None and len(obj.material_slots)==1 and len(obj.data.materials)==1 and not obj.vertex_groups and not obj.data.shape_keys,"static local mesh only")
+def actual_material(obj,material,*,_validated_shape_keys=None):
+    need(obj.type=="MESH" and obj.library is None and obj.data.library is None and len(obj.material_slots)==1 and len(obj.data.materials)==1 and not obj.vertex_groups and obj.data.shape_keys==_validated_shape_keys,"static local mesh only")
     need(not obj.animation_data and not obj.data.animation_data and not obj.constraints and all(p.material_index==0 for p in obj.data.polygons),"unanimated one material surface")
     m=obj.material_slots[0].material
     need(m and m.name==material and m.library is None and m.use_nodes and not m.animation_data,"actual local material")
@@ -89,7 +89,7 @@ def static_inventory(source_rows):
     need(all(c.library is None and c.override_library is None for c in bpy.data.collections) and all(o.instance_type=="NONE" for o in bpy.data.objects),"static local non-instanced source")
     return scene
 
-def measure_request(source_rows,selection,child=False):
+def measure_request(source_rows,selection,child=False,*,_validated_shape_keys=None):
     """Shared actual measurement API; foreground later may use child=False.
     Never FACE-tag live source. For live full digest use a single selected
     corner row (skin) while still hashing every evaluated triangle."""
@@ -97,7 +97,7 @@ def measure_request(source_rows,selection,child=False):
     need(set(o.name for o in bpy.data.objects if o.type=="MESH")=={s["object"] for s in source_rows},"exact three mesh source inventory")
     for s in source_rows:
         o=scene.objects[s["object"]];role=s["role"];objects[role]=o
-        im,name=actual_material(o,s["material"]);images[role]=im;used_images.add(name)
+        im,name=actual_material(o,s["material"],_validated_shape_keys=_validated_shape_keys if role=="Skin" else None);images[role]=im;used_images.add(name)
         if role=="Skin":need(len(o.modifiers)==1 and o.modifiers[0].type=="MULTIRES" and o.modifiers[0].show_viewport and o.modifiers[0].total_levels>=2,"exact supported skin multires")
         else:need(not o.modifiers,"complete unmodified eyes")
         actual.append({"role":role,"object":o.name,"material":s["material"],"raw_sha256":raw_signature(o,s["material"],im),"png_sha256":sha(im),"raw_face_count":len(o.data.polygons)})
