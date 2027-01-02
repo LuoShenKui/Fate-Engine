@@ -414,8 +414,19 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
                  hash(raw)==wrapper_pin&&ReadNativeSourceFile(wrapper)==raw,"Exact stale source fixture before mutation.");
             OwnedRestore restore{wrapper,raw,changed,{},wrapper_stamp};
             Need(::lstat(wrapper.c_str(),&restore.identity)==0&&restore.write(raw,changed,true),"Owned stale fixture write.");
-            Need(field("Fresh absolute layer path",stale_output.string())&&button("Save As unsigned scale layer")&&
-                 says("dependency digest mismatch")&&!fs::exists(stale_output)&&exact_stage(),"Actual stale reviewed source refuses Save As; unscaled retained stage exact.");
+            Need(field("Fresh absolute layer path",stale_output.string()),"Actual stale Save As fresh path input.");
+            Need(button("Save As unsigned scale layer"),"Actual stale Save As enabled button click.");
+            // The wrapper has both a direct signed SHA and a closure SHA.
+            // ReadVerified checks the direct SHA before AfterRead receives
+            // the bytes, so this exact mutation must trigger the wrapper
+            // checksum refusal, not the subsequent closure diagnostic.
+            const bool refused=says("V2 generic rig wrapper checksum mismatch:");
+            if(!refused)std::cerr<<"Scale stale expected wrapper refusal; last actual UI log: "<<logged<<'\n';
+            Need(refused,"Actual stale reviewed wrapper checksum refusal displayed.");
+            Need(logged.find(wrapper.string())!=std::string::npos,"Actual stale refusal names the mutated wrapper.");
+            Need(!fs::exists(fs::symlink_status(stale_output)),"Actual stale Save As published no output.");
+            Need(workspace.MayClose(),"Actual stale refusal keeps previously saved local layer clean.");
+            Need(exact_stage(),"Actual stale refusal retains exact unscaled stage and ordinary workspace.");
         }
         Need(canonical_single(wrapper)&&ReadNativeSourceFile(wrapper)==raw&&fs::last_write_time(wrapper)==wrapper_stamp&&
              ReadNativeSourceFile(output)==layer,"Owned stale restore bytes/mtime and saved layer immutable.");
