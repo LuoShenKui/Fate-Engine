@@ -26,10 +26,10 @@ def raw_signature(o,material,image):
     m=o.data;need(len(m.uv_layers)==1 and m.uv_layers[0].active_render and 0<len(m.polygons)<=500000 and 0<len(m.vertices)<=500000,"raw mesh and UV bound")
     return sha(canonical({"vertices":[list(v.co) for v in m.vertices],"faces":[list(p.vertices) for p in m.polygons],"smooth":[p.use_smooth for p in m.polygons],"uv":[list(v.uv) for v in m.uv_layers[0].data],"normal":[list(n.vector) for n in m.corner_normals],"world":[list(r) for r in o.matrix_world],"material":material,"png":sha(image),"modifiers":[[p.name,p.type,p.levels,p.render_levels,p.total_levels,p.show_viewport] for p in o.modifiers]}))
 
-def snapshot(obj,attr=None):
+def snapshot(obj,attr=None,*,triangle_limit=500000):
     dg=bpy.context.evaluated_depsgraph_get();o=obj.evaluated_get(dg);mm=o.to_mesh(preserve_all_data_layers=True,depsgraph=dg)
     try:
-        mm.calc_loop_triangles();need(len(mm.uv_layers)==1 and mm.uv_layers[0].active_render and 0<len(mm.loop_triangles)<=500000,"actual evaluated mesh/UV bound")
+        mm.calc_loop_triangles();need(len(mm.uv_layers)==1 and mm.uv_layers[0].active_render and 0<len(mm.loop_triangles)<=triangle_limit,"actual evaluated mesh/UV bound")
         vs=np.empty(len(mm.vertices)*3,np.float32);mm.vertices.foreach_get("co",vs)
         fv=np.empty(len(mm.loops),np.int32);mm.loops.foreach_get("vertex_index",fv)
         uv=np.empty(len(mm.loops)*2,np.float32);mm.uv_layers[0].data.foreach_get("uv",uv)

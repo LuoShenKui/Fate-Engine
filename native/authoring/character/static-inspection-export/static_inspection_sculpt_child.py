@@ -40,9 +40,9 @@ def shape_key(skin,q,editable_raw_faces):
 def world(snap):
     a,m,_=snap;return [tuple(m@Vector(v)) for v in a[0].reshape(-1,3)]
 
-def contact_sets(snapshots):
+def contact_sets(snapshots,*,triangle_limit=500000):
     """Conservative BVH overlap candidates, not a signed-distance/contact solver."""
-    need(sum(len(s[0][4]) for s in snapshots)<=500000,"bounded full evaluated contact inventory before BVH construction")
+    need(sum(len(s[0][4]) for s in snapshots)<=triangle_limit,"bounded full evaluated contact inventory before BVH construction")
     v=[world(s) for s in snapshots];t=[s[0][4].tolist() for s in snapshots]
     trees=[BVHTree.FromPolygons(a,b,all_triangles=True,epsilon=0) for a,b in zip(v,t,strict=True)]
     result={};materialized=0
@@ -57,7 +57,7 @@ def contact_sets(snapshots):
             else:result[i,j]=set(pairs)
     return result
 
-def compare(neutral,posed,protected):
+def compare(neutral,posed,protected,*,triangle_limit=500000):
     """Stable actual indexed topology, exact protected corners and eyes."""
     for i,(a,b) in enumerate(zip(neutral,posed,strict=True)):
         x,m,_=a;y,n,_=b
@@ -74,7 +74,7 @@ def compare(neutral,posed,protected):
     need(np.all(np.isfinite(p)) and np.all(np.isfinite(q)) and np.all(np.einsum("ij,ij->i",p,p)>1e-24)
          and np.all(np.einsum("ij,ij->i",q,q)>1e-24) and np.all(np.einsum("ij,ij->i",p,q)>0),
          "actual nondegenerate orientation-preserving evaluated triangles")
-    n=contact_sets(neutral);c=contact_sets(posed)
+    n=contact_sets(neutral,triangle_limit=triangle_limit);c=contact_sets(posed,triangle_limit=triangle_limit)
     need(all(c[k]<=n[k] for k in n),"no new conservative nonadjacent BVH overlap candidate identities")
     return {"changed_skin_vertices":int(changed.sum()),"protected_skin_vertices":len(pv),
             "protected_skin_corners":len(pl),"actual_eye_geometry_exact":True,
