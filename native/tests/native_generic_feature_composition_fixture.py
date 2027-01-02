@@ -59,9 +59,10 @@ def verify_frames(doc,rig,mapping,sources):
     matrix_checks=skin_checks=actual_key_checks=0
     def check(k,a,b):
         v=diff(a,b);peaks[k]=max(peaks[k],v);assert v<=EPS,(k,v,EPS)
-    def row(frame,expected_times,selected):
+    def row(frame,expected_times,selected,own_zero):
         nonlocal matrix_checks,skin_checks,actual_key_checks
         assert frame["clocks"]==dict(zip(selected,expected_times,strict=True))
+        assert own_zero["clocks"]=={g:0. for g in selected}
         assert len(frame["pose"])==20 and len(frame["skin"])==1
         skin=frame["skin"][0];assert skin["stream"]==skin["skin"]==0 and len(skin["positions"])==54
         merged={"tracks":[]};actual_source=copy.deepcopy(base);actual_baked=copy.deepcopy(base)
@@ -95,11 +96,18 @@ def verify_frames(doc,rig,mapping,sources):
         # Exact unloaded/protected complement and unaffected weighted points.
         selected_nodes=set().union(*(nodes[g] for g in selected))
         selected_vertices=set().union(*(vertices[g] for g in selected))
-        for i in set(range(20))-selected_nodes:assert frame["pose"][i]==neutral["pose"][i]
-        for i in set(range(54))-selected_vertices:assert skin["positions"][i]==neutral["skin"][0]["positions"][i]
-    for n,frame in enumerate(doc["counts"],1):row(frame,(.25,.5,.75)[:n],GROUPS[:n])
+        for i in set(range(20))-selected_nodes:assert frame["pose"][i]==own_zero["pose"][i]
+        for i in set(range(54))-selected_vertices:assert skin["positions"][i]==own_zero["skin"][0]["positions"][i]
+    for n,pair in enumerate(doc["counts"],1):
+        assert set(pair)=={"zero","sample"}
+        zero=pair["zero"]
+        # Check actual per-configuration zero itself against all unchanged
+        # independent DCC key/FK/LBS oracles before using it as exact witness.
+        row(zero,(0.,)*n,GROUPS[:n],zero)
+        row(pair["sample"],(.25,.5,.75)[:n],GROUPS[:n],zero)
+    assert doc["counts"][-1]["zero"]==neutral
     times=((0.,0.,0.),(.25,.5,.75),(.25,1.5,.75),(.25,1.,.75),(.125,.375,.875),(.0625,.3125,.8125),(1.,2.,3.))
-    for frame,t in zip(doc["frames"],times,strict=True):row(frame,t,GROUPS)
+    for frame,t in zip(doc["frames"],times,strict=True):row(frame,t,GROUPS,neutral)
     first,wrap,reset=doc["frames"][1:4]
     assert first["pose"]==wrap["pose"] and first["skin"]==wrap["skin"]
     assert doc["frames"][-1]["pose"]==neutral["pose"] and doc["frames"][-1]["skin"]==neutral["skin"]

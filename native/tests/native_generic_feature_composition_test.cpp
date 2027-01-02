@@ -52,7 +52,12 @@ int main(int argc,char** argv)
         // Real one/two/three source selection and actual weighted output.
         J counts=J::array();
         for(std::size_t n=1;n<=3;++n){
-            configure(std::span(selection).first(n));counts.push_back(sample({.25F,.5F,.75F}));
+            configure(std::span(selection).first(n));
+            // Capture that exact configuration's already evaluated zero front
+            // BEFORE its staggered sample; unloaded joints use bind fallback,
+            // not a different clip's authored near-neutral time-zero key.
+            const auto own_zero=Frame(*composition.Current());
+            counts.push_back({{"zero",own_zero},{"sample",sample({.25F,.5F,.75F})}});
         }
         const auto sources=Sources(composition);
         const auto zero=sample({0.F,0.F,0.F});

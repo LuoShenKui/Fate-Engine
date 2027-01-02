@@ -1,4 +1,5 @@
 #include "native_generic_multisurface_textured_review.h"
+#include "native_generic_multisurface_textured_pose_review.h"
 #include "scene_renderer.h"
 #include "native_npr_pass_schedule.h"
 
@@ -52,7 +53,11 @@ class NativeGenericTexturedRasterEvidence {
         return pixels;
     }
 public:
-    static void Run(const NativeGenericMultisurfaceTexturedReview& source,Decoded& decoded,Image& empty,Image& raster){
+    static void Run(const NativeGenericMultisurfaceTexturedReview& source,Decoded& decoded,Image& empty,Image& raster,
+        const NativeGenericMultisurfaceTexturedPoseReview* pose=nullptr,Image* posed=nullptr,Image* restored=nullptr){
+        Need((!pose&&!posed&&!restored)||(pose&&posed&&restored&&(&pose->TexturedNeutral()==&source)&&
+            pose->RequiresExternalReview()&&pose->RestoredNativeWorldError()==0&&pose->RestoredNativePositionError()==0),
+            "exact same typed textured pose owner and complete capture outputs");
         const auto& asset=source.Asset();
         Need(source.RequiresExternalReview()&&!source.NativePngPixelsDecoded()&&source.Owners().size()==4&&
             source.TextureOwners().size()==4&&asset.images.size()==4&&asset.textures.size()==4&&asset.primitives.size()==4&&
@@ -100,33 +105,88 @@ public:
         Need(!scene.SceneShadowsActive()&&!scene.ActorShadowActive()&&!scene.plain_character_presentation_&&!scene.anime_enabled_,
             "no shadow/ramp/lighting modifiers in base-level sample");
         raster=Capture(scene,target);
+        if(!pose)return; // preserves the original actual neutral-only route
+        // Private actual handle identity, never a returned handle or a
+        // second texture/mesh upload. All pose draws use the same resident
+        // skin/index/material resources and the same 1x target.
+        const auto resources=[&](){
+            std::vector<std::uint16_t> ids;
+            for(const auto& owner:source.Owners()){
+                const auto& draw=gpu.draws_.at(owner.primitive);
+                const auto& m=asset.materials.at(owner.material);
+                const auto image=asset.textures.at(*m.base_texture).image;
+                const auto texture=gpu.images_.at(image);const auto stream=gpu.streams_.at(owner.vertex_stream);
+                Need(bgfx::isValid(texture)&&bgfx::isValid(stream)&&bgfx::isValid(draw.index)&&
+                    texture.idx==draw.texture.idx&&draw.sampler_flags==0&&draw.stream==owner.vertex_stream,
+                    "exact actual resident pose raster owner resources");
+                ids.insert(ids.end(),{texture.idx,stream.idx,draw.index.idx});
+            }
+            Need(bgfx::isValid(target.Framebuffer())&&bgfx::isValid(target.Color())&&bgfx::isValid(target.DepthAttachment()),
+                "actual same pose raster attachments");
+            ids.insert(ids.end(),{target.Framebuffer().idx,target.Color().idx,target.DepthAttachment().idx});
+            return ids;
+        };
+        const auto original_resources=resources();
+        const auto original_revision=gpu.PoseRevision();
+        const auto& world=pose->VerifiedPosedWorld();
+        Need(world.size()==asset.bind_world.size()&&world!=asset.bind_world&&
+            pose->ProtectedWorldNodes()==7&&pose->ProtectedRawVertices()==6&&pose->PositiveMixedRawVertices()==2&&
+            pose->ComparedExportVertices()==20,"actual same textured independent pose evidence");
+        const auto publish_capture=[&](const std::vector<CharacterMatrix>& value,std::uint64_t prior,Image& output){
+            // Update queues actual dynamic skin streams. The outer lifetime
+            // covers publication, early Capture allocations (before its
+            // own drain is armed), completed readback and retained checks.
+            // Even an exceptional allocation drains before owner teardown.
+            struct UpdateDrain{SceneRenderer& scene;bool accepted=false;~UpdateDrain(){if(!accepted)scene.EndFrame(bgfx::frame());}} drain{scene};
+            Need(scene.SetCharacterPose(value),"actual shared character skin pose publication");
+            Need(gpu.SnapshotPublishedPose()==std::optional{value}&&gpu.PoseRevision()==prior+1&&
+                resources()==original_resources,"exact published pose/revision and resident texture/index/stream");
+            output=Capture(scene,target);
+            Need(resources()==original_resources&&gpu.PoseRevision()==prior+1&&
+                gpu.SnapshotPublishedPose()==std::optional{value},
+                "actual completed pose raster retained same resources/revision and exact publication");
+            drain.accepted=true;
+        };
+        publish_capture(world,original_revision,*posed);
+        publish_capture(asset.bind_world,original_revision+1,*restored);
     }
 };
 
 int main(int argc,char** argv){
-    if(argc!=19)return 2;
+    if(argc!=19&&argc!=25)return 2;
     const auto file=[&](unsigned i){return NativeGenericMultisurfaceReviewInputs::File{std::filesystem::path(argv[1+2*i]),argv[2+2*i]};};
     const NativeGenericMultisurfaceTexturedReviewInputs in{{file(0),file(1),file(2),file(3),file(4),file(6),file(7),file(8)},file(5)};
     try{
-        std::string error;const auto source=VerifyNativeGenericMultisurfaceTexturedReview(in,error);
-        if(!source)throw std::runtime_error(error);
+        std::string error;
+        NativeGenericMultisurfaceTexturedReview::Ptr source;
+        NativeGenericMultisurfaceTexturedPoseReview::Ptr pose;
+        if(argc==19)source=VerifyNativeGenericMultisurfaceTexturedReview(in,error);
+        else pose=VerifyNativeGenericMultisurfaceTexturedPoseReview({in,file(9),file(10),file(11)},error);
+        if(!source&&!pose)throw std::runtime_error(error);
+        const auto& neutral=pose?pose->TexturedNeutral():*source;
         std::array<std::array<std::uint8_t,64>,4> decoded{};
-        std::vector<std::uint8_t> empty,raster;
+        std::vector<std::uint8_t> empty,raster,posed,restored;
         {
             bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
             if(!bgfx::init(init))throw std::runtime_error("actual Vulkan init failed");
             struct Graphics {~Graphics(){bgfx::shutdown();}} guard;
             if(bgfx::getRendererType()!=bgfx::RendererType::Vulkan||bgfx::getCaps()->originBottomLeft)
                 throw std::runtime_error("actual Vulkan top-left offscreen backend required");
-            NativeGenericTexturedRasterEvidence::Run(*source,decoded,empty,raster);
+            NativeGenericTexturedRasterEvidence::Run(neutral,decoded,empty,raster,pose.get(),pose?&posed:nullptr,pose?&restored:nullptr);
         }
-        if(empty.size()!=1280U*720*4||raster.size()!=empty.size())throw std::runtime_error("complete readback");
+        if(empty.size()!=1280U*720*4||raster.size()!=empty.size()||
+            (pose&&(posed.size()!=empty.size()||restored.size()!=empty.size())))throw std::runtime_error("complete readback");
         // Binary child output is retained privately by the wrapper, not a
         // public API or file handle. Frame bytes follow one exact delimiter.
-        std::cout<<"\nNATIVE_GENERIC_TEXTURED_RASTER_V1 Vulkan RGBA8 linear 1280x720 mip0\n";
+        std::cout<<(pose?"\nNATIVE_GENERIC_TEXTURED_POSE_RASTER_V1 Vulkan RGBA8 linear 1280x720 mip0 retained-resources\n":
+            "\nNATIVE_GENERIC_TEXTURED_RASTER_V1 Vulkan RGBA8 linear 1280x720 mip0\n");
         for(const auto& pixels:decoded)std::cout.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());
         std::cout.write(reinterpret_cast<const char*>(empty.data()),empty.size());
         std::cout.write(reinterpret_cast<const char*>(raster.data()),raster.size());
+        if(pose){
+            std::cout.write(reinterpret_cast<const char*>(posed.data()),posed.size());
+            std::cout.write(reinterpret_cast<const char*>(restored.data()),restored.size());
+        }
         return std::cout?0:3;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 2;}
 }
