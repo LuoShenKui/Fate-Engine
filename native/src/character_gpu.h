@@ -1,5 +1,6 @@
 #pragma once
 #include "native_skinned_character.h"
+#include "native_static_character_inspection.h"
 #include "character_bind_position_cache.h"
 #include "actor_outline_style.h"
 #include <bgfx/bgfx.h>
@@ -37,7 +38,7 @@ public:
     // World-space cast policy: only opaque/masked materials, including bangs;
     // use the published skin pose, never camera-local transient correction.
     bool SubmitCastShadow(bgfx::ViewId view,const std::array<float,3>& position,float yaw) const;
-    bool SupportsCastShadow() const {return bgfx::isValid(cast_program_) && bgfx::isValid(cast_options_);}
+    bool SupportsCastShadow() const {return !static_asset_&&bgfx::isValid(cast_program_) && bgfx::isValid(cast_options_);}
     const std::optional<std::array<float,6>>& CastBounds() const {return cast_bounds_;}
     std::uint64_t PoseRevision() const {return pose_revision_;}
     // Exact successfully submitted model matrices, not an animation or
@@ -162,6 +163,11 @@ public:
         bool camera_correction = true,unsigned bangs_owner = 1,bool styled_material_art = false) const;
 
 private:
+    bool InitializePrograms();
+    bool PrepareBaseTexture(const CharacterMaterial*,const std::vector<CharacterImage>&,
+        const std::vector<CharacterTexture>&,std::size_t& budget,bgfx::TextureHandle&,std::uint32_t&);
+    bool InitializeStaticInspection(const NativeStaticCharacterInspectionAsset&);
+    const NativeStaticCharacterInspectionAsset* static_asset_{};
     struct Draw
     {
         std::uint32_t stream, count;

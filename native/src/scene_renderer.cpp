@@ -2250,8 +2250,19 @@ std::optional<SceneRenderer::OwnedTrioTargetWitness> SceneRenderer::InspectOwned
     return out;
 }
 
+bool SceneRenderer::InitializeStaticCharacterInspection(const NativeStaticCharacterInspectionAsset& source)
+{
+    // No external renderer, actor owner, navigation, physics or Project.
+    if(scene_registration_||scene_renderer_registrations||trio_exclusive_owner||owned_trio_mode_||trio_diagnostic_)return false;
+    if(!Initialize(SceneGeometry{},false,true))return false;
+    character_position_={0.F,0.F,0.F};character_represents_player_=false;
+    draw_character_=character_.InitializeStaticInspection(source);
+    return draw_character_;
+}
+
 bool SceneRenderer::SetCharacter(const SkinnedCharacter& asset, std::array<float, 3> position, bool represents_player)
 {
+    if(character_.static_asset_)return false;
     if(owned_trio_mode_&&(owned_bounded_count_||owned_trio_physical_mode_||draw_character_||owned_trio_attempted_||owned_trio_failed_||!asset.garment_contacts.empty()))
     {RejectOwnedTrioLegacy();return false;}
     motion_smear_.reset();
@@ -2263,6 +2274,7 @@ bool SceneRenderer::SetCharacter(const SkinnedCharacter& asset, std::array<float
 
 bool SceneRenderer::SetAdditionalActor(std::string_view actor_id,const SkinnedCharacter& asset,std::array<float,3> position,float yaw)
 {
+    if(character_.static_asset_)return false;
     if(RejectOwnedTrioLegacy())return false;
     if(trio_diagnostic_||!actor_slots_.CanBindPeer(actor_id,draw_character_)||additional_actor_||!std::isfinite(yaw)||
         !std::ranges::all_of(position,[](float v){return std::isfinite(v);}))return false;

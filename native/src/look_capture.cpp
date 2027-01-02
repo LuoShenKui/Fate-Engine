@@ -6,6 +6,7 @@
 
 #include <bimg/bimg.h>
 #include <bx/file.h>
+#include <bx/readerwriter.h>
 #include <json.hpp>
 #include <picosha2.h>
 
@@ -14,18 +15,105 @@
 #include <cstdlib>
 #include <cmath>
 #include <fstream>
+#include <stdexcept>
 #include <iostream>
 #include <iterator>
 #include <vector>
+#ifdef __linux__
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
 using nlohmann::json;
 constexpr std::uint16_t width = 640, height = 480;
 
+// Private inspection output only, never used by old shared Look writers.
+// Trusted quiescent owner directory; no security promise against concurrent
+// same-UID replacement, but hold exact directory inode and refuse drift.
+class PrivateInspectionOutput final {
+public:
+    explicit PrivateInspectionOutput(const std::filesystem::path& path):path_(path)
+    {
+#ifdef __linux__
+        if(::mkdir(path_.c_str(),0700)!=0)return; // exclusive fresh, never chmod old
+        struct stat made{},opened{};
+        if(::lstat(path_.c_str(),&made)!=0||!S_ISDIR(made.st_mode)||made.st_uid!=::geteuid()||
+            (made.st_mode&07777)!=0700)return;
+        fd_=::open(path_.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
+        if(fd_<0||::fstat(fd_,&opened)!=0||opened.st_dev!=made.st_dev||opened.st_ino!=made.st_ino||
+            !SameDirectory()){if(fd_>=0)::close(fd_);fd_=-1;}
+#endif
+    }
+    ~PrivateInspectionOutput(){
+#ifdef __linux__
+        if(fd_>=0)::close(fd_);
+#endif
+    }
+    PrivateInspectionOutput(const PrivateInspectionOutput&)=delete;
+    PrivateInspectionOutput& operator=(const PrivateInspectionOutput&)=delete;
+    bool Ready()const{return SameDirectory();}
+    bool Publish(std::string_view name,std::string_view bytes)const
+    {
+#ifdef __linux__
+        if(!SameDirectory()||name.empty()||name=="."||name==".."||name.find('/')!=std::string_view::npos||
+            name.find('\0')!=std::string_view::npos||bytes.empty())return false;
+        const std::string dest(name),pending=dest+".pending";
+        const auto file=::openat(fd_,pending.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
+        if(file<0)return false;
+        std::size_t pos=0;
+        while(pos<bytes.size()){
+            const auto n=::write(file,bytes.data()+pos,bytes.size()-pos);
+            if(n<0&&errno==EINTR)continue;
+            if(n<=0)break;
+            pos+=static_cast<std::size_t>(n);
+        }
+        struct stat own{};
+        const bool complete=pos==bytes.size()&&::fstat(file,&own)==0&&S_ISREG(own.st_mode)&&
+            own.st_uid==::geteuid()&&(own.st_mode&07777)==0600&&own.st_nlink==1&&
+            own.st_size==static_cast<off_t>(bytes.size());
+        const bool closed=::close(file)==0;
+        const auto matches=[&](const std::string& leaf){
+            struct stat current{};
+            return ::fstatat(fd_,leaf.c_str(),&current,AT_SYMLINK_NOFOLLOW)==0&&S_ISREG(current.st_mode)&&
+                current.st_dev==own.st_dev&&current.st_ino==own.st_ino&&current.st_uid==own.st_uid&&
+                (current.st_mode&07777)==0600&&current.st_size==own.st_size;
+        };
+        if(!complete||!closed||!SameDirectory()||!matches(pending)||
+           ::linkat(fd_,pending.c_str(),fd_,dest.c_str(),0)!=0)return false;
+        if(!SameDirectory()||!matches(dest)||!matches(pending))return false;
+        // Only remove the just-published own inode link. Existing targets,
+        // failed/partial output and unrelated directory entries are retained.
+        // Publication already succeeded. A failed cleanup leaves only the
+        // own diagnostic pending link; do not mislabel complete bytes aborted.
+        (void)::unlinkat(fd_,pending.c_str(),0);
+        return SameDirectory()&&matches(dest);
+#else
+        (void)name;(void)bytes;return false;
+#endif
+    }
+private:
+    bool SameDirectory()const
+    {
+#ifdef __linux__
+        struct stat a{},b{};
+        return fd_>=0&&::fstat(fd_,&a)==0&&::lstat(path_.c_str(),&b)==0&&
+            S_ISDIR(a.st_mode)&&S_ISDIR(b.st_mode)&&a.st_dev==b.st_dev&&a.st_ino==b.st_ino&&
+            a.st_uid==::geteuid()&&b.st_uid==a.st_uid&&(a.st_mode&07777)==0700&&(b.st_mode&07777)==0700;
+#else
+        return false;
+#endif
+    }
+    std::filesystem::path path_;
+    int fd_=-1;
+};
+
 bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
     const std::filesystem::path& file,std::string& digest,std::string& linear_digest,
-    std::vector<std::uint8_t>* raw=nullptr)
+    std::vector<std::uint8_t>* raw=nullptr,const PrivateInspectionOutput* private_output=nullptr)
 {
     const auto color = scene.SubmitViewport(viewport,width,height);
     if (!bgfx::isValid(color)) return false;
@@ -45,6 +133,20 @@ bool WriteLook(SceneRenderer& scene,SceneViewportTarget& viewport,
     linear_digest = picosha2::hash256_hex_string(pixels.begin(),pixels.end());
     if (raw) *raw=pixels;
     if(!fate::npr::EncodeLinearRgba8Srgb(pixels))return false;
+    if(private_output){
+        // Pinned bimg tagged PNG writer is used unchanged, but write to
+        // bounded memory then publish the exact complete bytes exclusively.
+        std::vector<std::uint8_t> png(2U*1024U*1024U);
+        bx::StaticMemoryBlockWriter writer(png.data(),static_cast<std::uint32_t>(png.size()));
+        bx::Error error;
+        const auto encoded=bimg::imageWritePng(&writer,width,height,std::uint32_t(width)*4,
+            pixels.data(),bimg::TextureFormat::RGBA8,bgfx::getCaps()->originBottomLeft,
+            bimg::ColorPrimaries::Bt709,bimg::ColorTransfer::Srgb,&error);
+        if(encoded<=0||!error.isOk()||writer.seek(0,bx::Whence::End)!=encoded||std::size_t(encoded)>png.size())return false;
+        const std::string_view bytes(reinterpret_cast<const char*>(png.data()),static_cast<std::size_t>(encoded));
+        if(!private_output->Publish(file.filename().string(),bytes))return false;
+        digest=picosha2::hash256_hex_string(bytes.begin(),bytes.end());return true;
+    }
     bx::FileWriter writer;
     bx::Error error;
     const auto utf8 = file.u8string();
@@ -573,3 +675,110 @@ int CaptureNativeLooks(const NativeProject& project,const char* output_directory
         "Look review did not finish; do not use a directory without look-review.json.\n");
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
+
+// Distinct editor-only unrigged technical capture. Same native character
+// Draw/Ramp/Outline/texture shader and existing actual PNG writer, no
+// NativeProject, bind pose, rig, motion, world, signing or source mutation.
+class NativeStaticCharacterInspectionCapture {
+public:
+ static int Run(int argc,char** argv)
+ {
+  using Asset=NativeStaticCharacterInspectionAsset;
+  namespace fs=std::filesystem;
+  const auto fail=[](std::string_view why){std::cerr<<"Static character inspection refused: "<<why<<'\n';return EXIT_FAILURE;};
+  try{
+   if(argc!=13)return fail("exact source/roles/metric camera/output arguments required");
+   const auto input=fs::u8path(argv[2]);
+   if(!input.is_absolute()||fs::canonical(input)!=input||input.extension()!=".glb"||
+      !fs::is_regular_file(fs::symlink_status(input))||fs::file_size(input)>128U*1024U*1024U)return fail("exact canonical bounded embedded GLB required");
+   const auto read=[&]()->std::string{
+    const auto size=fs::file_size(input);
+    if(!size||size>128U*1024U*1024U)throw std::runtime_error("source size");
+    std::string bytes(static_cast<std::size_t>(size),'\0');std::ifstream in(input,std::ios::binary);
+    if(!in.read(bytes.data(),static_cast<std::streamsize>(size))||in.peek()!=std::char_traits<char>::eof())throw std::runtime_error("source read");
+    return bytes;
+   };
+   const auto bytes=read();std::string error;
+   const std::array<std::string,3> names{argv[4],argv[5],argv[6]};
+   auto source=DecodeNativeStaticCharacterInspection(bytes,argv[3],names,error);if(!source)return fail(error);
+   const auto value=[](const char* text){
+    char* end=nullptr;const float x=std::strtof(text,&end);
+    if(!end||end==text||*end||!std::isfinite(x))throw std::runtime_error("invalid metric camera argument");
+    return x;
+   };
+   const std::array<float,3> pivot{value(argv[7]),value(argv[8]),value(argv[9])};
+   const auto radius=value(argv[10]);const std::string_view front_arg=argv[11];
+   if((front_arg!="+z"&&front_arg!="-z")||radius<.15F||radius>2.F||
+       std::ranges::any_of(pivot,[](float x){return std::abs(x)>8.F;}))return fail("bounded metric head camera required");
+   const float front=front_arg=="+z"?1.F:-1.F;
+   std::array<float,3> lo{128.F,128.F,128.F},hi{-128.F,-128.F,-128.F};
+   for(const auto& surface:source->Surfaces())for(const auto& v:surface.vertices)
+   {
+    for(unsigned k=0;k<3;++k){lo[k]=std::min(lo[k],v.position[k]);hi[k]=std::max(hi[k],v.position[k]);}
+    if(std::hypot(v.position[0]-pivot[0],v.position[1]-pivot[1],v.position[2]-pivot[2])>radius*.43F)
+        return fail("head-only source is outside fixed camera framing");
+   }
+   for(unsigned k=0;k<3;++k)if(hi[k]-lo[k]>.65F||pivot[k]<lo[k]||pivot[k]>hi[k])return fail("head-only metric extent/pivot required");
+   const auto output=fate::npr::StageReviewOutputPath(input,fs::u8path(argv[12]));
+   if(!output)return fail("new output directory outside source tree required");
+   const PrivateInspectionOutput private_output(*output);
+   if(!private_output.Ready())return fail("fresh Linux owner-only 0700 output directory required");
+   bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
+   if(!bgfx::init(init))return fail("actual offscreen Vulkan initialization failed");
+   struct GraphicsGuard{~GraphicsGuard(){bgfx::shutdown();}} graphics;
+   json report{{"schema","fate.native.static-character-inspection.v1"},{"scope","unsigned unrigged editor surface NPR; no face SDF/reveal, camera morph, skin, physics or production admission"},
+       {"source_sha256",source->SourceSha256()},{"roles",json::array()},{"pivot",pivot},{"radius_m",radius},{"front",front_arg},
+       {"renderer","Vulkan offscreen"},{"resolution",{width,height}},{"raster_samples",1},{"pixel_encoding","sRGB from linear RGBA8"},
+       {"reviewed",false},{"production",false},{"art_accepted",false},{"images",json::array()}};
+   for(const auto& s:source->Surfaces()){
+    const auto& m=source->Materials().at(s.material);
+    const auto& image=source->Images().at(source->Textures().at(*m.base_texture).image);
+    report["roles"].push_back({{"role",static_cast<int>(s.role)},{"node",s.node_name},{"mesh",s.mesh_name},{"material",s.material_name},
+      {"world_transform",s.source_world},{"mirror_winding",s.mirrored},{"vertices",s.vertices.size()},{"indices",s.indices.size()},
+      {"pigment_sha256",picosha2::hash256_hex_string(image.encoded.begin(),image.encoded.end())}});
+   }
+   {
+    SceneRenderer renderer;SceneViewportTarget viewport;
+    if(bgfx::getRendererType()!=init.type||!renderer.InitializeStaticCharacterInspection(*source))return fail("actual typed static character raster initialization failed");
+    if(renderer.SetCharacterPose({})||renderer.SetCharacterExpressionMix({})||renderer.SetCharacterGarmentSimulation(0,{})||
+       renderer.SnapshotCharacterPublishedPose()||renderer.character_.HasFaceLayers()||
+       renderer.character_.HasEyeOverlayStacks()||renderer.character_.SupportsCastShadow()||renderer.character_.ReadyForTrioMonoDiagnostic())
+        return fail("unrigged static surface must never publish pose or owned/cast/face authority");
+    NativeFidelityProfile style{};style.id="unsigned-static-inspection-base";style.label="Unreviewed static character inspection";
+    style.ramp.id=style.id;style.ramp.default_ramp.count=2;
+    style.ramp.default_ramp.colors[0]={.56F,.38F,.43F,1.F};style.ramp.default_ramp.colors[1]={1.F,1.F,1.F,1.F};
+    style.ramp.default_ramp.stops[0]={.68F,.025F,0.F,0.F};style.ramp.default_ramp.antialias=true;
+    // Fixed pigment-only eye comparison; not a general runtime light policy.
+    AnimeRamp eyes{};eyes.count=1;eyes.colors[0]={1.F,1.F,1.F,1.F};
+    style.ramp.overrides.push_back({"Eye","",eyes});
+    style.key_light={.35F,.35F,.87F*front};style.actor_key_light=style.key_light;
+    style.outlines=true;style.eye=false;style.hair=false;style.face=false;style.viewport_samples=1;
+    renderer.ApplyFidelity(style);
+    constexpr float q=.7071067811865475F;
+    struct Angle{int degrees;float s,c;};
+    constexpr std::array angles{Angle{0,0,1},Angle{45,q,q},Angle{90,1,0},Angle{135,q,-q},Angle{180,0,-1},Angle{-135,-q,-q},Angle{-90,-1,0},Angle{-45,-q,q}};
+    for(const auto& a:angles){
+     CameraPlacement camera{{pivot[0]+radius*a.s,pivot[1],pivot[2]+radius*front*a.c},pivot,true};
+     renderer.SetCamera(camera);
+     const auto name="head-"+std::to_string(a.degrees)+".png";
+     std::string digest,linear;std::vector<std::uint8_t> raw;
+     if(!WriteLook(renderer,viewport,*output/name,digest,linear,&raw,&private_output)||viewport.Samples()!=1||!viewport.HasStencil()||
+        renderer.SceneShadowsActive()||renderer.ActorShadowActive()||raw.size()!=std::size_t(width)*height*4)
+         return fail("actual static native color/outline raster failed");
+     std::size_t changed=0;for(std::size_t i=0;i<raw.size();i+=4)
+        changed+=!std::equal(raw.begin()+i,raw.begin()+i+3,raw.begin());
+     if(changed<16)return fail("actual empty static turntable frame");
+     report["images"].push_back({{"file",name},{"azimuth_degrees",a.degrees},{"eye",camera.eye},{"target",camera.target},
+         {"sha256",digest},{"linear_rgba_sha256",linear},{"nonuniform_rgb",changed}});
+    }
+   }
+   if(read()!=bytes)return fail("source GLB bytes changed during capture");
+   report["source_unchanged"]=true;
+   if(!private_output.Publish("static-character-inspection.json",report.dump(2)+'\n'))
+       return fail("actual complete static inspection receipt publication failed");
+   return EXIT_SUCCESS;
+  }catch(const std::exception& e){return fail(e.what());}
+ }
+};
+int CaptureNativeStaticCharacterInspection(int argc,char** argv)
+{return NativeStaticCharacterInspectionCapture::Run(argc,argv);}

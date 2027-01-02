@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Actual same Editor Vulkan capture; independent source normals and pigment controls."""
+import hashlib
+import json
+import os
+import stat
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+from native_npr_stage_review_test import decode_png_rgba8
+
+NAMES=("SkinSource","LeftPigment","RightPigment")
+ANGLES=(0,45,90,135,180,-135,-90,-45)
+def sha(data):return hashlib.sha256(data).hexdigest()
+def png(rgb):
+    def chunk(kind,data):return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+    return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(bytes((0,*rgb))))+chunk(b"IEND",b"")
+def glb(smooth):
+    doc={"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1,2]}]}
+    for key in ("bufferViews","accessors","images","textures","materials","nodes","meshes"):doc[key]=[]
+    binary=bytearray()
+    def view(data):
+        i=len(doc["bufferViews"]);doc["bufferViews"].append({"buffer":0,"byteOffset":len(binary),"byteLength":len(data)})
+        binary.extend(data)
+        while len(binary)%4:binary.append(0)
+        return i
+    def attr(values,t):
+        vals=[x for row in values for x in row]
+        i=len(doc["accessors"]);a={"bufferView":view(struct.pack("<"+"f"*len(vals),*vals)),"componentType":5126,"count":len(values),"type":t}
+        if t=="VEC3":a.update(min=[min(v[k] for v in values) for k in range(3)],max=[max(v[k] for v in values) for k in range(3)])
+        doc["accessors"].append(a);return i
+    def mesh(i,faces,rgb):
+        pos=[];normal=[];uv=[];ix=[]
+        for vertices,normals in faces:
+            off=len(pos);pos.extend(vertices);normal.extend(normals);uv.extend(((0,0),(1,0),(1,1),(0,1)));ix.extend((off,off+1,off+2,off,off+2,off+3))
+        p,n,u=attr(pos,"VEC3"),attr(normal,"VEC3"),attr(uv,"VEC2")
+        ix_id=len(doc["accessors"]);doc["accessors"].append({"bufferView":view(struct.pack("<"+"I"*len(ix),*ix)),"componentType":5125,"count":len(ix),"type":"SCALAR"})
+        doc["images"].append({"bufferView":view(png(rgb)),"mimeType":"image/png"});doc["textures"].append({"source":i})
+        doc["materials"].append({"name":NAMES[i],"pbrMetallicRoughness":{"baseColorTexture":{"index":i},"metallicFactor":0,"roughnessFactor":.8}})
+        doc["meshes"].append({"name":"Surface"+str(i),"primitives":[{"attributes":{"POSITION":p,"NORMAL":n,"TEXCOORD_0":u},"indices":ix_id,"material":i}]})
+        doc["nodes"].append({"name":"Object"+str(i),"mesh":i})
+    l,r,b,t,z,f=-.14,.14,-.13,.13,-.06,.06
+    front_normal=(-.95,0,(1-.95**2)**.5)
+    box=[
+        (((l,b,f),(r,b,f),(r,t,f),(l,t,f)),(front_normal,(0,0,1),(0,0,1),front_normal) if smooth else ((0,0,1),)*4),
+        (((r,b,z),(l,b,z),(l,t,z),(r,t,z)),((0,0,-1),)*4),
+        (((l,b,z),(l,b,f),(l,t,f),(l,t,z)),((-1,0,0),)*4),
+        (((r,b,f),(r,b,z),(r,t,z),(r,t,f)),((1,0,0),)*4),
+        (((l,t,f),(r,t,f),(r,t,z),(l,t,z)),((0,1,0),)*4),
+        (((l,b,z),(r,b,z),(r,b,f),(l,b,f)),((0,-1,0),)*4)]
+    mesh(0,box,(220,158,110))
+    for i,x,color in ((1,-.065,(40,20,240)),(2,.065,(10,230,30))):
+        mesh(i,[(((x-.030,.005,.075),(x+.030,.005,.075),(x+.030,.045,.075),(x-.030,.045,.075)),((0,0,1),)*4)],color)
+    doc["buffers"]=[{"byteLength":len(binary)}];j=json.dumps(doc,separators=(",",":")).encode()
+    j+=b" "*((-len(j))%4)
+    return struct.pack("<III",0x46546c67,2,28+len(j)+len(binary))+struct.pack("<II",len(j),0x4e4f534a)+j+struct.pack("<II",len(binary),0x004e4942)+binary
+
+def run(exe,source,out,digest):
+    args=[exe,"--capture-static-character-inspection",str(source),digest,*NAMES,"0","0","0",".65","+z",str(out)]
+    result=subprocess.run(args,capture_output=True,text=True,timeout=90)
+    assert result.returncode==0,(result.stdout,result.stderr)
+    assert stat.S_IMODE(out.stat().st_mode)==0o700 and out.stat().st_uid==os.geteuid()
+    assert all(p.is_file() and not p.is_symlink() and stat.S_IMODE(p.stat().st_mode)==0o600 and p.stat().st_uid==os.geteuid()
+               for p in out.iterdir())
+    report=json.loads((out/"static-character-inspection.json").read_text())
+    assert report["source_sha256"]==digest and report["source_unchanged"] and report["raster_samples"]==1
+    assert report["reviewed"] is False and report["production"] is False and report["art_accepted"] is False
+    assert [r["material"] for r in report["roles"]]==list(NAMES)
+    assert len({r["pigment_sha256"] for r in report["roles"]})==3
+    assert [r["azimuth_degrees"] for r in report["images"]]==list(ANGLES)
+    pixels={}
+    for row in report["images"]:
+        actual=(out/row["file"]).read_bytes()
+        assert sha(actual)==row["sha256"] and row["nonuniform_rgb"]>=16
+        # Independent PNG decoding verifies actual color, not a report string.
+        pixels[row["azimuth_degrees"]]=decode_png_rgba8(actual,(640,480))
+    assert sha(source.read_bytes())==digest
+    return pixels
+
+def main(exe):
+    with tempfile.TemporaryDirectory(prefix="fate-static-character-capture-") as d:
+        root=Path(d).resolve();src=root/"source";src.mkdir()
+        smooth=src/"smooth.glb";flat=src/"flat.glb";smooth.write_bytes(glb(True));flat.write_bytes(glb(False))
+        a=run(exe,smooth,root/"smooth-output",sha(smooth.read_bytes()))
+        b=run(exe,flat,root/"flat-output",sha(flat.read_bytes()))
+        # Both source GLBs have identical positions, UV, indices, pigment and
+        # transforms; only the authored skin front normals differ.
+        pa,pb=a[0],b[0]
+        def tuples(data):return [tuple(data[i:i+4]) for i in range(0,len(data),4)]
+        pa,pb=tuples(pa),tuples(pb)
+        def left(q):return q[2]>180 and q[2]>q[0]*2 and q[2]>q[1]*2
+        def right(q):return q[1]>180 and q[1]>q[0]*2 and q[1]>q[2]*2
+        def skin(q):return q[0]>q[1]>q[2] and q[0]>=90 and q[0]-q[2]>=30
+        for predicate in (left,right):
+            sa={i for i,q in enumerate(pa) if predicate(q)}
+            sb={i for i,q in enumerate(pb) if predicate(q)}
+            assert len(sa)>=16 and sa==sb and all(pa[i]==pb[i] for i in sa)
+        positive=sum(x!=y and skin(x) and skin(y) for x,y in zip(pa,pb,strict=True))
+        assert positive>=16,positive
+        # Rear never sees front eye pigment; real depth, not overlaid cards.
+        rear=tuples(a[180]);assert not any(left(q) or right(q) for q in rear)
+        args=[exe,"--capture-static-character-inspection",str(smooth),"0"*64,*NAMES,"0","0","0",".65","+z",str(root/"wrong")]
+        result=subprocess.run(args,capture_output=True,text=True,timeout=30)
+        assert result.returncode!=0 and not (root/"wrong").exists()
+        occupied=root/"occupied";occupied.mkdir();sentinel=occupied/"head-0.png";sentinel.write_bytes(b"existing")
+        before=sentinel.stat()
+        symlink=root/"occupied-link";symlink.symlink_to(occupied,target_is_directory=True)
+        for bad in (occupied,symlink,src/"under-source"):
+            args=[exe,"--capture-static-character-inspection",str(smooth),sha(smooth.read_bytes()),*NAMES,"0","0","0",".65","+z",str(bad)]
+            result=subprocess.run(args,capture_output=True,text=True,timeout=30)
+            assert result.returncode!=0 and not (bad/"static-character-inspection.json").exists()
+        assert sentinel.read_bytes()==b"existing" and sentinel.stat().st_ino==before.st_ino and symlink.is_symlink() and symlink.resolve()==occupied and not (src/"under-source").exists()
+        print(f"StaticCharacterInspection actual native front normal RGB change={positive}, independent eyes exact, rear occlusion, 8+8 unsigned frames")
+if __name__=="__main__":main(sys.argv[1])

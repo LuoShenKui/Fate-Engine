@@ -40,6 +40,13 @@ bgfx::VertexLayout CharacterVertexLayout()
     return layout;
 }
 
+bgfx::IndexBufferHandle UploadCharacterIndices(std::span<const std::uint32_t> indices)
+{
+    if(indices.empty()||indices.size()>std::numeric_limits<std::uint32_t>::max()/sizeof(std::uint32_t))
+        return BGFX_INVALID_HANDLE;
+    return bgfx::createIndexBuffer(bgfx::copy(indices.data(),static_cast<std::uint32_t>(indices.size()*sizeof(std::uint32_t))),BGFX_BUFFER_INDEX32);
+}
+
 // Build a linear-light downsampled sRGB chain, then preserve the level-zero
 // alpha-test coverage approximately at each coarser level. Never touch mip 0.
 // Only opted-in alpha-masked Hair slots use this path.
@@ -227,21 +234,11 @@ CharacterGpu::~CharacterGpu()
     if (bgfx::isValid(options_)) bgfx::destroy(options_);
 }
 
-bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
+bool CharacterGpu::InitializePrograms()
 {
 #ifndef FATE_NATIVE_CHARACTER_SHADERS
-    (void)asset;
     return false;
 #else
-    if (asset_) return false;
-    std::string stack_error;
-    if(!fate::npr::ValidateEyeOverlayStackBindings(asset,stack_error))
-    {
-        std::fprintf(stderr,"%s\n",stack_error.c_str());
-        return false;
-    }
-    eye_overlay_stacks_=std::ranges::any_of(asset.materials,[](const auto& m){return m.eye_overlay_stack.has_value();});
-    asset_ = &asset;
     const auto outline_vs = bgfx::createShader(bgfx::makeRef(vs_actor_outline,sizeof(vs_actor_outline)));
     const auto outline_fs = bgfx::createShader(bgfx::makeRef(fs_actor_outline,sizeof(fs_actor_outline)));
     if (!bgfx::isValid(outline_vs) || !bgfx::isValid(outline_fs))
@@ -300,24 +297,18 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     white_ = bgfx::createTexture2D(1,1,false,1,bgfx::TextureFormat::RGBA8,0,bgfx::copy(&white,4));
     if (!bgfx::isValid(program_) || !bgfx::isValid(sampler_) || !bgfx::isValid(options_) || !bgfx::isValid(white_)) return false;
     for (auto u : {hair_sampler_,hair_band_,hair_art_,view_,hard_depth_sampler_,face_reveal_,face_sampler_,face_field_,face_paint_,face_uv_rect_,face_right_,face_forward_,outline_viewport_,outline_light_,outline_ink_,camera_correction_,impact_,shadow_bias_,ink_sampler_,ink_params_,ink_tint_,ramp_normal_guide_}) if (!bgfx::isValid(u)) return false;
-    images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
-    mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
-    mip_hair_mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
-    streams_.resize(asset.vertex_streams.size(), BGFX_INVALID_HANDLE);
-    bind_points_.resize(asset.vertex_streams.size());
-    std::size_t bind_budget=32U*1024U*1024U;
-    const auto layout=CharacterVertexLayout();
-    std::size_t budget = 256U*1024U*1024U;
-    for (std::size_t primitive = 0; primitive < asset.primitives.size(); ++primitive)
-    {
-        const auto& p = asset.primitives[primitive];
-        has_camera_morph_ |= !p.camera_morphs.empty();
-        const auto* m = p.material ? &asset.materials[*p.material] : nullptr;
-        auto texture = white_;
-        std::uint32_t sampler_flags = 0;
+    return true;
+#endif
+}
+
+bool CharacterGpu::PrepareBaseTexture(const CharacterMaterial* m,const std::vector<CharacterImage>& images,
+    const std::vector<CharacterTexture>& textures,std::size_t& budget,bgfx::TextureHandle& texture,std::uint32_t& sampler_flags)
+{
+        texture = white_;
+        sampler_flags = 0;
         if (m && m->base_texture)
         {
-            const auto& binding = asset.textures[*m->base_texture];
+            const auto& binding = textures[*m->base_texture];
             // glTF sampler values. This slice allocates only mip level 0.
             if (binding.wrap_s == 33071) sampler_flags |= BGFX_SAMPLER_U_CLAMP;
             if (binding.wrap_s == 33648) sampler_flags |= BGFX_SAMPLER_U_MIRROR;
@@ -337,7 +328,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
                 if (found != hair_cutout_textures_.end()) texture = found->handle;
                 else
                 {
-                    texture = UploadImage(asset.images[image].encoded,budget,true,cutoff);
+                    texture = UploadImage(images[image].encoded,budget,true,cutoff);
                     if (!bgfx::isValid(texture)) return false;
                     hair_cutout_textures_.push_back({image,cutoff,texture});
                 }
@@ -345,11 +336,46 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
             }
             else
             {
-                if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(asset.images[image].encoded,budget,true,0,false,false,false,m->texture_palette?&*m->texture_palette:nullptr);
+                if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(images[image].encoded,budget,true,0,false,false,false,m->texture_palette?&*m->texture_palette:nullptr);
                 if (!bgfx::isValid(images_[image])) return false;
                 texture = images_[image];
             }
         }
+    return true;
+}
+
+bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
+{
+#ifndef FATE_NATIVE_CHARACTER_SHADERS
+    (void)asset;
+    return false;
+#else
+    if (asset_||static_asset_) return false;
+    std::string stack_error;
+    if(!fate::npr::ValidateEyeOverlayStackBindings(asset,stack_error))
+    {
+        std::fprintf(stderr,"%s\n",stack_error.c_str());
+        return false;
+    }
+    eye_overlay_stacks_=std::ranges::any_of(asset.materials,[](const auto& m){return m.eye_overlay_stack.has_value();});
+    asset_ = &asset;
+    if(!InitializePrograms())return false;
+    images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
+    mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
+    mip_hair_mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
+    streams_.resize(asset.vertex_streams.size(), BGFX_INVALID_HANDLE);
+    bind_points_.resize(asset.vertex_streams.size());
+    std::size_t bind_budget=32U*1024U*1024U;
+    const auto layout=CharacterVertexLayout();
+    std::size_t budget = 256U*1024U*1024U;
+    for (std::size_t primitive = 0; primitive < asset.primitives.size(); ++primitive)
+    {
+        const auto& p = asset.primitives[primitive];
+        has_camera_morph_ |= !p.camera_morphs.empty();
+        const auto* m = p.material ? &asset.materials[*p.material] : nullptr;
+        bgfx::TextureHandle texture;
+        std::uint32_t sampler_flags=0;
+        if(!PrepareBaseTexture(m,asset.images,asset.textures,budget,texture,sampler_flags))return false;
         auto hair_texture = white_;
         if (m && m->hair_image)
         {
@@ -395,8 +421,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
             }
         }
         if (!bgfx::isValid(streams_[p.vertex_stream])) return false;
-        const auto index = bgfx::createIndexBuffer(bgfx::copy(p.indices.data(),
-            static_cast<std::uint32_t>(p.indices.size()*sizeof(std::uint32_t))),BGFX_BUFFER_INDEX32);
+        const auto index = UploadCharacterIndices(p.indices);
         if (!bgfx::isValid(index)) return false;
         draws_.push_back({p.vertex_stream, static_cast<std::uint32_t>(p.indices.size()), index, texture,
             m ? m->base_color : std::array{1.F,1.F,1.F,1.F},
@@ -460,6 +485,41 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     garment_hem_results_.resize(asset.garment_contacts.size());
     return !draws_.empty() && Update(asset.bind_world);
 #endif
+}
+
+bool CharacterGpu::InitializeStaticInspection(const NativeStaticCharacterInspectionAsset& source)
+{
+    if(asset_||static_asset_||source.Surfaces().size()!=3||source.Materials().size()!=3)return false;
+    static_asset_=&source;
+    if(!InitializePrograms())return false;
+    images_.resize(source.Images().size(),BGFX_INVALID_HANDLE);
+    streams_.resize(source.Surfaces().size(),BGFX_INVALID_HANDLE);
+    const auto layout=CharacterVertexLayout();
+    std::size_t budget=256U*1024U*1024U;
+    for(std::size_t i=0;i<source.Surfaces().size();++i){
+        const auto& s=source.Surfaces()[i];const auto& m=source.Materials().at(s.material);
+        bgfx::TextureHandle texture;std::uint32_t sampler_flags=0;
+        if(!PrepareBaseTexture(&m,source.Images(),source.Textures(),budget,texture,sampler_flags))return false;
+        if(s.vertices.empty()||s.vertices.size()>std::numeric_limits<std::uint32_t>::max()/sizeof(Vertex))return false;
+        std::vector<Vertex> vertices;vertices.reserve(s.vertices.size());
+        for(const auto& v:s.vertices)vertices.push_back({v.position,v.normal,v.uv0,1.F,0.F});
+        streams_[i]=bgfx::createDynamicVertexBuffer(static_cast<std::uint32_t>(vertices.size()),layout);
+        if(!bgfx::isValid(streams_[i]))return false;
+        bgfx::update(streams_[i],0,bgfx::copy(vertices.data(),static_cast<std::uint32_t>(vertices.size()*sizeof(Vertex))));
+        const auto index=UploadCharacterIndices(s.indices);
+        if(!bgfx::isValid(index))return false;
+        Draw draw{};
+        draw.stream=static_cast<std::uint32_t>(i);draw.count=static_cast<std::uint32_t>(s.indices.size());
+        draw.index=index;draw.texture=texture;draw.color=m.base_color;draw.cutoff=-1.F;draw.sampler_flags=sampler_flags;
+        draw.primitive=i;draw.semantic=m.semantic;draw.region=m.region;
+        draw.hair_texture=draw.face_texture=draw.ink_texture=white_;
+        // Opaque eyes retain their original pigment and normal ramp, no
+        // invented catchlight/reveal or hull around each separate eyeball.
+        draw.outline_width_scale=s.role==NativeStaticCharacterInspectionAsset::Role::Skin?1.F:0.F;
+        draws_.push_back(std::move(draw));
+    }
+    // Deliberately no asset_, current_pose_, pose publication or cast bounds.
+    return draws_.size()==3;
 }
 
 bool CharacterGpu::SetGarmentSimulation(std::size_t contact,std::span<const std::array<float,3>> positions)
@@ -1088,6 +1148,7 @@ bool CharacterGpu::UpdatePoseExpression(std::span<const CharacterMatrix> world,
 
 bool CharacterGpu::SubmitCastShadow(bgfx::ViewId view,const std::array<float,3>& position,float yaw) const
 {
+    if(static_asset_)return false;
     if (!SupportsCastShadow() || !cast_bounds_) return false;
     float model[16];
     bx::mtxSRT(model,1,1,1,0,yaw,0,position[0],position[1],position[2]);
@@ -1112,6 +1173,7 @@ CharacterGpu::CameraGeometryPlan CharacterGpu::PrepareCameraGeometry(const std::
 {
     CameraGeometryPlan plan;
     plan.owner_=this;plan.pose_revision_=pose_revision_;
+    if(static_asset_){if(!strict)plan.status_=CameraPlanStatus::NoActive;return plan;}
     if (strict && !ReadyForTrioMonoDiagnostic()) return {};
     if (!asset_ || current_pose_.size()!=asset_->bind_world.size()) return {};
     if (!perspective || !has_camera_morph_)

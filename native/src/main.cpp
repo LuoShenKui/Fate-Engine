@@ -95,6 +95,13 @@ int Run(int argc, char** argv, Receipt* receipt)
         std::cerr<<"Same-editor local draft operator mode is a disabled-by-default disposable test fixture only.\n";
         return EXIT_FAILURE;
     }
+    if(mode=="--capture-static-character-inspection"){
+#ifdef FATE_NATIVE_EDITOR
+        if(!receipt&&argc==13)return CaptureNativeStaticCharacterInspection(argc,argv);
+#endif
+        std::cerr<<"Static character inspection requires enabled Editor, embedded GLB SHA SKIN LEFT RIGHT PX PY PZ RADIUS +z|-z NEW_DIRECTORY.\n";
+        return EXIT_FAILURE;
+    }
     if(mode=="--local-draft-preview-window"){
 #if defined(FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST) && defined(__linux__)
         if(!receipt&&argc==4)return RunLocalDraftPreviewWindow(argv[2],argv[3]);

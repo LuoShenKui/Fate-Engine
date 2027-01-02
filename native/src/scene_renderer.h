@@ -32,6 +32,8 @@ class NativeLocalDraftPreviewSource;
 class SceneRenderer
 {
     friend class NativeReviewedSoleTrace; // Editor-only exact final published pose/actor transform diagnostic.
+    friend class NativeStaticCharacterInspectionCapture; // contained Editor-only offscreen source inspection.
+    bool InitializeStaticCharacterInspection(const NativeStaticCharacterInspectionAsset&);
     friend class NativeLocalDraftPreviewHost; // Editor-only contained local preview host, no public source handle.
     friend class NativeLocalDraftViewportEvidence; // Integration-test private raster/point-copy evidence only, never UI/Play.
     friend class NativePresentedBodySkinAudit; // Editor-only read-only diagnostic; no runtime work.
