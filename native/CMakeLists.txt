@@ -997,6 +997,17 @@ if(FATE_NATIVE_TEST_SHINO_VRM)
     endif()
     add_test(NAME fate_native_skinned_character_shino
         COMMAND fate_native_skinned_character_test "${FATE_NATIVE_TEST_SHINO_VRM}" --pinned-shino)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Python3_Interpreter_FOUND)
+        add_executable(fate_native_shino_clip_conversion_test tests/native_shino_clip_conversion_test.cpp)
+        target_link_libraries(fate_native_shino_clip_conversion_test PRIVATE fate_native_project picosha2)
+        target_include_directories(fate_native_shino_clip_conversion_test SYSTEM PRIVATE
+            "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+        add_test(NAME fate_native_shino_existing_clip_conversion
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_shino_clip_conversion_fixture.py"
+                "$<TARGET_FILE:fate_native_shino_clip_conversion_test>" "${FATE_NATIVE_TEST_SHINO_VRM}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/shino_arm_motion_receipt.json")
+        set_tests_properties(fate_native_shino_existing_clip_conversion PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+    endif()
 endif()
 
 add_executable(fate_native_static_geometry_placement_test tests/static_geometry_placement_test.cpp)
