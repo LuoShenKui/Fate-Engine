@@ -1002,11 +1002,14 @@ float CharacterSpawnFacingYaw(bool faces_negative_z, std::optional<float> world_
 // Separate static inspection entry. The shared importer above remains strict
 // skinned-only; this never manufactures a skin, pose, or Project binding.
 NativeStaticCharacterInspectionAsset::Ptr DecodeNativeStaticCharacterInspection(
-    std::string_view bytes,std::string_view expected,const std::array<std::string,3>& names,std::string& error)
+    std::string_view bytes,std::string_view expected,const std::array<std::string,3>& names,std::string& error,
+    NativeStaticCharacterInspectionAsset::FaceOwnershipMode mode)
 {
     using Asset=NativeStaticCharacterInspectionAsset;
     const auto fail=[&](const char* why)->Asset::Ptr{error=why;return {};};
     error.clear();
+    if(mode!=Asset::FaceOwnershipMode::Forbidden&&mode!=Asset::FaceOwnershipMode::Required)
+        return fail("Static inspection invalid explicit face ownership mode.");
     if(bytes.empty()||bytes.size()>128U*1024U*1024U||expected.size()!=64||
         picosha2::hash256_hex_string(bytes.begin(),bytes.end())!=expected)
         return fail("Static inspection exact embedded GLB content required.");
@@ -1070,13 +1073,25 @@ NativeStaticCharacterInspectionAsset::Ptr DecodeNativeStaticCharacterInspection(
             return fail("Static inspection requires distinct named mesh nodes, one primitive each.");
         const auto& p=node.mesh->primitives[0];
         if(!p.material||p.type!=cgltf_primitive_type_triangles||p.targets_count||p.has_draco_mesh_compression||
-            p.mappings_count||p.extensions_count||p.extras.data||p.attributes_count!=3)
-            return fail("Static inspection requires unmodified indexed triangle POSITION/NORMAL/UV0 only.");
+            p.mappings_count||p.extensions_count||p.extras.data)
+            return fail("Static inspection requires unmodified indexed triangles.");
         const auto id=std::size_t(p.material-data->materials);
         auto& material=out->materials_[id];
         const auto role=std::ranges::find(names,material.name);
         if(role==names.end())return fail("Static inspection unexpected material name.");
         const auto slot=std::size_t(role-names.begin());
+        const bool wants_face=slot==0&&mode==Asset::FaceOwnershipMode::Required;
+        if(p.attributes_count!=(wants_face?4U:3U))
+            return fail("Static inspection face ownership requires explicit skin-only custom attribute; old mode refuses it.");
+        const cgltf_accessor* face=nullptr;
+        for(std::size_t j=0;j<p.attributes_count;++j){
+            const auto& a=p.attributes[j];
+            if(a.type!=cgltf_attribute_type_custom)continue;
+            if(!wants_face||face||!a.name||std::string_view(a.name)!="_FATE_FACE_OWNERSHIP"||!a.data)
+                return fail("Static inspection invalid custom face ownership attribute.");
+            face=a.data;
+        }
+        if(wants_face!=bool(face))return fail("Static inspection missing actual skin face ownership.");
         const auto& m=*p.material;const auto& pbr=m.pbr_metallic_roughness;
         if(seen[slot]||!m.has_pbr_metallic_roughness||m.alpha_mode!=cgltf_alpha_mode_opaque||
             material.base_color[3]!=1.F||!material.base_texture||m.extensions_count||m.extras.data||m.unlit||
@@ -1105,6 +1120,7 @@ NativeStaticCharacterInspectionAsset::Ptr DecodeNativeStaticCharacterInspection(
         const auto* indices=p.indices;
         if(!count||count>remaining_vertices||!dense_float(pos,cgltf_type_vec3,count)||
             !dense_float(normal,cgltf_type_vec3,count)||!dense_float(uv,cgltf_type_vec2,count)||
+            (face&&!dense_float(face,cgltf_type_scalar,count))||
             !indices||!indices->count||indices->count%3||indices->count>remaining_indices||indices->normalized||indices->is_sparse||
             !indices->buffer_view||indices->type!=cgltf_type_scalar||
             (indices->component_type!=cgltf_component_type_r_8u&&indices->component_type!=cgltf_component_type_r_16u&&indices->component_type!=cgltf_component_type_r_32u))
@@ -1130,6 +1146,9 @@ NativeStaticCharacterInspectionAsset::Ptr DecodeNativeStaticCharacterInspection(
             if(!cgltf_accessor_read_float(pos,v,local.data(),3)||!cgltf_accessor_read_float(normal,v,local_normal.data(),3)||
                 !cgltf_accessor_read_float(uv,v,outv.uv0.data(),2)||!Finite(local)||!Finite(local_normal)||!Finite(outv.uv0))
                 return fail("Static inspection nonfinite source vertex.");
+            if(face&&(!cgltf_accessor_read_float(face,v,&outv.face_ownership,1)||
+                !std::isfinite(outv.face_ownership)||outv.face_ownership<0.F||outv.face_ownership>1.F))
+                return fail("Static inspection face ownership scalar must be finite [0,1].");
             const auto source_len=std::hypot(local_normal[0],local_normal[1],local_normal[2]);
             if(std::abs(source_len-1.F)>.002F)return fail("Static inspection missing/nonunit authored normal.");
             outv.position=TransformPoint(w,local);
@@ -1153,9 +1172,26 @@ NativeStaticCharacterInspectionAsset::Ptr DecodeNativeStaticCharacterInspection(
             surface.indices.insert(surface.indices.end(),{static_cast<std::uint32_t>(a),
                 static_cast<std::uint32_t>(surface.mirrored?c:b),static_cast<std::uint32_t>(surface.mirrored?b:c)});
         }
+        if(face){
+            // Count only vertices actually referenced by triangles. Unused
+            // accessor rows cannot manufacture excluded/core/transition proof.
+            // This is scalar integrity, not an anatomical region judgement.
+            std::vector<bool> referenced(surface.vertices.size());
+            for(const auto i:surface.indices)referenced[i]=true;
+            Asset::FaceOwnershipCounts measured{};bool interior=false;
+            for(std::size_t i=0;i<referenced.size();++i)if(referenced[i]){
+                const float w=surface.vertices[i].face_ownership;
+                if(w==0.F)++measured.excluded;else if(w==1.F)++measured.core;else ++measured.transition;
+                interior|=w>=.05F&&w<=.95F;
+            }
+            if(!measured.excluded||!measured.core||!measured.transition||!interior)
+                return fail("Static inspection requires referenced zero/core/transition ownership support.");
+            out->face_ownership_=measured;
+        }
         out->surfaces_.push_back(std::move(surface));
     }
-    if(out->surfaces_.size()!=3||!std::ranges::all_of(seen,[](bool x){return x;}))
+    if(out->surfaces_.size()!=3||!std::ranges::all_of(seen,[](bool x){return x;})||
+        bool(out->face_ownership_)!=(mode==Asset::FaceOwnershipMode::Required))
         return fail("Static inspection all three actual roles required.");
     std::ranges::sort(out->surfaces_,[](const auto& a,const auto& b){return a.role<b.role;});
     return out;

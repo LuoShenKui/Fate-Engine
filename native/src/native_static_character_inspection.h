@@ -8,9 +8,14 @@ class NativeStaticCharacterInspectionAsset final
 {
 public:
     enum class Role { Skin, LeftEye, RightEye };
+    enum class FaceOwnershipMode { Forbidden, Required };
+    struct FaceOwnershipCounts {
+        std::size_t excluded{},core{},transition{};
+    };
     struct Vertex {
         std::array<float,3> position,normal;
         std::array<float,2> uv0;
+        float face_ownership{}; // actual authored static skin scalar only
     };
     struct Surface {
         Role role;
@@ -27,13 +32,15 @@ public:
     const std::vector<CharacterMaterial>& Materials()const{return materials_;}
     const std::vector<CharacterImage>& Images()const{return images_;}
     const std::vector<CharacterTexture>& Textures()const{return textures_;}
+    const std::optional<FaceOwnershipCounts>& AuthoredFaceOwnership()const{return face_ownership_;}
     NativeStaticCharacterInspectionAsset(const NativeStaticCharacterInspectionAsset&)=delete;
     NativeStaticCharacterInspectionAsset& operator=(const NativeStaticCharacterInspectionAsset&)=delete;
 private:
     NativeStaticCharacterInspectionAsset()=default;
     friend Ptr DecodeNativeStaticCharacterInspection(std::string_view,std::string_view,
-        const std::array<std::string,3>&,std::string&);
+        const std::array<std::string,3>&,std::string&,FaceOwnershipMode);
     std::string sha_;
+    std::optional<FaceOwnershipCounts> face_ownership_;
     std::vector<Surface> surfaces_;
     std::vector<CharacterMaterial> materials_;
     std::vector<CharacterImage> images_;
@@ -43,4 +50,5 @@ private:
 // actual mesh nodes. Expected SHA is a content integrity pin, NOT signing.
 NativeStaticCharacterInspectionAsset::Ptr DecodeNativeStaticCharacterInspection(
     std::string_view bytes,std::string_view expected_sha256,
-    const std::array<std::string,3>& role_material_names,std::string& error);
+    const std::array<std::string,3>& role_material_names,std::string& error,
+    NativeStaticCharacterInspectionAsset::FaceOwnershipMode mode=NativeStaticCharacterInspectionAsset::FaceOwnershipMode::Forbidden);

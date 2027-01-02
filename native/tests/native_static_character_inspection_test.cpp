@@ -4,6 +4,7 @@
 #include <bit>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <algorithm>
 using json=nlohmann::json;
@@ -53,6 +54,13 @@ Fixture Make(){
   j["nodes"].push_back({{"name","Node"+std::to_string(i)},{"mesh",i},{"translation",{float(i)*.15F,0.F,0.F}}});
  }
  j["nodes"][1]["scale"]={-2.F,3.F,1.F};return f;
+}
+Fixture Masked(Fixture f,std::initializer_list<float> weights,unsigned role=0,const char* attribute="_FATE_FACE_OWNERSHIP"){
+ auto& j=f.doc;
+ const auto start=f.bin.size();for(float x:weights)F32(f.bin,x);
+ const auto view=j["bufferViews"].size();j["bufferViews"].push_back({{"buffer",0},{"byteOffset",start},{"byteLength",f.bin.size()-start}});
+ const auto access=j["accessors"].size();j["accessors"].push_back({{"bufferView",view},{"componentType",5126},{"count",weights.size()},{"type","SCALAR"}});
+ j["meshes"][role]["primitives"][0]["attributes"][attribute]=access;return f;
 }
 bool Near(float a,float b){return std::abs(a-b)<1e-6F;}
 }
@@ -105,7 +113,40 @@ int main(){
   reject([](json& j){j["bufferViews"][0]["extensions"]={{"EXT_meshopt_compression",{{"buffer",0},{"byteOffset",0},{"byteLength",36},{"byteStride",12},{"count",3},{"mode","ATTRIBUTES"},{"filter","NONE"}}}};});
   reject([](json& j){j["scenes"][0]["nodes"]={0,1};});
   reject([](json& j){j["meshes"][0]["primitives"][0]["targets"]=json::array({{{"POSITION",0}}});});
-  std::cout<<"StaticCharacterInspection actual decode roles=3 normals=1 mirror=1 negative="<<negatives<<",no rig/Project/renderer\n";
+  constexpr auto required=Asset::FaceOwnershipMode::Required;
+  const auto mapped=Masked(fixture,{0.F,.5F,1.F});const auto mb=mapped.Bytes();
+  auto owner=DecodeNativeStaticCharacterInspection(mb,Sha(mb),names,error,required);
+  Need(owner&&owner->AuthoredFaceOwnership()&&!a->AuthoredFaceOwnership(),"explicit mapped and unmapped static source distinction");
+  const auto& counts=*owner->AuthoredFaceOwnership();
+  Need(counts.excluded==1&&counts.transition==1&&counts.core==1,"actual referenced ownership support");
+  for(unsigned role=0;role<3;++role){
+   const auto& before=a->Surfaces()[role];const auto& after=owner->Surfaces()[role];
+   Need(before.indices==after.indices&&before.source_world==after.source_world&&before.vertices.size()==after.vertices.size(),"mask never changes source geometry/index/transform");
+   for(unsigned i=0;i<before.vertices.size();++i){
+    const auto& x=before.vertices[i];const auto& y=after.vertices[i];
+    Need(x.position==y.position&&x.normal==y.normal&&x.uv0==y.uv0&&x.face_ownership==0.F&&
+         y.face_ownership==(role?0.F:float(i)*.5F),"only actual skin ownership scalar changes");
+   }
+   Need(a->Images()[role].encoded==owner->Images()[role].encoded,"mask never changes source pigment");
+  }
+  unsigned mask_negatives=0;
+  auto refuse=[&](const Fixture& q,Asset::FaceOwnershipMode mode=Asset::FaceOwnershipMode::Required){const auto b=q.Bytes();
+      Need(!DecodeNativeStaticCharacterInspection(b,Sha(b),names,error,mode),"unsupported face ownership must refuse");++mask_negatives;};
+  refuse(mapped,Asset::FaceOwnershipMode::Forbidden);refuse(fixture);
+  refuse(Masked(fixture,{0.F,1.F}));
+  refuse(Masked(fixture,{-.1F,.5F,1.F}));
+  refuse(Masked(fixture,{0.F,.5F,1.1F}));
+  refuse(Masked(fixture,{0.F,std::numeric_limits<float>::quiet_NaN(),1.F}));
+  refuse(Masked(fixture,{0.F,0.F,1.F}));
+  refuse(Masked(fixture,{0.F,.5F,.9F}));
+  refuse(Masked(fixture,{.1F,.5F,1.F}));
+  refuse(Masked(fixture,{0.F,.001F,1.F}));
+  refuse(Masked(mapped,{0.F,.5F,1.F},1));
+  refuse(Masked(fixture,{0.F,.5F,1.F},0,"_FATE_UNKNOWN"));
+  auto bad=mapped;bad.doc["accessors"].back()["componentType"]=5125;refuse(bad);
+  auto normalized=mapped;normalized.doc["accessors"].back()["normalized"]=true;refuse(normalized);
+  std::cout<<"StaticCharacterInspection actual decode roles=3 normals=1 mirror=1 negative="<<negatives
+      <<",face_ownership=1,face_negative="<<mask_negatives<<",no rig/Project/renderer\n";
   return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
