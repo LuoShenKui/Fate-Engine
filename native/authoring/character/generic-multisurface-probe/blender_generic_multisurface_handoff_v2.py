@@ -23,7 +23,7 @@ def startup(expected_script=__file__):
     f=sys.argv[1:sys.argv.index("--")]
     need(f[:-1]==["--factory-startup","-b","--disable-autoexec","-t","1","--python-exit-code","2","--python"] and Path(f[-1]).resolve(strict=True)==Path(expected_script).resolve(strict=True),"exact isolated command")
 
-def capture(plan,source_sha):
+def capture(plan,source_sha,*,_texture_capture=None):
     scene=bpy.context.scene;rig=scene.objects.get(plan["rig"]["object"])
     wanted={plan["rig"]["object"],*(s["object"] for s in plan["surfaces"])}
     # Initial explicit neutral stage: no controls, extra geometry, hidden
@@ -31,7 +31,8 @@ def capture(plan,source_sha):
     need(bpy.context.mode=="OBJECT" and len(bpy.data.scenes)==1 and set(bpy.data.objects)==set(scene.objects) and {o.name for o in scene.objects}==wanted
          and local(scene) and scene.world is None and scene.camera is None and not bpy.data.use_autopack,"exact local neutral source object inventory, no other control or scene")
     own_props(scene);own_props(scene.collection)
-    no_content_except({"scenes","objects","meshes","armatures","materials","images","collections"});empty_images()
+    no_content_except({"scenes","objects","meshes","armatures","materials","images","collections"})
+    if _texture_capture is None:empty_images()
     for c in bpy.data.collections:
         need(local(c),"no linked or animated collection");own_props(c)
     need(rig and rig.type=="ARMATURE" and rig.mode=="OBJECT" and local(rig) and local(rig.data) and rig.data.users==1 and set(bpy.data.armatures)=={rig.data}
@@ -64,8 +65,10 @@ def capture(plan,source_sha):
              and len(m.uv_layers)==1 and m.uv_layers[0].active_render and not m.color_attributes and all(p.material_index==0 for p in m.polygons),"one explicit neutral indexed material and UV0 per owner")
         uv=m.uv_layers[0];need(set(a.name for a in m.attributes)<=MESH_ATTRS|{uv.name},"unsupported mesh attribute would be dropped")
         mat=m.materials[0];own_props(mat)
-        need(mat.name==s["material"] and local(mat) and not mat.use_nodes and mat.node_tree is None and tuple(mat.diffuse_color)[3]==1 and all(math.isfinite(v) and 0<=v<=1 for v in mat.diffuse_color)
-             and mat.metallic==0 and mat.roughness==.5,"exact explicit opaque neutral material; no texture/graph dropped")
+        if _texture_capture is None:
+            need(mat.name==s["material"] and local(mat) and not mat.use_nodes and mat.node_tree is None and tuple(mat.diffuse_color)[3]==1 and all(math.isfinite(v) and 0<=v<=1 for v in mat.diffuse_color)
+                 and mat.metallic==0 and mat.roughness==.5,"exact explicit opaque neutral material; no texture/graph dropped")
+        else:_texture_capture.material(s,mat)
         need(m not in meshes and mat not in materials,"distinct actual mesh/material owners");meshes.add(m);materials.add(mat)
         allowed=set(s["allowed_bones"]);exclusive=s["exclusive_bone"]
         need(all(g.name in by_name for g in o.vertex_groups) and {by_name[g.name] for g in o.vertex_groups}==allowed and len(o.vertex_groups)==len(allowed),"actual named group inventory differs from explicit owner domain")
@@ -99,6 +102,7 @@ def capture(plan,source_sha):
                          "material":{"name":mat.name,"base_color":list(mat.diffuse_color)},"vertices":vertices,"triangles":triangles})
         source_ids.append({"id":s["id"],"role":s["role"],"raw_vertex_count":len(m.vertices),"seam_vertex_source_ids":raw_ids})
     need(set(bpy.data.meshes)==meshes and set(bpy.data.materials)==materials,"no hidden source mesh or material")
+    if _texture_capture is not None:_texture_capture.finish()
     w={"schema":WITNESS_SCHEMA,"source_kind":"externally-measured","source_sha256":source_sha,"nodes":nodes,"surfaces":surfaces}
     source(w)
     mapping={"schema":"fate.artist.generic-multisurface-source-map.v2","source_sha256":source_sha,"surfaces":source_ids,"semantic_groups":plan["semantic_groups"]}

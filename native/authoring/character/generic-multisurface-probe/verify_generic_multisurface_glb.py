@@ -147,14 +147,16 @@ def read_material(m,expected):
     need(all(0<=x<=1 for x in rgba) and close(rgba,expected["base_color"],WEIGHT_EPS) and rgba[3]==1,"Actual neutral base color differs")
     need(all(number(p.get(k,1)) and 0<=p.get(k,1)<=1 for k in ("metallicFactor","roughnessFactor")),"Invalid neutral factor")
 
-def verify(raw,witness_raw,expected_glb_sha,expected_witness_sha):
+def verify(raw,witness_raw,expected_glb_sha,expected_witness_sha,*,_texture_review=None):
     need(type(raw)is bytes and 28<=len(raw)<=64*1024*1024 and digest_string(expected_glb_sha) and sha(raw)==expected_glb_sha,"GLB exact byte pin required")
     need(type(witness_raw)is bytes and 0<len(witness_raw)<=MAX_WITNESS and digest_string(expected_witness_sha) and sha(witness_raw)==expected_witness_sha,"Witness exact byte pin required")
     w=strict(witness_raw,MAX_WITNESS);nodes,surfaces=source(w)
     # Check strict duplicate-key JSON independently before existing GLB accessor reader.
     jsize=struct.unpack_from("<I",raw,12)[0];need(jsize<=len(raw)-28,"Invalid JSON chunk length")
     d=strict(raw[20:20+jsize],64*1024*1024)
-    shape(d,("asset","scene","scenes","nodes","meshes","skins","materials","buffers","bufferViews","accessors"))
+    fields=("asset","scene","scenes","nodes","meshes","skins","materials","buffers","bufferViews","accessors")
+    if _texture_review is None:shape(d,fields)
+    else:shape(d,fields+("images","textures"),("samplers",))
     buf=arr(d["buffers"],1,1)[0];shape(buf,("byteLength",))
     need(type(buf["byteLength"])is int and buf["byteLength"]>0,"Invalid embedded buffer length")
     g=GLB(raw)
@@ -186,12 +188,13 @@ def verify(raw,witness_raw,expected_glb_sha,expected_witness_sha):
             m=local(raw_nodes[j]);worlds[j]=rigid(multiply(worlds[parents[j]],m) if j in parents else m)
             need(close(worlds[j],nodes[actual[j]]["world"]),"Actual rest world differs from source")
     meshes=arr(d["meshes"],1,MAX_SURFACES);skins=arr(d["skins"],1,MAX_SURFACES);mats=arr(d["materials"],1,MAX_SURFACES)
-    access=arr(d["accessors"],1,MAX_SURFACES*7);views=arr(d["bufferViews"],1,MAX_SURFACES*7)
+    access=arr(d["accessors"],1,MAX_SURFACES*7);views=arr(d["bufferViews"],1,MAX_SURFACES*(7 if _texture_review is None else 8))
     for vi,v in enumerate(views):
         shape(v,("buffer","byteLength"),("byteOffset","target"))
         need(type(v["buffer"])is int and v["buffer"]==0 and ("target" not in v or type(v["target"]) is int and v["target"] in (34962,34963)),"Invalid buffer owner/target")
         g.view(vi)
     seen_a=set();seen_v=set();seen_m=set();seen_s=set();seen_mat=set();skin_data={};ranges={};access_roles={};view_roles={};view_access={}
+    if _texture_review is not None:_texture_review.begin(d,g,views,seen_v,ranges,view_roles)
     # Initial review subset is tightly packed dense streams. Require every
     # declared byte view to be consumed exactly, with only up to three zero
     # alignment bytes outside views. No hidden unreferenced BIN payload.
@@ -245,7 +248,10 @@ def verify(raw,witness_raw,expected_glb_sha,expected_witness_sha):
         for j,m in zip(jj,ib):need(close(multiply(worlds[j],m),worlds[i]),"Actual inverse bind not mesh owner world")
         shape(mesh,("primitives",),("name",));need("name" not in mesh or label(mesh["name"]),"Invalid optional mesh name");p=arr(mesh["primitives"],1,1)[0]
         shape(p,("attributes","indices","material"),("mode",));need(type(p.get("mode",4))is int and p.get("mode",4)==4,"Only indexed triangles")
-        mat=p["material"];read_material(array_item(mats,mat,"material"),s["material"]);seen_mat.add(mat)
+        mat=p["material"];material=array_item(mats,mat,"material")
+        if _texture_review is None:read_material(material,s["material"])
+        else:_texture_review.material(sid,material,s["material"])
+        seen_mat.add(mat)
         a=p["attributes"];shape(a,("POSITION","NORMAL","TEXCOORD_0","JOINTS_0","WEIGHTS_0"))
         pos=unpack(a["POSITION"],"VEC3",[5126],MAX_VERTICES,"POSITION")
         normal=unpack(a["NORMAL"],"VEC3",[5126],MAX_VERTICES,"NORMAL");uv=unpack(a["TEXCOORD_0"],"VEC2",[5126],MAX_VERTICES,"TEXCOORD_0")
@@ -274,6 +280,7 @@ def verify(raw,witness_raw,expected_glb_sha,expected_witness_sha):
                 need(set(got)==set(expected) and all(abs(got[k]-expected[k])<=WEIGHT_EPS for k in expected),"Actual source named weight correspondence differs")
                 correspondence.append((sid,source_index,j))
         need(seen==set(lookup),"Actual source triangle omitted")
+    if _texture_review is not None:_texture_review.finish()
     need(seen_m==set(range(len(meshes))) and seen_s==set(range(len(skins))) and seen_mat==set(range(len(mats))) and seen_a==set(range(len(access))) and seen_v==set(range(len(views))),"Unused raw mesh/skin/material/accessor/bufferView")
     cursor=0
     bounds=[]
