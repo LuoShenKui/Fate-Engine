@@ -255,9 +255,67 @@ bool ExternalStop(unsigned completed_frames,std::int64_t actual_kernel_pid){
     return false;
 }
 }
-int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inventory,bool active_stop,bool environment_revision,bool static_prop_group){
+namespace {
+struct ActualLayoutSource {
+    std::vector<NativeStaticInstance> rows;
+    std::string marker_bytes,marker_sha;
+};
+ActualLayoutSource SaveLayoutSource(const fs::path& root,const fs::path& marker,const Pins& pins)
+{
+    const auto author=root/"layout-author",project=author/"navigation.project.json",recipe=author/"navigation.recipe.json";
+    Pins source_pins;
+    for(const auto& [path,stamp]:pins){
+        const auto rel=path.lexically_relative(author);
+        if(!rel.empty()&&*rel.begin()!="..")source_pins.emplace(path,stamp);
+    }
+    Need(source_pins.contains(project)&&source_pins.contains(recipe)&&!fs::exists(fs::symlink_status(marker)),
+         "Exact separate generated source A and fresh external layout marker.");
+    const auto descriptor=BoundedRead(project,8*1024*1024),recipe_before=BoundedRead(recipe,8*1024*1024);
+    const auto doc=nlohmann::json::parse(descriptor);
+    Need(doc.at("version")==1&&doc.at("recipe")=="navigation.recipe.json"&&doc.at("brick_lockfile")=="navigation.brick.lock.json"&&
+         doc.at("asset_manifest")=="navigation.asset.json"&&!doc.contains("character")&&!doc.contains("additional_actors")&&
+         doc.at("fidelity").at("default")=="classic-cel","Exact independent generated layout-author project.");
+    std::string error;NativeProjectSource source;ConfinedRead gate(source_pins);
+    const auto verified=LoadNativeProjectForEdit(project.string().c_str(),error,source,&gate);
+    Need(verified&&source.project_path==project&&source.recipe_path==recipe&&source.project_bytes==descriptor&&source.recipe_bytes==recipe_before,
+         "Actual source A confined decoder before editable session.");
+    auto edit=NativeEditSession::Open(project.string().c_str(),error);
+    Need(edit&&!edit->IsDirty()&&edit->Project().static_instances.size()==2&&!edit->Project().character,
+         "Actual saved local static layout source A.");
+    const auto rows=edit->Project().static_instances;
+    Need(rows[0].id=="layout-source-a"&&rows[1].id=="layout-source-b"&&rows[0].manifest=="source-assets/alpha/navigation.asset.json"&&
+         rows[1].manifest=="source-assets/beta/navigation.asset.json"&&rows[0].runtime_sha256!=rows[1].runtime_sha256&&
+         rows[0].position==std::array<float,3>{}&&rows[1].position==std::array{1.875F,0.F,0.F}&&
+         rows[0].yaw_degrees==89.F&&rows[1].yaw_degrees==89.F&&rows[0].uniform_scale==.15F&&rows[1].uniform_scale==.1F&&
+         rows[0].mesh_collision&&rows[1].mesh_collision,"Exact two ordinary authored source props and safe relative transform.");
+    const auto revision=edit->GeometryRevision();
+    Backend backend;GuiContext context;Ui ui(*edit);
+    Need(ui.Draw()&&ui.Draw()&&ui.Draw()&&ui.workspace.CanPlay(),"Actual independent source editor viewport.");
+    const auto before=Read(ui.workspace.OrdinaryViewportTarget());
+    const auto modal=[](){return ImGui::FindWindowByName("Static Prop Layout");};
+    const auto child=[&]()->ImGuiWindow*{
+        for(auto* win:ImGui::GetCurrentContext()->Windows)
+            if(win->Active&&win->ParentWindow==modal()&&std::string_view(win->Name).find("##LayoutSaveRows")!=std::string_view::npos)return win;
+        return nullptr;
+    };
+    const auto hit=[&](const char* label,bool disabled=false){return ui.Hit(modal(),label,false,false,disabled)&&ui.Draw(true);};
+    Need(ui.Menu("Edit","Save Prop Layout...")&&ui.Draw()&&ui.Hit(child(),"layout-source-a")&&ui.Hit(child(),"layout-source-b")&&
+         ui.Field(modal(),"New layout file",marker.string().c_str())&&hit("Save selected prop layout",true)&&
+         !fs::exists(marker)&&hit("Confirm save selected props to new unsigned layout")&&hit("Save selected prop layout")&&
+         ui.logged.find("Unsigned static prop layout saved. Source Project unchanged.")!=std::string::npos,
+         "Actual source A GUI saves explicitly selected arrangement.");
+    const auto bytes=BoundedRead(marker,64*1024),sha=Digest(bytes);
+    Need(ui.logged.find(sha)!=std::string::npos&&hit("Close")&&ui.Draw()&&ui.Draw()&&Read(ui.workspace.OrdinaryViewportTarget())==before&&
+         edit->Project().static_instances==rows&&edit->GeometryRevision()==revision&&!edit->IsDirty()&&
+         ReadNativeSourceFile(project)==descriptor&&ReadNativeSourceFile(recipe)==recipe_before,
+         "Actual marker digest, source A renderer/session and source files unchanged.");
+    std::cout<<"ComposedOperatorLayoutSource,"<<sha<<','<<rows[0].runtime_sha256<<','<<rows[1].runtime_sha256<<'\n';
+    return {rows,bytes,sha};
+}
+}
+int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inventory,bool active_stop,bool environment_revision,bool static_prop_group,bool static_prop_layout){
  try{
-    Need(unsigned(active_stop)+unsigned(environment_revision)+unsigned(static_prop_group)<=1,"Separate operator fixture modes.");
+    Need(unsigned(active_stop)+unsigned(environment_revision)+unsigned(static_prop_group)+unsigned(static_prop_layout)<=1,"Separate operator fixture modes.");
     if(active_stop){
         struct stat in{};
         Need(::fstat(STDIN_FILENO,&in)==0&&S_ISFIFO(in.st_mode),"Active Stop fixture requires explicit inherited control pipe.");
@@ -276,7 +334,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
     const auto original_project=BoundedRead(project,8*1024*1024),original_recipe=BoundedRead(recipe,8*1024*1024);
     const auto j=nlohmann::json::parse(original_project);
     Need(j.at("recipe")=="navigation.recipe.json"&&
-        j.at("asset_manifest")=="navigation.asset.json"&&j.at("anime_ramp_profile")== ((environment_revision||static_prop_group)?"ramp.json":"../../style/profiles/anime/programmable-cel-v1.json"),
+        j.at("asset_manifest")=="navigation.asset.json"&&j.at("anime_ramp_profile")== ((environment_revision||static_prop_group||static_prop_layout)?"ramp.json":"../../style/profiles/anime/programmable-cel-v1.json"),
          "Generated Project descriptor must name exact fixture Recipe and environment.");
     // The existing API seed installs the signed TriggerZone Brick and
     // publishes a versioned, content-addressed local lock revision, not the
@@ -301,6 +359,10 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         "Actual API-seeded public composition source.");
     const auto primary=edit->Project().character_runtime_sha256,peer=edit->Project().additional_actors.front().binding.character_runtime_sha256;
     const auto prop=edit->Project().static_instances.front().id;
+    const bool group_edit=static_prop_group||static_prop_layout;
+    const auto layout_marker=base/"composed-arrangement.fate-prop-layout.json";
+    std::optional<ActualLayoutSource> layout_source;
+    if(static_prop_layout)layout_source=SaveLayoutSource(root,layout_marker,pins);
     const auto initial_group=edit->Project().static_instances;
     auto copied_group=initial_group;
     std::optional<SceneGeometry> before_group_geometry;
@@ -314,14 +376,25 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         }
         before_group_geometry=edit->Project().geometry;
     }
+    if(static_prop_layout){
+        Need(prop=="static-1"&&layout_source->rows[0].runtime_sha256==initial_group[0].runtime_sha256,
+             "Source A first asset exactly matches bound B prop dependency.");
+        for(unsigned i=0;i<2;++i){
+            auto row=layout_source->rows[i];row.id="static-"+std::to_string(i+2);
+            row.manifest=i==0?"props/navigation.asset.json":"installed/beta/navigation.asset.json";
+            row.position[0]+=4.25F;row.position[1]+=.15F;row.position[2]+=8.75F;
+            copied_group.push_back(std::move(row));
+        }
+        before_group_geometry=edit->Project().geometry;
+    }
     const auto same=[&](const NativeProject& p,bool applied){
-        SameIdentity(p,primary,peer,prop,static_prop_group?.15F:(applied?.14F:.15F),
-                     static_prop_group?(applied?&copied_group:&initial_group):nullptr);
+        SameIdentity(p,primary,peer,prop,group_edit?.15F:(applied?.14F:.15F),
+                     group_edit?(applied?&copied_group:&initial_group):nullptr);
     };
     Need(primary!=peer,"Distinct source actor assets.");same(edit->Project(),false);
-    const auto previous_checkpoint=base/(static_prop_group?"world-previous-group.json":"world-previous-environment.json");
+    const auto previous_checkpoint=base/(static_prop_layout?"world-previous-layout.json":static_prop_group?"world-previous-group.json":"world-previous-environment.json");
     std::string previous_checkpoint_bytes;
-    if(environment_revision||static_prop_group){
+    if(environment_revision||group_edit){
         Need(!fs::exists(fs::symlink_status(previous_checkpoint)),"Fresh private old environment checkpoint.");
         WorldKernel old_world;
         Need(old_world.Start(edit->Project())&&old_world.Save(previous_checkpoint),"Actual old environment checkpoint.");
@@ -404,9 +477,35 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
             std::cout<<"ComposedOperatorPreviousCheckpointRefused,"<<Digest(previous_checkpoint_bytes)<<'\n';
             std::cout<<"ComposedOperatorEnvironment,"<<old->runtime_sha256<<','<<environment_digest<<','<<pins.at(candidate).sha<<','<<changed<<','<<known<<'\n';
         }
-        if(static_prop_group){
+        if(group_edit){
             const auto old_pixels=Read(ui.workspace.OrdinaryViewportTarget());
             const auto old_camera=ui.workspace.ObservationCamera();
+            if(static_prop_layout){
+                const auto modal=[](){return ImGui::FindWindowByName("Static Prop Layout");};
+                const auto child=[&]()->ImGuiWindow*{
+                    for(auto* win:ImGui::GetCurrentContext()->Windows)
+                        if(win->Active&&win->ParentWindow==modal()&&std::string_view(win->Name).find("##LayoutMappingRows")!=std::string_view::npos)return win;
+                    return nullptr;
+                };
+                const auto hit=[&](const char* label,bool disabled=false){return ui.Hit(modal(),label,false,false,disabled)&&ui.Draw(true);};
+                Need(ui.Menu("Edit","Place Prop Layout...")&&ui.Draw()&&ui.Field(modal(),"Layout marker path",layout_marker.string().c_str())&&
+                     ui.Field(modal(),"Expected layout SHA-256",layout_source->marker_sha.c_str())&&hit("Review exact layout marker")&&
+                     ui.logged.find("Verified layout: 2 rows / 2 immutable asset slots")!=std::string::npos,
+                     "Actual target B reviews exact external source A layout marker.");
+                Need(ui.Field(child(),"Installed manifest slot 1","props/navigation.asset.json")&&
+                     ui.Field(child(),"Installed manifest slot 2","installed/beta/navigation.asset.json")&&
+                     hit("Verify installed mappings")&&ui.logged.find("Exact installed asset mappings verified.")!=std::string::npos&&
+                     ui.Field(modal(),"Anchor X (m)","4.25")&&ui.Field(modal(),"Anchor Y (m)","0.15")&&ui.Field(modal(),"Anchor Z (m)","8.75")&&ui.Draw(true),
+                     "Actual B target-local explicit mapping and anchor.");
+                Need(ui.logged.find("World (m): 4.2500, 0.1500, 8.7500")!=std::string::npos&&
+                     ui.logged.find("World (m): 6.1250, 0.1500, 8.7500")!=std::string::npos&&
+                     hit("Place reviewed prop layout",true)&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)==original_recipe,
+                     "Actual reviewed world coordinates and mandatory confirmation before placement.");
+                Need(hit("Confirm exact layout, mappings and world anchor")&&hit("Place reviewed prop layout")&&
+                     ui.logged.find("Static prop layout draft accepted after actual native frame")!=std::string::npos&&hit("Close")&&
+                     ui.Draw()&&ui.Draw()&&edit->IsDirty()&&edit->NextUndoIsStaticPropGroup(),
+                     "Actual layout B candidate frame and one ordinary group history entry.");
+            }else{
             const auto modal=[](){return ImGui::FindWindowByName("Duplicate Static Prop Group");};
             const auto child=[&]()->ImGuiWindow*{
                 for(auto* win:ImGui::GetCurrentContext()->Windows)
@@ -425,6 +524,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
                  ui.logged.find("Static group draft accepted after actual native frame")!=std::string::npos&&hit("Close")&&
                  ui.Draw()&&ui.Draw()&&edit->IsDirty()&&edit->NextUndoIsStaticPropGroup(),
                  "Actual completed candidate frame and one group history entry.");
+            }
             same(edit->Project(),true);
             const auto& old=*before_group_geometry;const auto& next=edit->Project().geometry;
             Need(next.positions.size()==old.positions.size()+192&&next.triangles.size()==old.triangles.size()+96&&
@@ -455,7 +555,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
             Need(ui.Key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&edit->IsDirty()&&edit->NextUndoIsStaticPropGroup()&&
                  Read(ui.workspace.OrdinaryViewportTarget())==pixels,"Actual one group Redo and exact new pixels.");
             same(edit->Project(),true);
-            std::cout<<"ComposedOperatorStaticGroup,"<<changed<<','<<known<<','<<before_group_geometry->CollisionTriangles().size()<<','<<edit->Project().geometry.CollisionTriangles().size()<<'\n';
+            std::cout<<(static_prop_layout?"ComposedOperatorStaticLayout,":"ComposedOperatorStaticGroup,")<<changed<<','<<known<<','<<before_group_geometry->CollisionTriangles().size()<<','<<edit->Project().geometry.CollisionTriangles().size()<<'\n';
         }else{
         auto* inspector=ImGui::FindWindowByName("Inspector");
         Need(ui.Field(inspector,"Uniform scale","0.140")&&ui.Hit(inspector,"Apply Transform")&&ui.Draw(),"Actual SDL safe prop scale edit.");
@@ -474,7 +574,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         revision=edit->GeometryRevision();selected=edit->SelectedStep();std::size_t n{};
         const char* data=ImGui::SaveIniSettingsToMemory(&n);layout.assign(data,n);
     } // Actual editor GPU/context destroyed before finite production Play.
-    if(static_prop_group){
+    if(group_edit){
         const auto probe=[&](const SceneGeometry& geometry,float expected_y){
             NavigationMesh nav;
             Need(nav.Bake(geometry.CollisionPositions(),geometry.CollisionTriangles()),"Actual group collision Recast bake.");
@@ -489,7 +589,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
             const auto second=physics.ReadGroundSurfaceAt({6.265F,.15F,8.64F});
             Need(first&&second&&std::abs(first->y-expected_y)<.002F&&std::abs(second->y-expected_y)<.002F,
                  "Actual static Jolt ground height changes only at copied prop surfaces.");
-            std::cout<<"ComposedOperatorGroupGround,"<<expected_y<<','<<first->y<<','<<second->y<<','<<route.size()<<'\n';
+            std::cout<<(static_prop_layout?"ComposedOperatorLayoutGround,":"ComposedOperatorGroupGround,")<<expected_y<<','<<first->y<<','<<second->y<<','<<route.size()<<'\n';
         };
         probe(*before_group_geometry,0.F);
         probe(edit->Project().geometry,.15F);
@@ -501,10 +601,10 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
                  new_world.Request({{"op","snapshot"}})==snapshot&&BoundedRead(previous_checkpoint,1024*1024)==previous_checkpoint_bytes,
                  "Only changed static group: previous layout checkpoint refused without world/file mutation.");
         }
-        std::cout<<"ComposedOperatorGroupCheckpointRefused,"<<Digest(previous_checkpoint_bytes)<<'\n';
+        std::cout<<(static_prop_layout?"ComposedOperatorLayoutCheckpointRefused,":"ComposedOperatorGroupCheckpointRefused,")<<Digest(previous_checkpoint_bytes)<<'\n';
     }
     NativeSmokeEvidence evidence;
-    Need(RunEditorPlay(*edit,true,&evidence)==EXIT_SUCCESS&&evidence.frames>0&&(!static_prop_group||evidence.frames==132)&&evidence.backend=="Vulkan",
+    Need(RunEditorPlay(*edit,true,&evidence)==EXIT_SUCCESS&&evidence.frames>0&&(!group_edit||evidence.frames==132)&&evidence.backend=="Vulkan",
         "Actual production finite headless Play returned successfully.");
     std::cout<<"ComposedOperatorFinitePlay,"<<evidence.backend<<','<<evidence.frames<<'\n';
     Need(edit->GeometryRevision()==revision&&edit->SelectedStep()==selected&&edit->IsDirty()&&
@@ -567,6 +667,8 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         Need(finished&&fs::is_regular_file(output/"bundle.json"),"Actual verified standalone export from saved edited session.");
         Need(ui.Hit(modal,"Close")&&ui.Draw()&&!edit->IsDirty(),"Actual export modal close, saved edit retained.");
     }
+    if(static_prop_layout)Need(BoundedRead(layout_marker,64*1024)==layout_source->marker_bytes,
+         "Actual external layout source marker unchanged after Play, Save and export.");
     std::cout<<"ACTUAL_COMPOSED_EDITOR_OPERATOR public API-seeded source; SDL prop edit/undo/redo/Play request, actual finite headless Play return, SDL save/cold/export. No OS window or art admission.\n";
     return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

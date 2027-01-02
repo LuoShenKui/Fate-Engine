@@ -17,6 +17,7 @@ import time
 
 from native_composed_editor_game_test import actions, sha, staged, tree
 from native_character_revision_test import glb_variant
+from native_saved_project_fork_test import stage as stage_layout_author
 
 
 def run_capture(log, *args, env=None, timeout=300, expected=0):
@@ -52,7 +53,7 @@ def pin_inventory(base, root):
     return sha(marker)
 
 
-def reject_repointed_recipe(room, root, env, logs, environment_revision=False, static_prop_group=False):
+def reject_repointed_recipe(room, root, env, logs, environment_revision=False, static_prop_group=False, static_prop_layout=False):
     # Separate generated test-only sibling; marker itself is legitimately
     # repinned to prove descriptor confinement, not merely stale-pin refusal.
     wrong = Path(tempfile.mkdtemp(prefix="fate-composed-operator-")).resolve()
@@ -68,7 +69,7 @@ def reject_repointed_recipe(room, root, env, logs, environment_revision=False, s
     pin = pin_inventory(wrong, wrong_root)
     before = tree(wrong)
     out = run_capture(logs / "repointed-recipe", room, "--smoke-test-composed-editor-operator",
-                      wrong, pin, *(["--environment-revision"] if environment_revision else ["--static-prop-group"] if static_prop_group else []),
+                      wrong, pin, *(["--environment-revision"] if environment_revision else ["--static-prop-group"] if static_prop_group else ["--static-prop-layout"] if static_prop_layout else []),
                       env=env, expected=1, timeout=30)
     assert "Generated Project descriptor must name exact fixture Recipe" in out
     assert tree(wrong) == before and not (wrong / "game").exists()
@@ -251,7 +252,39 @@ def seed_group_source(project):
     return sha(original_manifest),sha(old),sha(secondary_manifest),sha(payload)
 
 
-def run(driver, room, player, repo, base, active_stop=False, environment_revision=False, static_prop_group=False):
+def prepare_layout_source(root,project,repo):
+    # Public technical source A: independently staged actual cooked geometry,
+    # no character or borrowed target path. Following explicit setup is not UI.
+    author=root/"layout-author"
+    ap=stage_layout_author(author,repo)
+    doc=json.loads(ap.read_bytes());doc.pop("character");ap.write_text(json.dumps(doc))
+    ar=author/doc["recipe"]
+    data=json.loads(ar.read_bytes())
+    first=data["static_instances"][0]
+    f32=lambda x:struct.unpack("<f",struct.pack("<f",x))[0]
+    first.update(id="static-1",position_meters=[0,0,0],yaw_degrees=89,uniform_scale=f32(.15))
+    first.pop("collision_mode")
+    ar.write_text(json.dumps(data))
+    group=seed_group_source(ap)
+    data=json.loads(ar.read_bytes())
+    data["static_instances"][0].update(id="layout-source-a",asset_manifest="source-assets/alpha/navigation.asset.json")
+    data["static_instances"][1].update(id="layout-source-b",asset_manifest="source-assets/beta/navigation.asset.json",
+                                      position_meters=[1.875,0,0])
+    # Distinct source relative paths. Target B explicitly reuses its existing
+    # first matching asset, and fixture-installs only the second exact asset.
+    (author/"source-assets").mkdir()
+    (author/"props/secondary").rename(author/"source-assets/beta")
+    (author/"props").rename(author/"source-assets/alpha")
+    ar.write_text(json.dumps(data))
+    target_beta=project.parent/"installed/beta"
+    shutil.copytree(author/"source-assets/beta",target_beta)
+    assert sha(project.parent/"props/navigation.asset.json")==group[0]
+    assert sha(project.parent/"props/navigation_ring.glb")==group[1]
+    assert sha(target_beta/"navigation.asset.json")==group[2] and sha(target_beta/"navigation_ring.glb")==group[3]
+    return group,data["static_instances"]
+
+
+def run(driver, room, player, repo, base, active_stop=False, environment_revision=False, static_prop_group=False, static_prop_layout=False):
     token = base / ".operator-fixture"
     token.write_bytes(b"FATE_COMPOSED_EDITOR_OPERATOR_DISPOSABLE_V1\n")
     root = base / "source"
@@ -259,7 +292,7 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     project, assets = staged(root, repo, [])
     assert assets[0][1] != assets[1][1]
     environment = prepare_environment(project, root) if environment_revision else None
-    if static_prop_group:localize_bound_scene(project,root)
+    if static_prop_group or static_prop_layout:localize_bound_scene(project,root)
     out = base / "game"
     # This setup is real native authoring API execution, not a mouse gesture.
     seed = run_capture(base / "seed", driver, project, root, out,
@@ -267,6 +300,8 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
                        "author-only")
     assert "CompositionSaved," in seed and not out.exists()
     group = seed_group_source(project) if static_prop_group else None
+    layout_source = None
+    if static_prop_layout:group,layout_source=prepare_layout_source(root,project,repo)
     before = tree(root)
     project_rel = project.relative_to(root)
     doc = json.loads(project.read_bytes())
@@ -278,7 +313,7 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     initial_project_sha = sha(project)
     inventory_pin = pin_inventory(base, root)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("FATE_NATIVE_SMOKE_", "FATE_NATIVE_QA_"))}
-    if active_stop or environment_revision or static_prop_group:
+    if active_stop or environment_revision or static_prop_group or static_prop_layout:
         # This run is the explicit composed Stop fixture, never a blend with
         # inherited unrelated GPU, camera, actor-prep or audit probes.
         env = {k: v for k, v in env.items() if not k.startswith("FATE_NATIVE_")}
@@ -287,13 +322,13 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     xdg = base / "xdg"
     xdg.mkdir(mode=0o700)
     env.update(FATE_NATIVE_RENDERER="vulkan", LP_NUM_THREADS="1", XDG_RUNTIME_DIR=str(xdg))
-    rejected_pin = reject_repointed_recipe(room, root, env, base, environment_revision, static_prop_group)
+    rejected_pin = reject_repointed_recipe(room, root, env, base, environment_revision, static_prop_group, static_prop_layout)
     stop_receipt = None
     if active_stop:
         operator, stop_receipt = run_active_stop(base, room, inventory_pin, env)
     else:
         operator = run_capture(base / "operator", room, "--smoke-test-composed-editor-operator",
-                               base, inventory_pin, *(["--environment-revision"] if environment_revision else ["--static-prop-group"] if static_prop_group else []), env=env, timeout=360)
+                               base, inventory_pin, *(["--environment-revision"] if environment_revision else ["--static-prop-group"] if static_prop_group else ["--static-prop-layout"] if static_prop_layout else []), env=env, timeout=360)
     assert "ACTUAL_COMPOSED_EDITOR_OPERATOR" in operator
     rows = [l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorFinitePlay,")]
     assert len(rows) == 1 and rows[0][1] == "Vulkan" and int(rows[0][2]) > 0
@@ -325,28 +360,39 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     assert changed == expected_changed and not added, (changed, added)
     saved_recipe = json.loads(recipe.read_bytes())
     group_receipt=None
-    if static_prop_group:
+    if static_prop_group or static_prop_layout:
         assert int(rows[0][2])==132
         expected_recipe=copy.deepcopy(old_recipe)
-        assert len(expected_recipe["static_instances"])==2
-        for i,row in enumerate(old_recipe["static_instances"]):
-            copy_row=copy.deepcopy(row)
-            copy_row["id"]="static-"+str(i+3)
-            copy_row["position_meters"][0]+=4
-            expected_recipe["static_instances"].append(copy_row)
+        assert len(expected_recipe["static_instances"])==(1 if static_prop_layout else 2)
+        if static_prop_layout:
+            # Independent exact source A authored relative rows + explicit B
+            # anchor, using target-local mapping (no marker path in Recipe).
+            f32=lambda x:struct.unpack("<f",struct.pack("<f",x))[0]
+            for i,row in enumerate(layout_source):
+                copy_row=copy.deepcopy(row)
+                copy_row["id"]="static-"+str(i+2)
+                copy_row["asset_manifest"]=("props/navigation.asset.json","installed/beta/navigation.asset.json")[i]
+                copy_row["position_meters"]=[f32(x+y) for x,y in zip(row["position_meters"],(4.25,f32(.15),8.75))]
+                expected_recipe["static_instances"].append(copy_row)
+        else:
+            for i,row in enumerate(old_recipe["static_instances"]):
+                copy_row=copy.deepcopy(row)
+                copy_row["id"]="static-"+str(i+3)
+                copy_row["position_meters"][0]+=4
+                expected_recipe["static_instances"].append(copy_row)
         assert saved_recipe==expected_recipe,"Only the exact two translated group copies may be saved."
-        group_rows=[l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorStaticGroup,")]
+        group_rows=[l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorStaticLayout," if static_prop_layout else "ComposedOperatorStaticGroup,")]
         assert len(group_rows)==1 and len(group_rows[0])==5
         changed_pixels,known,before_indices,after_indices=map(int,group_rows[0][1:])
         assert changed_pixels>100 and known>=16 and after_indices-before_indices==96
-        ground=[l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorGroupGround,")]
+        ground=[l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorLayoutGround," if static_prop_layout else "ComposedOperatorGroupGround,")]
         assert len(ground)==2 and all(len(row)==5 for row in ground)
         for row,y in zip(ground,(0,.15)):
             assert math.isclose(float(row[1]),y,abs_tol=.0001) and int(row[4])>0
             assert all(math.isclose(float(x),y,abs_tol=.002) for x in row[2:4])
-        previous=base/"world-previous-group.json"
-        prior=[l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorGroupCheckpointRefused,")]
-        assert prior==[["ComposedOperatorGroupCheckpointRefused",sha(previous)]]
+        previous=base/("world-previous-layout.json" if static_prop_layout else "world-previous-group.json")
+        prior=[l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorLayoutCheckpointRefused," if static_prop_layout else "ComposedOperatorGroupCheckpointRefused,")]
+        assert prior==[["ComposedOperatorLayoutCheckpointRefused" if static_prop_layout else "ComposedOperatorGroupCheckpointRefused",sha(previous)]]
         group_receipt={"changed_pixels":changed_pixels,"known_pigment_pixels":known,
                        "before_collision_indices":before_indices,"after_collision_indices":after_indices,
                        "actual_ground_rays_m":[[float(r[2]),float(r[3])] for r in ground],
@@ -354,6 +400,18 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
                        "previous_checkpoint_sha256":sha(previous),"previous_checkpoint_refused":True,
                        "prop_asset1_manifest_sha256":group[0],"prop_asset1_runtime_sha256":group[1],
                        "prop_asset2_manifest_sha256":group[2],"prop_asset2_runtime_sha256":group[3]}
+        if static_prop_layout:
+            marker=base/"composed-arrangement.fate-prop-layout.json"
+            source_rows=[l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorLayoutSource,")]
+            assert source_rows==[["ComposedOperatorLayoutSource",sha(marker),group[1],group[3]]]
+            layout=json.loads(marker.read_bytes())
+            assert layout["schema"]=="fate.local.static-prop-layout.v1" and layout["unsigned"] and not layout["stageable"]
+            assert len(layout["rows"])==2 and len(layout["asset_slots"])==2
+            assert [r["offset_meters"] for r in layout["rows"]]==[[0,0,0],[1.875,0,0]]
+            assert [s["manifest_sha256"] for s in layout["asset_slots"]]==[group[0],group[2]]
+            assert [s["runtime_sha256"] for s in layout["asset_slots"]]==[group[1],group[3]]
+            group_receipt["external_layout_sha256"]=sha(marker)
+            group_receipt["actual_source_a_unchanged"]=True
     else:
         assert len(old_recipe["static_instances"]) == len(saved_recipe["static_instances"]) == 1
         assert math.isclose(old_recipe["static_instances"][0]["uniform_scale"], .15, abs_tol=1e-7)
@@ -382,6 +440,19 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
         assert all(sum(row["asset_manifest"]==name for row in saved_recipe["static_instances"])==2
                    for name in ("props/navigation.asset.json","props/secondary/navigation.asset.json"))
         group_receipt["unique_prop_dependency_files"]=len(expected_assets)
+    if static_prop_layout:
+        folder=Path("project")/project_rel.parent
+        expected_assets={(folder/"props/navigation.asset.json").as_posix():group[0],
+                         (folder/"props/navigation_ring.glb").as_posix():group[1],
+                         (folder/"installed/beta/navigation.asset.json").as_posix():group[2],
+                         (folder/"installed/beta/navigation_ring.glb").as_posix():group[3]}
+        assert {path:digest for path,digest in bundles.items() if path.startswith((folder/"props").as_posix()+"/")
+                or path.startswith((folder/"installed").as_posix()+"/")}==expected_assets
+        assert sum(row["asset_manifest"]=="props/navigation.asset.json" for row in saved_recipe["static_instances"])==2
+        assert not any(path.startswith("project/layout-author/") or path.endswith(".fate-prop-layout.json") for path in bundles)
+        assert sha(base/"composed-arrangement.fate-prop-layout.json")==group_receipt["external_layout_sha256"]
+        group_receipt["unique_prop_dependency_files"]=len(expected_assets)
+        group_receipt["layout_marker_and_source_a_excluded"]=True
     # This direct runtime is separate from the finite editor Play, and uses
     # the same exact saved project after real UI Save/Export.
     direct = run_capture(base / "direct", room, "--smoke-project-headless", project, env=env)
@@ -426,6 +497,10 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     if static_prop_group:
         assert json.loads((base/"world-previous-group.json").read_bytes())["layout_sha256"]!=layout
         result["static_prop_group"]=group_receipt
+    if static_prop_layout:
+        assert json.loads((base/"world-previous-layout.json").read_bytes())["layout_sha256"]!=layout
+        assert sha(base/"composed-arrangement.fate-prop-layout.json")==group_receipt["external_layout_sha256"]
+        result["static_prop_layout"]=group_receipt
     if environment_revision:
         assert json.loads((base/"world-previous-environment.json").read_bytes())["layout_sha256"] != layout
         result["environment_revision"] = environment_receipt
@@ -434,11 +509,11 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
 
 
 if __name__ == "__main__":
-    assert len(sys.argv) == 5 or (len(sys.argv) == 6 and sys.argv[5] in ("--active-stop","--environment-revision","--static-prop-group"))
+    assert len(sys.argv) == 5 or (len(sys.argv) == 6 and sys.argv[5] in ("--active-stop","--environment-revision","--static-prop-group","--static-prop-layout"))
     driver, room, player, repo = (Path(p).resolve(strict=True) for p in sys.argv[1:5])
     base = Path(tempfile.mkdtemp(prefix="fate-composed-operator-")).resolve()
     try:
-        run(driver, room, player, repo, base, active_stop=sys.argv[5:] == ["--active-stop"], environment_revision=sys.argv[5:] == ["--environment-revision"], static_prop_group=sys.argv[5:] == ["--static-prop-group"])
+        run(driver, room, player, repo, base, active_stop=sys.argv[5:] == ["--active-stop"], environment_revision=sys.argv[5:] == ["--environment-revision"], static_prop_group=sys.argv[5:] == ["--static-prop-group"], static_prop_layout=sys.argv[5:] == ["--static-prop-layout"])
     except BaseException:
         print(f"Retained generated failed operator fixture: {base}", file=sys.stderr)
         raise
