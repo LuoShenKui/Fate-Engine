@@ -32,6 +32,7 @@ class NativeLocalDraftPreviewSource;
 class SceneRenderer
 {
     friend class NativeReviewedSoleTrace; // Editor-only exact final published pose/actor transform diagnostic.
+    friend class EditorStaticCharacterInspection; // same exclusive Editor-only static initialization.
     friend class NativeStaticCharacterInspectionCapture; // contained Editor-only offscreen source inspection.
     bool InitializeStaticCharacterInspection(const NativeStaticCharacterInspectionAsset&,std::string& error);
     friend class NativeLocalDraftPreviewHost; // Editor-only contained local preview host, no public source handle.

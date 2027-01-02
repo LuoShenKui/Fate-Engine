@@ -113,6 +113,21 @@ if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT AND FATE_NATIVE_TEST_VULKAN_OFFSCREEN AND 
         set_tests_properties(fate_native_vulkan_reviewed_actor_roster_default_off PROPERTIES TIMEOUT 120 LABELS graphics RUN_SERIAL TRUE)
     endif()
 endif()
+# Static character inspection is editor-only and never an ordinary Project/
+# actor route. Stage A links the reusable source/lifecycle/viewport controller;
+# no visible modal or active workspace switch until the operator integration.
+option(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION "Build optional unsigned static character inspection controller" OFF)
+if(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION)
+    target_sources(fate_native_editor_workspace PRIVATE src/editor_static_character_inspection.cpp)
+    add_executable(fate_native_editor_static_character_inspection_test tests/editor_static_character_inspection_test.cpp)
+    target_link_libraries(fate_native_editor_static_character_inspection_test PRIVATE fate_native_editor_workspace)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME fate_native_editor_static_character_inspection
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_editor_static_character_inspection_test>)
+        set_tests_properties(fate_native_editor_static_character_inspection PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+    endif()
+endif()
 option(FATE_NATIVE_BUILD_GENERIC_CREATOR_INSPECTION "Build optional read-only reviewed generic rig Creator inspection" OFF)
 option(FATE_NATIVE_BUILD_EDITOR_GENERIC_SCALE_LAYER "Build optional CPU-only unsigned generic Creator scale authoring" OFF)
 if(FATE_NATIVE_BUILD_EDITOR_GENERIC_SCALE_LAYER AND

@@ -1,4 +1,5 @@
 #include "look_capture.h"
+#include "native_static_character_inspection_source.h"
 #include "native_project.h"
 #include "scene_renderer.h"
 #include "npr_stage_compare.h"
@@ -772,15 +773,7 @@ public:
    const bool doubled=argc==14&&std::string_view(argv[13])=="--supersample-2x";
    if(argc!=13&&!doubled)return fail("exact source/roles/metric camera/output arguments required");
    const auto input=fs::u8path(argv[2]);
-   if(!input.is_absolute()||fs::canonical(input)!=input||input.extension()!=".glb"||
-      !fs::is_regular_file(fs::symlink_status(input))||fs::file_size(input)>128U*1024U*1024U)return fail("exact canonical bounded embedded GLB required");
-   const auto read=[&]()->std::string{
-    const auto size=fs::file_size(input);
-    if(!size||size>128U*1024U*1024U)throw std::runtime_error("source size");
-    std::string bytes(static_cast<std::size_t>(size),'\0');std::ifstream in(input,std::ios::binary);
-    if(!in.read(bytes.data(),static_cast<std::streamsize>(size))||in.peek()!=std::char_traits<char>::eof())throw std::runtime_error("source read");
-    return bytes;
-   };
+   const auto read=[&](){return fate::static_character_inspection::Read(input);};
    const auto bytes=read();std::string error;
    const std::array<std::string,3> names{argv[4],argv[5],argv[6]};
    auto source=DecodeNativeStaticCharacterInspection(bytes,argv[3],names,error);if(!source)return fail(error);
@@ -791,17 +784,8 @@ public:
    };
    const std::array<float,3> pivot{value(argv[7]),value(argv[8]),value(argv[9])};
    const auto radius=value(argv[10]);const std::string_view front_arg=argv[11];
-   if((front_arg!="+z"&&front_arg!="-z")||radius<.15F||radius>2.F||
-       std::ranges::any_of(pivot,[](float x){return std::abs(x)>8.F;}))return fail("bounded metric head camera required");
-   const float front=front_arg=="+z"?1.F:-1.F;
-   std::array<float,3> lo{128.F,128.F,128.F},hi{-128.F,-128.F,-128.F};
-   for(const auto& surface:source->Surfaces())for(const auto& v:surface.vertices)
-   {
-    for(unsigned k=0;k<3;++k){lo[k]=std::min(lo[k],v.position[k]);hi[k]=std::max(hi[k],v.position[k]);}
-    if(std::hypot(v.position[0]-pivot[0],v.position[1]-pivot[1],v.position[2]-pivot[2])>radius*.43F)
-        return fail("head-only source is outside fixed camera framing");
-   }
-   for(unsigned k=0;k<3;++k)if(hi[k]-lo[k]>.65F||pivot[k]<lo[k]||pivot[k]>hi[k])return fail("head-only metric extent/pivot required");
+   const auto framing=fate::static_character_inspection::ValidateFrame(*source,pivot,radius,front_arg);
+   const float front=framing.front;
    const auto output=fate::npr::StageReviewOutputPath(input,fs::u8path(argv[12]));
    if(!output)return fail("new output directory outside source tree required");
    const PrivateInspectionOutput private_output(*output);
@@ -830,15 +814,7 @@ public:
        renderer.SnapshotCharacterPublishedPose()||renderer.character_.HasFaceLayers()||
        renderer.character_.HasEyeOverlayStacks()||renderer.character_.SupportsCastShadow()||renderer.character_.ReadyForTrioMonoDiagnostic())
         return fail("unrigged static surface must never publish pose or owned/cast/face authority");
-    NativeFidelityProfile style{};style.id="unsigned-static-inspection-base";style.label="Unreviewed static character inspection";
-    style.ramp.id=style.id;style.ramp.default_ramp.count=2;
-    style.ramp.default_ramp.colors[0]={.56F,.38F,.43F,1.F};style.ramp.default_ramp.colors[1]={1.F,1.F,1.F,1.F};
-    style.ramp.default_ramp.stops[0]={.68F,.025F,0.F,0.F};style.ramp.default_ramp.antialias=true;
-    // Fixed pigment-only eye comparison; not a general runtime light policy.
-    AnimeRamp eyes{};eyes.count=1;eyes.colors[0]={1.F,1.F,1.F,1.F};
-    style.ramp.overrides.push_back({"Eye","",eyes});
-    style.key_light={.35F,.35F,.87F*front};style.actor_key_light=style.key_light;
-    style.outlines=true;style.eye=false;style.hair=false;style.face=false;style.viewport_samples=1;
+    const auto style=fate::static_character_inspection::Fidelity(front);
     renderer.ApplyFidelity(style);
     constexpr float q=.7071067811865475F;
     struct Angle{int degrees;float s,c;};
