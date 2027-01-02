@@ -27,6 +27,8 @@ void Keys(const J& j,std::initializer_list<std::string_view> required,std::initi
     Need(j.is_object(),"Expected generic review object.");for(auto k:required)Need(j.contains(std::string(k)),"Missing generic review field.");
     for(auto i=j.begin();i!=j.end();++i)Need(std::ranges::find(required,i.key())!=required.end()||std::ranges::find(optional,i.key())!=optional.end(),"Unexpected generic review field.");}
 const J& Arr(const J& j,std::size_t lo,std::size_t hi){Need(j.is_array()&&j.size()>=lo&&j.size()<=hi,"Bounded generic review array.");return j;}
+// Never return a borrowed array reference into a destroyed temporary.
+const J& Arr(J&&,std::size_t,std::size_t)=delete;
 std::string Text(const J& j,bool id=false){Need(j.is_string(),"Expected generic review text.");auto s=j.get<std::string>();Need(!s.empty()&&s.size()<=128&&std::ranges::all_of(s,[&](unsigned char c){if(!id)return c>=32&&c!=127;return(c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-'||c=='_'||c=='.'||c==':';}),"Bounded name/stable ID.");return s;}
 U Int(const J& j,U max){Need(j.is_number_unsigned()||(j.is_number_integer()&&j.get<std::int64_t>()>=0),"Expected unsigned generic index/count.");const auto n=j.get<std::uint64_t>();Need(n<=max,"Generic index/count bound.");return static_cast<U>(n);}
 double Num(const J& j){Need(j.is_number(),"Expected finite generic number.");const auto v=j.get<double>();Need(std::isfinite(v)&&std::abs(v)<=1e12,"Generic coordinate bound.");return v;}
@@ -204,7 +206,7 @@ Review::Ptr VerifyNativeGenericMultisurfaceReview(const NativeGenericMultisurfac
         for(U i=0;i<node_count;++i){const auto& n=nd[i];Keys(n,{"name"},{"children","matrix","translation","rotation","scale","mesh","skin"});const auto name=Text(n.at("name"));const auto& id=name_to_id.at(name);
             Need(id_to_node.emplace(id,i).second&&asset->node_names[i]==name&&Near(asset->bind_local[i],Local(n))&&Rigid(asset->bind_world[i]),"Exact actual raw/native named node/local rest.");node_ids.push_back(id);
             const bool surface=wn.at(id).kind=="surface";Need(n.contains("mesh")==surface&&n.contains("skin")==surface,"Exact raw mesh/skin node ownership.");
-            for(const auto& x:Arr(n.value("children",J::array()),0,MaxNodes)){const auto child=Int(x,U(node_count-1));Need(child!=i&&!parents[child],"Unique actual child ownership.");parents[child]=i;}}
+            if(n.contains("children"))for(const auto& x:Arr(n.at("children"),0,MaxNodes)){const auto child=Int(x,U(node_count-1));Need(child!=i&&!parents[child],"Unique actual child ownership.");parents[child]=i;}}
         for(U i=0;i<node_count;++i){const auto& n=wn.at(node_ids[i]);Need(parents[i]==asset->node_parents[i]&&((parents[i]&&n.parent&&node_ids[*parents[i]]==*n.parent)||(!parents[i]&&!n.parent))&&Near(asset->bind_world[i],n.world)&&Product(parents[i]?asset->bind_world[*parents[i]]:I,asset->bind_local[i],asset->bind_world[i]),"Exact source/raw/native rest graph.");if(!parents[i])raw_roots.insert(i);}
         const auto& scene=Arr(d.at("scenes"),1,1)[0];Keys(scene,{"nodes"},{"name"});if(scene.contains("name"))(void)Text(scene.at("name"));const auto roots=UIntList(scene.at("nodes"),1,MaxNodes,U(node_count-1));Need(std::set<U>(roots.begin(),roots.end())==raw_roots&&roots.size()==raw_roots.size(),"Exact selected raw scene root closure.");
         const auto count=plan.surfaces.size();const auto& meshes=Arr(d.at("meshes"),count,count);const auto& mats=Arr(d.at("materials"),count,count);const auto& skins=Arr(d.at("skins"),1,count);
