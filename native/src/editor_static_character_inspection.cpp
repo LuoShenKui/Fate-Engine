@@ -146,5 +146,5 @@ std::optional<EditorStaticCharacterInspection::Frame> EditorStaticCharacterInspe
        renderer_->SceneShadowsActive()||renderer_->ActorShadowActive()){
         error="Actual requested static NPR viewport unavailable; no lower-resolution fallback.";return {};
     }
-    error.clear();return Frame{color,width,height,raster_->Width(),raster_->Height(),scale};
+    error.clear();return Frame{color,raster_->Color(),width,height,raster_->Width(),raster_->Height(),scale};
 }

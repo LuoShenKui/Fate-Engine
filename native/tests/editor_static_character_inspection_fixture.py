@@ -13,7 +13,7 @@ def inventory(root):
     return {str(p.relative_to(root)):(hashlib.sha256(p.read_bytes()).hexdigest(),p.stat().st_mtime_ns)
             for p in root.rglob("*") if p.is_file() and not p.is_symlink()}
 
-def main(repo,exe):
+def main(repo,exe,mode=None):
     with tempfile.TemporaryDirectory(prefix="fate-static-inspection-controller-") as tmp:
         base=Path(tmp).resolve()
         ordinary=base/"ordinary"
@@ -30,12 +30,13 @@ def main(repo,exe):
         link=base/"linked.glb"
         link.symlink_to(source)
         before=inventory(base)
-        result=subprocess.run([str(exe),str(ordinary/files[0]),str(source),sha(source.read_bytes()),str(link)],
-                              capture_output=True,text=True,timeout=40)
+        assert mode in (None,"on","off")
+        result=subprocess.run([str(exe),str(ordinary/files[0]),str(source),sha(source.read_bytes()),str(link) if mode is None else mode],
+                              capture_output=True,text=True,timeout=40 if mode is None else 120)
         assert result.returncode==0,(result.stdout,result.stderr)
         assert inventory(base)==before and link.is_symlink() and link.resolve()==source
         print(result.stdout,end="")
 
 if __name__=="__main__":
-    assert len(sys.argv)==3
-    main(*(Path(p).resolve() for p in sys.argv[1:]))
+    assert len(sys.argv) in (3,4)
+    main(*(Path(p).resolve() for p in sys.argv[1:3]),mode=sys.argv[3] if len(sys.argv)==4 else None)

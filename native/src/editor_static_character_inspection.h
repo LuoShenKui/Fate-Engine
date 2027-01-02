@@ -15,7 +15,7 @@ public:
     enum class Phase { Idle, PendingEnter, Active, PendingRestore, RestoreBlocked };
     struct Frame
     {
-        bgfx::TextureHandle color = BGFX_INVALID_HANDLE;
+        bgfx::TextureHandle color = BGFX_INVALID_HANDLE, raster_color = BGFX_INVALID_HANDLE;
         std::uint16_t width{},height{},raster_width{},raster_height{};
         unsigned raster_scale{};
     };

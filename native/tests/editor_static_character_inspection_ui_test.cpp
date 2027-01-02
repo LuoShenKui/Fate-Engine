@@ -1,0 +1,265 @@
+#include "editor_workspace.h"
+#include "editor_static_character_inspection.h"
+#include "editor_imgui_renderer.h"
+#include "editor_sdl_input.h"
+#include "native_project_files.h"
+#include "native_npr_pass_schedule.h"
+
+#include <SDL3/SDL.h>
+#include <imgui_internal.h>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+
+namespace {
+void Need(bool ok,std::string_view why){if(!ok)throw std::runtime_error(std::string(why));}
+using Pixels=std::vector<std::uint8_t>;
+Pixels Read(bgfx::TextureHandle source,unsigned w,unsigned h)
+{
+    Need(bgfx::isValid(source)&&w&&h&&w<=2560&&h<=1600,"Actual bounded readback source.");
+    // Allocate CPU storage before submitting anything. Pinned bgfx's
+    // actual read returns submitFrame+2 modulo uint32; UINT32_MAX can be
+    // a legitimate completion frame. Never return or throw while a queued
+    // read still has a pointer into this vector, including on a late frame.
+    Pixels bytes(std::size_t(w)*h*4);
+    const auto tex=bgfx::createTexture2D(static_cast<std::uint16_t>(w),static_cast<std::uint16_t>(h),
+        false,1,bgfx::TextureFormat::RGBA8,BGFX_TEXTURE_READ_BACK|BGFX_TEXTURE_BLIT_DST);
+    Need(bgfx::isValid(tex),"Actual readback allocation.");
+    bgfx::blit(5,{.handle=tex},{.handle=source});
+    auto frame=bgfx::frame();const auto ready=bgfx::read({.handle=tex},bytes.data());
+    unsigned count=0;
+    while(!fate::npr::TrioReadbackFrameReached(frame,ready)){
+        frame=bgfx::frame();if(count<33)++count;
+    }
+    bgfx::destroy(tex);
+    Need(count<=32,"Actual readback exceeded expected frame advance after complete safe drain.");
+    return bytes;
+}
+bool Test(const char* ordinary,const char* source,const char* sha,bool enabled)
+{
+    std::string error;auto edit=NativeEditSession::Open(ordinary,error);Need(bool(edit),error);
+    Need(edit->HasSource()&&!edit->IsDirty()&&!edit->Project().character&&edit->Project().additional_actors.empty(),
+         "Actual saved character-free ordinary fixture.");
+    // Establish real nonempty ordinary history before constructing the
+    // editor. All static inspection interactions below are real SDL input.
+    Need(edit->SetSceneWind(std::array<float,3>{1,0,0})&&edit->Undo(&error)&&!edit->IsDirty(),"Real ordinary redo history.");
+    const auto project=edit->ProjectFile(),recipe_path=project.parent_path()/"navigation.recipe.json";
+    const auto original=ReadNativeSourceFile(project),recipe=ReadNativeSourceFile(recipe_path);
+    const auto source_bytes=fate::static_character_inspection::Read(std::filesystem::u8path(source));
+    const auto selected=edit->SelectedStep();const auto revision=edit->GeometryRevision();
+    const auto scene_sha=edit->Project().scene_runtime_sha256,recipe_sha=edit->Project().recipe_sha256;
+    ImGui::CreateContext();struct Cleanup{~Cleanup(){ImGui::DestroyContext();}} cleanup;
+    auto& io=ImGui::GetIO();io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;io.IniFilename=nullptr;io.DisplaySize={1440,900};
+    EditorImguiRenderer gui;EditorWorkspace workspace(*edit);SceneViewportTarget composite;
+    Need(gui.Initialize()&&workspace.Initialize()&&composite.Resize(1440,900),"Actual Vulkan editor init.");
+    std::string logged;unsigned scene_images=0;ImTextureID scene_id{};ImVec2 image_lo{},image_hi{};
+    const auto draw=[&](bool log=false){
+        ImGui::NewFrame();if(log)ImGui::LogToBuffer(0);workspace.Draw();
+        if(log){logged=ImGui::GetCurrentContext()->LogBuffer.c_str();ImGui::LogFinish();}
+        ImGui::Render();scene_images=0;scene_id=0;image_lo={INFINITY,INFINITY};image_hi={-INFINITY,-INFINITY};
+        for(const auto* list:ImGui::GetDrawData()->CmdLists)for(const auto& cmd:list->CmdBuffer)
+            if(cmd.ElemCount&&(cmd.GetTexID()&(ImTextureID{1}<<16))){
+                ++scene_images;scene_id=cmd.GetTexID();
+                for(unsigned k=0;k<cmd.ElemCount;++k){
+                    const auto& v=list->VtxBuffer[cmd.VtxOffset+list->IdxBuffer[cmd.IdxOffset+k]];
+                    image_lo.x=std::min(image_lo.x,v.pos.x);image_lo.y=std::min(image_lo.y,v.pos.y);
+                    image_hi.x=std::max(image_hi.x,v.pos.x);image_hi.y=std::max(image_hi.y,v.pos.y);
+                }
+                if(workspace.StaticInspectionPresented()){
+                    const auto flip=bgfx::getCaps()->originBottomLeft;
+                    for(unsigned k=0;k<cmd.ElemCount;++k){
+                        const auto& v=list->VtxBuffer[cmd.VtxOffset+list->IdxBuffer[cmd.IdxOffset+k]];
+                        Need(std::abs(v.uv.x-(v.pos.x==image_lo.x?0.F:1.F))<1e-5F&&
+                             std::abs(v.uv.y-(v.pos.y==image_lo.y?(flip?1.F:0.F):(flip?0.F:1.F)))<1e-5F,
+                             "Actual static GUI texture orientation.");
+                    }
+                }
+            }
+        if(const auto& frame=workspace.StaticInspectionPresented()){
+            Need(scene_images==1&&scene_id==EditorImguiRenderer::TextureId(frame->color,true),
+                 "Exactly one actual static logical texture displayed, no ordinary producer.");
+            Need(!workspace.CanPlay()&&!workspace.PlayRequested(),"Static inspection cannot launch Play.");
+        }
+        bgfx::setViewFrameBuffer(4,composite.Framebuffer());
+        const bool ok=gui.Submit(*ImGui::GetDrawData(),4,1440,900);bgfx::frame();return ok;
+    };
+    const auto mouse=[&](SDL_EventType t,ImVec2 p){
+        SDL_Event e{};e.type=t;
+        if(t==SDL_EVENT_MOUSE_MOTION){e.motion.windowID=1;e.motion.x=p.x;e.motion.y=p.y;}
+        else{e.button.windowID=1;e.button.button=SDL_BUTTON_LEFT;e.button.x=p.x;e.button.y=p.y;}
+        return QueueEditorInput(e,1)&&draw();
+    };
+    const auto hit=[&](ImGuiWindow* w,const char* label,bool menu_bar=false,bool disabled=false){
+        if(!w||!w->Active){std::cerr<<"Inactive target "<<label<<'\n';return false;}
+        const auto old=io.MousePos;
+        const auto id=menu_bar?ImHashStr(label,0,ImHashStr("##MenuBar",0,w->ID)):w->GetID(label);
+        ImGui::DebugLocateItem(id);
+        if(!draw()||ImGui::GetCurrentContext()->DebugLocateId!=0){std::cerr<<"Unresolved widget "<<label<<'\n';return false;}
+        float x0=INFINITY,y0=INFINITY,x1=-INFINITY,y1=-INFINITY;
+        const auto lo=w->Pos,hi=ImVec2{lo.x+w->Size.x,lo.y+w->Size.y};
+        for(const auto* list:ImGui::GetDrawData()->CmdLists)if(list==ImGui::GetForegroundDrawList(w))
+            for(const auto& v:list->VtxBuffer)if((v.col&0xffffffU)==0xff00U&&
+                v.pos.x>=lo.x-8&&v.pos.x<=hi.x+8&&v.pos.y>=lo.y-8&&v.pos.y<=hi.y+8&&
+                (std::abs(v.pos.x-old.x)>=4||std::abs(v.pos.y-old.y)>=4)){
+                x0=std::min(x0,v.pos.x);y0=std::min(y0,v.pos.y);x1=std::max(x1,v.pos.x);y1=std::max(y1,v.pos.y);
+            }
+        if(!menu_bar){const auto clip=w->InnerClipRect;x0=std::max(x0+3,clip.Min.x+1);x1=std::min(x1-3,clip.Max.x-1);
+            y0=std::max(y0+3,clip.Min.y+1);y1=std::min(y1-3,clip.Max.y-1);}
+        if(!(x1>x0&&y1>y0)){std::cerr<<"No visible locator "<<label<<'\n';return false;}
+        for(float x:{.2F,.5F,.8F}){
+            const ImVec2 p{x0+x*(x1-x0),(y0+y1)*.5F};
+            if(!mouse(SDL_EVENT_MOUSE_MOTION,p))return false;
+            auto& g=*ImGui::GetCurrentContext();
+            if(g.HoveredWindow!=w||g.HoveredId!=id||g.HoveredIdIsDisabled!=disabled)continue;
+            if(!mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,p)||!mouse(SDL_EVENT_MOUSE_BUTTON_UP,p))return false;
+            return true;
+        }
+        std::cerr<<"Actual hover/ID/disabled mismatch "<<label<<'\n';return false;
+    };
+    const auto key=[&](SDL_Scancode scan,SDL_Keycode code,SDL_Keymod mod){
+        SDL_Event e{};e.type=SDL_EVENT_KEY_DOWN;e.key.windowID=1;e.key.scancode=scan;e.key.key=code;e.key.mod=mod;
+        if(!QueueEditorInput(e,1)||!draw())return false;
+        e.type=SDL_EVENT_KEY_UP;e.key.mod=SDL_KMOD_NONE;return QueueEditorInput(e,1)&&draw();
+    };
+    const auto modal=[](){return ImGui::FindWindowByName("Local Static Character Inspection");};
+    const auto top=[](){return ImGui::FindWindowByName("Fate Creator - Local Static Character");};
+    const auto field=[&](const char* label,const char* value){
+        if(!hit(modal(),label)||!key(SDL_SCANCODE_A,SDLK_A,SDL_KMOD_CTRL))return false;
+        SDL_Event e{};e.type=SDL_EVENT_TEXT_INPUT;e.text.windowID=1;e.text.text=value;
+        return QueueEditorInput(e,1)&&draw()&&key(SDL_SCANCODE_RETURN,SDLK_RETURN,SDL_KMOD_NONE)&&draw();
+    };
+    const auto menu=[&](){
+        return hit(ImGui::FindWindowByName("##MainMenuBar"),"View",true)&&draw(true);
+    };
+    const auto open=[&](){
+        if(!menu())return false;
+        auto& stack=ImGui::GetCurrentContext()->OpenPopupStack;
+        return !stack.empty()&&hit(stack.back().Window,"Inspect Local Static Character...")&&draw()&&modal()&&modal()->Active;
+    };
+    const auto unchanged=[&](){
+        return ReadNativeSourceFile(project)==original&&ReadNativeSourceFile(recipe_path)==recipe&&
+            edit->ProjectFile()==project&&edit->GeometryRevision()==revision&&edit->SelectedStep()==selected&&
+            edit->Project().scene_runtime_sha256==scene_sha&&edit->Project().recipe_sha256==recipe_sha&&!edit->IsDirty()&&!workspace.PlayRequested();
+    };
+    Need(draw()&&draw()&&draw()&&unchanged()&&scene_images==1,"Actual initial ordinary viewport.");
+    const auto camera=workspace.ObservationCamera();const bool playable=workspace.CanPlay();
+    const auto& ordinary_target=workspace.OrdinaryViewportTarget();
+    const auto ow=ordinary_target.Width(),oh=ordinary_target.Height();
+    Need(scene_id==EditorImguiRenderer::TextureId(ordinary_target.Color(),true),"Actual original ordinary image displayed.");
+    const auto before=Read(ordinary_target.Color(),ow,oh);
+    if(!enabled){
+        Need(menu()&&logged.find("Inspect Local Static Character...")==std::string::npos&&
+             !workspace.StaticCharacterInspection()&&unchanged(),"Default-off static inspection menu absence.");
+        bgfx::resetView(4);return true;
+    }
+    const auto fill=[&](const char* digest,const char* right){
+        return field("Absolute local GLB",source)&&field("Expected GLB SHA-256",digest)&&
+            field("Skin material","SkinSource")&&field("Left eye material","LeftPigment")&&field("Right eye material",right);
+    };
+    const auto confirm=[&](){return hit(modal(),"Confirm exact metric pivot, radius and front direction");};
+    const auto submit=[&](){return hit(modal(),"Verify and inspect unsigned static source");};
+    const auto zero=std::string(64,'0');
+    Need(open()&&fill(zero.c_str(),"RightPigment"),"Actual explicit unsigned source/digest/roles.");
+    Need(hit(modal(),"Verify and inspect unsigned static source",false,true)&&
+        (!workspace.StaticCharacterInspection()||!workspace.StaticCharacterInspection()->Busy()),"Actual unconfirmed metric button disabled.");
+    Need(confirm()&&submit()&&draw(true)&&logged.find("exact embedded GLB content required")!=std::string::npos&&unchanged(),
+        "Actual wrong source digest refusal.");
+    Need(field("Expected GLB SHA-256",sha)&&field("Right eye material","LeftPigment")&&confirm()&&submit()&&draw(true)&&
+        logged.find("three unique explicit material names")!=std::string::npos&&unchanged(),"Actual duplicate role refusal.");
+    Need(hit(modal(),"Cancel")&&draw()&&draw()&&unchanged(),"Actual cancel keeps ordinary workspace.");
+    Need(open()&&fill(sha,"RightPigment")&&confirm()&&submit()&&draw()&&draw()&&draw(),"Actual verified source enters exclusive static viewport.");
+    Need(workspace.StaticCharacterInspection()&&workspace.StaticCharacterInspection()->State()==EditorStaticCharacterInspection::Phase::Active&&
+         workspace.StaticCharacterInspection()->Asset()->SourceSha256()==sha,"Actual typed static source, no fallback project.");
+    const auto frame_pixels=[&](unsigned scale){
+        Need(draw(true)&&workspace.StaticInspectionPresented().has_value(),"Actual static viewport presented.");
+        const auto f=*workspace.StaticInspectionPresented();
+        Need(f.raster_scale==scale&&f.raster_width==f.width*scale&&f.raster_height==f.height*scale&&
+             f.width*3U==f.height*4U,"Actual native 1x/2x raster and logical dimensions.");
+        Need(logged.find("Actual raster ")!=std::string::npos&&logged.find("SkinSource")!=std::string::npos&&
+             logged.find("LeftPigment")!=std::string::npos&&logged.find("RightPigment")!=std::string::npos,
+             "Actual displayed source roles and raster state.");
+        const auto pixels=Read(f.color,f.width,f.height);
+        unsigned foreground=0;for(std::size_t i=0;i<pixels.size();i+=4)
+            foreground+=!std::equal(pixels.begin()+i,pixels.begin()+i+4,pixels.begin());
+        Need(foreground>100,"Actual nonempty native static pixels.");
+        // Read the actual GUI composite, matching homogeneous local stage
+        // samples after exactly one linear->sRGB display transfer.
+        const auto gui_pixels=Read(composite.Color(),1440,900);
+        const auto encode=[](unsigned value){const float v=value/255.F;return int(std::lround(255.F*(v<=.0031308F?12.92F*v:1.055F*std::pow(v,1.F/2.4F)-.055F)));};
+        unsigned covered=0,matched=0;
+        for(int y=int(std::ceil(image_lo.y))+2;y<int(image_hi.y)-2;y+=3)for(int x=int(std::ceil(image_lo.x))+2;x<int(image_hi.x)-2;x+=3){
+            if(x<0||y<0||x>=1440||y>=900)continue;
+            const int sx=int((x+.5F-image_lo.x)/(image_hi.x-image_lo.x)*f.width);
+            int sy=int((y+.5F-image_lo.y)/(image_hi.y-image_lo.y)*f.height);
+            if(bgfx::getCaps()->originBottomLeft)sy=int(f.height)-1-sy;
+            if(sx<1||sy<1||sx>=f.width-1||sy>=f.height-1)continue;
+            const auto i=(std::size_t(sy)*f.width+sx)*4,j=(std::size_t(y)*1440+x)*4;
+            if(pixels[i]==pixels[i+1]&&pixels[i]==pixels[i+2])continue;
+            bool homogeneous=true,match=true;
+            for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx)
+                for(unsigned c=0;c<4;++c)homogeneous&=pixels[(std::size_t(sy+dy)*f.width+sx+dx)*4+c]==pixels[i+c];
+            if(!homogeneous)continue;
+            ++covered;for(unsigned c=0;c<3;++c)match&=std::abs(int(gui_pixels[j+c])-encode(pixels[i+c]))<=2;matched+=match;
+        }
+        Need(covered>50&&matched*100U>=covered*95U,"Actual static logical pixels visible in GUI composite.");
+        if(scale==2){
+            Need(f.color.idx!=f.raster_color.idx,"Actual distinct raw/resolved textures.");
+            const auto raw=Read(f.raster_color,f.raster_width,f.raster_height);unsigned mixed=0,max_error=0;
+            for(unsigned y=0;y<f.height;++y)for(unsigned x=0;x<f.width;++x){
+                const auto a=(std::size_t(2*y)*f.raster_width+2*x)*4,b=(std::size_t(y)*f.width+x)*4;
+                bool varied=false;
+                for(unsigned c=0;c<4;++c){
+                    const unsigned p=raw[a+c],q=raw[a+c+4],r=raw[a+c+std::size_t(f.raster_width)*4],s=raw[a+c+std::size_t(f.raster_width)*4+4];
+                    max_error=std::max(max_error,unsigned(std::abs(int((p+q+r+s+2)/4)-int(pixels[b+c]))));
+                    if(c<3)varied|=p!=q||p!=r||p!=s;
+                }mixed+=varied;
+            }
+            Need(max_error<=1&&mixed>=16,"Actual native 2x four-tap resolve, no point or 1x fallback.");
+        }
+        return pixels;
+    };
+    const auto front=frame_pixels(1);
+    unsigned left_eye=0,right_eye=0;
+    for(std::size_t i=0;i<front.size();i+=4){
+        left_eye+=front[i+2]>2U*front[i]&&front[i+2]>2U*front[i+1];
+        right_eye+=front[i+1]>2U*front[i]&&front[i+1]>2U*front[i+2];
+    }
+    Need(left_eye>16&&right_eye>16,"Actual independent embedded eye pigments present in front.");
+    Need(hit(top(),"Right side")&&draw(),"Actual side camera click.");
+    const auto side=frame_pixels(1);Need(front.size()==side.size()&&front!=side,"Actual independent side view.");
+    Need(hit(top(),"Front")&&draw()&&frame_pixels(1)==front,"Actual exact front camera return.");
+    Need(hit(top(),"2x native resolved raster")&&draw(),"Actual 2x control.");
+    (void)frame_pixels(2);
+    Need(hit(top(),"1x native raster")&&draw()&&frame_pixels(1)==front,"Actual explicit 1x return.");
+    Need(key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&
+        key(SDL_SCANCODE_F8,SDLK_F8,SDL_KMOD_NONE)&&unchanged(),"Static inspection intercepts actual ordinary redo/save/reload chords.");
+    Need(hit(top(),"Return to ordinary Project")&&draw()&&draw()&&draw(),"Actual return and ordinary renderer rebuild.");
+    Need(!workspace.StaticCharacterInspection()->Busy()&&!workspace.StaticInspectionPresented()&&unchanged()&&
+         workspace.CanPlay()==playable&&workspace.ObservationCamera().eye==camera.eye&&workspace.ObservationCamera().target==camera.target,
+         "Actual unchanged ordinary Project, selection/camera/Play state after return.");
+    Need(scene_images==1&&scene_id==EditorImguiRenderer::TextureId(ordinary_target.Color(),true)&&
+         ordinary_target.Width()==ow&&ordinary_target.Height()==oh&&Read(ordinary_target.Color(),ow,oh)==before,
+         "Actual restored ordinary viewport pixel equality.");
+    Need(open()&&fill(sha,"RightPigment")&&confirm()&&submit()&&draw()&&draw()&&draw(),
+        "Actual cold repeat static UI open.");
+    Need(frame_pixels(1)==front&&!workspace.MayClose(),"Actual repeated source/pixels; host close must return first.");
+    workspace.RequestClose();Need(draw()&&draw()&&draw()&&draw(),"Actual host-close request routes through static return.");
+    Need(!workspace.StaticCharacterInspection()->Busy()&&workspace.MayClose()&&unchanged()&&
+         Read(ordinary_target.Color(),ow,oh)==before,"Actual host-close restored ordinary unchanged.");
+    Need(edit->Redo(&error)&&edit->IsDirty()&&edit->Undo(&error)&&!edit->IsDirty(),"Original real local history survived inspection.");
+    Need(fate::static_character_inspection::Read(std::filesystem::u8path(source))==source_bytes,"Static source unchanged.");
+    bgfx::resetView(4);std::cout<<"Actual SDL/Vulkan static source modal, exact refusal/confirmation, native 1x/2x readback and GUI transfer, return/host-close ordinary restoration. No OS window, rig, art or production.\n";
+    return true;
+}
+}
+int main(int argc,char** argv)
+{
+    if(argc!=5)return 1;
+    const bool enabled=std::string_view(argv[4])=="on";
+    if(!enabled&&std::string_view(argv[4])!="off")return 1;
+    bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
+    if(!bgfx::init(init))return 2;bool ok=false;
+    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],enabled);}
+    catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
+    bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();return ok?0:3;
+}

@@ -16,6 +16,7 @@
 #include <algorithm>
 
 class EditorGenericCreatorInspection;
+class EditorStaticCharacterInspection;
 class EditorLocalDraftPreview;
 class EditorLocalDraftWindow;
 
@@ -58,11 +59,21 @@ public:
     void PollLocalDraftWindow();
     bool MayClose() const;
     void RequestClose() { close_requested_ = true; }
-    bool PlayRequested() const { return !local_draft_check_busy_ && !generic_creator_active_ && play_; }
+    bool PlayRequested() const { return !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
     const EditorGenericCreatorInspection* GenericCreatorInspection()const noexcept{return generic_creator_.get();}
+    const EditorStaticCharacterInspection* StaticCharacterInspection()const noexcept{return static_inspection_.get();}
+    // Borrowed read-only current Draw witness, invalidated on every mode
+    // transition or failed submission. No actor, Project or Play authority.
+    struct StaticInspectionPresentation {
+        bgfx::TextureHandle color=BGFX_INVALID_HANDLE,raster_color=BGFX_INVALID_HANDLE;
+        std::uint16_t width{},height{},raster_width{},raster_height{};
+        unsigned raster_scale{};
+    };
+    const std::optional<StaticInspectionPresentation>& StaticInspectionPresented()const noexcept{return static_inspection_presented_;}
+    const SceneViewportTarget& OrdinaryViewportTarget()const noexcept{return viewport_;}
     bool CanPlay() const
     {
-        return !local_draft_check_busy_ && !generic_creator_active_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
+        return !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
@@ -389,6 +400,20 @@ private:
     IdentityControls identity_saved_,identity_draft_;
     std::vector<IdentityControls> identity_undo_,identity_redo_;
     // Unconditional layout; implementation/linkage is optional editor-only.
+    // Optional implementation only; unconditional member layout.
+    std::shared_ptr<EditorStaticCharacterInspection> static_inspection_;
+    bool static_inspection_busy_{},static_inspection_modal_{},static_inspection_metric_confirmed_{},static_inspection_retry_{};
+    std::array<char,4097> static_inspection_path_{};
+    std::array<char,65> static_inspection_sha_{};
+    std::array<std::array<char,257>,3> static_inspection_roles_{};
+    std::array<float,3> static_inspection_pivot_{};
+    float static_inspection_radius_=.65F,static_inspection_azimuth_{};
+    int static_inspection_scale_=1,static_inspection_front_=1;
+    std::string static_inspection_error_;
+    std::optional<StaticInspectionPresentation> static_inspection_presented_;
+    std::string StaticInspectionBlockReason()const;
+    bool DrawStaticInspectionOpen(bool show_button,bool requested);
+    void DrawStaticInspectionMode();
     std::shared_ptr<EditorGenericCreatorInspection> generic_creator_;
     bool generic_creator_active_{};
     bool creator_open_{},creator_bind_pose_{};

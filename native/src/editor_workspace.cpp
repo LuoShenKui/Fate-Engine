@@ -4,6 +4,9 @@
 #include "native_character_cloth.h"
 #include "native_character_identity.h"
 #include "editor_workspace.h"
+#ifdef FATE_NATIVE_EDITOR_STATIC_CHARACTER_INSPECTION
+#include "editor_static_character_inspection.h"
+#endif
 #include "editor_saved_project_fork.h"
 #ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_CHECK
 #include "editor_local_draft_preview.h"
@@ -208,7 +211,7 @@ bool EditorWorkspace::MayClose() const
 #ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
     if(generic_creator_active_&&generic_creator_&&generic_creator_->HasUnsavedScaleLayer())return false;
 #endif
-    return !local_draft_check_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
+    return !local_draft_check_busy_&&!static_inspection_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
 }
 
 EditorWorkspace::EditorWorkspace(NativeEditSession& edit)
@@ -311,6 +314,7 @@ void EditorWorkspace::RestoreDockState(const EditorDockState& state)
 
 bool EditorWorkspace::OpenProject(const std::filesystem::path& path,std::string& error)
 {
+    if(static_inspection_busy_||static_inspection_modal_){error="Return to the ordinary Project before opening another.";return false;}
     if (edit_.IsDirty() || drag_ || export_.Running())
     {
         error="Save or undo Recipe changes and finish any export before opening another Project.";
@@ -466,6 +470,7 @@ void EditorWorkspace::AdoptPreparedProject(NativeEditSession next,std::unique_pt
 bool EditorWorkspace::AddSceneCharacter(std::string_view id,const NativeEditSession::SceneCharacterAsset& asset,
     const std::array<float,3>& position,float yaw_degrees,std::string& error)
 {
+    if(static_inspection_busy_||static_inspection_modal_){error="Return to the ordinary Project before editing actors.";return false;}
     if(drag_||export_.Running()||edit_.IsDirty())
     {error="Finish pending edits or export before adding a scene character.";return false;}
     const std::string selected_id(id);
@@ -491,6 +496,7 @@ bool EditorWorkspace::AddSceneCharacter(std::string_view id,const NativeEditSess
 
 bool EditorWorkspace::RemoveSceneCharacter(std::string_view id,std::string& error)
 {
+    if(static_inspection_busy_||static_inspection_modal_){error="Return to the ordinary Project before editing actors.";return false;}
     if(drag_||export_.Running()||edit_.IsDirty())
     {error="Finish pending edits or export before removing a scene character.";return false;}
     const std::string selected_id(id);
@@ -2090,7 +2096,7 @@ void EditorWorkspace::DrawOpenProject(bool show_button,bool requested)
 
 bool EditorWorkspace::SavedProjectForkBusy() const
 {
-    return local_draft_check_busy_||drag_.has_value()||export_.Running()||play_||close_requested_||discard_||
+    return local_draft_check_busy_||static_inspection_busy_||static_inspection_modal_||drag_.has_value()||export_.Running()||play_||close_requested_||discard_||
            creator_open_||generic_creator_active_||motion_audition_.has_value()||
            motion_audition_popup_open_||preview_playing_||(orbit_&&orbit_->grabbed_panel.has_value());
 }
@@ -3516,6 +3522,7 @@ bool EditorWorkspace::ApplyPrimaryCharacterRevision(
     const NativeEditSession::PrimaryCharacterRevision& expected,const NativeEditSession::PrimaryCharacterRevision& reviewed,
     std::string& error)
 {
+    if(static_inspection_busy_||static_inspection_modal_){error="Return to the ordinary Project before editing actors.";return false;}
     if(edit_.IsDirty()||drag_||export_.Running()){
         error="Save Recipe edits and finish active operations before replacing a model.";return false;
     }
@@ -6423,9 +6430,205 @@ void EditorWorkspace::PollLocalDraftWindow()
     }
 #endif
 }
+#ifdef FATE_NATIVE_EDITOR_STATIC_CHARACTER_INSPECTION
+std::string EditorWorkspace::StaticInspectionBlockReason()const
+{
+    const auto& p=edit_.Project();
+    if(!edit_.HasSource()||edit_.IsDirty())return "Use a clean saved ordinary Project.";
+    if(p.character||!p.additional_actors.empty())return "Static inspection initially requires a character-free Project, so no actor pose or cloth preview is retired.";
+    if(std::ranges::any_of(p.bricks,[](const auto& b){return b.door_audio.has_value();}))
+        return "This initial static inspection cannot suspend a Project with bound Door audio.";
+    const auto& audio=door_audio_draft_;
+    if(audio.step&&std::string_view(audio.value.data())!=(audio.committed?std::string_view(audio.committed->manifest):std::string_view{}))
+        return "Apply or revert the Door audio draft before static inspection.";
+    if(local_draft_check_busy_||drag_||export_.Running()||play_||close_requested_||discard_||
+       creator_open_||generic_creator_active_||motion_audition_||motion_audition_popup_open_||
+       preview_playing_||(orbit_&&orbit_->grabbed_panel))
+        return "Finish the active preview, drag, Play, export or other editor operation first.";
+    if(!scene_||rendered_geometry_revision_!=edit_.GeometryRevision())
+        return "The ordinary scene renderer must be current before static inspection.";
+    return {};
+}
+bool EditorWorkspace::DrawStaticInspectionOpen(bool show_button,bool requested)
+{
+    const auto blocked=StaticInspectionBlockReason();
+    ImGui::BeginDisabled(!blocked.empty());
+    const bool clicked=show_button&&ImGui::Button("Inspect Local Static Character...");
+    ImGui::EndDisabled();
+    if(show_button&&!blocked.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s",blocked.c_str());
+    if((clicked||requested)&&blocked.empty()){
+        static_inspection_path_.fill(0);static_inspection_sha_.fill(0);
+        for(auto& role:static_inspection_roles_)role.fill(0);
+        static_inspection_pivot_={};static_inspection_radius_=.65F;static_inspection_front_=1;
+        static_inspection_metric_confirmed_=false;static_inspection_error_.clear();
+        ImGui::OpenPopup("Local Static Character Inspection");static_inspection_modal_=true;
+    }
+    if(!ImGui::BeginPopupModal("Local Static Character Inspection",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+        static_inspection_modal_=false;return false;
+    }
+    static_inspection_modal_=true;
+    ImGui::TextWrapped("Read-only unsigned head surface. Provide an exact local embedded GLB content SHA-256, three distinct material names and explicit metric head framing. No rig, Project binding, signing, Play, physics or art approval.");
+    ImGui::SetNextItemWidth(620.F);bool changed=ImGui::InputText("Absolute local GLB",static_inspection_path_.data(),static_inspection_path_.size());
+    ImGui::SetNextItemWidth(620.F);changed|=ImGui::InputText("Expected GLB SHA-256",static_inspection_sha_.data(),static_inspection_sha_.size());
+    constexpr std::array labels{"Skin material","Left eye material","Right eye material"};
+    for(unsigned i=0;i<3;++i){ImGui::SetNextItemWidth(620.F);changed|=ImGui::InputText(labels[i],static_inspection_roles_[i].data(),static_inspection_roles_[i].size());}
+    changed|=ImGui::InputFloat3("Head pivot (world meters)",static_inspection_pivot_.data(),"%.4f");
+    changed|=ImGui::InputFloat("Head camera radius (meters)",&static_inspection_radius_,.05F,.1F,"%.4f");
+    changed|=ImGui::RadioButton("Front +Z",&static_inspection_front_,1);ImGui::SameLine();
+    changed|=ImGui::RadioButton("Front -Z",&static_inspection_front_,-1);
+    if(changed)static_inspection_metric_confirmed_=false;
+    ImGui::Checkbox("Confirm exact metric pivot, radius and front direction",&static_inspection_metric_confirmed_);
+    if(!blocked.empty())ImGui::TextWrapped("%s",blocked.c_str());
+    ImGui::BeginDisabled(!blocked.empty()||!static_inspection_metric_confirmed_||!static_inspection_path_[0]||
+        !static_inspection_sha_[0]||std::ranges::any_of(static_inspection_roles_,[](const auto& r){return !r[0];}));
+    if(ImGui::Button("Verify and inspect unsigned static source")){
+        try{
+            if(!static_inspection_)static_inspection_=std::make_shared<EditorStaticCharacterInspection>();
+            const std::array<std::string,3> names{static_inspection_roles_[0].data(),static_inspection_roles_[1].data(),static_inspection_roles_[2].data()};
+            if(static_inspection_->Request(edit_,false,std::filesystem::u8path(static_inspection_path_.data()),
+                static_inspection_sha_.data(),names,static_inspection_pivot_,static_inspection_radius_,
+                static_inspection_front_>0?"+z":"-z",static_inspection_error_)){
+                static_inspection_busy_=true;static_inspection_modal_=false;
+                static_inspection_scale_=1;static_inspection_azimuth_=0.F;ImGui::CloseCurrentPopup();
+            }
+        }catch(const std::exception& e){static_inspection_error_=e.what();}
+    }
+    ImGui::EndDisabled();ImGui::SameLine();
+    if(ImGui::Button("Cancel")){static_inspection_modal_=false;ImGui::CloseCurrentPopup();}
+    if(!static_inspection_error_.empty())ImGui::TextWrapped("Static inspection refused: %s",static_inspection_error_.c_str());
+    ImGui::EndPopup();return true; // no ordinary actions behind the modal
+}
+void EditorWorkspace::DrawStaticInspectionMode()
+{
+    using Phase=EditorStaticCharacterInspection::Phase;
+    auto& inspection=*static_inspection_;
+    static_inspection_presented_.reset();
+    // Preserve normal dock windows and all their local value state. No
+    // ordinary viewport submission or ordinary menu/shortcut dispatch.
+    ImGui::DockSpaceOverViewport(0,nullptr,ImGuiDockNodeFlags_KeepAliveOnly);
+    if(close_requested_){
+        close_requested_=false;
+        if(inspection.State()==Phase::PendingEnter||inspection.State()==Phase::Active){
+            inspection.RequestReturn();
+            if(!inspection.Busy()){static_inspection_busy_=false;return;}
+            return; // restore NEXT Draw, never retire a just-submitted texture
+        }
+    }
+    if(inspection.State()==Phase::PendingEnter){
+        const auto blocked=StaticInspectionBlockReason();
+        if(!inspection.Enter(edit_,!blocked.empty(),scene_,static_inspection_error_)&&!inspection.Busy()){
+            static_inspection_busy_=false;status_=static_inspection_error_;return;
+        }
+        // Whether entry succeeded or failed after renderer retirement, the
+        // current transition owns this Draw. Never dispatch ordinary work.
+        return;
+    }
+    if(inspection.State()==Phase::PendingRestore||(inspection.State()==Phase::RestoreBlocked&&static_inspection_retry_)){
+        static_inspection_retry_=false;
+        const auto prepare=[&](std::string& error)->std::unique_ptr<SceneRenderer>{
+            auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+            const auto& project=edit_.Project();
+            if(rendered_geometry_revision_!=edit_.GeometryRevision()||
+               !PrepareScene(project,*renderer,doors)||doors!=editable_doors_){
+                error="Could not prepare the same ordinary scene and Door inventory.";return {};
+            }
+            ApplyProjectFidelity(project,*renderer);
+            if(const auto* outline=edit_.ActorOutlinePreview())renderer->SetActorOutlinePreview(*outline);
+            if(project.SelectedFidelity()&&!SyncKeyPreviews(edit_,*renderer)){
+                error="Could not restore the ordinary selected lighting/shadow previews.";return {};
+            }
+            renderer->SetCamera(ObservationCamera());
+            renderer->SetCharacterFaceLayersEnabled(preview_face_layers_);
+            return renderer;
+        };
+        const auto prior_error=static_inspection_error_;
+        if(inspection.Restore(edit_,scene_,prepare,static_inspection_error_)){
+            static_inspection_busy_=false;status_=prior_error.empty()?"Returned to the unchanged ordinary Project.":prior_error;
+        }
+        return;
+    }
+    const auto* main=ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(main->WorkPos,ImGuiCond_Always);ImGui::SetNextWindowSize(main->WorkSize,ImGuiCond_Always);
+    ImGui::SetNextWindowViewport(main->ID);
+    constexpr auto flags=ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoDocking|ImGuiWindowFlags_NoSavedSettings;
+    if(ImGui::Begin("Fate Creator - Local Static Character",nullptr,flags)){
+        ImGui::TextUnformatted("Fate Creator | Unsigned local static character");ImGui::SameLine();
+        if(inspection.State()==Phase::RestoreBlocked){
+            ImGui::TextWrapped("Ordinary viewport restore refused: %s",static_inspection_error_.c_str());
+            if(ImGui::Button("Retry ordinary viewport restore")){
+                // Actual attempt is dispatched on the next Draw.
+                static_inspection_retry_=true;
+            }
+            if(!edit_.IsDirty()&&!export_.Running()&&ImGui::Button("Quit editor without restoring viewport"))
+                discard_=true;
+        }else if(inspection.State()==Phase::Active){
+            const bool back=ImGui::Button("Return to ordinary Project");
+            ImGui::TextDisabled("Unreviewed static surface | No rig, physics, Play, signing or art acceptance");
+            if(back)inspection.RequestReturn();
+            else{
+                constexpr float angles[]{0,45,90,135,180,-135,-90,-45};
+                constexpr const char* labels[]{"Front","45 degrees","Right side","Rear 45","Rear","Rear -45","Left side","-45 degrees"};
+                for(unsigned i=0;i<8;++i){if(i)ImGui::SameLine();if(ImGui::Button(labels[i]))static_inspection_azimuth_=angles[i];}
+                ImGui::SetNextItemWidth(250.F);ImGui::SliderFloat("Azimuth",&static_inspection_azimuth_,-180.F,180.F,"%.1f");
+                ImGui::RadioButton("1x native raster",&static_inspection_scale_,1);ImGui::SameLine();
+                ImGui::RadioButton("2x native resolved raster",&static_inspection_scale_,2);
+                ImGui::TextUnformatted("Fixed unsigned NPR pigment and authored-normal lighting.");
+                const auto available=ImGui::GetContentRegionAvail();
+                const float info_width=std::clamp(available.x*.32F,240.F,420.F);
+                const float stage_width=std::max(120.F,available.x-info_width-ImGui::GetStyle().ItemSpacing.x);
+                if(ImGui::BeginChild("Static character inspection stage",{stage_width,0},ImGuiChildFlags_Borders)){
+                    const auto area=ImGui::GetContentRegionAvail();const auto pixel=ImGui::GetIO().DisplayFramebufferScale;
+                    // Keep the same 4:3 metric camera aspect as the accepted
+                    // native CLI, fit the image within the available panel.
+                    const float display_w=std::min(area.x,area.y*4.F/3.F);
+                    const float display_h=display_w*.75F;
+                    if(display_w>8.F&&display_h>6.F&&pixel.x>0.F&&pixel.y>0.F){
+                        const float pixels=std::min({display_w*pixel.x,display_h*pixel.y*4.F/3.F,1064.F});
+                        const unsigned w=4U*static_cast<unsigned>(std::max(0.F,pixels)/4.F),h=w*3U/4U;
+                        if(auto frame=inspection.Submit(static_cast<std::uint16_t>(w),static_cast<std::uint16_t>(h),
+                            static_inspection_azimuth_,static_cast<unsigned>(static_inspection_scale_),static_inspection_error_)){
+                            static_inspection_presented_=StaticInspectionPresentation{frame->color,frame->raster_color,
+                                frame->width,frame->height,frame->raster_width,frame->raster_height,frame->raster_scale};
+                            const auto flip=bgfx::getCaps()->originBottomLeft;
+                            ImGui::Image(ImTextureRef(EditorImguiRenderer::TextureId(frame->color,true)),{display_w,display_h},
+                                {0,flip?1.F:0.F},{1,flip?0.F:1.F});
+                        }
+                    }
+                    if(!static_inspection_error_.empty())ImGui::TextWrapped("Static viewport refused: %s",static_inspection_error_.c_str());
+                }
+                ImGui::EndChild();ImGui::SameLine();
+                if(ImGui::BeginChild("Static character source information",{0,0},ImGuiChildFlags_Borders)){
+                    const auto& asset=*inspection.Asset();const auto& f=*inspection.Framing();
+                    ImGui::TextWrapped("Source content SHA-256: %s",asset.SourceSha256().c_str());
+                    ImGui::Text("Metric pivot: %.4f, %.4f, %.4f m",f.pivot[0],f.pivot[1],f.pivot[2]);
+                    ImGui::Text("Radius: %.4f m | Front %s",f.radius,f.front>0?"+Z":"-Z");
+                    ImGui::Text("Extent: %.4f x %.4f x %.4f m",f.high[0]-f.low[0],f.high[1]-f.low[1],f.high[2]-f.low[2]);
+                    if(static_inspection_presented_){const auto& v=*static_inspection_presented_;
+                        ImGui::Text("Actual raster %u x %u (%ux)",v.raster_width,v.raster_height,v.raster_scale);
+                        ImGui::Text("Displayed logical %u x %u",v.width,v.height);}
+                    for(const auto& surface:asset.Surfaces()){
+                        const auto name=surface.role==NativeStaticCharacterInspectionAsset::Role::Skin?"Skin":
+                            surface.role==NativeStaticCharacterInspectionAsset::Role::LeftEye?"Left eye":"Right eye";
+                        ImGui::SeparatorText(name);
+                        ImGui::TextWrapped("Material: %s",surface.material_name.c_str());
+                        ImGui::TextWrapped("Node: %s",surface.node_name.c_str());
+                        ImGui::Text("%zu vertices | %zu triangles",surface.vertices.size(),surface.indices.size()/3);
+                    }
+                }ImGui::EndChild();
+            }
+        }
+    }
+    ImGui::End();
+}
+#endif
+
 void EditorWorkspace::Draw()
 {
     export_.Poll(export_status_);
+#ifdef FATE_NATIVE_EDITOR_STATIC_CHARACTER_INSPECTION
+    if(static_inspection_busy_){DrawStaticInspectionMode();return;}
+#endif
 #ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_CHECK
     if(local_draft_check_busy_){
         // The existing result modal exclusively owns input until the finite
@@ -6475,7 +6678,7 @@ void EditorWorkspace::Draw()
     }
 #endif
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},inspect_static_character{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -6517,6 +6720,12 @@ void EditorWorkspace::Draw()
         if (ImGui::BeginMenu("View"))
         {
             menu.inspect_cooked_asset=ImGui::MenuItem("Inspect Cooked Asset...",nullptr,false,!drag_);
+#ifdef FATE_NATIVE_EDITOR_STATIC_CHARACTER_INSPECTION
+            const auto static_block=StaticInspectionBlockReason();
+            menu.inspect_static_character=ImGui::MenuItem("Inspect Local Static Character...",nullptr,false,static_block.empty());
+            if(!static_block.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("%s",static_block.c_str());
+#endif
 #ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
             menu.inspect_generic_rig=ImGui::MenuItem("Inspect Reviewed Generic Rig...",nullptr,false,
                 can_switch&&!motion_audition_&&!motion_audition_popup_open_);
@@ -6572,6 +6781,10 @@ void EditorWorkspace::Draw()
         if(DrawBoundedActorDraft(!use_menu,menu.create_bounded_actor_draft,menu.edit_bounded_actor_draft)){
             ImGui::End();return; // modal owns input
         }
+#endif
+#ifdef FATE_NATIVE_EDITOR_STATIC_CHARACTER_INSPECTION
+        if(!use_menu)toolbar_next(240.F);
+        if(DrawStaticInspectionOpen(!use_menu,menu.inspect_static_character)){ImGui::End();return;}
 #endif
 #ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
         if(!generic_creator_)generic_creator_=std::make_shared<EditorGenericCreatorInspection>();
