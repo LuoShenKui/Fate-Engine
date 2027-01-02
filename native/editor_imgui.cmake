@@ -118,6 +118,20 @@ endif()
 # source/lifecycle/viewport controller; normal Open/Play remain unchanged.
 option(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION "Build optional unsigned static character inspection panel" OFF)
 if(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION)
+    # Standalone strict private artist revision metadata/closure decoder.
+    # Not called by the UI until an explicit separate handoff form is reviewed.
+    add_library(fate_native_static_character_revision_manifest STATIC src/native_static_character_revision_manifest.cpp)
+    target_include_directories(fate_native_static_character_revision_manifest PUBLIC src)
+    target_include_directories(fate_native_static_character_revision_manifest SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+    target_link_libraries(fate_native_static_character_revision_manifest PUBLIC fate_native_project PRIVATE picosha2)
+    add_executable(fate_native_static_character_revision_manifest_test tests/native_static_character_revision_manifest_test.cpp)
+    target_link_libraries(fate_native_static_character_revision_manifest_test PRIVATE fate_native_static_character_revision_manifest)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME fate_native_static_character_revision_manifest
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_character_revision_manifest_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_static_character_revision_manifest_test>)
+        set_tests_properties(fate_native_static_character_revision_manifest PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+    endif()
     target_sources(fate_native_editor_workspace PRIVATE src/editor_static_character_inspection.cpp)
     target_compile_definitions(fate_native_editor_workspace PRIVATE FATE_NATIVE_EDITOR_STATIC_CHARACTER_INSPECTION=1)
     add_executable(fate_native_editor_static_character_inspection_test tests/editor_static_character_inspection_test.cpp)
