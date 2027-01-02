@@ -1,4 +1,6 @@
 #include "native_generic_multisurface_review.h"
+#include "native_generic_multisurface_pose_review.h"
+#include <numbers>
 #include <json.hpp>
 #include <picosha2.h>
 #include <algorithm>
@@ -264,5 +266,172 @@ Review::Ptr VerifyNativeGenericMultisurfaceReview(const NativeGenericMultisurfac
 #endif
         inventory();
         out->inputs_=in;out->asset_=std::move(*asset);error.clear();return out;
+    }catch(const std::exception& e){error=e.what();return {};}
+}
+
+namespace {
+using PoseReview=NativeGenericMultisurfacePoseReview;
+constexpr double PoseWorldEps=2e-6,PosePositionEps=2e-6,MovementMinimum=.02;
+using Position=std::array<float,3>;
+double Distance(const Position& a,const Position& b){
+    return std::hypot(double(a[0])-b[0],double(a[1])-b[1],double(a[2])-b[2]);
+}
+double MatrixError(const CharacterMatrix& a,const CharacterMatrix& b){
+    double e=0;for(unsigned i=0;i<16;++i)e=std::max(e,std::abs(double(a[i])-b[i]));return e;
+}
+CharacterMatrix Multiply(const CharacterMatrix& a,const CharacterMatrix& b){
+    CharacterMatrix c{};for(unsigned col=0;col<4;++col)for(unsigned row=0;row<4;++row){double x=0;for(unsigned k=0;k<4;++k)x+=double(a[4*k+row])*b[4*col+k];c[4*col+row]=float(x);}
+    Need(Rigid(c),"Native explicit pose rigid product.");return c;
+}
+CharacterMatrix RigidInverse(const CharacterMatrix& m){
+    Need(Rigid(m),"Independent measured parent world must be rigid.");
+    CharacterMatrix v=I;for(unsigned col=0;col<3;++col)for(unsigned row=0;row<3;++row)v[4*col+row]=m[4*row+col];
+    for(unsigned row=0;row<3;++row){double x=0;for(unsigned k=0;k<3;++k)x-=double(v[4*k+row])*m[12+k];v[12+row]=float(x);}
+    Need(Rigid(v),"Independent measured parent inverse rigid.");return v;
+}
+CharacterMatrix MeasuredLocal(const std::vector<CharacterMatrix>& world,const std::vector<std::optional<U>>& parents,U node){
+    return parents[node]?Multiply(RigidInverse(world[*parents[node]]),world[node]):world[node];
+}
+CharacterMatrix AxisRotation(const std::array<float,3>& axis,double degrees){
+    const double x=axis[0],y=axis[1],z=axis[2],norm=std::hypot(x,y,z);
+    Need(std::abs(norm*norm-1.)<=PosePositionEps&&degrees!=0&&std::abs(degrees)<=90,"Explicit bounded local unit axis/rotation.");
+    // glTF imported local bone axes are the Blender bone-local axes:
+    // source world matrices are C @ Blender bone world, hence the global
+    // conversion cancels in relative locals. The independent authored
+    // quaternion is a RIGHT local postmultiply, not a world-axis edit.
+    const double h=degrees*std::numbers::pi_v<double>/360.,k=std::sin(h)/norm,w=std::cos(h);
+    const double qx=x*k,qy=y*k,qz=z*k;
+    CharacterMatrix m{float(1-2*(qy*qy+qz*qz)),float(2*(qx*qy+w*qz)),float(2*(qx*qz-w*qy)),0,
+        float(2*(qx*qy-w*qz)),float(1-2*(qx*qx+qz*qz)),float(2*(qy*qz+w*qx)),0,
+        float(2*(qx*qz+w*qy)),float(2*(qy*qz-w*qx)),float(1-2*(qx*qx+qy*qy)),0,0,0,0,1};
+    Need(Rigid(m),"Native explicit local rotation rigid.");return m;
+}
+struct MeasuredState {
+    std::vector<CharacterMatrix> world;
+    std::map<std::string,std::vector<Position>> owners;
+};
+MeasuredState State(const J& j,const std::map<std::string,U>& nodes,const NativeGenericMultisurfaceReview& base){
+    Keys(j,{"world_by_node","positions_by_surface"});const auto& w=j.at("world_by_node");const auto& p=j.at("positions_by_surface");
+    Need(w.is_object()&&w.size()==nodes.size()&&p.is_object()&&p.size()==base.Owners().size(),"Complete actual measured pose node/owner inventory.");
+    MeasuredState out;out.world.resize(nodes.size());
+    for(const auto& [id,index]:nodes){const auto m=Vec<16>(w.at(id),true);Need(Rigid(m),"Actual measured pose world rigid.");out.world.at(index)=m;}
+    for(const auto& o:base.Owners()){auto& v=out.owners[o.id];for(const auto& x:Arr(p.at(o.id),o.raw_vertex_count,o.raw_vertex_count))v.push_back(Vec<3>(x,true));}
+    return out;
+}
+void PoseFlags(const J& j){Flag(j,"actual_blender_evaluated",true);Flag(j,"source_restored",true);for(auto k:{"native_verified","stageable","signed","art_accepted"})Flag(j,k,false);}
+void Lineage(const J& j,const NativeGenericMultisurfacePoseReviewInputs& in,bool all){
+    const auto& n=in.neutral;Need(j.at("source_sha256")==n.source.sha256&&j.at("plan_sha256")==n.plan.sha256&&j.at("stage_receipt_sha256")==n.stage_receipt.sha256&&j.at("cold_receipt_sha256")==n.cold_receipt.sha256,"Exact independent pose neutral source/plan/stage/cold lineage.");
+    if(all)Need(j.at("pose_spec_sha256")==in.spec.sha256&&j.at("glb_sha256")==n.glb.sha256&&j.at("source_witness_sha256")==n.witness.sha256&&j.at("source_map_sha256")==n.source_map.sha256&&j.at("actual_export_map_sha256")==n.export_map.sha256,"Exact independent pose spec/stock/witness/index-map lineage.");
+}
+}
+PoseReview::Ptr VerifyNativeGenericMultisurfacePoseReview(const NativeGenericMultisurfacePoseReviewInputs& in,std::string& error){
+    try{
+        const auto& n=in.neutral;const std::array<File,11> files{n.source,n.plan,n.glb,n.witness,n.source_map,n.export_map,n.stage_receipt,n.cold_receipt,in.spec,in.measured_pose,in.cold_pose_receipt};
+        constexpr std::array<std::size_t,11> caps{256*MiB,MiB,64*MiB,32*MiB,8*MiB,8*MiB,MiB,MiB,MiB,32*MiB,MiB};
+        std::array<Identity,11> identities{};std::set<std::pair<std::uintmax_t,std::uintmax_t>> unique;
+        Need(in.spec.path.extension()==".json"&&in.measured_pose.path.filename()=="evaluated-pose.json"&&in.cold_pose_receipt.path.filename()=="evaluated-pose-receipt.json"&&in.measured_pose.path.parent_path()==in.cold_pose_receipt.path.parent_path(),"Exact explicit independent pose input/receipt paths.");
+        const auto pose_dir=in.measured_pose.path.parent_path();
+        const auto within=[](const fs::path& a,const fs::path& b){const auto q=a.lexically_relative(b);return a==b||(!q.empty()&&!q.has_root_path()&&*q.begin()!="..");};
+        for(unsigned i=0;i<9;++i)Need(!within(files[i].path,pose_dir)&&!within(pose_dir,files[i].path.parent_path()),"Independent pose output outside every source/spec tree.");
+#ifdef __linux__
+        const auto pose_dir_id=Directory(pose_dir),stage_dir_id=Directory(n.stage_receipt.path.parent_path()),cold_dir_id=Directory(n.cold_receipt.path.parent_path());
+#else
+        throw std::runtime_error("Owner-local generic pose review unavailable.");
+#endif
+        for(unsigned i=0;i<files.size();++i){Need(Pin(files[i].sha256),"Independent explicit pose file pin.");identities[i]=Preflight(files[i].path,caps[i]);Need(unique.emplace(identities[i].dev,identities[i].ino).second,"Aliased independent pose source/input file.");}
+        const auto inventory=[&]{Names expected{"evaluated-pose.json","evaluated-pose-receipt.json"};for(const auto& e:fs::directory_iterator(pose_dir))Need(expected.erase(e.path().filename().string())==1,"Unexpected independent pose output member.");Need(expected.empty(),"Incomplete independent pose output.");};
+        const auto base_inventory=[&]{
+            Names stage_names{"character.glb","source-witness.json","source-map.json","actual-export-map.json","stage-receipt.json"},cold_names{"cold-receipt.json"};
+            for(const auto& e:fs::directory_iterator(n.stage_receipt.path.parent_path()))Need(stage_names.erase(e.path().filename().string())==1,"Unexpected neutral stage member during pose review.");
+            for(const auto& e:fs::directory_iterator(n.cold_receipt.path.parent_path()))Need(cold_names.erase(e.path().filename().string())==1,"Unexpected neutral cold member during pose review.");
+            Need(stage_names.empty()&&cold_names.empty(),"Incomplete neutral stage/cold inventory during pose review.");};
+        inventory();base_inventory();const auto read=[&](unsigned i,bool retain=true){return Read(files[i],caps[i],identities[i],retain);};
+        auto base=VerifyNativeGenericMultisurfaceReview(n,error);if(!base)return {};
+        const auto plan=ParsePlan(Strict(read(1),caps[1]));const auto& a=base->Asset();const auto count=a.node_names.size();
+        std::map<std::string,U> nodes{{plan.rig,base->RigNode()}},bones;
+        for(const auto& b:base->Joints()){Need(nodes.emplace(b.id,b.node).second&&bones.emplace(b.id,b.node).second,"Exact stable native deform pose IDs.");}
+        for(const auto& o:base->Owners())Need(nodes.emplace(o.node_id,o.node).second,"Exact stable native surface pose IDs.");
+        Need(nodes.size()==count,"Complete actual native stable pose node inventory.");
+        const auto spec=Strict(read(8),caps[8]);Keys(spec,{"schema","source_sha256","plan_sha256","stage_receipt_sha256","cold_receipt_sha256","rotations","required_moving_owners","require_mixed_positive"});
+        Need(spec.at("schema")=="fate.artist.generic-multisurface-pose-selection.v2","Separate explicit local pose spec.");Lineage(spec,in,false);
+        std::map<U,CharacterMatrix> rotations;
+        for(const auto& r:Arr(spec.at("rotations"),1,std::min<std::size_t>(8,bones.size()))){Keys(r,{"bone_id","local_axis","degrees"});const auto id=Text(r.at("bone_id"),true);const auto& axis=r.at("local_axis");Arr(axis,3,3);double axis_square=0;for(const auto& x:axis){const auto v=Num(x);axis_square+=v*v;}Need(std::abs(axis_square-1.)<=PosePositionEps,"Explicit source local unit axis.");
+            Need(bones.contains(id)&&rotations.emplace(bones.at(id),AxisRotation(Vec<3>(axis),Num(r.at("degrees")))).second,"Unique explicit existing deform rotation.");}
+        const auto required=Set(Ids(spec.at("required_moving_owners"),base->Owners().size()));Names owners;for(const auto& o:base->Owners())owners.insert(o.id);Need(std::ranges::includes(owners,required)&&spec.at("require_mixed_positive").is_boolean(),"Explicit actual owner/mixed pose requirements.");
+        const bool mixed_required=spec.at("require_mixed_positive").get<bool>();
+        const auto payload=Strict(read(9),caps[9]),receipt=Strict(read(10),caps[10]);
+        Keys(payload,{"schema","source_sha256","plan_sha256","stage_receipt_sha256","cold_receipt_sha256","pose_spec_sha256","glb_sha256","source_witness_sha256","source_map_sha256","actual_export_map_sha256","rotations","required_moving_owners","require_mixed_positive","neutral","posed","restored_neutral","movement","actual_blender_evaluated","source_restored","native_verified","stageable","signed","art_accepted"});
+        Keys(receipt,{"schema","source_sha256","plan_sha256","stage_receipt_sha256","cold_receipt_sha256","pose_spec_sha256","glb_sha256","source_witness_sha256","source_map_sha256","actual_export_map_sha256","evaluated_pose_sha256","movement","independent_cold_source_witness_exact","actual_blender_evaluated","source_restored","native_verified","stageable","signed","art_accepted"});
+        Need(payload.at("schema")=="fate.artist.generic-multisurface-evaluated-pose.v2"&&receipt.at("schema")=="fate.artist.generic-multisurface-evaluated-pose-receipt.v2"&&receipt.at("evaluated_pose_sha256")==in.measured_pose.sha256&&payload.at("rotations")==spec.at("rotations")&&payload.at("required_moving_owners")==spec.at("required_moving_owners")&&payload.at("require_mixed_positive")==spec.at("require_mixed_positive")&&payload.at("movement")==receipt.at("movement"),"Exact separately authored pose spec/witness/cold receipt binding.");
+        Lineage(payload,in,true);Lineage(receipt,in,true);PoseFlags(payload);PoseFlags(receipt);Flag(receipt,"independent_cold_source_witness_exact",true);
+        const auto neutral=State(payload.at("neutral"),nodes,*base),posed=State(payload.at("posed"),nodes,*base),restored=State(payload.at("restored_neutral"),nodes,*base);
+        // Preserve the exact native neutral matrices for unrelated nodes.
+        // Derive affected descendants independently from actual native parent
+        // links, then recompute only those worlds from actual bind locals.
+        std::vector<bool> affected(count),ready(count);for(U i=0;i<count;++i){auto j=std::optional<U>{i};while(j){if(rotations.contains(*j)){affected[i]=true;break;}j=a.node_parents[*j];}}
+        auto local=a.bind_local;auto world=a.bind_world;
+        for(const auto& [node,r]:rotations)local[node]=Multiply(local[node],r);
+        for(U i=0;i<count;++i)ready[i]=!affected[i];
+        for(std::size_t pass=0;pass<count;++pass){bool advanced=false;for(U i=0;i<count;++i)if(!ready[i]&&(!a.node_parents[i]||ready[*a.node_parents[i]])){world[i]=Multiply(a.node_parents[i]?world[*a.node_parents[i]]:I,local[i]);ready[i]=true;advanced=true;}if(!advanced)break;}
+        Need(std::ranges::all_of(ready,[](bool v){return v;}),"Complete actual affected native pose graph propagation.");
+        auto out=std::unique_ptr<PoseReview>(new PoseReview);double dcc_restore_world=0,dcc_restore_position=0;
+        for(U i=0;i<count;++i){
+            const auto e0=MatrixError(a.bind_world[i],neutral.world[i]),e1=MatrixError(world[i],posed.world[i]);out->max_world_error_=std::max({out->max_world_error_,e0,e1});
+            Need(e0<=PoseWorldEps&&e1<=PoseWorldEps,"Independent actual measured world differs from native local-rotation propagation.");
+            // Source measured matrices are independent actual DCC worlds.
+            // Their relative locals are reconstructed from the measured
+            // parent inverse, not from the authored requested rotation.
+            const auto dl0=MeasuredLocal(neutral.world,a.node_parents,i),dl1=MeasuredLocal(posed.world,a.node_parents,i),dl2=MeasuredLocal(restored.world,a.node_parents,i);
+            const auto l0=MatrixError(a.bind_local[i],dl0),l1=MatrixError(local[i],dl1),l2=MatrixError(a.bind_local[i],dl2);
+            out->max_local_error_=std::max({out->max_local_error_,l0,l1,l2});
+            Need(l0<=PoseWorldEps&&l1<=PoseWorldEps&&l2<=PoseWorldEps,"Independent actual measured relative local differs from native neutral/posed/restored local.");
+            if(!rotations.contains(i))Need(local[i]==a.bind_local[i],"Unselected native local matrix must remain exact.");
+            if(!affected[i]){Need(world[i]==a.bind_world[i]&&posed.world[i]==neutral.world[i],"Exact protected unrelated native/DCC world matrices.");++out->protected_world_nodes_;}
+            dcc_restore_world=std::max(dcc_restore_world,MatrixError(neutral.world[i],restored.world[i]));
+        }
+        Need(out->protected_world_nodes_>0&&dcc_restore_world<=PosePositionEps,"Actual protected world and independent DCC restore.");
+        // Actual indexed SkinPosition at each export vertex, then independently
+        // resolve the measured raw owner vertex by the verified source map.
+        struct LocalRows{std::vector<Position> neutral,posed;std::vector<bool> used,affected,mixed;};
+        std::map<std::string,LocalRows> natives;
+        const auto& movement=payload.at("movement");Keys(movement,{"protected_world_nodes","protected_raw_vertices","positive_mixed_raw_vertices","restored_neutral_world_max","restored_neutral_position_max","minimum_required_movement_m","owners"});
+        Need(Num(movement.at("minimum_required_movement_m"))==MovementMinimum&&movement.at("owners").is_object()&&movement.at("owners").size()==base->Owners().size(),"Exact unchanged DCC positive movement threshold/owner inventory.");
+        for(const auto& o:base->Owners()){
+            const auto& stream=a.vertex_streams.at(o.vertex_stream);const auto& skin=a.skins.at(o.skin);Need(stream.size()==o.export_vertex_source_ids.size(),"Exact native export-index pose map coverage.");
+            auto& rows=natives[o.id];rows.neutral.resize(o.raw_vertex_count);rows.posed.resize(o.raw_vertex_count);rows.used.resize(o.raw_vertex_count);rows.affected.resize(o.raw_vertex_count);rows.mixed.resize(o.raw_vertex_count);
+            const auto& d0=neutral.owners.at(o.id),d1=posed.owners.at(o.id),d2=restored.owners.at(o.id);
+            for(std::size_t i=0;i<stream.size();++i){const auto& v=stream[i];const auto id=o.export_vertex_source_ids[i];Need(id<o.raw_vertex_count,"Actual exported source raw pose ID bounds.");
+                const auto p0=SkinPosition(v,skin,a.bind_world),p1=SkinPosition(v,skin,world);Need(p0&&p1,"Actual native neutral/posed indexed SkinPosition.");
+                const auto e0=Distance(*p0,d0[id]),e1=Distance(*p1,d1[id]);out->max_position_error_=std::max({out->max_position_error_,e0,e1});Need(e0<=PosePositionEps&&e1<=PosePositionEps,"Independent actual DCC raw owner position differs from native exported-index SkinPosition.");
+                bool moves=false;unsigned positive=0;for(unsigned k=0;k<4;++k)if(v.weights[k]>0){moves|=affected[skin.at(v.joints[k]).node];++positive;}
+                const bool mixed=positive>1;if(rows.used[id])Need(rows.neutral[id]==*p0&&rows.posed[id]==*p1&&rows.affected[id]==moves&&rows.mixed[id]==mixed,"Exact native UV seam copies resolve same raw pose and owner domain.");
+                else{rows.used[id]=true;rows.neutral[id]=*p0;rows.posed[id]=*p1;rows.affected[id]=moves;rows.mixed[id]=mixed;}++out->compared_export_vertices_;
+            }
+            Need(std::ranges::all_of(rows.used,[](bool x){return x;}),"Complete measured raw owner pose IDs, no omitted source vertex.");
+            PoseReview::OwnerEvidence e;e.id=o.id;e.raw_vertices=o.raw_vertex_count;double dcc_max=0;unsigned dcc_positive=0,dcc_mixed=0;
+            for(std::size_t i=0;i<o.raw_vertex_count;++i){
+                const auto dd=Distance(d0[i],d1[i]),nd=Distance(rows.neutral[i],rows.posed[i]);dcc_max=std::max(dcc_max,dd);e.max_displacement_m=std::max(e.max_displacement_m,nd);dcc_restore_position=std::max(dcc_restore_position,Distance(d0[i],d2[i]));
+                if(!rows.affected[i]){Need(d0[i]==d1[i]&&rows.neutral[i]==rows.posed[i],"Exact protected unrelated raw owner vertex.");++e.protected_raw_vertices;}
+                else{++e.affected_raw_vertices;if(nd>MovementMinimum){++e.positive_raw_vertices;e.positive_mixed_raw_vertices+=rows.mixed[i];}if(dd>MovementMinimum){++dcc_positive;dcc_mixed+=rows.mixed[i];}}
+            }
+            Need(e.positive_raw_vertices==dcc_positive&&e.positive_mixed_raw_vertices==dcc_mixed&&std::abs(e.max_displacement_m-dcc_max)<=2*PosePositionEps,"Native and independent DCC actual positive/mixed owner movement agreement.");
+            Need(!required.contains(o.id)||e.positive_raw_vertices>0,"Actual required owner movement above unchanged threshold.");
+            const auto& r=movement.at("owners").at(o.id);Keys(r,{"raw_vertices","protected_raw_vertices","affected_raw_vertices","positive_raw_vertices","positive_mixed_raw_vertices","max_displacement_m"});
+            Need(Int(r.at("raw_vertices"),MaxVertices)==e.raw_vertices&&Int(r.at("protected_raw_vertices"),MaxVertices)==e.protected_raw_vertices&&Int(r.at("affected_raw_vertices"),MaxVertices)==e.affected_raw_vertices&&Int(r.at("positive_raw_vertices"),MaxVertices)==dcc_positive&&Int(r.at("positive_mixed_raw_vertices"),MaxVertices)==dcc_mixed&&std::abs(Num(r.at("max_displacement_m"))-dcc_max)<=1e-10,"Exact independent DCC owner movement receipt recomputed from witness.");
+            out->protected_raw_vertices_+=e.protected_raw_vertices;out->positive_mixed_raw_vertices_+=e.positive_mixed_raw_vertices;out->owners_.push_back(e);
+        }
+        Need(out->protected_raw_vertices_>0&&(!mixed_required||out->positive_mixed_raw_vertices_>0)&&dcc_restore_position<=PosePositionEps,"Actual protected/mixed raw and DCC restored positions.");
+        Need(Int(movement.at("protected_world_nodes"),MaxNodes)==out->protected_world_nodes_&&Int(movement.at("protected_raw_vertices"),MaxVertices)==out->protected_raw_vertices_&&Int(movement.at("positive_mixed_raw_vertices"),MaxVertices)==out->positive_mixed_raw_vertices_&&std::abs(Num(movement.at("restored_neutral_world_max"))-dcc_restore_world)<=1e-10&&std::abs(Num(movement.at("restored_neutral_position_max"))-dcc_restore_position)<=1e-10,"Exact actual DCC movement/restoration receipt recomputed.");
+        // This pure validation owns its temporary pose. Explicitly reset
+        // local/world arrays, then skin every indexed vertex again; no
+        // runtime mutable pose state or animation playback is implied.
+        local=a.bind_local;world=a.bind_world;
+        for(U i=0;i<count;++i){Need(local[i]==a.bind_local[i]&&world[i]==a.bind_world[i],"Exact native neutral local/world reset.");out->restored_native_world_error_=std::max(out->restored_native_world_error_,MatrixError(world[i],a.bind_world[i]));Need(MatrixError(world[i],restored.world[i])<=PoseWorldEps,"Native reset/independent restored world agreement.");}
+        for(const auto& o:base->Owners()){const auto& stream=a.vertex_streams[o.vertex_stream];const auto& skin=a.skins[o.skin];const auto& rows=natives.at(o.id);const auto& d=restored.owners.at(o.id);for(std::size_t i=0;i<stream.size();++i){const auto id=o.export_vertex_source_ids[i];const auto result=SkinPosition(stream[i],skin,world);Need(result&&*result==rows.neutral[id]&&Distance(*result,d[id])<=PosePositionEps,"Exact native restored indexed raw pose and DCC restored agreement.");out->restored_native_position_error_=std::max(out->restored_native_position_error_,Distance(*result,rows.neutral[id]));}}
+        for(unsigned i=0;i<files.size();++i)(void)read(i,false);
+#ifdef __linux__
+        Need(Directory(pose_dir)==pose_dir_id&&Directory(n.stage_receipt.path.parent_path())==stage_dir_id&&Directory(n.cold_receipt.path.parent_path())==cold_dir_id,"Independent final pose/neutral directory identity changed.");
+#endif
+        inventory();base_inventory();out->inputs_=in;out->neutral_=std::move(base);error.clear();return out;
     }catch(const std::exception& e){error=e.what();return {};}
 }
