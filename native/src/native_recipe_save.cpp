@@ -3835,7 +3835,8 @@ std::optional<NativeEditSession> NativeEditSession::PublishVerifiedDescriptor(
 }
 std::optional<NativeEditSession> NativeEditSession::PublishVerifiedDescriptor(
     const std::string& proposed,std::string& error,const DescriptorPreflight& prepare,
-    NativeProjectFileAccess* gate,const std::function<bool(std::string&)>& before_publish,OpenedRevisionSeal* prepared_seal) const
+    NativeProjectFileAccess* gate,const std::function<bool(std::string&)>& before_publish,OpenedRevisionSeal* prepared_seal,
+    const EnvironmentRevision* reviewed_environment) const
 {
     try
     {
@@ -3846,7 +3847,16 @@ std::optional<NativeEditSession> NativeEditSession::PublishVerifiedDescriptor(
         if (!validated) return std::nullopt;
         if (candidate.recipe_bytes != source_->recipe_bytes)
             throw std::runtime_error("Recipe changed on disk; reopen before updating the Project descriptor.");
-        if (!project_.empty_scene && validated->scene_runtime_sha256!=project_.scene_runtime_sha256)
+        if(reviewed_environment)
+        {
+            // Private exception only for the explicit reviewed revision path.
+            // Full candidate closure, identity and collision equality are
+            // additionally gated before publication, never a general bypass.
+            if(project_.empty_scene||!gate||!before_publish||!prepared_seal||!prepare||
+               validated->scene_runtime_sha256!=reviewed_environment->runtime_sha256)
+                throw std::runtime_error("Exact reviewed environment revision required.");
+        }
+        else if (!project_.empty_scene && validated->scene_runtime_sha256!=project_.scene_runtime_sha256)
             throw std::runtime_error("The environment changed on disk; reopen before updating the Project descriptor.");
         NativeEditSession next(std::move(*validated));
         next.source_ = std::move(candidate);

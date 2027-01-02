@@ -33,6 +33,22 @@ public:
     std::optional<NativeEditSession> BindFirstCharacter(const std::filesystem::path& manifest,
         const std::array<float,3>& position, std::string& error,const DescriptorPreflight& prepare={}) const;
 
+    // Explicit local immutable SceneAsset visual revision. Replacement changes
+    // only the descriptor's environment link, with exact full composed
+    // collision equality and sealed old/new dependencies; never migrates
+    // world checkpoints. Fresh saved source, no unsaved preview/history.
+    struct EnvironmentRevision {
+        std::filesystem::path manifest;
+        std::string manifest_sha256,runtime_sha256;
+        bool operator==(const EnvironmentRevision&) const = default;
+    };
+    std::optional<EnvironmentRevision> CurrentEnvironmentRevision(std::string& error) const;
+    std::optional<EnvironmentRevision> ReviewEnvironmentRevision(const std::filesystem::path& manifest,
+        std::string& error) const;
+    std::optional<NativeEditSession> ReplaceReviewedEnvironment(
+        const EnvironmentRevision& expected_current,const EnvironmentRevision& reviewed,
+        std::string& error,const DescriptorPreflight& prepare={}) const;
+
     // Explicit technical reviewed original CharacterAsset revision. Neither
     // authoring approval nor new signing is inferred from a manifest.
     struct PrimaryCharacterRevision {
@@ -601,7 +617,9 @@ private:
         NativeProjectSource& source,std::optional<OpenedRevisionSeal>& seal);
     std::optional<NativeEditSession> PublishVerifiedDescriptor(const std::string& proposed,
         std::string& error,const DescriptorPreflight& prepare,NativeProjectFileAccess* gate,
-        const std::function<bool(std::string&)>& before_publish,OpenedRevisionSeal* prepared_seal=nullptr) const;
+        const std::function<bool(std::string&)>& before_publish,OpenedRevisionSeal* prepared_seal=nullptr,
+        const EnvironmentRevision* reviewed_environment=nullptr) const;
+    void RequireEnvironmentRevisionReady() const;
 
     // Editor-only reviewed descriptor transaction: compare actual opened
     // and proposed consumed dependencies, permit only explicit added/removed

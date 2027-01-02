@@ -141,6 +141,78 @@ StaticReviewedAsset ReadStaticAsset(const fs::path& root,const fs::path& relativ
     Need(Digest(runtime)&&FileStamp(payload,64U*1024U*1024U).sha==runtime,"Static GLB checksum differs from its manifest.");
     return {{manifest.lexically_relative(root),Hash(bytes),runtime},payload.lexically_relative(root),std::move(j)};
 }
+using EnvironmentRevision=NativeEditSession::EnvironmentRevision;
+EnvironmentRevision AsEnvironment(const StaticReviewedAsset& a){
+    return {a.revision.manifest,a.revision.manifest_sha256,a.revision.runtime_sha256};
+}
+void EnvironmentRevisionPair(const StaticReviewedAsset& old,const StaticReviewedAsset& newer){
+    Need(old.revision.manifest!=newer.revision.manifest&&old.payload!=newer.payload&&
+        old.revision.runtime_sha256!=newer.revision.runtime_sha256,"Choose a distinct immutable environment manifest and payload.");
+    auto a=old.metadata,b=newer.metadata;
+    Need(a.at("asset").at("version").is_string()&&b.at("asset").at("version").is_string()&&
+        a.at("asset").at("version")!=b.at("asset").at("version"),"Environment revision requires a distinct existing asset version.");
+    // No license, provenance, stable asset ID, category, compatibility or
+    // unknown metadata substitution is admitted in this visual-only path.
+    a.at("asset").erase("version");b.at("asset").erase("version");
+    for(auto key:{"entry","sha256"}){a.at("runtime").erase(key);b.at("runtime").erase(key);}
+    Need(a==b,"Environment asset ID, license, provenance or compatibility metadata differs.");
+}
+std::string EnvironmentDescriptor(const NativeProjectSource& source,const EnvironmentRevision& candidate){
+    auto doc=J::parse(source.project_bytes);doc.at("asset_manifest")=Text(candidate.manifest);
+    return doc.dump(2)+'\n';
+}
+bool SameBackground(const SceneGeometry& a,const SceneGeometry& b){
+    if(bool(a.background)!=bool(b.background))return false;
+    if(!a.background)return true;
+    const auto& x=*a.background;const auto& y=*b.background;
+    return x.first_index==y.first_index&&x.end_index==y.end_index&&
+        x.first_component==y.first_component&&x.end_component==y.end_component;
+}
+void VisualEnvironmentOnly(const NativeProject& old,const NativeProject& next){
+    const auto& a=old.geometry;const auto& b=next.geometry;
+    Need(!next.empty_scene&&old.asset_id==next.asset_id&&old.recipe_id==next.recipe_id&&old.recipe_sha256==next.recipe_sha256&&
+        old.static_instances==next.static_instances&&old.player_spawn==next.player_spawn&&
+        old.player_spawn_facing_degrees==next.player_spawn_facing_degrees&&old.scene_wind_acceleration==next.scene_wind_acceleration&&
+        old.active_fidelity==next.active_fidelity&&old.bricks.size()==next.bricks.size(),
+        "Reviewed environment must retain the existing Recipe, authored instances and world identity.");
+    Need(std::ranges::equal(a.CollisionPositions(),b.CollisionPositions())&&
+         std::ranges::equal(a.CollisionTriangles(),b.CollisionTriangles())&&
+         std::ranges::equal(a.CollisionPartitions(),b.CollisionPartitions()),
+         "Visual-only environment revision requires exact complete composed collision positions, triangles and partitions.");
+    // Initial scope also keeps indexed render geometry exact: change only
+    // existing appearance, not the visible world layout or picking.
+    Need(a.positions==b.positions&&a.triangles==b.triangles&&SameBackground(a,b)&&
+         a.no_scene_shadow==b.no_scene_shadow&&old.static_triangle_starts==next.static_triangle_starts&&old.static_box_fits==next.static_box_fits,
+         "Visual-only environment revision requires the same indexed render geometry, partitions and picking ranges.");
+    const auto actor=[](const NativeActorBinding& x,const NativeActorBinding& y){
+        return bool(x.character)==bool(y.character)&&x.character_runtime_sha256==y.character_runtime_sha256&&
+            x.character_material_sha256==y.character_material_sha256&&x.character_identity_sha256==y.character_identity_sha256&&
+            x.character_motion_sha256==y.character_motion_sha256&&x.character_binds_player==y.character_binds_player&&
+            x.character_position==y.character_position&&x.character_route_goal==y.character_route_goal;
+    };
+    Need(actor(old,next)&&old.additional_actors.size()==next.additional_actors.size(),"Environment revision changed an actor binding.");
+    for(std::size_t i=0;i<old.additional_actors.size();++i){
+        const auto& x=old.additional_actors[i];const auto& y=next.additional_actors[i];
+        Need(x.id==y.id&&x.yaw_degrees==y.yaw_degrees&&x.support_sole_material==y.support_sole_material&&actor(x.binding,y.binding),
+             "Environment revision changed a routed or placed actor binding.");
+    }
+}
+void ExactEnvironmentClosure(std::map<std::string,Stamp> prior,const Closure& candidate,
+    const std::string& project_name,const StaticReviewedAsset& old,const StaticReviewedAsset& newer)
+{
+    auto next=candidate.files;Need(prior.erase(project_name)==1,"Original Project dependency not captured.");
+    const auto om=Text(old.revision.manifest),op=Text(old.payload),nm=Text(newer.revision.manifest),np=Text(newer.payload);
+    Need(prior.contains(om)&&prior.contains(op)&&next.contains(nm)&&next.contains(np)&&
+        prior.at(om).sha==old.revision.manifest_sha256&&prior.at(op).sha==old.revision.runtime_sha256&&
+        next.at(nm).sha==newer.revision.manifest_sha256&&next.at(np).sha==newer.revision.runtime_sha256,
+        "Exact reviewed source and candidate manifest/payload must be actually consumed.");
+    for(const auto& [k,v]:prior)if(auto it=next.find(k);it!=next.end())
+        Need(it->second==v,"Shared consumed dependency changed during environment review.");
+    // Existing shared uses (e.g. same GLB also used as a prop) are retained
+    // automatically; only these explicit old/new paths may enter/leave.
+    for(const auto& k:{om,op,nm,np}){prior.erase(k);next.erase(k);}
+    Need(prior==next,"Unexpected consumed dependency change in environment revision.");
+}
 void RequireUncatalogued(const NativeProject& p,const J& doc){
     Need(p.character&&!p.empty_scene&&p.character_identity_sha256.empty()&&
          !doc.at("character").contains("identity_profile"),"An active signed identity requires a separately reviewed identity rebind.");
@@ -742,6 +814,99 @@ std::optional<NativeEditSession> NativeEditSession::PublishReviewedDependencyDes
             try{prior.Check();candidate.Check();return true;}
             catch(const std::exception& e){diagnostic=e.what();return false;}
         },&prepared);
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
+void NativeEditSession::RequireEnvironmentRevisionReady() const
+{
+    Need(source_&&!project_.empty_scene&&!IsDirty()&&project_.active_fidelity==saved_fidelity_&&
+         !actor_outline_preview_&&presentation_mood_preview_.empty()&&!actor_light_preview_&&!scene_light_preview_&&
+         !actor_key_space_preview_&&!face_key_preview_&&!scene_shadow_preview_&&!scene_wind_preview_&&
+         undo_.empty()&&redo_.empty(),
+         "Environment revision requires a freshly reopened saved Project, no unsaved Recipe, preview or editing history.");
+    Need(opened_revision_seal_.has_value(),"Reopen a saved local Project with a complete dependency seal.");
+    const auto doc=J::parse(source_->project_bytes);
+    for(auto it=doc.begin();it!=doc.end();++it)
+        Need(!it.key().starts_with("editor_"),"Environment revision does not admit unconsumed editor-only catalogs.");
+    Need(doc.at("version")==1,"Environment revision requires an ordinary Project v1.");
+    VerifySavedStaticReviewSeal();
+}
+std::optional<NativeEditSession::EnvironmentRevision> NativeEditSession::CurrentEnvironmentRevision(std::string& error)const
+{
+    try{
+        RequireEnvironmentRevisionReady();
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        auto old=ReadStaticAsset(root,fs::u8path(J::parse(source_->project_bytes).at("asset_manifest").get<std::string>()));
+        Need(old.revision.runtime_sha256==project_.scene_runtime_sha256&&
+            opened_revision_seal_->at(Text(old.revision.manifest)).first==old.revision.manifest_sha256&&
+            opened_revision_seal_->at(Text(old.payload)).first==old.revision.runtime_sha256,
+            "Current environment differs from the opened dependency seal.");
+        error.clear();return AsEnvironment(old);
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<NativeEditSession::EnvironmentRevision> NativeEditSession::ReviewEnvironmentRevision(
+    const fs::path& manifest,std::string& error)const
+{
+    try{
+        auto current=CurrentEnvironmentRevision(error);if(!current)return std::nullopt;
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto old=ReadStaticAsset(root,current->manifest),newer=ReadStaticAsset(root,manifest);
+        Need(AsEnvironment(old)==*current,"Current environment changed during review.");
+        EnvironmentRevisionPair(old,newer);
+        const auto reviewed=AsEnvironment(newer);
+        const auto proposed=EnvironmentDescriptor(*source_,reviewed);
+        const auto text=source_->project_path.u8string();
+        Closure candidate(root,true);
+        NativeProjectSource next_source;
+        auto next=ValidateNativeProjectDescriptor(reinterpret_cast<const char*>(text.c_str()),proposed,error,next_source,&candidate);
+        if(!next)return std::nullopt;
+        Need(next_source.recipe_bytes==source_->recipe_bytes&&next->scene_runtime_sha256==reviewed.runtime_sha256,
+            "Actual decoder did not retain the exact Recipe and reviewed environment.");
+        VisualEnvironmentOnly(project_,*next);
+        std::map<std::string,Stamp> prior;
+        for(const auto& [k,v]:*opened_revision_seal_)prior.emplace(k,Stamp{v.first,v.second});
+        ExactEnvironmentClosure(std::move(prior),candidate,Text(source_->project_path.lexically_relative(root)),old,newer);
+        candidate.Check();VerifySavedStaticReviewSeal();
+        error.clear();return reviewed;
+    }catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+std::optional<NativeEditSession> NativeEditSession::ReplaceReviewedEnvironment(
+    const EnvironmentRevision& expected,const EnvironmentRevision& reviewed,std::string& error,
+    const DescriptorPreflight& prepare)const
+{
+    try{
+        auto current=CurrentEnvironmentRevision(error);if(!current)return std::nullopt;
+        Need(*current==expected,"Current environment revision is stale; reopen and review.");
+        const auto root=fs::canonical(source_->project_path.parent_path());
+        const auto old=ReadStaticAsset(root,expected.manifest),newer=ReadStaticAsset(root,reviewed.manifest);
+        Need(AsEnvironment(old)==expected&&AsEnvironment(newer)==reviewed,"Reviewed environment manifest/runtime is stale.");
+        EnvironmentRevisionPair(old,newer);
+        Closure prior(root,true),candidate(root,true);
+        const auto text=source_->project_path.u8string();
+        const auto project_name=Text(source_->project_path.lexically_relative(root));
+        auto existing=LoadNativeProjectWithFileAccess(reinterpret_cast<const char*>(text.c_str()),error,prior);
+        if(!existing)return std::nullopt;
+        OpenedRevisionSeal observed,prepared;
+        for(const auto& [k,v]:prior.files)observed.emplace(k,std::pair{v.sha,v.bytes});
+        Need(observed==*opened_revision_seal_&&existing->scene_runtime_sha256==expected.runtime_sha256,
+            "Actual opened dependency closure changed before environment apply.");
+        VisualEnvironmentOnly(project_,*existing);
+        const auto proposed=EnvironmentDescriptor(*source_,reviewed);
+        auto next=PublishVerifiedDescriptor(proposed,error,[&](const NativeProject& decoded,std::string& diagnostic){
+            try{
+                VisualEnvironmentOnly(*existing,decoded);
+                ExactEnvironmentClosure(prior.files,candidate,project_name,old,newer);
+                if(prepare&&!prepare(decoded,diagnostic))return false;
+                for(const auto& [k,v]:candidate.files)prepared.emplace(k,std::pair{v.sha,v.bytes});
+                prepared.emplace(project_name,std::pair{Hash(proposed),static_cast<std::uintmax_t>(proposed.size())});
+                return true;
+            }catch(const std::exception& e){diagnostic=e.what();return false;}
+        },&candidate,[&](std::string& diagnostic){
+            try{prior.Check();candidate.Check();return true;}
+            catch(const std::exception& e){diagnostic=e.what();return false;}
+        },&prepared,&reviewed);
+        if(next)next->selected_=selected_;
+        return next;
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }
 
