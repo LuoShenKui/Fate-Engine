@@ -818,9 +818,34 @@ void TestPairedMoodUi(const char* project_path,const char* inventory_pin)
          cold->SavedFidelity()->scene_moods.size()==4&&cold->PresentationMoodPreview().empty()&&
          cold->Project().static_instances==old_rows&&cold->Project().geometry.positions==old_positions,
          "Actual independent cold paired descriptor/default, old bindings exact.");
-    Need(ui.Hit(ImGui::FindWindowByName("Inspector"),"Apply Transform")&&ui.Draw()&&edit->IsDirty()&&
-         edit->Project().static_instances[0].uniform_scale==.85F&&ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&
-         !edit->IsDirty()&&edit->Project().static_instances==old_rows,"Actual unrelated Inspector draft retained through install.");
+    // The ordinary mood selector was explicitly opened in Presentation.
+    // Both side panels occupy the same dock tab bar: return through the
+    // real View menu BEFORE locating an Inspector widget. A hidden tab
+    // submits no visible Apply button, even if its window remains Active.
+    auto* inspector=ImGui::FindWindowByName("Inspector");
+    const auto* presentation=ImGui::FindWindowByName("Presentation");
+    Need(inspector&&presentation&&inspector->DockNode&&inspector->DockNode==presentation->DockNode&&
+         presentation->DockNode->SelectedTabId==presentation->TabId,
+         "Actual Presentation is the visible shared side-dock tab after mood gestures.");
+    std::cout<<"Actual paired mood side dock before Inspector, selected="<<presentation->DockNode->SelectedTabId
+             <<" Inspector="<<inspector->TabId<<" Presentation="<<presentation->TabId<<'\n';
+    const auto installed_descriptor=ReadNativeSourceFile(p);
+    Need(ui.Menu("View","Inspector")&&ui.Draw()&&ui.Draw(true)&&committed(),
+         "Actual View Inspector menu returns to the retained ordinary selection.");
+    inspector=ImGui::FindWindowByName("Inspector");
+    Need(inspector&&inspector->Active&&!inspector->SkipItems&&inspector->DockNode&&
+         inspector->DockNode->SelectedTabId==inspector->TabId,
+         "Actual Inspector tab selected and submitting visible controls.");
+    std::cout<<"Actual paired mood side dock after Inspector, selected="<<inspector->DockNode->SelectedTabId
+             <<" Inspector="<<inspector->TabId<<" scroll="<<inspector->Scroll.y<<'/'<<inspector->ScrollMax.y<<'\n';
+    Need(ui.Hit(inspector,"Apply Transform")&&ui.Draw(),
+         "Actual retained Inspector Apply Transform is visible and enabled.");
+    Need(edit->IsDirty()&&edit->Project().static_instances[0].uniform_scale==.85F&&
+         ReadNativeSourceFile(p)==installed_descriptor&&ReadNativeSourceFile(recipe)==recipe_before,
+         "Actual retained unapplied Inspector scale draft changes only the ordinary in-memory Recipe.");
+    Need(ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&committed()&&
+         ReadNativeSourceFile(p)==installed_descriptor&&ReadNativeSourceFile(recipe)==recipe_before,
+         "Actual unrelated Inspector draft retained through install and one ordinary Undo restores exact saved scene.");
     std::cout<<"Actual reviewed paired Mood Fidelity SDL/Vulkan,4 actor/scene pairs, exact Base and candidate pixels, source retained.\n";
 }
 
