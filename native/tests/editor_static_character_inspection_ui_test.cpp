@@ -65,8 +65,10 @@ Pixels Read(bgfx::TextureHandle source,unsigned w,unsigned h)
     const std::array requests{ReadSource{source,w,h}};
     auto images=ReadTogether(requests);return std::move(images.front());
 }
-bool Test(const char* ordinary,const char* source,const char* sha,bool enabled)
+bool Test(const char* ordinary,const char* source,const char* sha,std::string_view mode,std::span<char*> expected)
 {
+    const bool manifest=mode.starts_with("manifest");
+    const bool enabled=mode!="off";
     std::string error;auto edit=NativeEditSession::Open(ordinary,error);Need(bool(edit),error);
     Need(edit->HasSource()&&!edit->IsDirty()&&!edit->Project().character&&edit->Project().additional_actors.empty(),
          "Actual saved character-free ordinary fixture.");
@@ -75,7 +77,8 @@ bool Test(const char* ordinary,const char* source,const char* sha,bool enabled)
     Need(edit->SetSceneWind(std::array<float,3>{1,0,0})&&edit->Undo(&error)&&!edit->IsDirty(),"Real ordinary redo history.");
     const auto project=edit->ProjectFile(),recipe_path=project.parent_path()/"navigation.recipe.json";
     const auto original=ReadNativeSourceFile(project),recipe=ReadNativeSourceFile(recipe_path);
-    const auto source_bytes=fate::static_character_inspection::Read(std::filesystem::u8path(source));
+    const auto source_bytes=manifest?ReadNativeSourceFile(std::filesystem::u8path(source)):
+        fate::static_character_inspection::Read(std::filesystem::u8path(source));
     const auto selected=edit->SelectedStep();const auto revision=edit->GeometryRevision();
     const auto scene_sha=edit->Project().scene_runtime_sha256,recipe_sha=edit->Project().recipe_sha256;
     ImGui::CreateContext();struct Cleanup{~Cleanup(){ImGui::DestroyContext();}} cleanup;
@@ -185,6 +188,104 @@ bool Test(const char* ordinary,const char* source,const char* sha,bool enabled)
         Need(menu()&&logged.find("Inspect Local Static Character...")==std::string::npos&&
              !workspace.StaticCharacterInspection()&&unchanged(),"Default-off static inspection menu absence.");
         bgfx::resetView(panel_view);return true;
+    }
+    if(manifest){
+        // The default exact portable writer fixture uses overlapping abstract
+        // planar rows and an opaque source token, not actual Blender art.
+        // Verify actual operator/typed closure/sole native texture and
+        // exact ordinary restore. Existing manual 1x/2x test independently
+        // proves visible geometry, eye pigments and native pixel resolve.
+        Need(expected.size()==6,"Independent fixture GLB/path/frame/role expectations.");
+        const auto inactive=[&]{return !workspace.StaticCharacterInspection()||!workspace.StaticCharacterInspection()->Busy();};
+        const auto metadata=[&](){return hit(modal(),"Read pinned revision metadata")&&draw(true);};
+        const auto verify=[&](bool disabled=false){return hit(modal(),"Verify and inspect artist revision",false,disabled);};
+        const auto confirm_revision=[&](){return hit(modal(),"Confirm displayed local paths and exact revision closure");};
+        const auto metadata_says=[&](std::string_view text){
+            for(unsigned n=0;n<60;++n){
+                if(!draw(true))return false;
+                if(logged.find(text)!=std::string::npos)return true;
+                ImGuiWindow* child=nullptr;
+                for(auto* w:ImGui::GetCurrentContext()->Windows)if(w->Active&&
+                    std::string_view(w->Name).find("Artist revision locked metadata")!=std::string_view::npos){child=w;break;}
+                if(!child)return false;
+                if(n!=0&&child->Scroll.y>=child->ScrollMax.y-1.F)return false;
+                const auto r=child->InnerRect;
+                if(!mouse(SDL_EVENT_MOUSE_MOTION,{r.Max.x-12.F,r.Min.y+20.F}))return false;
+                SDL_Event e{};e.type=SDL_EVENT_MOUSE_WHEEL;e.wheel.windowID=1;e.wheel.y=n==0?40.F:-.5F;
+                if(!QueueEditorInput(e,1)||!draw()||!draw())return false;
+            }
+            return false;
+        };
+        Need(open()&&hit(modal(),"Artist revision manifest")&&draw(),"Actual explicit manifest source mode.");
+        Need(field("Absolute artist-revision.json",source)&&field("Expected revision SHA-256",std::string(64,'0').c_str())&&metadata()&&
+             logged.find("marker digest mismatch")!=std::string::npos&&inactive()&&unchanged(),"Actual wrong marker SHA refusal before metadata.");
+        Need(field("Expected revision SHA-256",sha)&&metadata(),"Actual separately pinned metadata read.");
+        Need(logged.find("Pinned metadata only")!=std::string::npos&&logged.find("Absolute local GLB")==std::string::npos,
+             "Actual metadata-only source mode, no manual fallback.");
+        Need(metadata_says(expected[1]),"Actual displayed saved Blender source path.");
+        Need(metadata_says(expected[2]),"Actual displayed explicit request path.");
+        Need(metadata_says(expected[3])&&metadata_says(expected[4]),"Actual displayed locked metric frame.");
+        Need(metadata_says(expected[5])&&inactive()&&unchanged(),"Actual displayed locked role and unchanged ordinary workspace.");
+        Need(verify(true)&&inactive()&&unchanged(),"Actual external path consent absent, verify button disabled.");
+        Need(confirm_revision()&&field("Expected revision SHA-256",std::string(64,'0').c_str())&&verify(true)&&
+             inactive()&&unchanged(),"Actual pin edit clears prior metadata and external read consent.");
+        Need(field("Expected revision SHA-256",sha)&&metadata()&&confirm_revision(),"Actual fresh metadata and renewed external path consent.");
+        Need(verify(),"Actual explicitly confirmed native closure action.");
+        if(mode=="manifest-stale"){
+            Need(draw(true)&&logged.find("Stale saved Blender source digest")!=std::string::npos&&inactive()&&unchanged(),
+                 "Actual stale source closure refused after metadata only; never enters renderer.");
+            Need(hit(modal(),"Cancel")&&draw()&&draw()&&unchanged(),"Actual stale manifest cancel retains ordinary workspace.");
+        }else{
+            Need(workspace.StaticCharacterInspection()&&workspace.StaticCharacterInspection()->State()==EditorStaticCharacterInspection::Phase::PendingEnter,
+                 "Actual typed manifest closure accepted pending exclusive entry.");
+            if(mode=="manifest-late-stale"){
+                // Python owns the fresh disposable fixture and changes only
+                // its source token after this real pending-entry boundary.
+                // The native test performs no file writes.
+                std::cout<<"ARTIST_REVISION_PENDING_ENTER\n"<<std::flush;
+                std::string ack;Need(bool(std::getline(std::cin,ack))&&ack=="source-changed","Actual late-stale fixture signal.");
+                Need(draw()&&draw()&&draw()&&inactive()&&!workspace.StaticInspectionPresented()&&unchanged()&&
+                     workspace.StaticInspectionDiagnostic().find("Stale saved Blender source digest")!=std::string::npos,
+                     "Actual next-Draw complete closure recheck refuses stale source before renderer retirement.");
+            }else{
+                Need(draw()&&draw()&&draw(true)&&workspace.StaticInspectionPresented()&&
+                     workspace.StaticCharacterInspection()->State()==EditorStaticCharacterInspection::Phase::Active,
+                     "Actual exclusive native viewport from manifest.");
+                const auto* owner=workspace.StaticCharacterInspection()->Revision();
+                Need(owner&&owner->RequiresExternalReview()&&owner->Metadata().MarkerSha256()==sha&&
+                     owner->Asset().SourceSha256()==expected[0]&&
+                     workspace.StaticCharacterInspection()->Asset()==&owner->Asset()&&
+                     logged.find("Artist revision closure verified at entry")!=std::string::npos&&logged.find(sha)!=std::string::npos,
+                     "Actual retained typed revision and visible exact provenance, no manual GLB substitute.");
+                const auto frame=*workspace.StaticInspectionPresented();
+                Need(frame.raster_scale==1&&frame.width&&frame.height&&scene_images==1&&
+                     scene_id==EditorImguiRenderer::TextureId(frame.color,true),"Actual sole native manifest texture displayed.");
+                const auto snapshot=Read(frame.color,frame.width,frame.height);
+                if(mode=="manifest-real"){
+                    unsigned foreground=0;
+                    for(std::size_t i=0;i<snapshot.size();i+=4)
+                        foreground+=!std::equal(snapshot.begin()+i,snapshot.begin()+i+4,snapshot.begin());
+                    Need(foreground>100,"Actual saved Blender abstract revision visible native surface.");
+                }
+                Need(draw()&&workspace.StaticInspectionPresented()&&
+                     Read(workspace.StaticInspectionPresented()->color,frame.width,frame.height)==snapshot,
+                     "Actual immutable revision repeat native texture.");
+                Need(key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&
+                     key(SDL_SCANCODE_F8,SDLK_F8,SDL_KMOD_NONE)&&unchanged(),"Manifest inspection blocks ordinary redo/save/reload.");
+                Need(hit(top(),"Return to ordinary Project")&&draw()&&draw()&&draw()&&inactive()&&unchanged(),
+                     "Actual revision return, ordinary scene restored.");
+            }
+        }
+        Need(scene_images==1&&scene_id==EditorImguiRenderer::TextureId(ordinary_target.Color(),true)&&
+             ordinary_target.Width()==ow&&ordinary_target.Height()==oh&&Read(ordinary_target.Color(),ow,oh)==before&&
+             workspace.CanPlay()==playable&&workspace.ObservationCamera().eye==camera.eye&&workspace.ObservationCamera().target==camera.target&&
+             ReadNativeSourceFile(std::filesystem::u8path(source))==source_bytes,
+             "Actual manifest path leaves original marker, ordinary viewport pixels, camera and Play state exact.");
+        Need(edit->Redo(&error)&&edit->IsDirty()&&edit->Undo(&error)&&!edit->IsDirty(),"Original ordinary undo/redo history survived revision inspection.");
+        bgfx::resetView(panel_view);
+        std::cout<<"ACTUAL_STATIC_ARTIST_REVISION_UI "<<mode
+            <<(mode=="manifest-real"?" real saved/cold Blender abstract revision":" portable abstract source token")
+            <<"; no Blender execution in Editor, rig/sign/art.\n";return true;
     }
     const auto fill=[&](const char* digest,const char* right){
         return field("Absolute local GLB",source)&&field("Expected GLB SHA-256",digest)&&
@@ -299,12 +400,13 @@ bool Test(const char* ordinary,const char* source,const char* sha,bool enabled)
 }
 int main(int argc,char** argv)
 {
-    if(argc!=5)return 1;
-    const bool enabled=std::string_view(argv[4])=="on";
-    if(!enabled&&std::string_view(argv[4])!="off")return 1;
+    if(argc!=5&&argc!=11)return 1;
+    const std::string_view mode=argv[4];
+    const bool manifest=mode=="manifest"||mode=="manifest-stale"||mode=="manifest-late-stale"||mode=="manifest-real";
+    if((manifest&&argc!=11)||(!manifest&&(argc!=5||(mode!="on"&&mode!="off"))))return 1;
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
     if(!bgfx::init(init))return 2;bool ok=false;
-    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],enabled);}
+    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],mode,manifest?std::span<char*>(argv+5,6):std::span<char*>{});}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(panel_view);bgfx::shutdown();return ok?0:3;
 }

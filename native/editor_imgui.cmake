@@ -119,7 +119,7 @@ endif()
 option(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION "Build optional unsigned static character inspection panel" OFF)
 if(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION)
     # Standalone strict private artist revision metadata/closure decoder.
-    # Not called by the UI until an explicit separate handoff form is reviewed.
+    # Reused by the explicit two-stage local artist revision handoff form.
     add_library(fate_native_static_character_revision_manifest STATIC src/native_static_character_revision_manifest.cpp)
     target_include_directories(fate_native_static_character_revision_manifest PUBLIC src)
     target_include_directories(fate_native_static_character_revision_manifest SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
@@ -133,6 +133,7 @@ if(FATE_NATIVE_BUILD_EDITOR_STATIC_CHARACTER_INSPECTION)
         set_tests_properties(fate_native_static_character_revision_manifest PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
     endif()
     target_sources(fate_native_editor_workspace PRIVATE src/editor_static_character_inspection.cpp)
+    target_link_libraries(fate_native_editor_workspace PRIVATE fate_native_static_character_revision_manifest)
     target_compile_definitions(fate_native_editor_workspace PRIVATE FATE_NATIVE_EDITOR_STATIC_CHARACTER_INSPECTION=1)
     add_executable(fate_native_editor_static_character_inspection_test tests/editor_static_character_inspection_test.cpp)
     target_link_libraries(fate_native_editor_static_character_inspection_test PRIVATE fate_native_editor_workspace)
@@ -151,6 +152,21 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN AND Python3_Interpreter_FOUND)
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"
                 "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_editor_static_character_inspection_ui_test> on)
         set_tests_properties(fate_native_vulkan_editor_static_character_inspection_ui PROPERTIES TIMEOUT 180 LABELS graphics RUN_SERIAL TRUE)
+        add_test(NAME fate_native_vulkan_editor_static_artist_revision_ui
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_editor_static_character_inspection_ui_test> manifest)
+        set_tests_properties(fate_native_vulkan_editor_static_artist_revision_ui PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
+        set(FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_MARKER "" CACHE FILEPATH "Optional actual private saved/cold abstract artist revision marker")
+        set(FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_SHA256 "" CACHE STRING "Independent actual private artist revision marker content SHA256")
+        if(FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_MARKER AND FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_SHA256)
+            add_test(NAME fate_native_vulkan_editor_static_real_artist_revision_ui
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_editor_static_character_inspection_ui_test>
+                    manifest-real "${FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_MARKER}" "${FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_SHA256}")
+            set_tests_properties(fate_native_vulkan_editor_static_real_artist_revision_ui PROPERTIES TIMEOUT 180 LABELS graphics RUN_SERIAL TRUE)
+        elseif(FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_MARKER OR FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_SHA256)
+            message(FATAL_ERROR "Actual static artist revision UI fixture requires both exact marker and independent SHA256")
+        endif()
     else()
         add_test(NAME fate_native_vulkan_editor_static_character_inspection_default_off
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"

@@ -17,6 +17,7 @@
 
 class EditorGenericCreatorInspection;
 class EditorStaticCharacterInspection;
+class NativeStaticCharacterRevisionMetadata;
 class EditorLocalDraftPreview;
 class EditorLocalDraftWindow;
 
@@ -62,6 +63,7 @@ public:
     bool PlayRequested() const { return !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
     const EditorGenericCreatorInspection* GenericCreatorInspection()const noexcept{return generic_creator_.get();}
     const EditorStaticCharacterInspection* StaticCharacterInspection()const noexcept{return static_inspection_.get();}
+    const std::string& StaticInspectionDiagnostic()const noexcept{return static_inspection_error_;}
     // Borrowed read-only current Draw witness, invalidated on every mode
     // transition or failed submission. No actor, Project or Play authority.
     struct StaticInspectionPresentation {
@@ -403,6 +405,10 @@ private:
     // Optional implementation only; unconditional member layout.
     std::shared_ptr<EditorStaticCharacterInspection> static_inspection_;
     bool static_inspection_busy_{},static_inspection_modal_{},static_inspection_metric_confirmed_{},static_inspection_retry_{};
+    bool static_inspection_revision_mode_{},static_inspection_revision_confirmed_{};
+    std::array<char,4097> static_inspection_marker_{};
+    std::array<char,65> static_inspection_marker_sha_{};
+    std::shared_ptr<const NativeStaticCharacterRevisionMetadata> static_inspection_metadata_;
     std::array<char,4097> static_inspection_path_{};
     std::array<char,65> static_inspection_sha_{};
     std::array<std::array<char,257>,3> static_inspection_roles_{};

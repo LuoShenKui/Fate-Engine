@@ -37,6 +37,148 @@ def main(repo,exe,mode=None):
         assert inventory(base)==before and link.is_symlink() and link.resolve()==source
         print(result.stdout,end="")
 
+
+def run_manifest(repo,exe,actual_marker=None,actual_sha=None):
+    """Explicit real SDL operator; only mutate a freshly generated source token."""
+    import json
+    import os
+    import selectors
+    import stat
+    import time
+    sys.path.insert(0,str(repo/"native/authoring/character/static-inspection-export"))
+    from test_static_inspection_artist_revision import setup
+    from static_inspection_artist_revision import publish_revision,MARKER
+
+    # Keep the private fixture on abnormal parent/child completion. No
+    # recursive cleanup while a child may still read its saved source.
+    base=Path(tempfile.mkdtemp(prefix="fate-static-artist-revision-ui-")).resolve()
+    ordinary=base/"ordinary"
+    files=("native/fixtures/navigation.project.json","native/fixtures/navigation.recipe.json",
+           "native/fixtures/navigation.brick.lock.json","native/fixtures/navigation.asset.json",
+           "native/fixtures/navigation_ring.glb","systems/brick/packages/door/manifest.json",
+           "style/profiles/anime/programmable-cel-v1.json")
+    for name in files:
+        dst=ordinary/name;dst.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(repo/name,dst)
+    ordinary_before=inventory(ordinary)
+    def stamp(path,cap):
+        assert path.is_absolute() and path.resolve()==path
+        st=path.lstat()
+        assert stat.S_ISREG(st.st_mode) and st.st_nlink==1 and 0<st.st_size<=cap
+        digest=hashlib.sha256();total=0
+        with path.open("rb") as stream:
+            while block:=stream.read(65536):
+                total+=len(block);assert total<=st.st_size;digest.update(block)
+        assert total==st.st_size and path.stat().st_size==st.st_size
+        return digest.hexdigest(),st.st_mtime_ns
+    def command(marker,pin,mode):
+        assert marker.name==MARKER and stamp(marker,65536)[0]==pin
+        j=json.loads(marker.read_bytes());f=j["frame"];role=j["roles"][0]
+        args=[str(exe),str(ordinary/files[0]),str(marker),pin,mode,j["files"]["inspection.glb"]["sha256"],
+              j["source"]["path"],j["request"]["path"],
+              "Metric pivot (native Y-up meters): "+", ".join(f"{x:.4f}" for x in f["pivot"]),
+              f"Metric radius: {f['radius']:.4f} m | Front {f['front']}",
+              f"{role['role']} | object {role['object']} | material {role['material']}"]
+        return args,j
+    def change_disposable_source(source,pin):
+        # Caller allocated source via the exact pure abstract fixture below,
+        # never an external path from a marker. Verify identity and exact
+        # bytes before the intentional same-size stale mutation.
+        assert source==source.resolve() and source.is_relative_to(base) and source.name=="abstract.blend"
+        old=source.read_bytes()
+        assert old==b"abstract saved source fixture" and sha(old)==pin
+        own=source.lstat()
+        assert stat.S_ISREG(own.st_mode) and own.st_nlink==1
+        fd=os.open(source,os.O_RDWR|os.O_NOFOLLOW|os.O_CLOEXEC)
+        try:
+            opened=os.fstat(fd)
+            assert (opened.st_dev,opened.st_ino,opened.st_nlink)==(own.st_dev,own.st_ino,1)
+            assert os.pread(fd,len(old),0)==old and opened.st_size==len(old)
+            changed=b"X"+old[1:]
+            assert os.pwrite(fd,changed,0)==len(changed)
+            os.fsync(fd)
+            assert os.pread(fd,len(changed),0)==changed
+        finally:os.close(fd)
+        assert source.read_bytes()==changed
+    def ordinary_exact():
+        assert inventory(ordinary)==ordinary_before
+    if actual_marker is not None:
+        # This optional actual prior Blender output is read-only, never
+        # cloned, edited, repinned, regenerated or removed by this test.
+        args,j=command(actual_marker,actual_sha,"manifest-real")
+        caps={"selection.json":8*1024*1024,"measured.json":256*1024*1024,
+              "inspection.glb":128*1024*1024,"receipt.json":65536}
+        assert set(j["files"])==set(caps)
+        inputs=[(actual_marker,65536,actual_sha),(Path(j["source"]["path"]),256*1024*1024,j["source"]["sha256"]),
+                (Path(j["request"]["path"]),8*1024*1024,j["request"]["sha256"]),
+                *((actual_marker.parent/name,caps[name],j["files"][name]["sha256"]) for name in caps)]
+        stamps={str(p):stamp(p,cap) for p,cap,_ in inputs}
+        assert all(stamps[str(p)][0]==pin for p,_,pin in inputs)
+        result=subprocess.run(args,capture_output=True,text=True,timeout=120)
+        assert result.returncode==0,(result.stdout,result.stderr)
+        assert "ACTUAL_STATIC_ARTIST_REVISION_UI manifest-real" in result.stdout
+        assert {str(p):stamp(p,cap) for p,cap,_ in inputs}==stamps
+        ordinary_exact();print(result.stdout,end="")
+    else:
+        for mode in ("manifest","manifest-stale","manifest-late-stale"):
+            case=base/mode;case.mkdir()
+            source,request,pin,out,frame=setup(case)
+            marker_sha=publish_revision(source,request,pin,out,frame)
+            marker=out/MARKER;args,j=command(marker,marker_sha,mode)
+            if mode=="manifest-stale":change_disposable_source(source,j["source"]["sha256"])
+            before=inventory(case)
+            if mode!="manifest-late-stale":
+                result=subprocess.run(args,capture_output=True,text=True,timeout=120)
+                assert result.returncode==0,(result.stdout,result.stderr)
+                assert f"ACTUAL_STATIC_ARTIST_REVISION_UI {mode}" in result.stdout
+                assert inventory(case)==before;print(result.stdout,end="")
+            else:
+                proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+                try:
+                    # Actual C++ pending-entry state follows real button
+                    # click+full verification, before next renderer Draw.
+                    data=b"";deadline=time.monotonic()+45
+                    with selectors.DefaultSelector() as sel:
+                        sel.register(proc.stdout,selectors.EVENT_READ)
+                        while b"\n" not in data:
+                            remaining=deadline-time.monotonic()
+                            assert remaining>0 and sel.select(remaining),"Actual pending-entry signal timeout"
+                            block=os.read(proc.stdout.fileno(),4096)
+                            assert block,"Native exited before actual pending-entry signal"
+                            data+=block
+                            assert len(data)<=4096
+                    assert data==b"ARTIST_REVISION_PENDING_ENTER\n",data
+                    assert inventory(case)==before
+                    change_disposable_source(source,j["source"]["sha256"])
+                    changed=inventory(case)
+                    assert {k for k in before if before[k]!=changed[k]}=={str(source.relative_to(case))}
+                    stdout,stderr=proc.communicate(b"source-changed\n",timeout=120)
+                    assert proc.returncode==0,(stdout,stderr)
+                    assert b"ACTUAL_STATIC_ARTIST_REVISION_UI manifest-late-stale" in stdout
+                    assert inventory(case)==changed;print(stdout.decode(),end="")
+                except BaseException:
+                    if proc.poll() is not None:
+                        print(proc.stdout.read().decode(errors="replace"),file=sys.stderr)
+                        print(proc.stderr.read().decode(errors="replace"),file=sys.stderr)
+                    raise
+                finally:
+                    if proc.poll() is None:
+                        if proc.stdin and not proc.stdin.closed:proc.stdin.close()
+                        try:proc.wait(timeout=5)
+                        except subprocess.TimeoutExpired:pass
+                    assert proc.poll() is not None,"Retain unresolved live fixture; no forced kill"
+            ordinary_exact()
+    shutil.rmtree(base) # only after all actual child reaps and accepted gates
+
 if __name__=="__main__":
-    assert len(sys.argv) in (3,4)
-    main(*(Path(p).resolve() for p in sys.argv[1:3]),mode=sys.argv[3] if len(sys.argv)==4 else None)
+    assert len(sys.argv) in (3,4,6)
+    repo,exe=(Path(p).resolve() for p in sys.argv[1:3])
+    mode=sys.argv[3] if len(sys.argv)>3 else None
+    if mode=="manifest":
+        assert len(sys.argv)==4
+        run_manifest(repo,exe)
+    elif mode=="manifest-real":
+        assert len(sys.argv)==6
+        run_manifest(repo,exe,Path(sys.argv[4]),sys.argv[5])
+    else:
+        assert len(sys.argv) in (3,4)
+        main(repo,exe,mode=mode)

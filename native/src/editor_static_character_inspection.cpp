@@ -46,6 +46,24 @@ bool EditorStaticCharacterInspection::Request(const NativeEditSession& edit,bool
         error.clear();return true;
     }catch(const std::exception& e){Clear();error=e.what();return false;}
 }
+bool EditorStaticCharacterInspection::RequestRevision(const NativeEditSession& edit,bool busy,
+    const NativeStaticCharacterRevisionMetadata::Ptr& selected,std::string& error)
+{
+    if(Busy()){error="Return from the current static inspection before opening another.";return false;}
+    if(!Eligible(edit,busy,error))return false;
+    try{
+        auto verified=VerifyNativeStaticCharacterRevision(selected,error);
+        if(!verified)return false;
+        const auto frame=verified->Framing();
+        auto style=static_source::Fidelity(frame.front);
+        edit_=&edit;project_=edit.ProjectFile();revision_=edit.GeometryRevision();selected_=edit.SelectedStep();
+        recipe_sha_=edit.Project().recipe_sha256;scene_sha_=edit.Project().scene_runtime_sha256;
+        source_=verified->Metadata().Marker().parent_path()/"inspection.glb";
+        framing_=frame;style_=std::move(style);
+        revision_metadata_=selected;revision_owner_=std::move(verified);
+        phase_=Phase::PendingEnter;error.clear();return true;
+    }catch(const std::exception& e){Clear();error=e.what();return false;}
+}
 bool EditorStaticCharacterInspection::Enter(const NativeEditSession& edit,bool busy,
     std::unique_ptr<SceneRenderer>& ordinary,std::string& error)
 {
@@ -54,7 +72,14 @@ bool EditorStaticCharacterInspection::Enter(const NativeEditSession& edit,bool b
         if(!ordinary||!OrdinaryRenderer(*ordinary)||!SameSession(edit)||!Eligible(edit,busy,error)){
             Clear();error="Original clean workspace changed or is no longer ready; static inspection cancelled.";return false;
         }
-        if(static_source::Read(source_)!=source_bytes_){
+        if(revision_owner_){
+            // Re-derive the full typed closure from the same independently
+            // pinned marker immediately before retiring ordinary ownership.
+            // Never fall back to importing just its referenced GLB.
+            auto fresh=VerifyNativeStaticCharacterRevision(revision_metadata_,error);
+            if(!fresh){Clear();return false;}
+            revision_owner_=std::move(fresh);
+        }else if(static_source::Read(source_)!=source_bytes_){
             Clear();error="Static source bytes changed before renderer entry; select and verify again.";return false;
         }
         // Never weaken InitializeStaticCharacterInspection's global exclusive
@@ -62,7 +87,7 @@ bool EditorStaticCharacterInspection::Enter(const NativeEditSession& edit,bool b
         ordinary.reset();
         phase_=Phase::PendingRestore; // any subsequent failure requires restore
         renderer_=std::make_unique<SceneRenderer>();
-        if(!renderer_->InitializeStaticCharacterInspection(*asset_,error)){
+        if(!renderer_->InitializeStaticCharacterInspection(*Asset(),error)){
             DropStatic();return false;
         }
         renderer_->ApplyFidelity(*style_);
@@ -86,7 +111,7 @@ void EditorStaticCharacterInspection::DropStatic()noexcept
 }
 void EditorStaticCharacterInspection::Clear()noexcept
 {
-    DropStatic();style_.reset();asset_.reset();std::string{}.swap(source_bytes_);
+    DropStatic();style_.reset();asset_.reset();revision_owner_.reset();revision_metadata_.reset();std::string{}.swap(source_bytes_);
     edit_=nullptr;project_.clear();source_.clear();recipe_sha_.clear();scene_sha_.clear();
     selected_.reset();phase_=Phase::Idle;
 }
@@ -131,7 +156,7 @@ std::optional<EditorStaticCharacterInspection::Frame> EditorStaticCharacterInspe
     const CameraPlacement camera{{p[0]+framing_.radius*direction[0],p[1],
         p[2]+framing_.radius*framing_.front*direction[1]},p,true};
     renderer_->SetCamera(camera);
-    for(const auto& s:asset_->Surfaces())for(const auto& v:s.vertices){
+    for(const auto& s:Asset()->Surfaces())for(const auto& v:s.vertices){
         const auto q=renderer_->ProjectViewport(width,height,v.position);
         if(!q||!((*q)[0]>0.F&&(*q)[0]<1.F&&(*q)[1]>0.F&&(*q)[1]<1.F)){
             error="Actual static camera clips source vertices at this aspect; resize or select a wider metric frame.";return {};

@@ -6462,40 +6462,110 @@ bool EditorWorkspace::DrawStaticInspectionOpen(bool show_button,bool requested)
         for(auto& role:static_inspection_roles_)role.fill(0);
         static_inspection_pivot_={};static_inspection_radius_=.65F;static_inspection_front_=1;
         static_inspection_metric_confirmed_=false;static_inspection_error_.clear();
+        static_inspection_revision_mode_=false;static_inspection_revision_confirmed_=false;
+        static_inspection_marker_.fill(0);static_inspection_marker_sha_.fill(0);static_inspection_metadata_.reset();
         ImGui::OpenPopup("Local Static Character Inspection");static_inspection_modal_=true;
     }
     if(!ImGui::BeginPopupModal("Local Static Character Inspection",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
-        static_inspection_modal_=false;return false;
+        static_inspection_modal_=false;static_inspection_metadata_.reset();static_inspection_revision_confirmed_=false;return false;
     }
     static_inspection_modal_=true;
-    ImGui::TextWrapped("Read-only unsigned head surface. Provide an exact local embedded GLB content SHA-256, three distinct material names and explicit metric head framing. No rig, Project binding, signing, Play, physics or art approval.");
-    ImGui::SetNextItemWidth(620.F);bool changed=ImGui::InputText("Absolute local GLB",static_inspection_path_.data(),static_inspection_path_.size());
-    ImGui::SetNextItemWidth(620.F);changed|=ImGui::InputText("Expected GLB SHA-256",static_inspection_sha_.data(),static_inspection_sha_.size());
-    constexpr std::array labels{"Skin material","Left eye material","Right eye material"};
-    for(unsigned i=0;i<3;++i){ImGui::SetNextItemWidth(620.F);changed|=ImGui::InputText(labels[i],static_inspection_roles_[i].data(),static_inspection_roles_[i].size());}
-    changed|=ImGui::InputFloat3("Head pivot (world meters)",static_inspection_pivot_.data(),"%.4f");
-    changed|=ImGui::InputFloat("Head camera radius (meters)",&static_inspection_radius_,.05F,.1F,"%.4f");
-    changed|=ImGui::RadioButton("Front +Z",&static_inspection_front_,1);ImGui::SameLine();
-    changed|=ImGui::RadioButton("Front -Z",&static_inspection_front_,-1);
-    if(changed)static_inspection_metric_confirmed_=false;
-    ImGui::Checkbox("Confirm exact metric pivot, radius and front direction",&static_inspection_metric_confirmed_);
-    if(!blocked.empty())ImGui::TextWrapped("%s",blocked.c_str());
-    ImGui::BeginDisabled(!blocked.empty()||!static_inspection_metric_confirmed_||!static_inspection_path_[0]||
-        !static_inspection_sha_[0]||std::ranges::any_of(static_inspection_roles_,[](const auto& r){return !r[0];}));
-    if(ImGui::Button("Verify and inspect unsigned static source")){
-        try{
-            if(!static_inspection_)static_inspection_=std::make_shared<EditorStaticCharacterInspection>();
-            const std::array<std::string,3> names{static_inspection_roles_[0].data(),static_inspection_roles_[1].data(),static_inspection_roles_[2].data()};
-            if(static_inspection_->Request(edit_,false,std::filesystem::u8path(static_inspection_path_.data()),
-                static_inspection_sha_.data(),names,static_inspection_pivot_,static_inspection_radius_,
-                static_inspection_front_>0?"+z":"-z",static_inspection_error_)){
-                static_inspection_busy_=true;static_inspection_modal_=false;
-                static_inspection_scale_=1;static_inspection_azimuth_=0.F;ImGui::CloseCurrentPopup();
-            }
-        }catch(const std::exception& e){static_inspection_error_=e.what();}
+    const auto reset_revision=[&]{
+        static_inspection_metadata_.reset();static_inspection_revision_confirmed_=false;static_inspection_error_.clear();
+    };
+    if(ImGui::RadioButton("Manual GLB",!static_inspection_revision_mode_)&&static_inspection_revision_mode_){
+        static_inspection_revision_mode_=false;reset_revision();
+        static_inspection_path_.fill(0);static_inspection_sha_.fill(0);
+        for(auto& role:static_inspection_roles_)role.fill(0);
+        static_inspection_pivot_={};static_inspection_radius_=.65F;static_inspection_front_=1;static_inspection_metric_confirmed_=false;
     }
-    ImGui::EndDisabled();ImGui::SameLine();
-    if(ImGui::Button("Cancel")){static_inspection_modal_=false;ImGui::CloseCurrentPopup();}
+    ImGui::SameLine();
+    if(ImGui::RadioButton("Artist revision manifest",static_inspection_revision_mode_)&&!static_inspection_revision_mode_){
+        static_inspection_revision_mode_=true;reset_revision();
+        static_inspection_marker_.fill(0);static_inspection_marker_sha_.fill(0);
+    }
+    if(static_inspection_revision_mode_){
+        ImGui::TextWrapped("Private unsigned artist revision. Read the exact marker metadata first. External saved source and request are not read until you explicitly confirm the displayed paths.");
+        ImGui::SetNextItemWidth(620.F);
+        bool changed=ImGui::InputText("Absolute artist-revision.json",static_inspection_marker_.data(),static_inspection_marker_.size());
+        ImGui::SetNextItemWidth(620.F);
+        changed|=ImGui::InputText("Expected revision SHA-256",static_inspection_marker_sha_.data(),static_inspection_marker_sha_.size());
+        if(changed)reset_revision();
+        ImGui::BeginDisabled(!blocked.empty()||!static_inspection_marker_[0]||!static_inspection_marker_sha_[0]);
+        if(ImGui::Button("Read pinned revision metadata")){
+            reset_revision();
+            try{
+                static_inspection_metadata_=ReadNativeStaticCharacterRevisionMetadata(
+                    std::filesystem::u8path(static_inspection_marker_.data()),static_inspection_marker_sha_.data(),static_inspection_error_);
+            }catch(const std::exception& e){static_inspection_error_=e.what();}
+        }
+        ImGui::EndDisabled();
+        if(static_inspection_metadata_){
+            const auto& m=*static_inspection_metadata_;
+            const auto source=m.Source().path.generic_u8string(),request=m.Request().path.generic_u8string();
+            ImGui::TextUnformatted("Pinned metadata only (external files not yet read)");
+            if(ImGui::BeginChild("Artist revision locked metadata",{700.F,270.F},ImGuiChildFlags_Borders)){
+                ImGui::TextWrapped("Saved Blender source: %s",reinterpret_cast<const char*>(source.c_str()));
+                ImGui::TextWrapped("Source SHA-256: %s",m.Source().sha256.c_str());
+                ImGui::TextWrapped("Explicit request: %s",reinterpret_cast<const char*>(request.c_str()));
+                ImGui::TextWrapped("Request SHA-256: %s",m.Request().sha256.c_str());
+                ImGui::Text("Metric pivot (native Y-up meters): %.4f, %.4f, %.4f",m.Pivot()[0],m.Pivot()[1],m.Pivot()[2]);
+                ImGui::Text("Metric radius: %.4f m | Front %s",m.Radius(),m.Front().c_str());
+                for(const auto& role:m.Roles())ImGui::TextWrapped("%s | object %s | material %s",role.role.c_str(),role.object.c_str(),role.material.c_str());
+                for(const auto& member:m.Files()){
+                    ImGui::TextWrapped("%s (%zu bytes)",member.name.c_str(),static_cast<std::size_t>(member.bytes));
+                    ImGui::TextWrapped("SHA-256: %s",member.sha256.c_str());
+                }
+            }
+            ImGui::EndChild();
+            ImGui::TextWrapped("The roles, metric frame and dependency pins are locked to this marker. Verification hashes the displayed local inputs; it never opens Blender, executes scripts, signs or approves art.");
+            ImGui::Checkbox("Confirm displayed local paths and exact revision closure",&static_inspection_revision_confirmed_);
+        }
+        if(!blocked.empty())ImGui::TextWrapped("%s",blocked.c_str());
+        ImGui::BeginDisabled(!blocked.empty()||!static_inspection_metadata_||!static_inspection_revision_confirmed_);
+        if(ImGui::Button("Verify and inspect artist revision")){
+            try{
+                if(!static_inspection_)static_inspection_=std::make_shared<EditorStaticCharacterInspection>();
+                if(static_inspection_->RequestRevision(edit_,false,static_inspection_metadata_,static_inspection_error_)){
+                    static_inspection_busy_=true;static_inspection_modal_=false;
+                    static_inspection_scale_=1;static_inspection_azimuth_=0.F;
+                    static_inspection_metadata_.reset();static_inspection_revision_confirmed_=false;
+                    ImGui::CloseCurrentPopup();
+                }
+            }catch(const std::exception& e){static_inspection_error_=e.what();}
+        }
+        ImGui::EndDisabled();
+    }else{
+        ImGui::TextWrapped("Read-only unsigned head surface. Provide an exact local embedded GLB content SHA-256, three distinct material names and explicit metric head framing. No rig, Project binding, signing, Play, physics or art approval.");
+        ImGui::SetNextItemWidth(620.F);bool changed=ImGui::InputText("Absolute local GLB",static_inspection_path_.data(),static_inspection_path_.size());
+        ImGui::SetNextItemWidth(620.F);changed|=ImGui::InputText("Expected GLB SHA-256",static_inspection_sha_.data(),static_inspection_sha_.size());
+        constexpr std::array labels{"Skin material","Left eye material","Right eye material"};
+        for(unsigned i=0;i<3;++i){ImGui::SetNextItemWidth(620.F);changed|=ImGui::InputText(labels[i],static_inspection_roles_[i].data(),static_inspection_roles_[i].size());}
+        changed|=ImGui::InputFloat3("Head pivot (world meters)",static_inspection_pivot_.data(),"%.4f");
+        changed|=ImGui::InputFloat("Head camera radius (meters)",&static_inspection_radius_,.05F,.1F,"%.4f");
+        changed|=ImGui::RadioButton("Front +Z",&static_inspection_front_,1);ImGui::SameLine();
+        changed|=ImGui::RadioButton("Front -Z",&static_inspection_front_,-1);
+        if(changed)static_inspection_metric_confirmed_=false;
+        ImGui::Checkbox("Confirm exact metric pivot, radius and front direction",&static_inspection_metric_confirmed_);
+        if(!blocked.empty())ImGui::TextWrapped("%s",blocked.c_str());
+        ImGui::BeginDisabled(!blocked.empty()||!static_inspection_metric_confirmed_||!static_inspection_path_[0]||
+            !static_inspection_sha_[0]||std::ranges::any_of(static_inspection_roles_,[](const auto& r){return !r[0];}));
+        if(ImGui::Button("Verify and inspect unsigned static source")){
+            try{
+                if(!static_inspection_)static_inspection_=std::make_shared<EditorStaticCharacterInspection>();
+                const std::array<std::string,3> names{static_inspection_roles_[0].data(),static_inspection_roles_[1].data(),static_inspection_roles_[2].data()};
+                if(static_inspection_->Request(edit_,false,std::filesystem::u8path(static_inspection_path_.data()),
+                    static_inspection_sha_.data(),names,static_inspection_pivot_,static_inspection_radius_,
+                    static_inspection_front_>0?"+z":"-z",static_inspection_error_)){
+                    static_inspection_busy_=true;static_inspection_modal_=false;
+                    static_inspection_scale_=1;static_inspection_azimuth_=0.F;ImGui::CloseCurrentPopup();
+                }
+            }catch(const std::exception& e){static_inspection_error_=e.what();}
+        }
+        ImGui::EndDisabled();
+    }
+    ImGui::SameLine();
+    if(ImGui::Button("Cancel")){static_inspection_modal_=false;reset_revision();ImGui::CloseCurrentPopup();}
     if(!static_inspection_error_.empty())ImGui::TextWrapped("Static inspection refused: %s",static_inspection_error_.c_str());
     ImGui::EndPopup();return true; // no ordinary actions behind the modal
 }
@@ -6600,6 +6670,14 @@ void EditorWorkspace::DrawStaticInspectionMode()
                 ImGui::EndChild();ImGui::SameLine();
                 if(ImGui::BeginChild("Static character source information",{0,0},ImGuiChildFlags_Borders)){
                     const auto& asset=*inspection.Asset();const auto& f=*inspection.Framing();
+                    if(const auto* revision=inspection.Revision()){
+                        const auto& m=revision->Metadata();
+                        ImGui::TextWrapped("Artist revision closure verified at entry; retained unsigned snapshot, not live disk.");
+                        ImGui::TextWrapped("Revision marker SHA-256: %s",m.MarkerSha256().c_str());
+                        ImGui::TextWrapped("Saved Blender source SHA-256: %s",m.Source().sha256.c_str());
+                        ImGui::TextWrapped("Explicit request SHA-256: %s",m.Request().sha256.c_str());
+                        ImGui::TextDisabled("No Blender execution, signing, Project binding or art approval.");
+                    }else ImGui::TextDisabled("Manual GLB inspection (no artist revision provenance).");
                     ImGui::TextWrapped("Source content SHA-256: %s",asset.SourceSha256().c_str());
                     ImGui::Text("Metric pivot: %.4f, %.4f, %.4f m",f.pivot[0],f.pivot[1],f.pivot[2]);
                     ImGui::Text("Radius: %.4f m | Front %s",f.radius,f.front>0?"+Z":"-Z");

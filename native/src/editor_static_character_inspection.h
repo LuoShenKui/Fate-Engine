@@ -1,6 +1,7 @@
 #pragma once
 
 #include "native_static_character_inspection_source.h"
+#include "native_static_character_revision_manifest.h"
 #include "native_edit_session.h"
 #include "scene_renderer.h"
 
@@ -23,8 +24,9 @@ public:
 
     Phase State()const noexcept{return phase_;}
     bool Busy()const noexcept{return phase_!=Phase::Idle;}
-    const NativeStaticCharacterInspectionAsset* Asset()const noexcept{return asset_.get();}
-    const fate::static_character_inspection::MetricFrame* Framing()const noexcept{return asset_?&framing_:nullptr;}
+    const NativeStaticCharacterInspectionAsset* Asset()const noexcept{return revision_owner_?&revision_owner_->Asset():asset_.get();}
+    const NativeVerifiedStaticCharacterRevision* Revision()const noexcept{return revision_owner_.get();}
+    const fate::static_character_inspection::MetricFrame* Framing()const noexcept{return Asset()?&framing_:nullptr;}
     const std::filesystem::path& SourcePath()const noexcept{return source_;}
 
     // Only the owning workspace may call: busy includes any other modal,
@@ -32,6 +34,10 @@ public:
     bool Request(const NativeEditSession&,bool workspace_busy,const std::filesystem::path&,
         std::string_view expected_sha,const std::array<std::string,3>& material_names,
         std::array<float,3> pivot,float radius,std::string_view front,std::string& error);
+    // Typed sealed artist revision, after explicit external path consent.
+    // Full actual closure is verified again before exclusive entry.
+    bool RequestRevision(const NativeEditSession&,bool workspace_busy,
+        const NativeStaticCharacterRevisionMetadata::Ptr& selected,std::string& error);
     // NEXT Draw only. Current source and original session checked before
     // releasing ordinary renderer. Failed static init schedules restore.
     bool Enter(const NativeEditSession&,bool workspace_busy,std::unique_ptr<SceneRenderer>& ordinary,std::string& error);
@@ -62,6 +68,8 @@ private:
     // Declaration order matters: renderer borrows both immutable asset and
     // ramp. Destroy renderer and targets before asset/profile release.
     NativeStaticCharacterInspectionAsset::Ptr asset_;
+    NativeStaticCharacterRevisionMetadata::Ptr revision_metadata_;
+    NativeVerifiedStaticCharacterRevision::Ptr revision_owner_;
     std::optional<NativeFidelityProfile> style_;
     std::unique_ptr<SceneViewportTarget> raster_,logical_;
     std::unique_ptr<SceneRenderer> renderer_;
