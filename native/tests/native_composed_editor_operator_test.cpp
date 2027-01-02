@@ -6,6 +6,7 @@
 #include "native_character_motion.h"
 #include "native_npr_pass_schedule.h"
 #include "native_project_files.h"
+#include "world_kernel.h"
 #include <SDL3/SDL.h>
 #include <imgui_internal.h>
 #include <picosha2.h>
@@ -153,7 +154,8 @@ struct Ui {
         const auto order=fate::npr::BuildNativePassOrder(bgfx::getCaps()->limits.maxViews,false);
         Need(fate::npr::Before(order,fate::npr::viewport_color,panel),"Actual editor producer before UI.");
         bgfx::setViewOrder(0,order.count,order.ids.data());bgfx::setViewFrameBuffer(panel,composite.Framebuffer());
-        const bool ok=gui.Submit(*ImGui::GetDrawData(),panel,1440,900);bgfx::frame();return ok;
+        const bool ok=gui.Submit(*ImGui::GetDrawData(),panel,1440,900);
+        const auto completed=bgfx::frame();if(ok)workspace.ProcessEnvironmentRevisionAfterFrame(completed);return ok;
     }
     bool Mouse(SDL_EventType kind,ImVec2 p){
         SDL_Event e{};e.type=kind;
@@ -247,8 +249,9 @@ bool ExternalStop(unsigned completed_frames,std::int64_t actual_kernel_pid){
     return false;
 }
 }
-int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inventory,bool active_stop){
+int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inventory,bool active_stop,bool environment_revision){
  try{
+    Need(!(active_stop&&environment_revision),"Separate operator fixture modes.");
     if(active_stop){
         struct stat in{};
         Need(::fstat(STDIN_FILENO,&in)==0&&S_ISFIFO(in.st_mode),"Active Stop fixture requires explicit inherited control pipe.");
@@ -267,7 +270,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
     const auto original_project=BoundedRead(project,8*1024*1024),original_recipe=BoundedRead(recipe,8*1024*1024);
     const auto j=nlohmann::json::parse(original_project);
     Need(j.at("recipe")=="navigation.recipe.json"&&
-        j.at("asset_manifest")=="navigation.asset.json"&&j.at("anime_ramp_profile")=="../../style/profiles/anime/programmable-cel-v1.json",
+        j.at("asset_manifest")=="navigation.asset.json"&&j.at("anime_ramp_profile")== (environment_revision?"ramp.json":"../../style/profiles/anime/programmable-cel-v1.json"),
          "Generated Project descriptor must name exact fixture Recipe and environment.");
     // The existing API seed installs the signed TriggerZone Brick and
     // publishes a versioned, content-addressed local lock revision, not the
@@ -293,14 +296,91 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
     const auto primary=edit->Project().character_runtime_sha256,peer=edit->Project().additional_actors.front().binding.character_runtime_sha256;
     const auto prop=edit->Project().static_instances.front().id;
     Need(primary!=peer,"Distinct source actor assets.");SameIdentity(edit->Project(),primary,peer,prop,.15F);
+    const auto previous_checkpoint=base/"world-previous-environment.json";
+    std::string previous_checkpoint_bytes;
+    if(environment_revision){
+        Need(!fs::exists(fs::symlink_status(previous_checkpoint)),"Fresh private old environment checkpoint.");
+        WorldKernel old_world;
+        Need(old_world.Start(edit->Project())&&old_world.Save(previous_checkpoint),"Actual old environment checkpoint.");
+        previous_checkpoint_bytes=BoundedRead(previous_checkpoint,1024*1024);
+    }
     EditorWorkspace::PresentationState presentation;CameraPlacement camera;std::string layout;
-    Bytes before_play;std::size_t revision{};std::optional<std::size_t> selected;
+    Bytes before_play;std::string saved_project=original_project;std::string environment_digest=edit->Project().scene_runtime_sha256;std::size_t revision{};std::optional<std::size_t> selected;
     {
         Backend backend;GuiContext context;Ui ui(*edit);
         Need(ui.Draw()&&ui.Draw()&&ui.Draw(),"Actual initial ordinary editor frames.");
         auto* h=ImGui::FindWindowByName("Scene Hierarchy");
         Need(ui.Field(h,"##FilterInstances",prop.c_str())&&ui.Hit(h,prop.c_str(),false,true)&&ui.Draw()&&
              ui.workspace.SelectedStaticId()==prop,"Actual SDL prop selection.");
+        if(environment_revision){
+            const auto candidate=project.parent_path()/"candidate/navigation.asset.json";
+            const auto payload=candidate.parent_path()/"navigation_ring.glb";
+            Need(pins.contains(candidate)&&pins.contains(payload),"Exact pinned visual candidate files.");
+            const auto old=edit->CurrentEnvironmentRevision(error);Need(bool(old),error);
+            const auto& geometry=edit->Project().geometry;
+            const auto cpos=std::vector<float>(geometry.CollisionPositions().begin(),geometry.CollisionPositions().end());
+            const auto cidx=std::vector<int>(geometry.CollisionTriangles().begin(),geometry.CollisionTriangles().end());
+            const auto before=Read(ui.workspace.OrdinaryViewportTarget());
+            const auto camera_before=ui.workspace.ObservationCamera();
+            const auto modal=[](){return ImGui::FindWindowByName("Reviewed Environment Revision");};
+            const auto hit=[&](const char* label,bool disabled=false){return ui.Hit(modal(),label,false,false,disabled)&&ui.Draw(true);};
+            Need(ui.Menu("File","Replace Reviewed Environment...")&&ui.Draw()&&modal()&&modal()->Active,
+                 "Actual product environment review menu.");
+            Need(ui.Field(modal(),"##CookedAssetManifest","candidate/navigation.asset.json")&&
+                 hit("Review exact environment candidate")&&
+                 ui.logged.find(pins.at(candidate).sha)!=std::string::npos&&ui.logged.find(pins.at(payload).sha)!=std::string::npos&&
+                 ui.logged.find("Verified complete collision and indexed render geometry are unchanged")!=std::string::npos&&
+                 ui.logged.find("No automatic world-checkpoint migration")!=std::string::npos,
+                 "Actual reviewed environment candidate identity and checkpoint warning.");
+            Need(hit("Apply and Save Environment Revision",true)&&ReadNativeSourceFile(project)==original_project&&
+                 ReadNativeSourceFile(recipe)==original_recipe,"Actual mandatory checkpoint acknowledgment before publication.");
+            Need(hit("Acknowledge previous checkpoints are not migrated")&&hit("Apply and Save Environment Revision")&&
+                 ui.logged.find("Current accepted native candidate frame (verified before Save)")!=std::string::npos,
+                 "Actual accepted candidate native frame before environment CAS.");
+            saved_project=ReadNativeSourceFile(project);
+            auto expected=j;expected["asset_manifest"]="candidate/navigation.asset.json";
+            environment_digest=pins.at(payload).sha;
+            Need(nlohmann::json::parse(saved_project)==expected&&ReadNativeSourceFile(recipe)==original_recipe&&
+                 edit->Project().scene_runtime_sha256==environment_digest&&environment_digest!=old->runtime_sha256&&
+                 std::ranges::equal(edit->Project().geometry.CollisionPositions(),cpos)&&
+                 std::ranges::equal(edit->Project().geometry.CollisionTriangles(),cidx)&&!edit->IsDirty(),
+                 "Only the exact reviewed environment descriptor changed; collision and Recipe retained.");
+            SameIdentity(edit->Project(),primary,peer,prop,.15F);
+            Need(hit("Close")&&ui.Draw()&&ui.Draw()&&ui.workspace.SelectedStaticId()==prop&&
+                 ui.workspace.ObservationCamera().eye==camera_before.eye&&ui.workspace.ObservationCamera().target==camera_before.target&&
+                 ui.workspace.ObservationCamera().follow==camera_before.follow,"Actual retained editor selection and camera.");
+            const auto after=Read(ui.workspace.OrdinaryViewportTarget());
+            Need(after.size()==before.size(),"Actual equal-size same-camera native readback.");
+            unsigned changed=0,known=0;
+            // Independent authored linear pigment multiplied by the exact
+            // legacy programmable-cel ramp's five constant floor bands.
+            constexpr std::array<std::array<float,3>,5> ramp{{{.2F,.24F,.4F},{.42F,.4F,.57F},{.65F,.58F,.68F},{.86F,.78F,.82F},{1.04F,1.02F,1.F}}};
+            constexpr std::array<float,3> paint{.18F,.48F,.72F};
+            for(std::size_t i=0;i<after.size();i+=4){
+                if(std::equal(before.begin()+i,before.begin()+i+4,after.begin()+i))continue;
+                ++changed;
+                for(const auto& band:ramp){
+                    bool matches=true;
+                    for(unsigned c=0;c<3;++c)matches&=std::abs(int(after[i+c])-std::lround(255.F*paint[c]*band[c]))<=3;
+                    if(matches){++known;break;}
+                }
+            }
+            Need(changed>100&&known>=16,"Actual changed far floor strip known pigment, not arbitrary pixel changes.");
+            auto cold=NativeEditSession::Open(project.string().c_str(),error);
+            Need(cold&&cold->Project().scene_runtime_sha256==environment_digest&&!cold->IsDirty(),"Actual cold environment revision.");
+            SameIdentity(cold->Project(),primary,peer,prop,.15F);
+            {
+                WorldKernel new_world;
+                Need(new_world.Start(cold->Project()),"Actual new environment World Kernel.");
+                const auto snapshot=new_world.Request({{"op","snapshot"}});
+                Need(snapshot.at("ok")==true&&!new_world.Load(previous_checkpoint)&&
+                     new_world.Request({{"op","snapshot"}})==snapshot&&
+                     BoundedRead(previous_checkpoint,1024*1024)==previous_checkpoint_bytes,
+                     "Same Recipe/prop before edit: previous environment checkpoint actually refused without world or file mutation.");
+            }
+            std::cout<<"ComposedOperatorPreviousCheckpointRefused,"<<Digest(previous_checkpoint_bytes)<<'\n';
+            std::cout<<"ComposedOperatorEnvironment,"<<old->runtime_sha256<<','<<environment_digest<<','<<pins.at(candidate).sha<<','<<changed<<','<<known<<'\n';
+        }
         auto* inspector=ImGui::FindWindowByName("Inspector");
         Need(ui.Field(inspector,"Uniform scale","0.140")&&ui.Hit(inspector,"Apply Transform")&&ui.Draw(),"Actual SDL safe prop scale edit.");
         SameIdentity(edit->Project(),primary,peer,prop,.14F);Need(edit->IsDirty(),"Actual unsaved transform.");
@@ -308,7 +388,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         SameIdentity(edit->Project(),primary,peer,prop,.15F);
         Need(ui.Key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&edit->IsDirty(),"Actual SDL nonempty Redo.");
         SameIdentity(edit->Project(),primary,peer,prop,.14F);
-        Need(ReadNativeSourceFile(project)==original_project&&ReadNativeSourceFile(recipe)==original_recipe,"Actual dirty edit not saved.");
+        Need(ReadNativeSourceFile(project)==saved_project&&ReadNativeSourceFile(recipe)==original_recipe,"Actual dirty edit not saved.");
         Need(ui.Draw()&&ui.workspace.CanPlay(),"Actual edited renderer ready for Play.");
         before_play=Read(ui.workspace.OrdinaryViewportTarget());
         Need(!before_play.empty(),"Actual pre-Play ordinary pixels.");
@@ -322,7 +402,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         "Actual production finite headless Play returned successfully.");
     std::cout<<"ComposedOperatorFinitePlay,"<<evidence.backend<<','<<evidence.frames<<'\n';
     Need(edit->GeometryRevision()==revision&&edit->SelectedStep()==selected&&edit->IsDirty()&&
-         ReadNativeSourceFile(project)==original_project&&ReadNativeSourceFile(recipe)==original_recipe,
+         ReadNativeSourceFile(project)==saved_project&&ReadNativeSourceFile(recipe)==original_recipe,
          "Actual finite Play leaves original editable history/disk untouched.");
     SameIdentity(edit->Project(),primary,peer,prop,.14F);
     if(active_stop){
@@ -346,7 +426,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         std::cout<<"ComposedOperatorActiveStopClosed,"<<stopped.backend<<','<<stopped.frames<<','
                  <<check.completed_world_steps<<','<<stopped.preview_digest<<'\n'<<std::flush;
         Need(edit->GeometryRevision()==revision&&edit->SelectedStep()==selected&&edit->IsDirty()&&
-             ReadNativeSourceFile(project)==original_project&&ReadNativeSourceFile(recipe)==original_recipe,
+             ReadNativeSourceFile(project)==saved_project&&ReadNativeSourceFile(recipe)==original_recipe,
              "Actual active Stop preserves unsaved source/session.");
         SameIdentity(edit->Project(),primary,peer,prop,.14F);
     }
@@ -366,6 +446,7 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
         Need(ReadNativeSourceFile(recipe)!=original_recipe,"Actual persisted edited Recipe.");
         auto cold=NativeEditSession::Open(project.string().c_str(),error);Need(bool(cold)&&!cold->IsDirty(),"Actual cold native reload.");
         SameIdentity(cold->Project(),primary,peer,prop,.14F);
+        Need(cold->Project().scene_runtime_sha256==environment_digest,"Exact environment persists through Play and Save.");
         Need(ui.Menu("File","Export Standalone..."),"Actual saved Project export menu.");
         auto* modal=ImGui::FindWindowByName("Standalone Export");
         Need(ui.Field(modal,"Project root",root.string().c_str())&&ui.Field(modal,"New output folder",output.string().c_str())&&
