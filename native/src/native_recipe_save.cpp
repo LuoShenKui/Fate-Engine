@@ -950,7 +950,7 @@ std::optional<fs::path> NativeEditSession::StagePlayerGlbMotion(const NativeGlbM
     }
 }
 
-void NativeEditSession::RequireSceneMotionRevisionReady() const
+const char* NativeEditSession::SceneMotionAuthoringBlocker() const
 {
     if(!source_||project_.empty_scene||!project_.character||project_.character_binds_player||
        project_.character_route_goal||project_.character_locomotion||!project_.additional_actors.empty()||
@@ -958,9 +958,15 @@ void NativeEditSession::RequireSceneMotionRevisionReady() const
        !presentation_mood_preview_.empty()||actor_light_preview_||scene_light_preview_||
        actor_key_space_preview_||face_key_preview_||scene_shadow_preview_||scene_wind_preview_||
        !undo_.empty()||!redo_.empty())
-        throw std::runtime_error("Open a saved ordinary Project with one stationary scene character, no unsaved edits, presentation preview or retained Undo/Redo history.");
+        return "Open a saved ordinary Project with one stationary scene character, no unsaved edits, presentation preview or retained Undo/Redo history.";
     if(!opened_revision_seal_)
-        throw std::runtime_error("Reopen a saved Project with a complete local consumed dependency seal before editing scene motion.");
+        return "Reopen a saved Project with a complete local consumed dependency seal before editing scene motion.";
+    return nullptr;
+}
+
+void NativeEditSession::RequireSceneMotionRevisionReady() const
+{
+    if(const auto* blocker=SceneMotionAuthoringBlocker())throw std::runtime_error(blocker);
     const auto doc=nlohmann::ordered_json::parse(source_->project_bytes);
     if(doc.at("version")!=1)
         throw std::runtime_error("Scene motion authoring requires ordinary Project v1.");

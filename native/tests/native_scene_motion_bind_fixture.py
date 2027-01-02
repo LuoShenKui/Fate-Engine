@@ -3,6 +3,7 @@ Uses existing repository technical rig and existing two-clip quaternion data.
 No renderer/Play/export or artist acceptance.
 """
 import hashlib
+import os
 import json
 from pathlib import Path
 import shutil
@@ -68,7 +69,7 @@ def repointed_recipe_negative(driver, base):
             "outside_recipe_sha256": sha(outside), "stderr_sha256": sha(wrong / "repointed.stderr")}
 
 
-def run(driver, repo, base):
+def run(driver, repo, base, ui=False):
     root = base / "project"
     root.mkdir()
     pins = {}
@@ -128,13 +129,20 @@ def run(driver, repo, base):
     initial = json.loads(project.read_bytes())
     negative = repointed_recipe_negative(driver, base)
     assert sha(base / ".inventory.json") == pin and inventory(root) == before
-    p = subprocess.run([str(driver), str(base), pin],
-                       cwd=base, capture_output=True, text=True, timeout=65)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("FATE_NATIVE_")}
+    if ui:
+        env.pop("DISPLAY", None)
+        env.pop("WAYLAND_DISPLAY", None)
+        # Created after generated inventory would make an unexpected input.
+        # Use the existing owned fixture directory itself for XDG runtime.
+        env.update(FATE_NATIVE_RENDERER="vulkan", LP_NUM_THREADS="1", XDG_RUNTIME_DIR=str(base))
+    p = subprocess.run([str(driver), str(base), pin], env=env if ui else None,
+                       cwd=base, capture_output=True, text=True, timeout=110 if ui else 65)
     (base / "driver.stdout").write_text(p.stdout)
     (base / "driver.stderr").write_text(p.stderr)
     print(p.stdout, end="")
     print(p.stderr, end="", file=sys.stderr)
-    assert p.returncode == 0 and "ACTUAL_SCENE_MOTION_BIND_CPU" in p.stdout
+    assert p.returncode == 0 and ("ACTUAL_SCENE_MOTION_BIND_UI" if ui else "ACTUAL_SCENE_MOTION_BIND_CPU") in p.stdout
     rows = [line.split(",") for line in p.stdout.splitlines() if line.startswith("SceneMotionBinding,")]
     assert len(rows) == 1 and len(rows[0]) == 3
     _, old, new = rows[0]
@@ -157,7 +165,7 @@ def run(driver, repo, base):
     assert consumed[new] == after[new] and old not in consumed
     assert "two-clips.glb" not in consumed and "wrong-parent.glb" not in consumed
     receipt = {
-        "mode": "cpu-scene-motion-stage-bind-replace",
+        "mode": "ui-scene-motion-stage-bind-replace" if ui else "cpu-scene-motion-stage-bind-replace",
         "refusals": [line.split(",")[1] for line in p.stdout.splitlines() if line.startswith("SceneMotionRefusal,")],
         "old_staged_sha256": after[old],
         "bound_staged_sha256": after[new],
@@ -169,18 +177,19 @@ def run(driver, repo, base):
         "consumed_files": len(consumed),
         "source_unchanged": True,
         "old_unbound_clip_retained_and_not_consumed": True,
-        "actual_editor_ui": False, "native_play": False, "art_accepted": False,
+        "actual_editor_ui": ui, "native_play": False, "art_accepted": False,
     }
     write(base / "receipt.json", receipt)
     print(json.dumps(receipt, sort_keys=True))
 
 
 if __name__ == "__main__":
-    assert len(sys.argv) == 3
-    driver, repo = (Path(p).resolve(strict=True) for p in sys.argv[1:])
+    assert len(sys.argv) == 3 or (len(sys.argv) == 4 and sys.argv[3] == "--ui")
+    driver, repo = (Path(p).resolve(strict=True) for p in sys.argv[1:3])
+    ui = len(sys.argv) == 4
     base = Path(tempfile.mkdtemp(prefix="fate-scene-bind-")).resolve()
     try:
-        run(driver, repo, base)
+        run(driver, repo, base, ui)
     except BaseException:
         print(f"Retained exact generated failed fixture: {base}", flush=True)
         raise

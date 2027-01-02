@@ -66,7 +66,7 @@ public:
     void PollLocalDraftWindow();
     bool MayClose() const;
     void RequestClose() { close_requested_ = true; }
-    bool PlayRequested() const { return !environment_revision_modal_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
+    bool PlayRequested() const { return !scene_motion_modal_ && !environment_revision_modal_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
     const EditorGenericCreatorInspection* GenericCreatorInspection()const noexcept{return generic_creator_.get();}
     const EditorStaticCharacterInspection* StaticCharacterInspection()const noexcept{return static_inspection_.get();}
     const std::string& StaticInspectionDiagnostic()const noexcept{return static_inspection_error_;}
@@ -79,9 +79,10 @@ public:
     };
     const std::optional<StaticInspectionPresentation>& StaticInspectionPresented()const noexcept{return static_inspection_presented_;}
     const SceneViewportTarget& OrdinaryViewportTarget()const noexcept{return viewport_;}
+    std::string_view StaticPlacementManifestDraft() const {return environment_manifest_.data();}
     bool CanPlay() const
     {
-        return !environment_revision_modal_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
+        return !scene_motion_modal_ && !environment_revision_modal_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
@@ -365,7 +366,15 @@ private:
     bool locomotion_entry_phase_override_=false;
     float locomotion_entry_phase_=0.F;
     std::string locomotion_error_;
-    void DrawLocalMotionImport(bool blocked, bool allow_sprint);
+    void DrawLocalMotionImport(bool blocked, bool allow_sprint,bool scene_clip=false);
+    bool SceneMotionAvailable() const;
+    bool SceneMotionBusy() const;
+    std::string SceneMotionFrameBlockReason() const;
+    void ProcessSceneMotionAfterFrame(std::uint32_t completed_frame);
+    bool DrawSceneMotionBinding(bool show_button,bool requested);
+    bool scene_motion_modal_=false,scene_motion_pending_=false,scene_motion_accepted_=false;
+    std::optional<NativeEditSession::SceneMotionStage> scene_motion_stage_;
+    std::string scene_motion_error_;
     void DrawLocalMotionFilePicker(bool blocked);
     void ClearLocalMotionCatalog();
     ImportDirectory local_motion_browser_;

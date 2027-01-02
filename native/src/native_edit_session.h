@@ -158,6 +158,9 @@ public:
         std::string sha256_,project_sha_,recipe_sha_,rig_sha_;
         std::map<std::string,std::pair<std::string,std::uintmax_t>> source_seal_;
     };
+    // Cheap session-only admission hint. The actual Stage/Bind still verify
+    // ordinary v1 and the complete consumed dependency seal on disk.
+    const char* SceneMotionAuthoringBlocker() const;
     std::optional<SceneMotionStage> StageSceneGlbMotion(const NativeGlbMotionSource& source,
         std::size_t clip_index,std::string& error) const;
     // Only the bound primary scene clip changes. Authored markers must be
