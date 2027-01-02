@@ -1268,6 +1268,25 @@ if(FATE_NATIVE_SHADER_PROFILE)
                 "${FATE_SHARED_RAMP_DIR}/FateOutline.hlsl" "${FATE_SHARED_RAMP_DIR}/FateSurfaceInk.hlsl")
         list(APPEND FATE_NATIVE_CHARACTER_HEADERS "${output}")
     endforeach()
+    # Private test-only query fragment. Do not register in production
+    # embedded shader lists or change the ordinary character program.
+    if(TARGET fate_native_generic_multisurface_textured_raster_test AND
+       FATE_NATIVE_TEST_GENERIC_MULTISURFACE_MIP128_ROOT AND
+       FATE_NATIVE_SHADER_BACKEND STREQUAL "vulkan")
+        set(query_input "${CMAKE_CURRENT_SOURCE_DIR}/tests/shaders/fs_native_mip128_lod_query.sc")
+        set(query_varying "${FATE_NATIVE_SHADER_SOURCE_DIR}/character/varying.def.sc")
+        set(query_output "${FATE_NATIVE_SHADER_OUTPUT_DIR}/fs_native_mip128_lod_query.h")
+        add_custom_command(OUTPUT "${query_output}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${FATE_NATIVE_SHADER_OUTPUT_DIR}"
+            COMMAND $<TARGET_FILE:shaderc> -f "${query_input}" -o "${query_output}"
+                --type fragment --platform "${FATE_NATIVE_SHADER_PLATFORM}" --profile "${FATE_NATIVE_SHADER_PROFILE}"
+                --bin2c fs_native_mip128_lod_query --varyingdef "${query_varying}" -i "${FATE_BGFX_SOURCE_DIR}/src"
+            DEPENDS shaderc "${query_input}" "${query_varying}" "${FATE_BGFX_SOURCE_DIR}/src/bgfx_shader.sh"
+            VERBATIM)
+        target_sources(fate_native_generic_multisurface_textured_raster_test PRIVATE "${query_output}" "${FATE_NATIVE_SHADER_OUTPUT_DIR}/vs_character.h")
+        target_include_directories(fate_native_generic_multisurface_textured_raster_test PRIVATE "${FATE_NATIVE_SHADER_OUTPUT_DIR}")
+        target_compile_definitions(fate_native_generic_multisurface_textured_raster_test PRIVATE FATE_NATIVE_MIP128_LOD_QUERY_TEST)
+    endif()
     target_sources(fate_native_scene_renderer PRIVATE ${FATE_NATIVE_CHARACTER_HEADERS})
     target_compile_definitions(fate_native_scene_renderer PRIVATE FATE_NATIVE_CHARACTER_SHADERS)
     add_dependencies(fate_native_scene_renderer fate_native_geometry_shaders)

@@ -2634,7 +2634,8 @@ std::shared_ptr<const NativeSceneFeatureBinding> ValidateSceneFeatureBinding(con
     FeatureRequire(actor.character&&!actor.character_binds_player&&!actor.character_motion&&!actor.character_locomotion&&
         !actor.character_route_goal&&!actor.character_walk_support&&actor.character_spring_roots.empty()&&
         !actor.character_facial_presentation&&actor.character_identity_sha256.empty()&&
-        actor.character_runtime_sha256==runtime.at("sha256")&&actor.character_material_sha256==placement.at("material_profile").at("sha256"),
+        actor.character_runtime_sha256==runtime.at("sha256").get_ref<const std::string&>()&&
+        actor.character_material_sha256==placement.at("material_profile").at("sha256").get_ref<const std::string&>(),
         "Scene feature actual display-only asset binding mismatch");
     const auto [wrapper_path,wrapper_raw]=files.Read(project,spec.at("rig_semantics"),64U*1024U);
     auto wrapper=FeatureStrict(wrapper_raw);FeatureKeys(wrapper,{"version","asset_sha256","plan"});

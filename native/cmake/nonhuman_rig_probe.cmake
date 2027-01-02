@@ -177,6 +177,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
           "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_generic_multisurface_textured_mip128_minified_fixture.py"
           $<TARGET_FILE:fate_native_generic_multisurface_textured_raster_test> "${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_MIP128_ROOT}" "${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_ROOT}" ${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_MIP128_PINS} ${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_PINS})
         set_tests_properties(fate_native_generic_multisurface_textured_mip128_minified PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS graphics)
+        if(FATE_NATIVE_SHADER_BACKEND STREQUAL "vulkan")
+          add_test(NAME fate_native_generic_multisurface_textured_mip128_lod_query COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_generic_multisurface_textured_mip128_lod_query_fixture.py"
+            $<TARGET_FILE:fate_native_generic_multisurface_textured_raster_test> "${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_MIP128_ROOT}" "${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_ROOT}" ${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_MIP128_PINS} ${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_PINS})
+          set_tests_properties(fate_native_generic_multisurface_textured_mip128_lod_query PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS graphics)
+        endif()
       endif()
       if(FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_POSE_ROOT AND generic_texture_pose_pin_count EQUAL 3)
         add_test(NAME fate_native_generic_multisurface_textured_pose_raster COMMAND "${Python3_EXECUTABLE}" -B

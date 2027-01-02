@@ -12,6 +12,11 @@
 #include <stdexcept>
 #include <vector>
 
+#ifdef FATE_NATIVE_MIP128_LOD_QUERY_TEST
+#include "vs_character.h"
+#include "fs_native_mip128_lod_query.h"
+#endif
+
 // Private friend of the existing renderer and character uploader. Only
 // test-local value evidence leaves this adapter; no source/texture handle
 // can be used by UI, Player, another owner or another frame.
@@ -143,12 +148,39 @@ class NativeGenericTexturedRasterEvidence {
                 "exact four independently typed old/new distinct pigment sizes and same sampler");
         }
     }
+#ifdef FATE_NATIVE_MIP128_LOD_QUERY_TEST
+    static Image QueryCapture(SceneRenderer& scene,SceneViewportTarget& target,CharacterGpu& gpu){
+        Need(bgfx::getRendererType()==bgfx::RendererType::Vulkan&&bgfx::isValid(gpu.program_),
+            "actual Vulkan original character program for LOD query");
+        const auto vs=bgfx::createShader(bgfx::makeRef(vs_character,sizeof(vs_character)));
+        const auto fs=bgfx::createShader(bgfx::makeRef(fs_native_mip128_lod_query,sizeof(fs_native_mip128_lod_query)));
+        if(!bgfx::isValid(vs)||!bgfx::isValid(fs)){
+            if(bgfx::isValid(vs))bgfx::destroy(vs);
+            if(bgfx::isValid(fs))bgfx::destroy(fs);
+            throw std::runtime_error("actual private LOD query shader unsupported");
+        }
+        const auto query=bgfx::createProgram(vs,fs,true);
+        Need(bgfx::isValid(query),"actual private LOD query program unsupported");
+        // Same resident geometry, streams, UVs, camera and bound texture
+        // sampler; only this private fragment program is substituted.
+        struct Restore {
+            SceneRenderer& scene;CharacterGpu& gpu;bgfx::ProgramHandle original,query;bool done=false;
+            ~Restore(){
+                if(!done)scene.EndFrame(bgfx::frame());
+                gpu.program_=original;bgfx::destroy(query);
+            }
+        } restore{scene,gpu,gpu.program_,query};
+        gpu.program_=query;
+        auto pixels=Capture(scene,target);restore.done=true;
+        return pixels;
+    }
+#endif
     // Separate private explicit 128 proof. Both sequential isolated
     // renderers use the SAME immutable new owner. The ordinary control
     // allocates level zero, while the reviewed full-chain owner invokes
     // the existing typed opaque path (no 4x4 observation or fixture bypass).
     static void MinifiedCapture(const NativeGenericMultisurfaceTexturedReview& source,bool full,
-        Image& empty,Image& raster,Image& stored){
+        Image& empty,Image& raster,Image& stored,Image* lod_query=nullptr){
         constexpr std::size_t base_bytes=128U*128*4,chain_bytes=87380;
         const auto& asset=source.Asset();
         SceneRenderer scene;SceneViewportTarget target;
@@ -185,6 +217,14 @@ class NativeGenericTexturedRasterEvidence {
                 (!full||!bgfx::isValid(gpu.images_.at(image))),"actual same-owner separate level-zero/full mip cache binding");
         }
         raster=Capture(scene,target);
+        if(lod_query){
+#ifdef FATE_NATIVE_MIP128_LOD_QUERY_TEST
+            Need(full,"query must observe the same full-chain resident sampler");
+            *lod_query=QueryCapture(scene,target,gpu);
+#else
+            throw std::runtime_error("private Vulkan LOD query unavailable");
+#endif
+        }
         stored.resize(4*(full?chain_bytes:base_bytes));
         for(const auto& owner:source.Owners()){
             const auto& m=asset.materials.at(owner.material);const auto image=asset.textures.at(*m.base_texture).image;
@@ -202,11 +242,11 @@ class NativeGenericTexturedRasterEvidence {
     }
 public:
     static void Run128(const NativeGenericMultisurfaceTexturedReview& prior,const NativeGenericMultisurfaceTexturedReview& source,
-        Image& empty_base,Image& base,Image& empty_full,Image& full,Image& stored_base,Image& stored_full){
+        Image& empty_base,Image& base,Image& empty_full,Image& full,Image& stored_base,Image& stored_full,Image* lod_query=nullptr){
         Check128Pair(prior,source);
         MinifiedCapture(source,false,empty_base,base,stored_base);
         bgfx::frame(); // old isolated SceneRenderer destroyed before next
-        MinifiedCapture(source,true,empty_full,full,stored_full);
+        MinifiedCapture(source,true,empty_full,full,stored_full,lod_query);
     }
     static void Run(const NativeGenericMultisurfaceTexturedReview& source,Decoded& decoded,Image& empty,Image& raster,
         const NativeGenericMultisurfaceTexturedPoseReview* pose=nullptr,Image* posed=nullptr,Image* restored=nullptr,
@@ -354,7 +394,8 @@ public:
 int main(int argc,char** argv){
     // Independent test-only explicit same prior/new 9-pin local closure.
     // The external fixture runner also checks both actual DCC receipt pins.
-    if(argc==38&&std::string_view(argv[37])=="--mip128-minified"){
+    const bool lod_query=argc==38&&std::string_view(argv[37])=="--mip128-lod-query";
+    if(argc==38&&(std::string_view(argv[37])=="--mip128-minified"||lod_query)){
         try{
             const auto file=[&](unsigned i){return NativeGenericMultisurfaceReviewInputs::File{std::filesystem::path(argv[1+2*i]),argv[2+2*i]};};
             const auto input=[&](unsigned i){return NativeGenericMultisurfaceTexturedReviewInputs{
@@ -363,21 +404,23 @@ int main(int argc,char** argv){
             if(!source)throw std::runtime_error(error);
             const auto prior=VerifyNativeGenericMultisurfaceTexturedReview(input(9),error);
             if(!prior)throw std::runtime_error(error);
-            std::vector<std::uint8_t> empty_base,base,empty_full,full,stored_base,stored_full;
+            std::vector<std::uint8_t> empty_base,base,empty_full,full,stored_base,stored_full,query;
             {
                 bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
                 if(!bgfx::init(init))throw std::runtime_error("actual mip128 Vulkan init failed");
                 struct Graphics{~Graphics(){bgfx::shutdown();}} guard;
                 if(bgfx::getRendererType()!=bgfx::RendererType::Vulkan||bgfx::getCaps()->originBottomLeft)
                     throw std::runtime_error("actual Vulkan top-left offscreen backend required");
-                NativeGenericTexturedRasterEvidence::Run128(*prior,*source,empty_base,base,empty_full,full,stored_base,stored_full);
+                NativeGenericTexturedRasterEvidence::Run128(*prior,*source,empty_base,base,empty_full,full,stored_base,stored_full,lod_query?&query:nullptr);
             }
             if(stored_base.size()!=4U*128*128*4||stored_full.size()!=4U*87380||
                 empty_base.size()!=1280U*720*4||base.size()!=empty_base.size()||empty_full.size()!=empty_base.size()||full.size()!=empty_base.size())
                 throw std::runtime_error("complete mip128 readback");
-            std::cout<<"\nNATIVE_GENERIC_TEXTURED_MIP128_MINIFIED_V1 Vulkan RGBA8 SRGB\n";
+            if(lod_query&&query.size()!=empty_base.size())throw std::runtime_error("complete LOD query readback");
+            std::cout<<(lod_query?"\nNATIVE_GENERIC_TEXTURED_MIP128_LOD_QUERY_V1 Vulkan RGBA8 Q12\n":"\nNATIVE_GENERIC_TEXTURED_MIP128_MINIFIED_V1 Vulkan RGBA8 SRGB\n");
             for(const auto* bytes:{&stored_base,&stored_full,&empty_base,&base,&empty_full,&full})
                 std::cout.write(reinterpret_cast<const char*>(bytes->data()),bytes->size());
+            if(lod_query)std::cout.write(reinterpret_cast<const char*>(query.data()),query.size());
             return std::cout?0:3;
         }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 2;}
     }
