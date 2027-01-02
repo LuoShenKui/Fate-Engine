@@ -1077,7 +1077,7 @@ std::optional<NativeEditSession> NativeEditSession::ReplaceReviewedEnvironment(
 }
 
 std::optional<NativeEditSession::PairedMoodFidelityRevision> NativeEditSession::ReviewPairedMoodFidelity(
-    const fs::path& preset,std::string_view sha256,std::string& error) const
+    const fs::path& preset,std::string_view sha256,std::string& error,NativeFidelityProfile* decoded_profile) const
 {
     try{
         RequireEnvironmentRevisionReady(); // same saved, clean, local, uncatalogued transaction scope
@@ -1098,6 +1098,7 @@ std::optional<NativeEditSession::PairedMoodFidelityRevision> NativeEditSession::
         for(const auto& [k,v]:*opened_revision_seal_)prior.emplace(k,Stamp{v.first,v.second});
         ExactMoodClosure(std::move(prior),candidate,Text(source_->project_path.lexically_relative(root)),docs);
         candidate.Check();VerifySavedStaticReviewSeal();
+        if(decoded_profile)*decoded_profile=*decoded->SelectedFidelity();
         error.clear();return docs.revision;
     }catch(const std::exception& e){error=e.what();return std::nullopt;}
 }

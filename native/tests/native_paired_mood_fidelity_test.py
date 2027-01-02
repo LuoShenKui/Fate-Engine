@@ -13,7 +13,7 @@ from native_environment_revision_test import create_fixture
 from native_saved_project_fork_test import dump, inventory, sha
 
 
-def invoke_review(exe, root):
+def invoke_review(exe, root, ui=False):
     """Exact existing inventory contract; raw output persists even on timeout."""
     evidence = Path(tempfile.mkdtemp(prefix="fate-paired-mood-evidence-")).resolve()
     marker = root / ".environment-review-inventory.json"
@@ -44,8 +44,10 @@ def invoke_review(exe, root):
         # This pure CPU verifier starts no runtime/kernel subprocess. Redirect
         # directly to owned exclusive byte files, including a timed-out child.
         with (evidence / "stdout.bin").open("xb") as stdout, (evidence / "stderr.bin").open("xb") as stderr:
-            completed = subprocess.run([str(exe), str(root / "navigation.project.json"), marker_pin],
-                                       stdout=stdout, stderr=stderr, timeout=120)
+            args = [str(exe), str(root / "navigation.project.json"), marker_pin]
+            if ui:
+                args.append("--paired-mood-ui")
+            completed = subprocess.run(args, stdout=stdout, stderr=stderr, timeout=180 if ui else 120)
         result.update(status="exited", returncode=completed.returncode)
     except subprocess.TimeoutExpired:
         result["status"] = "timeout"
@@ -59,7 +61,9 @@ def invoke_review(exe, root):
         with (evidence / "result.json").open("x") as stream:
             json.dump(result, stream, sort_keys=True)
     assert completed.returncode == 0, completed.returncode
-    assert b"Actual reviewed paired Mood Fidelity,4 actor/scene pairs" in (evidence / "stdout.bin").read_bytes()
+    expected = (b"Actual reviewed paired Mood Fidelity SDL/Vulkan,4 actor/scene pairs" if ui else
+                b"Actual reviewed paired Mood Fidelity,4 actor/scene pairs")
+    assert expected in (evidence / "stdout.bin").read_bytes()
     return marker, marker_stat, marker_pin
 
 
@@ -74,12 +78,44 @@ def retire_marker(marker, expected, digest):
     marker.unlink()
 
 
-def main(exe, source):
+def main(exe, source, ui=False):
     # Reuse the actual confined composed native fixture, not a second runtime.
     root, project, original, recipe = create_fixture(source)
     sys.path.insert(0, str(source / "native/tools"))
     from author_street_moods import SCENE_MOODS
 
+    if ui:
+        # Real explicit high-chroma actor marker pigment isolates actor pixels
+        # from the existing green/teal static world. Lift both marker surfaces
+        # clear of floor so the exact ordinary renderer can show their cores.
+        from native_character_revision_test import glb_variant
+        def pigment(document):
+            document["materials"] = [{"name": "Generic", "pbrMetallicRoughness":
+                {"baseColorFactor": [.9, 0, .8, 1], "metallicFactor": 0, "roughnessFactor": 1}}]
+            for mesh in document["meshes"]:
+                for primitive in mesh["primitives"]:
+                    primitive["material"] = 0
+        for binding in (original["character"], original["additional_actors"][0]["character"]):
+            manifest = root / binding["asset_manifest"]
+            data = json.loads(manifest.read_bytes())
+            glb = manifest.parent / data["runtime"]["entry"]
+            glb.write_bytes(glb_variant(glb.read_bytes(), pigment))
+            data["runtime"]["sha256"] = sha(glb)
+            dump(manifest, data)
+            binding["position_meters"][1] = .12
+        dump(project, original)
+        # Independently known green/teal environment pigment, no actor data.
+        world_manifest = root / original["asset_manifest"]
+        world_data = json.loads(world_manifest.read_bytes())
+        world_glb = world_manifest.parent / world_data["runtime"]["entry"]
+        def world_pigment(document):
+            document["materials"] = [{"pbrMetallicRoughness": {"baseColorFactor": [.05, .82, .47, 1]}}]
+            for mesh in document["meshes"]:
+                for primitive in mesh["primitives"]:
+                    primitive["material"] = 0
+        world_glb.write_bytes(glb_variant(world_glb.read_bytes(), world_pigment))
+        world_data["runtime"]["sha256"] = sha(world_glb)
+        dump(world_manifest, world_data)
     fidelity = root / "fidelity"
     actor = json.loads((fidelity / "bishoujo.json").read_bytes())
     # Independent prepared local preset and ramp, not editing the source catalog.
@@ -87,6 +123,9 @@ def main(exe, source):
     shutil.copyfile(fidelity / "bishoujo.ramp.json", ramp)
     actor.update(id="paired-fixture", label="Paired fixture", ramp=ramp.name,
                  ramp_sha256=sha(ramp), scene_moods=copy.deepcopy(SCENE_MOODS))
+    if ui:
+        for mood, exposure in zip(actor["actor_moods"], ([.65, .85, .55], [.8, .7, .6], [.55, .6, .7], [.75, .55, .9])):
+            mood["exposure_linear"] = exposure
     candidate = fidelity / "paired.json"
     dump(candidate, actor)
 
@@ -95,6 +134,8 @@ def main(exe, source):
         change(data)
         dump(fidelity / (name + ".json"), data)
 
+    if ui:
+        variant("unsupported-raster", lambda d: d.update(runtime_supersample=True))
     variant("duplicate-id", lambda d: d.update(id="classic-cel"))
     variant("missing-pair", lambda d: d["scene_moods"].pop("extreme-dramatic"))
     variant("wrong-pair", lambda d: d["scene_moods"].update(other=d["scene_moods"].pop("extreme-dramatic")))
@@ -116,7 +157,7 @@ def main(exe, source):
     # independently limits all mutable and decoder paths. Retain on any failure.
     before = inventory(root)
     mtime = {k: (root / k).stat().st_mtime_ns for k in before}
-    marker, marker_stat, marker_pin = invoke_review(exe, root)
+    marker, marker_stat, marker_pin = invoke_review(exe, root, ui)
     expected = copy.deepcopy(original)
     expected["fidelity"]["presets"].append({"path": "fidelity/paired.json", "sha256": sha(candidate)})
     expected["fidelity"]["default"] = "paired-fixture"
@@ -130,4 +171,5 @@ def main(exe, source):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve(strict=True), Path(sys.argv[2]).resolve(strict=True))
+    assert len(sys.argv) in (3, 4) and (len(sys.argv) == 3 or sys.argv[3] == "--ui")
+    main(Path(sys.argv[1]).resolve(strict=True), Path(sys.argv[2]).resolve(strict=True), len(sys.argv) == 4)

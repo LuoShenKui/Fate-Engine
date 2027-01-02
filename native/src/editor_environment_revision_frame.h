@@ -7,6 +7,7 @@
 #include <exception>
 #include <cstdint>
 #include <vector>
+#include <utility>
 #include <string>
 
 // Called only from a host's completed-frame boundary, never inside Draw.
@@ -62,10 +63,11 @@ inline bool Submit(SceneRenderer& renderer,SceneViewportTarget& target,unsigned 
     return true;
 }
 
+using RgbaPixel=std::array<std::uint8_t,4>;
 inline bool Read(SceneRenderer& renderer,const SceneViewportTarget& target,std::uint32_t& completed,
-    std::string& error)
+    std::string& error,std::vector<RgbaPixel>* accepted_pixels=nullptr)
 {
-    using Pixel=std::array<std::uint8_t,4>;
+    using Pixel=RgbaPixel;
     const unsigned w=target.Width(),h=target.Height();
     if(!Supports(w,h)||target.Samples()!=1||!bgfx::isValid(target.Color())){
         error="Candidate actual native readback target is unavailable.";return false;
@@ -99,6 +101,7 @@ inline bool Read(SceneRenderer& renderer,const SceneViewportTarget& target,std::
     const auto anchor=pixels.front();
     const auto varied=std::ranges::count_if(pixels,[&](const Pixel& p){return p[0]!=anchor[0]||p[1]!=anchor[1]||p[2]!=anchor[2];});
     if(visible<=100||varied<=32){error="Actual candidate native readback has insufficient visible scene content.";return false;}
+    if(accepted_pixels)*accepted_pixels=std::move(pixels);
     error.clear();return true;
 }
 }

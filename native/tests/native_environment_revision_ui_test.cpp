@@ -631,11 +631,166 @@ void TestLayoutUi(const char* source_path,const char* source_inventory,const cha
     std::cout<<"Actual static layout SDL/Vulkan marker "<<digest<<" changed pixels="<<changed<<" known pigment="<<known
              <<"; explicit A to B, native refusal, exact UndoRedo and Save/cold.\n";
 }
+void TestPairedMoodUi(const char* project_path,const char* inventory_pin)
+{
+    const auto fixture=VerifyFixture(project_path,inventory_pin);
+    const auto& [p,root,recipe,descriptor,recipe_before]=fixture;
+    const auto digest=Hash(BoundedRead(root/"fidelity/paired.json",max_file));
+    const auto ramp=Hash(BoundedRead(root/"fidelity/paired.ramp.json",max_file));
+    const auto unsupported=Hash(BoundedRead(root/"fidelity/unsupported-raster.json",max_file));
+    const auto missing=Hash(BoundedRead(root/"fidelity/missing-pair.json",max_file));
+    std::string error;auto edit=NativeEditSession::Open(project_path,error);Need(bool(edit),error);
+    const auto old_rows=edit->Project().static_instances;
+    const auto old_positions=edit->Project().geometry.positions,old_collision=std::vector<float>(edit->Project().geometry.CollisionPositions().begin(),edit->Project().geometry.CollisionPositions().end());
+    const auto old_indices=edit->Project().geometry.triangles,old_ci=std::vector<int>(edit->Project().geometry.CollisionTriangles().begin(),edit->Project().geometry.CollisionTriangles().end());
+    const auto actor=edit->Project().character_runtime_sha256;
+    const auto unchanged=[&](){return edit->SavedFidelity()&&edit->SavedFidelity()->id=="classic-cel"&&!edit->IsDirty()&&
+        edit->Project().fidelity_profiles.size()==3&&ReadNativeSourceFile(p)==descriptor&&ReadNativeSourceFile(recipe)==recipe_before;};
+    Backend backend;GuiContext context;Ui ui(*edit);
+    Need(ui.Draw()&&ui.Draw()&&ui.Draw()&&unchanged()&&ui.workspace.CanPlay(),"Actual composed ordinary initial viewport.");
+    auto* hierarchy=ImGui::FindWindowByName("Scene Hierarchy");
+    Need(ui.Field(hierarchy,"##FilterInstances","prop")&&ui.Hit(hierarchy,"prop",false,true)&&ui.Draw()&&
+        ui.workspace.SelectedStaticId()=="prop","Actual SDL selected prop.");
+    Need(ui.Field(ImGui::FindWindowByName("Inspector"),"Uniform scale","0.850")&&unchanged(),"Actual independent unapplied Inspector draft.");
+    const auto camera=ui.workspace.ObservationCamera();const auto pose=ui.workspace.PresentedCharacterPose();
+    const auto w=ui.workspace.OrdinaryViewportTarget().Width(),h=ui.workspace.OrdinaryViewportTarget().Height();
+    Need(w&&h&&pose.has_value(),"Native primary pose and actual viewport dimensions.");
+    const auto before=Read(ui.workspace.OrdinaryViewportTarget());
+    const auto modal=[](){return ImGui::FindWindowByName("Reviewed Paired Mood Fidelity");};
+    const auto hit=[&](const char* label,bool disabled=false){return ui.Hit(modal(),label,false,false,disabled)&&ui.Draw(true);};
+    const auto field=[&](const char* label,const std::string& value){return ui.Field(modal(),label,value.c_str());};
+    const auto review=[&](const std::string& path,const std::string& sha){
+        return field("Project-relative Fidelity preset",path)&&field("Reviewed preset SHA-256",sha)&&hit("Review exact paired Mood Fidelity");
+    };
+    Need(ui.Menu("File","Install Reviewed Paired Mood Fidelity...")&&ui.Draw()&&modal()&&modal()->Active,
+         "Actual File operator modal opened.");
+    Need(review("fidelity/paired.json",std::string(64,'0'))&&unchanged()&&ui.logged.find("digest or size mismatch")!=std::string::npos,
+         "Actual wrong explicit digest refused.");
+    Need(review("fidelity/missing-pair.json",missing)&&unchanged()&&ui.logged.find("Exactly four complete paired")!=std::string::npos,
+         "Actual missing pair refused.");
+    Need(review("fidelity/unsupported-raster.json",unsupported)&&unchanged()&&
+         ui.logged.find("no automatic downgrade")!=std::string::npos&&hit("Confirm exact paired channels and make this the Project default")&&
+         hit("Install and Save Paired Mood Fidelity",true)&&unchanged(),"Actual unsupported supersampling cannot be silently installed.");
+    Need(review("fidelity/paired.json",digest)&&unchanged()&&ui.logged.find(digest)!=std::string::npos&&
+         ui.logged.find(ramp)!=std::string::npos&&ui.logged.find("New Fidelity ID: paired-fixture")!=std::string::npos&&
+         ui.logged.find("rounded to three decimals")!=std::string::npos,
+         "Actual explicit native decoded paired token and both digests shown.");
+    ImGuiWindow* channels=nullptr;
+    for(auto* window:ImGui::GetCurrentContext()->Windows)
+        if(window->Active&&std::string_view(window->Name).find("Exact reviewed paired channels")!=std::string_view::npos){
+            channels=window;break;
+        }
+    Need(channels&&channels->ScrollMax.y>0,"Actual scrollable paired channel review.");
+    std::string observed=ui.logged;
+    // Scroll the actual visible child using SDL, not direct scroll state.
+    const auto center=ImVec2{(channels->InnerClipRect.Min.x+channels->InnerClipRect.Max.x)*.5F,
+        (channels->InnerClipRect.Min.y+channels->InnerClipRect.Max.y)*.5F};
+    for(unsigned i=0;i<20&&channels->Scroll.y<channels->ScrollMax.y;++i){
+        Need(ui.Mouse(SDL_EVENT_MOUSE_MOTION,center),"Actual paired channel child hover.");
+        SDL_Event scroll{};scroll.type=SDL_EVENT_MOUSE_WHEEL;scroll.wheel.windowID=1;scroll.wheel.y=-3.F;
+        Need(QueueEditorInput(scroll,1)&&ui.Draw(true),"Actual SDL reviewed channels scroll.");
+        observed+=ui.logged;
+    }
+    Need(channels->Scroll.y>0&&observed.find("sunny-afternoon")!=std::string::npos&&observed.find("sunset-backlight")!=std::string::npos&&
+         observed.find("oppressive-overcast")!=std::string::npos&&observed.find("extreme-dramatic")!=std::string::npos&&
+         observed.find("Actor key: 0.420, 0.680, -0.620")!=std::string::npos&&
+         observed.find("World key: -0.450, 0.830, -0.330")!=std::string::npos&&
+         observed.find("World sky tint: 2.000, 0.550, 0.270")!=std::string::npos&&
+         observed.find("Actor shadow tint: 0.670, 0.550, 1.190")!=std::string::npos,
+         "Actual four reviewed channel rows and independently known actor/world values accessible.");
+    Need(hit("Install and Save Paired Mood Fidelity",true)&&unchanged()&&!ui.workspace.CanPlay(),
+        "Actual explicit acknowledgment gate.");
+    Need(ui.Key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&unchanged()&&
+         ui.workspace.SelectedStaticId()=="prop","Actual modal blocks ordinary Save/Undo.");
+    Need(hit("Confirm exact paired channels and make this the Project default"),"Actual explicit new default consent.");
+    {
+        OccupiedTextures resources;resources.Exhaust();
+        Need(hit("Install and Save Paired Mood Fidelity")&&unchanged()&&ui.workspace.PairedMoodFrames().empty(),
+            "Actual native capacity refusal before paired descriptor CAS.");
+    }
+    DrainReleasedTextures();
+    Need(Read(ui.workspace.OrdinaryViewportTarget())==before&&unchanged()&&ui.workspace.PresentedCharacterPose()==pose,
+         "Actual old native owner/target/pose/descriptor retained after GPU refusal.");
+    Need(hit("Install and Save Paired Mood Fidelity")&&ui.logged.find("Actual Base + four paired mood readbacks accepted")!=std::string::npos,
+         "Actual same reviewed source candidate accepted after real resource recovery.");
+    const auto receipt=ui.workspace.PairedMoodFrames();
+    Need(receipt.size()==5&&receipt[0].id=="base"&&receipt[0].changed_pixels==0,"Five actual accepted pre-CAS native readback witnesses.");
+    const auto bytes_sha=[](const Bytes& bytes){return Hash({reinterpret_cast<const char*>(bytes.data()),bytes.size()});};
+    const auto accepted_base=Read(ui.workspace.OrdinaryViewportTarget());
+    Need(bytes_sha(accepted_base)==receipt[0].rgba_sha256&&accepted_base!=before,
+         "Exact retained candidate Base native pixels, different from old profile.");
+    const auto committed=[&](){return edit->Project().fidelity_profiles.size()==4&&edit->SavedFidelity()&&
+        edit->SavedFidelity()->id=="paired-fixture"&&edit->Project().SelectedFidelity()==edit->SavedFidelity()&&
+        edit->Project().geometry.positions==old_positions&&edit->Project().geometry.triangles==old_indices&&
+        std::ranges::equal(edit->Project().geometry.CollisionPositions(),old_collision)&&
+        std::ranges::equal(edit->Project().geometry.CollisionTriangles(),old_ci)&&
+        edit->Project().static_instances==old_rows&&edit->Project().character_runtime_sha256==actor&&
+        ui.workspace.ObservationCamera().eye==camera.eye&&ui.workspace.ObservationCamera().target==camera.target&&
+        ui.workspace.PresentedCharacterPose()==pose&&ui.workspace.SelectedStaticId()=="prop"&&
+        ReadNativeSourceFile(recipe)==recipe_before&&!edit->IsDirty()&&!ui.workspace.PlayRequested();};
+    Need(committed()&&ReadNativeSourceFile(p)!=descriptor&&hit("Close"),"Actual append/default only and retained saved scene.");
+    Need(ui.Menu("View","Presentation")&&ui.Draw()&&ui.Draw(),"Actual ordinary Presentation dock.");
+    const auto current=[&](){
+        Need(ui.Draw()&&ui.Draw()&&committed()&&ui.workspace.OrdinaryViewportTarget().Width()==w&&
+            ui.workspace.OrdinaryViewportTarget().Height()==h,"Actual unchanged camera, geometry, dimensions and source.");
+        return Read(ui.workspace.OrdinaryViewportTarget());
+    };
+    Need(current()==accepted_base,"Actual normal viewport retains exact accepted Base.");
+    const auto select_mood=[&](const char* label,const char* id){
+        auto* panel_window=ImGui::FindWindowByName("Presentation");
+        if(!panel_window||!panel_window->Active)return false;
+        if(!ui.Hit(panel_window,"Emotion preview")&&!ui.Hit(panel_window,"##Emotion preview"))return false;
+        auto& popups=ImGui::GetCurrentContext()->OpenPopupStack;
+        return !popups.empty()&&ui.Hit(popups.back().Window,label)&&ui.Draw()&&edit->PresentationMoodPreview()==id;
+    };
+    const std::array<const char*,4> ids{"sunny-afternoon","sunset-backlight","oppressive-overcast","extreme-dramatic"};
+    const std::array<const char*,4> labels{"Sunny Afternoon","Sunset Backlight","Oppressive Overcast","Extreme Dramatic"};
+    for(std::size_t n=0;n<ids.size();++n){
+        Need(select_mood(labels[n],ids[n]),"Actual ordinary existing Emotion preview choice.");
+        const auto mood=current();
+        Need(receipt[n+1].id==ids[n]&&receipt[n+1].rgba_sha256==bytes_sha(mood)&&receipt[n+1].changed_pixels>100,
+             "Actual ordinary mood matches exact pre-CAS native readback.");
+        // Fixture explicitly gives both actors disjoint magenta pigment. The
+        // existing ring world uses green/teal floor. Only count homogeneous
+        // interior pixels of these disjoint base masks and same-class mood
+        // colors; edge, clear-background, or arbitrary pixel differences
+        // cannot serve as independent actor/world visibility evidence.
+        const auto same=[&](const Bytes& v,std::size_t a,std::size_t b){
+            return std::equal(v.begin()+a,v.begin()+a+4,v.begin()+b);
+        };
+        const auto core=[&](const Bytes& v,std::size_t i){
+            return same(v,i,i-4)&&same(v,i,i+4)&&same(v,i,i-4*w)&&same(v,i,i+4*w);
+        };
+        const auto magenta=[](const Bytes& v,std::size_t i){return v[i]>20&&v[i+2]>20&&v[i+1]<=3&&v[i+3]==255;};
+        const auto world=[](const Bytes& v,std::size_t i){return v[i+1]>40&&int(v[i+1])>=int(v[i])+20&&v[i+2]>20&&v[i+1]>=v[i+2]&&v[i+3]==255;};
+        std::size_t actor_changed=0,world_changed=0;
+        for(unsigned y=1;y+1<h;++y)for(unsigned x=1;x+1<w;++x){
+            const std::size_t i=4*(std::size_t(y)*w+x);
+            if(std::equal(mood.begin()+i,mood.begin()+i+4,accepted_base.begin()+i))continue;
+            if(!core(accepted_base,i)||!core(mood,i))continue;
+            if(magenta(accepted_base,i)&&magenta(mood,i))++actor_changed;
+            if(world(accepted_base,i)&&world(mood,i))++world_changed;
+        }
+        std::cout<<"Actual paired mood "<<ids[n]<<" actor-core="<<actor_changed<<" world-core="<<world_changed<<" changed="<<receipt[n+1].changed_pixels<<'\n';
+        Need(actor_changed>=16&&world_changed>=16,"Actual distinct known actor and world homogeneous pixel changes.");
+    }
+    Need(select_mood("Base","")&&current()==accepted_base,"Actual ordinary existing Base return exact.");
+    const auto cold=NativeEditSession::Open(project_path,error);
+    Need(cold&&cold->SavedFidelity()&&cold->SavedFidelity()->id=="paired-fixture"&&cold->SavedFidelity()->actor_moods.size()==4&&
+         cold->SavedFidelity()->scene_moods.size()==4&&cold->PresentationMoodPreview().empty()&&
+         cold->Project().static_instances==old_rows&&cold->Project().geometry.positions==old_positions,
+         "Actual independent cold paired descriptor/default, old bindings exact.");
+    Need(ui.Hit(ImGui::FindWindowByName("Inspector"),"Apply Transform")&&ui.Draw()&&edit->IsDirty()&&
+         edit->Project().static_instances[0].uniform_scale==.85F&&ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&
+         !edit->IsDirty()&&edit->Project().static_instances==old_rows,"Actual unrelated Inspector draft retained through install.");
+    std::cout<<"Actual reviewed paired Mood Fidelity SDL/Vulkan,4 actor/scene pairs, exact Base and candidate pixels, source retained.\n";
+}
+
 }
 int main(int argc,char** argv)
 {
-    if(argc!=3&&!(argc==4&&std::string_view(argv[3])=="--group-ui")&&
+    if(argc!=3&&!(argc==4&&(std::string_view(argv[3])=="--group-ui"||std::string_view(argv[3])=="--paired-mood-ui"))&&
        !(argc==6&&std::string_view(argv[5])=="--layout-ui"))return 1;
-    try{if(argc==6)TestLayoutUi(argv[1],argv[2],argv[3],argv[4]);else if(argc==4)TestGroupUi(argv[1],argv[2]);else TestUi(argv[1],argv[2]);return 0;}
+    try{if(argc==6)TestLayoutUi(argv[1],argv[2],argv[3],argv[4]);else if(argc==4&&std::string_view(argv[3])=="--paired-mood-ui")TestPairedMoodUi(argv[1],argv[2]);else if(argc==4)TestGroupUi(argv[1],argv[2]);else TestUi(argv[1],argv[2]);return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

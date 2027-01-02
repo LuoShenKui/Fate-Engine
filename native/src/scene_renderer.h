@@ -524,6 +524,9 @@ public:
     // the project, and its pose/exposure are independent of the primary.
     bool SetAdditionalActor(std::string_view actor_id,const SkinnedCharacter& asset,std::array<float,3> position,float yaw);
     bool SetAdditionalActorPose(std::string_view actor_id,std::span<const CharacterMatrix> pose);
+    // Value-only legacy peer pose witness, never an owned-mode staging row.
+    std::optional<std::vector<CharacterMatrix>> SnapshotAdditionalActorPublishedPose(std::string_view actor_id) const
+    {return !owned_trio_mode_&&OwnsPeer(actor_id)?additional_actor_->SnapshotPublishedPose():std::nullopt;}
     bool SetAdditionalActorPoseExpression(std::string_view actor_id,std::span<const CharacterMatrix> pose,std::span<const CharacterExpressionAmount> mix);
     bool SetAdditionalActorGarmentSimulation(std::string_view actor_id,std::size_t contact,std::span<const std::array<float,3>> positions);
     const std::vector<fate::npr::GarmentContactResult>* AdditionalActorGarmentContactResults(std::string_view actor_id) const

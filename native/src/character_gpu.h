@@ -27,6 +27,8 @@ inline bgfx::VertexLayout CharacterRasterVertexLayout()
     return layout;
 }
 
+class NativeGenericMultisurfaceTexturedReview;
+
 class CharacterGpu
 {
     friend class NativeGenericTexturedRasterEvidence; // private exact abstract test only, no handle escape.
@@ -261,6 +263,12 @@ private:
     // upload call. Normally null; no public API, no persistent pixels.
     std::array<std::array<std::uint8_t,64>,4>* base_texture_decode_evidence_{};
     std::vector<bgfx::TextureHandle> images_;
+    // Separate explicit local typed opaque profile; image index + storage
+    // policy are different caches. Ordinary base, hair/face data and
+    // coverage-preserving hair mips never use this policy or cache.
+    const NativeGenericMultisurfaceTexturedReview* reviewed_opaque_mip_source_{};
+    std::vector<bgfx::TextureHandle> reviewed_opaque_mip_images_;
+    std::array<std::array<std::uint8_t,84>,4>* reviewed_opaque_mip_evidence_{};
     struct HairCutoutTexture
     {
         std::uint32_t image;

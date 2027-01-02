@@ -66,7 +66,7 @@ public:
     void PollLocalDraftWindow();
     bool MayClose() const;
     void RequestClose() { close_requested_ = true; }
-    bool PlayRequested() const { return !scene_motion_modal_ && !environment_revision_modal_ && !static_group_modal_ && !static_prop_layout_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
+    bool PlayRequested() const { return !scene_motion_modal_ && !environment_revision_modal_ && !paired_mood_modal_ && !static_group_modal_ && !static_prop_layout_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
     const EditorGenericCreatorInspection* GenericCreatorInspection()const noexcept{return generic_creator_.get();}
     const EditorStaticCharacterInspection* StaticCharacterInspection()const noexcept{return static_inspection_.get();}
     const std::string& StaticInspectionDiagnostic()const noexcept{return static_inspection_error_;}
@@ -79,6 +79,10 @@ public:
     };
     const std::optional<StaticInspectionPresentation>& StaticInspectionPresented()const noexcept{return static_inspection_presented_;}
     const SceneViewportTarget& OrdinaryViewportTarget()const noexcept{return viewport_;}
+    // Value-only witness of actual pre-publication Base + four mood native
+    // readbacks. Cleared on a new install or different Project; no texture/approval authority.
+    struct PairedMoodFrameWitness {std::string id,rgba_sha256;std::size_t changed_pixels{};};
+    const std::vector<PairedMoodFrameWitness>& PairedMoodFrames()const noexcept{return paired_mood_frames_;}
     // Read-only observation of an independently accepted import audition.
     const SceneViewportTarget* SceneMotionAuditionTarget() const
     {return scene_motion_preview_renderer_?&scene_motion_preview_target_:nullptr;}
@@ -91,7 +95,7 @@ public:
     std::string_view StaticPlacementManifestDraft() const {return environment_manifest_.data();}
     bool CanPlay() const
     {
-        return !scene_motion_modal_ && !environment_revision_modal_ && !static_group_modal_ && !static_prop_layout_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
+        return !scene_motion_modal_ && !environment_revision_modal_ && !paired_mood_modal_ && !static_group_modal_ && !static_prop_layout_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
@@ -149,6 +153,16 @@ private:
     };
     std::optional<PendingEnvironmentRevision> environment_revision_pending_;
     bool environment_revision_modal_{},environment_revision_checkpoint_ack_{},environment_revision_reversal_ack_{},environment_revision_frame_accepted_{};
+    std::string PairedMoodBlockReason()const;
+    bool DrawPairedMoodFidelity(bool show_button,bool requested);
+    void ProcessPairedMoodAfterFrame(std::uint32_t completed_frame);
+    std::array<char,1024> paired_mood_path_{};
+    std::array<char,65> paired_mood_sha_{};
+    std::optional<NativeEditSession::PairedMoodFidelityRevision> paired_mood_reviewed_;
+    std::optional<NativeFidelityProfile> paired_mood_profile_;
+    std::vector<PairedMoodFrameWitness> paired_mood_frames_;
+    bool paired_mood_modal_{},paired_mood_ack_{},paired_mood_pending_{},paired_mood_accepted_{};
+    std::string paired_mood_error_;
     enum class StaticGroupAction{Duplicate,Undo,Redo,PlaceLayout};
     struct PendingStaticGroup{
         StaticGroupAction action;

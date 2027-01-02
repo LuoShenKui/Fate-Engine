@@ -3,7 +3,10 @@
 #include "scene_renderer.h"
 #include "native_npr_pass_schedule.h"
 
+#include <algorithm>
 #include <array>
+#include <span>
+#include <string_view>
 #include <iostream>
 #include <set>
 #include <stdexcept>
@@ -16,6 +19,7 @@ class NativeGenericTexturedRasterEvidence {
     static constexpr std::uint16_t W=1280,H=720;
     using Image=std::vector<std::uint8_t>;
     using Decoded=std::array<std::array<std::uint8_t,64>,4>;
+    using MipChains=std::array<std::array<std::uint8_t,84>,4>;
     static void Need(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
     struct Readback {
         bgfx::TextureHandle handle=BGFX_INVALID_HANDLE;
@@ -52,9 +56,41 @@ class NativeGenericTexturedRasterEvidence {
         Need(waits<=8,"unexpected actual readback frame latency");
         return pixels;
     }
+    // Read actual resident uploaded RGBA8 source mip, not a regenerated
+    // image, CPU witness, sampler result or render target. Pinned Vulkan
+    // uses vkCmdCopyImage for equal-format texture regions. Destination is
+    // readback-only, same SRGB format/extent, and lives until actual ready.
+    static void ReadMip(SceneRenderer& scene,bgfx::TextureHandle source,unsigned level,std::span<std::uint8_t> pixels){
+        Need(level<3&&bgfx::isValid(source),"actual source mip owner");
+        const std::uint16_t side=static_cast<std::uint16_t>(4U>>level);
+        Need(pixels.size()==std::size_t(side)*side*4,"exact mip output extent");
+        constexpr auto flags=BGFX_TEXTURE_SRGB|BGFX_TEXTURE_BLIT_DST|BGFX_TEXTURE_READ_BACK;
+        Need(bgfx::isTextureValid(0,false,1,bgfx::TextureFormat::RGBA8,flags),"actual SRGB mip readback capability");
+        Readback read{bgfx::createTexture2D(side,side,false,1,bgfx::TextureFormat::RGBA8,flags)};
+        Need(bgfx::isValid(read.handle)&&read.handle.idx!=source.idx,"distinct actual mip readback allocation");
+        struct Drain{
+            SceneRenderer& scene;bool done=false;
+            ~Drain(){if(!done)scene.EndFrame(bgfx::frame());bgfx::resetView(SceneRenderer::viewport_view+1);}
+        } drain{scene};
+        const bgfx::TextureRegion dst{.handle=read.handle,.width=side,.height=side};
+        const bgfx::TextureRegion src{.handle=source,.mip=static_cast<std::uint8_t>(level),.width=side,.height=side};
+        bgfx::setViewMode(SceneRenderer::viewport_view+1,bgfx::ViewMode::Sequential);
+        bgfx::blit(SceneRenderer::viewport_view+1,dst,src);
+        auto frame=bgfx::frame();scene.EndFrame(frame);
+        const auto ready=bgfx::read({.handle=read.handle},pixels.data());
+        unsigned waits=0;
+        do{frame=bgfx::frame();scene.EndFrame(frame);++waits;}
+        while(!fate::npr::TrioReadbackFrameReached(frame,ready));
+        drain.done=true;
+        Need(waits<=8,"unexpected actual mip readback frame latency");
+    }
 public:
     static void Run(const NativeGenericMultisurfaceTexturedReview& source,Decoded& decoded,Image& empty,Image& raster,
-        const NativeGenericMultisurfaceTexturedPoseReview* pose=nullptr,Image* posed=nullptr,Image* restored=nullptr){
+        const NativeGenericMultisurfaceTexturedPoseReview* pose=nullptr,Image* posed=nullptr,Image* restored=nullptr,
+        MipChains* uploaded_mips=nullptr,MipChains* stored_mips=nullptr){
+        const bool mip_storage=uploaded_mips&&stored_mips;
+        Need((!uploaded_mips&&!stored_mips)||(mip_storage&&!pose&&!posed&&!restored),
+            "distinct actual local opaque mip storage mode");
         Need((!pose&&!posed&&!restored)||(pose&&posed&&restored&&(&pose->TexturedNeutral()==&source)&&
             pose->RequiresExternalReview()&&pose->RestoredNativeWorldError()==0&&pose->RestoredNativePositionError()==0),
             "exact same typed textured pose owner and complete capture outputs");
@@ -64,6 +100,24 @@ public:
             asset.garment_contacts.empty(),"exact typed local abstract textured neutral source");
         SceneRenderer scene;
         SceneViewportTarget target;
+        // Mode/source lifetime remains inside the private typed test.
+        // Never issue a public renderer/actor or raw handle capability.
+        struct Mode{
+            SceneRenderer& scene;CharacterGpu& gpu;bool enabled;
+            ~Mode(){
+                // Covers early typed initialization/observation/capture
+                // allocation failure before an inner readback drain exists.
+                if(enabled)scene.EndFrame(bgfx::frame());
+                gpu.reviewed_opaque_mip_source_=nullptr;gpu.reviewed_opaque_mip_evidence_=nullptr;
+            }
+        } mode{scene,scene.character_,mip_storage};
+        if(mip_storage){
+            Need(std::ranges::all_of(source.TextureOwners(),[](const auto& row){
+                return row.width==4&&row.height==4&&row.min_filter==9987&&row.mag_filter==9729&&
+                    row.wrap_s==10497&&row.wrap_t==10497;
+                }),"exact genuine four 4x4 full mip sampler owners");
+            scene.character_.reviewed_opaque_mip_source_=&source;
+        }
         Need(scene.Initialize(SceneGeometry{},false,true),"actual empty native SceneRenderer");
         scene.SetCamera({{.625F,1.125F,3.2F},{.625F,1.125F,0.F},true});
         scene.SetAnimeEnabled(false);
@@ -77,14 +131,15 @@ public:
         // result. UploadImage remains the same ordinary base-texture path.
         struct Observe {
             CharacterGpu& gpu;
-            ~Observe(){gpu.base_texture_decode_evidence_=nullptr;}
+            ~Observe(){gpu.base_texture_decode_evidence_=nullptr;gpu.reviewed_opaque_mip_evidence_=nullptr;}
         };
         {
-            scene.character_.base_texture_decode_evidence_=&decoded;
+            if(mip_storage)scene.character_.reviewed_opaque_mip_evidence_=uploaded_mips;
+            else scene.character_.base_texture_decode_evidence_=&decoded;
             Observe guard{scene.character_};
             Need(scene.SetCharacter(asset,{0.F,0.F,0.F}),"actual native skinned character initialize, bimg decode and bgfx upload");
         }
-        const auto& gpu=scene.character_;
+        auto& gpu=scene.character_;
         Need(gpu.asset_==&asset&&gpu.images_.size()==4&&gpu.draws_.size()==4&&
             gpu.pose_publication_valid_&&gpu.PoseRevision()>0&&gpu.SnapshotPublishedPose()==std::optional{asset.bind_world}&&
             !gpu.HasAuthoredCameraMorph()&&!gpu.HasEyeOverlayStacks()&&!gpu.HasFaceLayers()&&
@@ -95,8 +150,9 @@ public:
             const auto& material=asset.materials.at(owner.material);
             Need(material.base_texture.has_value(),"actual base texture binding");
             const auto& texture=asset.textures.at(*material.base_texture);
-            const auto handle=gpu.images_.at(texture.image);
-            Need(bgfx::isValid(handle)&&draw.texture.idx==handle.idx&&distinct.insert(handle.idx).second&&
+            const auto handle=(mip_storage?gpu.reviewed_opaque_mip_images_:gpu.images_).at(texture.image);
+            Need((!mip_storage||!bgfx::isValid(gpu.images_.at(texture.image)))&&
+                bgfx::isValid(handle)&&draw.texture.idx==handle.idx&&distinct.insert(handle.idx).second&&
                 draw.sampler_flags==0&&draw.primitive==owner.primitive&&draw.stream==owner.vertex_stream&&
                 bgfx::isValid(draw.index)&&bgfx::isValid(gpu.streams_.at(owner.vertex_stream))&&
                 !draw.transparent&&draw.cutoff<0.F&&draw.color==std::array{1.F,1.F,1.F,1.F},
@@ -105,6 +161,26 @@ public:
         Need(!scene.SceneShadowsActive()&&!scene.ActorShadowActive()&&!scene.plain_character_presentation_&&!scene.anime_enabled_,
             "no shadow/ramp/lighting modifiers in base-level sample");
         raster=Capture(scene,target);
+        if(mip_storage){
+            // Exact cache reuse under the actual same immutable material
+            // and same image/chain policy. Budget zero succeeds because
+            // we do not allocate/duplicate or borrow the level-zero cache.
+            Need(gpu.reviewed_opaque_mip_images_.size()==4,"actual separate full-chain cache");
+            for(const auto& owner:source.Owners()){
+                const auto& material=asset.materials.at(owner.material);
+                const auto image=asset.textures.at(*material.base_texture).image;
+                const auto handle=gpu.reviewed_opaque_mip_images_.at(image);
+                std::size_t no_budget=0;bgfx::TextureHandle reused=BGFX_INVALID_HANDLE;std::uint32_t flags=1;
+                Need(gpu.PrepareBaseTexture(&material,asset.images,asset.textures,no_budget,reused,flags)&&
+                    no_budget==0&&reused.idx==handle.idx&&flags==0&&!bgfx::isValid(gpu.images_.at(image)),
+                    "actual same full mip cache reuse and separate level-zero cache");
+                auto& output=stored_mips->at(image);
+                ReadMip(scene,handle,0,std::span(output).first(64));
+                ReadMip(scene,handle,1,std::span(output).subspan(64,16));
+                ReadMip(scene,handle,2,std::span(output).subspan(80,4));
+            }
+            return;
+        }
         if(!pose)return; // preserves the original actual neutral-only route
         // Private actual handle identity, never a returned handle or a
         // second texture/mesh upload. All pose draws use the same resident
@@ -153,18 +229,20 @@ public:
 };
 
 int main(int argc,char** argv){
-    if(argc!=19&&argc!=25)return 2;
+    const bool mip_storage=argc==20&&std::string_view(argv[19])=="--opaque-mip-storage";
+    if(argc!=19&&argc!=25&&!mip_storage)return 2;
     const auto file=[&](unsigned i){return NativeGenericMultisurfaceReviewInputs::File{std::filesystem::path(argv[1+2*i]),argv[2+2*i]};};
     const NativeGenericMultisurfaceTexturedReviewInputs in{{file(0),file(1),file(2),file(3),file(4),file(6),file(7),file(8)},file(5)};
     try{
         std::string error;
         NativeGenericMultisurfaceTexturedReview::Ptr source;
         NativeGenericMultisurfaceTexturedPoseReview::Ptr pose;
-        if(argc==19)source=VerifyNativeGenericMultisurfaceTexturedReview(in,error);
+        if(argc==19||mip_storage)source=VerifyNativeGenericMultisurfaceTexturedReview(in,error);
         else pose=VerifyNativeGenericMultisurfaceTexturedPoseReview({in,file(9),file(10),file(11)},error);
         if(!source&&!pose)throw std::runtime_error(error);
         const auto& neutral=pose?pose->TexturedNeutral():*source;
         std::array<std::array<std::uint8_t,64>,4> decoded{};
+        std::array<std::array<std::uint8_t,84>,4> uploaded_mips{},stored_mips{};
         std::vector<std::uint8_t> empty,raster,posed,restored;
         {
             bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
@@ -172,15 +250,20 @@ int main(int argc,char** argv){
             struct Graphics {~Graphics(){bgfx::shutdown();}} guard;
             if(bgfx::getRendererType()!=bgfx::RendererType::Vulkan||bgfx::getCaps()->originBottomLeft)
                 throw std::runtime_error("actual Vulkan top-left offscreen backend required");
-            NativeGenericTexturedRasterEvidence::Run(neutral,decoded,empty,raster,pose.get(),pose?&posed:nullptr,pose?&restored:nullptr);
+            NativeGenericTexturedRasterEvidence::Run(neutral,decoded,empty,raster,pose.get(),pose?&posed:nullptr,pose?&restored:nullptr,
+                mip_storage?&uploaded_mips:nullptr,mip_storage?&stored_mips:nullptr);
         }
         if(empty.size()!=1280U*720*4||raster.size()!=empty.size()||
             (pose&&(posed.size()!=empty.size()||restored.size()!=empty.size())))throw std::runtime_error("complete readback");
         // Binary child output is retained privately by the wrapper, not a
         // public API or file handle. Frame bytes follow one exact delimiter.
-        std::cout<<(pose?"\nNATIVE_GENERIC_TEXTURED_POSE_RASTER_V1 Vulkan RGBA8 linear 1280x720 mip0 retained-resources\n":
+        std::cout<<(mip_storage?"\nNATIVE_GENERIC_TEXTURED_MIP_STORAGE_V1 Vulkan RGBA8 sRGB 4/2/1\n":
+            pose?"\nNATIVE_GENERIC_TEXTURED_POSE_RASTER_V1 Vulkan RGBA8 linear 1280x720 mip0 retained-resources\n":
             "\nNATIVE_GENERIC_TEXTURED_RASTER_V1 Vulkan RGBA8 linear 1280x720 mip0\n");
-        for(const auto& pixels:decoded)std::cout.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());
+        if(mip_storage){
+            for(const auto& pixels:uploaded_mips)std::cout.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());
+            for(const auto& pixels:stored_mips)std::cout.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());
+        }else for(const auto& pixels:decoded)std::cout.write(reinterpret_cast<const char*>(pixels.data()),pixels.size());
         std::cout.write(reinterpret_cast<const char*>(empty.data()),empty.size());
         std::cout.write(reinterpret_cast<const char*>(raster.data()),raster.size());
         if(pose){

@@ -9,6 +9,7 @@
 #endif
 #include "editor_saved_project_fork.h"
 #include "editor_environment_revision_frame.h"
+#include <picosha2.h>
 #ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_CHECK
 #include "editor_local_draft_preview.h"
 #endif
@@ -34,6 +35,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <fstream>
 #include <json.hpp>
 #include <limits>
@@ -212,7 +214,7 @@ bool EditorWorkspace::MayClose() const
 #ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
     if(generic_creator_active_&&generic_creator_&&generic_creator_->HasUnsavedScaleLayer())return false;
 #endif
-    return !scene_motion_modal_&&!environment_revision_modal_&&!static_group_modal_&&!static_prop_layout_modal_&&!static_group_pending_&&!local_draft_check_busy_&&!static_inspection_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
+    return !scene_motion_modal_&&!environment_revision_modal_&&!paired_mood_modal_&&!static_group_modal_&&!static_prop_layout_modal_&&!static_group_pending_&&!local_draft_check_busy_&&!static_inspection_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
 }
 
 EditorWorkspace::EditorWorkspace(NativeEditSession& edit)
@@ -315,6 +317,7 @@ void EditorWorkspace::RestoreDockState(const EditorDockState& state)
 
 bool EditorWorkspace::OpenProject(const std::filesystem::path& path,std::string& error)
 {
+    if(paired_mood_modal_||paired_mood_pending_){error="Close the reviewed paired Mood Fidelity operation before opening another Project.";return false;}
     if(scene_motion_modal_||scene_motion_pending_){error="Close Scene Motion before opening another Project.";return false;}
     if(static_inspection_busy_||static_inspection_modal_){error="Return to the ordinary Project before opening another.";return false;}
     if (edit_.IsDirty() || drag_ || export_.Running())
@@ -423,6 +426,8 @@ void EditorWorkspace::AdoptPreparedProject(NativeEditSession next,std::unique_pt
     scene_.reset(); // Its borrowed asset/profile storage belongs to the still-live old edit.
     environment_revision_history_.reset(); // A different descriptor/session adoption invalidates this separate revision history.
     environment_revision_frame_accepted_=false;environment_revision_pending_.reset();
+    paired_mood_modal_=paired_mood_pending_=paired_mood_ack_=paired_mood_accepted_=false;
+    paired_mood_reviewed_.reset();paired_mood_profile_.reset();paired_mood_frames_.clear();paired_mood_error_.clear();
     static_prop_layout_modal_=false;static_prop_layout_reviewed_.reset();static_prop_layout_mapping_.clear();
     static_prop_layout_ids_.clear();static_prop_layout_ack_=false;static_prop_layout_mapped_=false;
     static_prop_layout_result_.clear();static_prop_layout_error_.clear();
@@ -2198,6 +2203,7 @@ void EditorWorkspace::ProcessEnvironmentRevisionAfterFrame(std::uint32_t complet
     if(static_group_pending_){ProcessStaticGroupAfterFrame(completed_frame);return;}
     if(scene_motion_preview_clear_||scene_motion_preview_request_){ProcessSceneMotionPreviewAfterFrame(completed_frame);return;}
     if(scene_motion_pending_){ProcessSceneMotionAfterFrame(completed_frame);return;}
+    if(paired_mood_pending_){ProcessPairedMoodAfterFrame(completed_frame);return;}
     if(!environment_revision_pending_)return;
     auto pending=std::move(*environment_revision_pending_);environment_revision_pending_.reset();
     const auto* context=ImGui::GetCurrentContext();
@@ -2296,6 +2302,234 @@ bool EditorWorkspace::DrawEnvironmentRevision(bool show_button,bool requested)
         close_requested_=false;environment_revision_modal_=false;environment_revision_reviewed_.reset();
         environment_revision_pending_.reset();
         environment_revision_checkpoint_ack_=false;environment_revision_reversal_ack_=false;ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();return true;
+}
+
+std::string EditorWorkspace::PairedMoodBlockReason()const
+{
+    const auto& project=edit_.Project();
+    if(!edit_.HasSource()||project.empty_scene||!project.character||!edit_.SavedFidelity()||edit_.IsDirty())
+        return "Open a freshly saved ordinary Project with a character, environment and existing Fidelity.";
+    if(SavedProjectForkBusy()||environment_revision_modal_||environment_revision_pending_||
+       static_group_modal_||static_group_pending_||static_prop_layout_modal_||scene_motion_modal_||scene_motion_pending_||
+       scene_motion_preview_renderer_||scene_motion_preview_clear_||scene_motion_preview_request_||
+       motion_||motion_preview_springs_||audition_signed_motion_||audition_candidate_motion_||creator_project_||creator_scene_||
+       preview_pose_hz_||draft_clip_smear_||draft_clip_hitstop_)
+        return "Finish the active preview, review, drag or export; reopen if necessary.";
+    if(environment_revision_history_||primary_revision_history_)
+        return "Resolve and reopen after the separate model or environment revision history first.";
+    if(edit_.SavedFidelity()!=project.SelectedFidelity()||edit_.ActorOutlinePreview()||edit_.ActorKeyLightPreview()||
+       edit_.ActorKeySpacePreview()||edit_.FaceKeyPreview()||edit_.SceneKeyLightPreview()||edit_.SceneShadowPreview()||
+       edit_.SceneWindPreview()||!edit_.PresentationMoodPreview().empty())
+        return "Restore the saved Base Fidelity and resolve all temporary lighting previews first.";
+    if(!scene_||rendered_geometry_revision_!=edit_.GeometryRevision()||!viewport_.Width()||!viewport_.Height()||
+       !bgfx::isValid(viewport_.Color())||preview_outline_supersample_||viewport_.Samples()!=1||
+       !fate::editor_environment_frame::Supports(viewport_.Width(),viewport_.Height()))
+        return "Install requires a current supported ordinary 1x viewport; no silent scale fallback.";
+    return {};
+}
+
+void EditorWorkspace::ProcessPairedMoodAfterFrame(std::uint32_t completed_frame)
+{
+    paired_mood_pending_=false;
+    const auto* context=ImGui::GetCurrentContext();
+    if(!paired_mood_modal_||!context||context->WithinFrameScope||!paired_mood_reviewed_||
+       !paired_mood_profile_||!paired_mood_ack_){
+        paired_mood_error_="Reviewed paired Mood Fidelity requires an exclusive completed host frame.";return;
+    }
+    if(const auto blocked=PairedMoodBlockReason();!blocked.empty()){paired_mood_error_=blocked;return;}
+    try{
+        auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+        const auto camera=ObservationCamera();const auto old_pose=scene_->SnapshotCharacterPublishedPose();
+        const auto& peers=edit_.Project().additional_actors;
+        const std::string peer_id=peers.empty()?std::string{}:peers.front().id;
+        const auto old_peer=peer_id.empty()?std::nullopt:scene_->SnapshotAdditionalActorPublishedPose(peer_id);
+        SceneViewportTarget accepted;
+        std::vector<PairedMoodFrameWitness> witnesses;witnesses.reserve(5);
+        auto next=edit_.InstallReviewedPairedMoodFidelity(*paired_mood_reviewed_,paired_mood_error_,
+            [&](const NativeProject& candidate,std::string& diagnostic){
+                const auto* f=candidate.SelectedFidelity();
+                if(!f||f->viewport_samples!=1||f->runtime_supersample){
+                    diagnostic="This initial install requires an authored 1x, non-runtime-supersampled Fidelity; no settings are rewritten.";return false;
+                }
+                if(!PrepareScene(candidate,*renderer,doors)||doors!=editable_doors_){
+                    diagnostic="Actual candidate renderer or existing Door inventory refused; Project unchanged.";return false;
+                }
+                const auto pose=renderer->SnapshotCharacterPublishedPose();
+                const auto peer_pose=peer_id.empty()?std::nullopt:renderer->SnapshotAdditionalActorPublishedPose(peer_id);
+                if(!old_pose||!pose||*pose!=*old_pose||(!peer_id.empty()&&(!old_peer||!peer_pose||*peer_pose!=*old_peer))){
+                    diagnostic="Current primary/peer published pose cannot be retained exactly; Project unchanged.";return false;
+                }
+                renderer->ApplyFidelity(*f);
+                if(!renderer->SetAnimeEnabled(true)||renderer->RuntimeSupersampling()!=f->runtime_supersample){
+                    diagnostic="Exact candidate Base Fidelity could not be prepared; Project unchanged.";return false;
+                }
+                renderer->SetCamera(camera);renderer->SetCharacterFaceLayersEnabled(preview_face_layers_);
+                using Pixel=fate::editor_environment_frame::RgbaPixel;
+                std::vector<Pixel> base,pixels;
+                const auto frame=[&](std::string_view id,std::vector<Pixel>& readback){
+                    diagnostic.clear();
+                    if(!renderer->ApplyPresentationMood(*f,id)){
+                        diagnostic="Actual paired mood application refused: "+std::string(id.empty()?"Base":id);return false;
+                    }
+                    if(!fate::editor_environment_frame::Submit(*renderer,accepted,viewport_.Width(),viewport_.Height(),completed_frame,diagnostic)||
+                       accepted.Width()!=viewport_.Width()||accepted.Height()!=viewport_.Height()||accepted.Samples()!=1||
+                       accepted.HasStencil()!=viewport_.HasStencil()||accepted.DepthFormat()!=viewport_.DepthFormat()||
+                       !bgfx::isValid(accepted.Framebuffer())||!bgfx::isValid(accepted.DepthAttachment())||
+                       accepted.Framebuffer().idx==viewport_.Framebuffer().idx||accepted.Color().idx==viewport_.Color().idx||
+                       accepted.DepthAttachment().idx==viewport_.DepthAttachment().idx||
+                       !fate::editor_environment_frame::Read(*renderer,accepted,completed_frame,diagnostic,&readback)){
+                        if(diagnostic.empty())diagnostic="Actual paired mood view, attachments or readback refused.";
+                        return false;
+                    }
+                    const auto shadow=std::ranges::find(f->scene_moods,id,&NativeSceneMood::id);
+                    const auto requested=shadow==f->scene_moods.end()?f->EffectiveSceneShadows():std::optional{shadow->shadows};
+                    const bool active=requested&&requested->strength>0.F;
+                    if(renderer->SceneShadowsActive()!=active||renderer->ActorShadowActive()!=(active&&requested->actor_cast)||
+                       renderer->SnapshotCharacterPublishedPose()!=pose||
+                       (!peer_id.empty()&&renderer->SnapshotAdditionalActorPublishedPose(peer_id)!=peer_pose)){
+                        diagnostic="Actual shadow admission or same published pose differs for "+std::string(id.empty()?"Base":id);return false;
+                    }
+                    return true;
+                };
+                const auto witness=[&](std::string id,const std::vector<Pixel>& p){
+                    const auto* begin=reinterpret_cast<const std::uint8_t*>(p.data());
+                    const auto digest=picosha2::hash256_hex_string(begin,begin+p.size()*sizeof(Pixel));
+                    std::size_t changed=0;
+                    for(std::size_t i=0;i<p.size();++i)if(p[i]!=base[i])++changed;
+                    witnesses.push_back({std::move(id),digest,changed});
+                };
+                if(!frame({},base))return false;
+                witness("base",base);
+                for(const auto& mood:f->actor_moods){
+                    if(!frame(mood.id,pixels)||pixels.size()!=base.size())return false;
+                    witness(mood.id,pixels);
+                }
+                // Return to exactly the initial candidate Base at the same
+                // camera and primary pose. The retained front is this actual
+                // final completed target, not a recreation after publication.
+                if(!frame({},pixels)||pixels!=base){
+                    if(diagnostic.empty())diagnostic="Actual candidate did not return to exact Base pixels; Project unchanged.";
+                    return false;
+                }
+                return true;
+            });
+        if(!next)return;
+        scene_.reset();edit_=std::move(*next);scene_=std::move(renderer);editable_doors_=std::move(doors);
+        rendered_geometry_revision_=edit_.GeometryRevision();viewport_.Swap(accepted);
+        // Rebind only the now-owned ramp; selected settings and completed
+        // candidate image remain exact. No second submission after CAS.
+        scene_->SetAnimeProfile(&edit_.Project().SelectedFidelity()->ramp);
+        paired_mood_frames_=std::move(witnesses);paired_mood_accepted_=true;paired_mood_error_.clear();
+        paired_mood_reviewed_.reset();paired_mood_profile_.reset();paired_mood_ack_=false;
+        status_="Paired Mood Fidelity installed as Project default after actual Base + four mood readbacks.";
+    }catch(const std::exception& ex){paired_mood_error_=ex.what();}
+}
+
+bool EditorWorkspace::DrawPairedMoodFidelity(bool show_button,bool requested)
+{
+    const auto blocked=PairedMoodBlockReason();
+    ImGui::BeginDisabled(!blocked.empty());
+    const bool open=show_button&&ImGui::Button("Install Reviewed Paired Mood Fidelity...");
+    ImGui::EndDisabled();
+    if(show_button&&!blocked.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s",blocked.c_str());
+    if((requested||open)&&blocked.empty()){
+        paired_mood_modal_=true;paired_mood_accepted_=false;paired_mood_ack_=false;paired_mood_pending_=false;
+        paired_mood_reviewed_.reset();paired_mood_profile_.reset();paired_mood_frames_.clear();
+        paired_mood_path_.fill(0);paired_mood_sha_.fill(0);paired_mood_error_.clear();
+        ImGui::OpenPopup("Reviewed Paired Mood Fidelity");
+    }
+    if(!paired_mood_modal_)return false;
+    ImGui::SetNextWindowSize({680.F,0.F},ImGuiCond_Appearing);
+    if(!ImGui::BeginPopupModal("Reviewed Paired Mood Fidelity",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+        paired_mood_modal_=false;paired_mood_pending_=false;return true;
+    }
+    if(!paired_mood_accepted_){
+        ImGui::TextWrapped("Select an existing Project-relative v1 Fidelity preset and enter its separately reviewed SHA-256. No import, copying, signing or automatic approval. This appends a new profile, makes it active and saves it as the Project default; the existing profiles and Recipe remain unchanged.");
+        ImGui::TextWrapped("Initial scope is ordinary 1x only. The existing paired renderer must accept Base plus all four moods at the same camera and pose, then return to exact Base before the descriptor is saved. No hardware or standalone rendering claim.");
+        const bool changed=ImGui::InputText("Project-relative Fidelity preset",paired_mood_path_.data(),paired_mood_path_.size());
+        const bool changed_sha=ImGui::InputText("Reviewed preset SHA-256",paired_mood_sha_.data(),paired_mood_sha_.size());
+        if(changed||changed_sha){paired_mood_reviewed_.reset();paired_mood_profile_.reset();paired_mood_ack_=false;paired_mood_error_.clear();}
+        ImGui::BeginDisabled(!blocked.empty()||!paired_mood_path_[0]||std::strlen(paired_mood_sha_.data())!=64||paired_mood_pending_);
+        if(ImGui::Button("Review exact paired Mood Fidelity")){
+            NativeFidelityProfile profile{};paired_mood_ack_=false;paired_mood_profile_.reset();
+            paired_mood_reviewed_=edit_.ReviewPairedMoodFidelity(std::filesystem::u8path(paired_mood_path_.data()),
+                paired_mood_sha_.data(),paired_mood_error_,&profile);
+            if(paired_mood_reviewed_)paired_mood_profile_=std::move(profile);
+        }
+        ImGui::EndDisabled();
+        if(paired_mood_profile_&&paired_mood_reviewed_){
+            const auto& profile=*paired_mood_profile_;
+            const auto text=[](const std::filesystem::path& p){const auto u=p.generic_u8string();return std::string(u.begin(),u.end());};
+            const auto space=[](ActorKeySpace s){return s==ActorKeySpace::Camera?"camera":s==ActorKeySpace::Actor?"actor":"world";};
+            const auto vector=[](const char* label,const std::array<float,3>& v){
+                ImGui::Text("%s: %.3f, %.3f, %.3f",label,v[0],v[1],v[2]);
+            };
+            const auto shadow=[&](const std::optional<NativeSceneShadowStyle>& s){
+                if(!s){ImGui::TextUnformatted("Scene shadows: absent");return;}
+                ImGui::Text("Scene shadow strength %.3f | softness %.3f texels | actor cast %s",s->strength,s->softness_texels,s->actor_cast?"on":"off");
+                vector("Scene shadow tint",s->tint_linear);
+            };
+            const auto face=[&](const std::optional<NativeFaceKey>& key){
+                if(!key){ImGui::TextUnformatted("Separate face key: absent");return;}
+                ImGui::Text("Face key space: %s",space(key->space));vector("Face key",key->direction);
+                if(key->tint_linear)vector("Face key tint",*key->tint_linear);
+            };
+            ImGui::Text("New Fidelity ID: %s | %s",profile.id.c_str(),profile.label.c_str());
+            ImGui::TextWrapped("Preset SHA-256: %s",paired_mood_reviewed_->preset_sha256.c_str());
+            ImGui::TextWrapped("Ramp: %s",text(paired_mood_reviewed_->ramp).c_str());
+            ImGui::TextWrapped("Ramp SHA-256: %s",paired_mood_reviewed_->ramp_sha256.c_str());
+            ImGui::TextWrapped("Channel values below are rounded to three decimals for display. Review and installation use the exact decoded values and pinned bytes.");
+            if(ImGui::BeginChild("Exact reviewed paired channels",{640,300},ImGuiChildFlags_Borders)){
+            ImGui::SeparatorText("Base");
+            ImGui::Text("Outline %s | Eye %s | Hair %s | Face %s",profile.outlines?"on":"off",profile.eye?"on":"off",profile.hair?"on":"off",profile.face?"on":"off");
+            ImGui::Text("Viewport samples %u | Runtime supersample %s",profile.viewport_samples,profile.runtime_supersample?"on":"off");
+            vector("World key",profile.SceneKeyLight());ImGui::Text("Actor key space: %s",space(profile.actor_key_space));
+            if(const auto key=profile.IndependentActorKeyLight())vector("Actor key",*key);
+            if(profile.actor_shadow_tint_linear)vector("Actor shadow tint",*profile.actor_shadow_tint_linear);
+            vector("Actor exposure",profile.actor_exposure_linear);face(profile.face_key);shadow(profile.EffectiveSceneShadows());
+            ImGui::Text("Outline shadow %.3f px | lit %.3f px",profile.actor_outline.shadow_pixels,profile.actor_outline.lit_pixels);
+            vector("Outline ink",profile.actor_outline.linear_ink);
+            for(const auto& actor:profile.actor_moods){
+                ImGui::SeparatorText(actor.id.c_str());ImGui::TextUnformatted(actor.label.c_str());
+                ImGui::Text("Actor key space: %s",space(actor.space));vector("Actor key",actor.key);
+                vector("Actor shadow tint",actor.shadow_tint_linear);vector("Actor exposure",actor.exposure_linear);
+                face(actor.face_key?actor.face_key:profile.face_key);
+                const auto world=std::ranges::find(profile.scene_moods,actor.id,&NativeSceneMood::id);
+                if(world!=profile.scene_moods.end()){
+                    vector("World key",world->key);vector("World environment tint",world->environment_tint_linear);
+                    vector("World sky tint",world->sky_tint_linear);shadow(world->shadows);
+                }
+            }
+            }
+            ImGui::EndChild();
+            const bool unrenderable=profile.viewport_samples!=1||profile.runtime_supersample;
+            if(unrenderable)ImGui::TextWrapped("Unsupported initial install raster mode: no automatic downgrade is allowed.");
+            ImGui::Checkbox("Confirm exact paired channels and make this the Project default",&paired_mood_ack_);
+            ImGui::BeginDisabled(!blocked.empty()||unrenderable||!paired_mood_ack_||paired_mood_pending_);
+            if(ImGui::Button("Install and Save Paired Mood Fidelity"))paired_mood_pending_=true;
+            ImGui::EndDisabled();
+        }
+        if(paired_mood_pending_)ImGui::TextUnformatted("Waiting for actual completed native candidate frames before Save.");
+        if(!blocked.empty())ImGui::TextWrapped("%s",blocked.c_str());
+        if(!paired_mood_error_.empty())ImGui::TextWrapped("%s",paired_mood_error_.c_str());
+    }else{
+        ImGui::TextUnformatted("Actual Base + four paired mood readbacks accepted. Exact Base restored and saved.");
+        for(const auto& row:paired_mood_frames_)
+            ImGui::Text("%s | %zu changed pixels from Base",row.id.c_str(),row.changed_pixels);
+        ImGui::TextWrapped("Use the existing Emotion preview selector to switch among these moods. The saved preset starts at Base.");
+        if(bgfx::isValid(viewport_.Color())){
+            const float width=240.F,height=width*viewport_.Height()/viewport_.Width();
+            const bool flip=bgfx::getCaps()->originBottomLeft;
+            ImGui::Image(ImTextureRef(EditorImguiRenderer::TextureId(viewport_.Color(),true)),{width,height},
+                {0,flip?1.F:0.F},{1,flip?0.F:1.F});
+        }
+    }
+    if(ImGui::Button("Close")||close_requested_){
+        close_requested_=false;paired_mood_modal_=paired_mood_pending_=paired_mood_ack_=false;
+        paired_mood_reviewed_.reset();paired_mood_profile_.reset();ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();return true;
 }
@@ -7889,8 +8123,12 @@ void EditorWorkspace::Draw()
         return; // Never submit both views in one Draw.
     }
 #endif
+    if(paired_mood_modal_||paired_mood_pending_){
+        ImGui::DockSpaceOverViewport(0,nullptr,ImGuiDockNodeFlags_KeepAliveOnly);
+        ImGui::Begin("Fate Scene");DrawPairedMoodFidelity(false,false);ImGui::End();return;
+    }
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},scene_motion{},replace_environment{},duplicate_static_group{},save_prop_layout{},place_prop_layout{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},inspect_static_character{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},scene_motion{},replace_environment{},paired_mood{},duplicate_static_group{},save_prop_layout{},place_prop_layout{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},inspect_static_character{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -7922,6 +8160,12 @@ void EditorWorkspace::Draw()
                 menu.replace_environment=ImGui::MenuItem("Replace Reviewed Environment...",nullptr,false,environment_block.empty());
                 if(!environment_block.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                     ImGui::SetTooltip("%s",environment_block.c_str());
+            }
+            if(!edit_.Project().empty_scene){
+                const auto mood_block=PairedMoodBlockReason();
+                menu.paired_mood=ImGui::MenuItem("Install Reviewed Paired Mood Fidelity...",nullptr,false,mood_block.empty());
+                if(!mood_block.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    ImGui::SetTooltip("%s",mood_block.c_str());
             }
             menu.reload=ImGui::MenuItem("Reload from Disk","F8",false,can_switch && edit_.CanReload());
             ImGui::Separator();
@@ -7998,6 +8242,8 @@ void EditorWorkspace::Draw()
         };
         if(edit_.HasSource()&&!edit_.Project().empty_scene){
             if(DrawEnvironmentRevision(!use_menu,menu.replace_environment)){ImGui::End();return;}
+            if(!use_menu)toolbar_next(100.F);
+            if(DrawPairedMoodFidelity(!use_menu,menu.paired_mood)){ImGui::End();return;}
             if(!use_menu)toolbar_next(100.F);
         }
         if(SceneMotionAvailable()||scene_motion_modal_)

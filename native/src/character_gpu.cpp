@@ -1,5 +1,6 @@
 #include "native_peer_garment_audit.h"
 #include "character_gpu.h"
+#include "native_generic_multisurface_textured_review.h"
 #include "native_owned_physical_garment_contract.h"
 #include "character_iris_palette_rgb.h"
 #include "static_texture_mips.h"
@@ -89,7 +90,8 @@ std::vector<std::uint8_t> HairCutoutMips(const void* rgba,int w,int h,std::uint8
 
 bgfx::TextureHandle UploadImage(std::span<const std::uint8_t> encoded, std::size_t& budget, bool srgb = true,
     std::uint8_t cutout_mip_threshold = 0, bool static_mips = false, bool alpha_weighted = false, bool linear_mask_mips = false, const CharacterTexturePalette* texture_palette=nullptr,
-    std::string* diagnostic=nullptr,std::array<std::uint8_t,64>* decode_evidence=nullptr)
+    std::string* diagnostic=nullptr,std::array<std::uint8_t,64>* decode_evidence=nullptr,
+    std::array<std::uint8_t,84>* mip_evidence=nullptr)
 {
     const auto failed=[&](std::string_view reason){
         if(diagnostic)*diagnostic=reason;
@@ -109,6 +111,9 @@ bgfx::TextureHandle UploadImage(std::span<const std::uint8_t> encoded, std::size
     if(decode_evidence&&(!srgb||info.m_width!=4||info.m_height!=4||cutout_mip_threshold||
         static_mips||alpha_weighted||linear_mask_mips||texture_palette))
         return failed("exact 4x4 SRGB base-level decode evidence required");
+    if(mip_evidence&&(!srgb||info.m_width!=4||info.m_height!=4||cutout_mip_threshold||
+        !static_mips||alpha_weighted||linear_mask_mips||texture_palette||decode_evidence))
+        return failed("exact 4x4 SRGB opaque full-chain evidence required");
     auto* rgba = bimg::imageParse(&allocator, encoded.data(), bytes, bimg::TextureFormat::RGBA8);
     if (!rgba) return failed("bimg imageParse RGBA8 rejected actual encoded image");
     bgfx::TextureHandle result = BGFX_INVALID_HANDLE;
@@ -136,11 +141,14 @@ bgfx::TextureHandle UploadImage(std::span<const std::uint8_t> encoded, std::size
         {
             const auto chain=StaticSrgbMips({static_cast<const std::uint8_t*>(rgba->m_data),size},
                 rgba->m_width,rgba->m_height,budget,alpha_weighted);
-            if (chain)
+            if (chain&&(!mip_evidence||chain->size()==mip_evidence->size()))
             {
                 result=bgfx::createTexture2D(rgba->m_width,rgba->m_height,true,1,bgfx::TextureFormat::RGBA8,flags,
                     bgfx::copy(chain->data(),static_cast<std::uint32_t>(chain->size())));
-                if (bgfx::isValid(result)) budget-=chain->size();
+                if (bgfx::isValid(result)){
+                    budget-=chain->size();
+                    if(mip_evidence)std::ranges::copy(*chain,mip_evidence->begin());
+                }
             }
         }
         else if (cutout_mip_threshold && (rgba->m_width>1 || rgba->m_height>1))
@@ -232,6 +240,7 @@ CharacterGpu::~CharacterGpu()
     for (auto h : streams_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : expression_streams_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : images_) if (bgfx::isValid(h)) bgfx::destroy(h);
+    for (auto h : reviewed_opaque_mip_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (const auto& m : hair_cutout_textures_) if (bgfx::isValid(m.handle)) bgfx::destroy(m.handle);
     for (auto h : mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
     for (auto h : mip_hair_mask_images_) if (bgfx::isValid(h)) bgfx::destroy(h);
@@ -319,6 +328,39 @@ bool CharacterGpu::PrepareBaseTexture(const CharacterMaterial* m,const std::vect
 {
         texture = white_;
         sampler_flags = 0;
+        // Opt-in only through an actual immutable verified textured source.
+        // No mip inference or cache mutation in any existing public route.
+        if(reviewed_opaque_mip_source_){
+            const auto& own=*reviewed_opaque_mip_source_;
+            const auto& asset=own.Asset();
+            if(&images!=&asset.images||&textures!=&asset.textures||asset_!=&asset||!m||!m->base_texture||
+                !std::ranges::any_of(asset.materials,[&](const auto& material){return &material==m;})||
+                m->alpha!=CharacterMaterial::Alpha::Opaque||m->base_color!=std::array{1.F,1.F,1.F,1.F}||
+                m->base_texcoord!=0||m->hair_image||m->face_field||m->hair_cutout_mips||m->hair_mask_mips||
+                m->texture_palette||m->authored_base_rgb||m->surface_ink||m->ramp_normal_guide||m->camera_correction||
+                m->face_layer!=FaceLayerRole::None||m->eye_overlay_stack||m->eye_catchlight!=0.F||
+                m->vertex_shadow_bias_strength!=0.F||*m->base_texture>=textures.size())return false;
+            const auto& binding=textures[*m->base_texture];
+            if(binding.image>=images.size()||binding.wrap_s!=10497||binding.wrap_t!=10497||binding.mag_filter!=9729||
+                (binding.min_filter!=9729&&binding.min_filter!=9987))return false;
+            const auto row=std::ranges::find_if(own.TextureOwners(),[&](const auto& x){
+                return x.texture_index==*m->base_texture&&x.material==m->name&&x.image_index==binding.image&&
+                    x.min_filter==binding.min_filter&&x.mag_filter==binding.mag_filter&&x.wrap_s==binding.wrap_s&&x.wrap_t==binding.wrap_t;
+            });
+            if(row==own.TextureOwners().end())return false;
+            const auto image=binding.image;
+            const bool full=binding.min_filter==9987;
+            // Only two explicit stock sampler modes currently accepted:
+            // 9729 level zero linear and 9987 linear/linear full chain.
+            // Both repeat and linear MAG; no hair/palette/material fallback.
+            auto& cache=(full?reviewed_opaque_mip_images_:images_).at(image);
+            if(reviewed_opaque_mip_evidence_&&(!full||image>=reviewed_opaque_mip_evidence_->size()||
+                    images.size()!=reviewed_opaque_mip_evidence_->size()))return false;
+            if(!bgfx::isValid(cache))cache=UploadImage(images[image].encoded,budget,true,0,full,false,false,nullptr,diagnostic,nullptr,
+                    reviewed_opaque_mip_evidence_?&(*reviewed_opaque_mip_evidence_)[image]:nullptr);
+            if(!bgfx::isValid(cache))return false;
+            texture=cache;return true;
+        }
         if (m && m->base_texture)
         {
             const auto& binding = textures[*m->base_texture];
@@ -367,6 +409,12 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     return false;
 #else
     if (asset_||static_asset_) return false;
+    if(reviewed_opaque_mip_source_&&(&reviewed_opaque_mip_source_->Asset()!=&asset||
+        !reviewed_opaque_mip_source_->RequiresExternalReview()||reviewed_opaque_mip_source_->TextureOwners().empty()||
+        reviewed_opaque_mip_source_->TextureOwners().size()!=asset.primitives.size()||
+        base_texture_decode_evidence_||!asset.garment_contacts.empty()||!asset.expressions.empty()||
+        !asset.morph_delta_streams.empty()))return false;
+    if(reviewed_opaque_mip_evidence_&&!reviewed_opaque_mip_source_)return false;
     std::string stack_error;
     if(!fate::npr::ValidateEyeOverlayStackBindings(asset,stack_error))
     {
@@ -377,6 +425,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
     asset_ = &asset;
     if(!InitializePrograms())return false;
     images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
+    if(reviewed_opaque_mip_source_)reviewed_opaque_mip_images_.resize(asset.images.size(),BGFX_INVALID_HANDLE);
     mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     mip_hair_mask_images_.resize(asset.images.size(), BGFX_INVALID_HANDLE);
     streams_.resize(asset.vertex_streams.size(), BGFX_INVALID_HANDLE);
@@ -505,6 +554,7 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
 
 bool CharacterGpu::InitializeStaticInspection(const NativeStaticCharacterInspectionAsset& source,std::string& error)
 {
+    if(reviewed_opaque_mip_source_||reviewed_opaque_mip_evidence_){error="distinct local opaque mip source cannot enter static inspection";return false;}
     const auto fail=[&](std::string reason){error=std::move(reason);return false;};
     if(asset_||static_asset_||source.Surfaces().size()!=3||source.Materials().size()!=3)return fail("static typed surface/program ownership");
     static_asset_=&source;

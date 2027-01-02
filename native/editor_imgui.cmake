@@ -57,7 +57,8 @@ endif()
 add_library(fate_native_editor_workspace STATIC src/editor_workspace.cpp src/editor_export.cpp src/editor_layout_preferences.cpp)
 target_include_directories(fate_native_editor_workspace SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
 target_link_libraries(fate_native_editor_workspace PUBLIC fate_native_editor_renderer
-    fate_native_authoring fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion fate_native_motion_audition SDL3::SDL3)
+    fate_native_authoring fate_native_project fate_native_scene_renderer fate_native_navigation fate_native_character_motion fate_native_motion_audition SDL3::SDL3
+    PRIVATE picosha2)
 # Same explicit default-OFF V2 audit capability as the actual draft API.
 # No separate switch can expose a draft action without its implementation.
 if(FATE_NATIVE_BUILD_PROJECT_V2_AUDIT)
@@ -410,6 +411,9 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_prop_group_test.py" "$<TARGET_FILE:fate_native_environment_revision_ui_test>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --ui)
             set_tests_properties(fate_native_vulkan_static_prop_group_ui PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE LABELS graphics)
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+                add_test(NAME fate_native_vulkan_paired_mood_fidelity_ui COMMAND "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_paired_mood_fidelity_test.py" "$<TARGET_FILE:fate_native_environment_revision_ui_test>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --ui)
+                set_tests_properties(fate_native_vulkan_paired_mood_fidelity_ui PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE LABELS graphics)
                 add_test(NAME fate_native_vulkan_static_prop_layout_ui COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_prop_layout_test.py" "$<TARGET_FILE:fate_native_environment_revision_ui_test>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --ui)
                 set_tests_properties(fate_native_vulkan_static_prop_layout_ui PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE LABELS graphics)

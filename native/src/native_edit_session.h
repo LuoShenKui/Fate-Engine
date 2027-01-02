@@ -61,7 +61,8 @@ public:
         bool operator==(const PairedMoodFidelityRevision&) const = default;
     };
     std::optional<PairedMoodFidelityRevision> ReviewPairedMoodFidelity(
-        const std::filesystem::path& preset,std::string_view sha256,std::string& error) const;
+        const std::filesystem::path& preset,std::string_view sha256,std::string& error,
+        NativeFidelityProfile* decoded_profile=nullptr) const;
     std::optional<NativeEditSession> InstallReviewedPairedMoodFidelity(
         const PairedMoodFidelityRevision& reviewed,std::string& error,const DescriptorPreflight& prepare={}) const;
 
