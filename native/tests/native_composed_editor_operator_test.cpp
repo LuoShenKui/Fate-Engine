@@ -470,7 +470,18 @@ int RunSceneMotionOperatorFixture(const char* folder,const char* expected_invent
             "Actual SDL opens and pauses motion preview.");
         Need(MotionHit(ui,"Pose cadence"),"Actual cadence combo.");
         auto& pop=ImGui::GetCurrentContext()->OpenPopupStack;
-        Need(!pop.empty()&&ui.Hit(pop.back().Window,"12 fps"),"Actual SDL selects 12 fps.");
+        auto* motion_child=MotionChild();
+        Need(motion_child&&!pop.empty()&&pop.back().Window&&
+            pop.back().PopupId==ImHashStr("##ComboPopup",0,motion_child->GetID("Pose cadence")),
+            "Actual Pose cadence combo popup identity.");
+        // The pinned ImGui legacy Combo helper PushID(i) wraps every
+        // Selectable. Its real row ID is not the popup's plain label ID.
+        constexpr int pose_12_index=2;
+        static_assert(CharacterPoseExposure::Rates[pose_12_index]==12);
+        auto* cadence_popup=pop.back().Window;
+        const auto pose_12_id=ImHashStr("12 fps",0,cadence_popup->GetID(pose_12_index));
+        Need(ui.Hit(cadence_popup,"12 fps",false,false,false,pose_12_id),
+            "Actual SDL selects 12 fps.");
         Need(edit->Project().character_pose_hz==0&&ReadNativeSourceFile(project)==original,"Unsaved cadence only preview.");
         Need(MotionHit(ui,"Save cadence to Project")&&ui.Draw(),"Actual SDL saves cadence.");
         SceneClipIdentity(edit->Project(),12,std::nullopt);
