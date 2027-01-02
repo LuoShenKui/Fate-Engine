@@ -1,0 +1,18 @@
+# Actual genuine abstract optional FaceLight companion variant and native CPU reader
+
+Exact published optional wrapper source 020b9f6465819d7668e02c846ed37454fc6723ae, tree a4bdd81c05cfc5b4ec4267e839bcaf1ead10f278. Actual local pure Python execution EXIT 0, wall 5.417 s. Eight exact source files unchanged. Actual log d81e8acbea129560d7cb01fc127648cb2453aef77eb4a5784511fb1aee054249; timing c4098ff71380b0997cb53657692f7913e05a38e30a8e6a5f9240f56684c1197c; source manifest 321cea661952b9e1a43ef3df5e94c327039ee800111da637f05a5e2f8986f186; exit record 9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa.
+
+Exact prior genuine abstract Blender base marker d48ce0734ba13f463bc52260f09846ad2cf9f3dceed16c28cb4994d633395c8f; prior no-light companion 0fbbde2c4636d578ee89c7596321a00f2a47b8690055f0ea9acaef99e1af3122; actual marked GLB c04663d43771f3a72cae2364067660fa3e8610ef454640d109ddc713fb29b10f; actual geometry-mask digest 9a15679b22906109f69676d010a278c4f4b9658f4401fecbc1d019de943f966b. Complete existing no-light companion independently rederived exactly before new profile creation. New separate actual private profile specifies actor-space +Y [0,1,0], tint_linear [.70,1,.80], existing_skin_ramp, exact marked source/geometry-mask and abstract Skin material; explicit technical top-surface choice, not a visual/art acceptance claim. No default light. Existing source, geometry, field, textures and all prior base/marked closure unchanged.
+
+New private profile SHA256 19f02ebd869bc1f811435c6bc090dae882adbbe66661de457083c8644d4fd6cc (369 bytes); separate companion marker e87edd0e3e7d54d69b5c31c91a44eb06166165d6134b494239f340e6d9723ed3 (4395 bytes). Actual new marker differs from old only in explicit optional profile reference; aggregate actual summary e969546c23a9fdf67aac17bf6cc996d2e0293fb3acb9482d520ae297c06dec34.
+
+## Actual existing native CPU Verify reader
+
+Exact existing native executable e4d12773a86c8a29f7c15a5cfc9df634b48258f587b7376ad9f9308ccbb5f710, built from 0bccc743569dc1c66e8a3fb381bf9f4da26e4f99 (tree 699d601b1baf0bce23a5b178c8f0cfb74b71da21). Targeted native companion decoder/graph/metadata/raw/Verify/test diff to 020b9f64 empty. No rebuild. Two actual separate read-only invocations with exact base marker and each independently approved selected companion SHA (including exact explicit consent SHA):
+
+- Prior no-light: EXIT 0; NATIVE_STATIC_FACE_COMPANION_CLOSURE_OK c04663d43771f3a72cae2364067660fa3e8610ef454640d109ddc713fb29b10f no-light source_vertices=4225 split=330. Actual log 77790d489a5fc32776d6a6f18932e41a8896c1ef347e453d20376c6a42517149.
+- New explicit-light: EXIT 0; NATIVE_STATIC_FACE_COMPANION_CLOSURE_OK c04663d43771f3a72cae2364067660fa3e8610ef454640d109ddc713fb29b10f explicit-light source_vertices=4225 split=330. Actual log 3774d05326779d25fec329419d71528505b25a9009737753ee0f8c0e19b64972.
+
+Actual full retained prior run directory inventory of 64 file content hashes (closure plus retained scripts/logs) independently checked unchanged after variant and after both native reads: manifest 3279278c5fcb992777b7af24fee11f91cea248151247651ba115787992b95622, both recheck logs identical SHA 879cd94c89be6485f8364b8ad5d41a470ada3ff35fb75c33f031e0f7460f330a. New profile and marker hashes unchanged after native reads.
+
+This is actual genuine abstract companion optional profile custody and native CPU verification, not actual rendering/visual causality, GUI/foreground Blender, new Blender operation, real human field, art, stage, signed Project, rig or Play. No private paths/assets published; both companion markers remain unsigned=true, native_verified=false, stageable=false and art_accepted=false. Typed native Verify is separate and cannot mutate or promote marker authority.
