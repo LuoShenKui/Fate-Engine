@@ -1,0 +1,28 @@
+# Actual separate front-facing abstract companion and native CPU reader
+
+Exact published source 0b78b3f3618ecdf9ce3a8793038f9e39c069c6ea, tree 2540576b4ccb831825a20164530a3c1e41ac7f17. Actual Blender 4.3.2 binary SHA256 0dfe9af0f3e67643ecf15327fa5e14e7315f61d1a81afdcafe76a71b1918e2b4. New real .35 m closed 16x16 abstract grid source, explicitly selected Blender -Y/native +Z face; existing top-facing source/markers unchanged. All four actual factory background/noautoexec/one-thread Blender processes EXIT 0, overall EXIT 0, wall 36.778 s. Fifteen exact source files checked unchanged. Raw aggregate log e7b5ba28bfb0df83c37b2df1e8550428dfeafd056415f01b701e463b5c533f0b, timing b754d1ceb1db6bd3b67de697c4464e49084bb6cd5fc1dc3d372f1263485bca8c, source manifest 15bbead806cd1954dc2b85543d06d7f80e8f1214495c6ef31f79c339caa854b1. Exit record SHA 9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa. Actual create/base cold/author/cold field logs respectively 884f4fa9189acc2d073b203a191f01b1ed097d7e7a9dc59eb6c0cdc5c2097eaa, 48bf7df01f194f81708afa5afe207a12e6cc187230cbe06621a0e0689d14a433, 88f3e71725ec34e6c9036e5ece08bdbb989ae6ee2e6fe578a3f6648a2dd33d05, d5671939d53a1080d370646bb975d7b3bf42da9c1d027c93c5361a17bf8c03c4.
+
+Actual genuine saved base, cold base marker, separate raw POINT authored source and independent cold complete graph and field. Actual referenced source vertices4225 (zero3264/core81/transition880), full excluded133632 actual corners exactly zero without clipping, actual indexed split330. Exact original base topology/positions/normals/UV/index/PNG and actual marked append-only scalar, no geometry changes after source save. Same independently declared raw topology and actual complete author/cold field receipts.
+
+Explicit native camera frame pivot approximately [0,.03,.17] m, radius .9 m, front +Z. Actual decoded marked source-facing witness (normal Z > .9 and positive camera dot) passed the predeclared positive core/positive/zero >=16 condition:
+
+- Core front-facing 105 of 105 actual indexed core vertices.
+- Positive front-facing 1042 actual indexed vertices.
+- Zero front-facing 3251 actual indexed vertices.
+
+This is actual source geometry/camera-normal evidence, **not raster pixels, visibility after occlusion, shader output, visual quality or art acceptance**. Existing top-facing fixture and markers have not been changed or relabeled. Separate actual no-light and explicit actor +Z [0,0,1] technical key tint [.70,1,.80] profile with unchanged source/field/pigments; no default light.
+
+Exact actual artifacts SHA256:
+
+- New saved base source db8f0bd61d2af241b8bf6c8876996f5535d9f7f9db851ceede3cfc4f476464d9; request dc1e3d764f6fc7e5bc6874254334b044ef1a51949e222fdaf7fb1817374c913a; base marker f9d18b91b892b45a3e4644fe68b4cac64a7d42b2e005e6764684d7d755f7737f.
+- Base GLB 0bb249e309ccceecd7610e0e7b5dbcef44f535735c6302676783dcf19cd5bc68; witness 7a0ab6cc1f2c90d383f9f6962ac69d73fcfe7410d0729d6703a87651ed65b755; selection 2f42ff4a9f6ba49c3178a96a8e9f11955b448b898947702f39a17c9173c30035; receipt 43af708eb2bb1f9ea08a6c79d9341a1888615141647f08fae8799c497e6ef7d9.
+- Authored source 03e9c89db126f7510a4a6d980b59c6e13d25d20363926a2cab08216989883982; author/cold capture receipt 04b2de118585eff8c3b01225336d5e14679151b61afc09d7cbb0ec8ccf44d4f3 / 607036148d8edb3834dff8b0ecaa714efb65f09eb12e135868d7fedd22999006; selected table f0cef7ce122d6c41515c5317a4486b94495f0078d2183ccc0b3a799acddc2163; derivative receipt 00e8ee4a752b83e3dfba7ef0f6be1cdcd32f4f1b99a6004d8b5eff86cf3bb46c.
+- Marked GLB 47bf771c659effe1ef36749e7c155ef4fec53f7453209deceb908178ff8365b3; geometry mask aff30689541ed2c8ce5dd58a1fadc17378b8893bf7a7b3841a828d4b4a0b4a24.
+- No-light marker 676592338bbf29147dfc1c1ecb62bc38e9569f9d4ca8ad5bfc48d7e5c99fabe9; explicit profile 2a3d692ad296c6328c135e6c2290831b39ae3a0a55f82f76ee21afffba0cd12f; light marker 638be0e8f2e1eb494f355494c354ab6b9594d8b2def7d54d776e8c4d5d9fffe0.
+- Actual no-light aggregate summary 25b58b201413b351c2e1012b915b46758af99934801f894597c5f5a60bd5b165; actual front/light aggregate a2b8f727a628a824ed39bf25bcd600244abd700f3759957ebe3190200544b6b9.
+
+Actual existing native full Verify CPU reader e4d12773a86c8a29f7c15a5cfc9df634b48258f587b7376ad9f9308ccbb5f710, build source 0bccc743569dc1c66e8a3fb381bf9f4da26e4f99, targeted decoder/metadata/graph/raw/Verify/test source diff to 0b78b3f3 empty, no rebuild. Separate explicit approved digest invocations both EXIT0 with exact same marked GLB and source_vertices=4225 split=330, respectively no-light and explicit-light. Logs d2f1ac4f9573a9c78fed5849d1c78c5025bb59f187e5998b4d1a5a3229f01589 and fec11ff6a7a619c723730f3a7e447438034fe30bfaa2cca9beacf4c7bee9f4c9.
+
+Prior retained top64 files manifest 3279278c5fcb992777b7af24fee11f91cea248151247651ba115787992b95622 and old light22 files manifest 5c4c8407f35d6d7e791871f44839090b496b7d12de45eabc2b99a5b09a9ac7a5 both exact before/after new fixture and native reader (recheck hashes 879cd94c89be6485f8364b8ad5d41a470ada3ff35fb75c33f031e0f7460f330a and c16ac4f3a23c6420dc1813b4a9114d43b0df18711c5a862f4631bfc4d9ec8ad0). New front39 actual artifact files exact before/after native: manifest 397958240ce407c25add095fdcfd1c56b862e2719fe6d6a7ec6dc401433fe808, recheck 135feb68fdaf89737a2ee6963237d0bddf05d3a8e581a56099150d91a0608e6d.
+
+Genuine actual abstract DCC and native CPU companion closure only. No native GPU/GUI/foreground Blender, real artist/human model, pixel or visual acceptance, Project/Play/rig/sign/staging. No private paths or source/asset bytes published. Both markers remain unsigned=true/native_verified=false/stageable=false/art_accepted=false; separate native CPU Verify does not change markers.
