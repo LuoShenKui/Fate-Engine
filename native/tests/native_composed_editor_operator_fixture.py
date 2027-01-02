@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -51,7 +52,7 @@ def pin_inventory(base, root):
     return sha(marker)
 
 
-def reject_repointed_recipe(room, root, env, logs, environment_revision=False):
+def reject_repointed_recipe(room, root, env, logs, environment_revision=False, static_prop_group=False):
     # Separate generated test-only sibling; marker itself is legitimately
     # repinned to prove descriptor confinement, not merely stale-pin refusal.
     wrong = Path(tempfile.mkdtemp(prefix="fate-composed-operator-")).resolve()
@@ -67,7 +68,7 @@ def reject_repointed_recipe(room, root, env, logs, environment_revision=False):
     pin = pin_inventory(wrong, wrong_root)
     before = tree(wrong)
     out = run_capture(logs / "repointed-recipe", room, "--smoke-test-composed-editor-operator",
-                      wrong, pin, *(["--environment-revision"] if environment_revision else []),
+                      wrong, pin, *(["--environment-revision"] if environment_revision else ["--static-prop-group"] if static_prop_group else []),
                       env=env, expected=1, timeout=30)
     assert "Generated Project descriptor must name exact fixture Recipe" in out
     assert tree(wrong) == before and not (wrong / "game").exists()
@@ -166,9 +167,9 @@ def run_active_stop(base, room, inventory_pin, env):
         # means the test fails and its disposable fixture stays intact.
 
 
-def prepare_environment(project, root):
-    # Only this new mode localizes the original exact consumed dependencies.
-    # Existing public composed fixture and all other modes remain unchanged.
+def localize_bound_scene(project, root):
+    # Only reviewed environment / group modes localize original exact deps.
+    # Prior ordinary/active-Stop fixture bytes remain unchanged.
     folder = project.parent
     doc = json.loads(project.read_bytes())
     shutil.copyfile(root/"style/profiles/anime/programmable-cel-v1.json", folder/"ramp.json")
@@ -183,6 +184,11 @@ def prepare_environment(project, root):
     assert door["checksum"] == "sha256:"+sha(folder/"door/manifest.json")
     door["source"]["uri"] = "file://door"
     lock.write_text(json.dumps(ld))
+    return folder
+
+
+def prepare_environment(project, root):
+    folder=localize_bound_scene(project,root)
     # Exactly one distant tile, x=3..6,z=6..9. The original quarter-floor
     # and central-gap runtime probes, player lane, and prop remain unchanged.
     old = folder/"navigation_ring.glb"
@@ -208,7 +214,44 @@ def prepare_environment(project, root):
     return sha(old),sha(payload),sha(manifest)
 
 
-def run(driver, room, player, repo, base, active_stop=False, environment_revision=False):
+def seed_group_source(project):
+    # Separate explicit fixture setup after the actual old API seed.
+    # Original transformed prop untouched. Add one different signed public
+    # technical mesh payload (same indexed ring, authored opaque pigment).
+    folder=project.parent
+    doc=json.loads(project.read_bytes());recipe=folder/doc["recipe"]
+    original=json.loads(recipe.read_bytes());rows=original["static_instances"]
+    assert len(rows)==1 and rows[0]["id"]=="static-1"
+    first=rows[0]
+    original_manifest=folder/first["asset_manifest"]
+    manifest=json.loads(original_manifest.read_bytes())
+    old=original_manifest.parent/manifest["runtime"]["entry"]
+    assert sha(old)==first["runtime_sha256"]==manifest["runtime"]["sha256"]
+    secondary=folder/"props/secondary";secondary.mkdir()
+    def paint(j):
+        assert len(j["meshes"])==1 and "materials" not in j
+        j["materials"]=[{"pbrMetallicRoughness":{"baseColorFactor":[.18,.48,.72,1]}}]
+        for primitive in j["meshes"][0]["primitives"]:primitive["material"]=0
+    payload=secondary/"navigation_ring.glb"
+    payload.write_bytes(glb_variant(old.read_bytes(),paint))
+    manifest["asset"]["id"]="fate.scene.navigation.ring.group-secondary-fixture"
+    manifest["asset"]["name"]="Second group fixture ring"
+    manifest["runtime"]["sha256"]=sha(payload)
+    secondary_manifest=secondary/"navigation.asset.json"
+    secondary_manifest.write_text(json.dumps(manifest))
+    # Use exact float32 authored coordinates for independently expected
+    # native output; all other first prop values remain byte/meaning exact.
+    f32=lambda x:struct.unpack("<f",struct.pack("<f",x))[0]
+    row=copy.deepcopy(first)
+    row.update(id="static-2",asset_manifest="props/secondary/navigation.asset.json",
+               runtime_sha256=sha(payload),position_meters=[2.125,first["position_meters"][1],8.75],
+               uniform_scale=f32(.1))
+    rows.append(row)
+    recipe.write_text(json.dumps(original))
+    return sha(original_manifest),sha(old),sha(secondary_manifest),sha(payload)
+
+
+def run(driver, room, player, repo, base, active_stop=False, environment_revision=False, static_prop_group=False):
     token = base / ".operator-fixture"
     token.write_bytes(b"FATE_COMPOSED_EDITOR_OPERATOR_DISPOSABLE_V1\n")
     root = base / "source"
@@ -216,12 +259,14 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     project, assets = staged(root, repo, [])
     assert assets[0][1] != assets[1][1]
     environment = prepare_environment(project, root) if environment_revision else None
+    if static_prop_group:localize_bound_scene(project,root)
     out = base / "game"
     # This setup is real native authoring API execution, not a mouse gesture.
     seed = run_capture(base / "seed", driver, project, root, out,
                        assets[0][0], assets[1][0], assets[0][1], assets[1][1],
                        "author-only")
     assert "CompositionSaved," in seed and not out.exists()
+    group = seed_group_source(project) if static_prop_group else None
     before = tree(root)
     project_rel = project.relative_to(root)
     doc = json.loads(project.read_bytes())
@@ -233,7 +278,7 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     initial_project_sha = sha(project)
     inventory_pin = pin_inventory(base, root)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("FATE_NATIVE_SMOKE_", "FATE_NATIVE_QA_"))}
-    if active_stop or environment_revision:
+    if active_stop or environment_revision or static_prop_group:
         # This run is the explicit composed Stop fixture, never a blend with
         # inherited unrelated GPU, camera, actor-prep or audit probes.
         env = {k: v for k, v in env.items() if not k.startswith("FATE_NATIVE_")}
@@ -242,13 +287,13 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     xdg = base / "xdg"
     xdg.mkdir(mode=0o700)
     env.update(FATE_NATIVE_RENDERER="vulkan", LP_NUM_THREADS="1", XDG_RUNTIME_DIR=str(xdg))
-    rejected_pin = reject_repointed_recipe(room, root, env, base, environment_revision)
+    rejected_pin = reject_repointed_recipe(room, root, env, base, environment_revision, static_prop_group)
     stop_receipt = None
     if active_stop:
         operator, stop_receipt = run_active_stop(base, room, inventory_pin, env)
     else:
         operator = run_capture(base / "operator", room, "--smoke-test-composed-editor-operator",
-                               base, inventory_pin, *(["--environment-revision"] if environment_revision else []), env=env, timeout=360)
+                               base, inventory_pin, *(["--environment-revision"] if environment_revision else ["--static-prop-group"] if static_prop_group else []), env=env, timeout=360)
     assert "ACTUAL_COMPOSED_EDITOR_OPERATOR" in operator
     rows = [l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorFinitePlay,")]
     assert len(rows) == 1 and rows[0][1] == "Vulkan" and int(rows[0][2]) > 0
@@ -279,12 +324,43 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
         assert sha(project) == initial_project_sha
     assert changed == expected_changed and not added, (changed, added)
     saved_recipe = json.loads(recipe.read_bytes())
-    assert len(old_recipe["static_instances"]) == len(saved_recipe["static_instances"]) == 1
-    assert math.isclose(old_recipe["static_instances"][0]["uniform_scale"], .15, abs_tol=1e-7)
-    assert math.isclose(saved_recipe["static_instances"][0]["uniform_scale"], .14, abs_tol=1e-7)
-    expected_recipe = copy.deepcopy(old_recipe)
-    expected_recipe["static_instances"][0]["uniform_scale"] = saved_recipe["static_instances"][0]["uniform_scale"]
-    assert saved_recipe == expected_recipe, "Only the actual UI prop scale may change."
+    group_receipt=None
+    if static_prop_group:
+        assert int(rows[0][2])==132
+        expected_recipe=copy.deepcopy(old_recipe)
+        assert len(expected_recipe["static_instances"])==2
+        for i,row in enumerate(old_recipe["static_instances"]):
+            copy_row=copy.deepcopy(row)
+            copy_row["id"]="static-"+str(i+3)
+            copy_row["position_meters"][0]+=4
+            expected_recipe["static_instances"].append(copy_row)
+        assert saved_recipe==expected_recipe,"Only the exact two translated group copies may be saved."
+        group_rows=[l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorStaticGroup,")]
+        assert len(group_rows)==1 and len(group_rows[0])==5
+        changed_pixels,known,before_indices,after_indices=map(int,group_rows[0][1:])
+        assert changed_pixels>100 and known>=16 and after_indices-before_indices==96
+        ground=[l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorGroupGround,")]
+        assert len(ground)==2 and all(len(row)==5 for row in ground)
+        for row,y in zip(ground,(0,.15)):
+            assert math.isclose(float(row[1]),y,abs_tol=.0001) and int(row[4])>0
+            assert all(math.isclose(float(x),y,abs_tol=.002) for x in row[2:4])
+        previous=base/"world-previous-group.json"
+        prior=[l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorGroupCheckpointRefused,")]
+        assert prior==[["ComposedOperatorGroupCheckpointRefused",sha(previous)]]
+        group_receipt={"changed_pixels":changed_pixels,"known_pigment_pixels":known,
+                       "before_collision_indices":before_indices,"after_collision_indices":after_indices,
+                       "actual_ground_rays_m":[[float(r[2]),float(r[3])] for r in ground],
+                       "actual_recast_route_point_counts":[int(r[4]) for r in ground],
+                       "previous_checkpoint_sha256":sha(previous),"previous_checkpoint_refused":True,
+                       "prop_asset1_manifest_sha256":group[0],"prop_asset1_runtime_sha256":group[1],
+                       "prop_asset2_manifest_sha256":group[2],"prop_asset2_runtime_sha256":group[3]}
+    else:
+        assert len(old_recipe["static_instances"]) == len(saved_recipe["static_instances"]) == 1
+        assert math.isclose(old_recipe["static_instances"][0]["uniform_scale"], .15, abs_tol=1e-7)
+        assert math.isclose(saved_recipe["static_instances"][0]["uniform_scale"], .14, abs_tol=1e-7)
+        expected_recipe = copy.deepcopy(old_recipe)
+        expected_recipe["static_instances"][0]["uniform_scale"] = saved_recipe["static_instances"][0]["uniform_scale"]
+        assert saved_recipe == expected_recipe, "Only the actual UI prop scale may change."
     assert (out / "bundle.json").is_file()
     meta = json.loads((out / "bundle.json").read_bytes())
     bundles = {x["path"]: x["sha256"] for x in meta["files"]}
@@ -296,6 +372,16 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
         assert bundles[(folder/"candidate/navigation_ring.glb").as_posix()] == environment[1]
         assert (folder/"navigation.asset.json").as_posix() not in bundles and (folder/"navigation_ring.glb").as_posix() not in bundles
         assert bundles[(folder/"props/navigation_ring.glb").as_posix()] == environment[0]
+    if static_prop_group:
+        folder=Path("project")/project_rel.parent/"props"
+        expected_assets={str(folder/"navigation.asset.json"):group[0],
+                         str(folder/"navigation_ring.glb"):group[1],
+                         str(folder/"secondary/navigation.asset.json"):group[2],
+                         str(folder/"secondary/navigation_ring.glb"):group[3]}
+        assert {path:digest for path,digest in bundles.items() if path.startswith(folder.as_posix()+"/")}==expected_assets
+        assert all(sum(row["asset_manifest"]==name for row in saved_recipe["static_instances"])==2
+                   for name in ("props/navigation.asset.json","props/secondary/navigation.asset.json"))
+        group_receipt["unique_prop_dependency_files"]=len(expected_assets)
     # This direct runtime is separate from the finite editor Play, and uses
     # the same exact saved project after real UI Save/Export.
     direct = run_capture(base / "direct", room, "--smoke-project-headless", project, env=env)
@@ -337,6 +423,9 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
     }
     if active_stop:
         result["active_preview_stop"] = stop_receipt
+    if static_prop_group:
+        assert json.loads((base/"world-previous-group.json").read_bytes())["layout_sha256"]!=layout
+        result["static_prop_group"]=group_receipt
     if environment_revision:
         assert json.loads((base/"world-previous-environment.json").read_bytes())["layout_sha256"] != layout
         result["environment_revision"] = environment_receipt
@@ -345,11 +434,11 @@ def run(driver, room, player, repo, base, active_stop=False, environment_revisio
 
 
 if __name__ == "__main__":
-    assert len(sys.argv) == 5 or (len(sys.argv) == 6 and sys.argv[5] in ("--active-stop","--environment-revision"))
+    assert len(sys.argv) == 5 or (len(sys.argv) == 6 and sys.argv[5] in ("--active-stop","--environment-revision","--static-prop-group"))
     driver, room, player, repo = (Path(p).resolve(strict=True) for p in sys.argv[1:5])
     base = Path(tempfile.mkdtemp(prefix="fate-composed-operator-")).resolve()
     try:
-        run(driver, room, player, repo, base, active_stop=sys.argv[5:] == ["--active-stop"], environment_revision=sys.argv[5:] == ["--environment-revision"])
+        run(driver, room, player, repo, base, active_stop=sys.argv[5:] == ["--active-stop"], environment_revision=sys.argv[5:] == ["--environment-revision"], static_prop_group=sys.argv[5:] == ["--static-prop-group"])
     except BaseException:
         print(f"Retained generated failed operator fixture: {base}", file=sys.stderr)
         raise
