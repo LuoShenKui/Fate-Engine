@@ -1016,6 +1016,12 @@ if(Python3_Interpreter_FOUND)
         add_test(NAME fate_native_reviewed_environment_revision COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_environment_revision_test.py" "$<TARGET_FILE:fate_native_environment_revision_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
         set_tests_properties(fate_native_reviewed_environment_revision PROPERTIES TIMEOUT 160 RUN_SERIAL TRUE)
+        add_executable(fate_native_static_prop_group_test tests/native_static_prop_group_test.cpp)
+        target_include_directories(fate_native_static_prop_group_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+        target_link_libraries(fate_native_static_prop_group_test PRIVATE fate_native_authoring picosha2)
+        add_test(NAME fate_native_static_prop_group COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_prop_group_test.py" "$<TARGET_FILE:fate_native_static_prop_group_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
+        set_tests_properties(fate_native_static_prop_group PROPERTIES TIMEOUT 160 RUN_SERIAL TRUE)
     endif()
     add_executable(fate_native_saved_project_fork_test tests/native_saved_project_fork_test.cpp)
     target_link_libraries(fate_native_saved_project_fork_test PRIVATE fate_native_authoring)

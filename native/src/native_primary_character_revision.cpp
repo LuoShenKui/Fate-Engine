@@ -1018,13 +1018,19 @@ void NativeEditSession::VerifyReviewedStaticRevision(const StaticAssetRevision& 
 }
 bool NativeEditSession::HasReviewedStaticHistory() const
 {
-    const auto contains=[](const auto& history){return std::ranges::any_of(history,[](const auto& item){const auto* e=std::get_if<StaticEdit>(&item);return e&&e->reviewed_revision.has_value();});};
+    const auto contains=[](const auto& history){return std::ranges::any_of(history,[](const auto& item){const auto* e=std::get_if<StaticEdit>(&item);return (e&&e->reviewed_revision.has_value())||std::holds_alternative<StaticGroupEdit>(item);});};
     return contains(undo_)||contains(redo_);
 }
 void NativeEditSession::VerifyReviewedStaticHistory() const
 {
     VerifySavedStaticReviewSeal();
-    for(const auto* history:{&undo_,&redo_})for(const auto& item:*history)if(const auto* e=std::get_if<StaticEdit>(&item);e&&e->reviewed_revision){VerifyReviewedStaticRevision(e->reviewed_revision->first);VerifyReviewedStaticRevision(e->reviewed_revision->second);}
+    for(const auto* history:{&undo_,&redo_})for(const auto& item:*history){
+        if(const auto* e=std::get_if<StaticEdit>(&item);e&&e->reviewed_revision){
+            VerifyReviewedStaticRevision(e->reviewed_revision->first);VerifyReviewedStaticRevision(e->reviewed_revision->second);
+        }
+        if(const auto* group=std::get_if<StaticGroupEdit>(&item))
+            for(const auto& pin:group->asset_pins)VerifyReviewedStaticRevision(pin);
+    }
 }
 std::optional<NativeEditSession::StaticAssetRevision> NativeEditSession::ReviewStaticAssetRevision(const fs::path& manifest,std::string& error) const
 {

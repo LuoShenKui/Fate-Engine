@@ -4635,6 +4635,206 @@ std::optional<std::string> NativeEditSession::DuplicateStaticInstance(std::strin
     catch (const std::exception& ex) { error=ex.what(); return std::nullopt; }
 }
 
+namespace {
+// Initial group tool is a local 1km layout operation, not an unbounded
+// world transform. Float32 precision at <=1km permits a small, explicit
+// derived tolerance (2*epsilon*max coordinate magnitude, <=0.239mm).
+constexpr float static_group_world_bound=1000.F;
+bool GroupCoordinate(float x){return std::isfinite(x)&&std::abs(x)<=static_group_world_bound;}
+double GroupTolerance(double a,double b)
+{
+    return 2.*std::numeric_limits<float>::epsilon()*std::max({1.,std::abs(a),std::abs(b)});
+}
+bool GroupTranslated(float old,float copied,float delta)
+{
+    return GroupCoordinate(old)&&GroupCoordinate(copied)&&
+        std::abs(static_cast<double>(copied)-static_cast<double>(old)-static_cast<double>(delta))<=GroupTolerance(old,copied);
+}
+bool GroupOffset(float a,float b,float copied_a,float copied_b)
+{
+    const double before=static_cast<double>(a)-b,after=static_cast<double>(copied_a)-copied_b;
+    return (before==0.?after==0.:after!=0.&&std::signbit(before)==std::signbit(after))&&
+        std::abs(after-before)<=GroupTolerance(a,copied_a)+GroupTolerance(b,copied_b);
+}
+void VerifyGroupGeometry(const NativeProject& old,const NativeProject& next,
+    const std::vector<std::size_t>& source_indices,const std::array<float,3>& translation)
+{
+    const auto& a=old.geometry;const auto& b=next.geometry;
+    const auto count=old.static_instances.size();
+    if(next.static_instances.size()!=count+source_indices.size()||
+       old.static_triangle_starts.size()!=count||next.static_triangle_starts.size()!=next.static_instances.size()||
+       b.positions.size()<a.positions.size()||b.triangles.size()<a.triangles.size()||
+       !std::equal(a.positions.begin(),a.positions.end(),b.positions.begin())||
+       !std::equal(a.triangles.begin(),a.triangles.end(),b.triangles.begin())||
+       !std::equal(old.static_triangle_starts.begin(),old.static_triangle_starts.end(),next.static_triangle_starts.begin()))
+        throw std::runtime_error("Static group candidate did not retain original indexed geometry.");
+    const auto old_collision=a.CollisionPositions(),new_collision=b.CollisionPositions();
+    const auto old_ci=a.CollisionTriangles(),new_ci=b.CollisionTriangles();
+    if(new_collision.size()<old_collision.size()||new_ci.size()<old_ci.size()||
+       !std::equal(old_collision.begin(),old_collision.end(),new_collision.begin())||
+       !std::equal(old_ci.begin(),old_ci.end(),new_ci.begin())||
+       !std::ranges::equal(a.CollisionPartitions(),b.CollisionPartitions()))
+        throw std::runtime_error("Static group candidate did not retain original collision geometry.");
+    std::size_t collision_corner=old_ci.size();
+    for(std::size_t i=0;i<source_indices.size();++i){
+        const auto source=source_indices[i],copy=count+i;
+        const auto sa=old.static_triangle_starts.at(source);
+        const auto ea=source+1<count?old.static_triangle_starts[source+1]:a.triangles.size();
+        const auto sb=next.static_triangle_starts.at(copy);
+        const auto eb=copy+1<next.static_triangle_starts.size()?next.static_triangle_starts[copy+1]:b.triangles.size();
+        if(sa>=ea||sb>=eb||(ea-sa)%3||ea-sa!=eb-sb)
+            throw std::runtime_error("Copied static prop index span differs.");
+        // Compare actual indexed corner positions and all three edge vectors
+        // of every triangle, so a small but nonzero edge cannot collapse.
+        for(std::size_t j=0;j<ea-sa;j+=3){
+            std::array<std::size_t,3> av{},bv{};
+            for(unsigned corner=0;corner<3;++corner){
+                av[corner]=3*static_cast<std::size_t>(a.triangles[sa+j+corner]);
+                bv[corner]=3*static_cast<std::size_t>(b.triangles[sb+j+corner]);
+                if(av[corner]+2>=a.positions.size()||bv[corner]+2>=b.positions.size())
+                    throw std::runtime_error("Copied static prop corner is invalid.");
+                for(unsigned axis=0;axis<3;++axis)
+                    if(!GroupTranslated(a.positions[av[corner]+axis],b.positions[bv[corner]+axis],translation[axis]))
+                        throw std::runtime_error("Copied static prop vertex exceeds bounded translation precision.");
+                if(old.static_instances[source].mesh_collision){
+                    if(collision_corner>=new_ci.size())throw std::runtime_error("Copied mesh collision span is missing.");
+                    const auto cv=3*static_cast<std::size_t>(new_ci[collision_corner++]);
+                    if(cv+2>=new_collision.size()||
+                       !std::equal(b.positions.begin()+bv[corner],b.positions.begin()+bv[corner]+3,new_collision.begin()+cv))
+                        throw std::runtime_error("Copied mesh collision corner differs from actual rendered corner.");
+                }
+            }
+            for(unsigned edge=0;edge<3;++edge){
+                const unsigned to=(edge+1)%3;
+                for(unsigned axis=0;axis<3;++axis)
+                    if(!GroupOffset(a.positions[av[edge]+axis],a.positions[av[to]+axis],
+                                    b.positions[bv[edge]+axis],b.positions[bv[to]+axis]))
+                        throw std::runtime_error("Copied static prop edge collapsed or lost relative shape.");
+            }
+        }
+    }
+    if(collision_corner!=new_ci.size())
+        throw std::runtime_error("Static group candidate has unexpected collision corners.");
+}
+}
+
+bool NativeEditSession::ApplyStaticGroupEdit(const StaticGroupEdit& change,bool backwards,std::string& error,bool initial)
+{
+    try
+    {
+        const auto& expected=backwards?change.after:change.before;
+        const auto& replacement=backwards?change.before:change.after;
+        if(project_.static_instances!=expected)
+            throw std::runtime_error("Static group history no longer matches this Recipe.");
+        VerifyReviewedStaticHistory();
+        for(const auto& pin:change.asset_pins)VerifyReviewedStaticRevision(pin);
+        auto recipe=nlohmann::ordered_json::parse(source_->recipe_bytes);
+        WriteStaticInstances(recipe,replacement);
+        OpenedRevisionSeal prepared;
+        auto next=ValidateReviewedStaticRecipe(recipe.dump(),error,prepared);
+        if(!next)return false;
+        if(next->static_instances!=replacement||next->scene_runtime_sha256!=project_.scene_runtime_sha256)
+            throw std::runtime_error("Static group candidate changed another placement or environment.");
+        if(!backwards)VerifyGroupGeometry(project_,*next,change.source_indices,change.translation);
+        if(initial){
+            // Duplication must consume the exact same set of immutable
+            // dependencies; no new asset, descriptor or manifest is admitted.
+            const auto root=fs::canonical(source_->project_path.parent_path());
+            const auto u8=source_->recipe_path.lexically_relative(root).generic_u8string();
+            const std::string key(u8.begin(),u8.end());
+            auto prior=*opened_revision_seal_;prior.erase(key);
+            auto observed=prepared;observed.erase(key);
+            if(prior!=observed)
+                throw std::runtime_error("Static group changed the saved immutable dependency closure.");
+        }
+        VerifyReviewedStaticHistory();
+        for(const auto& pin:change.asset_pins)VerifyReviewedStaticRevision(pin);
+        VerifyPreparedStaticRecipeSeal(prepared);
+        // Only validated composed static geometry is adopted. Other Recipe
+        // drafts, actor bindings, selection and presentation remain intact.
+        project_.geometry=std::move(next->geometry);
+        project_.static_instances=std::move(next->static_instances);
+        project_.static_triangle_starts=std::move(next->static_triangle_starts);
+        project_.static_box_fits=std::move(next->static_box_fits);
+        ++geometry_revision_;
+        error.clear();
+        return true;
+    }
+    catch(const std::exception& e){error=e.what();return false;}
+}
+
+std::optional<std::vector<std::string>> NativeEditSession::DuplicateStaticPropGroup(
+    std::span<const std::string> ids,const std::array<float,3>& translation,
+    std::size_t expected_geometry_revision,std::string& error)
+{
+    try
+    {
+        if(!source_||project_.empty_scene||IsDirty()||!opened_revision_seal_||
+           project_.active_fidelity!=saved_fidelity_||actor_outline_preview_||!presentation_mood_preview_.empty()||
+           actor_light_preview_||scene_light_preview_||actor_key_space_preview_||face_key_preview_||scene_shadow_preview_||scene_wind_preview_)
+            throw std::runtime_error("Use a saved local Project with no active preview or unsaved Recipe; reopen if needed.");
+        if(expected_geometry_revision!=geometry_revision_)
+            throw std::runtime_error("Static group selection is stale; select again.");
+        const auto& instances=project_.static_instances;
+        if(ids.size()<2||ids.size()>8||instances.size()+ids.size()>64)
+            throw std::runtime_error("Duplicate 2..8 props, within the existing 64 instance limit.");
+        if(!std::ranges::all_of(translation,GroupCoordinate)||
+           translation==std::array<float,3>{})
+            throw std::runtime_error("Use an explicit nonzero world translation within +/-1000 metres.");
+        const std::set<std::string> chosen(ids.begin(),ids.end());
+        if(chosen.size()!=ids.size())throw std::runtime_error("Choose distinct static props.");
+        VerifyReviewedStaticHistory();
+        StaticGroupEdit change{instances,instances,{},{},translation};
+        std::vector<std::string> result;result.reserve(ids.size());
+        // Unrecognized authored fields cannot be silently lost on copies.
+        const auto authored=nlohmann::ordered_json::parse(source_->recipe_bytes).at("static_instances");
+        const std::set<std::string> known_fields{"id","asset_manifest","runtime_sha256","position_meters","yaw_degrees",
+            "uniform_scale","base_color_linear","collision_mode","collision_box","collision_partition",
+            "presentation_background","casts_scene_shadow"};
+        // Recipe order makes new IDs independent of checkbox click order.
+        for(const auto& row:instances){
+            if(!chosen.contains(row.id))continue;
+            if(row.presentation_background||row.collision_partition||row.collision_box)
+                throw std::runtime_error("Static group excludes backgrounds, collision partitions and manual boxes.");
+            const auto authored_row=std::ranges::find_if(authored,[&](const auto& item){return item.at("id")==row.id;});
+            if(authored_row==authored.end()||!authored_row->is_object())
+                throw std::runtime_error("Selected static prop is not in the committed Recipe.");
+            for(auto item=authored_row->begin();item!=authored_row->end();++item)
+                if(!known_fields.contains(item.key()))
+                    throw std::runtime_error("Selected static prop has unsupported authored fields.");
+            auto pin=CurrentStaticAssetRevision(row.id,error);
+            if(!pin)return std::nullopt;
+            auto copy=row;
+            copy.id=NextStaticInstanceId(change.after);
+            for(unsigned axis=0;axis<3;++axis){
+                copy.position[axis]+=translation[axis];
+                if(!GroupTranslated(row.position[axis],copy.position[axis],translation[axis])||
+                   (translation[axis]!=0.F&&copy.position[axis]==row.position[axis]))
+                    throw std::runtime_error("Static group placement exceeds the +/-1000m bound or position precision.");
+            }
+            if(!IsStaticTransformValid(copy.position,copy.yaw_degrees,copy.uniform_scale))
+                throw std::runtime_error("Static group translated transform is invalid.");
+            for(std::size_t member=0;member<change.source_indices.size();++member){
+                const auto& previous=instances[change.source_indices[member]];
+                const auto& previous_copy=change.after[instances.size()+member];
+                for(unsigned axis=0;axis<3;++axis)
+                    if(!GroupOffset(previous.position[axis],row.position[axis],previous_copy.position[axis],copy.position[axis]))
+                        throw std::runtime_error("Static group relative placement collapsed or lost precision.");
+            }
+            change.source_indices.push_back(static_cast<std::size_t>(&row-instances.data()));
+            change.asset_pins.push_back(std::move(*pin));
+            result.push_back(copy.id);
+            change.after.push_back(std::move(copy));
+        }
+        if(result.size()!=ids.size())throw std::runtime_error("A selected static prop is no longer in this scene.");
+        undo_.reserve(undo_.size()+1);
+        if(!ApplyStaticGroupEdit(change,false,error,true))return std::nullopt;
+        undo_.push_back(std::move(change));redo_.clear();
+        return std::optional<std::vector<std::string>>(std::move(result));
+    }
+    catch(const std::exception& e){error=e.what();return std::nullopt;}
+}
+
 bool NativeEditSession::MoveStaticInstance(std::string_view id,const std::array<float,3>& position,std::string& error)
 {
     const auto found=std::ranges::find(project_.static_instances,id,&NativeStaticInstance::id);

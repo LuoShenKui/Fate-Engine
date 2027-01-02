@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <span>
 #include <string_view>
 #include <variant>
 
@@ -570,6 +571,12 @@ public:
         std::string& error);
     // Duplicate the authored instance, not an uncommitted Inspector draft.
     std::optional<std::string> DuplicateStaticInstance(std::string_view id,std::string& error);
+    // One atomic Recipe draft: copy 2..8 committed ordinary props in Recipe
+    // order, using existing assets and explicit world-space translation.
+    // Requires a saved local source seal; expected revision guards stale UI.
+    std::optional<std::vector<std::string>> DuplicateStaticPropGroup(std::span<const std::string> ids,
+        const std::array<float,3>& translation,std::size_t expected_geometry_revision,std::string& error);
+
     bool MoveStaticInstance(std::string_view id,const std::array<float,3>& position,std::string& error);
     bool TransformStaticInstance(std::string_view id,const std::array<float,3>& position,
         float yaw_degrees,float uniform_scale,std::string& error);
@@ -739,6 +746,13 @@ private:
         std::optional<NativeStaticInstance> before,after;
         std::optional<std::pair<StaticAssetRevision,StaticAssetRevision>> reviewed_revision;
     };
+    struct StaticGroupEdit
+    {
+        std::vector<NativeStaticInstance> before,after;
+        std::vector<StaticAssetRevision> asset_pins;
+        std::vector<std::size_t> source_indices;
+        std::array<float,3> translation;
+    };
     bool HasReviewedStaticHistory() const;
     void VerifySavedStaticReviewSeal() const;
     void VerifyReviewedStaticRevision(const StaticAssetRevision& revision) const;
@@ -752,9 +766,10 @@ private:
     };
     struct SpawnFacingEdit { std::optional<float> before,after; };
     struct FollowCameraEdit { std::optional<FollowCameraSettings> before,after; };
-    using Change = std::variant<Move,Append,Remove,BrickEdit,ActorLight,FaceKeyEdit,SceneLight,SceneShadowEdit,SceneWindEdit,StaticEdit,SpawnEdit,FollowCameraEdit,SpawnFacingEdit>;
+    using Change = std::variant<Move,Append,Remove,BrickEdit,ActorLight,FaceKeyEdit,SceneLight,SceneShadowEdit,SceneWindEdit,StaticEdit,StaticGroupEdit,SpawnEdit,FollowCameraEdit,SpawnFacingEdit>;
     bool RecordStaticEdit(StaticEdit change,std::string& error);
     bool ApplyStaticEdit(const StaticEdit& change,bool backwards,std::string& error);
+    bool ApplyStaticGroupEdit(const StaticGroupEdit& change,bool backwards,std::string& error,bool initial=false);
     std::optional<NativeProject> ValidateStaticPlacement(
         const std::vector<NativeStaticInstance>& instances,std::string& error) const;
     void EraseBrickStep(std::size_t step);

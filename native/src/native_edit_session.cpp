@@ -533,6 +533,18 @@ bool NativeEditSession::Undo(std::string* error)
             return false;
         }
     }
+    else if (const auto* group=std::get_if<StaticGroupEdit>(&change))
+    {
+        // Reserve the opposite history slot before adopting composed geometry.
+        try {redo_.reserve(redo_.size()+1);}
+        catch(const std::exception& e){if(error)*error=e.what();return false;}
+        std::string details;
+        if (!ApplyStaticGroupEdit(*group,true,details))
+        {
+            if (error) *error=std::move(details);
+            return false;
+        }
+    }
     redo_.push_back(std::move(change));
     undo_.pop_back();
     return true;
@@ -586,6 +598,18 @@ bool NativeEditSession::Redo(std::string* error)
     {
         std::string details;
         if (!ApplyStaticEdit(*placement,false,details))
+        {
+            if (error) *error=std::move(details);
+            return false;
+        }
+    }
+    else if (const auto* group=std::get_if<StaticGroupEdit>(&change))
+    {
+        // Reserve the opposite history slot before adopting composed geometry.
+        try {undo_.reserve(undo_.size()+1);}
+        catch(const std::exception& e){if(error)*error=e.what();return false;}
+        std::string details;
+        if (!ApplyStaticGroupEdit(*group,false,details))
         {
             if (error) *error=std::move(details);
             return false;
