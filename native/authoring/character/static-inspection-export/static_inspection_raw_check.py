@@ -48,3 +48,9 @@ def raw_check(raw,w,images):
         proof[role]={"actual_oriented_corners":offset,"actual_unique_vertices":len(used),"indices_exact":True,"position_normal_uv_exact":True,"packed_png_exact":True}
     need(used_views==set(range(15)) and used_accessors==set(range(12)),"all exact accessors and views consumed")
     return proof
+
+def raw_check_pinned(raw,w,images,expected_sha256):
+    """Callers with an independently retained expected file digest fail closed."""
+    from static_inspection_request import sha,pin
+    need(type(raw)is bytes and 28<=len(raw)<=128*1024*1024 and pin(expected_sha256) and sha(raw)==expected_sha256,"exact bounded emitted GLB pin")
+    return raw_check(raw,w,images)
