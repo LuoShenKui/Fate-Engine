@@ -69,7 +69,7 @@ def repointed_recipe_negative(driver, base):
             "outside_recipe_sha256": sha(outside), "stderr_sha256": sha(wrong / "repointed.stderr")}
 
 
-def run(driver, repo, base, ui=False):
+def run(driver, repo, base, ui=False, audition=False):
     root = base / "project"
     root.mkdir()
     pins = {}
@@ -136,12 +136,38 @@ def run(driver, repo, base, ui=False):
         # Created after generated inventory would make an unexpected input.
         # Use the existing owned fixture directory itself for XDG runtime.
         env.update(FATE_NATIVE_RENDERER="vulkan", LP_NUM_THREADS="1", XDG_RUNTIME_DIR=str(base))
-    p = subprocess.run([str(driver), str(base), pin], env=env if ui else None,
-                       cwd=base, capture_output=True, text=True, timeout=110 if ui else 65)
+    try:
+        p = subprocess.run([str(driver), str(base), pin], env=env if ui else None,
+                           cwd=base, capture_output=True, text=True, timeout=110 if ui else 65)
+    except subprocess.TimeoutExpired as e:
+        if audition:
+            (base / "driver.stdout").write_bytes(e.stdout or b"")
+            (base / "driver.stderr").write_bytes(e.stderr or b"")
+        raise
     (base / "driver.stdout").write_text(p.stdout)
     (base / "driver.stderr").write_text(p.stderr)
     print(p.stdout, end="")
     print(p.stderr, end="", file=sys.stderr)
+    if audition:
+        assert p.returncode == 0 and "ACTUAL_SCENE_MOTION_AUDITION_UI" in p.stdout
+        pixels = [line.split(",") for line in p.stdout.splitlines() if line.startswith("SceneMotionAuditionPixels,")]
+        assert len(pixels) == 3 and [float(row[1]) for row in pixels] == [.25, .5, .75]
+        changed = [int(row[2]) for row in pixels]
+        assert min(changed) >= 0 and max(changed) >= 16
+        after = inventory(root)
+        assert set(after) == set(before) and {k for k in before if before[k] != after[k]} == {project.name}
+        initial["character"] = {"asset_manifest": manifest, "position_meters": [2.125, 1.0, .25], "binding": "scene"}
+        assert json.loads(project.read_bytes()) == initial
+        assert all(sha(p) == h for p, h in pins.items()) and sha(glb) == motion_sha and sha(wrong) == wrong_sha
+        receipt = {"mode":"actual-readonly-scene-motion-audition-ui", "initial_actor_binding_api_only":True,
+                   "actual_sdl_audition_two_rows":True, "actual_nontrivial_phases":3,
+                   "actual_changed_rgba_pixels_vs_phase_zero":changed, "actual_failed_resource_drain":True,
+                   "actual_wrong_parent_refusal":True, "repointed_recipe_refusal":negative, "saved_project_sha256":after[project.name],
+                   "source_motion_glb_sha256":motion_sha, "generated_inventory_sha256":pin,
+                   "no_stage_or_bind":True, "native_play":False, "art_accepted":False}
+        write(base / "receipt.json", receipt)
+        print(json.dumps(receipt, sort_keys=True))
+        return
     assert p.returncode == 0 and ("ACTUAL_SCENE_MOTION_BIND_UI" if ui else "ACTUAL_SCENE_MOTION_BIND_CPU") in p.stdout
     rows = [line.split(",") for line in p.stdout.splitlines() if line.startswith("SceneMotionBinding,")]
     assert len(rows) == 1 and len(rows[0]) == 3
@@ -184,12 +210,13 @@ def run(driver, repo, base, ui=False):
 
 
 if __name__ == "__main__":
-    assert len(sys.argv) == 3 or (len(sys.argv) == 4 and sys.argv[3] == "--ui")
+    assert len(sys.argv) == 3 or (len(sys.argv) == 4 and sys.argv[3] in ("--ui", "--audition"))
     driver, repo = (Path(p).resolve(strict=True) for p in sys.argv[1:3])
     ui = len(sys.argv) == 4
+    audition = ui and sys.argv[3] == "--audition"
     base = Path(tempfile.mkdtemp(prefix="fate-scene-bind-")).resolve()
     try:
-        run(driver, repo, base, ui)
+        run(driver, repo, base, ui, audition)
     except BaseException:
         print(f"Retained exact generated failed fixture: {base}", flush=True)
         raise

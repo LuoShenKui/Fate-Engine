@@ -162,6 +162,10 @@ public:
     // Cheap session-only admission hint. The actual Stage/Bind still verify
     // ordinary v1 and the complete consumed dependency seal on disk.
     const char* SceneMotionAuthoringBlocker() const;
+    // Preview the immutable GLB catalog only on a current exact ordinary
+    // saved session. No destination file, Stage receipt or descriptor write.
+    std::optional<CharacterMotionClip> PreviewSceneGlbMotion(const NativeGlbMotionSource& source,
+        std::size_t clip_index,std::string& error) const;
     std::optional<SceneMotionStage> StageSceneGlbMotion(const NativeGlbMotionSource& source,
         std::size_t clip_index,std::string& error) const;
     // Only the bound primary scene clip changes. Authored markers must be

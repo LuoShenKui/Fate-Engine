@@ -79,6 +79,15 @@ public:
     };
     const std::optional<StaticInspectionPresentation>& StaticInspectionPresented()const noexcept{return static_inspection_presented_;}
     const SceneViewportTarget& OrdinaryViewportTarget()const noexcept{return viewport_;}
+    // Read-only observation of an independently accepted import audition.
+    const SceneViewportTarget* SceneMotionAuditionTarget() const
+    {return scene_motion_preview_renderer_?&scene_motion_preview_target_:nullptr;}
+    std::optional<std::vector<CharacterMatrix>> SceneMotionAuditionPose() const
+    {return scene_motion_preview_renderer_?scene_motion_preview_renderer_->SnapshotCharacterPublishedPose():std::nullopt;}
+    std::optional<float> SceneMotionAuditionPhase() const
+    {return scene_motion_preview_renderer_?std::optional(scene_motion_preview_phase_):std::nullopt;}
+    std::string_view SceneMotionAuditionDigest() const {return scene_motion_preview_digest_;}
+    int SceneMotionAuditionRow() const {return scene_motion_preview_row_;}
     std::string_view StaticPlacementManifestDraft() const {return environment_manifest_.data();}
     bool CanPlay() const
     {
@@ -406,6 +415,17 @@ private:
     bool SceneMotionBusy() const;
     std::string SceneMotionFrameBlockReason() const;
     void ProcessSceneMotionAfterFrame(std::uint32_t completed_frame);
+    void ProcessSceneMotionPreviewAfterFrame(std::uint32_t completed_frame);
+    void ClearSceneMotionPreview();
+    void RequestSceneMotionPreview(float phase);
+    struct SceneMotionPreviewRequest {std::size_t row;std::string digest;float phase;};
+    std::optional<SceneMotionPreviewRequest> scene_motion_preview_request_;
+    std::unique_ptr<SceneRenderer> scene_motion_preview_renderer_;
+    SceneViewportTarget scene_motion_preview_target_;
+    std::string scene_motion_preview_digest_,scene_motion_preview_error_;
+    float scene_motion_preview_phase_{},scene_motion_preview_phase_draft_{};
+    int scene_motion_preview_row_=-1;
+    bool scene_motion_preview_clear_{};
     bool DrawSceneMotionBinding(bool show_button,bool requested);
     bool scene_motion_modal_=false,scene_motion_pending_=false,scene_motion_accepted_=false;
     std::optional<NativeEditSession::SceneMotionStage> scene_motion_stage_;

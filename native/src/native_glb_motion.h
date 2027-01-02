@@ -17,11 +17,14 @@ class NativeGlbMotionSource
 public:
     static std::optional<NativeGlbMotionSource> Open(const std::filesystem::path& file, std::string& error);
     const std::vector<std::string>& ClipNames() const { return clips_; }
+    const std::string& Sha256() const { return sha256_; }
+    // Read-only decode of the very same immutable source that Stage uses.
+    std::optional<CharacterMotionClip> ReadClip(std::size_t clip_index,const SkinnedCharacter& rig,std::string& error) const;
     std::optional<std::filesystem::path> Stage(const std::filesystem::path& project_root,
         std::size_t clip_index, const SkinnedCharacter& rig, std::string& error) const;
 
 private:
-    std::string bytes_;
+    std::string bytes_,sha256_;
     std::vector<std::string> clips_;
 };
 

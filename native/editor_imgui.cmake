@@ -380,6 +380,14 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
             add_test(NAME fate_native_vulkan_scene_motion_bind_ui COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_motion_bind_fixture.py" "$<TARGET_FILE:fate_native_scene_motion_bind_ui_test>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --ui)
             set_tests_properties(fate_native_vulkan_scene_motion_bind_ui PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS graphics)
+            add_executable(fate_native_scene_motion_audition_ui_test tests/native_scene_motion_bind_test.cpp
+                tests/native_scene_motion_bind_ui_driver.cpp)
+            target_compile_definitions(fate_native_scene_motion_audition_ui_test PRIVATE FATE_NATIVE_SCENE_MOTION_AUDITION_UI_TEST=1)
+            target_include_directories(fate_native_scene_motion_audition_ui_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+            target_link_libraries(fate_native_scene_motion_audition_ui_test PRIVATE fate_native_editor_workspace fate_native_editor_input picosha2)
+            add_test(NAME fate_native_vulkan_scene_motion_audition_ui COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_scene_motion_bind_fixture.py" "$<TARGET_FILE:fate_native_scene_motion_audition_ui_test>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --audition)
+            set_tests_properties(fate_native_vulkan_scene_motion_audition_ui PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS graphics)
         endif()
         add_executable(fate_native_static_revision_ui_test tests/native_static_revision_ui_test.cpp)
         target_link_libraries(fate_native_static_revision_ui_test PRIVATE fate_native_editor_workspace fate_native_editor_input)

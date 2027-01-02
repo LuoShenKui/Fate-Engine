@@ -996,6 +996,20 @@ std::string ReadStagedSceneMotionDigest(const fs::path& root,const fs::path& rel
 }
 }
 
+std::optional<CharacterMotionClip> NativeEditSession::PreviewSceneGlbMotion(const NativeGlbMotionSource& source,
+    std::size_t clip_index,std::string& error) const
+{
+    try{
+        RequireSceneMotionRevisionReady();
+        auto clip=source.ReadClip(clip_index,*project_.character,error);
+        if(!clip)return std::nullopt;
+        NativeCharacterMotion sampler;
+        if(!sampler.Initialize(*project_.character,*clip))throw std::runtime_error("Actual current rig cannot sample the reviewed raw clip.");
+        RequireSceneMotionRevisionReady();
+        error.clear();return clip;
+    }catch(const std::exception& ex){error=ex.what();return std::nullopt;}
+}
+
 std::optional<NativeEditSession::SceneMotionStage> NativeEditSession::StageSceneGlbMotion(
     const NativeGlbMotionSource& source,std::size_t clip_index,std::string& error) const
 {

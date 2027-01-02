@@ -173,7 +173,7 @@ void CheckAcceptedPose(Ui& ui,const CharacterMotionClip& clip,const NativeProjec
 bool Hit(Ui& ui,const char* label,bool disabled=false){
     return ui.Hit(Modal(),label,false,false,disabled)&&ui.Draw(true);
 }
-bool ClipRow(Ui& ui,int row){
+bool ClipRow(Ui& ui,int row,bool disabled=false){
     auto* parent=Modal();if(!parent)return false;
     const auto list_id=parent->GetID("Clip");
     ImGuiWindow* child=nullptr;
@@ -182,7 +182,7 @@ bool ClipRow(Ui& ui,int row){
     if(!child)return false;
     // Existing editor list row is PushID(i) then Selectable("##motion-clip").
     const auto id=ImHashStr("##motion-clip",0,child->GetID(row));
-    return ui.Hit(child,"##motion-clip",false,false,false,id)&&ui.Draw(true);
+    return ui.Hit(child,"##motion-clip",false,false,disabled,id)&&ui.Draw(true);
 }
 bool ReadCatalog(Ui& ui,const fs::path& clip){
     if(!ui.Field(Modal(),"##motion-glb-path",clip.string().c_str()))return false;
@@ -308,3 +308,124 @@ void RunSceneMotionBindUi(NativeEditSession& edit,const fs::path& project,const 
     std::cout<<"SceneMotionBinding,"<<a_name<<','<<b_name<<'\n';
     std::cout<<"ACTUAL_SCENE_MOTION_BIND_UI actual SDL Browse/Read Clips/selection/Stage/Bind A and B, token-invalid and saved-marker disabled checks, API cue setup/explicit clear, cold native pose, completed native candidate frame/readback, resource refusal/drain and retained value-only placement draft. No Play or normal window.\n";
 }
+
+#ifdef FATE_NATIVE_SCENE_MOTION_AUDITION_UI_TEST
+namespace {
+std::map<std::string,std::string> PreviewInventory(const fs::path& root){
+    std::map<std::string,std::string> rows;
+    for(const auto& entry:fs::recursive_directory_iterator(root)){
+        Need(!entry.is_symlink()&&fs::canonical(entry.path())==entry.path(),"Canonical generated preview input.");
+        const auto name=entry.path().lexically_relative(root).generic_string();
+        if(entry.is_directory())rows.emplace(name,"directory");
+        else{
+            Need(entry.is_regular_file()&&entry.file_size()<=32*1024*1024,"Bounded generated preview input.");
+            rows.emplace(name,Hash(ReadFile(entry.path())));
+        }
+    }
+    return rows;
+}
+bool AuditionSlider(Ui& ui,const char* value){
+    auto* modal=Modal();if(!modal)return false;
+    const auto id=modal->GetID("Audition phase");
+    if(!ui.Hit(modal,"Audition phase",false,false,false,id,true)||ImGui::GetCurrentContext()->ActiveId!=id||
+        !ui.Key(SDL_SCANCODE_A,SDLK_A,SDL_KMOD_CTRL))return false;
+    SDL_Event e{};e.type=SDL_EVENT_TEXT_INPUT;e.text.windowID=1;e.text.text=value;
+    return QueueEditorInput(e,1)&&ui.Draw()&&ui.Key(SDL_SCANCODE_RETURN,SDLK_RETURN)&&ui.Draw();
+}
+}
+void RunSceneMotionAuditionUi(NativeEditSession& edit,const fs::path& project,const fs::path& clip,
+    const fs::path& bad,const CharacterMotionClip& a,const CharacterMotionClip& b){
+    const auto root=project.parent_path(),recipe=root/"navigation.recipe.json";
+    const auto seed=ReadFile(project),recipe_bytes=ReadFile(recipe),source=ReadFile(clip),wrong=ReadFile(bad);
+    const auto digest=Hash(source),bad_digest=Hash(wrong);
+    const auto initial_inventory=PreviewInventory(root);
+    Need(!edit.Project().character_motion&&MotionFiles(root).empty(),"Actual initially unanimated actor/no staged files.");
+    std::string error;const auto catalog=NativeGlbMotionSource::Open(clip,error);
+    Need(catalog&&catalog->Sha256()==digest,"Exact actual immutable source catalog.");
+    const auto raw=edit.PreviewSceneGlbMotion(*catalog,0,error);
+    Need(raw&&raw->duration_seconds==a.duration_seconds&&raw->tracks.size()==a.tracks.size()&&raw->tracks.size()==1&&raw->tracks.front().node==a.tracks.front().node&&
+        raw->tracks.front().keys.size()==a.tracks.front().keys.size(),
+        "Actual core read-only clip preview preflight.");
+    for(std::size_t i=0;i<a.tracks.front().keys.size();++i)
+        Need(raw->tracks.front().keys[i].time_seconds==a.tracks.front().keys[i].time_seconds&&
+            raw->tracks.front().keys[i].local_rotation_xyzw==a.tracks.front().keys[i].local_rotation_xyzw,
+            "Actual immutable catalog local preview track equality.");
+    Need(!edit.PreviewSceneGlbMotion(*catalog,2,error)&&error.find("listed motion clip")!=std::string::npos,
+        "Actual out-of-range selected row refusal.");
+    Backend backend;GuiContext context;Ui ui(edit);
+    Need(ui.Draw()&&ui.Draw()&&ui.Draw(),"Actual ordinary initial scene frames.");
+    const auto old_handle=ui.workspace.OrdinaryViewportTarget().Color().idx;
+    const auto old_pose=ui.workspace.PresentedCharacterPose();
+    const auto old_pixels=Read(ui.workspace.OrdinaryViewportTarget());
+    Need(old_pose&&Nonuniform(old_pixels),"Actual old ordinary viewport and pose.");
+    const auto unchanged=[&]{
+        return ReadFile(project)==seed&&ReadFile(recipe)==recipe_bytes&&ReadFile(clip)==source&&ReadFile(bad)==wrong&&
+            MotionFiles(root).empty()&&PreviewInventory(root)==initial_inventory&&!edit.IsDirty()&&!edit.Project().character_motion&&
+            ui.workspace.OrdinaryViewportTarget().Color().idx==old_handle&&
+            ui.workspace.PresentedCharacterPose()==old_pose&&!ui.workspace.PlayRequested();
+    };
+    const auto check=[&](const CharacterMotionClip& reference,int row,float phase){
+        NativeCharacterMotion sampler;
+        const auto pose=ui.workspace.SceneMotionAuditionPose();
+        const auto* target=ui.workspace.SceneMotionAuditionTarget();
+        Need(target&&target->Color().idx!=old_handle&&ui.workspace.SceneMotionAuditionPhase()==phase&&
+            ui.workspace.SceneMotionAuditionDigest()==digest&&ui.workspace.SceneMotionAuditionRow()==row&&
+            sampler.Initialize(*edit.Project().character,reference)&&
+            sampler.SampleLoop(NativeMotionAudition::SecondsAtPhase(phase,reference.duration_seconds))&&
+            pose&&std::ranges::equal(*pose,sampler.WorldPose())&&unchanged(),
+            "Actual independent selected source pose and retained old Project/pose.");
+        const auto pixels=Read(*target);
+        Need(Nonuniform(pixels)&&target->Width()==ui.workspace.OrdinaryViewportTarget().Width()&&
+            target->Height()==ui.workspace.OrdinaryViewportTarget().Height()&&pixels.size()==old_pixels.size()&&
+            Read(ui.workspace.OrdinaryViewportTarget())==old_pixels,
+            "Actual fixed-size candidate readback and unchanged retained ordinary pixels.");
+        return pixels;
+    };
+    Need(OpenMotion(ui)&&ReadCatalog(ui,clip)&&ClipRow(ui,0)&&Hit(ui,"Preview Selected Clip"),
+        "Actual SDL first raw clip audition without Stage.");
+    const auto first_pixels=check(a,0,0.F);
+    std::size_t max_changed=0;
+    const auto first=ui.workspace.SceneMotionAuditionPose();
+    for(const auto& [phase,text]:std::array<std::pair<float,const char*>,3>{{{.25F,"0.25"},{.5F,"0.5"},{.75F,"0.75"}}}){
+        Need(AuditionSlider(ui,text)&&Hit(ui,"Sample Preview Phase"),"Actual SDL nontrivial audition phase.");
+        const auto pixels=check(a,0,phase);
+        Need(ui.workspace.SceneMotionAuditionPose()!=first,"Actual nontrivial selected raw pose.");
+        std::size_t changed=0;
+        for(std::size_t k=0;k<pixels.size();k+=4)
+            if(!std::equal(pixels.begin()+k,pixels.begin()+k+4,first_pixels.begin()+k))++changed;
+        max_changed=std::max(max_changed,changed);
+        std::cout<<"SceneMotionAuditionPixels,"<<phase<<','<<changed<<'\n';
+    }
+    Need(max_changed>=16,"Actual visible motion: at least 16 changed fixed-frame native RGBA pixel centers across predefined phases.");
+    Need(Hit(ui,"Stage Scene Clip",true)&&ClipRow(ui,1,true)&&Hit(ui,"Read Clips",true)&&
+        ui.workspace.SceneMotionAuditionRow()==0&&ui.workspace.SceneMotionAuditionDigest()==digest&&unchanged(),
+        "Actual Stage/catalog/other row disabled while audition owns separate preview.");
+    const auto* retained=ui.workspace.SceneMotionAuditionTarget();
+    Need(retained,"Actual retained audition target.");
+    const auto retained_handle=retained->Color().idx;const auto retained_pixels=Read(*retained);
+    const auto retained_pose=ui.workspace.SceneMotionAuditionPose();
+    Need(AuditionSlider(ui,"0.5"),"Actual new preview phase draft.");
+    {
+        OccupiedTextures resources;resources.Exhaust();
+        Need(Hit(ui,"Sample Preview Phase")&&ui.logged.find("renderer")!=std::string::npos&&unchanged()&&
+            ui.workspace.SceneMotionAuditionTarget()&&ui.workspace.SceneMotionAuditionTarget()->Color().idx==retained_handle&&
+            ui.workspace.SceneMotionAuditionPhase()==.75F&&ui.workspace.SceneMotionAuditionPose()==retained_pose,
+            "Actual texture allocation refusal retains prior audition and ordinary owner.");
+    }
+    DrainReleasedTextures();
+    Need(Read(*ui.workspace.SceneMotionAuditionTarget())==retained_pixels&&
+        Read(ui.workspace.OrdinaryViewportTarget())==old_pixels&&unchanged(),"Actual resource drain retains both exact fronts.");
+    Need(Hit(ui,"Close Preview")&&!ui.workspace.SceneMotionAuditionTarget()&&unchanged(),"Actual close retires only audition.");
+    Need(ClipRow(ui,1)&&Hit(ui,"Preview Selected Clip"),"Actual second selected clip preview, no stale row.");
+    check(b,1,0.F);
+    Need(AuditionSlider(ui,"0.5")&&Hit(ui,"Sample Preview Phase"),"Actual second selected clip phase.");
+    check(b,1,.5F);
+    Need(Hit(ui,"Close Preview")&&!ui.workspace.SceneMotionAuditionTarget()&&ReadCatalog(ui,bad)&&ClipRow(ui,0)&&
+        Hit(ui,"Preview Selected Clip")&&ui.logged.find("hierarchy")!=std::string::npos&&!ui.workspace.SceneMotionAuditionTarget()&&unchanged(),
+        "Actual incompatible ancestry refused, no stale preview or writes.");
+    Need(Hit(ui,"Cancel")&&ui.Draw()&&ui.Draw()&&ui.workspace.CanPlay()&&unchanged()&&
+        Read(ui.workspace.OrdinaryViewportTarget())==old_pixels,"Actual close/cancel retains ordinary native scene.");
+    Need(Hash(ReadFile(clip))==digest&&Hash(ReadFile(bad))==bad_digest,"Exact source bytes unchanged.");
+    std::cout<<"ACTUAL_SCENE_MOTION_AUDITION_UI two actual GLB rows, independent raw poses at three nontrivial phases, retained old front, no Stage or Bind, wrong ancestry and real resource failure/drain.\\n";
+}
+#endif

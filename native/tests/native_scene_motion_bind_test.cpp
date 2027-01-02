@@ -163,6 +163,10 @@ void Refused(std::string_view label,bool refused,const std::string& error,std::s
 }
 }
 
+#ifdef FATE_NATIVE_SCENE_MOTION_AUDITION_UI_TEST
+void RunSceneMotionAuditionUi(NativeEditSession&,const fs::path&,const fs::path&,const fs::path&,
+    const CharacterMotionClip&,const CharacterMotionClip&);
+#endif
 #ifdef FATE_NATIVE_SCENE_MOTION_BIND_UI_TEST
 void RunSceneMotionBindUi(NativeEditSession&,const fs::path&,const fs::path&,
     const CharacterMotionClip&,const CharacterMotionClip&);
@@ -237,6 +241,10 @@ int main(int argc,char** argv){
     const auto expect_a=ReadSameRigGlbMotion(valid,0,*edit.Project().character,error);
     const auto expect_b=ReadSameRigGlbMotion(valid,1,*edit.Project().character,error);
     Need(expect_a&&expect_b,"Actual source GLB independent same-rig oracle.");
+#ifdef FATE_NATIVE_SCENE_MOTION_AUDITION_UI_TEST
+    RunSceneMotionAuditionUi(edit,project,clip,bad_clip,*expect_a,*expect_b);
+    return EXIT_SUCCESS;
+#endif
 #ifdef FATE_NATIVE_SCENE_MOTION_BIND_UI_TEST
     RunSceneMotionBindUi(edit,project,clip,*expect_a,*expect_b);
     return EXIT_SUCCESS;

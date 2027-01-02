@@ -212,6 +212,7 @@ std::optional<NativeGlbMotionSource> NativeGlbMotionSource::Open(const fs::path&
     {
         NativeGlbMotionSource source;
         source.bytes_ = ReadBoundedRegularFile(file, max_bytes);
+        source.sha256_=picosha2::hash256_hex_string(source.bytes_);
         cgltf_options options{};
         options.type = cgltf_file_type_glb;
         cgltf_data* raw = nullptr;
@@ -257,14 +258,19 @@ std::optional<std::filesystem::path> StageSameRigMotionAsset(
     return source ? source->Stage(project_root,clip_index,rig,error) : std::nullopt;
 }
 
+std::optional<CharacterMotionClip> NativeGlbMotionSource::ReadClip(std::size_t clip_index,const SkinnedCharacter& rig,std::string& error) const
+{
+    if(clip_index>=clips_.size()){error="Select a listed motion clip.";return std::nullopt;}
+    return ReadSameRigGlbMotion(bytes_,clip_index,rig,error);
+}
+
 std::optional<std::filesystem::path> NativeGlbMotionSource::Stage(
     const std::filesystem::path& project_root,
     std::size_t clip_index, const SkinnedCharacter& rig, std::string& error) const
 {
     try
     {
-        if (clip_index >= clips_.size()) Reject("Select a listed motion clip.");
-        auto clip = ReadSameRigGlbMotion(bytes_, clip_index, rig, error);
+        auto clip = ReadClip(clip_index,rig,error);
         if (!clip) return std::nullopt;
         NativeCharacterMotion sampler;
         if (!sampler.Initialize(rig, *clip)) Reject("This clip could not initialize on the player rig.");

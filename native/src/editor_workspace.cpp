@@ -2193,6 +2193,7 @@ void EditorWorkspace::ProcessEnvironmentRevisionAfterFrame(std::uint32_t complet
 {
     // Prepared descriptor and group-draft transactions share the exclusive completed host-frame boundary.
     if(static_group_pending_){ProcessStaticGroupAfterFrame(completed_frame);return;}
+    if(scene_motion_preview_clear_||scene_motion_preview_request_){ProcessSceneMotionPreviewAfterFrame(completed_frame);return;}
     if(scene_motion_pending_){ProcessSceneMotionAfterFrame(completed_frame);return;}
     if(!environment_revision_pending_)return;
     auto pending=std::move(*environment_revision_pending_);environment_revision_pending_.reset();
@@ -3180,6 +3181,7 @@ void EditorWorkspace::DrawAssignPlayer()
 
 void EditorWorkspace::ClearLocalMotionCatalog()
 {
+    ClearSceneMotionPreview();
     scene_motion_stage_.reset();scene_motion_error_.clear();
     local_motion_source_.reset();
     local_motion_clip_=-1;
@@ -3253,7 +3255,7 @@ void EditorWorkspace::DrawLocalMotionImport(bool blocked, bool allow_sprint,bool
     ImGui::BeginDisabled(!local_motion_file_[0]);
     if (ImGui::Button("Read Clips"))
     {
-        scene_motion_stage_.reset();scene_motion_error_.clear();
+        ClearSceneMotionPreview();scene_motion_stage_.reset();scene_motion_error_.clear();
         local_motion_source_.reset();
         local_motion_clip_=-1;
         try
@@ -3275,7 +3277,7 @@ void EditorWorkspace::DrawLocalMotionImport(bool blocked, bool allow_sprint,bool
                 ImGui::PushID(i);
                 if (ImGui::Selectable("##motion-clip", local_motion_clip_==i))
                 {
-                    if(local_motion_clip_!=i){scene_motion_stage_.reset();scene_motion_error_.clear();}
+                    if(local_motion_clip_!=i){ClearSceneMotionPreview();scene_motion_stage_.reset();scene_motion_error_.clear();}
                     local_motion_clip_=i;
                 }
                 auto position=ImGui::GetItemRectMin();
@@ -3290,6 +3292,8 @@ void EditorWorkspace::DrawLocalMotionImport(bool blocked, bool allow_sprint,bool
         if(scene_clip)
         {
             ImGui::BeginDisabled(local_motion_clip_<0);
+            if(ImGui::Button("Preview Selected Clip"))RequestSceneMotionPreview(0.F);
+            ImGui::SameLine();
             if(ImGui::Button("Stage Scene Clip"))
             {
                 scene_motion_error_.clear();
@@ -3339,7 +3343,8 @@ bool EditorWorkspace::SceneMotionAvailable() const
 }
 bool EditorWorkspace::SceneMotionBusy() const
 {
-    return SavedProjectForkBusy()||environment_revision_modal_||environment_revision_pending_.has_value()||
+    return SavedProjectForkBusy()||static_group_modal_||static_group_pending_||static_prop_layout_modal_||
+        environment_revision_modal_||environment_revision_pending_.has_value()||
         !SceneMotionFrameBlockReason().empty();
 }
 std::string EditorWorkspace::SceneMotionFrameBlockReason() const
@@ -3357,12 +3362,108 @@ std::string EditorWorkspace::SceneMotionFrameBlockReason() const
         return "This initial Scene Motion binding requires a supported ordinary 1x viewport.";
     return {};
 }
+void EditorWorkspace::ClearSceneMotionPreview()
+{
+    scene_motion_preview_request_.reset();
+    scene_motion_preview_error_.clear();
+    // An ImGui frame may already reference the accepted preview texture.
+    // Retire it only at the completed host-frame boundary, never in Draw.
+    if(scene_motion_preview_renderer_)scene_motion_preview_clear_=true;
+    else{scene_motion_preview_digest_.clear();scene_motion_preview_row_=-1;
+        scene_motion_preview_phase_=scene_motion_preview_phase_draft_=0.F;}
+}
+void EditorWorkspace::RequestSceneMotionPreview(float phase)
+{
+    if(!local_motion_source_||local_motion_clip_<0||!std::isfinite(phase)||phase<0.F||phase>1.F)return;
+    scene_motion_preview_request_=SceneMotionPreviewRequest{
+        static_cast<std::size_t>(local_motion_clip_),local_motion_source_->Sha256(),phase};
+    scene_motion_preview_error_.clear();
+}
+void EditorWorkspace::ProcessSceneMotionPreviewAfterFrame(std::uint32_t completed_frame)
+{
+    const auto* context=ImGui::GetCurrentContext();
+    if(!context||context->WithinFrameScope){
+        scene_motion_preview_request_.reset();
+        scene_motion_preview_error_="Audition requires an exclusive completed host frame.";
+        return;
+    }
+    if(scene_motion_preview_clear_){
+        scene_motion_preview_request_.reset();
+        scene_motion_preview_renderer_.reset();
+        SceneViewportTarget retired;scene_motion_preview_target_.Swap(retired);
+        scene_motion_preview_clear_=false;scene_motion_preview_digest_.clear();scene_motion_preview_row_=-1;
+        scene_motion_preview_phase_=scene_motion_preview_phase_draft_=0.F;
+        return;
+    }
+    if(!scene_motion_preview_request_)return;
+    auto request=std::move(*scene_motion_preview_request_);scene_motion_preview_request_.reset();
+    if(!scene_motion_modal_||scene_motion_accepted_||scene_motion_pending_||SceneMotionBusy()||
+        !local_motion_source_||local_motion_clip_<0||request.row!=static_cast<std::size_t>(local_motion_clip_)||
+        request.digest!=local_motion_source_->Sha256()){
+        scene_motion_preview_error_="Actual selected immutable clip or saved workspace is no longer current. Project unchanged.";return;
+    }
+    try{
+        const auto clip=edit_.PreviewSceneGlbMotion(*local_motion_source_,request.row,scene_motion_preview_error_);
+        if(!clip)return; // Includes the full exact current consumed closure.
+        const auto& p=edit_.Project();
+        auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+        SceneViewportTarget accepted;
+        if(!PrepareScene(p,*renderer,doors)||doors!=editable_doors_){
+            scene_motion_preview_error_="Audition candidate renderer or Door inventory refused; Project unchanged.";return;
+        }
+        if(const auto* f=p.SelectedFidelity()){
+            renderer->ApplyFidelity(*f);
+            if(!renderer->SetAnimeEnabled(true)||!renderer->ApplyActorMood(*f,{})||
+                !renderer->SetSceneShadowStyle(f->EffectiveSceneShadows())||
+                !renderer->SetRampLightDirection(f->SceneKeyLight())||
+                renderer->RuntimeSupersampling()!=f->runtime_supersample||viewport_.Samples()!=f->viewport_samples){
+                scene_motion_preview_error_="Audition selected Fidelity refused; Project unchanged.";return;
+            }
+        }else if(p.anime_ramp){
+            renderer->SetAnimeProfile(&*p.anime_ramp);renderer->SetOutlineEnabled(true);
+            if(!renderer->SetAnimeEnabled(true)){scene_motion_preview_error_="Audition anime ramp refused.";return;}
+        }
+        NativeCharacterMotion sampler;
+        const auto seconds=NativeMotionAudition::SecondsAtPhase(request.phase,clip->duration_seconds);
+        if(!sampler.Initialize(*p.character,*clip)||!sampler.SampleLoop(seconds)||!renderer->SetCharacterPose(sampler.WorldPose())){
+            scene_motion_preview_error_="Actual selected audition pose refused; Project unchanged.";return;
+        }
+        const auto pose=renderer->SnapshotCharacterPublishedPose();
+        if(!pose||!std::ranges::equal(*pose,sampler.WorldPose())){
+            scene_motion_preview_error_="Actual selected audition pose differs; Project unchanged.";return;
+        }
+        renderer->SetCamera(ObservationCamera());renderer->SetCharacterFaceLayersEnabled(preview_face_layers_);
+        const auto distinct=[&](const SceneViewportTarget& other){
+            return accepted.Color().idx!=other.Color().idx&&accepted.Framebuffer().idx!=other.Framebuffer().idx&&
+                accepted.DepthAttachment().idx!=other.DepthAttachment().idx;
+        };
+        auto& diagnostic=scene_motion_preview_error_;
+        if(!fate::editor_environment_frame::Submit(*renderer,accepted,viewport_.Width(),viewport_.Height(),completed_frame,diagnostic)||
+            accepted.Width()!=viewport_.Width()||accepted.Height()!=viewport_.Height()||accepted.Samples()!=viewport_.Samples()||
+            accepted.HasStencil()!=viewport_.HasStencil()||accepted.DepthFormat()!=viewport_.DepthFormat()||
+            !bgfx::isValid(accepted.Framebuffer())||!bgfx::isValid(accepted.DepthAttachment())||!distinct(viewport_)||
+            (scene_motion_preview_renderer_&&!distinct(scene_motion_preview_target_))||
+            !fate::editor_environment_frame::Read(*renderer,accepted,completed_frame,diagnostic)){
+            if(diagnostic.empty())diagnostic="Audition actual distinct target or readback refused; Project unchanged.";
+            return;
+        }
+        // Recheck the same immutable selection/current disk seal after the
+        // actual native frame. The previously accepted targets are retained.
+        if(!edit_.PreviewSceneGlbMotion(*local_motion_source_,request.row,diagnostic))return;
+        scene_motion_preview_renderer_=std::move(renderer);
+        scene_motion_preview_target_.Swap(accepted);
+        scene_motion_preview_digest_=std::move(request.digest);scene_motion_preview_row_=static_cast<int>(request.row);
+        scene_motion_preview_phase_=scene_motion_preview_phase_draft_=request.phase;
+        diagnostic.clear();
+    }catch(const std::exception& ex){scene_motion_preview_error_=ex.what();}
+}
 void EditorWorkspace::ProcessSceneMotionAfterFrame(std::uint32_t completed_frame)
 {
     if(!scene_motion_pending_)return;
     scene_motion_pending_=false;
     const auto* context=ImGui::GetCurrentContext();
-    if(!scene_motion_modal_||!context||context->WithinFrameScope||!scene_motion_stage_||SceneMotionBusy()){
+    if(!scene_motion_modal_||!context||context->WithinFrameScope||!scene_motion_stage_||SceneMotionBusy()||
+        scene_motion_preview_renderer_||scene_motion_preview_request_||scene_motion_preview_clear_){
         scene_motion_error_="Scene Motion requires an exclusive completed host frame and a current Stage receipt; Project unchanged.";return;
     }
     auto renderer=std::make_unique<SceneRenderer>();
@@ -3439,7 +3540,7 @@ bool EditorWorkspace::DrawSceneMotionBinding(bool show_button,bool requested)
         ImGui::OpenPopup("Bind Scene Motion");
     }
     scene_motion_modal_=ImGui::BeginPopupModal("Bind Scene Motion",nullptr,ImGuiWindowFlags_AlwaysAutoResize);
-    if(!scene_motion_modal_)return false;
+    if(!scene_motion_modal_){if(scene_motion_preview_renderer_||scene_motion_preview_request_)ClearSceneMotionPreview();return false;}
     if(scene_motion_accepted_){
         ImGui::TextUnformatted("Current accepted native candidate frame (verified before Save)");
         if(bgfx::isValid(viewport_.Color()))
@@ -3468,7 +3569,29 @@ bool EditorWorkspace::DrawSceneMotionBinding(bool show_button,bool requested)
         const auto reason=SceneMotionFrameBlockReason();
         ImGui::TextWrapped("%s",reason.empty()?"Finish pending presentation or another editor action before staging or binding.":reason.c_str());
     }
-    DrawLocalMotionImport(blocked,false,true);
+    const bool preview_busy=scene_motion_preview_renderer_||scene_motion_preview_request_||scene_motion_preview_clear_;
+    DrawLocalMotionImport(blocked||preview_busy,false,true);
+    if(scene_motion_preview_renderer_&&!scene_motion_preview_clear_){
+        ImGui::TextUnformatted("Read-only imported clip audition (no Stage or saved Bind)");
+        ImGui::Text("Actual accepted row %d | phase %.3f",scene_motion_preview_row_+1,scene_motion_preview_phase_);
+        ImGui::TextWrapped("Snapshot SHA256 %s",scene_motion_preview_digest_.c_str());
+        ImGui::BeginDisabled(blocked||scene_motion_preview_request_.has_value());
+        ImGui::SetNextItemWidth(250.F);
+        ImGui::SliderFloat("Audition phase",&scene_motion_preview_phase_draft_,0.F,1.F,"%.3f",ImGuiSliderFlags_AlwaysClamp);
+        if(ImGui::Button("Sample Preview Phase"))RequestSceneMotionPreview(scene_motion_preview_phase_draft_);
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if(ImGui::Button("Close Preview"))ClearSceneMotionPreview();
+        if(!scene_motion_preview_clear_){
+            const auto& target=scene_motion_preview_target_;
+            const float width=240.F,height=width*target.Height()/target.Width();
+            const bool flip=bgfx::getCaps()->originBottomLeft;
+            ImGui::Image(ImTextureRef(EditorImguiRenderer::TextureId(target.Color(),true)),{width,height},
+                {0,flip?1.F:0.F},{1,flip?0.F:1.F});
+        }
+    }
+    if(scene_motion_preview_request_)ImGui::TextUnformatted("Waiting for actual selected pose and native readback.");
+    if(!scene_motion_preview_error_.empty())ImGui::TextWrapped("%s",scene_motion_preview_error_.c_str());
     const bool markers=p.character_clip_hitstop||p.character_clip_smear;
     if(markers)
         ImGui::TextWrapped("Clear saved hitstop and smear markers explicitly in Character motion preview, then reopen and stage again. Binding will not retime or clear them.");
@@ -3479,7 +3602,7 @@ bool EditorWorkspace::DrawSceneMotionBinding(bool show_button,bool requested)
         ImGui::TextWrapped("SHA256 %s",scene_motion_stage_->Sha256().c_str());
     }
     const bool same=scene_motion_stage_&&p.character_motion_sha256==scene_motion_stage_->Sha256();
-    ImGui::BeginDisabled(blocked||markers||!scene_motion_stage_||same);
+    ImGui::BeginDisabled(blocked||preview_busy||markers||!scene_motion_stage_||same);
     const bool bind=ImGui::Button("Validate and Bind Scene Clip");
     ImGui::EndDisabled();
     if(bind)scene_motion_pending_=true;
