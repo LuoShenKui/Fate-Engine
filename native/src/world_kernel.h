@@ -31,6 +31,7 @@ public:
 
 private:
     friend class NativeVerifiedPhysicalCpuSession;
+    friend struct NativeEditorPreviewStopControl; // Optional fixture only, value-only PID observation.
     // Private diagnostic only: no process handle or lifecycle control.
     std::int64_t LocalPreviewProcessId() const;
     SDL_Process* process_ = nullptr;

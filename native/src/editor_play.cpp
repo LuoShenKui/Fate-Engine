@@ -10,7 +10,11 @@
 #include <iostream>
 #include <utility>
 
-int RunEditorPlay(const NativeEditSession& edit, bool headless_smoke, NativeSmokeEvidence* evidence)
+int RunEditorPlay(const NativeEditSession& edit, bool headless_smoke, NativeSmokeEvidence* evidence
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+    , NativeEditorPreviewStopControl* stop_check
+#endif
+    )
 {
     if (edit.Project().empty_scene)
     {
@@ -29,8 +33,19 @@ int RunEditorPlay(const NativeEditSession& edit, bool headless_smoke, NativeSmok
     else
         std::cout << "; no door Brick";
     std::cout << "." << std::endl;
+    // The optional manual offscreen check uses the normal runtime, not the
+    // finite scripted 132-frame Door regression. All ordinary calls unchanged.
+    const bool scripted_door=headless_smoke && door_brick
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+        && !stop_check
+#endif
+        ;
     return RunNativeSession(play,geometry,door_brick,std::move(kernel),nullptr,
-        headless_smoke && door_brick,headless_smoke,evidence,NativeSessionPurpose::EditorPreview);
+        scripted_door,headless_smoke,evidence,NativeSessionPurpose::EditorPreview
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+        ,nullptr,stop_check
+#endif
+        );
 }
 
 namespace

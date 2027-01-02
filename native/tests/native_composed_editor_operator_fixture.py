@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import select
+import time
 
 from native_composed_editor_game_test import actions, sha, staged, tree
 
@@ -72,7 +74,97 @@ def reject_repointed_recipe(room, root, env, logs):
     return sha(project)
 
 
-def run(driver, room, player, repo, base):
+def process_identity(pid):
+    raw = Path(f"/proc/{pid}/stat").read_text()
+    fields = raw[raw.rfind(")") + 2:].split()
+    exe = Path(f"/proc/{pid}/exe").stat()
+    return (int(fields[1]), int(fields[19]), exe.st_dev, exe.st_ino)
+
+
+def run_active_stop(base, room, inventory_pin, env):
+    # Private fixture/raw logs retained even for malformed/absent handshake,
+    # timeout or a process that cannot yet be independently shown reaped.
+    log = base / "operator"
+    stdout, stderr = log.with_suffix(".stdout"), log.with_suffix(".stderr")
+    world = room.with_name("fate_world_kernel").stat()
+    proc = None
+    pidfd = None
+    try:
+        with stdout.open("xb") as out, stderr.open("xb") as err:
+            proc = subprocess.Popen([str(room), "--smoke-test-composed-editor-operator",
+                                     str(base), inventory_pin, "--active-stop"],
+                                    stdin=subprocess.PIPE, stdout=out, stderr=err, env=env)
+            host = process_identity(proc.pid)
+            room_stat = room.stat()
+            assert host[0] == os.getpid() and host[2:] == (room_stat.st_dev, room_stat.st_ino)
+            deadline = time.monotonic() + 180
+            with stdout.open("rb") as observed:
+                prefix = b"ComposedOperatorActiveStopReady,"
+                data = b""
+                rows = []
+                while not rows:
+                    assert proc.poll() is None and time.monotonic() < deadline
+                    data += observed.read(65536)
+                    assert len(data) <= 8 * 1024 * 1024
+                    rows = [line for line in data.splitlines(keepends=True)
+                            if line.startswith(prefix) and line.endswith(b"\n")]
+                    time.sleep(.005)
+            # The private native WorldKernel already owns the actual SDL
+            # process. Its value-only PID is a locator, not proof or authority.
+            # Independently observe the exact live direct child, pinned
+            # installed executable inode, starttime and pidfd. No proc child
+            # scan/fallback, which is unavailable on some real Linux hosts.
+            assert len(rows) == 1
+            fields = rows[0].rstrip(b"\n").split(b",")
+            assert len(fields) == 3 and fields[1] == b"4" and fields[2].isdigit()
+            kernel_pid = int(fields[2])
+            assert 1 < kernel_pid <= 2**31-1 and kernel_pid != proc.pid
+            kernel = process_identity(kernel_pid)
+            assert kernel[0] == proc.pid and kernel[2:] == (world.st_dev, world.st_ino)
+            pidfd = os.pidfd_open(kernel_pid)
+            assert process_identity(proc.pid) == host and process_identity(kernel_pid) == kernel
+            proc.stdin.write(b"STOP\n")
+            proc.stdin.flush()
+            proc.stdin.close()
+            # The runtime's return marker precedes editor reopen/export.
+            # Verify actual kernel exit/reap before parent process exits,
+            # not just that the child was orphaned and later adopted.
+            deadline = time.monotonic() + 30
+            poller = select.poll();poller.register(pidfd, select.POLLIN)
+            while True:
+                assert proc.poll() is None and time.monotonic() < deadline
+                if poller.poll(1):
+                    try:
+                        current = process_identity(kernel_pid)
+                        gone = current[1] != kernel[1]
+                    except (FileNotFoundError, ProcessLookupError):
+                        gone = not Path(f"/proc/{kernel_pid}/stat").exists()
+                    if gone:
+                        break
+                time.sleep(.002)
+            assert proc.wait(timeout=180) == 0
+        output = (stdout.read_bytes() + stderr.read_bytes()).decode("utf-8", errors="replace")
+        rows = [l.split(",") for l in output.splitlines() if l.startswith("ComposedOperatorActiveStopClosed,")]
+        assert len(rows) == 1 and rows[0][1:4] == ["Vulkan", "4", "4"]
+        assert len(rows[0][4]) == 64 and all(c in "0123456789abcdef" for c in rows[0][4])
+        return output, {"backend": "Vulkan", "completed_frames": 4, "completed_world_steps": 4,
+                        "preview_digest": rows[0][4], "actual_kernel_pid_start_exe_observed": True,
+                        "actual_kernel_reaped_while_editor_alive": True, "physical_os_window": False}
+    finally:
+        if pidfd is not None:
+            os.close(pidfd)
+        if proc is not None and proc.poll() is None:
+            if proc.stdin and not proc.stdin.closed:
+                proc.stdin.close()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+        # Never force-kill the runtime or process group. Unresolved child
+        # means the test fails and its disposable fixture stays intact.
+
+
+def run(driver, room, player, repo, base, active_stop=False):
     token = base / ".operator-fixture"
     token.write_bytes(b"FATE_COMPOSED_EDITOR_OPERATOR_DISPOSABLE_V1\n")
     root = base / "source"
@@ -96,18 +188,29 @@ def run(driver, room, player, repo, base):
     initial_project_sha = sha(project)
     inventory_pin = pin_inventory(base, root)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("FATE_NATIVE_SMOKE_", "FATE_NATIVE_QA_"))}
+    if active_stop:
+        # This run is the explicit composed Stop fixture, never a blend with
+        # inherited unrelated GPU, camera, actor-prep or audit probes.
+        env = {k: v for k, v in env.items() if not k.startswith("FATE_NATIVE_")}
     env.pop("DISPLAY", None)
     env.pop("WAYLAND_DISPLAY", None)
     xdg = base / "xdg"
     xdg.mkdir(mode=0o700)
     env.update(FATE_NATIVE_RENDERER="vulkan", LP_NUM_THREADS="1", XDG_RUNTIME_DIR=str(xdg))
     rejected_pin = reject_repointed_recipe(room, root, env, base)
-    operator = run_capture(base / "operator", room, "--smoke-test-composed-editor-operator",
-                           base, inventory_pin, env=env, timeout=360)
+    stop_receipt = None
+    if active_stop:
+        operator, stop_receipt = run_active_stop(base, room, inventory_pin, env)
+    else:
+        operator = run_capture(base / "operator", room, "--smoke-test-composed-editor-operator",
+                               base, inventory_pin, env=env, timeout=360)
     assert "ACTUAL_COMPOSED_EDITOR_OPERATOR" in operator
     rows = [l.split(",") for l in operator.splitlines() if l.startswith("ComposedOperatorFinitePlay,")]
     assert len(rows) == 1 and rows[0][1] == "Vulkan" and int(rows[0][2]) > 0
-    play_edges = actions(operator)
+    # Only the unchanged full finite smoke carries the established scripted
+    # route/trigger contract. The manual second Play has a separate Stop receipt.
+    finite_log = operator.split("ComposedOperatorFinitePlay,", 1)[0] if active_stop else operator
+    play_edges = actions(finite_log)
     after = tree(root)
     changed = {k for k in before if before[k] != after.get(k)}
     added = set(after) - set(before)
@@ -164,16 +267,18 @@ def run(driver, room, player, repo, base):
         "physical_os_window": False,
         "art_accepted": False,
     }
+    if active_stop:
+        result["active_preview_stop"] = stop_receipt
     (base / "receipt.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, sort_keys=True))
 
 
 if __name__ == "__main__":
-    assert len(sys.argv) == 5
-    driver, room, player, repo = (Path(p).resolve(strict=True) for p in sys.argv[1:])
+    assert len(sys.argv) == 5 or (len(sys.argv) == 6 and sys.argv[5] == "--active-stop")
+    driver, room, player, repo = (Path(p).resolve(strict=True) for p in sys.argv[1:5])
     base = Path(tempfile.mkdtemp(prefix="fate-composed-operator-")).resolve()
     try:
-        run(driver, room, player, repo, base)
+        run(driver, room, player, repo, base, active_stop=len(sys.argv) == 6)
     except BaseException:
         print(f"Retained generated failed operator fixture: {base}", file=sys.stderr)
         raise

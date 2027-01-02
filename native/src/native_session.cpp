@@ -65,15 +65,42 @@
 #include "editor_imgui_renderer.h"
 #include "native_presented_body_skin_audit.h"
 #include "native_reviewed_sole_trace.h"
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+#include "native_npr_pass_schedule.h"
+#endif
+#endif
+
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+bool NativeEditorPreviewStopControl::AwaitStop(const WorldKernel& kernel,unsigned completed_frames) const
+{
+    const auto pid=kernel.LocalPreviewProcessId();
+    return pid>0&&wait_for_stop&&wait_for_stop(completed_frames,pid);
+}
 #endif
 
 int RunNativeSession(
     const std::optional<NativeProject>& project, const std::optional<SceneGeometry>& geometry,
     const ProjectBrick* door_brick, std::unique_ptr<WorldKernel> world_kernel,
     const char* project_path, bool requested_smoke, bool headless_smoke, NativeSmokeEvidence* evidence,
-    NativeSessionPurpose purpose,const NativeProjectSource* presented_skin_source)
+    NativeSessionPurpose purpose,const NativeProjectSource* presented_skin_source
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+    ,NativeEditorPreviewStopControl* stop_check
+#endif
+    )
 {
     const bool editor_preview=purpose==NativeSessionPurpose::EditorPreview;
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+    const bool operator_stop=stop_check!=nullptr;
+    if(operator_stop&&(!editor_preview||!headless_smoke||requested_smoke||!project||!door_brick||
+        !geometry||!world_kernel||project_path||!evidence||!stop_check->wait_for_stop||
+        stop_check->consumed_frames||stop_check->completed_world_steps||stop_check->same_kernel_snapshot))
+        return EXIT_FAILURE;
+    constexpr unsigned stop_after_frames=4;
+    bool operator_escape_queued=false;
+    nlohmann::json stop_snapshot;
+#else
+    constexpr bool operator_stop=false;
+#endif
     const auto peer_audit=fate::npr::ParsePeerGarmentAudit(std::getenv("FATE_NATIVE_PEER_GARMENT_AUDIT"),
         std::getenv("FATE_NATIVE_PEER_GARMENT_POSITIVE_CONTROL"));
     if(!peer_audit){std::cerr<<"Peer garment audit requires 1 or clear; positive control requires audit and value 1.\n";return EXIT_FAILURE;}
@@ -97,7 +124,7 @@ int RunNativeSession(
 
     // Keep scripted door/animation/collision assertions specific to their
     // fixture. Arbitrary projects exercise their real runtime render path.
-    const bool preview_probe=project && !door_brick && (requested_smoke || (editor_preview && headless_smoke));
+    const bool preview_probe=operator_stop || (project && !door_brick && (requested_smoke || (editor_preview && headless_smoke)));
     const bool smoke_test=requested_smoke && !preview_probe;
     if (preview_probe && (!geometry || !world_kernel)) return EXIT_FAILURE;
     if(peer_garment_audit_flag&&(!preview_probe||!requested_smoke||!headless_smoke||editor_preview))
@@ -2861,6 +2888,21 @@ int RunNativeSession(
         frame_cost.BeginFrame();
         SDL_Event event;
         bool jump = false;
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+        if(operator_stop&&preview_frames==stop_after_frames&&!operator_escape_queued)
+        {
+            // Reached only after real world.progress and renderer EndFrame.
+            // The fixture externally observes the actual child kernel and
+            // sends one bounded explicit token, never an automatic timer stop.
+            stop_snapshot=world_kernel->Request({{"op","snapshot"}});
+            if(!stop_snapshot.value("ok",false)||stop_check->completed_world_steps!=stop_after_frames||
+               !stop_check->AwaitStop(*world_kernel,stop_after_frames)){physics_ok=false;break;}
+            SDL_Event escape{};escape.type=SDL_EVENT_KEY_DOWN;
+            escape.key.key=SDLK_ESCAPE;escape.key.scancode=SDL_SCANCODE_ESCAPE;escape.key.down=true;
+            if(!SDL_PushEvent(&escape)){physics_ok=false;break;}
+            operator_escape_queued=true;
+        }
+#endif
         if (camera_probe && preview_frames==0 && (orbit_mode=="fixed-near" || orbit_mode=="orbit-near"))
         {
             SDL_Event wheel{};
@@ -2927,12 +2969,23 @@ int RunNativeSession(
             key.key.repeat=smoke_frames==26;
             if (!SDL_PushEvent(&key)) { physics_ok=false; break; }
         }
-        while ((!headless_smoke || sprint_probe || ribbon_probe || practice_probe || camera_probe) && SDL_PollEvent(&event))
+        while ((!headless_smoke || operator_stop || sprint_probe || ribbon_probe || practice_probe || camera_probe) && SDL_PollEvent(&event))
         {
             if (event.type == SDL_EVENT_QUIT ||
                 event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
                 (editor_preview && event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE))
             {
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+                if(operator_stop&&operator_escape_queued&&event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_ESCAPE&&
+                   event.key.scancode==SDL_SCANCODE_ESCAPE&&preview_frames==stop_after_frames)
+                {
+                    stop_check->consumed_frames=static_cast<unsigned>(preview_frames);
+                    // Same actual kernel state, no further world.progress
+                    // or gameplay tick between command and Escape consumption.
+                    const auto after=world_kernel->Request({{"op","snapshot"}});
+                    stop_check->same_kernel_snapshot=after==stop_snapshot;
+                }
+#endif
                 running = false;
                 break;
             }
@@ -3193,6 +3246,9 @@ int RunNativeSession(
             renderer->StartPerspectiveProbe();
         }
         const bool progressed=door_ok&&world.progress();
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+        if(operator_stop&&progressed&&physics_ok&&eye_overlay_render_ok)++stop_check->completed_world_steps;
+#endif
         // A failed probe may have returned before the final submit section.
         // Preserve the distinct sticky alpha-order failure through any frame
         // retry or early exit, and drain queued GPU work once.
@@ -3357,7 +3413,12 @@ int RunNativeSession(
         bgfx::resetView(SceneRenderer::viewport_view+1);
     }
     bool preview_pixels_ok = !preview_probe;
-    if (preview_probe && renderer && preview_frames==preview_frame_count && door_ok && physics_ok && eye_overlay_render_ok)
+    bool complete_preview=preview_frames==preview_frame_count;
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+    if(operator_stop)complete_preview=operator_escape_queued&&stop_check->same_kernel_snapshot&&
+        stop_check->consumed_frames==stop_after_frames&&stop_check->completed_world_steps==stop_after_frames&&preview_frames==stop_after_frames;
+#endif
+    if (preview_probe && renderer && complete_preview && door_ok && physics_ok && eye_overlay_render_ok)
     {
         // Use the actual runtime renderer and linear viewport output, not the
         // editor view or the legacy door fixture's synthetic pixel probes.
@@ -3370,13 +3431,25 @@ int RunNativeSession(
         if (bgfx::isValid(color) && bgfx::isValid(read))
         {
             bgfx::blit(profile_resolved?SceneRenderer::resolve_view+1:SceneRenderer::viewport_view+1,{.handle=read},{.handle=color});
-            bgfx::frame();
+            [[maybe_unused]] auto read_frame=bgfx::frame();
             using Pixel=std::array<std::uint8_t,4>;
             std::vector<Pixel> pixels(std::size_t(read_width)*read_height);
             const auto ready=bgfx::read({.handle=read},pixels.data());
-            if (ready!=UINT32_MAX)
+            bool reached=ready!=UINT32_MAX;
+#ifdef FATE_NATIVE_COMPOSED_EDITOR_OPERATOR_TEST
+            if(operator_stop){
+                // bgfx queued reads may legitimately wrap at UINT32_MAX.
+                // Keep the CPU destination alive until the actual drain.
+                unsigned advances=0;
+                while(!fate::npr::TrioReadbackFrameReached(read_frame,ready)){
+                    read_frame=bgfx::frame();if(advances<33)++advances;
+                }
+                reached=advances<=32;
+            }
+#endif
+            if (reached)
             {
-                while (bgfx::frame()<ready) {}
+                if(!operator_stop)while (bgfx::frame()<ready) {}
                 constexpr Pixel clear{0x26,0x34,0x45,0xff};
                 const auto visible=std::ranges::count_if(pixels,[clear](const Pixel& px) { return px!=clear; });
                 // A dressed scene may fill the whole viewport. Reject flat
@@ -3393,7 +3466,10 @@ int RunNativeSession(
                         const auto* bytes=reinterpret_cast<const std::uint8_t*>(pixels.data());
                         evidence->preview_digest=picosha2::hash256_hex_string(bytes,bytes+pixels.size()*sizeof(Pixel));
                     }
-                    std::cout << (editor_preview ? "Doorless Editor Play: " : "Doorless project smoke: ")
+                    if(operator_stop)
+                        std::cout<<"Active Editor Preview Stop: "<<preview_frames<<" runtime frames, "<<visible
+                                 <<" non-clear pixels; actual Escape consumed before next world step.\n";
+                    else std::cout << (editor_preview ? "Doorless Editor Play: " : "Doorless project smoke: ")
                               << preview_frames << " runtime frames, " << visible
                               << " non-clear pixels, Rust kernel started without door entities.\n";
                 }

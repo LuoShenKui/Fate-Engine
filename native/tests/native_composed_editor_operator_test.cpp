@@ -13,6 +13,8 @@
 #include <set>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <poll.h>
+#include <cerrno>
 #include <chrono>
 #include <algorithm>
 #include <array>
@@ -210,8 +212,37 @@ void SameIdentity(const NativeProject& p,const std::string& primary,const std::s
         p.bricks[2].trigger_zone->leave_door=="side_door","Same authored Trigger/Door relationships.");
 }
 }
-int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inventory){
+namespace {
+bool ExternalStop(unsigned completed_frames,std::int64_t actual_kernel_pid){
+    struct stat st{};
+    if(::fstat(STDIN_FILENO,&st)!=0||!S_ISFIFO(st.st_mode)||completed_frames!=4||actual_kernel_pid<=0)return false;
+    std::cout<<"ComposedOperatorActiveStopReady,"<<completed_frames<<','<<actual_kernel_pid<<'\n'<<std::flush;
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(20);
+    std::string token;
+    while(std::chrono::steady_clock::now()<deadline){
+        const auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-std::chrono::steady_clock::now()).count();
+        if(remaining<=0)return false;
+        pollfd in{STDIN_FILENO,POLLIN,0};
+        const int result=::poll(&in,1,static_cast<int>(remaining));
+        if(result<0&&errno==EINTR)continue;
+        if(result<=0||(in.revents&(POLLERR|POLLNVAL)))return false;
+        if(!(in.revents&(POLLIN|POLLHUP)))return false;
+        char bytes[16];const auto count=::read(STDIN_FILENO,bytes,sizeof(bytes));
+        if(count<0&&errno==EINTR)continue;
+        if(count<0)return false;
+        if(!count)return token=="STOP\n";
+        token.append(bytes,static_cast<std::size_t>(count));
+        if(token.size()>5||!std::string_view("STOP\n").starts_with(token))return false;
+    }
+    return false;
+}
+}
+int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inventory,bool active_stop){
  try{
+    if(active_stop){
+        struct stat in{};
+        Need(::fstat(STDIN_FILENO,&in)==0&&S_ISFIFO(in.st_mode),"Active Stop fixture requires explicit inherited control pipe.");
+    }
     const auto base=fs::path(folder);
     struct stat st{};Need(base.is_absolute()&&fs::canonical(base)==base&&base.parent_path()==fs::canonical(fs::temp_directory_path())&&base.filename().string().starts_with("fate-composed-operator-")&&
         ::lstat(base.c_str(),&st)==0&&S_ISDIR(st.st_mode)&&st.st_uid==::getuid()&&(st.st_mode&0777)==0700,
@@ -284,6 +315,31 @@ int RunComposedEditorOperatorFixture(const char* folder,const char* expected_inv
          ReadNativeSourceFile(project)==original_project&&ReadNativeSourceFile(recipe)==original_recipe,
          "Actual finite Play leaves original editable history/disk untouched.");
     SameIdentity(edit->Project(),primary,peer,prop,.14F);
+    if(active_stop){
+        // Actual second operator Play request in the same restored ordinary
+        // editor, after the full old finite smoke completed independently.
+        {
+            Backend backend;GuiContext context;
+            ImGui::LoadIniSettingsFromMemory(layout.data(),layout.size());Ui ui(*edit);
+            Need(ui.workspace.RestorePresentation(presentation)&&ui.Draw()&&ui.Draw()&&ui.Draw()&&
+                 ui.workspace.SelectedStaticId()==prop&&ui.workspace.CanPlay()&&
+                 Read(ui.workspace.OrdinaryViewportTarget())==before_play&&
+                 ui.Menu("Run","Play Project")&&ui.workspace.PlayRequested(),
+                 "Actual restored ordinary UI and second operator Play request before manual Stop.");
+        }
+        NativeSmokeEvidence stopped;
+        NativeEditorPreviewStopControl check{ExternalStop};
+        Need(RunEditorPlay(*edit,true,&stopped,&check)==EXIT_SUCCESS&&stopped.backend=="Vulkan"&&
+             stopped.frames==4&&HexSha(stopped.preview_digest)&&check.consumed_frames==4&&
+             check.completed_world_steps==4&&check.same_kernel_snapshot,
+             "Actual active SDL Escape consumed after four GPU frames, exact kernel snapshot, complete runtime return.");
+        std::cout<<"ComposedOperatorActiveStopClosed,"<<stopped.backend<<','<<stopped.frames<<','
+                 <<check.completed_world_steps<<','<<stopped.preview_digest<<'\n'<<std::flush;
+        Need(edit->GeometryRevision()==revision&&edit->SelectedStep()==selected&&edit->IsDirty()&&
+             ReadNativeSourceFile(project)==original_project&&ReadNativeSourceFile(recipe)==original_recipe,
+             "Actual active Stop preserves unsaved source/session.");
+        SameIdentity(edit->Project(),primary,peer,prop,.14F);
+    }
     {
         Backend backend;GuiContext context;
         ImGui::LoadIniSettingsFromMemory(layout.data(),layout.size());Ui ui(*edit);
