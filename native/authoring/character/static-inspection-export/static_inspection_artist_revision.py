@@ -24,11 +24,12 @@ def validate_metric(frame,positions):
     return {"pivot":p,"radius":r,"front":frame["front"]}
 def canonical_json(b):
     v=json.loads(b);need(canonical(v)==b,"exact canonical JSON bytes");return v
-def make_revision(source,request,request_sha,out,frame):
+def make_revision(source,request,request_sha,out,frame,*,existing_marker=False):
     source,request,out=map(Path,(source,request,out))
     need(source.suffix==".blend" and request.suffix==".json" and out.is_absolute() and out.resolve()==out and out.is_dir() and stat.S_IMODE(out.stat().st_mode)==0o700 and not out.is_relative_to(source.parent) and not out.is_relative_to(request.parent),"canonical existing output outside input trees")
     r=read_request(source,request,request_sha)
-    need(set(x.name for x in out.iterdir())==set(FILES),"exact completed child output inventory; no prior marker")
+    expected_members=set(FILES)|({MARKER} if existing_marker else set())
+    need(set(x.name for x in out.iterdir())==expected_members,"exact completed child output inventory")
     contents={n:regular(out/n,LIMITS[n]) for n in FILES}
     need(sum(map(len,contents.values()))+source.stat().st_size+request.stat().st_size<=640*1024*1024,"bounded local review aggregate")
     w=canonical_json(contents["measured.json"]);mask=canonical_json(contents["selection.json"]);c=canonical_json(contents["receipt.json"]);raw=contents["inspection.glb"]
@@ -56,7 +57,7 @@ def make_revision(source,request,request_sha,out,frame):
             yield from struct.iter_unpack("<3f",view(a["bufferView"]))
     metric=validate_metric(frame,positions())
     # Full child/source/request inventory recheck immediately before marker.
-    need(read_request(source,request,request_sha)==r and set(x.name for x in out.iterdir())==set(FILES) and all(regular(out/n,LIMITS[n])==contents[n] for n in FILES),"exact source and complete child output unchanged")
+    need(read_request(source,request,request_sha)==r and set(x.name for x in out.iterdir())==expected_members and all(regular(out/n,LIMITS[n])==contents[n] for n in FILES),"exact source and complete child output unchanged")
     return {"schema":SCHEMA,"source":{"path":str(source),"sha256":r["source_sha256"]},"request":{"path":str(request),"sha256":request_sha},"files":{n:{"sha256":sha(contents[n]),"size_bytes":len(contents[n])} for n in FILES},"roles":r["roles"],"frame":metric,"provenance":{"kind":"local-blender-static-review","source_selection":"explicit-raw-skin-faces-complete-eyes","geometry":"measured-l2-static"},"unsigned":True,"native_verified":False,"stageable":False,"art_accepted":False}
 def publish_revision(source,request,request_sha,out,frame):
     manifest=make_revision(source,request,request_sha,out,frame);b=canonical(manifest)
@@ -85,3 +86,13 @@ def publish_revision(source,request,request_sha,out,frame):
             if (st.st_dev,st.st_ino)==identity:p.unlink()
         raise
     return sha(b)
+
+
+def verify_existing_revision(marker,expected_sha):
+    """Recheck exact existing v1 base marker and actual closure, no writes."""
+    marker=Path(marker);need(marker.name==MARKER and pin(expected_sha),"explicit existing base marker pin")
+    raw=regular(marker,65536);need(sha(raw)==expected_sha,"exact selected base marker")
+    m=canonical_json(raw)
+    rebuilt=make_revision(Path(m["source"]["path"]),Path(m["request"]["path"]),m["request"]["sha256"],marker.parent,m["frame"],existing_marker=True)
+    need(rebuilt==m and regular(marker,65536)==raw,"existing base closure exact unchanged")
+    return m
