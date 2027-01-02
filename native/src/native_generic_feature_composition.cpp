@@ -124,3 +124,11 @@ bool NativeGenericFeatureComposition::Sample(std::span<const Clock> requested,st
         current_=std::move(next);error.clear();return true;
     }catch(const std::exception& e){error=e.what();return false;}
 }
+
+bool NativeGenericFeatureComposition::MatchesInspectionSource(const NativeVerifiedGenericCreator& active)const noexcept
+{
+    try{
+        return motion_&&current_&&!owners_.empty()&&owners_.size()==sources_.size()&&
+            std::ranges::all_of(owners_,[&](const auto& owner){return owner&&SameRig(*owner,active);});
+    }catch(...){return false;}
+}

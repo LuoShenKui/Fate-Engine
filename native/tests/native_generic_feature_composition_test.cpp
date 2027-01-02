@@ -37,9 +37,12 @@ int main(int argc,char** argv)
         const std::array<C::Selection,3> selection{{{"grasp-a",argv[1],argv[2]},
             {"tail",argv[3],argv[4]},{"wing-a",argv[5],argv[6]}}};
         std::string error;C composition;
+        const auto active=OpenReviewedGenericCreatorV2(argv[1],argv[2],error);
+        Need(bool(active)&&!composition.MatchesInspectionSource(*active),"Unconfigured feature inspection match refused.");
         auto configure=[&](std::span<const C::Selection> s){
             if(!composition.Configure(s,error))throw std::runtime_error(error);
             Need(composition.Current()!=nullptr,"Configured actual neutral front absent.");
+            Need(composition.MatchesInspectionSource(*active),"Configured exact active inspection rig must match.");
         };
         auto sample=[&](std::array<float,3> seconds){
             std::vector<C::Clock> clocks;
@@ -95,6 +98,12 @@ int main(int argc,char** argv)
         bad_selection({missing},"unknown-group","semantic group");
         auto foreign=selection[2];foreign.project=argv[7];foreign.reviewed_sha256=argv[8];
         C separate;Need(separate.Configure(std::array{foreign},error),"Foreign semantic source must independently open.");
+        auto foreign_active=OpenReviewedGenericCreatorV2(argv[7],argv[8],error);
+        auto other_active=OpenReviewedGenericCreatorV2(argv[5],argv[6],error);
+        Need(bool(foreign_active)&&bool(other_active)&&separate.MatchesInspectionSource(*foreign_active)&&
+             !separate.MatchesInspectionSource(*active)&&!composition.MatchesInspectionSource(*foreign_active)&&
+             composition.MatchesInspectionSource(*other_active),"Exact retained inspection rig match or foreign refusal differs.");
+        unchanged();
         bad_selection({selection[0],foreign},"foreign-semantics","exact reviewed asset/material/semantic rig");
         auto overlap=selection[2];overlap.project=argv[9];overlap.reviewed_sha256=argv[10];
         bad_selection({selection[0],overlap},"overlapping-source-plan","overlapping groups");
@@ -109,7 +118,7 @@ int main(int argc,char** argv)
         bad=clock;bad[1].seconds=std::numeric_limits<float>::quiet_NaN();bad_clock(bad,"nan-clock");
         Need(sample({.25F,.5F,.75F})==before,"Failed operation affected later valid sample.");
         std::cout<<J({{"sources",sources},{"counts",counts},{"frames",frames},{"refusals",refusals},
-                      {"exact_reorder_and_retained_front",true},{"production_admitted",false}}).dump()<<'\n';
+                      {"exact_reorder_and_retained_front",true},{"exact_active_inspection_source_matching",true},{"production_admitted",false}}).dump()<<'\n';
         return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

@@ -657,8 +657,42 @@ void TestPairedMoodUi(const char* project_path,const char* inventory_pin)
     Need(w&&h&&pose.has_value(),"Native primary pose and actual viewport dimensions.");
     const auto before=Read(ui.workspace.OrdinaryViewportTarget());
     const auto modal=[](){return ImGui::FindWindowByName("Reviewed Paired Mood Fidelity");};
-    const auto hit=[&](const char* label,bool disabled=false){return ui.Hit(modal(),label,false,false,disabled)&&ui.Draw(true);};
-    const auto field=[&](const char* label,const std::string& value){return ui.Field(modal(),label,value.c_str());};
+    const auto layout=[&](const char* phase){
+        const auto* window=modal();const auto* main=ImGui::GetMainViewport();
+        if(!window||!window->Active){std::cerr<<"Paired modal inactive: "<<phase<<'\n';return false;}
+        const auto& rect=window->InnerClipRect;
+        std::cout<<"Actual paired modal "<<phase<<" pos="<<window->Pos.x<<','<<window->Pos.y
+                 <<" size="<<window->Size.x<<','<<window->Size.y<<" clip="<<rect.Min.x<<','<<rect.Min.y
+                 <<':'<<rect.Max.x<<','<<rect.Max.y<<" scroll="<<window->Scroll.y<<'/'<<window->ScrollMax.y<<'\n';
+        return window->Pos.x>=main->WorkPos.x&&window->Pos.y>=main->WorkPos.y&&
+            window->Pos.x+window->Size.x<=main->WorkPos.x+main->WorkSize.x&&
+            window->Pos.y+window->Size.y<=main->WorkPos.y+main->WorkSize.y;
+    };
+    const auto scroll_outer=[&](bool bottom){
+        if(!layout(bottom?"footer":"header"))return false;
+        for(unsigned i=0;i<20;++i){
+            auto* window=modal();
+            if(bottom?window->Scroll.y>=window->ScrollMax.y:window->Scroll.y<=0.F)return true;
+            // The title is a real root-modal hover, outside the inner
+            // channel child. Ordinary SDL wheel navigation only.
+            const auto title=window->TitleBarRect();
+            const ImVec2 point{(title.Min.x+title.Max.x)*.5F,(title.Min.y+title.Max.y)*.5F};
+            if(!ui.Mouse(SDL_EVENT_MOUSE_MOTION,point)||ImGui::GetCurrentContext()->HoveredWindow!=window)return false;
+            SDL_Event event{};event.type=SDL_EVENT_MOUSE_WHEEL;event.wheel.windowID=1;event.wheel.y=bottom?-3.F:3.F;
+            if(!QueueEditorInput(event,1)||!ui.Draw())return false;
+        }
+        return false;
+    };
+    const auto hit=[&](const char* label,bool disabled=false){
+        const bool footer=std::string_view(label)!="Review exact paired Mood Fidelity";
+        if(!scroll_outer(footer))return false;
+        const bool ok=ui.Hit(modal(),label,false,false,disabled)&&ui.Draw(true);
+        if(!ok)(void)layout(label);
+        return ok;
+    };
+    const auto field=[&](const char* label,const std::string& value){
+        return scroll_outer(false)&&ui.Field(modal(),label,value.c_str());
+    };
     const auto review=[&](const std::string& path,const std::string& sha){
         return field("Project-relative Fidelity preset",path)&&field("Reviewed preset SHA-256",sha)&&hit("Review exact paired Mood Fidelity");
     };
@@ -669,8 +703,12 @@ void TestPairedMoodUi(const char* project_path,const char* inventory_pin)
     Need(review("fidelity/missing-pair.json",missing)&&unchanged()&&ui.logged.find("Exactly four complete paired")!=std::string::npos,
          "Actual missing pair refused.");
     Need(review("fidelity/unsupported-raster.json",unsupported)&&unchanged()&&
-         ui.logged.find("no automatic downgrade")!=std::string::npos&&hit("Confirm exact paired channels and make this the Project default")&&
-         hit("Install and Save Paired Mood Fidelity",true)&&unchanged(),"Actual unsupported supersampling cannot be silently installed.");
+         ui.logged.find("no automatic downgrade")!=std::string::npos&&layout("unsupported reviewed"),
+         "Actual decoded unsupported raster review warned without descriptor change.");
+    Need(hit("Confirm exact paired channels and make this the Project default")&&unchanged(),
+         "Actual unsupported raster candidate consent control visible and clicked.");
+    Need(hit("Install and Save Paired Mood Fidelity",true)&&unchanged()&&ui.workspace.PairedMoodFrames().empty(),
+         "Actual unsupported supersampling cannot be silently installed even after consent.");
     Need(review("fidelity/paired.json",digest)&&unchanged()&&ui.logged.find(digest)!=std::string::npos&&
          ui.logged.find(ramp)!=std::string::npos&&ui.logged.find("New Fidelity ID: paired-fixture")!=std::string::npos&&
          ui.logged.find("rounded to three decimals")!=std::string::npos,

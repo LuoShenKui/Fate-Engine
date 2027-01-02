@@ -27,6 +27,11 @@ public:
     bool CanReviewScale()const noexcept;
     bool ShowingScaledReview()const noexcept{return scale_review_show_scaled_;}
     std::span<const std::array<float,3>> ScaleReviewPublishedSkin()const noexcept;
+    bool FeatureReviewBusy()const noexcept{return bool(feature_review_);}
+    bool FeatureReviewAccepted()const noexcept;
+    std::size_t FeatureReviewCount()const noexcept;
+    std::optional<float> FeatureReviewElapsed(std::string_view group)const noexcept;
+    std::span<const std::array<float,3>> FeatureReviewPublishedSkin()const noexcept;
     // Existing host invokes this after the completed ordinary/private frame.
     void ProcessScaleReviewAfterFrame(std::uint32_t completed_frame);
     int SelectedKey()const noexcept{return selected_;}
@@ -42,6 +47,12 @@ private:
     bool scale_review_show_scaled_{},scale_review_clear_{},scale_review_close_after_{},scale_review_finish_outer_close_{};
     std::string scale_review_error_;
     void RequestScaleReview();
+    struct FeatureReviewPanel;
+    std::shared_ptr<FeatureReviewPanel> feature_review_;
+    bool feature_finish_outer_close_{};
+    void DrawFeatureReview(bool close);
+    void ProcessFeatureReviewAfterFrame(std::uint32_t completed_frame);
+    void RequestFeatureOuterClose();
     std::array<char,4097> path_{};
     std::array<char,65> digest_{};
     std::string error_;

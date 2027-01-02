@@ -159,7 +159,7 @@ def main(repo,exe):
         # Reverify independently pinned original DCC source inputs too.
         verify_source(repo)
     assert status=={"kind":"exit","returncode":0},(status,stdout,stderr)
-    d=json.loads(stdout);assert d["exact_reorder_and_retained_front"] is True and d["production_admitted"] is False
+    d=json.loads(stdout);assert d["exact_reorder_and_retained_front"] is True and d["exact_active_inspection_source_matching"] is True and d["production_admitted"] is False
     assert d["sources"]==[{"group":g,"project_sha256":pin,"motion_sha256":CLIPS[g][0],"duration_seconds":1.} for g,(_,pin) in zip(GROUPS,rows,strict=True)]
     assert len(d["refusals"])==15 and len(set(d["refusals"]))==15
     result=verify_frames(d,rig,mapping,sources)

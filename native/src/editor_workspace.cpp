@@ -2442,8 +2442,17 @@ bool EditorWorkspace::DrawPairedMoodFidelity(bool show_button,bool requested)
         ImGui::OpenPopup("Reviewed Paired Mood Fidelity");
     }
     if(!paired_mood_modal_)return false;
-    ImGui::SetNextWindowSize({680.F,0.F},ImGuiCond_Appearing);
-    if(!ImGui::BeginPopupModal("Reviewed Paired Mood Fidelity",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+    // Keep the operator's complete review form in the actual host work area.
+    // A short input-only popup must not auto-grow below the display once
+    // the reviewed channels appear. Small hosts retain normal outer scrolling.
+    const auto* main=ImGui::GetMainViewport();
+    const ImVec2 size{std::max(1.F,std::min(720.F,main->WorkSize.x-24.F)),
+        std::max(1.F,std::min(810.F,main->WorkSize.y-24.F))};
+    ImGui::SetNextWindowPos({main->WorkPos.x+main->WorkSize.x*.5F,main->WorkPos.y+main->WorkSize.y*.5F},
+        ImGuiCond_Always,{.5F,.5F});
+    ImGui::SetNextWindowSize(size,ImGuiCond_Always);
+    if(!ImGui::BeginPopupModal("Reviewed Paired Mood Fidelity",nullptr,
+        ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize)){
         paired_mood_modal_=false;paired_mood_pending_=false;return true;
     }
     if(!paired_mood_accepted_){
@@ -2482,7 +2491,9 @@ bool EditorWorkspace::DrawPairedMoodFidelity(bool show_button,bool requested)
             ImGui::TextWrapped("Ramp: %s",text(paired_mood_reviewed_->ramp).c_str());
             ImGui::TextWrapped("Ramp SHA-256: %s",paired_mood_reviewed_->ramp_sha256.c_str());
             ImGui::TextWrapped("Channel values below are rounded to three decimals for display. Review and installation use the exact decoded values and pinned bytes.");
-            if(ImGui::BeginChild("Exact reviewed paired channels",{640,300},ImGuiChildFlags_Borders)){
+            const auto channel_width=std::max(1.F,std::min(640.F,ImGui::GetContentRegionAvail().x));
+            const auto channel_height=std::max(1.F,std::min(300.F,size.y*.40F));
+            if(ImGui::BeginChild("Exact reviewed paired channels",{channel_width,channel_height},ImGuiChildFlags_Borders)){
             ImGui::SeparatorText("Base");
             ImGui::Text("Outline %s | Eye %s | Hair %s | Face %s",profile.outlines?"on":"off",profile.eye?"on":"off",profile.hair?"on":"off",profile.face?"on":"off");
             ImGui::Text("Viewport samples %u | Runtime supersample %s",profile.viewport_samples,profile.runtime_supersample?"on":"off");
@@ -8099,18 +8110,18 @@ void EditorWorkspace::Draw()
 #endif
 #ifdef FATE_NATIVE_GENERIC_CREATOR_INSPECTION
     if(generic_creator_active_){
-#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+#if defined(FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER) || defined(FATE_NATIVE_EDITOR_GENERIC_FEATURE_PREVIEW)
         if(close_requested_){
             close_requested_=false;
             generic_creator_->RequestEditorClose();
         }
 #endif
         if(generic_creator_->DrawInspection()){
-#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+#if defined(FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER) || defined(FATE_NATIVE_EDITOR_GENERIC_FEATURE_PREVIEW)
             const bool close_editor=generic_creator_->EditorCloseConfirmed();
 #endif
             generic_creator_.reset();generic_creator_active_=false;
-#ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
+#if defined(FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER) || defined(FATE_NATIVE_EDITOR_GENERIC_FEATURE_PREVIEW)
             // Local discard confirms only local scale inputs. If ordinary
             // edits somehow exist, their own separate close guard still owns
             // the decision; never silently discard them.

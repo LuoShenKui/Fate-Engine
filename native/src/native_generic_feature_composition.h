@@ -31,6 +31,11 @@ public:
     };
     bool Configure(std::span<const Selection>,std::string& error);
     bool Sample(std::span<const Clock>,std::string& error);
+    // True only for an already configured, sampled immutable composition
+    // whose exact asset/material/manifest/semantic rig matches this active
+    // reviewed inspection owner. Project/motion IDs may differ deliberately.
+    // No raw source/clip access, path adoption or file revalidation here.
+    bool MatchesInspectionSource(const NativeVerifiedGenericCreator&)const noexcept;
     const Frame* Current()const noexcept{return current_?&*current_:nullptr;}
     std::span<const Source> Sources()const noexcept{return sources_;}
 private:

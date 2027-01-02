@@ -16,6 +16,10 @@
 #include <iomanip>
 #include <limits>
 #include <stdexcept>
+#ifdef FATE_TEST_GENERIC_FEATURE_PREVIEW
+#include "native_generic_feature_composition.h"
+#include <json.hpp>
+#endif
 #ifdef FATE_TEST_GENERIC_SCALE_PANEL
 #include <picosha2.h>
 #include <sys/stat.h>
@@ -70,7 +74,7 @@ void WriteAcceptedCapture(const std::filesystem::path& output,const std::vector<
     }
     info.close();Need(bool(info),"capture metadata write failed");
 }
-bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* relocated,const char* foreign,const char* foreign_sha,std::vector<AcceptedCapture>* capture,bool scale_panel=false,bool scale_review=false)
+bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* relocated,const char* foreign,const char* foreign_sha,std::vector<AcceptedCapture>* capture,bool scale_panel=false,bool scale_review=false,const char* const* feature=nullptr)
 {
     std::string error;auto edit=NativeEditSession::Open(ordinary,error);Need(bool(edit),error);
     auto reference=OpenReviewedGenericCreatorV2(reviewed,sha,error);Need(bool(reference),error);
@@ -114,7 +118,7 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
         }
         bgfx::setViewFrameBuffer(4,composite.Framebuffer());
         const bool result=gui.Submit(*ImGui::GetDrawData(),4,1440,900);const auto completed=bgfx::frame();
-        if(result&&scale_review)workspace.ProcessEnvironmentRevisionAfterFrame(completed);return result;
+        if(result&&(scale_review||feature))workspace.ProcessEnvironmentRevisionAfterFrame(completed);return result;
     };
     const auto mouse=[&](SDL_EventType t,ImVec2 p,Uint8 button=SDL_BUTTON_LEFT){
         SDL_Event e{};e.type=t;
@@ -239,9 +243,11 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
     Need(request(reviewed,std::string(64,'0').c_str())&&draw(true),"actual wrong reviewed digest interaction");
     Need(logged.find("Inspection refused")!=std::string::npos&&!workspace.GenericCreatorInspection()->Active()&&unchanged(),"wrong digest opened inspection");
     Need(click_item(modal(),"Cancel")&&draw(),"cancel refusal");
+    if(!feature){
     Need(request(foreign,foreign_sha)&&draw(true),"actual rehashed foreign semantic plan interaction");
     Need(logged.find("unknown stable ID")!=std::string::npos&&!workspace.GenericCreatorInspection()->Active()&&unchanged(),"reviewed foreign plan unexpectedly admitted");
     Need(click_item(modal(),"Cancel")&&draw(),"cancel semantic refusal");
+    }
     Need(request(reviewed,sha)&&draw()&&draw(true),"actual reviewed inspection action");
     Need(logged.find("Deform bones: 18 | Semantic groups: 7")!=std::string::npos&&logged.find("TailAccent")!=std::string::npos&&
         logged.find("wing-a | wing | root WingA")!=std::string::npos&&logged.find("No production admission")!=std::string::npos,"actual semantic hierarchy/read-only text");
@@ -255,6 +261,118 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
         if(!QueueEditorInput(e,1)||!draw())return false;
         e.type=SDL_EVENT_KEY_UP;e.key.mod=SDL_KMOD_NONE;return QueueEditorInput(e,1)&&draw();
     };
+#ifdef FATE_TEST_GENERIC_FEATURE_PREVIEW
+    if(feature){
+        namespace fs=std::filesystem;using J=nlohmann::json;
+        const std::array<std::string,3> groups{"grasp-a","tail","wing-a"};
+        const std::array<fs::path,3> paths{fs::u8path(feature[0]),fs::u8path(feature[2]),fs::u8path(reviewed)};
+        const std::array<std::string,3> pins{feature[1],feature[3],sha};
+        const auto popup=[](){return ImGui::FindWindowByName("Independent generic feature motion");};
+        const auto button=[&](const char* label){return click_item(popup(),label)&&draw(true);};
+        const auto field=[&](const char* name,const std::string& value){
+            if(!click_item(popup(),name)||!key(SDL_SCANCODE_A,SDLK_A,SDL_KMOD_CTRL))return false;
+            SDL_Event e{};e.type=SDL_EVENT_TEXT_INPUT;e.text.windowID=1;e.text.text=value.c_str();
+            return QueueEditorInput(e,1)&&draw()&&key(SDL_SCANCODE_RETURN,SDLK_RETURN,SDL_KMOD_NONE)&&draw();
+        };
+        const auto fill=[&](unsigned i){
+            const auto n=std::to_string(i+1);
+            return field(("Group "+n).c_str(),groups[i])&&field(("Project "+n).c_str(),paths[i].string())&&
+                field(("Reviewed SHA "+n).c_str(),pins[i]);
+        };
+        const auto elapsed=[&](unsigned i,const char* text){return field(("Elapsed seconds "+std::to_string(i+1)).c_str(),text);};
+        Need(click_item(stage(),"45 degrees")&&draw(),"Actual known oblique feature camera.");
+        // Explicit operator zoom out before private fixed-camera review.
+        Need(mouse(SDL_EVENT_MOUSE_MOTION,panel_center),"Actual feature camera hover.");
+        SDL_Event wheel{};wheel.type=SDL_EVENT_MOUSE_WHEEL;wheel.wheel.windowID=1;wheel.wheel.y=-1;
+        Need(QueueEditorInput(wheel,1)&&draw()&&draw(),"Actual user-controlled zoom out.");
+        const auto original_camera=state().Renderer()->CurrentCamera();
+        const auto old_handle=state().UnscaledTarget().Color().idx;
+        const auto old_pose=state().UnscaledRenderer()->SnapshotCharacterPublishedPose();
+        const auto old_pixels=read();
+        Need(click_item(stage(),"Review independent feature motion...")&&draw()&&popup()&&popup()->Active,
+            "Actual independent feature modal.");
+        const auto check=[&](std::string_view label,std::span<const float> times,bool record=true){
+            std::vector<NativeGenericFeatureComposition::Selection> selection;
+            std::vector<NativeGenericFeatureComposition::Clock> clocks;
+            for(std::size_t i=0;i<times.size();++i){selection.push_back({groups[i],paths[i],pins[i]});clocks.push_back({groups[i],times[i]});}
+            NativeGenericFeatureComposition oracle;
+            Need(oracle.Configure(selection,error)&&oracle.MatchesInspectionSource(*reference)&&oracle.Sample(clocks,error),error);
+            const auto& s=state();const auto pose=s.Renderer()->SnapshotCharacterPublishedPose();
+            const auto& c=s.Renderer()->CurrentCamera();
+            Need(s.FeatureReviewAccepted()&&s.FeatureReviewCount()==times.size()&&pose&&*pose==oracle.Current()->pose&&
+                std::ranges::equal(s.FeatureReviewPublishedSkin(),oracle.Current()->skin[0].positions)&&
+                c.eye==original_camera.eye&&c.target==original_camera.target&&c.follow==original_camera.follow&&!c.stereo&&!original_camera.stereo&&
+                s.Target().Width()==s.UnscaledTarget().Width()&&s.Target().Height()==s.UnscaledTarget().Height()&&
+                s.UnscaledTarget().Color().idx==old_handle&&s.UnscaledRenderer()->SnapshotCharacterPublishedPose()==old_pose&&
+                diff(old_pixels,read(false,false,&s.UnscaledTarget()))==0&&unchanged(),"Actual feature pose, all indexed skin and fixed camera; old target retained.");
+            for(std::size_t i=0;i<times.size();++i)Need(s.FeatureReviewElapsed(groups[i])==times[i],"Exact independent accepted elapsed clocks.");
+            if(record){
+                J j;j["label"]=std::string(label);j["clocks"]=J::object();
+                for(std::size_t i=0;i<times.size();++i)j["clocks"][groups[i]]=times[i];
+                j["pose"]=*pose;j["skin"]=std::vector<std::array<float,3>>(s.FeatureReviewPublishedSkin().begin(),s.FeatureReviewPublishedSkin().end());
+                std::cout<<"GenericFeatureFrame,"<<j.dump()<<'\n';
+            }
+            return read();
+        };
+        Need(button("2 features")&&fill(0)&&fill(1)&&elapsed(0,"0")&&elapsed(1,"0")&&button("Apply feature preview"),
+            "Actual independent two-feature neutral configuration.");
+        (void)check("two-zero",std::array{0.F,0.F});
+        Need(elapsed(0,"0.25")&&elapsed(1,"0.5")&&button("Apply feature preview"),
+            "Actual two independently timed features.");
+        (void)check("two",std::array{.25F,.5F});
+        Need(button("3 features")&&fill(2)&&elapsed(2,"0.75")&&button("Apply feature preview"),
+            "Actual three independently timed features.");
+        const std::array mixed_times{.25F,.5F,.75F};
+        const auto mixed=check("mixed",mixed_times);
+        std::array<std::size_t,3> changed{};
+        const std::array<const char*,3> values{"0.25","0.5","0.75"};
+        for(unsigned i=0;i<3;++i){
+            auto times=mixed_times;times[i]=0.F;
+            Need(elapsed(i,"0")&&button("Apply feature preview"),"Actual reset one feature clock.");
+            changed[i]=diff(mixed,check("reset-"+groups[i],times));
+            Need(elapsed(i,values[i])&&button("Apply feature preview")&&diff(mixed,check("restored",mixed_times,false))==0,
+                "Actual exact matched mixed return after independent reset.");
+        }
+        Need(std::ranges::count_if(changed,[](auto n){return n>=16;})>=2,"Actual independently visible feature deltas: at least two >=16 pixels.");
+        std::cout<<"GenericFeaturePixels,"<<changed[0]<<','<<changed[1]<<','<<changed[2]<<'\n';
+        Need(elapsed(0,"0")&&elapsed(1,"0")&&elapsed(2,"0")&&button("Apply feature preview"),"Actual all three zero clocks.");
+        (void)check("zero",std::array{0.F,0.F,0.F});
+        Need(elapsed(0,values[0])&&elapsed(1,values[1])&&elapsed(2,values[2])&&button("Apply feature preview")&&
+            diff(mixed,check("restored",mixed_times,false))==0,"Actual restored mixed reference.");
+        const auto retained=state().Target().Color().idx;
+        const auto refused=[&](std::string_view reason){
+            Need(button("Apply feature preview")&&logged.find(reason)!=std::string::npos&&state().Target().Color().idx==retained&&
+                diff(mixed,check("retained",mixed_times,false))==0,"Actual refusal retains accepted independent feature preview.");
+        };
+        Need(field("Group 1","not-an-actual-feature"),"Actual invalid semantic group draft.");refused("exact reviewed semantic group");
+        Need(field("Group 1",groups[0])&&field("Reviewed SHA 1",std::string(64,'0')),"Actual invalid reviewed SHA draft.");refused("digest");
+        Need(field("Reviewed SHA 1",pins[0])&&elapsed(1,"-1"),"Actual negative elapsed draft.");refused("nonnegative");
+        Need(elapsed(1,values[1])&&field("Project 3",foreign)&&field("Reviewed SHA 3",foreign_sha),"Actual foreign semantic source draft.");
+        refused("exact reviewed asset/material/semantic rig");
+        Need(button("1 feature")&&field("Group 1",groups[2])&&field("Project 1",foreign)&&
+            field("Reviewed SHA 1",foreign_sha)&&elapsed(0,"0.75"),"Actual independently valid foreign rig alone.");
+        refused("Feature source does not match the exact active reviewed rig");
+        Need(button("3 features")&&fill(0)&&elapsed(0,values[0])&&
+            field("Project 3",paths[2].string())&&field("Reviewed SHA 3",pins[2]),"Restore actual exact reviewed input fields.");
+        std::vector<bgfx::TextureHandle> occupied;const auto cap=bgfx::getCaps()->limits.maxTextures;
+        Need(cap>0&&cap<=8192,"Bounded actual backend texture capacity.");
+        struct Release{std::vector<bgfx::TextureHandle>& h;~Release(){for(auto t:h)bgfx::destroy(t);}} release{occupied};
+        for(unsigned i=0;i<cap;++i){auto tex=bgfx::createTexture2D(1,1,false,1,bgfx::TextureFormat::RGBA8);if(!bgfx::isValid(tex))break;occupied.push_back(tex);}
+        Need(!occupied.empty()&&occupied.size()<cap,"Actual feature preview resource exhaustion.");
+        Need(button("Apply feature preview")&&(logged.find("candidate renderer refused")!=std::string::npos||
+            logged.find("candidate native viewport submission refused")!=std::string::npos||
+            logged.find("candidate native readback allocation refused")!=std::string::npos)&&
+            state().Target().Color().idx==retained&&unchanged(),"Actual candidate resource refusal retains accepted owner.");
+        for(auto tex:occupied)bgfx::destroy(tex);occupied.clear();for(unsigned i=0;i<4;++i)bgfx::frame();
+        Need(diff(mixed,check("retained",mixed_times,false))==0,"Actual post-drain retained exact feature pixels.");
+        Need(button("Close feature preview")&&draw()&&draw()&&!state().FeatureReviewBusy()&&
+            state().Target().Color().idx==old_handle&&diff(old_pixels,read())==0&&unchanged(),"Actual close returns retained original review viewport.");
+        Need(click_item(top(),"Close inspection")&&draw()&&draw()&&workspace.CanPlay()==was_playable&&
+            workspace.ObservationCamera().eye==camera.eye&&workspace.ObservationCamera().target==camera.target&&unchanged(),
+            "Actual restored ordinary workspace.");
+        bgfx::resetView(4);std::cout<<"ACTUAL_GENERIC_FEATURE_PREVIEW_UI no writes, actual selected native frames and distinct independent visible clocks.\\n";return true;
+    }
+#endif
 #ifdef FATE_TEST_GENERIC_SCALE_PANEL
     if(scale_panel){
         namespace fs=std::filesystem;
@@ -601,7 +719,11 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
 }
 int main(int argc,char** argv)
 {
-    if(argc!=7&&argc!=8)return 1;
+    const bool feature=argc==12&&std::string_view(argv[7])=="--feature-preview";
+    if(argc!=7&&argc!=8&&!feature)return 1;
+#ifndef FATE_TEST_GENERIC_FEATURE_PREVIEW
+    if(feature)return 1;
+#endif
     std::vector<AcceptedCapture> capture;
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
     if(!bgfx::init(init))return 2;bool ok=false;
@@ -610,7 +732,7 @@ int main(int argc,char** argv)
 #ifndef FATE_TEST_GENERIC_SCALE_PANEL
     if(scale_panel){bgfx::shutdown();return 1;}
 #endif
-    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],argv[4],argv[5],argv[6],argc==8&&!scale_panel?&capture:nullptr,scale_panel,scale_review);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
+    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],argv[4],argv[5],argv[6],argc==8&&!scale_panel?&capture:nullptr,scale_panel,scale_review,feature?argv+8:nullptr);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(4);bgfx::shutdown();
     if(ok&&argc==8&&!scale_panel){
         try{
