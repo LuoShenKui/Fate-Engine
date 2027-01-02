@@ -247,24 +247,33 @@ def run_manifest(repo,exe,actual_marker=None,actual_sha=None,paired=False,actual
                 inode=os.fstat(fd);assert (inode.st_dev,inode.st_ino,inode.st_nlink)==(before.st_dev,before.st_ino,1) and os.pread(fd,len(old),0)==old
                 change=bytes([old[0]^1])+old[1:];assert os.pwrite(fd,change,0)==len(change);os.fsync(fd);assert os.pread(fd,len(change),0)==change
             finally:os.close(fd)
-            stdout,stderr=proc.communicate(b"companion-source-changed\n",timeout=150);assert proc.returncode==0,(stdout,stderr)
-            assert ("ACTUAL_STATIC_ARTIST_REVISION_UI "+mode).encode() in stdout and {str(p):companion_stamp(p,cap) for p,cap,_ in inputs}==stamps
+            stdout,stderr=proc.communicate(b"companion-source-changed\n",timeout=150)
+            # communicate has reaped the child and closed the stream objects.
+            # Persist the returned bytes before checking native status, even
+            # on native pixel-gate failure; never read closed streams.
+            for name,payload in (("child.stdout.log",signal+stdout),("child.stderr.log",stderr)):
+                with (base/name).open("xb") as stream:stream.write(payload)
+            print(stdout.decode(errors="replace"),end="");print(stderr.decode(errors="replace"),end="")
+            assert {str(p):companion_stamp(p,cap) for p,cap,_ in inputs}==stamps
             copy_after=companion_stamp(copy_path,128*1024*1024)
             assert copy_after[0]==sha(change) and copy_after[0]!=copy_before[0] and copy_after[1:6]==copy_before[1:6]
             assert companion_stamp(stale_marker,65536)==marker_before
             ordinary_exact()
             # Keep only our owned disposable evidence, logs and immutable
             # file stamps; never copy external genuine source dependencies.
-            for name, payload in (("child.stdout.log",signal+stdout),("child.stderr.log",stderr),
-                    ("companion-evidence.json",json.dumps({"mode":mode,"external_before":stamps,
+            with (base/"companion-evidence.json").open("xb") as stream:
+                stream.write(json.dumps({"mode":mode,"external_before":stamps,
                         "external_after":{str(p):companion_stamp(p,cap) for p,cap,_ in inputs},
                         "copy_before":copy_before,"copy_after":copy_after,"marker":marker_before,
-                        "exit_code":proc.returncode},sort_keys=True,allow_nan=False).encode())):
-                with (base/name).open("xb") as stream:stream.write(payload)
-            print(stdout.decode(),end="");print(stderr.decode(),end="")
+                        "exit_code":proc.returncode},sort_keys=True,allow_nan=False).encode())
+            print("ACTUAL_COMPANION_OWNED_EVIDENCE_RETAINED",base)
+            assert proc.returncode==0,(stdout,stderr)
+            assert ("ACTUAL_STATIC_ARTIST_REVISION_UI "+mode).encode() in stdout
         except BaseException:
             if proc.poll() is not None:
-                print(proc.stdout.read().decode(errors="replace"),file=sys.stderr);print(proc.stderr.read().decode(errors="replace"),file=sys.stderr)
+                for stream in (proc.stdout,proc.stderr):
+                    if stream is not None and not stream.closed:
+                        print(stream.read().decode(errors="replace"),file=sys.stderr)
             raise
         finally:
             if proc.poll() is None:
@@ -354,9 +363,7 @@ def run_manifest(repo,exe,actual_marker=None,actual_sha=None,paired=False,actual
                         except subprocess.TimeoutExpired:pass
                     assert proc.poll() is not None,"Retain unresolved live fixture; no forced kill"
             ordinary_exact()
-    if companion_marker is not None:
-        print("ACTUAL_COMPANION_OWNED_EVIDENCE_RETAINED",base)
-    else:
+    if companion_marker is None:
         shutil.rmtree(base) # only after all actual child reaps and accepted gates
 
 if __name__=="__main__":

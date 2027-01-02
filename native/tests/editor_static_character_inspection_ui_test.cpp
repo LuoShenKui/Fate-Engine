@@ -453,7 +453,15 @@ bool Test(const char* ordinary,const char* source,const char* sha,std::string_vi
                         unsigned skin=0,l=0,r=0,changed=0;for(unsigned y=1;y+1<rh;++y)for(unsigned x=1;x+1<rw;++x){const auto i=(std::size_t(y)*rw+x)*4;const bool diff=!std::equal(base_pixels.raw.begin()+i,base_pixels.raw.begin()+i+4,light.raw.begin()+i);changed+=diff;skin+=diff&&core(base_pixels.raw,x,y,old_skin)&&core(light.raw,x,y,lit_skin);const bool is_l=core(base_pixels.raw,x,y,eye_l),is_r=core(base_pixels.raw,x,y,eye_r);if(is_l||is_r)Need(!diff,"Actual independent eye pigment core unchanged.");l+=is_l;r+=is_r;}
                         std::cerr<<"Companion actual authored key known Skin="<<skin<<" eye cores="<<l<<'/'<<r<<" raw changed="<<changed<<'\n';Need(skin>=16&&l>=16&&r>=16&&changed>=16,"Actual independently predicted Skin light and both visible eye cores.");
                         Need(hit(top(),"Rear")&&draw(),"Actual companion rear camera.");const auto rear_key=pixels();
-                        Need(hit(top(),"Show marked off")&&finish(Display::MarkedOff)&&exact(rear_key,pixels()),"Actual key leaves rear excluded source exact.");
+                        Need(!exact(light,rear_key),"Actual rear camera changes the front keyed pixels.");
+                        Need(hit(top(),"Show marked off")&&finish(Display::MarkedOff),"Actual rear marked-off candidate accepted.");
+                        const auto rear_off=pixels();
+                        Need(rear_key.w==rear_off.w&&rear_key.h==rear_off.h,"Actual matched rear dimensions.");
+                        const auto changed_pixels=[](const Pixels& a,const Pixels& b){Need(a.size()==b.size(),"Actual matched diagnostic byte counts.");unsigned n=0;for(std::size_t i=0;i<a.size();i+=4)n+=!std::equal(a.begin()+i,a.begin()+i+4,b.begin()+i);return n;};
+                        std::cerr<<"Companion actual rear raw changed="<<changed_pixels(rear_key.raw,rear_off.raw)
+                            <<" logical changed="<<changed_pixels(rear_key.logical,rear_off.logical)
+                            <<" dimensions="<<rear_key.w<<'x'<<rear_key.h<<'\n';
+                        Need(exact(rear_key,rear_off),"Actual key leaves rear excluded source exact.");
                         Need(hit(top(),"Front")&&draw()&&exact(base_pixels,pixels()),"Actual marked-off front camera exact original.");
                         Need(hit(top(),"Apply authored FaceLight")&&finish(Display::MarkedKey)&&exact(light,pixels()),"Actual retained independent artist key repeat exact.");
                     }else Need(hit(top(),"Apply authored FaceLight",false,true)&&inspection->ShowingCompanion()==Display::MarkedOff,"Actual absent profile has no key admission.");
