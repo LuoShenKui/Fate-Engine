@@ -253,9 +253,9 @@ int main(int argc,char** argv){
     auto preview=Open(project);Need(preview.PreviewSceneWind({.1F,0.F,0.F})&&!preview.IsDirty(),"Actual unsaved preview.");
     snapshot_refuse("preview-stage",[&]{return preview.StageSceneGlbMotion(*inspected,0,error);},"presentation preview");
     snapshot_refuse("preview-bind",[&]{return preview.ConfigureSceneClip(*a,error);},"presentation preview");
-    auto fidelity=Open(project);Need(fidelity.PreviewFidelity(0),"Actual alternate Fidelity preview.");
-    snapshot_refuse("fidelity-stage",[&]{return fidelity.StageSceneGlbMotion(*inspected,0,error);},"presentation preview");
-    snapshot_refuse("fidelity-bind",[&]{return fidelity.ConfigureSceneClip(*a,error);},"presentation preview");
+    auto fidelity_preview=Open(project);Need(fidelity_preview.PreviewFidelity(0),"Actual alternate Fidelity preview.");
+    snapshot_refuse("fidelity-stage",[&]{return fidelity_preview.StageSceneGlbMotion(*inspected,0,error);},"presentation preview");
+    snapshot_refuse("fidelity-bind",[&]{return fidelity_preview.ConfigureSceneClip(*a,error);},"presentation preview");
     // Separate ordinary loader-compatible role negatives.
     for(const auto name:{"player","route"}){
         auto doc=J::parse(seed);auto& c=doc.at("character");
