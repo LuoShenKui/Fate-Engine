@@ -78,6 +78,9 @@ HostExit RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, i
             QueueEditorInput(event, id);
         }
         if (closing) break;
+        // The optional companion has a real control/reap lifecycle even if
+        // this ordinary window is minimized and does not submit a Draw.
+        workspace.PollLocalDraftWindow();
         int logical_w{}, logical_h{}, pixel_w{}, pixel_h{};
         if (!SDL_GetWindowSize(window, &logical_w, &logical_h) ||
             !SDL_GetWindowSizeInPixels(window, &pixel_w, &pixel_h) ||

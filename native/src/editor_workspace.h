@@ -17,6 +17,7 @@
 
 class EditorGenericCreatorInspection;
 class EditorLocalDraftPreview;
+class EditorLocalDraftWindow;
 
 class EditorWorkspace
 {
@@ -53,6 +54,8 @@ public:
     bool RestorePresentation(const PresentationState& state);
     void RestoreDockState(const EditorDockState& state);
     void Draw();
+    // Live companion control remains serviced even while the parent drawable is minimized.
+    void PollLocalDraftWindow();
     bool MayClose() const { return !local_draft_check_busy_ && !export_.Running() && (!edit_.IsDirty() || discard_); }
     void RequestClose() { close_requested_ = true; }
     bool PlayRequested() const { return !local_draft_check_busy_ && !generic_creator_active_ && play_; }
@@ -121,6 +124,8 @@ private:
     // Unconditional member layout for all EditorWorkspace consumers; only
     // the optional Linux host configuration constructs this controller.
     std::shared_ptr<EditorLocalDraftPreview> local_draft_check_;
+    std::shared_ptr<EditorLocalDraftWindow> local_draft_window_;
+    std::string local_draft_window_status_;
     std::string local_draft_check_status_;
     bool local_draft_check_busy_{};
     bool DrawReviewedActorRoster(bool show_button,bool requested);

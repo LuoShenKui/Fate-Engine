@@ -8,6 +8,9 @@
 #ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_CHECK
 #include "editor_local_draft_preview.h"
 #endif
+#ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_WINDOW
+#include "editor_local_draft_window.h"
+#endif
 #ifdef FATE_NATIVE_EDITOR_BOUNDED_ACTOR_DRAFT
 #include "editor_bounded_actor_draft.h"
 #endif
@@ -2215,7 +2218,7 @@ bool EditorWorkspace::DrawBoundedActorDraft(bool show_button,bool create_request
         bounded_draft_directory_.fill(0);bounded_draft_peers_.clear();bounded_draft_sole_choices_.clear();
         bounded_draft_error_.clear();bounded_draft_sole_error_.clear();bounded_draft_acknowledged_=false;
         bounded_draft_created_.reset();
-        local_draft_check_status_.clear();
+        local_draft_check_status_.clear();local_draft_window_status_.clear();
         if(!start_edit){
             auto name=edit_.ProjectFolder().filename();name+=".bounded-draft";
             const auto destination=(edit_.ProjectFolder().parent_path()/name).u8string();
@@ -2290,12 +2293,24 @@ bool EditorWorkspace::DrawBoundedActorDraft(bool show_button,bool create_request
             local_draft_check_busy_=local_draft_check_->Start(d.project,d.candidate_sha256,d.actor_ids.size(),local_draft_check_status_);
         }
         ImGui::EndDisabled();
-        if(local_draft_check_busy_&&ImGui::Button("Discard result (wait for orderly shutdown)"))
+        if(local_draft_check_busy_&&local_draft_check_&&local_draft_check_->Running()&&ImGui::Button("Discard result (wait for orderly shutdown)"))
             local_draft_check_->DiscardResult(local_draft_check_status_);
         if(!local_draft_check_status_.empty())ImGui::TextWrapped("%s",local_draft_check_status_.c_str());
 #endif
+#ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_WINDOW
+        ImGui::TextWrapped("Optional independent live local draft window. No review, signing, or Play. The ordinary editor remains occupied until shutdown and reap.");
+        ImGui::BeginDisabled(local_draft_check_busy_||SavedProjectForkBusy()||edit_.IsDirty());
+        if(ImGui::Button("Open Local Draft Preview Window")){
+            if(!local_draft_window_)local_draft_window_=std::make_shared<EditorLocalDraftWindow>();
+            local_draft_check_busy_=local_draft_window_->Start(d.project,d.candidate_sha256,d.actor_ids.size(),local_draft_window_status_);
+        }
+        ImGui::EndDisabled();
+        if(local_draft_window_&&local_draft_window_->Running()&&ImGui::Button("Stop local preview window"))
+            local_draft_window_->Stop(local_draft_window_status_);
+        if(!local_draft_window_status_.empty())ImGui::TextWrapped("%s",local_draft_window_status_.c_str());
+#endif
         ImGui::BeginDisabled(local_draft_check_busy_);
-        if(ImGui::Button("Close draft")){bounded_draft_created_.reset();bounded_draft_session_.reset();local_draft_check_status_.clear();ImGui::CloseCurrentPopup();}
+        if(ImGui::Button("Close draft")){bounded_draft_created_.reset();bounded_draft_session_.reset();local_draft_check_status_.clear();local_draft_window_status_.clear();ImGui::CloseCurrentPopup();}
         ImGui::EndDisabled();
         ImGui::EndPopup();return true;
     }
@@ -6390,6 +6405,16 @@ void EditorWorkspace::ConfigureWorkspaceDock(unsigned int dock)
     scene_dock_=center;hierarchy_dock_=hierarchy;inspector_dock_=inspector;
 }
 
+void EditorWorkspace::PollLocalDraftWindow()
+{
+#ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_WINDOW
+    if(local_draft_window_&&local_draft_window_->Running()){
+        if(close_requested_){local_draft_window_->Stop(local_draft_window_status_);close_requested_=false;}
+        local_draft_window_->Poll(local_draft_window_status_);
+        local_draft_check_busy_=local_draft_window_->Running();
+    }
+#endif
+}
 void EditorWorkspace::Draw()
 {
     export_.Poll(export_status_);
@@ -6398,9 +6423,16 @@ void EditorWorkspace::Draw()
         // The existing result modal exclusively owns input until the finite
         // restricted child has exited. Preserve ordinary editor and all form
         // state: no menu commands, shortcuts, stage updates or implicit Play.
-        if(close_requested_){local_draft_check_->DiscardResult(local_draft_check_status_);close_requested_=false;}
-        local_draft_check_->Poll(local_draft_check_status_);
-        local_draft_check_busy_=local_draft_check_->Running();
+#ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_WINDOW
+        if(local_draft_window_&&local_draft_window_->Running()){
+            PollLocalDraftWindow();
+        }else
+#endif
+        {
+            if(close_requested_){local_draft_check_->DiscardResult(local_draft_check_status_);close_requested_=false;}
+            local_draft_check_->Poll(local_draft_check_status_);
+            local_draft_check_busy_=local_draft_check_->Running();
+        }
         ImGui::DockSpaceOverViewport(0,nullptr,ImGuiDockNodeFlags_KeepAliveOnly);
         ImGui::Begin("Fate Scene");
         DrawBoundedActorDraft(false,false,false);

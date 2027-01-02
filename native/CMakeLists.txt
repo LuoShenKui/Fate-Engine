@@ -2069,6 +2069,11 @@ target_link_libraries(fate_native_actor_cpu_scheduler_test PRIVATE fate_native_a
 add_dependencies(fate_native_actor_cpu_scheduler_test fate_world_kernel_build)
 option(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION "Build reviewed physical CPU session (doorless/basic Door initial state; no renderer admission)" OFF)
 option(FATE_NATIVE_BUILD_LOCAL_DRAFT_PREVIEW_HOST "Build explicit editor-only local draft offscreen preview host" OFF)
+option(FATE_NATIVE_BUILD_LOCAL_DRAFT_WINDOW_PARENT "Build explicit Linux local draft live companion parent" OFF)
+if(FATE_NATIVE_BUILD_LOCAL_DRAFT_WINDOW_PARENT AND
+    (NOT FATE_NATIVE_BUILD_LOCAL_DRAFT_PREVIEW_HOST OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+    message(FATAL_ERROR "Live local draft parent requires the optional Linux local preview host")
+endif()
 # Separate test-only same-binary operator fixture; never a normal editor/Player capability.
 option(FATE_NATIVE_BUILD_LOCAL_DRAFT_PARENT_UI_TEST "Build disposable same-editor offscreen local draft operator test mode" OFF)
 if(FATE_NATIVE_BUILD_LOCAL_DRAFT_PARENT_UI_TEST AND
@@ -2108,6 +2113,15 @@ if(FATE_NATIVE_BUILD_VERIFIED_PHYSICAL_CPU_SESSION)
             target_include_directories(fate_native_editor_local_draft_receipt_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
             add_test(NAME fate_native_editor_local_draft_receipt COMMAND fate_native_editor_local_draft_receipt_test)
             target_compile_definitions(fate_native_editor_workspace PRIVATE FATE_NATIVE_EDITOR_LOCAL_DRAFT_CHECK=1)
+            if(FATE_NATIVE_BUILD_LOCAL_DRAFT_WINDOW_PARENT)
+                target_sources(fate_native_editor_workspace PRIVATE src/editor_local_draft_window.cpp src/editor_local_draft_window_protocol.cpp)
+                add_executable(fate_native_editor_local_draft_window_protocol_test
+                    tests/editor_local_draft_window_protocol_test.cpp src/editor_local_draft_window_protocol.cpp)
+                target_include_directories(fate_native_editor_local_draft_window_protocol_test PRIVATE src)
+                target_include_directories(fate_native_editor_local_draft_window_protocol_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+                add_test(NAME fate_native_editor_local_draft_window_protocol COMMAND fate_native_editor_local_draft_window_protocol_test)
+                target_compile_definitions(fate_native_editor_workspace PRIVATE FATE_NATIVE_EDITOR_LOCAL_DRAFT_WINDOW=1)
+            endif()
         endif()
         target_compile_definitions(fate_native_room PRIVATE FATE_NATIVE_LOCAL_DRAFT_PREVIEW_HOST)
         if(FATE_NATIVE_BUILD_LOCAL_DRAFT_PARENT_UI_TEST)
