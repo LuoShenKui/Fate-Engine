@@ -65,6 +65,51 @@ bool EditorStaticCharacterInspection::RequestRevision(const NativeEditSession& e
         phase_=Phase::PendingEnter;error.clear();return true;
     }catch(const std::exception& e){Clear();error=e.what();return false;}
 }
+bool EditorStaticCharacterInspection::RequestSculptComparison(const NativeEditSession& edit,bool busy,
+    const NativeStaticSculptComparisonMetadata::Ptr& metadata,std::string_view approved,std::string& error)
+{
+    if(Busy()){error="Return from current static inspection before selecting a sculpt pair.";return false;}
+    if(!Eligible(edit,busy,error))return false;
+    try{
+        auto verified=VerifyNativeStaticSculptComparison(metadata,approved,error);if(!verified)return false;
+        framing_=verified->NeutralFrame();style_=static_source::Fidelity(framing_.front);
+        edit_=&edit;project_=edit.ProjectFile();revision_=edit.GeometryRevision();selected_=edit.SelectedStep();
+        recipe_sha_=edit.Project().recipe_sha256;scene_sha_=edit.Project().scene_runtime_sha256;
+        const auto root=verified->Metadata().Marker().parent_path();
+        sculpt_paths_={root/"neutral/inspection.glb",root/"posed/inspection.glb"};
+        sculpt_metadata_=metadata;sculpt_approved_=approved;sculpt_owner_=std::move(verified);
+        sculpt_posed_=sculpt_target_posed_=false;sculpt_first_frame_=true;phase_=Phase::PendingEnter;error.clear();return true;
+    }catch(const std::exception& e){Clear();error=e.what();return false;}
+}
+const NativeStaticCharacterInspectionAsset* EditorStaticCharacterInspection::SculptAsset(bool posed)const noexcept
+{
+    return sculpt_owner_?(posed?&sculpt_owner_->Posed():&sculpt_owner_->Neutral()):nullptr;
+}
+bool EditorStaticCharacterInspection::RequestSculptSlot(const NativeEditSession& edit,bool posed,float azimuth,unsigned scale,std::string& error)
+{
+    if(phase_!=Phase::Active||!sculpt_owner_||sculpt_first_frame_||posed==sculpt_posed_||!SameSession(edit)||!MatchesCurrentFrame(azimuth,scale)){
+        error="Show an accepted sculpt snapshot at the exact current camera and raster before switching.";comparison_status_=error;return false;
+    }
+    sculpt_target_posed_=posed;recovering_=false;switch_frame_=last_frame_;comparison_status_.clear();phase_=Phase::PendingCompareSwitch;error.clear();return true;
+}
+void EditorStaticCharacterInspection::PrepareSculptSwitch(const NativeEditSession& edit,std::string& error)
+{
+    const bool recovery=phase_==Phase::PendingCompareRecovery;
+    if(!SameSession(edit)||!switch_frame_){error="Original ordinary workspace changed; sculpt switch refused.";comparison_status_=error;
+        phase_=recovery?Phase::CompareRecoveryBlocked:Phase::Active;if(!recovery)switch_frame_.reset();return;}
+    bool retired=false;
+    try{
+        if(recovery){sculpt_target_posed_=sculpt_posed_;recovering_=true;}
+        const auto* target=SculptAsset(sculpt_target_posed_);
+        if(!target){error="Retained sculpt comparison target unavailable.";if(recovery)ComparisonFailed(error);else{comparison_status_=error;phase_=Phase::Active;switch_frame_.reset();}return;}
+        // Both immutable exact snapshots were independently verified and
+        // rechecked before initial ordinary retirement. Like A/B, later
+        // switches use only these retained owners, not live disk bytes.
+        DropStatic();retired=true;phase_=recovery?Phase::CompareRecoveryBlocked:Phase::PendingCompareRecovery;
+        if(!PrepareRenderer(*target,error)){ComparisonFailed(error);return;}
+        phase_=Phase::CompareCandidate;error.clear();
+    }catch(const std::exception& e){error=e.what();if(recovery||retired)ComparisonFailed(error);else{comparison_status_=error;phase_=Phase::Active;switch_frame_.reset();}}
+}
 bool EditorStaticCharacterInspection::Enter(const NativeEditSession& edit,bool busy,
     std::unique_ptr<SceneRenderer>& ordinary,std::string& error)
 {
@@ -73,7 +118,13 @@ bool EditorStaticCharacterInspection::Enter(const NativeEditSession& edit,bool b
         if(!ordinary||!OrdinaryRenderer(*ordinary)||!SameSession(edit)||!Eligible(edit,busy,error)){
             Clear();error="Original clean workspace changed or is no longer ready; static inspection cancelled.";return false;
         }
-        if(revision_owner_){
+        if(sculpt_owner_){
+            // Recheck the complete pair before ordinary retirement; no
+            // single-GLB fallback or unverified second snapshot.
+            sculpt_owner_.reset();auto fresh=VerifyNativeStaticSculptComparison(sculpt_metadata_,sculpt_approved_,error);
+            if(!fresh){Clear();return false;}
+            sculpt_owner_=std::move(fresh);sculpt_metadata_.reset();sculpt_approved_.clear();
+        }else if(revision_owner_){
             // Re-derive the full typed closure from the same independently
             // pinned marker immediately before retiring ordinary ownership.
             // Never fall back to importing just its referenced GLB.
@@ -251,6 +302,7 @@ void EditorStaticCharacterInspection::PrepareCompanionSwitch(const NativeEditSes
 void EditorStaticCharacterInspection::PrepareComparison(const NativeEditSession& edit,std::string& error)
 {
     if(phase_!=Phase::PendingCompareSwitch&&phase_!=Phase::PendingCompareRecovery)return;
+    if(sculpt_owner_){PrepareSculptSwitch(edit,error);return;}
     if(companion_switch_){PrepareCompanionSwitch(edit,error);return;}
     const bool recovery=phase_==Phase::PendingCompareRecovery;
     if(!SameSession(edit)||!switch_frame_){
@@ -322,6 +374,7 @@ void EditorStaticCharacterInspection::Clear()noexcept
     DropStatic();style_.reset();asset_.reset();revision_owner_.reset();revision_metadata_.reset();
     comparison_owner_.reset();comparison_metadata_.reset();comparison_source_.clear();comparison_status_.clear();
     DropCompanion();companion_status_.clear();
+    sculpt_owner_.reset();sculpt_metadata_.reset();sculpt_approved_.clear();sculpt_paths_={};sculpt_posed_=sculpt_target_posed_=sculpt_first_frame_=false;
     active_b_=target_b_=recovering_=false;last_frame_.reset();switch_frame_.reset();std::string{}.swap(source_bytes_);
     edit_=nullptr;project_.clear();source_.clear();recipe_sha_.clear();scene_sha_.clear();
     selected_.reset();phase_=Phase::Idle;
@@ -358,7 +411,7 @@ std::optional<EditorStaticCharacterInspection::Frame> EditorStaticCharacterInspe
     const bool candidate=phase_==Phase::CompareCandidate;
     if(phase_!=Phase::Active&&!candidate){error="Static inspection renderer is not ready to submit.";return {};}
     const auto* candidate_owner=target_b_?comparison_owner_.get():revision_owner_.get();
-    const auto* target=candidate?(companion_switch_?CompanionAsset(target_companion_):(candidate_owner?&candidate_owner->Asset():nullptr)):Asset();
+    const auto* target=candidate?(sculpt_owner_?SculptAsset(sculpt_target_posed_):companion_switch_?CompanionAsset(target_companion_):(candidate_owner?&candidate_owner->Asset():nullptr)):Asset();
     if(!target){error="Retained static asset unavailable.";if(candidate)ComparisonFailed(error);return {}; }
     if(candidate&&(!switch_frame_||switch_frame_->width!=width||switch_frame_->height!=height||
         switch_frame_->azimuth!=degrees||switch_frame_->scale!=scale)){
@@ -368,12 +421,17 @@ std::optional<EditorStaticCharacterInspection::Frame> EditorStaticCharacterInspe
     try{frame=SubmitFrame(*target,width,height,degrees,scale,error);}
     catch(const std::exception& e){error=e.what();}
     if(!frame){
-        last_frame_.reset();if(candidate)ComparisonFailed(error);return {};
+        last_frame_.reset();if(candidate)ComparisonFailed(error);else if(sculpt_owner_&&sculpt_first_frame_)phase_=Phase::PendingRestore;return {};
     }
     last_frame_=ComparisonFrame{width,height,degrees,scale};
+    if(sculpt_owner_)sculpt_first_frame_=false;
     if(candidate){
         phase_=Phase::Active;switch_frame_.reset();
-        if(companion_switch_){
+        if(sculpt_owner_){
+            sculpt_posed_=sculpt_target_posed_;
+            if(recovering_)comparison_status_="Prior retained sculpt snapshot restored. "+comparison_status_;
+            else comparison_status_=sculpt_posed_?"Showing retained saved-weight sculpt snapshot.":"Showing retained neutral sculpt snapshot.";
+        }else if(companion_switch_){
             active_companion_=target_companion_;
             if(recovering_)companion_status_="Prior retained companion display restored. "+companion_status_;
             else if(active_companion_==CompanionDisplay::Base)companion_status_="Showing retained unmarked revision A.";

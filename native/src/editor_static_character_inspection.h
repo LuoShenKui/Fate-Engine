@@ -3,6 +3,7 @@
 #include "native_static_character_inspection_source.h"
 #include "native_static_character_revision_manifest.h"
 #include "native_static_face_companion_verify.h"
+#include "native_static_sculpt_comparison.h"
 #include "native_edit_session.h"
 #include "scene_renderer.h"
 
@@ -32,7 +33,9 @@ public:
 
     Phase State()const noexcept{return phase_;}
     bool Busy()const noexcept{return phase_!=Phase::Idle;}
-    const NativeStaticCharacterInspectionAsset* Asset()const noexcept{return active_companion_!=CompanionDisplay::Base&&companion_owner_?&companion_owner_->MarkedAsset():(Revision()?&Revision()->Asset():asset_.get());}
+    const NativeStaticCharacterInspectionAsset* Asset()const noexcept{return sculpt_owner_?SculptAsset(sculpt_posed_):active_companion_!=CompanionDisplay::Base&&companion_owner_?&companion_owner_->MarkedAsset():(Revision()?&Revision()->Asset():asset_.get());}
+    const NativeVerifiedStaticSculptComparison* SculptComparison()const noexcept{return sculpt_owner_.get();}
+    bool ShowingSculptPosed()const noexcept{return sculpt_posed_;}
     const NativeVerifiedStaticCharacterRevision* Revision()const noexcept{return active_b_?comparison_owner_.get():revision_owner_.get();}
     const NativeVerifiedStaticCharacterRevision* RevisionA()const noexcept{return revision_owner_.get();}
     const NativeVerifiedStaticCharacterRevision* RevisionB()const noexcept{return comparison_owner_.get();}
@@ -45,9 +48,9 @@ public:
     const std::string& ComparisonStatus()const noexcept{return comparison_status_;}
     const std::optional<ComparisonFrame>& LockedComparisonFrame()const noexcept{return switch_frame_;}
     const fate::static_character_inspection::MetricFrame* Framing()const noexcept{
-        return Revision()?&Revision()->Framing():(asset_?&framing_:nullptr);
+        return sculpt_owner_?(sculpt_posed_?&sculpt_owner_->PosedFrame():&sculpt_owner_->NeutralFrame()):Revision()?&Revision()->Framing():(asset_?&framing_:nullptr);
     }
-    const std::filesystem::path& SourcePath()const noexcept{return active_companion_!=CompanionDisplay::Base?companion_source_:(active_b_?comparison_source_:source_);}
+    const std::filesystem::path& SourcePath()const noexcept{return sculpt_owner_?sculpt_paths_[sculpt_posed_?1:0]:active_companion_!=CompanionDisplay::Base?companion_source_:(active_b_?comparison_source_:source_);}
 
     // Only the owning workspace may call: busy includes any other modal,
     // export, audition, Play, drag, character Creator or moving preview.
@@ -58,6 +61,9 @@ public:
     // Full actual closure is verified again before exclusive entry.
     bool RequestRevision(const NativeEditSession&,bool workspace_busy,
         const NativeStaticCharacterRevisionMetadata::Ptr& selected,std::string& error);
+    bool RequestSculptComparison(const NativeEditSession&,bool workspace_busy,
+        const NativeStaticSculptComparisonMetadata::Ptr&,std::string_view approved,std::string& error);
+    bool RequestSculptSlot(const NativeEditSession&,bool posed,float azimuth,unsigned raster_scale,std::string& error);
     // NEXT Draw only. Current source and original session checked before
     // releasing ordinary renderer. Failed static init schedules restore.
     bool Enter(const NativeEditSession&,bool workspace_busy,std::unique_ptr<SceneRenderer>& ordinary,std::string& error);
@@ -95,6 +101,8 @@ private:
     bool PrepareRenderer(const NativeStaticCharacterInspectionAsset&,std::string& error,const std::optional<NativeFaceKey>& key=std::nullopt);
     bool CompanionMatchesBase(const NativeVerifiedStaticFaceCompanion&)const noexcept;
     const NativeStaticCharacterInspectionAsset* CompanionAsset(CompanionDisplay)const noexcept;
+    const NativeStaticCharacterInspectionAsset* SculptAsset(bool posed)const noexcept;
+    void PrepareSculptSwitch(const NativeEditSession&,std::string& error);
     void PrepareCompanionSwitch(const NativeEditSession&,std::string& error);
     void DropCompanion()noexcept;
     bool MatchesMetric(const NativeStaticCharacterRevisionMetadata&)const noexcept;
@@ -114,6 +122,12 @@ private:
     // Declaration order matters: renderer borrows both immutable asset and
     // ramp. Destroy renderer and targets before asset/profile release.
     NativeStaticCharacterInspectionAsset::Ptr asset_;
+    NativeStaticSculptComparisonMetadata::Ptr sculpt_metadata_; // pending entry only
+    NativeVerifiedStaticSculptComparison::Ptr sculpt_owner_;
+    std::array<std::filesystem::path,2> sculpt_paths_{};
+    std::string sculpt_approved_;
+    bool sculpt_posed_{},sculpt_target_posed_{},sculpt_first_frame_{};
+
     NativeStaticCharacterRevisionMetadata::Ptr revision_metadata_;
     NativeVerifiedStaticCharacterRevision::Ptr revision_owner_;
     NativeStaticCharacterRevisionMetadata::Ptr comparison_metadata_;

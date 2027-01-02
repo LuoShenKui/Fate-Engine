@@ -231,6 +231,31 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN AND Python3_Interpreter_FOUND)
                     companion-real-light "${FATE_NATIVE_TEST_STATIC_FACE_LIGHT_BASE_MARKER}" "${FATE_NATIVE_TEST_STATIC_FACE_LIGHT_BASE_SHA256}" "${FATE_NATIVE_TEST_STATIC_FACE_LIGHT_COMPANION_MARKER}" "${FATE_NATIVE_TEST_STATIC_FACE_LIGHT_COMPANION_SHA256}")
             set_tests_properties(fate_native_vulkan_editor_static_face_light_companion_ui PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
         endif()
+        # Real saved/cold sculpt comparison pair fixtures, explicitly pinned.
+        # Existing small authority/display and visibly changed proof are
+        # distinct CTests; neither substitutes for the other.
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            foreach(kind IN ITEMS SCULPT SCULPT_VISIBLE)
+                set(FATE_NATIVE_TEST_STATIC_${kind}_MARKER "" CACHE FILEPATH "Exact local sculpt comparison marker")
+                set(FATE_NATIVE_TEST_STATIC_${kind}_SHA256 "" CACHE STRING "Independently pinned sculpt comparison SHA256")
+                if(FATE_NATIVE_TEST_STATIC_${kind}_MARKER OR FATE_NATIVE_TEST_STATIC_${kind}_SHA256)
+                    if(NOT FATE_NATIVE_TEST_STATIC_${kind}_MARKER OR NOT FATE_NATIVE_TEST_STATIC_${kind}_SHA256)
+                        message(FATAL_ERROR "Explicit sculpt pair requires marker path and independent SHA256")
+                    endif()
+                    if(kind STREQUAL "SCULPT_VISIBLE")
+                        set(sculpt_mode sculpt-real-visible)
+                        set(sculpt_test fate_native_vulkan_editor_static_sculpt_visible_ui)
+                    else()
+                        set(sculpt_mode sculpt-real)
+                        set(sculpt_test fate_native_vulkan_editor_static_sculpt_comparison_ui)
+                    endif()
+                    add_test(NAME ${sculpt_test} COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_sculpt_comparison_ui_fixture.py"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_editor_static_character_inspection_ui_test>
+                        "${sculpt_mode}" "${FATE_NATIVE_TEST_STATIC_${kind}_MARKER}" "${FATE_NATIVE_TEST_STATIC_${kind}_SHA256}")
+                    set_tests_properties(${sculpt_test} PROPERTIES TIMEOUT 450 LABELS graphics RUN_SERIAL TRUE)
+                endif()
+            endforeach()
+        endif()
     else()
         add_test(NAME fate_native_vulkan_editor_static_character_inspection_default_off
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"

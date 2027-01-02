@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL.h>
 #include <imgui_internal.h>
+#include <bx/math.h>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -67,7 +68,8 @@ Pixels Read(bgfx::TextureHandle source,unsigned w,unsigned h)
 }
 bool Test(const char* ordinary,const char* source,const char* sha,std::string_view mode,std::span<char*> expected,std::span<char*> comparison)
 {
-    const bool manifest=mode.starts_with("manifest")||mode=="compare"||mode=="compare-real"||mode.starts_with("companion-real");
+    const bool sculpt=mode=="sculpt-real"||mode=="sculpt-real-visible";
+    const bool manifest=sculpt||mode.starts_with("manifest")||mode=="compare"||mode=="compare-real"||mode.starts_with("companion-real");
     const bool enabled=mode!="off";
     std::string error;auto edit=NativeEditSession::Open(ordinary,error);Need(bool(edit),error);
     Need(edit->HasSource()&&!edit->IsDirty()&&!edit->Project().character&&edit->Project().additional_actors.empty(),
@@ -189,6 +191,114 @@ bool Test(const char* ordinary,const char* source,const char* sha,std::string_vi
         Need(menu()&&logged.find("Inspect Local Static Character...")==std::string::npos&&
              !workspace.StaticCharacterInspection()&&unchanged(),"Default-off static inspection menu absence.");
         bgfx::resetView(panel_view);return true;
+    }
+    if(sculpt){
+        const bool visible_required=mode=="sculpt-real-visible";
+        using Phase=EditorStaticCharacterInspection::Phase;
+        Need(comparison.size()==3,"Exact stale disposable pair + independently expected changed Skin source count.");
+        const auto inactive=[&]{return !workspace.StaticCharacterInspection()||!workspace.StaticCharacterInspection()->Busy();};
+        const auto open_pair=[&](const char* path,const char* pin){return open()&&hit(modal(),"Sculpt snapshot comparison")&&draw()&&
+            enter_field(modal(),"Absolute artist-sculpt-comparison.json",path)&&enter_field(modal(),"Expected sculpt comparison SHA-256",pin)&&
+            hit(modal(),"Read sculpt comparison metadata only")&&draw(true);};
+        const auto consent=[&](){return hit(modal(),"Confirm displayed sculpt dependencies and exact marker");};
+        const auto verify=[&](bool disabled=false){return hit(modal(),"Verify and inspect sculpt comparison",false,disabled);};
+        Need(open_pair(source,std::string(64,'0').c_str())&&logged.find("marker digest mismatch")!=std::string::npos&&inactive()&&unchanged(),"Actual wrong sculpt marker pin refusal.");
+        Need(enter_field(modal(),"Expected sculpt comparison SHA-256",sha)&&hit(modal(),"Read sculpt comparison metadata only")&&draw(true)&&logged.find("Pinned sculpt metadata only")!=std::string::npos&&inactive(),"Actual sculpt metadata only.");
+        Need(verify(true)&&consent()&&enter_field(modal(),"Expected sculpt comparison SHA-256",std::string(64,'0').c_str())&&verify(true)&&inactive(),"Actual absent/edited explicit sculpt consent disabled.");
+        Need(hit(modal(),"Cancel")&&draw()&&inactive()&&unchanged(),"Actual sculpt cancel retains ordinary Project.");
+        Need(open_pair(comparison[0],comparison[1])&&consent()&&verify()&&workspace.StaticCharacterInspection()&&workspace.StaticCharacterInspection()->State()==Phase::PendingEnter,"Actual stale disposable sculpt pair pending exclusive entry.");
+        std::cout<<"ARTIST_SCULPT_PENDING_ENTER\n"<<std::flush;std::string ack;
+        Need(bool(std::getline(std::cin,ack))&&ack=="sculpt-source-changed","Actual disposable posed GLB stale signal.");
+        Need(draw()&&draw()&&draw()&&inactive()&&unchanged()&&scene_images==1&&Read(ordinary_target.Color(),ow,oh)==before,"Actual complete pair recheck refuses stale posed source before retiring ordinary renderer.");
+        Need(open_pair(source,sha)&&consent()&&verify()&&draw()&&draw()&&draw(true),"Actual genuine sculpture pair entry.");
+        const auto* inspection=workspace.StaticCharacterInspection();
+        Need(inspection&&inspection->State()==Phase::Active&&inspection->SculptComparison()&&!inspection->RevisionA()&&!inspection->RevisionB()&&!inspection->Companion()&&!inspection->ShowingSculptPosed()&&
+            inspection->SculptComparison()->Metadata().MarkerSha256()==sha&&inspection->SculptComparison()->ChangedSkinSourceVertices()==std::stoul(comparison[2])&&
+            logged.find("Review comparison B...")==std::string::npos&&logged.find("Review face companion...")==std::string::npos,"Actual separate immutable sculpt pair, no v1/companion route.");
+        const auto* owner=inspection->SculptComparison();
+        struct FramePixels {Pixels logical,raw;unsigned w,h;};
+        const auto pixels=[&](){Need(draw()&&workspace.StaticInspectionPresented(),"Actual sole sculpt texture.");const auto f=*workspace.StaticInspectionPresented();
+            Need(f.raster_scale==2&&f.raster_width==2*f.width&&f.raster_height==2*f.height,"Actual paired 2x raster.");
+            const std::array requests{ReadSource{f.color,f.width,f.height},ReadSource{f.raster_color,f.raster_width,f.raster_height}};auto pair=ReadTogether(requests);
+            unsigned max_error=0,mixed=0,not_point=0;for(unsigned y=0;y<f.height;++y)for(unsigned x=0;x<f.width;++x){
+                const auto a=(std::size_t(2*y)*f.raster_width+2*x)*4,b=(std::size_t(y)*f.width+x)*4;bool varied=false,different=false;
+                for(unsigned c=0;c<4;++c){const unsigned p=pair[1][a+c],q=pair[1][a+c+4],r=pair[1][a+c+std::size_t(f.raster_width)*4],t=pair[1][a+c+std::size_t(f.raster_width)*4+4];max_error=std::max(max_error,unsigned(std::abs(int((p+q+r+t+2)/4)-int(pair[0][b+c]))));
+                    if(c<3){varied|=p!=q||p!=r||p!=t;different|=p!=pair[0][b+c];}else Need(p==255&&q==255&&r==255&&t==255&&pair[0][b+c]==255,"Actual opaque static sculpt alpha.");}mixed+=varied;not_point+=different;}
+            Need(max_error<=1&&mixed>=16&&not_point>=16,"Actual independent 2x sculpt four-tap resolve.");return FramePixels{std::move(pair[0]),std::move(pair[1]),f.width,f.height};};
+        const auto exact=[](const FramePixels& a,const FramePixels& b){return a.w==b.w&&a.h==b.h&&a.raw==b.raw&&a.logical==b.logical;};
+        const auto show=[&](bool posed){return hit(top(),posed?"Show saved-weight sculpt":"Show neutral sculpt")&&inspection->State()==Phase::PendingCompareSwitch&&draw()&&draw()&&draw(true)&&
+            inspection->State()==Phase::Active&&inspection->ShowingSculptPosed()==posed&&inspection->SculptComparison()==owner&&inspection->Asset()==(posed?&owner->Posed():&owner->Neutral());};
+        Need(hit(top(),"2x native resolved raster")&&draw(),"Actual sculpt 2x setup.");
+        const auto front_neutral=pixels();Need(show(true),"Actual exclusive saved-weight front switch.");const auto front_posed=pixels();
+        Need(front_neutral.w==front_posed.w&&front_neutral.h==front_posed.h,"Actual fixed front pair raster.");
+        // Independent homogeneous visible eye pigment cores on front view.
+        // Sculpt source changes central Skin well away from either eye; do
+        // not assert arbitrary eye edge/occlusion pixels in other views.
+        const auto linear=[](std::array<unsigned,3> rgb){std::array<unsigned,3> out{};for(unsigned i=0;i<3;++i){const double x=rgb[i]/255.;out[i]=unsigned(std::lround((x<=.04045?x/12.92:std::pow((x+.055)/1.055,2.4))*255));}return out;};
+        const auto l=linear({72,83,94}),r=linear({105,116,127});
+        const unsigned rw=front_neutral.w*2,rh=front_neutral.h*2;
+        const auto core=[&](const Pixels& p,unsigned x,unsigned y,std::array<unsigned,3> v){const auto i=(std::size_t(y)*rw+x)*4;
+            for(unsigned c=0;c<3;++c)if(std::abs(int(p[i+c])-int(v[c]))>1)return false;
+            for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){const auto q=(std::size_t(int(y)+dy)*rw+int(x)+dx)*4;if(!std::equal(p.begin()+i,p.begin()+i+4,p.begin()+q))return false;}return true;};
+        unsigned eye_l=0,eye_r=0;for(unsigned y=1;y+1<rh;++y)for(unsigned x=1;x+1<rw;++x){
+            const bool a=core(front_neutral.raw,x,y,l),b=core(front_neutral.raw,x,y,r);
+            if(a||b){const auto i=(std::size_t(y)*rw+x)*4;Need(std::equal(front_neutral.raw.begin()+i,front_neutral.raw.begin()+i+4,front_posed.raw.begin()+i),"Actual independent front eye pigment core unchanged.");}eye_l+=a;eye_r+=b;}
+        Need(eye_l>=16&&eye_r>=16,"Actual independent front pigment core positives.");
+        Need(show(false)&&exact(front_neutral,pixels())&&show(true)&&exact(front_posed,pixels()),"Actual deterministic exclusive neutral/posed front repeats.");
+        const auto changed=[](const Pixels& a,const Pixels& b){Need(a.size()==b.size(),"Actual matched comparison byte counts.");unsigned n=0;for(std::size_t i=0;i<a.size();i+=4)n+=!std::equal(a.begin()+i,a.begin()+i+4,b.begin()+i);return n;};
+        const auto support=[&](unsigned w,unsigned h,float azimuth){
+            const auto& frame=owner->NeutralFrame();const auto d=fate::static_character_inspection::OrbitDirection(azimuth);const auto& p=frame.pivot;
+            float view[16],projection[16],vp[16];bx::mtxLookAt(view,{p[0]+frame.radius*d[0],p[1],p[2]+frame.radius*frame.front*d[1]},{p[0],p[1],p[2]});
+            bx::mtxProj(projection,55.F,float(w)/float(h),.05F,120.F,bgfx::getCaps()->homogeneousDepth);bx::mtxMul(vp,view,projection);
+            const auto project=[&](const std::array<float,3>& v){float c[4];const float q[]{v[0],v[1],v[2],1.F};bx::vec4MulMtx(c,q,vp);Need(std::isfinite(c[3])&&c[3]>0.F,"Actual changed triangle projects inside camera depth.");
+                return std::array<float,2>{w*(.5F+.5F*c[0]/c[3]),h*(.5F-.5F*c[1]/c[3])};};
+            const auto& a=owner->Neutral().Surfaces()[0];const auto& b=owner->Posed().Surfaces()[0];Need(a.indices.size()==b.indices.size(),"Actual corresponding Skin triangle count.");
+            // Conservative changed-triangle projected boxes, including 12
+            // raw-pixel maximum outline extrusion at 2x plus two pixels.
+            std::vector<bool> mask(std::size_t(w)*h);
+            for(std::size_t i=0;i<a.indices.size();i+=3){
+                bool differs=false;float x0=INFINITY,y0=INFINITY,x1=-INFINITY,y1=-INFINITY;
+                for(unsigned k=0;k<3;++k){const auto& old=a.vertices[a.indices[i+k]];const auto& now=b.vertices[b.indices[i+k]];
+                    differs|=old.position!=now.position||old.normal!=now.normal;
+                    for(const auto& v:{old.position,now.position}){const auto q=project(v);x0=std::min(x0,q[0]);x1=std::max(x1,q[0]);y0=std::min(y0,q[1]);y1=std::max(y1,q[1]);}}
+                if(!differs)continue;
+                for(int y=std::max(0,int(std::floor(y0))-14);y<=std::min(int(h)-1,int(std::ceil(y1))+14);++y)
+                    for(int x=std::max(0,int(std::floor(x0))-14);x<=std::min(int(w)-1,int(std::ceil(x1))+14);++x)mask[std::size_t(y)*w+x]=true;
+            }
+            Need(std::ranges::any_of(mask,[](bool x){return x;}),"Actual nonempty projected authored Skin deformation support.");return mask;
+        };
+        const auto compare_pixels=[&](const FramePixels& a,const FramePixels& b,float azimuth){
+            Need(a.w==b.w&&a.h==b.h&&!bgfx::getCaps()->originBottomLeft,"Actual fixed Vulkan matched pixel frame.");
+            const auto mask=support(a.w*2,a.h*2,azimuth);unsigned raw_delta=0,logical_delta=0;
+            for(std::size_t i=0;i<mask.size();++i){const auto q=i*4;if(!std::equal(a.raw.begin()+q,a.raw.begin()+q+4,b.raw.begin()+q)){Need(mask[i],"Actual unrelated raw pixels outside conservative Skin deformation support unchanged.");++raw_delta;}}
+            for(unsigned y=0;y<a.h;++y)for(unsigned x=0;x<a.w;++x){const auto q=(std::size_t(y)*a.w+x)*4;if(!std::equal(a.logical.begin()+q,a.logical.begin()+q+4,b.logical.begin()+q)){const auto u=std::size_t(2*y)*a.w*2+2*x;
+                Need(mask[u]||mask[u+1]||mask[u+a.w*2]||mask[u+a.w*2+1],"Actual unrelated logical pixels outside Skin support unchanged.");++logical_delta;}}
+            Need(raw_delta==changed(a.raw,b.raw)&&logical_delta==changed(a.logical,b.logical),"Actual complete changed-pixel inventory.");return std::array{raw_delta,logical_delta};
+        };
+        const auto front_delta=compare_pixels(front_neutral,front_posed,0.F);
+        bool visible=front_delta[0]>=16&&front_delta[1]>=16;
+        constexpr std::array<std::pair<const char*,float>,4> angles{{{"45 degrees",45.F},{"Right side",90.F},{"-45 degrees",-45.F},{"Left side",-90.F}}};
+        unsigned side_raw=0,side_logical=0;
+        for(const auto& [angle,azimuth]:angles){
+            Need(hit(top(),angle)&&draw(),"Actual predetermined lateral sculpt observation.");
+            const auto posed=pixels();Need(show(false),"Actual matched lateral neutral switch.");const auto neutral=pixels();
+            Need(neutral.w==posed.w&&neutral.h==posed.h,"Actual same lateral frame.");
+            const auto delta=compare_pixels(neutral,posed,azimuth);const auto raw_delta=delta[0],logical_delta=delta[1];visible|=raw_delta>=16&&logical_delta>=16;
+            std::cerr<<"Sculpt actual "<<angle<<" raw changed="<<raw_delta<<" logical changed="<<logical_delta<<'\n';
+            side_raw+=raw_delta;side_logical+=logical_delta;
+            Need(show(true)&&exact(posed,pixels()),"Actual deterministic lateral posed replay.");
+        }
+        std::cerr<<"Sculpt actual front raw changed="<<changed(front_neutral.raw,front_posed.raw)<<" logical changed="<<changed(front_neutral.logical,front_posed.logical)<<" eye cores="<<eye_l<<'/'<<eye_r<<" lateral raw/logical="<<side_raw<<'/'<<side_logical<<'\n';
+        if(visible_required)Need(visible,"Actual independent positive Skin contribution >=16 raw and logical pixels in one fixed observation.");
+        Need(hit(top(),"Front")&&draw()&&show(false)&&exact(front_neutral,pixels()),"Actual retained neutral front restored.");
+        Need(key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&key(SDL_SCANCODE_F8,SDLK_F8,SDL_KMOD_NONE)&&unchanged(),"Actual sculpt view blocks ordinary redo/save/reload.");
+        Need(hit(top(),"Return to ordinary Project")&&draw()&&draw()&&draw()&&inactive()&&unchanged()&&scene_images==1&&
+            scene_id==EditorImguiRenderer::TextureId(ordinary_target.Color(),true)&&Read(ordinary_target.Color(),ow,oh)==before&&
+            workspace.CanPlay()==playable&&workspace.ObservationCamera().eye==camera.eye&&workspace.ObservationCamera().target==camera.target,
+            "Actual sculpt inspection restores ordinary pixels/session/camera/Play.");
+        Need(edit->Redo(&error)&&edit->IsDirty()&&edit->Undo(&error)&&!edit->IsDirty(),"Actual original ordinary undo history preserved.");
+        Need(ReadNativeSourceFile(std::filesystem::u8path(source))==source_bytes,"Actual original sculpt marker unchanged.");
+        bgfx::resetView(panel_view);std::cout<<"ACTUAL_STATIC_SCULPT_COMPARISON_UI "<<mode<<" real saved/cold local pair, acceptance="<<(visible_required?"visible-required":"authority-only")<<", observed_visible_support="<<(visible?"positive":"not-proven")<<"; no stage/rig/Play or art.\n";return true;
     }
     if(manifest){
         // The default exact portable writer fixture uses overlapping abstract
@@ -596,15 +706,16 @@ bool Test(const char* ordinary,const char* source,const char* sha,std::string_vi
 }
 int main(int argc,char** argv)
 {
-    if(argc!=5&&argc!=11&&argc!=14&&argc!=16&&argc!=18)return 1;
+    if(argc!=5&&argc!=8&&argc!=11&&argc!=14&&argc!=16&&argc!=18)return 1;
     const std::string_view mode=argv[4];
+    const bool sculpt=mode=="sculpt-real"||mode=="sculpt-real-visible";
     const bool paired=mode=="compare"||mode=="compare-real"||mode=="companion-real"||mode=="companion-real-light";
     const int comparison_count=mode.starts_with("companion-real")?5:(mode=="compare-real"?3:7);
     const bool manifest=mode=="manifest"||mode=="manifest-stale"||mode=="manifest-late-stale"||mode=="manifest-real"||paired;
-    if((paired&&argc!=11+comparison_count)||(manifest&&!paired&&argc!=11)||(!manifest&&(argc!=5||(mode!="on"&&mode!="off"))))return 1;
+    if((sculpt&&argc!=8)||(!sculpt&&((paired&&argc!=11+comparison_count)||(manifest&&!paired&&argc!=11)||(!manifest&&(argc!=5||(mode!="on"&&mode!="off"))))))return 1;
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;
     if(!bgfx::init(init))return 2;bool ok=false;
-    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],mode,manifest?std::span<char*>(argv+5,6):std::span<char*>{},paired?std::span<char*>(argv+11,comparison_count):std::span<char*>{});}
+    try{ok=bgfx::getRendererType()==init.type&&Test(argv[1],argv[2],argv[3],mode,manifest?std::span<char*>(argv+5,6):std::span<char*>{},sculpt?std::span<char*>(argv+5,3):paired?std::span<char*>(argv+11,comparison_count):std::span<char*>{});}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';}
     bgfx::resetView(SceneRenderer::viewport_view);bgfx::resetView(panel_view);bgfx::shutdown();return ok?0:3;
 }

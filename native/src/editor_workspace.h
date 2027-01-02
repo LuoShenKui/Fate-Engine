@@ -19,6 +19,7 @@ class EditorGenericCreatorInspection;
 class EditorStaticCharacterInspection;
 class NativeStaticCharacterRevisionMetadata;
 class NativeStaticFaceCompanionMetadata;
+class NativeStaticSculptComparisonMetadata;
 class EditorLocalDraftPreview;
 class EditorLocalDraftWindow;
 
@@ -431,6 +432,10 @@ private:
     // Optional implementation only; unconditional member layout.
     std::shared_ptr<EditorStaticCharacterInspection> static_inspection_;
     bool static_inspection_busy_{},static_inspection_modal_{},static_inspection_metric_confirmed_{},static_inspection_retry_{};
+    bool static_sculpt_mode_{},static_sculpt_confirmed_{};
+    std::array<char,4097> static_sculpt_marker_{};
+    std::array<char,65> static_sculpt_sha_{};
+    std::shared_ptr<const NativeStaticSculptComparisonMetadata> static_sculpt_metadata_;
     bool static_inspection_revision_mode_{},static_inspection_revision_confirmed_{};
     std::array<char,4097> static_inspection_marker_{};
     std::array<char,65> static_inspection_marker_sha_{};
@@ -449,6 +454,7 @@ private:
     std::string static_inspection_error_;
     std::optional<StaticInspectionPresentation> static_inspection_presented_;
     std::string StaticInspectionBlockReason()const;
+    bool DrawStaticSculptFields(std::string_view blocked);
     bool DrawStaticRevisionFields(std::string_view blocked);
     bool DrawStaticComparisonModal();
     bool DrawStaticCompanionModal();

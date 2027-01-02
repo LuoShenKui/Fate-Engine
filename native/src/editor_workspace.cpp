@@ -6641,6 +6641,39 @@ std::string EditorWorkspace::StaticInspectionBlockReason()const
         return "The ordinary scene renderer must be current before static inspection.";
     return {};
 }
+bool EditorWorkspace::DrawStaticSculptFields(std::string_view blocked)
+{
+    const auto reset=[&]{static_sculpt_metadata_.reset();static_sculpt_confirmed_=false;static_inspection_error_.clear();};
+    ImGui::TextWrapped("Unsigned local sculpt pair: same saved source, neutral and saved relative-key weight. Metadata only until explicit confirmation of all paths and exact pins.");
+    ImGui::SetNextItemWidth(620.F);bool changed=ImGui::InputText("Absolute artist-sculpt-comparison.json",static_sculpt_marker_.data(),static_sculpt_marker_.size());
+    ImGui::SetNextItemWidth(620.F);changed|=ImGui::InputText("Expected sculpt comparison SHA-256",static_sculpt_sha_.data(),static_sculpt_sha_.size());
+    if(changed)reset();
+    ImGui::BeginDisabled(!blocked.empty()||!static_sculpt_marker_[0]||!static_sculpt_sha_[0]);
+    if(ImGui::Button("Read sculpt comparison metadata only")){
+        reset();try{static_sculpt_metadata_=ReadNativeStaticSculptComparisonMetadata(std::filesystem::u8path(static_sculpt_marker_.data()),static_sculpt_sha_.data(),static_inspection_error_);}
+        catch(const std::exception& e){static_inspection_error_=e.what();}
+    }ImGui::EndDisabled();
+    if(static_sculpt_metadata_){
+        const auto& m=*static_sculpt_metadata_;
+        ImGui::TextWrapped("Pinned sculpt metadata only (external files not yet read): %s",m.MarkerSha256().c_str());
+        if(ImGui::BeginChild("Sculpt comparison locked metadata",{700.F,270.F},ImGuiChildFlags_Borders)){
+            const auto show=[](const char* label,const auto& row){ImGui::TextWrapped("%s: %s (%llu bytes)",label,row.path.string().c_str(),static_cast<unsigned long long>(row.bytes));ImGui::TextWrapped("SHA-256: %s",row.sha256.c_str());};
+            show("Saved Blender source",m.Source());show("Explicit measured request",m.Request());show("Explicit frame input",m.FrameInput());
+            ImGui::TextWrapped("Relative key %s | saved weight %.4f | coordinates SHA-256 %s",m.Key().name.c_str(),m.Key().weight,m.Key().coordinates_sha256.c_str());
+            ImGui::Text("Metric pivot (native Y-up meters): %.4f, %.4f, %.4f",m.Pivot()[0],m.Pivot()[1],m.Pivot()[2]);
+            ImGui::Text("Metric radius: %.4f m | Front %s",m.Radius(),m.Front().c_str());
+            for(unsigned state=0;state<2;++state)for(const auto& role:m.Roles()[state]){
+                ImGui::TextWrapped("%s | %s | object %s | material %s",state?"Posed":"Neutral",role.role.c_str(),role.object.c_str(),role.material.c_str());
+                ImGui::TextWrapped("Raw SHA-256 %s | evaluated SHA-256 %s | pigment SHA-256 %s",role.raw_sha256.c_str(),role.evaluated_sha256.c_str(),role.png_sha256.c_str());
+            }
+            for(const auto& member:m.Files()){ImGui::TextWrapped("%s (%llu bytes)",(m.Marker().parent_path()/member.name).string().c_str(),static_cast<unsigned long long>(member.bytes));ImGui::TextWrapped("SHA-256: %s",member.sha256.c_str());}
+        }ImGui::EndChild();
+        ImGui::TextWrapped("Both static states are independently decoded; DCC protection/contact assertions are pinned, not recomputed. No v1 revision, FaceLight, morph/rig, stage, signing, Play or art approval.");
+        ImGui::Checkbox("Confirm displayed sculpt dependencies and exact marker",&static_sculpt_confirmed_);
+    }
+    if(!blocked.empty())ImGui::TextWrapped("%.*s",static_cast<int>(blocked.size()),blocked.data());
+    return blocked.empty()&&static_sculpt_metadata_&&static_sculpt_confirmed_;
+}
 bool EditorWorkspace::DrawStaticRevisionFields(std::string_view blocked)
 {
     const auto reset_revision=[&]{
@@ -6720,28 +6753,46 @@ bool EditorWorkspace::DrawStaticInspectionOpen(bool show_button,bool requested)
         static_inspection_pivot_={};static_inspection_radius_=.65F;static_inspection_front_=1;
         static_inspection_metric_confirmed_=false;static_inspection_error_.clear();
         static_inspection_revision_mode_=false;static_inspection_revision_confirmed_=false;
+        static_sculpt_mode_=static_sculpt_confirmed_=false;static_sculpt_metadata_.reset();static_sculpt_marker_.fill(0);static_sculpt_sha_.fill(0);
         static_inspection_marker_.fill(0);static_inspection_marker_sha_.fill(0);static_inspection_metadata_.reset();
         ImGui::OpenPopup("Local Static Character Inspection");static_inspection_modal_=true;
     }
     if(!ImGui::BeginPopupModal("Local Static Character Inspection",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
-        static_inspection_modal_=false;static_inspection_metadata_.reset();static_inspection_revision_confirmed_=false;return false;
+        static_inspection_modal_=false;static_inspection_metadata_.reset();static_inspection_revision_confirmed_=false;static_sculpt_metadata_.reset();static_sculpt_confirmed_=false;return false;
     }
     static_inspection_modal_=true;
     const auto reset_revision=[&]{
         static_inspection_metadata_.reset();static_inspection_revision_confirmed_=false;static_inspection_error_.clear();
     };
-    if(ImGui::RadioButton("Manual GLB",!static_inspection_revision_mode_)&&static_inspection_revision_mode_){
-        static_inspection_revision_mode_=false;reset_revision();
+    if(ImGui::RadioButton("Manual GLB",!static_inspection_revision_mode_&&!static_sculpt_mode_)&&(static_inspection_revision_mode_||static_sculpt_mode_)){
+        static_inspection_revision_mode_=false;static_sculpt_mode_=false;static_sculpt_metadata_.reset();static_sculpt_confirmed_=false;reset_revision();
         static_inspection_path_.fill(0);static_inspection_sha_.fill(0);
         for(auto& role:static_inspection_roles_)role.fill(0);
         static_inspection_pivot_={};static_inspection_radius_=.65F;static_inspection_front_=1;static_inspection_metric_confirmed_=false;
     }
     ImGui::SameLine();
     if(ImGui::RadioButton("Artist revision manifest",static_inspection_revision_mode_)&&!static_inspection_revision_mode_){
-        static_inspection_revision_mode_=true;reset_revision();
+        static_inspection_revision_mode_=true;static_sculpt_mode_=false;static_sculpt_metadata_.reset();static_sculpt_confirmed_=false;reset_revision();
         static_inspection_marker_.fill(0);static_inspection_marker_sha_.fill(0);
     }
-    if(static_inspection_revision_mode_){
+    ImGui::SameLine();
+    if(ImGui::RadioButton("Sculpt snapshot comparison",static_sculpt_mode_)&&!static_sculpt_mode_){
+        static_sculpt_mode_=true;static_inspection_revision_mode_=false;reset_revision();
+        static_sculpt_metadata_.reset();static_sculpt_confirmed_=false;static_sculpt_marker_.fill(0);static_sculpt_sha_.fill(0);
+    }
+    if(static_sculpt_mode_){
+        const bool ready=DrawStaticSculptFields(blocked);
+        ImGui::BeginDisabled(!ready);
+        if(ImGui::Button("Verify and inspect sculpt comparison")){
+            try{
+                if(!static_inspection_)static_inspection_=std::make_shared<EditorStaticCharacterInspection>();
+                if(static_inspection_->RequestSculptComparison(edit_,false,static_sculpt_metadata_,static_sculpt_sha_.data(),static_inspection_error_)){
+                    static_inspection_busy_=true;static_inspection_modal_=false;static_inspection_scale_=1;static_inspection_azimuth_=0.F;
+                    static_sculpt_metadata_.reset();static_sculpt_confirmed_=false;ImGui::CloseCurrentPopup();
+                }
+            }catch(const std::exception& e){static_inspection_error_=e.what();}
+        }ImGui::EndDisabled();
+    }else if(static_inspection_revision_mode_){
         const bool ready=DrawStaticRevisionFields(blocked);
         ImGui::BeginDisabled(!ready);
         if(ImGui::Button("Verify and inspect artist revision")){
@@ -6786,7 +6837,7 @@ bool EditorWorkspace::DrawStaticInspectionOpen(bool show_button,bool requested)
         ImGui::EndDisabled();
     }
     ImGui::SameLine();
-    if(ImGui::Button("Cancel")){static_inspection_modal_=false;reset_revision();ImGui::CloseCurrentPopup();}
+    if(ImGui::Button("Cancel")){static_inspection_modal_=false;reset_revision();static_sculpt_metadata_.reset();static_sculpt_confirmed_=false;ImGui::CloseCurrentPopup();}
     if(!static_inspection_error_.empty())ImGui::TextWrapped("Static inspection refused: %s",static_inspection_error_.c_str());
     ImGui::EndPopup();return true; // no ordinary actions behind the modal
 }
@@ -6917,7 +6968,16 @@ void EditorWorkspace::DrawStaticInspectionMode()
             if(back)inspection.RequestReturn();
             else{
                 bool comparing_modal=false;
-                if(inspection.RevisionA()){
+                if(inspection.SculptComparison()){
+                    ImGui::TextUnformatted(candidate?"Preparing sculpt snapshot at locked camera/raster":inspection.ShowingSculptPosed()?"Showing retained saved-weight sculpt snapshot":"Showing retained neutral sculpt snapshot");
+                    ImGui::BeginDisabled(candidate||!inspection.ShowingSculptPosed());
+                    if(ImGui::Button("Show neutral sculpt"))inspection.RequestSculptSlot(edit_,false,static_inspection_azimuth_,static_inspection_scale_,static_inspection_error_);
+                    ImGui::EndDisabled();ImGui::SameLine();
+                    ImGui::BeginDisabled(candidate||inspection.ShowingSculptPosed());
+                    if(ImGui::Button("Show saved-weight sculpt"))inspection.RequestSculptSlot(edit_,true,static_inspection_azimuth_,static_inspection_scale_,static_inspection_error_);
+                    ImGui::EndDisabled();
+                    ImGui::TextUnformatted(inspection.ComparisonStatus().empty()?"Verified immutable local pair; no relative-key runtime.":inspection.ComparisonStatus().c_str());
+                }else if(inspection.RevisionA()){
                     using Display=EditorStaticCharacterInspection::CompanionDisplay;
                     const auto face_display=inspection.ShowingCompanion();
                     ImGui::TextUnformatted(candidate?(inspection.CompanionTransition()?"Preparing companion at locked camera/raster":"Preparing comparison at locked camera/raster"):
@@ -7014,7 +7074,14 @@ void EditorWorkspace::DrawStaticInspectionMode()
                 ImGui::EndChild();ImGui::SameLine();
                 if(ImGui::BeginChild("Static character source information",{0,0},ImGuiChildFlags_Borders)){
                     const auto& asset=*inspection.Asset();const auto& f=*inspection.Framing();
-                    if(const auto* revision=inspection.Revision()){
+                    if(const auto* sculpt=inspection.SculptComparison()){
+                        const auto& m=sculpt->Metadata();
+                        ImGui::TextWrapped("Sculpt comparison closure: %s",m.MarkerSha256().c_str());
+                        ImGui::TextWrapped("Saved source SHA-256: %s",m.Source().sha256.c_str());
+                        ImGui::TextWrapped("Relative key %s | saved weight %.4f",m.Key().name.c_str(),m.Key().weight);
+                        ImGui::Text("Actual changed selected Skin source vertices: %zu",sculpt->ChangedSkinSourceVertices());
+                        ImGui::TextDisabled("DCC assertions pinned only; no native contact recomputation.");
+                    }else if(const auto* revision=inspection.Revision()){
                         const auto& m=revision->Metadata();
                         ImGui::TextWrapped("Artist revision closure verified at entry; retained unsigned snapshot, not live disk.");
                         ImGui::TextWrapped("Revision marker SHA-256: %s",m.MarkerSha256().c_str());
