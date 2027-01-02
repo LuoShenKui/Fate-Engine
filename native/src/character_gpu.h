@@ -29,6 +29,7 @@ inline bgfx::VertexLayout CharacterRasterVertexLayout()
 
 class CharacterGpu
 {
+    friend class NativeGenericTexturedRasterEvidence; // private exact abstract test only, no handle escape.
     friend class SceneRenderer; // Owned presentation admission and read-only resource witness.
     friend class NativeReviewedSoleTrace; // Editor-only actual rigid sole vertex diagnostic.
     friend class NativePresentedBodySkinAudit; // Editor-only read-only diagnostic; no runtime work.
@@ -255,6 +256,9 @@ private:
     std::vector<fate::npr::GarmentHemArtResult> garment_hem_results_;
     std::vector<std::optional<fate::npr::UnderGarmentLayerResult>> garment_layer_results_;
     bool current_ordinary_hem_=false,current_plain_geometry_=false;
+    // Optional isolated 4x4 RGB8 fixture observation at the actual decode/
+    // upload call. Normally null; no public API, no persistent pixels.
+    std::array<std::array<std::uint8_t,64>,4>* base_texture_decode_evidence_{};
     std::vector<bgfx::TextureHandle> images_;
     struct HairCutoutTexture
     {

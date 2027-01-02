@@ -36,6 +36,7 @@ class SceneRenderer
     friend class NativeStaticCharacterInspectionCapture; // contained Editor-only offscreen source inspection.
     bool InitializeStaticCharacterInspection(const NativeStaticCharacterInspectionAsset&,std::string& error);
     friend class NativeLocalDraftPreviewHost; // Editor-only contained local preview host, no public source handle.
+    friend class NativeGenericTexturedRasterEvidence; // private exact abstract texture test only.
     friend class NativeLocalDraftViewportEvidence; // Integration-test private raster/point-copy evidence only, never UI/Play.
     friend class NativePresentedBodySkinAudit; // Editor-only read-only diagnostic; no runtime work.
 public:

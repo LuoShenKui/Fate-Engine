@@ -89,7 +89,7 @@ std::vector<std::uint8_t> HairCutoutMips(const void* rgba,int w,int h,std::uint8
 
 bgfx::TextureHandle UploadImage(std::span<const std::uint8_t> encoded, std::size_t& budget, bool srgb = true,
     std::uint8_t cutout_mip_threshold = 0, bool static_mips = false, bool alpha_weighted = false, bool linear_mask_mips = false, const CharacterTexturePalette* texture_palette=nullptr,
-    std::string* diagnostic=nullptr)
+    std::string* diagnostic=nullptr,std::array<std::uint8_t,64>* decode_evidence=nullptr)
 {
     const auto failed=[&](std::string_view reason){
         if(diagnostic)*diagnostic=reason;
@@ -104,6 +104,11 @@ bgfx::TextureHandle UploadImage(std::span<const std::uint8_t> encoded, std::size
         return failed("bimg reported invalid/out-of-budget dimensions");
     const auto size = static_cast<std::size_t>(info.m_width) * info.m_height * 4;
     if (size > budget) return failed("decoded RGBA texture budget exhausted");
+    // The only observing caller is the private exact 4x4 base-level
+    // fixture. Never collect pixels of ordinary assets or data textures.
+    if(decode_evidence&&(!srgb||info.m_width!=4||info.m_height!=4||cutout_mip_threshold||
+        static_mips||alpha_weighted||linear_mask_mips||texture_palette))
+        return failed("exact 4x4 SRGB base-level decode evidence required");
     auto* rgba = bimg::imageParse(&allocator, encoded.data(), bytes, bimg::TextureFormat::RGBA8);
     if (!rgba) return failed("bimg imageParse RGBA8 rejected actual encoded image");
     bgfx::TextureHandle result = BGFX_INVALID_HANDLE;
@@ -163,6 +168,8 @@ bgfx::TextureHandle UploadImage(std::span<const std::uint8_t> encoded, std::size
             (rgba->m_size==size&&rgba->m_width==info.m_width&&rgba->m_height==info.m_height?
                 ",stage=bgfx texture creation":",stage=bimg decoded shape/size mismatch");
     }
+    if(decode_evidence&&bgfx::isValid(result))
+        std::copy_n(static_cast<const std::uint8_t*>(rgba->m_data),decode_evidence->size(),decode_evidence->begin());
     bimg::imageFree(rgba);
     return result;
 }
@@ -342,7 +349,10 @@ bool CharacterGpu::PrepareBaseTexture(const CharacterMaterial* m,const std::vect
             }
             else
             {
-                if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(images[image].encoded,budget,true,0,false,false,false,m->texture_palette?&*m->texture_palette:nullptr,diagnostic);
+                if(base_texture_decode_evidence_&&(image>=base_texture_decode_evidence_->size()||
+                    images.size()!=base_texture_decode_evidence_->size()))return false;
+                if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(images[image].encoded,budget,true,0,false,false,false,m->texture_palette?&*m->texture_palette:nullptr,diagnostic,
+                    base_texture_decode_evidence_?&(*base_texture_decode_evidence_)[image]:nullptr);
                 if (!bgfx::isValid(images_[image])) return false;
                 texture = images_[image];
             }

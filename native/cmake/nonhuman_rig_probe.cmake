@@ -139,6 +139,16 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_generic_multisurface_textured_review_fixture.py"
       $<TARGET_FILE:fate_native_generic_multisurface_textured_review_test> "${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_ROOT}" ${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_PINS})
     set_tests_properties(fate_native_generic_multisurface_textured_review PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+    # Only the explicit local genuine closure and actual Vulkan test build
+    # can request the isolated native character base-level raster proof.
+    if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
+      add_executable(fate_native_generic_multisurface_textured_raster_test tests/native_generic_multisurface_textured_raster_test.cpp)
+      target_link_libraries(fate_native_generic_multisurface_textured_raster_test PRIVATE fate_native_generic_multisurface_review fate_native_scene_renderer)
+      add_test(NAME fate_native_generic_multisurface_textured_raster COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_generic_multisurface_textured_raster_fixture.py"
+        $<TARGET_FILE:fate_native_generic_multisurface_textured_raster_test> "${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_ROOT}" ${FATE_NATIVE_TEST_GENERIC_MULTISURFACE_TEXTURE_PINS})
+      set_tests_properties(fate_native_generic_multisurface_textured_raster PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS graphics)
+    endif()
   endif()
 endif()
 
