@@ -80,7 +80,7 @@ def create(out,front=False,closed=False):
     pb=canonical(prop);decl.update(schema="fate.static-inspection.artist-raw-topology-rings.v1",source_sha256=sh,inventory_sha256=sha(ib),proposal_sha256=sha(pb));db=canonical(decl)
     for name,data in (("request.json",canonical(req)),("raw-inventory.json",ib),("raw-proposal.json",pb),("declaration.json",db)):exclusive(out/name,data)
     need(sha(source.read_bytes())==sh and skin.data.attributes.get(FIELD) is None,"actual original base unmarked/unchanged")
-    exclusive(out/"source-receipt.json",canonical({"source_sha256":sh,"request_sha256":sha(canonical(req)),"inventory_sha256":sha(ib),"proposal_sha256":sha(pb),"declaration_sha256":sha(db),"frame":{"pivot":[0,.03,.17] if front else [0,.10,.04],"radius":.9,"front":"+z"}}))
+    exclusive(out/"source-receipt.json",canonical({"source_sha256":sh,"request_sha256":sha(canonical(req)),"inventory_sha256":sha(ib),"proposal_sha256":sha(pb),"declaration_sha256":sha(db),"frame":{"pivot":([0,0,.02625] if closed else [0,.03,.17]) if front else [0,.10,.04],"radius":.9,"front":"+z"}}))
 def same(a,b):
     need(a[1]==b[1] and all(np.array_equal(x,y) for x,y in zip(a[0],b[0])),"actual same full evaluated topology/positions/UV/normals")
 def point(mesh):
