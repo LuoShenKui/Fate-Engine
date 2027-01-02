@@ -41,7 +41,10 @@ def source_corner_proof(a,b,images_a,images_b):
             for p,q in zip(t["corners"],u["corners"],strict=True):
                 need(p["vertex"]==q["vertex"] and p["uv"]==q["uv"],"exact source corner ID/UV order")
                 corners+=1
-                if struct.pack("<3f",*p["position"])!=struct.pack("<3f",*q["position"]):changed.add(p["vertex"])
+                # Match actual numeric float32 positions used by the native
+                # reader; opposite zero signs alone are not deformation.
+                if struct.unpack("<3f",struct.pack("<3f",*p["position"]))!=struct.unpack("<3f",struct.pack("<3f",*q["position"])):
+                    changed.add(p["vertex"])
     need(changed,"actual positive selected Skin float32 vertex change")
     return {"skin_source_triangles":triangles,"skin_oriented_corners":corners,
             "changed_skin_source_vertices":len(changed),"exact_source_corner_ids_uv_order":True,
