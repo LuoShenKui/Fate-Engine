@@ -432,11 +432,31 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
              ReadNativeSourceFile(output)==layer,"Owned stale restore bytes/mtime and saved layer immutable.");
         Need(click_item(top(),"Close inspection")&&draw()&&draw()&&unchanged()&&workspace.CanPlay()==was_playable,"Close clean scale inspection; ordinary editor unchanged.");
         Need(request(relocated,sha)&&draw()&&draw(),"Actual cold relocated reviewed generic owner.");
+        selected(-1);const auto cold_pixels=read();
+        // The real inspection/controller is newly created, but the same
+        // ImGui context retains its child-window tree header state across
+        // close/reopen. Do not blindly click an already expanded header.
+        constexpr const char* scale_header="Local unsigned display-scale authoring";
+        const auto header_open=[&](){
+            auto* w=info();Need(w&&w->Active,"Actual cold generic information panel active.");
+            return w->StateStorage.GetInt(w->GetID(scale_header),0)!=0;
+        };
+        const bool retained_header=header_open();
+        std::cerr<<"Scale cold header initially "<<(retained_header?"expanded":"collapsed")<<'\n';
+        if(!retained_header)Need(button(scale_header),"Actual cold scale header expansion click.");
+        Need(header_open(),"Actual cold scale header expanded.");
+        Need(button("Create local unsigned scale layer"),"Actual cold fresh scale controller creation click.");
+        Need(field("Saved unsigned layer path",output.string()),"Actual cold saved unsigned layer path input.");
+        Need(field("Expected unsigned layer SHA-256",digest),"Actual cold expected unsigned layer digest input.");
+        Need(button("Open saved unsigned layer"),"Actual cold saved unsigned layer open click.");
+        const bool cold_changed=says("Changed keys: 1");
+        if(!cold_changed)std::cerr<<"Scale cold expected validated one changed key; last actual UI log: "<<logged<<'\n';
+        Need(cold_changed,"Actual cold relocated layer displays one changed key.");
+        Need(says("Last saved unsigned SHA-256:")&&says(digest),"Actual cold relocated layer displays exact saved digest.");
         selected(-1);
-        Need(button("Local unsigned display-scale authoring")&&button("Create local unsigned scale layer")&&
-             field("Saved unsigned layer path",output.string())&&field("Expected unsigned layer SHA-256",digest)&&
-             button("Open saved unsigned layer")&&says("Changed keys: 1")&&unchanged(),"Actual cold relocated unsigned layer open.");
-        selected(-1);Need(click_item(top(),"Close inspection")&&draw()&&unchanged(),"Close cold inspection.");
+        Need(diff(cold_pixels,read())==0&&unchanged()&&workspace.MayClose()&&hash(ReadNativeSourceFile(output))==digest,
+             "Actual cold relocated layer retains unscaled stage, clean state, original layer and ordinary workspace.");
+        Need(click_item(top(),"Close inspection")&&draw()&&unchanged(),"Close cold inspection.");
         bgfx::resetView(4);std::cout<<"SCALE_UI_UNSIGNED "<<digest<<'\n';return true;
     }
 #endif
