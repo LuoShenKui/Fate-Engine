@@ -739,7 +739,8 @@ public:
    }
    {
     SceneRenderer renderer;SceneViewportTarget viewport;
-    if(bgfx::getRendererType()!=init.type||!renderer.InitializeStaticCharacterInspection(*source))return fail("actual typed static character raster initialization failed");
+    if(bgfx::getRendererType()!=init.type)return fail("actual typed static character Vulkan backend mismatch");
+    if(!renderer.InitializeStaticCharacterInspection(*source,error))return fail("actual typed static character raster initialization failed: "+error);
     if(renderer.SetCharacterPose({})||renderer.SetCharacterExpressionMix({})||renderer.SetCharacterGarmentSimulation(0,{})||
        renderer.SnapshotCharacterPublishedPose()||renderer.character_.HasFaceLayers()||
        renderer.character_.HasEyeOverlayStacks()||renderer.character_.SupportsCastShadow()||renderer.character_.ReadyForTrioMonoDiagnostic())

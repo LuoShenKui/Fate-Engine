@@ -165,8 +165,8 @@ public:
 private:
     bool InitializePrograms();
     bool PrepareBaseTexture(const CharacterMaterial*,const std::vector<CharacterImage>&,
-        const std::vector<CharacterTexture>&,std::size_t& budget,bgfx::TextureHandle&,std::uint32_t&);
-    bool InitializeStaticInspection(const NativeStaticCharacterInspectionAsset&);
+        const std::vector<CharacterTexture>&,std::size_t& budget,bgfx::TextureHandle&,std::uint32_t&,std::string* diagnostic=nullptr);
+    bool InitializeStaticInspection(const NativeStaticCharacterInspectionAsset&,std::string& error);
     const NativeStaticCharacterInspectionAsset* static_asset_{};
     struct Draw
     {

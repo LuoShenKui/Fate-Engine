@@ -98,17 +98,24 @@ std::vector<std::uint8_t> HairCutoutMips(const void* rgba,int w,int h,std::uint8
 }
 
 bgfx::TextureHandle UploadImage(std::span<const std::uint8_t> encoded, std::size_t& budget, bool srgb = true,
-    std::uint8_t cutout_mip_threshold = 0, bool static_mips = false, bool alpha_weighted = false, bool linear_mask_mips = false, const CharacterTexturePalette* texture_palette=nullptr)
+    std::uint8_t cutout_mip_threshold = 0, bool static_mips = false, bool alpha_weighted = false, bool linear_mask_mips = false, const CharacterTexturePalette* texture_palette=nullptr,
+    std::string* diagnostic=nullptr)
 {
+    const auto failed=[&](std::string_view reason){
+        if(diagnostic)*diagnostic=reason;
+        return bgfx::TextureHandle BGFX_INVALID_HANDLE;
+    };
     bx::DefaultAllocator allocator;
     bimg::ImageContainer info{};
     const auto bytes = static_cast<std::uint32_t>(encoded.size());
-    if (!bimg::imageParseInfo(&allocator, info, encoded.data(), bytes) ||
-        !info.m_width || !info.m_height || info.m_width > 4096 || info.m_height > 4096) return BGFX_INVALID_HANDLE;
+    if (!bimg::imageParseInfo(&allocator, info, encoded.data(), bytes))
+        return failed("bimg imageParseInfo rejected actual encoded image");
+    if(!info.m_width || !info.m_height || info.m_width > 4096 || info.m_height > 4096)
+        return failed("bimg reported invalid/out-of-budget dimensions");
     const auto size = static_cast<std::size_t>(info.m_width) * info.m_height * 4;
-    if (size > budget) return BGFX_INVALID_HANDLE;
+    if (size > budget) return failed("decoded RGBA texture budget exhausted");
     auto* rgba = bimg::imageParse(&allocator, encoded.data(), bytes, bimg::TextureFormat::RGBA8);
-    if (!rgba) return BGFX_INVALID_HANDLE;
+    if (!rgba) return failed("bimg imageParse RGBA8 rejected actual encoded image");
     bgfx::TextureHandle result = BGFX_INVALID_HANDLE;
     if (rgba->m_size == size && rgba->m_width == info.m_width && rgba->m_height == info.m_height)
     {
@@ -158,6 +165,13 @@ bgfx::TextureHandle UploadImage(std::span<const std::uint8_t> encoded, std::size
                 bgfx::copy(rgba->m_data,rgba->m_size));
             if (bgfx::isValid(result)) budget -= size;
         }
+    }
+    if(diagnostic&&!bgfx::isValid(result)){
+        *diagnostic="actual RGBA8 decode/upload refused; info="+std::to_string(info.m_width)+"x"+std::to_string(info.m_height)+
+            ",decoded="+std::to_string(rgba->m_width)+"x"+std::to_string(rgba->m_height)+
+            ",bytes="+std::to_string(rgba->m_size)+",expected="+std::to_string(size)+
+            (rgba->m_size==size&&rgba->m_width==info.m_width&&rgba->m_height==info.m_height?
+                ",stage=bgfx texture creation":",stage=bimg decoded shape/size mismatch");
     }
     bimg::imageFree(rgba);
     return result;
@@ -302,7 +316,7 @@ bool CharacterGpu::InitializePrograms()
 }
 
 bool CharacterGpu::PrepareBaseTexture(const CharacterMaterial* m,const std::vector<CharacterImage>& images,
-    const std::vector<CharacterTexture>& textures,std::size_t& budget,bgfx::TextureHandle& texture,std::uint32_t& sampler_flags)
+    const std::vector<CharacterTexture>& textures,std::size_t& budget,bgfx::TextureHandle& texture,std::uint32_t& sampler_flags,std::string* diagnostic)
 {
         texture = white_;
         sampler_flags = 0;
@@ -336,7 +350,7 @@ bool CharacterGpu::PrepareBaseTexture(const CharacterMaterial* m,const std::vect
             }
             else
             {
-                if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(images[image].encoded,budget,true,0,false,false,false,m->texture_palette?&*m->texture_palette:nullptr);
+                if (!bgfx::isValid(images_[image])) images_[image] = UploadImage(images[image].encoded,budget,true,0,false,false,false,m->texture_palette?&*m->texture_palette:nullptr,diagnostic);
                 if (!bgfx::isValid(images_[image])) return false;
                 texture = images_[image];
             }
@@ -487,11 +501,12 @@ bool CharacterGpu::Initialize(const SkinnedCharacter& asset)
 #endif
 }
 
-bool CharacterGpu::InitializeStaticInspection(const NativeStaticCharacterInspectionAsset& source)
+bool CharacterGpu::InitializeStaticInspection(const NativeStaticCharacterInspectionAsset& source,std::string& error)
 {
-    if(asset_||static_asset_||source.Surfaces().size()!=3||source.Materials().size()!=3)return false;
+    const auto fail=[&](std::string reason){error=std::move(reason);return false;};
+    if(asset_||static_asset_||source.Surfaces().size()!=3||source.Materials().size()!=3)return fail("static typed surface/program ownership");
     static_asset_=&source;
-    if(!InitializePrograms())return false;
+    if(!InitializePrograms())return fail("actual character shader programs/uniforms/white texture allocation");
     images_.resize(source.Images().size(),BGFX_INVALID_HANDLE);
     streams_.resize(source.Surfaces().size(),BGFX_INVALID_HANDLE);
     const auto layout=CharacterVertexLayout();
@@ -499,15 +514,22 @@ bool CharacterGpu::InitializeStaticInspection(const NativeStaticCharacterInspect
     for(std::size_t i=0;i<source.Surfaces().size();++i){
         const auto& s=source.Surfaces()[i];const auto& m=source.Materials().at(s.material);
         bgfx::TextureHandle texture;std::uint32_t sampler_flags=0;
-        if(!PrepareBaseTexture(&m,source.Images(),source.Textures(),budget,texture,sampler_flags))return false;
-        if(s.vertices.empty()||s.vertices.size()>std::numeric_limits<std::uint32_t>::max()/sizeof(Vertex))return false;
+        const auto* caps=bgfx::getCaps();
+        const auto prefix="static role="+std::to_string(i)+",vertices="+std::to_string(s.vertices.size())+
+            ",indices="+std::to_string(s.indices.size())+",stride="+std::to_string(layout.getStride())+
+            ",index32="+std::to_string(bool(caps&&(caps->supported&BGFX_CAPS_INDEX32)))+", ";
+        std::string texture_detail;
+        if(!PrepareBaseTexture(&m,source.Images(),source.Textures(),budget,texture,sampler_flags,&texture_detail))
+            return fail(prefix+"base texture: "+texture_detail);
+        if(s.vertices.empty()||s.vertices.size()>std::numeric_limits<std::uint32_t>::max()/sizeof(Vertex))
+            return fail(prefix+"vertex size budget");
         std::vector<Vertex> vertices;vertices.reserve(s.vertices.size());
         for(const auto& v:s.vertices)vertices.push_back({v.position,v.normal,v.uv0,1.F,0.F});
         streams_[i]=bgfx::createDynamicVertexBuffer(static_cast<std::uint32_t>(vertices.size()),layout);
-        if(!bgfx::isValid(streams_[i]))return false;
+        if(!bgfx::isValid(streams_[i]))return fail(prefix+"bgfx dynamic vertex buffer allocation");
         bgfx::update(streams_[i],0,bgfx::copy(vertices.data(),static_cast<std::uint32_t>(vertices.size()*sizeof(Vertex))));
         const auto index=UploadCharacterIndices(s.indices);
-        if(!bgfx::isValid(index))return false;
+        if(!bgfx::isValid(index))return fail(prefix+"bgfx uint32 index buffer allocation");
         Draw draw{};
         draw.stream=static_cast<std::uint32_t>(i);draw.count=static_cast<std::uint32_t>(s.indices.size());
         draw.index=index;draw.texture=texture;draw.color=m.base_color;draw.cutoff=-1.F;draw.sampler_flags=sampler_flags;
@@ -519,7 +541,8 @@ bool CharacterGpu::InitializeStaticInspection(const NativeStaticCharacterInspect
         draws_.push_back(std::move(draw));
     }
     // Deliberately no asset_, current_pose_, pose publication or cast bounds.
-    return draws_.size()==3;
+    if(draws_.size()!=3)return fail("static actual three draw count");
+    error.clear();return true;
 }
 
 bool CharacterGpu::SetGarmentSimulation(std::size_t contact,std::span<const std::array<float,3>> positions)

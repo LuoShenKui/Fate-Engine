@@ -2250,13 +2250,14 @@ std::optional<SceneRenderer::OwnedTrioTargetWitness> SceneRenderer::InspectOwned
     return out;
 }
 
-bool SceneRenderer::InitializeStaticCharacterInspection(const NativeStaticCharacterInspectionAsset& source)
+bool SceneRenderer::InitializeStaticCharacterInspection(const NativeStaticCharacterInspectionAsset& source,std::string& error)
 {
     // No external renderer, actor owner, navigation, physics or Project.
-    if(scene_registration_||scene_renderer_registrations||trio_exclusive_owner||owned_trio_mode_||trio_diagnostic_)return false;
-    if(!Initialize(SceneGeometry{},false,true))return false;
+    if(scene_registration_||scene_renderer_registrations||trio_exclusive_owner||owned_trio_mode_||trio_diagnostic_){
+        error="exclusive static inspection renderer admission";return false;}
+    if(!Initialize(SceneGeometry{},false,true)){error="empty SceneRenderer initialization";return false;}
     character_position_={0.F,0.F,0.F};character_represents_player_=false;
-    draw_character_=character_.InitializeStaticInspection(source);
+    draw_character_=character_.InitializeStaticInspection(source,error);
     return draw_character_;
 }
 
