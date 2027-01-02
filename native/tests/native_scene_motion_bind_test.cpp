@@ -26,6 +26,18 @@ void Need(bool ok,std::string_view what,const std::string& detail={}){
 }
 std::string Read(const fs::path& p){return ReadNativeSourceFile(p);}
 std::string Hash(std::string_view s){return picosha2::hash256_hex_string(s.begin(),s.end());}
+// A size-growing mutation is rejected at the old-size read cap before the
+// dependency digest comparison. For a distinct stale-digest witness use a
+// known unique, same-size semantic mutation of our disposable JSON only.
+std::string SameSizeReplacement(std::string_view bytes,std::string_view from,std::string_view to){
+    Need(from.size()==to.size()&&!from.empty()&&from!=to,"Same-size distinct test tokens.");
+    const auto at=bytes.find(from);
+    Need(at!=std::string_view::npos&&bytes.find(from,at+from.size())==std::string_view::npos,
+        "Exactly one known disposable JSON token.");
+    std::string result(bytes);result.replace(at,from.size(),to);
+    Need(result.size()==bytes.size()&&Hash(result)!=Hash(bytes),"Same-size actual byte drift.");
+    return result;
+}
 fs::path fixture_base;
 constexpr std::string_view sentinel="FATE_SCENE_MOTION_BIND_CPU_DISPOSABLE_V1\n";
 constexpr std::size_t max_file=8*1024*1024,max_total=32*1024*1024;
@@ -276,12 +288,25 @@ int main(int argc,char** argv){
     snapshot_refuse("different-project-token",[&]{return other_edit.ConfigureSceneClip(*a,error);},"different saved Project revision");
     RetainOwned(other,evidence/other.filename(),seed);
     WriteOwned(recipe,original_recipe,original_recipe+"\n");
+    snapshot_refuse("grown-recipe-stage",[&]{return edit.StageSceneGlbMotion(*inspected,0,error);},"exceeds bounded read budget");
+    snapshot_refuse("grown-recipe-bind",[&]{return edit.ConfigureSceneClip(*a,error);},"exceeds bounded read budget");
+    WriteOwned(recipe,original_recipe+"\n",original_recipe);
+    const auto stale_recipe=SameSizeReplacement(original_recipe,"5.25","5.35");
+    auto expected_recipe=J::parse(original_recipe);expected_recipe["player_spawn_meters"][0]=5.35;
+    Need(J::parse(stale_recipe)==expected_recipe,"Same-size semantic Recipe change, no unrelated field.");
+    WriteOwned(recipe,original_recipe,stale_recipe);
     snapshot_refuse("stale-recipe-stage",[&]{return edit.StageSceneGlbMotion(*inspected,0,error);},"dependency changed");
     snapshot_refuse("stale-recipe-bind",[&]{return edit.ConfigureSceneClip(*a,error);},"dependency changed");
-    WriteOwned(recipe,original_recipe+"\n",original_recipe);
+    WriteOwned(recipe,stale_recipe,original_recipe);
     WriteOwned(project,seed,seed+"\n");
-    snapshot_refuse("stale-project-bind",[&]{return edit.ConfigureSceneClip(*a,error);},"dependency changed");
+    snapshot_refuse("grown-project-bind",[&]{return edit.ConfigureSceneClip(*a,error);},"exceeds bounded read budget");
     WriteOwned(project,seed+"\n",seed);
+    const auto stale_project=SameSizeReplacement(seed,"2.125","2.225");
+    auto expected_project=J::parse(seed);expected_project["character"]["position_meters"][0]=2.225;
+    Need(J::parse(stale_project)==expected_project,"Same-size semantic Project change, no unrelated field.");
+    WriteOwned(project,seed,stale_project);
+    snapshot_refuse("stale-project-bind",[&]{return edit.ConfigureSceneClip(*a,error);},"dependency changed");
+    WriteOwned(project,stale_project,seed);
     // The input file may change after Read Clips; the immutable snapshot must
     // still stage the original selected bytes, not reinterpret the new file.
     WriteOwned(clip,valid,invalid);
@@ -314,9 +339,18 @@ int main(int argc,char** argv){
     const auto manifest=root/fs::path(relative_manifest);const auto manifest_bytes=Read(manifest);
     error.clear();
     Need(!edit.ConfigureSceneClip(*a,error,[&](const NativeProject&,std::string&){WriteOwned(manifest,manifest_bytes,manifest_bytes+" ");return true;})&&
-         error.find("dependency changed")!=std::string::npos&&Read(project)==seed&&Read(manifest)==manifest_bytes+" ",
-         "Reviewed full consumed closure rechecked after candidate callback.",error);
-    std::cout<<"SceneMotionRefusal,post-preflight-dependency-drift\n";WriteOwned(manifest,manifest_bytes+" ",manifest_bytes);
+         error.find("exceeds bounded read budget")!=std::string::npos&&Read(project)==seed&&Read(manifest)==manifest_bytes+" ",
+         "Reviewed full consumed closure rejects grown dependency after candidate callback.",error);
+    std::cout<<"SceneMotionRefusal,post-preflight-dependency-growth\n";WriteOwned(manifest,manifest_bytes+" ",manifest_bytes);
+    Need(Inventory(root)==staged_inventory,"Only disposable grown dependency restored.");
+    const auto stale_manifest=SameSizeReplacement(manifest_bytes,"fate.fixture.scene-rig","fate.fixture.scene-xig");
+    auto expected_manifest=J::parse(manifest_bytes);expected_manifest["asset"]["id"]="fate.fixture.scene-xig";
+    Need(J::parse(stale_manifest)==expected_manifest,"Same-size semantic manifest change, no unrelated field.");
+    error.clear();
+    Need(!edit.ConfigureSceneClip(*a,error,[&](const NativeProject&,std::string&){WriteOwned(manifest,manifest_bytes,stale_manifest);return true;})&&
+         error.find("dependency changed")!=std::string::npos&&Read(project)==seed&&Read(manifest)==stale_manifest,
+         "Reviewed full consumed closure rechecked same-size dependency after candidate callback.",error);
+    std::cout<<"SceneMotionRefusal,post-preflight-dependency-drift\n";WriteOwned(manifest,stale_manifest,manifest_bytes);
     Need(Inventory(root)==staged_inventory,"Only disposable dependency test mutation restored.");
 
     const auto actual_a=edit.ConfigureSceneClip(*a,error);
