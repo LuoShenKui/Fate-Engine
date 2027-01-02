@@ -77,7 +77,8 @@ bool SubmitEditorBeforeOrAfterPlay(NativeEditSession& edit)
             ImGui::Render();
             bgfx::setViewFrameBuffer(fate::npr::comparison_ui, surface.Framebuffer());
             ok = gui.Submit(*ImGui::GetDrawData(), fate::npr::comparison_ui, 640, 400);
-            bgfx::frame();
+            const auto completed_frame=bgfx::frame();
+            if(ok)workspace.ProcessEnvironmentRevisionAfterFrame(completed_frame);
         }
     }
     ImGui::DestroyContext();

@@ -57,11 +57,15 @@ public:
     bool RestorePresentation(const PresentationState& state);
     void RestoreDockState(const EditorDockState& state);
     void Draw();
+    // Only the host that just completed its frame may call this. Pending
+    // environment revision performs a separate candidate-only GPU epoch
+    // outside ImGui Draw before descriptor publication.
+    void ProcessEnvironmentRevisionAfterFrame(std::uint32_t completed_frame);
     // Live companion control remains serviced even while the parent drawable is minimized.
     void PollLocalDraftWindow();
     bool MayClose() const;
     void RequestClose() { close_requested_ = true; }
-    bool PlayRequested() const { return !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
+    bool PlayRequested() const { return !environment_revision_modal_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
     const EditorGenericCreatorInspection* GenericCreatorInspection()const noexcept{return generic_creator_.get();}
     const EditorStaticCharacterInspection* StaticCharacterInspection()const noexcept{return static_inspection_.get();}
     const std::string& StaticInspectionDiagnostic()const noexcept{return static_inspection_error_;}
@@ -76,7 +80,7 @@ public:
     const SceneViewportTarget& OrdinaryViewportTarget()const noexcept{return viewport_;}
     bool CanPlay() const
     {
-        return !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
+        return !environment_revision_modal_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
@@ -113,6 +117,27 @@ private:
     bool SavedProjectForkBusy() const;
     bool DrawSavedProjectFork(bool show_button,bool requested);
     bool DrawBoundedActorDraft(bool show_button,bool create_requested,bool edit_requested);
+    std::string EnvironmentRevisionBlockReason()const;
+    bool DrawEnvironmentRevision(bool show_button,bool requested);
+    bool ApplyEnvironmentRevision(const NativeEditSession::EnvironmentRevision& current,
+        const NativeEditSession::EnvironmentRevision& reviewed,std::uint32_t completed_frame,std::string& error);
+    struct EnvironmentRevisionHistory {
+        std::filesystem::path project;
+        NativeEditSession::EnvironmentRevision before,after;
+        bool undone=false;
+    };
+    std::optional<EnvironmentRevisionHistory> environment_revision_history_;
+    std::optional<NativeEditSession::EnvironmentRevision> environment_revision_current_,environment_revision_reviewed_;
+    std::array<char,1024> environment_revision_manifest_{};
+    std::vector<std::string> environment_revision_choices_;
+    std::string environment_revision_error_;
+    enum class EnvironmentRevisionAction { Apply,Undo,Redo };
+    struct PendingEnvironmentRevision {
+        EnvironmentRevisionAction action;
+        NativeEditSession::EnvironmentRevision before,after;
+    };
+    std::optional<PendingEnvironmentRevision> environment_revision_pending_;
+    bool environment_revision_modal_{},environment_revision_checkpoint_ack_{},environment_revision_reversal_ack_{},environment_revision_frame_accepted_{};
     struct BoundedDraftPeerForm {
         std::array<char,129> id{};
         std::array<float,3> start{},goal{};

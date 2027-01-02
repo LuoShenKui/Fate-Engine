@@ -121,7 +121,8 @@ HostExit RunEditorLoop(SDL_Window* window, const NativeWindowHandles& handles, i
             std::cerr << "Editor draw submission failed.\n";
             return HostExit::Error;
         }
-        bgfx::frame();
+        const auto completed_frame=bgfx::frame();
+        workspace.ProcessEnvironmentRevisionAfterFrame(completed_frame);
         drew_project|=edit.HasSource();
         if (workspace.PlayRequested())
         {

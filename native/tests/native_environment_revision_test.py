@@ -13,7 +13,7 @@ from native_character_revision_test import glb_variant
 from native_editor_bind_character_test import renderable_rig, add_character
 
 
-def main(exe, source):
+def create_fixture(source):
     base = Path(tempfile.mkdtemp(prefix="fate-env-review-")).resolve()
     # Existing stage enforces a fresh directory. Move it under the exact
     # generated temporary root prior to native review.
@@ -69,30 +69,49 @@ def main(exe, source):
     try:(base/"candidate-link.asset.json").symlink_to(base/"candidate/navigation.asset.json")
     except OSError:
         if sys.platform!="win32":raise
-    def run(*args, root=base, expected=0):
-        project=root/"navigation.project.json";marker=root/".environment-review-inventory.json"
-        rows=[];linked=False
-        for file in sorted(root.rglob("*")):
-            st=file.lstat()
-            assert st.st_uid==os.getuid()
-            if stat.S_ISLNK(st.st_mode):
-                assert file==root/"candidate-link.asset.json" and file.readlink()==root/"candidate/navigation.asset.json"
-                assert not linked;linked=True;continue
-            assert file.resolve()==file
-            if stat.S_ISDIR(st.st_mode):continue
-            assert stat.S_ISREG(st.st_mode) and st.st_nlink==1 and 0<st.st_size<=8*1024*1024
-            rows.append({"path":file.relative_to(root).as_posix(),"bytes":st.st_size,"sha256":sha(file)})
-        assert 0<len(rows)<=256 and sum(row["bytes"] for row in rows)<=32*1024*1024
-        with marker.open("x") as stream:
-            json.dump({"schema":"fate.environment-review-fixture.v1","files":rows,"candidate_symlink":linked},stream,sort_keys=True)
-        marker_pin=sha(marker)
-        r=subprocess.run([str(exe),str(project),marker_pin,*args],capture_output=True,text=True,timeout=120)
-        print(r.stdout+r.stderr,end="");assert r.returncode==expected,(r.returncode,args)
-        # Retire only the exact private marker we exclusively created after
-        # the actual child exited; retain everything on unexpected failure.
-        assert marker.resolve()==marker and marker.stat().st_nlink==1 and sha(marker)==marker_pin
-        marker.unlink()
-        return r.stdout+r.stderr
+    return base,p,doc,recipe
+
+
+def invoke_fixture(exe,root,*args,expected=0):
+    project=root/"navigation.project.json";marker=root/".environment-review-inventory.json"
+    rows=[];linked=False
+    for file in sorted(root.rglob("*")):
+        st=file.lstat()
+        assert st.st_uid==os.getuid()
+        if stat.S_ISLNK(st.st_mode):
+            assert file==root/"candidate-link.asset.json" and file.readlink()==root/"candidate/navigation.asset.json"
+            assert not linked;linked=True;continue
+        assert file.resolve()==file
+        if stat.S_ISDIR(st.st_mode):continue
+        assert stat.S_ISREG(st.st_mode) and st.st_nlink==1 and 0<st.st_size<=8*1024*1024
+        rows.append({"path":file.relative_to(root).as_posix(),"bytes":st.st_size,"sha256":sha(file)})
+    assert 0<len(rows)<=256 and sum(row["bytes"] for row in rows)<=32*1024*1024
+    with marker.open("x") as stream:
+        json.dump({"schema":"fate.environment-review-fixture.v1","files":rows,"candidate_symlink":linked},stream,sort_keys=True)
+    marker_pin=sha(marker)
+    r=subprocess.run([str(exe),str(project),marker_pin,*args],capture_output=True,text=True,timeout=120)
+    print(r.stdout+r.stderr,end="");assert r.returncode==expected,(r.returncode,args)
+    # Retire only the exact private marker we exclusively created after
+    # the actual child exited; retain everything on unexpected failure.
+    assert marker.resolve()==marker and marker.stat().st_nlink==1 and sha(marker)==marker_pin
+    marker.unlink()
+    return r.stdout+r.stderr
+
+
+def main(exe, source, ui=False):
+    base,p,doc,recipe=create_fixture(source)
+    def run(*args,root=base,expected=0):
+        return invoke_fixture(exe,root,*args,expected=expected)
+    if ui:
+        before=inventory(base)
+        native=run()
+        assert "Actual environment revision SDL/Vulkan" in native
+        expected=copy.deepcopy(doc);expected["asset_manifest"]="candidate/navigation.asset.json"
+        assert json.loads(p.read_bytes())==expected
+        after=inventory(base)
+        assert before.keys()==after.keys() and {k for k in before if before[k]!=after[k]}=={p.name}
+        print(f"Retained exact SDL environment revision fixture: {base}")
+        return
     # A correctly repinned malicious descriptor must fail independently of
     # inventory integrity, before ordinary native Open or any publication.
     repointed=Path(tempfile.mkdtemp(prefix="fate-env-review-")).resolve()
@@ -127,4 +146,6 @@ def main(exe, source):
     print("Exact local assets, Recipe, Brick, actor and Fidelity closure retained; only environment descriptor link changed.")
     # Retain all exact generated evidence, especially any abnormal fixture.
     print(f"Retained disposable environment review fixture: {base}")
-if __name__=="__main__":main(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve())
+if __name__=="__main__":
+    assert len(sys.argv)==3 or (len(sys.argv)==4 and sys.argv[3]=="--ui")
+    main(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve(),ui=len(sys.argv)==4)

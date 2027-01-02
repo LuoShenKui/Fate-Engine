@@ -345,6 +345,14 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN)
         add_test(NAME fate_native_vulkan_static_revision_ui COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_static_revision_ui_test.py" "$<TARGET_FILE:fate_native_static_revision_ui_test>" "${CMAKE_CURRENT_SOURCE_DIR}/..")
         set_tests_properties(fate_native_vulkan_static_revision_ui PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE LABELS graphics)
+        if(UNIX)
+            add_executable(fate_native_environment_revision_ui_test tests/native_environment_revision_ui_test.cpp)
+            target_include_directories(fate_native_environment_revision_ui_test SYSTEM PRIVATE "${ozz_SOURCE_DIR}/src/animation/offline/gltf/extern")
+            target_link_libraries(fate_native_environment_revision_ui_test PRIVATE fate_native_editor_workspace fate_native_editor_input picosha2)
+            add_test(NAME fate_native_vulkan_environment_revision_ui COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_environment_revision_test.py" "$<TARGET_FILE:fate_native_environment_revision_ui_test>" "${CMAKE_CURRENT_SOURCE_DIR}/.." --ui)
+            set_tests_properties(fate_native_vulkan_environment_revision_ui PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE LABELS graphics)
+        endif()
         add_executable(fate_native_saved_project_fork_ui_test tests/native_saved_project_fork_ui_test.cpp)
         target_link_libraries(fate_native_saved_project_fork_ui_test PRIVATE fate_native_editor_workspace fate_native_editor_input)
         add_test(NAME fate_native_vulkan_saved_project_fork_ui

@@ -3,6 +3,7 @@
 #include <bgfx/bgfx.h>
 
 #include <cstdint>
+#include <utility>
 
 // Framebuffer owned by the scene viewport, not by the window or UI. The owner
 // must release it before bgfx shutdown. The returned texture is borrowed and
@@ -15,6 +16,14 @@ public:
     SceneViewportTarget(const SceneViewportTarget&) = delete;
     SceneViewportTarget& operator=(const SceneViewportTarget&) = delete;
 
+    // Transfer an already completed target without recreating attachments.
+    // No queued producer/readback may still borrow either target.
+    void Swap(SceneViewportTarget& other) noexcept {
+        using std::swap;
+        swap(framebuffer_,other.framebuffer_);swap(width_,other.width_);swap(height_,other.height_);
+        swap(requested_stencil_,other.requested_stencil_);swap(has_stencil_,other.has_stencil_);
+        swap(samples_,other.samples_);swap(depth_format_,other.depth_format_);
+    }
     bool Resize(std::uint32_t width, std::uint32_t height, bool prefer_stencil = false,unsigned samples = 1);
     bool HasStencil() const { return has_stencil_; }
     bgfx::FrameBufferHandle Framebuffer() const { return framebuffer_; }

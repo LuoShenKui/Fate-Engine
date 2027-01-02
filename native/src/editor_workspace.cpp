@@ -8,6 +8,7 @@
 #include "editor_static_character_inspection.h"
 #endif
 #include "editor_saved_project_fork.h"
+#include "editor_environment_revision_frame.h"
 #ifdef FATE_NATIVE_EDITOR_LOCAL_DRAFT_CHECK
 #include "editor_local_draft_preview.h"
 #endif
@@ -211,7 +212,7 @@ bool EditorWorkspace::MayClose() const
 #ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
     if(generic_creator_active_&&generic_creator_&&generic_creator_->HasUnsavedScaleLayer())return false;
 #endif
-    return !local_draft_check_busy_&&!static_inspection_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
+    return !environment_revision_modal_&&!local_draft_check_busy_&&!static_inspection_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
 }
 
 EditorWorkspace::EditorWorkspace(NativeEditSession& edit)
@@ -419,6 +420,8 @@ void EditorWorkspace::AdoptPreparedProject(NativeEditSession next,std::unique_pt
     std::vector<std::size_t> doors)
 {
     scene_.reset(); // Its borrowed asset/profile storage belongs to the still-live old edit.
+    environment_revision_history_.reset(); // A different descriptor/session adoption invalidates this separate revision history.
+    environment_revision_frame_accepted_=false;environment_revision_pending_.reset();
     edit_ = std::move(next);
     scene_ = std::move(next_scene);
     rendered_geometry_revision_=edit_.GeometryRevision();
@@ -2092,6 +2095,195 @@ void EditorWorkspace::DrawOpenProject(bool show_button,bool requested)
     if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
     if (!open_project_error_.empty()) ImGui::TextWrapped("%s",open_project_error_.c_str());
     ImGui::EndPopup();
+}
+
+std::string EditorWorkspace::EnvironmentRevisionBlockReason()const
+{
+    if(!edit_.HasSource()||edit_.Project().empty_scene||edit_.IsDirty())return "Use a freshly reopened saved Project with a bound environment.";
+    if(SavedProjectForkBusy()||motion_||motion_preview_springs_||audition_signed_motion_||audition_candidate_motion_||
+       creator_project_||creator_scene_)
+        return "Finish active operations or close/reopen the paused actor preview before replacing the environment.";
+    if(!scene_||rendered_geometry_revision_!=edit_.GeometryRevision()||!viewport_.Width()||!viewport_.Height()||!bgfx::isValid(viewport_.Color()))
+        return "The ordinary Project viewport must be current first.";
+    if(preview_outline_supersample_||viewport_.Samples()!=1||!fate::editor_environment_frame::Supports(viewport_.Width(),viewport_.Height()))
+        return "This initial environment revision requires a supported ordinary 1x viewport; disable supersampling or reduce the viewport size.";
+    return {};
+}
+
+bool EditorWorkspace::ApplyEnvironmentRevision(const NativeEditSession::EnvironmentRevision& current,
+    const NativeEditSession::EnvironmentRevision& reviewed,std::uint32_t completed_frame,std::string& error)
+{
+    if(const auto blocked=EnvironmentRevisionBlockReason();!blocked.empty()){error=blocked;return false;}
+    auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+    const auto camera=ObservationCamera();
+    SceneViewportTarget accepted;
+    auto next=edit_.ReplaceReviewedEnvironment(current,reviewed,error,
+        [&](const NativeProject& candidate,std::string& diagnostic){
+            if(!PrepareScene(candidate,*renderer,doors)||doors!=editable_doors_){
+                diagnostic="Reviewed environment renderer or existing Door inventory refused; Project unchanged.";return false;
+            }
+            // Exact same ordinary selected Fidelity as before. Check all
+            // fallible setup operations rather than trusting ApplyFidelity's
+            // legacy visual fallback. This is an Editor viewport preflight,
+            // not a claim that every standalone presentation mode ran.
+            if(const auto* f=candidate.SelectedFidelity()){
+                renderer->ApplyFidelity(*f);
+                if(!renderer->SetAnimeEnabled(true)||!renderer->ApplyActorMood(*f,{})||
+                   !renderer->SetSceneShadowStyle(f->EffectiveSceneShadows())||
+                   !renderer->SetRampLightDirection(f->SceneKeyLight())||
+                   renderer->RuntimeSupersampling()!=f->runtime_supersample||
+                   (!preview_outline_supersample_&&viewport_.Samples()!=f->viewport_samples)){
+                    diagnostic="Selected Fidelity cannot be prepared exactly for the reviewed environment; Project unchanged.";return false;
+                }
+            }else if(candidate.anime_ramp){
+                renderer->SetAnimeProfile(&*candidate.anime_ramp);
+                renderer->SetOutlineEnabled(true);
+                if(!renderer->SetAnimeEnabled(true)){
+                    diagnostic="Existing anime ramp cannot be prepared; Project unchanged.";return false;
+                }
+            }
+            if(preview_outline_supersample_&&!renderer->SupportsSupersampledViewport()){
+                diagnostic="Current supersampled Editor preview cannot be retained; Project unchanged.";return false;
+            }
+            renderer->SetCamera(camera);renderer->SetCharacterFaceLayersEnabled(preview_face_layers_);
+            // This callback runs exclusively AFTER the host's prior completed
+            // frame, not from ImGui Draw. The original target remains
+            // untouched while the temporary candidate owner is still alive.
+            if(!fate::editor_environment_frame::Submit(*renderer,accepted,viewport_.Width(),viewport_.Height(),completed_frame,diagnostic)||
+               accepted.Width()!=viewport_.Width()||accepted.Height()!=viewport_.Height()||
+               accepted.Samples()!=viewport_.Samples()||accepted.HasStencil()!=viewport_.HasStencil()||
+               accepted.DepthFormat()!=viewport_.DepthFormat()||
+               !bgfx::isValid(accepted.Framebuffer())||!bgfx::isValid(accepted.DepthAttachment())||
+               accepted.Framebuffer().idx==viewport_.Framebuffer().idx||accepted.Color().idx==viewport_.Color().idx||
+               accepted.DepthAttachment().idx==viewport_.DepthAttachment().idx||
+               !fate::editor_environment_frame::Read(*renderer,accepted,completed_frame,diagnostic)){
+                if(diagnostic.empty())diagnostic="Candidate actual dimensions, distinct attachments or depth/stencil format differs; Project unchanged.";
+                return false;
+            }
+            return true;
+        });
+    if(!next)return false;
+    // The exact same geometry, actors, Recipe and bindings are verified by
+    // the core. Retain every value-only form, selection, camera, dock and
+    // existing viewport target instead of AdoptPreparedProject's reset.
+    // Paused solver/pose owners are explicitly excluded above.
+    scene_.reset();
+    edit_=std::move(*next);
+    scene_=std::move(renderer);
+    editable_doors_=std::move(doors);
+    rendered_geometry_revision_=edit_.GeometryRevision();
+    viewport_.Swap(accepted); // Same completed candidate target, no recreation after CAS.
+    environment_revision_frame_accepted_=true;
+    // Only rebind borrowed ramp addresses after final Project ownership;
+    // don't redo resource allocation or clear the verified selected settings.
+    if(const auto* f=edit_.Project().SelectedFidelity())scene_->SetAnimeProfile(&f->ramp);
+    else if(edit_.Project().anime_ramp)scene_->SetAnimeProfile(&*edit_.Project().anime_ramp);
+    status_="Reviewed visual environment saved after actual native frame/readback acceptance; previous world checkpoints not migrated.";
+    return true;
+}
+
+void EditorWorkspace::ProcessEnvironmentRevisionAfterFrame(std::uint32_t completed_frame)
+{
+    if(!environment_revision_pending_)return;
+    auto pending=std::move(*environment_revision_pending_);environment_revision_pending_.reset();
+    const auto* context=ImGui::GetCurrentContext();
+    if(!environment_revision_modal_||!context||context->WithinFrameScope){
+        environment_revision_error_="Environment revision requires an exclusive completed host frame; Project unchanged.";return;
+    }
+    if(!ApplyEnvironmentRevision(pending.before,pending.after,completed_frame,environment_revision_error_))return;
+    if(pending.action==EnvironmentRevisionAction::Apply)
+        environment_revision_history_=EnvironmentRevisionHistory{edit_.ProjectFile(),pending.before,pending.after,false};
+    else if(environment_revision_history_)
+        environment_revision_history_->undone=pending.action==EnvironmentRevisionAction::Undo;
+    environment_revision_current_=edit_.CurrentEnvironmentRevision(environment_revision_error_);
+    environment_revision_reviewed_.reset();environment_revision_manifest_.fill(0);
+    environment_revision_checkpoint_ack_=false;environment_revision_reversal_ack_=false;
+}
+
+bool EditorWorkspace::DrawEnvironmentRevision(bool show_button,bool requested)
+{
+    const auto blocked=EnvironmentRevisionBlockReason();
+    ImGui::BeginDisabled(!blocked.empty());
+    const bool open=show_button&&ImGui::Button("Replace Reviewed Environment...");
+    ImGui::EndDisabled();
+    if(show_button&&!blocked.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s",blocked.c_str());
+    if((requested||open)&&blocked.empty()){
+        environment_revision_modal_=true;environment_revision_frame_accepted_=false;
+        environment_revision_manifest_.fill(0);environment_revision_choices_.clear();
+        environment_revision_reviewed_.reset();environment_revision_checkpoint_ack_=false;environment_revision_reversal_ack_=false;environment_revision_error_.clear();
+        environment_revision_current_=edit_.CurrentEnvironmentRevision(environment_revision_error_);
+        ImGui::OpenPopup("Reviewed Environment Revision");
+    }
+    if(!environment_revision_modal_)return false;
+    if(!ImGui::BeginPopupModal("Reviewed Environment Revision",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+        environment_revision_modal_=false;return true;
+    }
+    ImGui::TextWrapped("Install a distinct already-prepared Project-local SceneAsset revision. Visual appearance only: exact composed collision, indexed geometry, actors, props, Recipe and Fidelity remain.");
+    ImGui::TextWrapped("No automatic world-checkpoint migration. Existing checkpoints identify the previous environment digest and may be incompatible. No checkpoint is overwritten, deleted or migrated.");
+    if(environment_revision_current_){
+        ImGui::TextWrapped("Current environment manifest SHA-256: %s",environment_revision_current_->manifest_sha256.c_str());
+        ImGui::TextWrapped("Current environment GLB SHA-256: %s",environment_revision_current_->runtime_sha256.c_str());
+        DrawCookedAssetPicker(environment_revision_manifest_,environment_revision_choices_,
+            "Project-relative reviewed SceneAsset manifest","Browse environment revisions","Environment Revision Choices",false);
+        const auto selected=std::filesystem::u8path(environment_revision_manifest_.data());
+        if(environment_revision_reviewed_&&environment_revision_reviewed_->manifest!=selected){
+            environment_revision_reviewed_.reset();environment_revision_checkpoint_ack_=false;
+        }
+        ImGui::BeginDisabled(!blocked.empty()||environment_revision_manifest_[0]=='\0');
+        if(ImGui::Button("Review exact environment candidate")){
+            environment_revision_checkpoint_ack_=false;
+            environment_revision_reviewed_=edit_.ReviewEnvironmentRevision(selected,environment_revision_error_);
+        }
+        ImGui::EndDisabled();
+        if(environment_revision_reviewed_){
+            ImGui::TextUnformatted("Verified complete collision and indexed render geometry are unchanged.");
+            ImGui::TextWrapped("Reviewed environment manifest SHA-256: %s",environment_revision_reviewed_->manifest_sha256.c_str());
+            ImGui::TextWrapped("Reviewed environment GLB SHA-256: %s",environment_revision_reviewed_->runtime_sha256.c_str());
+            ImGui::Checkbox("Acknowledge previous checkpoints are not migrated",&environment_revision_checkpoint_ack_);
+            ImGui::BeginDisabled(!blocked.empty()||!environment_revision_checkpoint_ack_||environment_revision_pending_);
+            if(ImGui::Button("Apply and Save Environment Revision"))
+                environment_revision_pending_=PendingEnvironmentRevision{EnvironmentRevisionAction::Apply,
+                    *environment_revision_current_,*environment_revision_reviewed_};
+            ImGui::EndDisabled();
+        }
+    }
+    ImGui::Separator();
+    ImGui::TextDisabled("Environment revision history for this open Project (separate from Recipe Undo/Redo).");
+    const bool history=environment_revision_history_&&environment_revision_history_->project==edit_.ProjectFile();
+    if(history){
+        ImGui::Checkbox("Acknowledge checkpoint incompatibility for revision reversal",&environment_revision_reversal_ack_);
+    }
+    ImGui::BeginDisabled(!blocked.empty()||!environment_revision_current_||!history||environment_revision_history_->undone||
+        !environment_revision_reversal_ack_||environment_revision_pending_);
+    if(ImGui::Button("Undo environment revision")){
+        const auto& h=*environment_revision_history_;
+        environment_revision_pending_=PendingEnvironmentRevision{EnvironmentRevisionAction::Undo,h.after,h.before};
+    }
+    ImGui::EndDisabled();ImGui::SameLine();
+    ImGui::BeginDisabled(!blocked.empty()||!environment_revision_current_||!history||!environment_revision_history_->undone||
+        !environment_revision_reversal_ack_||environment_revision_pending_);
+    if(ImGui::Button("Redo environment revision")){
+        const auto& h=*environment_revision_history_;
+        environment_revision_pending_=PendingEnvironmentRevision{EnvironmentRevisionAction::Redo,h.before,h.after};
+    }
+    ImGui::EndDisabled();
+    if(environment_revision_pending_)ImGui::TextUnformatted("Waiting for the completed host frame and actual candidate native readback.");
+    if(environment_revision_frame_accepted_&&bgfx::isValid(viewport_.Color())){
+        ImGui::TextUnformatted("Current accepted native candidate frame (verified before Save).");
+        const float width=240.F,height=width*viewport_.Height()/viewport_.Width();
+        const bool flip=bgfx::getCaps()->originBottomLeft;
+        ImGui::Image(ImTextureRef(EditorImguiRenderer::TextureId(viewport_.Color(),true)),{width,height},
+            {0,flip?1.F:0.F},{1,flip?0.F:1.F});
+    }
+    if(!blocked.empty())ImGui::TextWrapped("%s",blocked.c_str());
+    if(!environment_revision_error_.empty())ImGui::TextWrapped("%s",environment_revision_error_.c_str());
+    if(ImGui::Button("Close")||close_requested_){
+        close_requested_=false;environment_revision_modal_=false;environment_revision_reviewed_.reset();
+        environment_revision_pending_.reset();
+        environment_revision_checkpoint_ack_=false;environment_revision_reversal_ack_=false;ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();return true;
 }
 
 bool EditorWorkspace::SavedProjectForkBusy() const
@@ -6915,7 +7107,7 @@ void EditorWorkspace::Draw()
     }
 #endif
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},inspect_static_character{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},replace_environment{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},inspect_static_character{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -6942,6 +7134,12 @@ void EditorWorkspace::Draw()
                 ImGui::SetTooltip("%s",draft_block.c_str());
             menu.edit_bounded_actor_draft=ImGui::MenuItem("Edit Unreviewed Bounded Actor Draft...",nullptr,false,!SavedProjectForkBusy());
 #endif
+            const auto environment_block=EnvironmentRevisionBlockReason();
+            if(!edit_.Project().empty_scene){
+                menu.replace_environment=ImGui::MenuItem("Replace Reviewed Environment...",nullptr,false,environment_block.empty());
+                if(!environment_block.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    ImGui::SetTooltip("%s",environment_block.c_str());
+            }
             menu.reload=ImGui::MenuItem("Reload from Disk","F8",false,can_switch && edit_.CanReload());
             ImGui::Separator();
             menu.save=ImGui::MenuItem("Save Recipe",save_hint,false,can_edit);
@@ -7006,6 +7204,10 @@ void EditorWorkspace::Draw()
             if (!dock_initialized_ || ImGui::GetItemRectMax().x+width+ImGui::GetStyle().ItemSpacing.x<=
                 ImGui::GetWindowPos().x+ImGui::GetWindowContentRegionMax().x) ImGui::SameLine();
         };
+        if(edit_.HasSource()&&!edit_.Project().empty_scene){
+            if(DrawEnvironmentRevision(!use_menu,menu.replace_environment)){ImGui::End();return;}
+            if(!use_menu)toolbar_next(100.F);
+        }
         DrawNewProject(!use_menu,menu.new_project);
         if (!use_menu) toolbar_next(100.F);
         DrawOpenProject(!use_menu,menu.open_project);
@@ -7596,7 +7798,13 @@ void EditorWorkspace::Draw()
                     }
                 }
             }
-            else ImGui::TextUnformatted("Scene viewport unavailable.");
+            else {
+                if(environment_revision_frame_accepted_){
+                    status_="Saved environment passed its first native frame, but a later viewport submission failed; retry the viewport or use reviewed revision history.";
+                    environment_revision_frame_accepted_=false;
+                }
+                ImGui::TextUnformatted("Scene viewport unavailable.");
+            }
         }
         restore_panel_states_=false;
     }
