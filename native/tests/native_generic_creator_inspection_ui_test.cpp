@@ -6,6 +6,7 @@
 #include <imgui_internal.h>
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <iostream>
 #include <fstream>
@@ -274,20 +275,42 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
             for(auto* w:ImGui::GetCurrentContext()->Windows)if(w->Active&&std::string_view(w->Name).find("Generic rig information")!=std::string_view::npos)return w;
             return nullptr;
         };
-        const auto hit=[&](ImGuiWindow* w,ImGuiID id){
-            if(!w||!w->Active)return false;
+        const auto hit=[&](ImGuiWindow* w,ImGuiID id,bool diagnostic=false){
+            if(!w||!w->Active){if(diagnostic)std::cerr<<"Scale target window inactive: "<<id<<'\n';return false;}
             const auto previous=io.MousePos;
-            ImGui::DebugLocateItem(id);if(!draw()||ImGui::GetCurrentContext()->DebugLocateId!=0)return false;
+            ImGui::DebugLocateItem(id);
+            if(!draw()||ImGui::GetCurrentContext()->DebugLocateId!=0){
+                if(diagnostic)std::cerr<<"Scale target debug locator unresolved: "<<w->Name<<" id="<<id<<'\n';
+                return false;
+            }
+            // ImGui Selectable spans WorkRect plus half spacing, and the
+            // actual debug locator expands the item's rectangle 3 px.
+            // Its border may be outside InnerClipRect; collect the real
+            // enclosing rectangle first, then intersect the clickable area.
             float x0=INFINITY,y0=INFINITY,x1=-INFINITY,y1=-INFINITY;
+            const auto lo=w->Pos,hi=ImVec2{lo.x+w->Size.x,lo.y+w->Size.y};
             for(const auto* list:ImGui::GetDrawData()->CmdLists)if(list==ImGui::GetForegroundDrawList(w))
-                for(const auto& v:list->VtxBuffer)if((v.col&0xffffffU)==0xff00U&&w->InnerClipRect.Contains(v.pos)&&
+                for(const auto& v:list->VtxBuffer)if((v.col&0xffffffU)==0xff00U&&
+                    v.pos.x>=lo.x-8.F&&v.pos.x<=hi.x+8.F&&v.pos.y>=lo.y-8.F&&v.pos.y<=hi.y+8.F&&
                     (std::abs(v.pos.x-previous.x)>=4||std::abs(v.pos.y-previous.y)>=4)){
                     x0=std::min(x0,v.pos.x);y0=std::min(y0,v.pos.y);x1=std::max(x1,v.pos.x);y1=std::max(y1,v.pos.y);}
-            if(!(x1>x0&&y1>y0))return false;
-            const ImVec2 pts[]={{(x0+x1)*.5F,(y0+y1)*.5F},{x0+.2F*(x1-x0),(y0+y1)*.5F},{x0+.8F*(x1-x0),(y0+y1)*.5F}};
+            const auto clip=w->InnerClipRect;
+            const float left=std::max(x0+3.F,clip.Min.x+1.F),right=std::min(x1-3.F,clip.Max.x-1.F);
+            const float upper=std::max(y0+3.F,clip.Min.y+1.F),lower=std::min(y1-3.F,clip.Max.y-1.F);
+            if(!(right>left&&lower>upper)){
+                if(diagnostic)std::cerr<<"Scale target no visible locator intersection: "<<w->Name<<" id="<<id
+                    <<" rect="<<x0<<','<<y0<<','<<x1<<','<<y1<<" clip="<<clip.Min.x<<','<<clip.Min.y<<','<<clip.Max.x<<','<<clip.Max.y<<'\n';
+                return false;
+            }
+            const auto mid=(upper+lower)*.5F;
+            const ImVec2 pts[]={{left+.2F*(right-left),mid},{(left+right)*.5F,mid},{left+.8F*(right-left),mid},
+                {left+.2F*(right-left),upper+.25F*(lower-upper)},{left+.2F*(right-left),lower-.25F*(lower-upper)}};
             for(auto p:pts){
                 if(!mouse(SDL_EVENT_MOUSE_MOTION,p))return false;
-                auto& g=*ImGui::GetCurrentContext();if(g.HoveredWindow!=w||g.HoveredId!=id||g.HoveredIdIsDisabled)continue;
+                auto& g=*ImGui::GetCurrentContext();
+                if(diagnostic)std::cerr<<"Scale option probe window="<<(g.HoveredWindow?g.HoveredWindow->Name:"none")
+                    <<" expected="<<w->Name<<" hovered="<<g.HoveredId<<" target="<<id<<" disabled="<<g.HoveredIdIsDisabled<<'\n';
+                if(g.HoveredWindow!=w||g.HoveredId!=id||g.HoveredIdIsDisabled)continue;
                 return mouse(SDL_EVENT_MOUSE_BUTTON_DOWN,p)&&mouse(SDL_EVENT_MOUSE_BUTTON_UP,p)&&draw();
             }
             return false;
@@ -332,9 +355,18 @@ bool Test(const char* ordinary,const char* reviewed,const char* sha,const char* 
         const auto exact_stage=[&](){selected(2);return diff(pixels,read())==0&&unchanged();};
         Need(button("Local unsigned display-scale authoring")&&button("Create local unsigned scale layer")&&
              button("Reviewed semantic branch"),"Actual scale panel/branch combo.");
+        Need(draw(true),"Actual semantic branch popup log.");
         const auto& stack=ImGui::GetCurrentContext()->OpenPopupStack;
-        Need(!stack.empty()&&stack.back().Window&&hit(stack.back().Window,stack.back().Window->GetID("wing-a"))&&draw(),
-             "Actual eligible semantic branch choice.");
+        Need(!stack.empty()&&stack.back().Window&&stack.back().Window->Active,
+             "Actual semantic branch popup not active.");
+        auto* popup=stack.back().Window;const auto option=popup->GetID("wing-a");
+        Need(logged.find("wing-a")!=std::string::npos,"Actual eligible wing-a option not drawn.");
+        std::cerr<<"Scale branch popup="<<popup->Name<<" id="<<option<<" visible="<<popup->InnerClipRect.GetWidth()<<'x'<<popup->InnerClipRect.GetHeight()<<'\n';
+        Need(hit(popup,option,true)&&draw(true),"Actual enabled wing-a option did not receive click.");
+        Need(ImGui::GetCurrentContext()->OpenPopupStack.empty(),"Actual semantic branch popup did not close after selection.");
+        std::string compact;for(unsigned char ch:logged)if(!std::isspace(ch))compact.push_back(static_cast<char>(ch));
+        if(compact.find("{wing-a}Reviewedsemanticbranch")==std::string::npos)std::cerr<<"Scale actual selected preview log: "<<logged<<'\n';
+        Need(compact.find("{wing-a}Reviewedsemanticbranch")!=std::string::npos,"Actual wing-a selected branch preview not drawn.");
         Need(button("Validate all five keys")&&exact_stage(),"Actual neutral CPU validation retains unscaled stage.");
         Need(component(2,0,"1.1")&&component(2,1,"0.9")&&component(2,2,"1.05")&&
              button("Validate all five keys")&&says("Changed keys: 1")&&exact_stage(),"Actual independent XYZ key and CPU validation.");
