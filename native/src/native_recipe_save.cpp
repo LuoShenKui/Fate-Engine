@@ -4718,7 +4718,8 @@ void VerifyGroupGeometry(const NativeProject& old,const NativeProject& next,
 }
 }
 
-bool NativeEditSession::ApplyStaticGroupEdit(const StaticGroupEdit& change,bool backwards,std::string& error,bool initial)
+bool NativeEditSession::ApplyStaticGroupEdit(const StaticGroupEdit& change,bool backwards,std::string& error,bool initial,
+    const DescriptorPreflight& prepare)
 {
     try
     {
@@ -4747,6 +4748,21 @@ bool NativeEditSession::ApplyStaticGroupEdit(const StaticGroupEdit& change,bool 
             if(prior!=observed)
                 throw std::runtime_error("Static group changed the saved immutable dependency closure.");
         }
+        if(prepare){
+            // Preserve the exact current non-static Recipe/actor state,
+            // including any independent history draft, for candidate rendering.
+            // No old scene ownership is changed while the callback runs.
+            NativeProject view=project_;
+            view.geometry=std::move(next->geometry);
+            view.static_instances=std::move(next->static_instances);
+            view.static_triangle_starts=std::move(next->static_triangle_starts);
+            view.static_box_fits=std::move(next->static_box_fits);
+            if(!prepare(view,error))return false;
+            next->geometry=std::move(view.geometry);
+            next->static_instances=std::move(view.static_instances);
+            next->static_triangle_starts=std::move(view.static_triangle_starts);
+            next->static_box_fits=std::move(view.static_box_fits);
+        }
         VerifyReviewedStaticHistory();
         for(const auto& pin:change.asset_pins)VerifyReviewedStaticRevision(pin);
         VerifyPreparedStaticRecipeSeal(prepared);
@@ -4765,7 +4781,7 @@ bool NativeEditSession::ApplyStaticGroupEdit(const StaticGroupEdit& change,bool 
 
 std::optional<std::vector<std::string>> NativeEditSession::DuplicateStaticPropGroup(
     std::span<const std::string> ids,const std::array<float,3>& translation,
-    std::size_t expected_geometry_revision,std::string& error)
+    std::size_t expected_geometry_revision,std::string& error,const DescriptorPreflight& prepare)
 {
     try
     {
@@ -4828,7 +4844,7 @@ std::optional<std::vector<std::string>> NativeEditSession::DuplicateStaticPropGr
         }
         if(result.size()!=ids.size())throw std::runtime_error("A selected static prop is no longer in this scene.");
         undo_.reserve(undo_.size()+1);
-        if(!ApplyStaticGroupEdit(change,false,error,true))return std::nullopt;
+        if(!ApplyStaticGroupEdit(change,false,error,true,prepare))return std::nullopt;
         undo_.push_back(std::move(change));redo_.clear();
         return std::optional<std::vector<std::string>>(std::move(result));
     }

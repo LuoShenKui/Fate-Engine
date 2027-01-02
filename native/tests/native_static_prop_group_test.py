@@ -52,18 +52,27 @@ def prepare(source, mode):
         manifest["runtime"]["sha256"]=sha(payload);dump(m,manifest)
         visual["runtime_sha256"]=sha(payload)
         visual["yaw_degrees"]=0
+    if mode=="--group-ui":
+        # Same bound asset closure as CPU; place the two selected prop
+        # groups within the original base bounds and keep a taller unselected
+        # box/partition, so the ordinary camera's implicit fit cannot shift.
+        prop.update(position_meters=[1,.25,1],uniform_scale=.25,yaw_degrees=0)
+        visual.update(position_meters=[5,.25,1],uniform_scale=.25,yaw_degrees=0,
+                      base_color_linear=[.75,.25,.5])
+        box.update(position_meters=[10,1.25,0],uniform_scale=.25)
+        partition.update(position_meters=[13,1.25,0],uniform_scale=.25)
     dump(recipe,doc)
     return base,p,recipe,doc
 
 
-def main(exe,source):
-    for mode in ("","--capacity","--collapse","--edge-collapse"):
+def main(exe,source,ui=False):
+    for mode in (("--group-ui",) if ui else ("","--capacity","--collapse","--edge-collapse")):
         base,p,recipe,original=prepare(source,mode)
         print(f'Retained private generated group fixture: {base}',flush=True)
         before=inventory(base)
         invoke_fixture(exe,base,*([mode] if mode else []))
         after=inventory(base)
-        if mode:
+        if mode and mode!="--group-ui":
             assert before==after
             continue
         assert before.keys()==after.keys() and {k for k in before if before[k]!=after[k]}=={recipe.name}
@@ -73,14 +82,16 @@ def main(exe,source):
         # defaults (mesh mode, zero yaw, unit scale, default shadow=true).
         for index,ident in enumerate(('static-1','static-2')):
             item=copy.deepcopy(original['static_instances'][index]);item['id']=ident
-            item['position_meters']=[a+b for a,b in zip(item['position_meters'],(2,.5,-3))]
+            item['position_meters']=[a+b for a,b in zip(item['position_meters'],(0,.5,4) if ui else (2,.5,-3))]
             expected['static_instances'].append(item)
         for doc in (saved,expected):
             for row in doc['static_instances']:
                 if row.get('collision_mode')=='mesh':row.pop('collision_mode')
                 if row.get('casts_scene_shadow') is True:row.pop('casts_scene_shadow')
+                if row.get("yaw_degrees")==0:row.pop("yaw_degrees")
         assert saved==expected, 'Only two exact translated copies may be appended.'
 
 
 if __name__=='__main__':
-    main(*(Path(x).resolve(strict=True) for x in sys.argv[1:]))
+    assert len(sys.argv)==3 or (len(sys.argv)==4 and sys.argv[3]=="--ui")
+    main(*(Path(x).resolve(strict=True) for x in sys.argv[1:3]),ui=len(sys.argv)==4)

@@ -289,10 +289,148 @@ void TestUi(const char* project_path,const char* inventory_pin)
          "Actual ordinary separate Recipe Undo after environment changes.");
     std::cout<<"Actual environment revision SDL/Vulkan: review, refusal, checkpoint consent, Apply, exact pixels and separate Undo/Redo, cold and retained prop draft. No world migration or physical OS claim.\n";
 }
+void TestGroupUi(const char* project_path,const char* inventory_pin)
+{
+    const auto fixture=VerifyFixture(project_path,inventory_pin);
+    const auto& [p,root,recipe,descriptor,recipe_before]=fixture;
+    std::string error;auto edit=NativeEditSession::Open(project_path,error);Need(bool(edit),error);
+    const auto before_rows=edit->Project().static_instances;
+    const auto original_geometry=edit->Project().geometry.positions;
+    const auto original_triangles=edit->Project().geometry.triangles;
+    const auto cpos=std::vector<float>(edit->Project().geometry.CollisionPositions().begin(),edit->Project().geometry.CollisionPositions().end());
+    const auto cidx=std::vector<int>(edit->Project().geometry.CollisionTriangles().begin(),edit->Project().geometry.CollisionTriangles().end());
+    const auto rev=edit->GeometryRevision();
+    Need(before_rows.size()==4&&before_rows[0].id=="prop"&&before_rows[1].id=="visual"&&
+         before_rows[0].runtime_sha256!=before_rows[1].runtime_sha256&&before_rows[0].mesh_collision&&!before_rows[1].mesh_collision,
+         "Actual group fixture roles and distinct source bytes.");
+    Backend backend;GuiContext context;Ui ui(*edit);
+    Need(ui.Draw()&&ui.Draw()&&ui.Draw()&&ui.workspace.CanPlay(),"Actual ordinary editor initial views.");
+    auto* hierarchy=ImGui::FindWindowByName("Scene Hierarchy");
+    Need(ui.Field(hierarchy,"##FilterInstances","prop")&&ui.Hit(hierarchy,"prop",false,true)&&ui.Draw()&&
+         ui.workspace.SelectedStaticId()=="prop","Actual SDL source prop selected.");
+    Need(ui.Field(ImGui::FindWindowByName("Inspector"),"Uniform scale","0.375")&&!edit->IsDirty(),
+         "Actual unrelated unapplied Inspector draft.");
+    const auto camera=ui.workspace.ObservationCamera();
+    const auto w=ui.workspace.OrdinaryViewportTarget().Width(),h=ui.workspace.OrdinaryViewportTarget().Height();
+    const auto take=[&](){
+        Need(ui.Draw()&&ui.Draw()&&ui.Draw()&&ui.workspace.CanPlay()&&
+             ui.workspace.OrdinaryViewportTarget().Width()==w&&ui.workspace.OrdinaryViewportTarget().Height()==h&&
+             ui.workspace.ObservationCamera().eye==camera.eye&&ui.workspace.ObservationCamera().target==camera.target&&
+             ui.workspace.ObservationCamera().follow==camera.follow&&ui.workspace.SelectedStaticId()=="prop",
+             "Actual retained native viewport dimensions, camera and source selection.");
+        return Read(ui.workspace.OrdinaryViewportTarget());
+    };
+    const auto before=take();
+    const auto unchanged=[&](){
+        return edit->Project().static_instances==before_rows&&edit->Project().geometry.positions==original_geometry&&
+            edit->Project().geometry.triangles==original_triangles&&
+            std::ranges::equal(edit->Project().geometry.CollisionPositions(),cpos)&&
+            std::ranges::equal(edit->Project().geometry.CollisionTriangles(),cidx)&&
+            !edit->IsDirty()&&edit->GeometryRevision()==rev&&!edit->NextUndoIsStaticPropGroup()&&
+            ReadNativeSourceFile(p)==descriptor&&ReadNativeSourceFile(recipe)==recipe_before;
+    };
+    const auto modal=[](){return ImGui::FindWindowByName("Duplicate Static Prop Group");};
+    const auto child=[&]()->ImGuiWindow*{
+        for(auto* win:ImGui::GetCurrentContext()->Windows)
+            if(win->Active&&win->ParentWindow==modal()&&std::string_view(win->Name).find("##StaticGroupRows")!=std::string_view::npos)return win;
+        return nullptr;
+    };
+    const auto hit=[&](const char* label,bool disabled=false){return ui.Hit(modal(),label,false,false,disabled)&&ui.Draw(true);};
+    const auto open=[&](){return ui.Menu("Edit","Duplicate Static Prop Group...")&&ui.Draw()&&modal()&&modal()->Active;};
+    const auto select=[&](){
+        return ui.Hit(child(),"prop")&&ui.Hit(child(),"visual")&&ui.Draw(true)&&
+             ui.logged.find("2 selected of 2 to 8")!=std::string::npos;
+    };
+    const auto fields=[&](){
+        return ui.Field(modal(),"World Y (m)","0.5")&&ui.Field(modal(),"World Z (m)","4")&&ui.Draw();
+    };
+    Need(open()&&ui.Hit(child(),"box",false,false,true)&&ui.Hit(child(),"partition",false,false,true)&&
+         hit("Duplicate selected props",true)&&unchanged(),"Actual unsupported checklist rows and empty apply disabled.");
+    Need(select()&&fields()&&hit("Duplicate selected props",true)&&unchanged()&&!ui.workspace.CanPlay(),
+         "Actual explicit confirmation gate with 2 props and world translation.");
+    Need(ui.Key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&
+         unchanged(),"Actual group modal prevents ordinary Save/Undo.");
+    Need(hit("Confirm exact selected props and world translation"),"Actual group confirmation.");
+    {
+        OccupiedTextures resources;resources.Exhaust();
+        Need(hit("Duplicate selected props")&&unchanged(),"Actual GPU exhaustion refuses group draft and history.");
+    }
+    DrainReleasedTextures();
+    Need(hit("Close")&&take()==before&&unchanged(),"Actual failed group candidate retains exact old viewport and source.");
+    Need(open()&&select()&&fields()&&hit("Confirm exact selected props and world translation")&&
+         hit("Duplicate selected props")&&ui.logged.find("Static group draft accepted after actual native frame")!=std::string::npos&&
+         hit("Close"),"Actual real group duplicate through completed native frame.");
+    auto expected=before_rows;
+    for(unsigned i=0;i<2;++i){
+        auto row=before_rows[i];row.id="static-"+std::to_string(i+1);row.position[1]+=.5F;row.position[2]+=4.F;
+        expected.push_back(std::move(row));
+    }
+    const auto after=take();
+    const auto rendered_geometry=edit->Project().geometry.positions;
+    const auto rendered_triangles=edit->Project().geometry.triangles;
+    const auto new_cpos=std::vector<float>(edit->Project().geometry.CollisionPositions().begin(),edit->Project().geometry.CollisionPositions().end());
+    const auto new_cidx=std::vector<int>(edit->Project().geometry.CollisionTriangles().begin(),edit->Project().geometry.CollisionTriangles().end());
+    const auto accepted=[&](){return edit->Project().static_instances==expected&&
+        edit->Project().geometry.positions==rendered_geometry&&edit->Project().geometry.triangles==rendered_triangles&&
+        std::ranges::equal(edit->Project().geometry.CollisionPositions(),new_cpos)&&std::ranges::equal(edit->Project().geometry.CollisionTriangles(),new_cidx);};
+    Need(accepted()&&edit->IsDirty()&&edit->NextUndoIsStaticPropGroup()&&edit->GeometryRevision()==rev+1&&
+         ReadNativeSourceFile(recipe)==recipe_before&&ReadNativeSourceFile(p)==descriptor&&after.size()==before.size()&&
+         rendered_geometry.size()==original_geometry.size()+192&&rendered_triangles.size()==original_triangles.size()+96&&
+         new_cpos.size()==cpos.size()+96&&new_cidx.size()==cidx.size()+48,
+         "Actual one group draft, 64 new render vertices, 32 new collision vertices, no disk write.");
+    unsigned changed=0,known=0;
+    constexpr std::array<std::array<float,3>,2> colors{{{.25F,.5F,.75F},{.75F,.25F,.5F}}};
+    constexpr std::array<std::array<float,3>,2> ramp{{{.36F,.4F,.57F},{.98F,.98F,1.F}}};
+    for(std::size_t i=0;i<after.size();i+=4){
+        if(std::equal(after.begin()+i,after.begin()+i+4,before.begin()+i))continue;
+        ++changed;
+        bool match=false;
+        for(const auto& color:colors)for(const auto& band:ramp){
+            bool within=true;for(unsigned c=0;c<3;++c)
+                within&=std::abs(int(after[i+c])-std::lround(255.F*color[c]*band[c]))<=2;
+            match|=within;
+        }
+        if(match)++known;
+    }
+    Need(changed>100&&known>=16,"Actual changed group pixels include independently expected copied prop pigment.");
+    // Verify actual mesh copy positions, not just the count. Existing mesh
+    // collision tail is the independently copied first group's render corners.
+    for(std::size_t i=0;i<48;++i){
+        const auto a=3*static_cast<std::size_t>(rendered_triangles[original_triangles.size()+i]);
+        const auto b=3*static_cast<std::size_t>(new_cidx[cidx.size()+i]);
+        Need(std::equal(rendered_geometry.begin()+a,rendered_geometry.begin()+a+3,new_cpos.begin()+b),
+             "Actual copied mesh collision corners agree with rendered prop.");
+    }
+    {
+        OccupiedTextures resources;resources.Exhaust();
+        Need(ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&accepted()&&
+             edit->GeometryRevision()==rev+1&&edit->NextUndoIsStaticPropGroup()&&edit->IsDirty(),
+             "Actual group Undo renderer failure does not consume history.");
+    }
+    DrainReleasedTextures();
+    Need(take()==after,"Actual failed group Undo retains accepted target.");
+    Need(ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&!edit->IsDirty()&&edit->Project().static_instances==before_rows&&
+         edit->GeometryRevision()==rev+2&&edit->NextRedoIsStaticPropGroup()&&take()==before,
+         "Actual one SDL Undo restores exact old rows and pixels.");
+    Need(ui.Key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&accepted()&&edit->IsDirty()&&
+         edit->GeometryRevision()==rev+3&&take()==after,"Actual one SDL Redo restores exact group rows and pixels.");
+    Need(ui.Key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&!edit->IsDirty()&&ReadNativeSourceFile(recipe)!=recipe_before&&
+         ReadNativeSourceFile(p)==descriptor,"Actual SDL Save persists only group draft.");
+    const auto cold=NativeEditSession::Open(project_path,error);
+    Need(cold&&cold->Project().static_instances==expected&&cold->Project().geometry.positions==rendered_geometry&&
+         std::ranges::equal(cold->Project().geometry.CollisionPositions(),new_cpos),"Actual native cold group reopen.");
+    Need(ui.Hit(ImGui::FindWindowByName("Inspector"),"Apply Transform")&&ui.Draw()&&
+         edit->Project().static_instances[0].uniform_scale==.375F&&edit->IsDirty(),
+         "Actual unrelated unapplied Inspector draft retained across group/Undo/Redo/Save.");
+    Need(ui.Key(SDL_SCANCODE_Z,SDLK_Z,SDL_KMOD_CTRL)&&!edit->IsDirty()&&accepted(),
+         "Actual separate ordinary Undo retains saved group.");
+    std::cout<<"Actual static group SDL/Vulkan pixels changed="<<changed<<" known pigment="<<known
+             <<"; renderer refusal, atomic group Undo/Redo, Save/cold, untouched unrelated draft.\n";
+}
 }
 int main(int argc,char** argv)
 {
-    if(argc!=3)return 1;
-    try{TestUi(argv[1],argv[2]);return 0;}
+    if(argc!=3&&!(argc==4&&std::string_view(argv[3])=="--group-ui"))return 1;
+    try{if(argc==4)TestGroupUi(argv[1],argv[2]);else TestUi(argv[1],argv[2]);return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

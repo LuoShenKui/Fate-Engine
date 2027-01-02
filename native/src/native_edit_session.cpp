@@ -479,7 +479,12 @@ bool NativeEditSession::RemoveSelectedDoor()
     return true;
 }
 
-bool NativeEditSession::Undo(std::string* error)
+bool NativeEditSession::NextUndoIsStaticPropGroup()const
+{return !undo_.empty()&&std::holds_alternative<StaticGroupEdit>(undo_.back());}
+bool NativeEditSession::NextRedoIsStaticPropGroup()const
+{return !redo_.empty()&&std::holds_alternative<StaticGroupEdit>(redo_.back());}
+
+bool NativeEditSession::Undo(std::string* error,const DescriptorPreflight& group_prepare)
 {
     if (error) error->clear();
     if (undo_.empty()) return false;
@@ -539,7 +544,7 @@ bool NativeEditSession::Undo(std::string* error)
         try {redo_.reserve(redo_.size()+1);}
         catch(const std::exception& e){if(error)*error=e.what();return false;}
         std::string details;
-        if (!ApplyStaticGroupEdit(*group,true,details))
+        if (!ApplyStaticGroupEdit(*group,true,details,false,group_prepare))
         {
             if (error) *error=std::move(details);
             return false;
@@ -550,7 +555,7 @@ bool NativeEditSession::Undo(std::string* error)
     return true;
 }
 
-bool NativeEditSession::Redo(std::string* error)
+bool NativeEditSession::Redo(std::string* error,const DescriptorPreflight& group_prepare)
 {
     if (error) error->clear();
     if (redo_.empty()) return false;
@@ -609,7 +614,7 @@ bool NativeEditSession::Redo(std::string* error)
         try {undo_.reserve(undo_.size()+1);}
         catch(const std::exception& e){if(error)*error=e.what();return false;}
         std::string details;
-        if (!ApplyStaticGroupEdit(*group,false,details))
+        if (!ApplyStaticGroupEdit(*group,false,details,false,group_prepare))
         {
             if (error) *error=std::move(details);
             return false;

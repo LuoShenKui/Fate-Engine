@@ -59,14 +59,14 @@ public:
     void RestoreDockState(const EditorDockState& state);
     void Draw();
     // Only the host that just completed its frame may call this. Pending
-    // environment revision performs a separate candidate-only GPU epoch
+    // prepared environment, scene motion and static group edits perform a candidate-only GPU epoch
     // outside ImGui Draw before descriptor publication.
     void ProcessEnvironmentRevisionAfterFrame(std::uint32_t completed_frame);
     // Live companion control remains serviced even while the parent drawable is minimized.
     void PollLocalDraftWindow();
     bool MayClose() const;
     void RequestClose() { close_requested_ = true; }
-    bool PlayRequested() const { return !scene_motion_modal_ && !environment_revision_modal_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
+    bool PlayRequested() const { return !scene_motion_modal_ && !environment_revision_modal_ && !static_group_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && play_; }
     const EditorGenericCreatorInspection* GenericCreatorInspection()const noexcept{return generic_creator_.get();}
     const EditorStaticCharacterInspection* StaticCharacterInspection()const noexcept{return static_inspection_.get();}
     const std::string& StaticInspectionDiagnostic()const noexcept{return static_inspection_error_;}
@@ -82,7 +82,7 @@ public:
     std::string_view StaticPlacementManifestDraft() const {return environment_manifest_.data();}
     bool CanPlay() const
     {
-        return !scene_motion_modal_ && !environment_revision_modal_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
+        return !scene_motion_modal_ && !environment_revision_modal_ && !static_group_modal_ && !static_group_pending_ && !local_draft_check_busy_ && !generic_creator_active_ && !static_inspection_busy_ && !static_inspection_modal_ && !motion_audition_ && !drag_ && rendered_geometry_revision_==edit_.GeometryRevision() && !edit_.Project().empty_scene && (!RoutedActor() || !route_preview_.empty());
     }
     bool DiscardRequested() const { return discard_; }
     const NativeEditSession& Session() const { return edit_; }
@@ -140,6 +140,24 @@ private:
     };
     std::optional<PendingEnvironmentRevision> environment_revision_pending_;
     bool environment_revision_modal_{},environment_revision_checkpoint_ack_{},environment_revision_reversal_ack_{},environment_revision_frame_accepted_{};
+    enum class StaticGroupAction{Duplicate,Undo,Redo};
+    struct PendingStaticGroup{
+        StaticGroupAction action;
+        std::size_t geometry_revision;
+        std::filesystem::path project;
+        std::vector<std::string> ids;
+        std::array<float,3> translation{};
+    };
+    std::optional<PendingStaticGroup> static_group_pending_;
+    std::vector<std::string> static_group_ids_;
+    std::array<float,3> static_group_translation_{};
+    std::size_t static_group_revision_{};
+    std::filesystem::path static_group_project_;
+    std::string static_group_error_;
+    bool static_group_modal_{},static_group_ack_{};
+    std::string StaticGroupBlockReason(bool creating)const;
+    bool DrawStaticPropGroup(bool show_button,bool requested);
+    void ProcessStaticGroupAfterFrame(std::uint32_t completed_frame);
     struct BoundedDraftPeerForm {
         std::array<char,129> id{};
         std::array<float,3> start{},goal{};

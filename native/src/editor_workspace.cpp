@@ -212,7 +212,7 @@ bool EditorWorkspace::MayClose() const
 #ifdef FATE_NATIVE_EDITOR_GENERIC_SCALE_LAYER
     if(generic_creator_active_&&generic_creator_&&generic_creator_->HasUnsavedScaleLayer())return false;
 #endif
-    return !scene_motion_modal_&&!environment_revision_modal_&&!local_draft_check_busy_&&!static_inspection_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
+    return !scene_motion_modal_&&!environment_revision_modal_&&!static_group_modal_&&!static_group_pending_&&!local_draft_check_busy_&&!static_inspection_busy_&&!export_.Running()&&(!edit_.IsDirty()||discard_);
 }
 
 EditorWorkspace::EditorWorkspace(NativeEditSession& edit)
@@ -2188,7 +2188,8 @@ bool EditorWorkspace::ApplyEnvironmentRevision(const NativeEditSession::Environm
 
 void EditorWorkspace::ProcessEnvironmentRevisionAfterFrame(std::uint32_t completed_frame)
 {
-    // Both reviewed descriptor transactions share the exclusive completed host-frame boundary.
+    // Prepared descriptor and group-draft transactions share the exclusive completed host-frame boundary.
+    if(static_group_pending_){ProcessStaticGroupAfterFrame(completed_frame);return;}
     if(scene_motion_pending_){ProcessSceneMotionAfterFrame(completed_frame);return;}
     if(!environment_revision_pending_)return;
     auto pending=std::move(*environment_revision_pending_);environment_revision_pending_.reset();
@@ -4190,6 +4191,173 @@ bool EditorWorkspace::SyncStaticGeometry()
     rendered_geometry_revision_=edit_.GeometryRevision();
     RefreshRoutePreview();
     return true;
+}
+
+std::string EditorWorkspace::StaticGroupBlockReason(bool creating)const
+{
+    if(!edit_.HasSource()||edit_.Project().empty_scene||(creating&&edit_.IsDirty()))
+        return "Use a saved Project and committed static props; save and reopen if needed.";
+    if(SavedProjectForkBusy()||environment_revision_modal_||environment_revision_pending_||scene_motion_modal_||scene_motion_pending_||
+       motion_||motion_preview_springs_||audition_signed_motion_||audition_candidate_motion_||creator_project_||creator_scene_)
+        return "Finish the active preview, drag, export or other review first.";
+    if(edit_.SavedFidelity()!=edit_.Project().SelectedFidelity()||edit_.ActorOutlinePreview()||edit_.ActorKeyLightPreview()||edit_.ActorKeySpacePreview()||
+       edit_.FaceKeyPreview()||edit_.SceneKeyLightPreview()||edit_.SceneShadowPreview()||
+       edit_.SceneWindPreview()||!edit_.PresentationMoodPreview().empty())
+        return "Resolve active presentation previews before duplicating or changing group history.";
+    if(!scene_||rendered_geometry_revision_!=edit_.GeometryRevision()||!viewport_.Width()||!viewport_.Height()||
+       !bgfx::isValid(viewport_.Color())||preview_outline_supersample_||viewport_.Samples()!=1||
+       !fate::editor_environment_frame::Supports(viewport_.Width(),viewport_.Height()))
+        return "Static prop group requires a current supported ordinary 1x viewport.";
+    return {};
+}
+
+void EditorWorkspace::ProcessStaticGroupAfterFrame(std::uint32_t completed_frame)
+{
+    auto pending=std::move(*static_group_pending_);static_group_pending_.reset();
+    const bool creating=pending.action==StaticGroupAction::Duplicate;
+    const auto report=[&](std::string error){
+        if(creating)static_group_error_=error;
+        status_=std::move(error);
+    };
+    const auto* context=ImGui::GetCurrentContext();
+    if(!context||context->WithinFrameScope||(creating&&!static_group_modal_)||
+       pending.project!=edit_.ProjectFile()||pending.geometry_revision!=edit_.GeometryRevision()||
+       (pending.action==StaticGroupAction::Undo&&!edit_.NextUndoIsStaticPropGroup())||
+       (pending.action==StaticGroupAction::Redo&&!edit_.NextRedoIsStaticPropGroup())){
+        report("Static group request is stale or lacks a completed host frame. Recipe unchanged.");return;
+    }
+    if(const auto blocked=StaticGroupBlockReason(creating);!blocked.empty()){report(blocked);return;}
+    bool committed=false;
+    try{
+        auto renderer=std::make_unique<SceneRenderer>();std::vector<std::size_t> doors;
+        const auto camera=ObservationCamera();
+        SceneViewportTarget accepted;
+        const auto prepare=[&](const NativeProject& candidate,std::string& diagnostic){
+            if(!PrepareScene(candidate,*renderer,doors)||doors!=editable_doors_){
+                diagnostic="Static group candidate renderer or Door inventory refused. Recipe unchanged.";return false;
+            }
+            if(const auto* f=candidate.SelectedFidelity()){
+                renderer->ApplyFidelity(*f);
+                if(!renderer->SetAnimeEnabled(true)||!renderer->ApplyActorMood(*f,{})||
+                   !renderer->SetSceneShadowStyle(f->EffectiveSceneShadows())||
+                   !renderer->SetRampLightDirection(f->SceneKeyLight())||
+                   renderer->RuntimeSupersampling()!=f->runtime_supersample||viewport_.Samples()!=f->viewport_samples){
+                    diagnostic="Static group candidate selected Fidelity could not be prepared. Recipe unchanged.";return false;
+                }
+            }else if(candidate.anime_ramp){
+                renderer->SetAnimeProfile(&*candidate.anime_ramp);renderer->SetOutlineEnabled(true);
+                if(!renderer->SetAnimeEnabled(true)){
+                    diagnostic="Static group candidate ramp could not be prepared. Recipe unchanged.";return false;
+                }
+            }
+            renderer->SetCamera(camera);renderer->SetCharacterFaceLayersEnabled(preview_face_layers_);
+            if(!fate::editor_environment_frame::Submit(*renderer,accepted,viewport_.Width(),viewport_.Height(),completed_frame,diagnostic)||
+               accepted.Width()!=viewport_.Width()||accepted.Height()!=viewport_.Height()||
+               accepted.Samples()!=viewport_.Samples()||accepted.HasStencil()!=viewport_.HasStencil()||
+               accepted.DepthFormat()!=viewport_.DepthFormat()||
+               !bgfx::isValid(accepted.Framebuffer())||!bgfx::isValid(accepted.DepthAttachment())||
+               accepted.Framebuffer().idx==viewport_.Framebuffer().idx||accepted.Color().idx==viewport_.Color().idx||
+               accepted.DepthAttachment().idx==viewport_.DepthAttachment().idx||
+               !fate::editor_environment_frame::Read(*renderer,accepted,completed_frame,diagnostic)){
+                if(diagnostic.empty())diagnostic="Static group candidate native view attachments or readback refused.";
+                return false;
+            }
+            return true;
+        };
+        std::string error;
+        if(creating){
+            if(!edit_.DuplicateStaticPropGroup(pending.ids,pending.translation,pending.geometry_revision,error,prepare)){
+                report(error.empty()?"Static group candidate refused. Recipe unchanged.":error+" Recipe and history unchanged.");return;
+            }
+        }else if(!(pending.action==StaticGroupAction::Undo?edit_.Undo(&error,prepare):edit_.Redo(&error,prepare))){
+            report(error.empty()?"Static group history candidate refused. Recipe unchanged.":error+" Recipe and history unchanged.");return;
+        }
+        committed=true;
+        // Core has completed revalidating the sealed source after the actual
+        // candidate frame. Adopt the same target and prepared owner only now.
+        scene_.reset();scene_=std::move(renderer);editable_doors_=std::move(doors);
+        rendered_geometry_revision_=edit_.GeometryRevision();viewport_.Swap(accepted);
+        if(const auto* f=edit_.Project().SelectedFidelity())scene_->SetAnimeProfile(&f->ramp);
+        else if(edit_.Project().anime_ramp)scene_->SetAnimeProfile(&*edit_.Project().anime_ramp);
+        if(!static_selection_.empty()&&std::ranges::find(edit_.Project().static_instances,static_selection_,&NativeStaticInstance::id)==edit_.Project().static_instances.end())
+            static_selection_.clear(); // Only an explicitly undone copied ID can disappear.
+        // Other rows were untouched, so an existing Inspector draft is not
+        // silently reset on the new geometry revision.
+        static_inspector_revision_=edit_.GeometryRevision();
+        if(creating){
+            static_group_ids_.clear();static_group_ack_=false;
+            static_group_error_="Static group draft accepted after actual native frame. Use Undo or Save Recipe.";
+            status_=static_group_error_;
+        }else status_="Static group history accepted after actual native frame.";
+        RefreshRoutePreview();
+    }catch(const std::exception& e){
+        // Core performs fallible validation and preflight before its commit.
+        // If post-adoption presentation bookkeeping fails, never say rollback.
+        report(std::string(committed?"Static group draft committed; subsequent workspace update failed: ":"Static group refused before commit: ")+e.what());
+    }
+}
+
+bool EditorWorkspace::DrawStaticPropGroup(bool show_button,bool requested)
+{
+    const auto blocked=StaticGroupBlockReason(true);
+    ImGui::BeginDisabled(!blocked.empty());
+    const bool open=show_button&&ImGui::Button("Duplicate Static Prop Group...");
+    ImGui::EndDisabled();
+    if(show_button&&!blocked.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s",blocked.c_str());
+    if((requested||open)&&blocked.empty()){
+        static_group_modal_=true;static_group_ids_.clear();static_group_translation_={};
+        static_group_revision_=edit_.GeometryRevision();static_group_project_=edit_.ProjectFile();
+        static_group_error_.clear();static_group_ack_=false;ImGui::OpenPopup("Duplicate Static Prop Group");
+    }
+    if(!static_group_modal_)return false;
+    if(!ImGui::BeginPopupModal("Duplicate Static Prop Group",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+        static_group_modal_=false;return true;
+    }
+    if(close_requested_&&!static_group_pending_){
+        close_requested_=false;static_group_modal_=false;static_group_ids_.clear();static_group_ack_=false;
+        ImGui::CloseCurrentPopup();ImGui::EndPopup();return true;
+    }
+    ImGui::TextWrapped("Copy 2 to 8 committed ordinary props using their exact local immutable assets, transforms and collision settings. One unsaved Recipe draft and one Undo. No assets copied.");
+    ImGui::TextWrapped("World translation in metres. Initial local bound +/-1000m, no backgrounds, manual boxes or collision partitions.");
+    const bool fresh=static_group_project_==edit_.ProjectFile()&&static_group_revision_==edit_.GeometryRevision();
+    const bool can_edit=blocked.empty()&&fresh&&!static_group_pending_;
+    ImGui::BeginDisabled(!can_edit);
+    ImGui::BeginChild("##StaticGroupRows",{440.F,190.F},ImGuiChildFlags_Borders);
+    for(const auto& row:edit_.Project().static_instances){
+        const bool supported=!row.presentation_background&&!row.collision_partition&&!row.collision_box;
+        const auto it=std::ranges::find(static_group_ids_,row.id);bool selected=it!=static_group_ids_.end();
+        ImGui::BeginDisabled(!supported||(!selected&&static_group_ids_.size()>=8));
+        if(ImGui::Checkbox(row.id.c_str(),&selected)){
+            if(selected)static_group_ids_.push_back(row.id);else static_group_ids_.erase(it);
+            static_group_ack_=false;
+        }
+        ImGui::SameLine();ImGui::TextDisabled("%s | %.2f, %.2f, %.2f",supported?(row.mesh_collision?"mesh":"visual only"):"unsupported",
+            row.position[0],row.position[1],row.position[2]);
+        ImGui::EndDisabled();
+    }
+    ImGui::EndChild();
+    ImGui::Text("%zu selected of 2 to 8",static_group_ids_.size());
+    const char* names[]{"World X (m)","World Y (m)","World Z (m)"};
+    for(unsigned axis=0;axis<3;++axis)
+        if(ImGui::InputFloat(names[axis],&static_group_translation_[axis],0.F,0.F,"%.4f"))static_group_ack_=false;
+    ImGui::Checkbox("Confirm exact selected props and world translation",&static_group_ack_);
+    const bool valid=static_group_ids_.size()>=2&&edit_.Project().static_instances.size()+static_group_ids_.size()<=64&&
+        std::ranges::all_of(static_group_translation_,[](float x){return std::isfinite(x)&&std::abs(x)<=1000.F;})&&
+        static_group_translation_!=std::array<float,3>{};
+    ImGui::BeginDisabled(!valid||!static_group_ack_);
+    if(ImGui::Button("Duplicate selected props")){
+        static_group_pending_=PendingStaticGroup{StaticGroupAction::Duplicate,static_group_revision_,static_group_project_,static_group_ids_,static_group_translation_};
+    }
+    ImGui::EndDisabled();ImGui::EndDisabled();
+    if(!static_group_error_.empty())ImGui::TextWrapped("%s",static_group_error_.c_str());
+    if(!blocked.empty())ImGui::TextDisabled("%s",blocked.c_str());
+    if(!fresh&&static_group_error_.empty())ImGui::TextDisabled("Selection is stale. Close and reopen this tool.");
+    ImGui::BeginDisabled(static_group_pending_.has_value());
+    if(ImGui::Button("Close")){
+        static_group_modal_=false;static_group_ids_.clear();static_group_ack_=false;ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndDisabled();ImGui::EndPopup();return true;
 }
 
 bool EditorWorkspace::DrawStaticRevision(const NativeStaticInstance& instance)
@@ -7312,6 +7480,11 @@ void EditorWorkspace::DrawStaticInspectionMode()
 void EditorWorkspace::Draw()
 {
     export_.Poll(export_status_);
+    if(static_group_pending_&&!static_group_modal_){
+        ImGui::DockSpaceOverViewport(0,nullptr,ImGuiDockNodeFlags_KeepAliveOnly);
+        ImGui::Begin("Fate Scene");ImGui::TextUnformatted("Preparing static group history after the completed native host frame.");ImGui::End();
+        return;
+    }
 #ifdef FATE_NATIVE_EDITOR_STATIC_CHARACTER_INSPECTION
     if(static_inspection_busy_){DrawStaticInspectionMode();return;}
 #endif
@@ -7364,7 +7537,7 @@ void EditorWorkspace::Draw()
     }
 #endif
     if(creator_open_){DrawCharacterCreatorWorkspace();return;}
-    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},scene_motion{},replace_environment{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},inspect_static_character{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
+    struct MenuCommands { bool new_project{},open_project{},fork_project{},reload{},save{},export_project{},undo{},redo{},orbit{},play{},add_scene_character{},replace_primary_model{},scene_motion{},replace_environment{},duplicate_static_group{},edit_eye_overlay{},inspect_cooked_asset{},inspect_generic_rig{},inspect_static_character{},review_actor_roster{},create_bounded_actor_draft{},edit_bounded_actor_draft{}; } menu;
     const auto display=ImGui::GetMainViewport()->Size;
     const bool use_menu=edit_.HasSource() && (dock_layout_wide_ || (display.x>=900.F && display.y>=520.F));
     if (use_menu && ImGui::BeginMainMenuBar())
@@ -7407,6 +7580,10 @@ void EditorWorkspace::Draw()
         {
             menu.undo=ImGui::MenuItem("Undo",undo_hint,false,can_edit);
             menu.redo=ImGui::MenuItem("Redo",redo_hint,false,can_edit);
+            const auto group_block=StaticGroupBlockReason(true);
+            menu.duplicate_static_group=ImGui::MenuItem("Duplicate Static Prop Group...",nullptr,false,group_block.empty());
+            if(!group_block.empty()&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("%s",group_block.c_str());
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("View"))
@@ -7471,6 +7648,10 @@ void EditorWorkspace::Draw()
         {
             if(DrawSceneMotionBinding(!use_menu,menu.scene_motion)){ImGui::End();return;}
             if(!use_menu)toolbar_next(115.F);
+        }
+        if(edit_.HasSource()&&!edit_.Project().empty_scene){
+            if(DrawStaticPropGroup(!use_menu,menu.duplicate_static_group)){ImGui::End();return;}
+            if(!use_menu)toolbar_next(132.F);
         }
         DrawNewProject(!use_menu,menu.new_project);
         if (!use_menu) toolbar_next(100.F);
@@ -7662,6 +7843,11 @@ void EditorWorkspace::Draw()
         if (ImGui::Button("Undo") || undo || menu.undo)
         {
             std::string error;
+            if(edit_.NextUndoIsStaticPropGroup()){
+                if(const auto blocked=StaticGroupBlockReason(false);!blocked.empty())status_=blocked;
+                else static_group_pending_=PendingStaticGroup{StaticGroupAction::Undo,edit_.GeometryRevision(),edit_.ProjectFile(),{},{}};
+                ImGui::EndDisabled();ImGui::End();return;
+            }
             if (edit_.Undo(&error)) { resync(); SyncStaticGeometry(); }
             else if (!error.empty()) status_=std::move(error);
         }
@@ -7669,6 +7855,11 @@ void EditorWorkspace::Draw()
         if (ImGui::Button("Redo") || redo || menu.redo)
         {
             std::string error;
+            if(edit_.NextRedoIsStaticPropGroup()){
+                if(const auto blocked=StaticGroupBlockReason(false);!blocked.empty())status_=blocked;
+                else static_group_pending_=PendingStaticGroup{StaticGroupAction::Redo,edit_.GeometryRevision(),edit_.ProjectFile(),{},{}};
+                ImGui::EndDisabled();ImGui::End();return;
+            }
             if (edit_.Redo(&error)) { resync(); SyncStaticGeometry(); }
             else if (!error.empty()) status_=std::move(error);
         }

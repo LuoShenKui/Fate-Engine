@@ -575,7 +575,8 @@ public:
     // order, using existing assets and explicit world-space translation.
     // Requires a saved local source seal; expected revision guards stale UI.
     std::optional<std::vector<std::string>> DuplicateStaticPropGroup(std::span<const std::string> ids,
-        const std::array<float,3>& translation,std::size_t expected_geometry_revision,std::string& error);
+        const std::array<float,3>& translation,std::size_t expected_geometry_revision,std::string& error,
+        const DescriptorPreflight& prepare={});
 
     bool MoveStaticInstance(std::string_view id,const std::array<float,3>& position,std::string& error);
     bool TransformStaticInstance(std::string_view id,const std::array<float,3>& position,
@@ -611,8 +612,10 @@ public:
     bool DuplicateSelectedDoor(const std::array<float, 3>& position);
     bool CanRemoveSelectedDoor() const;
     bool RemoveSelectedDoor();
-    bool Undo(std::string* error = nullptr);
-    bool Redo(std::string* error = nullptr);
+    bool Undo(std::string* error = nullptr,const DescriptorPreflight& group_prepare={});
+    bool Redo(std::string* error = nullptr,const DescriptorPreflight& group_prepare={});
+    bool NextUndoIsStaticPropGroup()const;
+    bool NextRedoIsStaticPropGroup()const;
     NativeProject CreatePlayProject() const;
 
 private:
@@ -769,7 +772,8 @@ private:
     using Change = std::variant<Move,Append,Remove,BrickEdit,ActorLight,FaceKeyEdit,SceneLight,SceneShadowEdit,SceneWindEdit,StaticEdit,StaticGroupEdit,SpawnEdit,FollowCameraEdit,SpawnFacingEdit>;
     bool RecordStaticEdit(StaticEdit change,std::string& error);
     bool ApplyStaticEdit(const StaticEdit& change,bool backwards,std::string& error);
-    bool ApplyStaticGroupEdit(const StaticGroupEdit& change,bool backwards,std::string& error,bool initial=false);
+    bool ApplyStaticGroupEdit(const StaticGroupEdit& change,bool backwards,std::string& error,bool initial=false,
+        const DescriptorPreflight& prepare={});
     std::optional<NativeProject> ValidateStaticPlacement(
         const std::vector<NativeStaticInstance>& instances,std::string& error) const;
     void EraseBrickStep(std::size_t step);
