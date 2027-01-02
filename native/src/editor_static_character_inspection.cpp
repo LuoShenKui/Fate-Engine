@@ -1,5 +1,6 @@
 #include "editor_static_character_inspection.h"
 
+#include <algorithm>
 #include <cmath>
 #include <exception>
 
@@ -93,13 +94,17 @@ bool EditorStaticCharacterInspection::Enter(const NativeEditSession& edit,bool b
         error=e.what();return false;
     }
 }
-bool EditorStaticCharacterInspection::PrepareRenderer(const NativeStaticCharacterInspectionAsset& asset,std::string& error)
+bool EditorStaticCharacterInspection::PrepareRenderer(const NativeStaticCharacterInspectionAsset& asset,std::string& error,const std::optional<NativeFaceKey>& key)
 {
     renderer_=std::make_unique<SceneRenderer>();
     if(!renderer_->InitializeStaticCharacterInspection(asset,error)){
         DropStatic();return false;
     }
     renderer_->ApplyFidelity(*style_);
+    if((key&&(!asset.AuthoredFaceOwnership()||!renderer_->SetFaceKeyLight(key)||!renderer_->face_key_))||
+       (!key&&renderer_->face_key_)){
+        error="Static inspection explicit FaceKey state refused; no implicit lighting.";DropStatic();return false;
+    }
     if(renderer_->SetCharacterPose({})||renderer_->SetCharacterExpressionMix({})||
        renderer_->SetCharacterGarmentSimulation(0,{})||renderer_->SnapshotCharacterPublishedPose()||
        renderer_->character_.HasFaceLayers()||renderer_->character_.HasEyeOverlayStacks()||
@@ -121,7 +126,7 @@ bool EditorStaticCharacterInspection::MatchesCurrentFrame(float azimuth,unsigned
 bool EditorStaticCharacterInspection::RequestComparison(const NativeEditSession& edit,
     const NativeStaticCharacterRevisionMetadata::Ptr& metadata,float azimuth,unsigned scale,std::string& error)
 {
-    if(phase_!=Phase::Active||!revision_owner_||active_b_||comparison_owner_||!metadata||
+    if(phase_!=Phase::Active||!revision_owner_||active_b_||comparison_owner_||companion_owner_||!metadata||
        !SameSession(edit)||!MatchesCurrentFrame(azimuth,scale)){
         error="Show the accepted artist revision A at the requested camera/raster before selecting a new B.";return false;
     }
@@ -138,7 +143,7 @@ bool EditorStaticCharacterInspection::RequestComparison(const NativeEditSession&
 }
 bool EditorStaticCharacterInspection::RequestCompareSlot(const NativeEditSession& edit,bool show_b,float azimuth,unsigned scale,std::string& error)
 {
-    if(phase_!=Phase::Active||!revision_owner_||!comparison_owner_||show_b==active_b_||
+    if(phase_!=Phase::Active||!revision_owner_||!comparison_owner_||companion_owner_||show_b==active_b_||
        !SameSession(edit)||!MatchesCurrentFrame(azimuth,scale)){
         error="Render the current retained revision at the requested camera/raster before switching.";comparison_status_=error;return false;
     }
@@ -153,9 +158,100 @@ bool EditorStaticCharacterInspection::ClearComparison(std::string& error)
     comparison_owner_.reset();comparison_metadata_.reset();comparison_source_.clear();
     comparison_status_="Comparison B released; retained revision A unchanged.";error.clear();return true;
 }
+bool EditorStaticCharacterInspection::CompanionMatchesBase(const NativeVerifiedStaticFaceCompanion& companion)const noexcept
+{
+    if(!revision_owner_)return false;
+    const auto& base=companion.Base();const auto& active=*revision_owner_;
+    return base.Metadata().MarkerSha256()==active.Metadata().MarkerSha256()&&
+        base.Metadata().Marker()==active.Metadata().Marker()&&base.Metadata().Source().sha256==active.Metadata().Source().sha256&&
+        base.Asset().SourceSha256()==active.Asset().SourceSha256()&&MatchesMetric(base.Metadata())&&
+        companion.MarkedAsset().AuthoredFaceOwnership().has_value();
+}
+const NativeStaticCharacterInspectionAsset* EditorStaticCharacterInspection::CompanionAsset(CompanionDisplay display)const noexcept
+{
+    if(display==CompanionDisplay::Base)return revision_owner_?&revision_owner_->Asset():nullptr;
+    if(!companion_owner_||(display==CompanionDisplay::MarkedKey&&!companion_owner_->FaceKey()))return nullptr;
+    return &companion_owner_->MarkedAsset();
+}
+void EditorStaticCharacterInspection::DropCompanion()noexcept
+{
+    companion_owner_.reset();companion_metadata_.reset();companion_source_.clear();companion_approved_.clear();
+    active_companion_=target_companion_=CompanionDisplay::Base;companion_switch_=false;
+}
+bool EditorStaticCharacterInspection::RequestCompanion(const NativeEditSession& edit,
+    const NativeStaticFaceCompanionMetadata::Ptr& metadata,std::string_view approved,std::string& error)
+{
+    if(phase_!=Phase::Active||!revision_owner_||active_b_||comparison_owner_||companion_owner_||
+       active_companion_!=CompanionDisplay::Base||!SameSession(edit)||!last_frame_||!metadata||
+       metadata->Base().MarkerSha256()!=revision_owner_->Metadata().MarkerSha256()||approved!=metadata->MarkerSha256()){
+        error="Show retained typed revision A without B/companion and explicitly consent to its exact companion marker first.";return false;
+    }
+    try{
+        // Complete explicit local verification before any renderer change.
+        auto owner=VerifyNativeStaticFaceCompanion(metadata,approved,error);
+        if(!owner)return false;
+        if(!CompanionMatchesBase(*owner)){error="Verified companion is not for the exact accepted revision A.";return false;}
+        const auto& deps=owner->Metadata().ScalarDependencies();
+        const auto marked=std::ranges::find_if(deps,[](const auto& d){return d.role=="marked_glb";});
+        if(marked==deps.end()){error="Verified companion marked source missing.";return false;}
+        companion_source_=marked->path;companion_approved_=approved;companion_metadata_=metadata;companion_owner_=std::move(owner);
+        companion_status_="Verified local companion retained. Unmarked A stays visible until explicit Show marked off.";
+        error.clear();return true;
+    }catch(const std::exception& e){DropCompanion();error=e.what();return false;}
+}
+bool EditorStaticCharacterInspection::RequestCompanionDisplay(const NativeEditSession& edit,CompanionDisplay display,
+    float azimuth,unsigned scale,std::string& error)
+{
+    if(phase_!=Phase::Active||!revision_owner_||active_b_||comparison_owner_||!companion_owner_||
+       !SameSession(edit)||!MatchesCurrentFrame(azimuth,scale)||display==active_companion_||
+       (display!=CompanionDisplay::Base&&display!=CompanionDisplay::MarkedOff&&display!=CompanionDisplay::MarkedKey)||
+       (display==CompanionDisplay::MarkedKey&&(active_companion_!=CompanionDisplay::MarkedOff||!companion_owner_->FaceKey()))){
+        error="Companion display requires retained A at the exact camera/raster, explicit marked off before authored key, and no B.";companion_status_=error;return false;
+    }
+    target_companion_=display;companion_switch_=true;recovering_=false;switch_frame_=last_frame_;companion_status_.clear();phase_=Phase::PendingCompareSwitch;error.clear();return true;
+}
+bool EditorStaticCharacterInspection::ClearCompanion(std::string& error)
+{
+    if(phase_!=Phase::Active||active_companion_!=CompanionDisplay::Base||!companion_owner_){error="Show retained unmarked A before clearing its companion.";companion_status_=error;return false;}
+    DropCompanion();companion_status_="Companion released; retained unmarked revision A unchanged.";error.clear();return true;
+}
+void EditorStaticCharacterInspection::PrepareCompanionSwitch(const NativeEditSession& edit,std::string& error)
+{
+    const bool recovery=phase_==Phase::PendingCompareRecovery;
+    const auto before_retire=[&](std::string_view why){
+        // New first-load companion is not an accepted display if its closure
+        // changed. Already accepted retained snapshots do not reread disk.
+        if(companion_metadata_)DropCompanion();
+        companion_status_="Companion refused before retiring current display: "+std::string(why);
+        companion_switch_=false;phase_=Phase::Active;switch_frame_.reset();
+    };
+    if(!SameSession(edit)||!switch_frame_){error="Original ordinary workspace changed; companion cannot continue.";if(recovery){companion_status_=error;phase_=Phase::CompareRecoveryBlocked;}else before_retire(error);return;}
+    bool retired=false;
+    try{
+        if(!recovery&&companion_metadata_){
+            // First Show marked off: old Base A renderer and owner stay alive
+            // while exact companion closure is rechecked on this next Draw.
+            // Drop only pending duplicate CPU snapshot before re-verification.
+            if(active_companion_!=CompanionDisplay::Base){error="Pending companion has no accepted marked frame.";before_retire(error);return;}
+            companion_owner_.reset();auto fresh=VerifyNativeStaticFaceCompanion(companion_metadata_,companion_approved_,error);
+            if(!fresh||!CompanionMatchesBase(*fresh)){if(error.empty())error="Companion base identity changed before entry.";before_retire(error);return;}
+            companion_owner_=std::move(fresh);
+        }
+        if(recovery){target_companion_=active_companion_;recovering_=true;}
+        const auto* asset=CompanionAsset(target_companion_);
+        if(!asset){error="Retained companion display asset missing.";if(recovery)ComparisonFailed(error);else before_retire(error);return;}
+        const auto key=target_companion_==CompanionDisplay::MarkedKey?companion_owner_->FaceKey():std::optional<NativeFaceKey>{};
+        // Next Draw only: previous producer and targets retired, immutable
+        // CPU owners remain alive and exact locked camera/raster retained.
+        DropStatic();retired=true;phase_=recovery?Phase::CompareRecoveryBlocked:Phase::PendingCompareRecovery;
+        if(!PrepareRenderer(*asset,error,key)){ComparisonFailed(error);return;}
+        phase_=Phase::CompareCandidate;error.clear();
+    }catch(const std::exception& e){error=e.what();if(!recovery&&!retired)before_retire(error);else ComparisonFailed(error);}
+}
 void EditorStaticCharacterInspection::PrepareComparison(const NativeEditSession& edit,std::string& error)
 {
     if(phase_!=Phase::PendingCompareSwitch&&phase_!=Phase::PendingCompareRecovery)return;
+    if(companion_switch_){PrepareCompanionSwitch(edit,error);return;}
     const bool recovery=phase_==Phase::PendingCompareRecovery;
     if(!SameSession(edit)||!switch_frame_){
         error="Original ordinary workspace changed; comparison cannot continue.";
@@ -207,7 +303,8 @@ void EditorStaticCharacterInspection::PrepareComparison(const NativeEditSession&
 }
 void EditorStaticCharacterInspection::ComparisonFailed(std::string_view error)
 {
-    comparison_status_=std::string(recovering_?"Could not restore retained revision: ":"Comparison switch refused: ")+std::string(error);
+    if(companion_switch_)companion_status_=std::string(recovering_?"Could not restore retained companion display: ":"Companion switch refused: ")+std::string(error);
+    else comparison_status_=std::string(recovering_?"Could not restore retained revision: ":"Comparison switch refused: ")+std::string(error);
     // Submit may have queued partial passes. No destruction inside that
     // Draw: next transition runs only after the outer frame has drained.
     phase_=recovering_?Phase::CompareRecoveryBlocked:Phase::PendingCompareRecovery;
@@ -224,6 +321,7 @@ void EditorStaticCharacterInspection::Clear()noexcept
 {
     DropStatic();style_.reset();asset_.reset();revision_owner_.reset();revision_metadata_.reset();
     comparison_owner_.reset();comparison_metadata_.reset();comparison_source_.clear();comparison_status_.clear();
+    DropCompanion();companion_status_.clear();
     active_b_=target_b_=recovering_=false;last_frame_.reset();switch_frame_.reset();std::string{}.swap(source_bytes_);
     edit_=nullptr;project_.clear();source_.clear();recipe_sha_.clear();scene_sha_.clear();
     selected_.reset();phase_=Phase::Idle;
@@ -260,7 +358,7 @@ std::optional<EditorStaticCharacterInspection::Frame> EditorStaticCharacterInspe
     const bool candidate=phase_==Phase::CompareCandidate;
     if(phase_!=Phase::Active&&!candidate){error="Static inspection renderer is not ready to submit.";return {};}
     const auto* candidate_owner=target_b_?comparison_owner_.get():revision_owner_.get();
-    const auto* target=candidate?(candidate_owner?&candidate_owner->Asset():nullptr):Asset();
+    const auto* target=candidate?(companion_switch_?CompanionAsset(target_companion_):(candidate_owner?&candidate_owner->Asset():nullptr)):Asset();
     if(!target){error="Retained static asset unavailable.";if(candidate)ComparisonFailed(error);return {}; }
     if(candidate&&(!switch_frame_||switch_frame_->width!=width||switch_frame_->height!=height||
         switch_frame_->azimuth!=degrees||switch_frame_->scale!=scale)){
@@ -274,9 +372,21 @@ std::optional<EditorStaticCharacterInspection::Frame> EditorStaticCharacterInspe
     }
     last_frame_=ComparisonFrame{width,height,degrees,scale};
     if(candidate){
-        active_b_=target_b_;phase_=Phase::Active;switch_frame_.reset();
-        if(recovering_)comparison_status_="Prior retained revision restored. "+comparison_status_;
-        else comparison_status_=active_b_?"Showing retained revision B.":"Showing retained revision A.";
+        phase_=Phase::Active;switch_frame_.reset();
+        if(companion_switch_){
+            active_companion_=target_companion_;
+            if(recovering_)companion_status_="Prior retained companion display restored. "+companion_status_;
+            else if(active_companion_==CompanionDisplay::Base)companion_status_="Showing retained unmarked revision A.";
+            else{
+                companion_metadata_.reset();companion_approved_.clear(); // first marked frame accepted, snapshot no longer live disk
+                companion_status_=active_companion_==CompanionDisplay::MarkedKey?"Showing marked revision with explicitly applied artist FaceLight.":"Showing retained marked revision, FaceLight off.";
+            }
+            companion_switch_=false;
+        }else{
+            active_b_=target_b_;
+            if(recovering_)comparison_status_="Prior retained revision restored. "+comparison_status_;
+            else comparison_status_=active_b_?"Showing retained revision B.":"Showing retained revision A.";
+        }
         recovering_=false;
     }
     return frame;

@@ -2,6 +2,7 @@
 
 #include "native_static_character_inspection_source.h"
 #include "native_static_character_revision_manifest.h"
+#include "native_static_face_companion_verify.h"
 #include "native_edit_session.h"
 #include "scene_renderer.h"
 
@@ -15,6 +16,7 @@ class EditorStaticCharacterInspection final
 public:
     enum class Phase { Idle, PendingEnter, Active, PendingRestore, RestoreBlocked,
         PendingCompareSwitch, CompareCandidate, PendingCompareRecovery, CompareRecoveryBlocked };
+    enum class CompanionDisplay { Base, MarkedOff, MarkedKey };
     struct ComparisonFrame {
         std::uint16_t width{},height{};
         float azimuth{};
@@ -30,17 +32,22 @@ public:
 
     Phase State()const noexcept{return phase_;}
     bool Busy()const noexcept{return phase_!=Phase::Idle;}
-    const NativeStaticCharacterInspectionAsset* Asset()const noexcept{return Revision()?&Revision()->Asset():asset_.get();}
+    const NativeStaticCharacterInspectionAsset* Asset()const noexcept{return active_companion_!=CompanionDisplay::Base&&companion_owner_?&companion_owner_->MarkedAsset():(Revision()?&Revision()->Asset():asset_.get());}
     const NativeVerifiedStaticCharacterRevision* Revision()const noexcept{return active_b_?comparison_owner_.get():revision_owner_.get();}
     const NativeVerifiedStaticCharacterRevision* RevisionA()const noexcept{return revision_owner_.get();}
     const NativeVerifiedStaticCharacterRevision* RevisionB()const noexcept{return comparison_owner_.get();}
     bool ShowingB()const noexcept{return active_b_;}
+    const NativeStaticCharacterRevisionMetadata::Ptr& RevisionAMetadata()const noexcept{return revision_metadata_;}
+    const NativeVerifiedStaticFaceCompanion* Companion()const noexcept{return companion_owner_.get();}
+    CompanionDisplay ShowingCompanion()const noexcept{return active_companion_;}
+    bool CompanionTransition()const noexcept{return companion_switch_;}
+    const std::string& CompanionStatus()const noexcept{return companion_status_;}
     const std::string& ComparisonStatus()const noexcept{return comparison_status_;}
     const std::optional<ComparisonFrame>& LockedComparisonFrame()const noexcept{return switch_frame_;}
     const fate::static_character_inspection::MetricFrame* Framing()const noexcept{
         return Revision()?&Revision()->Framing():(asset_?&framing_:nullptr);
     }
-    const std::filesystem::path& SourcePath()const noexcept{return active_b_?comparison_source_:source_;}
+    const std::filesystem::path& SourcePath()const noexcept{return active_companion_!=CompanionDisplay::Base?companion_source_:(active_b_?comparison_source_:source_);}
 
     // Only the owning workspace may call: busy includes any other modal,
     // export, audition, Play, drag, character Creator or moving preview.
@@ -60,6 +67,12 @@ public:
         float azimuth,unsigned raster_scale,std::string& error);
     bool RequestCompareSlot(const NativeEditSession&,bool show_b,float azimuth,unsigned raster_scale,std::string& error);
     bool ClearComparison(std::string& error);
+    // Explicit metadata consent and complete native verification retains the
+    // companion CPU snapshot without changing the current Base A renderer.
+    bool RequestCompanion(const NativeEditSession&,const NativeStaticFaceCompanionMetadata::Ptr&,
+        std::string_view approved_marker_sha256,std::string& error);
+    bool RequestCompanionDisplay(const NativeEditSession&,CompanionDisplay,float azimuth,unsigned raster_scale,std::string& error);
+    bool ClearCompanion(std::string& error);
     // NEXT Draw only, after the previous outer bgfx frame. Full B closure
     // rechecked before retiring A on its initial switch. Recovery never
     // recreates a lost source from disk: it uses retained exact prior owner.
@@ -79,7 +92,11 @@ private:
     static bool OrdinaryRenderer(const SceneRenderer&)noexcept;
     static bool Eligible(const NativeEditSession&,bool workspace_busy,std::string&);
     bool SameSession(const NativeEditSession&)const;
-    bool PrepareRenderer(const NativeStaticCharacterInspectionAsset&,std::string& error);
+    bool PrepareRenderer(const NativeStaticCharacterInspectionAsset&,std::string& error,const std::optional<NativeFaceKey>& key=std::nullopt);
+    bool CompanionMatchesBase(const NativeVerifiedStaticFaceCompanion&)const noexcept;
+    const NativeStaticCharacterInspectionAsset* CompanionAsset(CompanionDisplay)const noexcept;
+    void PrepareCompanionSwitch(const NativeEditSession&,std::string& error);
+    void DropCompanion()noexcept;
     bool MatchesMetric(const NativeStaticCharacterRevisionMetadata&)const noexcept;
     bool MatchesCurrentFrame(float azimuth,unsigned scale)const noexcept;
     void ComparisonFailed(std::string_view error);
@@ -102,6 +119,12 @@ private:
     NativeStaticCharacterRevisionMetadata::Ptr comparison_metadata_;
     NativeVerifiedStaticCharacterRevision::Ptr comparison_owner_;
     std::filesystem::path comparison_source_;
+    NativeStaticFaceCompanionMetadata::Ptr companion_metadata_; // retained until first actual marked-frame adoption
+    NativeVerifiedStaticFaceCompanion::Ptr companion_owner_;
+    std::filesystem::path companion_source_;
+    std::string companion_approved_,companion_status_;
+    CompanionDisplay active_companion_{CompanionDisplay::Base},target_companion_{CompanionDisplay::Base};
+    bool companion_switch_{};
     bool active_b_{},target_b_{},recovering_{};
     std::optional<ComparisonFrame> last_frame_,switch_frame_;
     std::string comparison_status_;

@@ -38,7 +38,7 @@ def main(repo,exe,mode=None):
         print(result.stdout,end="")
 
 
-def run_manifest(repo,exe,actual_marker=None,actual_sha=None,paired=False,actual_b_marker=None,actual_b_sha=None):
+def run_manifest(repo,exe,actual_marker=None,actual_sha=None,paired=False,actual_b_marker=None,actual_b_sha=None,companion_marker=None,companion_sha=None,companion_light=False):
     """Explicit real SDL operator; only mutate a freshly generated source token."""
     import json
     import os
@@ -188,6 +188,90 @@ def run_manifest(repo,exe,actual_marker=None,actual_sha=None,paired=False,actual
                 except subprocess.TimeoutExpired:pass
             assert proc.poll() is not None,"Retain unresolved paired fixture; no forced cleanup"
         ordinary_exact()
+    elif companion_marker is not None:
+        # Actual genuine independent saved/cold abstract fixture. All input
+        # files from the configured markers remain read-only. Only our own
+        # disposable exact marked GLB copy is mutated for first-switch stale.
+        def companion_stamp(path,cap):
+            # Dedicated immutable external-input receipt. Compare the same
+            # canonical regular single-link identity both around the read
+            # and across the actual child; keep SHA at index zero.
+            assert path.is_absolute() and path.resolve()==path
+            def fields(st):
+                assert stat.S_ISREG(st.st_mode) and st.st_nlink==1 and 0<st.st_size<=cap
+                return (st.st_mode,st.st_size,st.st_dev,st.st_ino,st.st_nlink,st.st_mtime_ns)
+            before=fields(path.lstat())
+            fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
+            try:
+                assert fields(os.fstat(fd))==before
+                digest=hashlib.sha256();total=0
+                while block:=os.read(fd,65536):
+                    total+=len(block);assert total<=before[1];digest.update(block)
+                assert total==before[1] and fields(os.fstat(fd))==before
+            finally:os.close(fd)
+            assert fields(path.lstat())==before
+            return (digest.hexdigest(),*before)
+        mode="companion-real-light" if companion_light else "companion-real"
+        args,j=command(actual_marker,actual_sha,mode)
+        assert companion_marker.is_absolute() and companion_marker.resolve()==companion_marker and companion_marker.name=="artist-face-companion.json" and companion_stamp(companion_marker,65536)[0]==companion_sha
+        c=json.loads(companion_marker.read_bytes());assert c["schema"]=="fate.static-inspection.artist-face-companion.v1" and c["base"]["marker_sha256"]==actual_sha and c["base"]["glb_sha256"]==j["files"]["inspection.glb"]["sha256"] and bool(c["face_light_profile"])==companion_light
+        caps={"selection.json":8*1024*1024,"measured.json":256*1024*1024,"inspection.glb":128*1024*1024,"receipt.json":65536}
+        inputs=[(actual_marker,65536,actual_sha),(Path(j["source"]["path"]),256*1024*1024,j["source"]["sha256"]),(Path(j["request"]["path"]),8*1024*1024,j["request"]["sha256"]),*((actual_marker.parent/n,cap,j["files"][n]["sha256"]) for n,cap in caps.items()),(companion_marker,65536,companion_sha)]
+        from static_inspection_face_companion_writer import SPECS
+        assert set(c["scalar_dependencies"])==set(SPECS)
+        inputs.extend((Path(c["scalar_dependencies"][k]["path"]),cap,c["scalar_dependencies"][k]["sha256"]) for k,(_,cap) in SPECS.items())
+        if companion_light:
+            light=c["face_light_profile"];inputs.append((Path(light["path"]),16384,light["sha256"]))
+            profile=json.loads(Path(light["path"]).read_bytes());assert profile["key_space"]=="actor" and profile["direction"]==[0,0,1] and profile["tint_linear"]==[.70,1,.80]
+        stamps={str(p):companion_stamp(p,cap) for p,cap,pin in inputs};assert all(stamps[str(p)][0]==pin for p,_,pin in inputs)
+        stale=base/"disposable-companion";stale.mkdir(mode=0o700);data=base/"disposable-marked-data";data.mkdir(mode=0o700)
+        marked=c["scalar_dependencies"]["marked_glb"];copy_path=data/"copied-marked.glb";shutil.copyfile(marked["path"],copy_path);copy_path.chmod(0o600);assert companion_stamp(copy_path,128*1024*1024)[0]==marked["sha256"]
+        stale_doc=json.loads(json.dumps(c));stale_doc["scalar_dependencies"]["marked_glb"]["path"]=str(copy_path)
+        stale_marker=stale/"artist-face-companion.json";stale_marker.write_bytes(json.dumps(stale_doc,sort_keys=True,separators=(',',':'),allow_nan=False).encode());stale_marker.chmod(0o600);stale_sha=sha(stale_marker.read_bytes())
+        copy_before=companion_stamp(copy_path,128*1024*1024)
+        marker_before=companion_stamp(stale_marker,65536)
+        args.extend((str(companion_marker),companion_sha,str(stale_marker),stale_sha,marked["sha256"]))
+        proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+        try:
+            signal=b"";deadline=time.monotonic()+120
+            with selectors.DefaultSelector() as sel:
+                sel.register(proc.stdout,selectors.EVENT_READ)
+                while b"\n" not in signal:
+                    remaining=deadline-time.monotonic();assert remaining>0 and sel.select(remaining),"Actual pending companion switch timeout"
+                    block=os.read(proc.stdout.fileno(),4096);assert block,"Native exited before companion pending signal";signal+=block;assert len(signal)<=4096
+            assert signal==b"ARTIST_COMPANION_PENDING_SWITCH\n",signal
+            assert {str(p):companion_stamp(p,cap) for p,cap,_ in inputs}==stamps and copy_path.resolve()==copy_path and copy_path.is_relative_to(base)
+            old=copy_path.read_bytes();before=copy_path.lstat();assert sha(old)==marked["sha256"] and before.st_nlink==1
+            fd=os.open(copy_path,os.O_RDWR|os.O_NOFOLLOW)
+            try:
+                inode=os.fstat(fd);assert (inode.st_dev,inode.st_ino,inode.st_nlink)==(before.st_dev,before.st_ino,1) and os.pread(fd,len(old),0)==old
+                change=bytes([old[0]^1])+old[1:];assert os.pwrite(fd,change,0)==len(change);os.fsync(fd);assert os.pread(fd,len(change),0)==change
+            finally:os.close(fd)
+            stdout,stderr=proc.communicate(b"companion-source-changed\n",timeout=150);assert proc.returncode==0,(stdout,stderr)
+            assert ("ACTUAL_STATIC_ARTIST_REVISION_UI "+mode).encode() in stdout and {str(p):companion_stamp(p,cap) for p,cap,_ in inputs}==stamps
+            copy_after=companion_stamp(copy_path,128*1024*1024)
+            assert copy_after[0]==sha(change) and copy_after[0]!=copy_before[0] and copy_after[1:6]==copy_before[1:6]
+            assert companion_stamp(stale_marker,65536)==marker_before
+            ordinary_exact()
+            # Keep only our owned disposable evidence, logs and immutable
+            # file stamps; never copy external genuine source dependencies.
+            for name, payload in (("child.stdout.log",signal+stdout),("child.stderr.log",stderr),
+                    ("companion-evidence.json",json.dumps({"mode":mode,"external_before":stamps,
+                        "external_after":{str(p):companion_stamp(p,cap) for p,cap,_ in inputs},
+                        "copy_before":copy_before,"copy_after":copy_after,"marker":marker_before,
+                        "exit_code":proc.returncode},sort_keys=True,allow_nan=False).encode())):
+                with (base/name).open("xb") as stream:stream.write(payload)
+            print(stdout.decode(),end="");print(stderr.decode(),end="")
+        except BaseException:
+            if proc.poll() is not None:
+                print(proc.stdout.read().decode(errors="replace"),file=sys.stderr);print(proc.stderr.read().decode(errors="replace"),file=sys.stderr)
+            raise
+        finally:
+            if proc.poll() is None:
+                if proc.stdin and not proc.stdin.closed:proc.stdin.close()
+                try:proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:pass
+            assert proc.poll() is not None,"Retain unresolved companion fixture; no recursive cleanup while live"
     elif actual_marker is not None:
         # This optional actual prior Blender output is read-only, never
         # cloned, edited, repinned, regenerated or removed by this test.
@@ -270,7 +354,10 @@ def run_manifest(repo,exe,actual_marker=None,actual_sha=None,paired=False,actual
                         except subprocess.TimeoutExpired:pass
                     assert proc.poll() is not None,"Retain unresolved live fixture; no forced kill"
             ordinary_exact()
-    shutil.rmtree(base) # only after all actual child reaps and accepted gates
+    if companion_marker is not None:
+        print("ACTUAL_COMPANION_OWNED_EVIDENCE_RETAINED",base)
+    else:
+        shutil.rmtree(base) # only after all actual child reaps and accepted gates
 
 if __name__=="__main__":
     assert len(sys.argv) in (3,4,6,8)
@@ -282,6 +369,9 @@ if __name__=="__main__":
     elif mode=="compare":
         assert len(sys.argv)==4
         run_manifest(repo,exe,paired=True)
+    elif mode in ("companion-real","companion-real-light"):
+        assert len(sys.argv)==8
+        run_manifest(repo,exe,Path(sys.argv[4]),sys.argv[5],companion_marker=Path(sys.argv[6]),companion_sha=sys.argv[7],companion_light=mode.endswith("-light"))
     elif mode=="compare-real":
         assert len(sys.argv)==8
         run_manifest(repo,exe,Path(sys.argv[4]),sys.argv[5],actual_b_marker=Path(sys.argv[6]),actual_b_sha=sys.argv[7])

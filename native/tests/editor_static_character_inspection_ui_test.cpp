@@ -67,7 +67,7 @@ Pixels Read(bgfx::TextureHandle source,unsigned w,unsigned h)
 }
 bool Test(const char* ordinary,const char* source,const char* sha,std::string_view mode,std::span<char*> expected,std::span<char*> comparison)
 {
-    const bool manifest=mode.starts_with("manifest")||mode=="compare"||mode=="compare-real";
+    const bool manifest=mode.starts_with("manifest")||mode=="compare"||mode=="compare-real"||mode.starts_with("companion-real");
     const bool enabled=mode!="off";
     std::string error;auto edit=NativeEditSession::Open(ordinary,error);Need(bool(edit),error);
     Need(edit->HasSource()&&!edit->IsDirty()&&!edit->Project().character&&edit->Project().additional_actors.empty(),
@@ -262,7 +262,7 @@ bool Test(const char* ordinary,const char* source,const char* sha,std::string_vi
                 Need(frame.raster_scale==1&&frame.width&&frame.height&&scene_images==1&&
                      scene_id==EditorImguiRenderer::TextureId(frame.color,true),"Actual sole native manifest texture displayed.");
                 const auto snapshot=Read(frame.color,frame.width,frame.height);
-                if(mode=="manifest-real"){
+                if(mode=="manifest-real"||mode.starts_with("companion-real")){
                     unsigned foreground=0;
                     for(std::size_t i=0;i<snapshot.size();i+=4)
                         foreground+=!std::equal(snapshot.begin()+i,snapshot.begin()+i+4,snapshot.begin());
@@ -399,6 +399,67 @@ bool Test(const char* ordinary,const char* source,const char* sha,std::string_vi
                 }
                 Need(key(SDL_SCANCODE_Y,SDLK_Y,SDL_KMOD_CTRL)&&key(SDL_SCANCODE_S,SDLK_S,SDL_KMOD_CTRL)&&
                      key(SDL_SCANCODE_F8,SDLK_F8,SDL_KMOD_NONE)&&unchanged(),"Manifest inspection blocks ordinary redo/save/reload.");
+                if(mode.starts_with("companion-real")){
+                    using Phase=EditorStaticCharacterInspection::Phase;using Display=EditorStaticCharacterInspection::CompanionDisplay;
+                    const bool with_light=mode=="companion-real-light";
+                    Need(comparison.size()==5,"Exact actual companion marker, stale disposable marker, and expected marked GLB pin.");
+                    const auto* inspection=workspace.StaticCharacterInspection();
+                    const auto* accepted_a=inspection->RevisionA();
+                    const auto cmodal=[](){return ImGui::FindWindowByName("Review Face Companion");};
+                    const auto open_companion=[&](const char* p,const char* pin){return hit(top(),"Review face companion...")&&draw()&&cmodal()&&cmodal()->Active&&
+                        enter_field(cmodal(),"Absolute artist-face-companion.json",p)&&enter_field(cmodal(),"Expected companion SHA-256",pin)&&
+                        hit(cmodal(),"Read companion metadata only")&&draw(true);};
+                    const auto confirm_companion=[&](){return hit(cmodal(),"Confirm displayed companion dependencies and exact marker");};
+                    const auto verify_companion=[&](bool disabled=false){return hit(cmodal(),"Verify and retain companion (keep showing A)",false,disabled);};
+                    const auto finish=[&](Display target){return draw()&&draw()&&draw(true)&&inspection->State()==Phase::Active&&inspection->ShowingCompanion()==target&&workspace.StaticInspectionPresented().has_value();};
+                    struct FramePixels{Pixels logical,raw;unsigned w,h;};
+                    const auto pixels=[&](){Need(draw()&&workspace.StaticInspectionPresented(),"Actual sole companion native texture.");const auto f=*workspace.StaticInspectionPresented();Need(f.raster_scale==2&&f.raster_width==2*f.width&&f.raster_height==2*f.height,"Actual exact 2x companion raster.");
+                        const std::array sources{ReadSource{f.color,f.width,f.height},ReadSource{f.raster_color,f.raster_width,f.raster_height}};auto pair=ReadTogether(sources);
+                        unsigned mixed=0,not_point=0,maximum=0;for(unsigned y=0;y<f.height;++y)for(unsigned x=0;x<f.width;++x){const auto a=(std::size_t(2*y)*f.raster_width+2*x)*4,b=(std::size_t(y)*f.width+x)*4;bool varied=false,different=false;
+                            for(unsigned c=0;c<4;++c){const unsigned p=pair[1][a+c],q=pair[1][a+c+4],r=pair[1][a+c+std::size_t(f.raster_width)*4],t=pair[1][a+c+std::size_t(f.raster_width)*4+4];maximum=std::max(maximum,unsigned(std::abs(int((p+q+r+t+2)/4)-int(pair[0][b+c]))));if(c<3){varied|=p!=q||p!=r||p!=t;different|=p!=pair[0][b+c];}else Need(p==255&&q==255&&r==255&&t==255&&pair[0][b+c]==255,"Actual companion opaque alpha.");}mixed+=varied;not_point+=different;}
+                        Need(maximum<=1&&mixed>=16&&not_point>=16,"Actual companion independent 2x four-tap resolve.");return FramePixels{std::move(pair[0]),std::move(pair[1]),f.width,f.height};};
+                    const auto exact=[](const FramePixels& a,const FramePixels& b){return a.w==b.w&&a.h==b.h&&a.raw==b.raw&&a.logical==b.logical;};
+                    Need(hit(top(),"2x native resolved raster")&&draw(),"Actual companion 2x camera setup.");const auto base_pixels=pixels();
+                    // Metadata only, wrong pin, no confirmation, and explicit
+                    // confirmation reset on editing the pinned marker digest.
+                    Need(open_companion(comparison[0],std::string(64,'0').c_str())&&logged.find("digest mismatch")!=std::string::npos&&!inspection->Companion(),"Actual wrong companion marker pin refusal while base remains.");
+                    Need(enter_field(cmodal(),"Expected companion SHA-256",comparison[1])&&hit(cmodal(),"Read companion metadata only")&&draw(true)&&logged.find("Exact selected base marker SHA-256")!=std::string::npos&&!inspection->Companion(),"Actual metadata-only companion read; no owner adopted.");
+                    Need(verify_companion(true)&&!inspection->Companion(),"Actual explicit dependency consent absent.");
+                    Need(confirm_companion()&&enter_field(cmodal(),"Expected companion SHA-256",std::string(64,'0').c_str())&&verify_companion(true)&&!inspection->Companion(),"Actual edited companion pin invalidates prior consent.");
+                    Need(hit(cmodal(),"Cancel face companion")&&draw()&&exact(base_pixels,pixels()),"Actual metadata cancel retains exact base texture.");
+                    // Stale test uses only a separately generated disposable
+                    // descriptor+copied marked GLB; Python owns the mutation.
+                    Need(open_companion(comparison[2],comparison[3])&&confirm_companion()&&verify_companion()&&draw()&&inspection->Companion()&&inspection->ShowingCompanion()==Display::Base&&exact(base_pixels,pixels()),"Actual verified companion retained without implicit display/lighting.");
+                    Need(hit(top(),"Review comparison B...",false,true)&&inspection->Companion(),"Actual retained companion excludes B comparison.");
+                    Need(hit(top(),"Show marked off")&&inspection->State()==Phase::PendingCompareSwitch,"Actual explicit first marked switch pending next Draw recheck.");
+                    std::cout<<"ARTIST_COMPANION_PENDING_SWITCH\n"<<std::flush;std::string ack;Need(bool(std::getline(std::cin,ack))&&ack=="companion-source-changed","Actual disposable companion stale signal.");
+                    Need(draw()&&draw()&&draw(true)&&inspection->State()==Phase::Active&&!inspection->Companion()&&inspection->ShowingCompanion()==Display::Base&&inspection->RevisionA()==accepted_a&&inspection->CompanionStatus().find("refused before retiring")!=std::string::npos&&exact(base_pixels,pixels()),"Actual stale companion first-use closure refused before retire; exact original base texture/owner retained.");
+                    Need(open_companion(comparison[0],comparison[1])&&confirm_companion()&&verify_companion()&&draw()&&inspection->Companion()&&inspection->Companion()->Metadata().MarkerSha256()==comparison[1]&&inspection->Companion()->MarkedAsset().SourceSha256()==comparison[4]&&inspection->ShowingCompanion()==Display::Base&&exact(base_pixels,pixels()),"Actual exact genuine companion retained base still unmarked.");
+                    Need(bool(inspection->Companion()->FaceKey())==with_light,"Exact separately selected optional FaceLight authority.");
+                    Need(hit(top(),"Apply authored FaceLight",false,true)&&inspection->ShowingCompanion()==Display::Base,"Actual key requires accepted marked-off frame first.");
+                    Need(hit(top(),"Show marked off")&&finish(Display::MarkedOff)&&inspection->Asset()==&inspection->Companion()->MarkedAsset()&&exact(base_pixels,pixels()),"Actual exclusive marked-off source matches base raw/logical pixels exactly.");
+                    Need(hit(top(),"Clear face companion",false,true)&&inspection->Companion(),"Actual marked display cannot clear its borrowed owner.");
+                    if(with_light){
+                        const auto& key=*inspection->Companion()->FaceKey();Need(key.space==ActorKeySpace::Actor&&key.direction==std::array<float,3>{0,0,1}&&key.tint_linear==std::optional{std::array<float,3>{.70F,1.F,.80F}},"Exact independent technical fixture frontal key/tint.");
+                        Need(hit(top(),"Apply authored FaceLight")&&finish(Display::MarkedKey),"Actual explicit authored key native candidate accepted.");const auto light=pixels();
+                        Need(light.w==base_pixels.w&&light.h==base_pixels.h,"Exact matched camera/raster dimension.");
+                        const auto linear=[](std::array<unsigned,3> rgb){std::array<double,3> v{};for(unsigned i=0;i<3;++i){const double x=rgb[i]/255.;v[i]=x<=.04045?x/12.92:std::pow((x+.055)/1.055,2.4);}return v;};
+                        const auto sw=linear({110,120,130}),left=linear({72,83,94}),right=linear({105,116,127});
+                        const auto bytes=[](std::array<double,3> x){return std::array<unsigned,3>{unsigned(std::lround(x[0]*255)),unsigned(std::lround(x[1]*255)),unsigned(std::lround(x[2]*255))};};
+                        const auto old_skin=bytes(sw),lit_skin=bytes({sw[0]*.70,sw[1],sw[2]*.80}),eye_l=bytes(left),eye_r=bytes(right);
+                        const auto match=[](const Pixels& p,std::size_t i,std::array<unsigned,3> v){for(unsigned c=0;c<3;++c)if(std::abs(int(p[i+c])-int(v[c]))>1)return false;return true;};
+                        const unsigned rw=light.w*2,rh=light.h*2;
+                        const auto core=[&](const Pixels& p,unsigned x,unsigned y,std::array<unsigned,3> v){const auto i=(std::size_t(y)*rw+x)*4;if(!match(p,i,v))return false;for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){const auto q=(std::size_t(int(y)+dy)*rw+int(x)+dx)*4;if(!std::equal(p.begin()+i,p.begin()+i+4,p.begin()+q))return false;}return true;};
+                        unsigned skin=0,l=0,r=0,changed=0;for(unsigned y=1;y+1<rh;++y)for(unsigned x=1;x+1<rw;++x){const auto i=(std::size_t(y)*rw+x)*4;const bool diff=!std::equal(base_pixels.raw.begin()+i,base_pixels.raw.begin()+i+4,light.raw.begin()+i);changed+=diff;skin+=diff&&core(base_pixels.raw,x,y,old_skin)&&core(light.raw,x,y,lit_skin);const bool is_l=core(base_pixels.raw,x,y,eye_l),is_r=core(base_pixels.raw,x,y,eye_r);if(is_l||is_r)Need(!diff,"Actual independent eye pigment core unchanged.");l+=is_l;r+=is_r;}
+                        std::cerr<<"Companion actual authored key known Skin="<<skin<<" eye cores="<<l<<'/'<<r<<" raw changed="<<changed<<'\n';Need(skin>=16&&l>=16&&r>=16&&changed>=16,"Actual independently predicted Skin light and both visible eye cores.");
+                        Need(hit(top(),"Rear")&&draw(),"Actual companion rear camera.");const auto rear_key=pixels();
+                        Need(hit(top(),"Show marked off")&&finish(Display::MarkedOff)&&exact(rear_key,pixels()),"Actual key leaves rear excluded source exact.");
+                        Need(hit(top(),"Front")&&draw()&&exact(base_pixels,pixels()),"Actual marked-off front camera exact original.");
+                        Need(hit(top(),"Apply authored FaceLight")&&finish(Display::MarkedKey)&&exact(light,pixels()),"Actual retained independent artist key repeat exact.");
+                    }else Need(hit(top(),"Apply authored FaceLight",false,true)&&inspection->ShowingCompanion()==Display::MarkedOff,"Actual absent profile has no key admission.");
+                    Need(hit(top(),"Show unmarked A")&&finish(Display::Base)&&inspection->RevisionA()==accepted_a&&exact(base_pixels,pixels()),"Actual prior unmarked A retained and restored exact.");
+                    Need(hit(top(),"Clear face companion")&&draw()&&!inspection->Companion()&&exact(base_pixels,pixels()),"Actual explicit companion release leaves accepted base exact.");
+                }
                 Need(hit(top(),"Return to ordinary Project")&&draw()&&draw()&&draw()&&inactive()&&unchanged(),
                      "Actual revision return, ordinary scene restored.");
             }
@@ -527,10 +588,10 @@ bool Test(const char* ordinary,const char* source,const char* sha,std::string_vi
 }
 int main(int argc,char** argv)
 {
-    if(argc!=5&&argc!=11&&argc!=14&&argc!=18)return 1;
+    if(argc!=5&&argc!=11&&argc!=14&&argc!=16&&argc!=18)return 1;
     const std::string_view mode=argv[4];
-    const bool paired=mode=="compare"||mode=="compare-real";
-    const int comparison_count=mode=="compare-real"?3:7;
+    const bool paired=mode=="compare"||mode=="compare-real"||mode=="companion-real"||mode=="companion-real-light";
+    const int comparison_count=mode.starts_with("companion-real")?5:(mode=="compare-real"?3:7);
     const bool manifest=mode=="manifest"||mode=="manifest-stale"||mode=="manifest-late-stale"||mode=="manifest-real"||paired;
     if((paired&&argc!=11+comparison_count)||(manifest&&!paired&&argc!=11)||(!manifest&&(argc!=5||(mode!="on"&&mode!="off"))))return 1;
     bgfx::Init init;init.type=bgfx::RendererType::Vulkan;init.swapChain.width=init.swapChain.height=0;

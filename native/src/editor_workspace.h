@@ -18,6 +18,7 @@
 class EditorGenericCreatorInspection;
 class EditorStaticCharacterInspection;
 class NativeStaticCharacterRevisionMetadata;
+class NativeStaticFaceCompanionMetadata;
 class EditorLocalDraftPreview;
 class EditorLocalDraftWindow;
 
@@ -409,6 +410,11 @@ private:
     std::array<char,4097> static_inspection_marker_{};
     std::array<char,65> static_inspection_marker_sha_{};
     std::shared_ptr<const NativeStaticCharacterRevisionMetadata> static_inspection_metadata_;
+    std::array<char,4097> static_companion_marker_{};
+    std::array<char,65> static_companion_sha_{};
+    std::shared_ptr<const NativeStaticFaceCompanionMetadata> static_companion_metadata_;
+    bool static_companion_confirmed_{};
+    std::string static_companion_error_;
     std::array<char,4097> static_inspection_path_{};
     std::array<char,65> static_inspection_sha_{};
     std::array<std::array<char,257>,3> static_inspection_roles_{};
@@ -420,6 +426,7 @@ private:
     std::string StaticInspectionBlockReason()const;
     bool DrawStaticRevisionFields(std::string_view blocked);
     bool DrawStaticComparisonModal();
+    bool DrawStaticCompanionModal();
     bool DrawStaticInspectionOpen(bool show_button,bool requested);
     void DrawStaticInspectionMode();
     std::shared_ptr<EditorGenericCreatorInspection> generic_creator_;

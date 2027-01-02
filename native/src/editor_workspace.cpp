@@ -6598,6 +6598,53 @@ bool EditorWorkspace::DrawStaticInspectionOpen(bool show_button,bool requested)
     if(!static_inspection_error_.empty())ImGui::TextWrapped("Static inspection refused: %s",static_inspection_error_.c_str());
     ImGui::EndPopup();return true; // no ordinary actions behind the modal
 }
+bool EditorWorkspace::DrawStaticCompanionModal()
+{
+    if(!ImGui::BeginPopupModal("Review Face Companion",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+        static_companion_metadata_.reset();static_companion_confirmed_=false;return false;
+    }
+    auto& inspection=*static_inspection_;
+    const auto reset=[&](){static_companion_metadata_.reset();static_companion_confirmed_=false;static_companion_error_.clear();};
+    ImGui::TextUnformatted("Select a separate unsigned companion for the retained typed revision A.");
+    ImGui::TextUnformatted("Metadata reads only the selected marker. Explicit verification reads the displayed dependencies.");
+    ImGui::SetNextItemWidth(620.F);bool changed=ImGui::InputText("Absolute artist-face-companion.json",static_companion_marker_.data(),static_companion_marker_.size());
+    ImGui::SetNextItemWidth(620.F);changed|=ImGui::InputText("Expected companion SHA-256",static_companion_sha_.data(),static_companion_sha_.size());
+    if(changed)reset();
+    const bool eligible=inspection.State()==EditorStaticCharacterInspection::Phase::Active&&inspection.RevisionA()&&!inspection.ShowingB()&&!inspection.RevisionB()&&!inspection.Companion();
+    ImGui::BeginDisabled(!eligible||!static_companion_marker_[0]||!static_companion_sha_[0]);
+    if(ImGui::Button("Read companion metadata only")){
+        reset();try{static_companion_metadata_=ReadNativeStaticFaceCompanionMetadata(inspection.RevisionAMetadata(),
+            std::filesystem::u8path(static_companion_marker_.data()),static_companion_sha_.data(),static_companion_error_);}catch(const std::exception& e){static_companion_error_=e.what();}
+    }
+    ImGui::EndDisabled();
+    if(static_companion_metadata_){
+        const auto& m=*static_companion_metadata_;
+        ImGui::TextWrapped("Exact selected base marker SHA-256: %s",m.Base().MarkerSha256().c_str());
+        ImGui::TextWrapped("Actual marked indexed geometry mask SHA-256: %s",m.GeometryMaskSha256().c_str());
+        ImGui::TextWrapped("Skin material: %s",m.SkinMaterial().c_str());
+        if(ImGui::BeginChild("Face companion explicit dependencies",{650.F,260.F},ImGuiChildFlags_Borders)){
+            const auto show=[](const NativeStaticFaceCompanionMetadata::Dependency& d){ImGui::TextWrapped("%s (%llu bytes)",d.role.c_str(),static_cast<unsigned long long>(d.bytes));ImGui::TextWrapped("%s",d.path.string().c_str());ImGui::TextWrapped("SHA-256: %s",d.sha256.c_str());};
+            ImGui::TextUnformatted("Previously selected exact base closure, reverified for this companion:");
+            ImGui::TextWrapped("Base marker: %s",m.Base().Marker().string().c_str());
+            ImGui::TextWrapped("Base saved source: %s | SHA-256: %s",m.Base().Source().path.string().c_str(),m.Base().Source().sha256.c_str());
+            ImGui::TextWrapped("Base request: %s | SHA-256: %s",m.Base().Request().path.string().c_str(),m.Base().Request().sha256.c_str());
+            for(const auto& member:m.Base().Files())ImGui::TextWrapped("%s | SHA-256: %s",(m.Base().Marker().parent_path()/member.name).string().c_str(),member.sha256.c_str());
+            for(const auto& dep:m.ScalarDependencies())show(dep);
+            if(m.FaceLightProfile())show(*m.FaceLightProfile());else ImGui::TextUnformatted("No authored FaceLight profile selected.");
+        }ImGui::EndChild();
+        ImGui::Checkbox("Confirm displayed companion dependencies and exact marker",&static_companion_confirmed_);
+    }
+    ImGui::BeginDisabled(!eligible||!static_companion_metadata_||!static_companion_confirmed_);
+    if(ImGui::Button("Verify and retain companion (keep showing A)")){
+        if(inspection.RequestCompanion(edit_,static_companion_metadata_,static_companion_sha_.data(),static_companion_error_)){
+            reset();ImGui::CloseCurrentPopup();
+        }
+    }
+    ImGui::EndDisabled();ImGui::SameLine();
+    if(ImGui::Button("Cancel face companion")){reset();ImGui::CloseCurrentPopup();}
+    if(!static_companion_error_.empty())ImGui::TextWrapped("Companion refused: %s",static_companion_error_.c_str());
+    ImGui::EndPopup();return true;
+}
 void EditorWorkspace::DrawStaticInspectionMode()
 {
     using Phase=EditorStaticCharacterInspection::Phase;
@@ -6648,7 +6695,7 @@ void EditorWorkspace::DrawStaticInspectionMode()
         };
         const auto prior_error=static_inspection_error_;
         if(inspection.Restore(edit_,scene_,prepare,static_inspection_error_)){
-            static_inspection_busy_=false;status_=prior_error.empty()?"Returned to the unchanged ordinary Project.":prior_error;
+            static_inspection_busy_=false;static_companion_metadata_.reset();static_companion_confirmed_=false;static_companion_error_.clear();status_=prior_error.empty()?"Returned to the unchanged ordinary Project.":prior_error;
         }
         return;
     }
@@ -6667,7 +6714,7 @@ void EditorWorkspace::DrawStaticInspectionMode()
             if(!edit_.IsDirty()&&!export_.Running()&&ImGui::Button("Quit editor without restoring viewport"))
                 discard_=true;
         }else if(inspection.State()==Phase::CompareRecoveryBlocked){
-            ImGui::TextWrapped("%s",inspection.ComparisonStatus().c_str());
+            ImGui::TextWrapped("%s",(inspection.CompanionTransition()?inspection.CompanionStatus():inspection.ComparisonStatus()).c_str());
             ImGui::TextDisabled("No static viewport available; original Project remains retained.");
             if(ImGui::Button("Retry prior retained revision"))inspection.RetryComparison();
             ImGui::SameLine();if(ImGui::Button("Return to ordinary Project"))inspection.RequestReturn();
@@ -6679,9 +6726,12 @@ void EditorWorkspace::DrawStaticInspectionMode()
             else{
                 bool comparing_modal=false;
                 if(inspection.RevisionA()){
-                    ImGui::TextUnformatted(candidate?"Preparing comparison at locked camera/raster":
+                    using Display=EditorStaticCharacterInspection::CompanionDisplay;
+                    const auto face_display=inspection.ShowingCompanion();
+                    ImGui::TextUnformatted(candidate?(inspection.CompanionTransition()?"Preparing companion at locked camera/raster":"Preparing comparison at locked camera/raster"):
+                        face_display==Display::MarkedOff?"Showing retained marked A, FaceLight off":face_display==Display::MarkedKey?"Showing retained marked A, authored FaceLight":
                         inspection.ShowingB()?"Showing retained revision B":"Showing retained revision A");
-                    ImGui::BeginDisabled(candidate||inspection.ShowingB()||inspection.RevisionB());
+                    ImGui::BeginDisabled(candidate||inspection.ShowingB()||inspection.RevisionB()||inspection.Companion());
                     if(ImGui::Button("Review comparison B...")){
                         static_inspection_marker_.fill(0);static_inspection_marker_sha_.fill(0);
                         static_inspection_metadata_.reset();static_inspection_revision_confirmed_=false;static_inspection_error_.clear();
@@ -6702,6 +6752,30 @@ void EditorWorkspace::DrawStaticInspectionMode()
                     ImGui::TextUnformatted(inspection.ComparisonStatus().empty()?"Retained local snapshots, not live disk.":inspection.ComparisonStatus().c_str());
                     if(ImGui::IsItemHovered()&&!inspection.ComparisonStatus().empty())ImGui::SetTooltip("%s",inspection.ComparisonStatus().c_str());
                     comparing_modal=DrawStaticComparisonModal();
+                    // Fixed-height companion controls even when absent, so
+                    // A/B and companion switches preserve actual stage dimensions.
+                    ImGui::BeginDisabled(candidate||inspection.ShowingB()||inspection.RevisionB()||inspection.Companion()||comparing_modal);
+                    if(ImGui::Button("Review face companion...")){
+                        static_companion_marker_.fill(0);static_companion_sha_.fill(0);static_companion_metadata_.reset();static_companion_confirmed_=false;static_companion_error_.clear();
+                        ImGui::OpenPopup("Review Face Companion");
+                    }
+                    ImGui::EndDisabled();ImGui::SameLine();
+                    const bool face_busy=candidate||!inspection.Companion()||inspection.ShowingB()||inspection.RevisionB()||comparing_modal;
+                    ImGui::BeginDisabled(face_busy||face_display==Display::Base);
+                    if(ImGui::Button("Show unmarked A"))inspection.RequestCompanionDisplay(edit_,Display::Base,static_inspection_azimuth_,static_inspection_scale_,static_inspection_error_);
+                    ImGui::EndDisabled();ImGui::SameLine();
+                    ImGui::BeginDisabled(face_busy||face_display==Display::MarkedOff);
+                    if(ImGui::Button("Show marked off"))inspection.RequestCompanionDisplay(edit_,Display::MarkedOff,static_inspection_azimuth_,static_inspection_scale_,static_inspection_error_);
+                    ImGui::EndDisabled();ImGui::SameLine();
+                    ImGui::BeginDisabled(face_busy||face_display!=Display::MarkedOff||!inspection.Companion()||!inspection.Companion()->FaceKey());
+                    if(ImGui::Button("Apply authored FaceLight"))inspection.RequestCompanionDisplay(edit_,Display::MarkedKey,static_inspection_azimuth_,static_inspection_scale_,static_inspection_error_);
+                    ImGui::EndDisabled();ImGui::SameLine();
+                    ImGui::BeginDisabled(face_busy||face_display!=Display::Base);
+                    if(ImGui::Button("Clear face companion"))inspection.ClearCompanion(static_inspection_error_);
+                    ImGui::EndDisabled();
+                    ImGui::TextUnformatted(inspection.CompanionStatus().empty()?"Optional explicit face companion; no implicit lighting.":inspection.CompanionStatus().c_str());
+                    if(ImGui::IsItemHovered()&&!inspection.CompanionStatus().empty())ImGui::SetTooltip("%s",inspection.CompanionStatus().c_str());
+                    comparing_modal=DrawStaticCompanionModal()||comparing_modal;
                 }
                 ImGui::BeginDisabled(candidate||comparing_modal||inspection.State()!=Phase::Active);
                 constexpr float angles[]{0,45,90,135,180,-135,-90,-45};
@@ -6756,6 +6830,13 @@ void EditorWorkspace::DrawStaticInspectionMode()
                         ImGui::TextWrapped("Explicit request SHA-256: %s",m.Request().sha256.c_str());
                         ImGui::TextDisabled("No Blender execution, signing, Project binding or art approval.");
                     }else ImGui::TextDisabled("Manual GLB inspection (no artist revision provenance).");
+                    if(const auto* companion=inspection.Companion()){
+                        ImGui::TextWrapped("Retained unsigned face companion: %s",companion->Metadata().MarkerSha256().c_str());
+                        ImGui::TextWrapped("Indexed geometry-mask SHA-256: %s",companion->Metadata().GeometryMaskSha256().c_str());
+                        if(companion->FaceKey())ImGui::TextWrapped("Explicit optional FaceLight SHA-256: %s",companion->FaceLightSha256().c_str());
+                        else ImGui::TextDisabled("No authored FaceLight in this companion.");
+                        ImGui::TextDisabled("Local byte/corner closure only; no DCC interpolation or artistic approval.");
+                    }
                     ImGui::TextWrapped("Source content SHA-256: %s",asset.SourceSha256().c_str());
                     ImGui::Text("Metric pivot: %.4f, %.4f, %.4f m",f.pivot[0],f.pivot[1],f.pivot[2]);
                     ImGui::Text("Radius: %.4f m | Front %s",f.radius,f.front>0?"+Z":"-Z");

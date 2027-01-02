@@ -196,6 +196,35 @@ if(FATE_NATIVE_TEST_VULKAN_OFFSCREEN AND Python3_Interpreter_FOUND)
                     "${FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_B_MARKER}" "${FATE_NATIVE_TEST_STATIC_ARTIST_REVISION_B_SHA256}")
             set_tests_properties(fate_native_vulkan_editor_static_real_artist_comparison_ui PROPERTIES TIMEOUT 180 LABELS graphics RUN_SERIAL TRUE)
         endif()
+        # Explicit independently pinned genuine abstract fixture; no baked-in private paths.
+        set(FATE_NATIVE_TEST_STATIC_FACE_COMPANION_BASE_MARKER "" CACHE FILEPATH "Optional actual unmarked companion base revision marker")
+        set(FATE_NATIVE_TEST_STATIC_FACE_COMPANION_BASE_SHA256 "" CACHE STRING "Exact independently pinned companion base marker SHA256")
+        set(FATE_NATIVE_TEST_STATIC_FACE_COMPANION_MARKER "" CACHE FILEPATH "Optional exact actual no-light face companion marker")
+        set(FATE_NATIVE_TEST_STATIC_FACE_COMPANION_SHA256 "" CACHE STRING "Exact independently pinned companion marker SHA256")
+        if(FATE_NATIVE_TEST_STATIC_FACE_COMPANION_BASE_MARKER OR FATE_NATIVE_TEST_STATIC_FACE_COMPANION_BASE_SHA256 OR FATE_NATIVE_TEST_STATIC_FACE_COMPANION_MARKER OR FATE_NATIVE_TEST_STATIC_FACE_COMPANION_SHA256)
+            if(NOT FATE_NATIVE_TEST_STATIC_FACE_COMPANION_BASE_MARKER OR NOT FATE_NATIVE_TEST_STATIC_FACE_COMPANION_BASE_SHA256 OR NOT FATE_NATIVE_TEST_STATIC_FACE_COMPANION_MARKER OR NOT FATE_NATIVE_TEST_STATIC_FACE_COMPANION_SHA256)
+                message(FATAL_ERROR "Actual face companion UI requires exact base and companion marker paths and independent SHA256 pins")
+            endif()
+            add_test(NAME fate_native_vulkan_editor_static_face_companion_ui
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_editor_static_character_inspection_ui_test>
+                    companion-real "${FATE_NATIVE_TEST_STATIC_FACE_COMPANION_BASE_MARKER}" "${FATE_NATIVE_TEST_STATIC_FACE_COMPANION_BASE_SHA256}" "${FATE_NATIVE_TEST_STATIC_FACE_COMPANION_MARKER}" "${FATE_NATIVE_TEST_STATIC_FACE_COMPANION_SHA256}")
+            set_tests_properties(fate_native_vulkan_editor_static_face_companion_ui PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
+        endif()
+        set(FATE_NATIVE_TEST_STATIC_FACE_LIGHT_BASE_MARKER "" CACHE FILEPATH "Optional actual front-facing unmarked technical base marker")
+        set(FATE_NATIVE_TEST_STATIC_FACE_LIGHT_BASE_SHA256 "" CACHE STRING "Exact independently pinned front-facing base marker SHA256")
+        set(FATE_NATIVE_TEST_STATIC_FACE_LIGHT_COMPANION_MARKER "" CACHE FILEPATH "Optional actual front-facing companion with explicit artist FaceLight")
+        set(FATE_NATIVE_TEST_STATIC_FACE_LIGHT_COMPANION_SHA256 "" CACHE STRING "Exact independently pinned front-facing companion marker SHA256")
+        if(FATE_NATIVE_TEST_STATIC_FACE_LIGHT_BASE_MARKER OR FATE_NATIVE_TEST_STATIC_FACE_LIGHT_BASE_SHA256 OR FATE_NATIVE_TEST_STATIC_FACE_LIGHT_COMPANION_MARKER OR FATE_NATIVE_TEST_STATIC_FACE_LIGHT_COMPANION_SHA256)
+            if(NOT FATE_NATIVE_TEST_STATIC_FACE_LIGHT_BASE_MARKER OR NOT FATE_NATIVE_TEST_STATIC_FACE_LIGHT_BASE_SHA256 OR NOT FATE_NATIVE_TEST_STATIC_FACE_LIGHT_COMPANION_MARKER OR NOT FATE_NATIVE_TEST_STATIC_FACE_LIGHT_COMPANION_SHA256)
+                message(FATAL_ERROR "Actual artist FaceLight UI requires exact front-facing base and companion paths and independent SHA256 pins")
+            endif()
+            add_test(NAME fate_native_vulkan_editor_static_face_light_companion_ui
+                COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/.." $<TARGET_FILE:fate_native_editor_static_character_inspection_ui_test>
+                    companion-real-light "${FATE_NATIVE_TEST_STATIC_FACE_LIGHT_BASE_MARKER}" "${FATE_NATIVE_TEST_STATIC_FACE_LIGHT_BASE_SHA256}" "${FATE_NATIVE_TEST_STATIC_FACE_LIGHT_COMPANION_MARKER}" "${FATE_NATIVE_TEST_STATIC_FACE_LIGHT_COMPANION_SHA256}")
+            set_tests_properties(fate_native_vulkan_editor_static_face_light_companion_ui PROPERTIES TIMEOUT 360 LABELS graphics RUN_SERIAL TRUE)
+        endif()
     else()
         add_test(NAME fate_native_vulkan_editor_static_character_inspection_default_off
             COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/editor_static_character_inspection_fixture.py"
