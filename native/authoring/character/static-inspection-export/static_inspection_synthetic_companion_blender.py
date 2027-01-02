@@ -17,7 +17,8 @@ def fresh(out):
     out.mkdir(mode=0o700);need(stat.S_IMODE(out.stat().st_mode)==0o700,"private output")
 def read(p,pin,limit=256*1024*1024):
     b=regular(p,limit);need(sha(b)==pin,"exact independently pinned fixture input");return b
-def grid(front=False):
+def grid(front=False,closed=False):
+    need(not closed or front,"closed-shell variant requires front")
     # Existing top fixture stays the default; front is a separate source.
     selected_axis,selected_side=(1,0) if front else (2,N)
     vertices=[];lookup={};faces=[];charts=[];selected=[];owners=[]
@@ -29,8 +30,8 @@ def grid(front=False):
                     q=[0,0,0];q[axis]=side;q[uaxis]=a;q[vaxis]=b;q=tuple(q)
                     if q not in lookup:lookup[q]=len(vertices);vertices.append(q)
                     corners.append(lookup[q])
+                if closed or (axis==selected_axis and side==selected_side):selected.append(len(faces))
                 if axis==selected_axis and side==selected_side:
-                    selected.append(len(faces))
                     if 2<=u<14 and 2<=v<14:owners.append(len(faces))
                 faces.append(corners);charts.append((axis,side,u,v))
     me=bpy.data.meshes.new("AbstractCompanionGrid.mesh");me.from_pydata([tuple(.35*(x/N-.5) for x in q) for q in vertices],[],faces);me.update()
@@ -44,7 +45,7 @@ def grid(front=False):
     # Explicit synthetic face ownership, not inferred from actual geometry.
     attr=me.attributes.new(FACESET,"INT","FACE");owner_set=set(owners)
     attr.data.foreach_set("value",np.array([1 if i in owner_set else 2 for i in range(len(faces))],np.int32))
-    need(len(vertices)==6*N*N+2 and len(selected)==N*N and len(owners)==144,"exact explicit authored lattice topology")
+    need(len(vertices)==6*N*N+2 and len(selected)==(6*N*N if closed else N*N) and len(owners)==144,"exact explicit authored lattice topology")
     # Explicit analytic lattice boundary/rings, independent of graph validator.
     ring={d:[] for d in range(7)}
     lattice=lambda x,y:(x,0,y) if front else (x,y,N)
@@ -62,10 +63,10 @@ def inventory(skin,source_sha):
         need(v.value in (1,2),"exact actual raw face-set value")
         groups["owner" if v.value==1 else "excluded"]["faces"].append(i)
     return {"source_sha256":source_sha,"raw_vertices_world":[list(skin.matrix_world@v.co) for v in m.vertices],"raw_faces":[list(p.vertices) for p in m.polygons],"raw_face_sets":groups}
-def create(out,front=False):
+def create(out,front=False,closed=False):
     need(out.name=="source" and out.is_absolute() and out.resolve()==out and out.parent.is_dir() and stat.S_IMODE(out.parent.stat().st_mode)==0o700,"explicit fresh synthetic fixture source sibling")
     startup();need(bpy.ops.wm.read_factory_settings(use_empty=True)=={"FINISHED"} and not bpy.data.filepath and not bpy.context.preferences.filepaths.use_scripts_auto_execute and not bpy.context.scene.objects,"actual isolated empty factory")
-    fresh(out);skin,selected,owner,edges,decl=grid(front);l=cube("AbstractCompanionLeft",(.112,-.1925,.07),.07);r=cube("AbstractCompanionRight",(-.112,-.1925,.07),.07)
+    fresh(out);skin,selected,owner,edges,decl=grid(front,closed);l=cube("AbstractCompanionLeft",(.112,-.1925,.07),.07);r=cube("AbstractCompanionRight",(-.112,-.1925,.07),.07)
     l.parent=skin;r.parent=skin
     mat(skin,"AbstractCompanionSkinPigment",(110,120,130,255),out);mat(l,"AbstractCompanionLeftPigment",(72,83,94,255),out);mat(r,"AbstractCompanionRightPigment",(105,116,127,255),out)
     bpy.context.view_layer.objects.active=skin;skin.select_set(True);mod=skin.modifiers.new("Abstract companion L2","MULTIRES")
@@ -89,7 +90,7 @@ def eval_point(skin):
     dg=bpy.context.evaluated_depsgraph_get();e=skin.evaluated_get(dg);m=e.to_mesh(preserve_all_data_layers=True,depsgraph=dg)
     try:return point(m)
     finally:e.to_mesh_clear()
-def capture(mode,marker,marker_sha,srsha,out,authored_path=None,authored_pin=None):
+def capture(mode,marker,marker_sha,srsha,out,authored_path=None,authored_pin=None,*,closed=False):
     startup()
     root=marker.parent.parent
     need(root.is_absolute() and root.resolve()==root and root.is_dir() and stat.S_IMODE(root.stat().st_mode)==0o700 and marker==root/"base/artist-revision.json" and out==root/mode and out.resolve()==out,"only exact private synthetic fixture sibling paths")
@@ -102,7 +103,7 @@ def capture(mode,marker,marker_sha,srsha,out,authored_path=None,authored_pin=Non
     need([(r["role"],r["object"],r["material"]) for r in meta["roles"]]==expected_roles and meta["roles"][0]["raw_face_count"]==1536,"exact synthetic marker role identity")
     base=verify_existing_revision(marker,marker_sha);need(base==meta,"exact prechecked synthetic marker")
     req=json.loads(read(request,base["request"]["sha256"]))
-    need([(r["role"],r["object"],r["material"]) for r in req["roles"]]==expected_roles and req["roles"][0]["raw_face_count"]==1536 and len(req["skin_raw_faces"])==256,"exact synthetic role/source selection")
+    need([(r["role"],r["object"],r["material"]) for r in req["roles"]]==expected_roles and req["roles"][0]["raw_face_count"]==1536 and len(req["skin_raw_faces"])==(1536 if closed else 256) and (not closed or req["skin_raw_faces"]==list(range(1536))),"exact synthetic role/source selection")
     sr=json.loads(read(src/"source-receipt.json",srsha));need(sr["source_sha256"]==base["source"]["sha256"] and sr["request_sha256"]==base["request"]["sha256"],"actual exact source receipt")
     ib=read(src/"raw-inventory.json",sr["inventory_sha256"]);pb=read(src/"raw-proposal.json",sr["proposal_sha256"]);db=read(src/"declaration.json",sr["declaration_sha256"]);decl=json.loads(db)
     wb=read(marker.parent/"measured.json",base["files"]["measured.json"]["sha256"]);mb=read(marker.parent/"selection.json",base["files"]["selection.json"]["sha256"]);w=json.loads(wb);mask=json.loads(mb)
@@ -151,8 +152,8 @@ def capture(mode,marker,marker_sha,srsha,out,authored_path=None,authored_pin=Non
     exclusive(out/"capture-receipt.json",canonical(receipt));print("ACTUAL ABSTRACT COMPANION FIELD",mode,json.dumps(graph,sort_keys=True),flush=True)
 def main():
     args=sys.argv[sys.argv.index("--")+1:];mode=args[0]
-    if mode in ("create","create-front"):need(len(args)==2,"create arguments");create(Path(args[1]),front=mode=="create-front")
-    elif mode=="author":need(len(args)==5,"author arguments");capture(mode,Path(args[1]),args[2],args[3],Path(args[4]))
-    elif mode=="cold":need(len(args)==7,"cold arguments");capture(mode,Path(args[1]),args[2],args[3],Path(args[4]),Path(args[5]),args[6])
+    if mode in ("create","create-front","create-closed-front"):need(len(args)==2,"create arguments");create(Path(args[1]),front=mode!="create",closed=mode=="create-closed-front")
+    elif mode in ("author","author-closed"):need(len(args)==5,"author arguments");capture("author",Path(args[1]),args[2],args[3],Path(args[4]),closed=mode=="author-closed")
+    elif mode in ("cold","cold-closed"):need(len(args)==7,"cold arguments");capture("cold",Path(args[1]),args[2],args[3],Path(args[4]),Path(args[5]),args[6],closed=mode=="cold-closed")
     else:raise ValueError("explicit fixture mode")
 if __name__=="__main__":main()

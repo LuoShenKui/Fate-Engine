@@ -1,5 +1,6 @@
 """Actual abstract real DCC companion closure; no native verification here."""
 import json,stat,sys,struct
+from collections import Counter
 from pathlib import Path
 from static_inspection_request import canonical,sha,need,exclusive,regular
 from static_inspection_artist_revision import publish_revision
@@ -27,20 +28,46 @@ def front_source_witness(raw,frame):
     need(counts["core_front_facing"]>=16 and counts["positive_front_facing"]>=16 and counts["zero_front_facing"]>=16,"actual abstract source front-facing core/positive/zero support; no raster claimed")
     return counts
 
-def run(b,o,*,front=False):
+def closed_source_witness(raw,frame,w,mask):
+    """Actual selected source shell topology and rear zero; not raster proof."""
+    skin=w["surfaces"][0];triangles=skin["triangles"]
+    need(skin["role"]=="Skin" and skin["source_triangle_count"]==49152
+         and mask["skin_triangles"]==list(range(49152)) and len(triangles)==49152,
+         "actual complete six-side selected L2 shell")
+    edges=Counter();vertices=set()
+    for t in triangles:
+        vv=[c["vertex"] for c in t["corners"]];vertices.update(vv)
+        edges.update(tuple(sorted((a,b))) for a,b in zip(vv,vv[1:]+vv[:1]))
+    need(all(n==2 for n in edges.values()) and len(vertices)-len(edges)+len(triangles)==2,
+         "actual closed manifold source-edge incidence and Euler 2")
+    n=struct.unpack_from("<I",raw,12)[0];d=json.loads(raw[20:20+n]);blob=raw[28+n:]
+    p=d["meshes"][0]["primitives"][0]
+    def stream(attr,fmt):
+        a=d["accessors"][p["attributes"][attr]];v=d["bufferViews"][a["bufferView"]]
+        return list(struct.iter_unpack(fmt,blob[v["byteOffset"]:v["byteOffset"]+v["byteLength"]]))
+    pos=stream("POSITION","<3f");normal=stream("NORMAL","<3f");scalar=stream("_FATE_FACE_OWNERSHIP","<f")
+    eye=list(frame["pivot"]);eye[2]-=frame["radius"]
+    rear=[w for v,n,(w,) in zip(pos,normal,scalar,strict=True)
+          if n[2]<-.9 and sum(a*(b-c) for a,b,c in zip(n,eye,v))>0]
+    need(len(rear)>=16 and all(w==0 for w in rear),"actual rear-facing source support exact zero")
+    return {"source_vertices":len(vertices),"source_edges":len(edges),"source_triangles":len(triangles),
+            "source_euler":2,"rear_facing_zero_indexed_vertices":len(rear)}
+
+def run(b,o,*,front=False,closed=False):
+    need(not closed or front,"closed-shell variant requires front")
     b,o=map(Path,(b,o));need(b.is_absolute() and b.resolve()==b and b.is_file() and o.is_absolute() and o.resolve()==o and not o.exists(),"canonical binary/fresh root")
     o.mkdir(mode=0o700);need(stat.S_IMODE(o.stat().st_mode)==0o700,"private actual fixture")
     h=Path(__file__).resolve().parent;script=h/"static_inspection_synthetic_companion_blender.py";src=o/"source";base=o/"base";author=o/"author";cold=o/"cold";der=o/"derivative";comp=o/"companion"
-    need(invoke(b,script,["create-front" if front else "create",src],o/"create.log")==0,"actual abstract neutral source")
+    need(invoke(b,script,["create-closed-front" if closed else ("create-front" if front else "create"),src],o/"create.log")==0,"actual abstract neutral source")
     sr=json.loads((src/"source-receipt.json").read_bytes());si=inventory(src);srp=si["source-receipt.json"];s=src/"abstract-companion-base.blend";q=src/"request.json"
     need(si[s.name]==sr["source_sha256"] and si[q.name]==sr["request_sha256"],"actual source receipt pins")
     need(invoke(b,h/"static_inspection_child.py",[s,q,base,sr["request_sha256"]],o/"base-cold.log")==0,"actual base cold export")
     marker=base/"artist-revision.json";mp=publish_revision(s,q,sr["request_sha256"],base,sr["frame"]);bi=inventory(base)
     bm=json.loads(marker.read_bytes());receipt=json.loads((base/"receipt.json").read_bytes())
-    need(invoke(b,script,["author",marker,mp,srp,author],o/"author.log")==0,"actual separate authored POINT source")
+    need(invoke(b,script,["author-closed" if closed else "author",marker,mp,srp,author],o/"author.log")==0,"actual separate authored POINT source")
     ap=author/"authored-companion.blend";ar=json.loads((author/"capture-receipt.json").read_bytes());ai=inventory(author)
     need(ai[ap.name]==ar["authored_source_sha256"],"actual authored source exact pin")
-    need(invoke(b,script,["cold",marker,mp,srp,cold,ap,ar["authored_source_sha256"]],o/"cold-field.log")==0,"actual independent authored cold field")
+    need(invoke(b,script,["cold-closed" if closed else "cold",marker,mp,srp,cold,ap,ar["authored_source_sha256"]],o/"cold-field.log")==0,"actual independent authored cold field")
     ci=inventory(cold);cr=json.loads((cold/"capture-receipt.json").read_bytes())
     need(ar["mode"]=="author" and cr["mode"]=="cold" and ar["cold_verified"] is False and cr["cold_verified"] is True and {k:v for k,v in ar.items() if k not in ("mode","cold_verified")}=={k:v for k,v in cr.items() if k not in ("mode","cold_verified")},"actual independent author/cold receipts exact")
     for n in ("raw-point.json","evaluated-values.json","evaluated-parent-rows.json"):need((author/n).read_bytes()==(cold/n).read_bytes(),"actual independent author/cold full source arrays byte-identical")
@@ -66,6 +93,7 @@ def run(b,o,*,front=False):
         # Separate actual explicit technical +Z key for newly authored front
         # source, never change original no-light marker or geometry.
         source_facing=front_source_witness(actual,bm["frame"])
+        if closed:source_facing.update(closed_source_witness(actual,bm["frame"],w,mask))
         profile_dir=o/"light-profile";light_comp=o/"light-companion"
         profile_dir.mkdir(mode=0o700);light_comp.mkdir(mode=0o700)
         profile={"schema":"fate.static-inspection.face-light.v1","asset_sha256":dr["derived_glb_sha256"],"geometry_mask_sha256":cm["geometry_mask_sha256"],"skin_material":cm["skin_material"],"ramp_policy":"existing_skin_ramp","key_space":"actor","direction":[0,0,1],"tint_linear":[.70,1,.80]}
